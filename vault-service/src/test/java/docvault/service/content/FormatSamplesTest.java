@@ -78,7 +78,7 @@ class FormatSamplesTest {
         String type = entry.format().recordType();
         byte[] envelope = Files.readAllBytes(SAMPLES.resolve(type + "/v1.bin"));
 
-        assertThrows(NotOpened.class, () -> open(envelope, "document"));
+        assertThrows(NotOpened.class, () -> open(envelope, "TEST-type"));
         envelope[envelope.length - 1]++;
         assertThrows(NotOpened.class, () -> open(envelope, type));
     }

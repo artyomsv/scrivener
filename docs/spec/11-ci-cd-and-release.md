@@ -131,6 +131,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
+| `first-push.yml`, until E35-06 | `packages: write` in the job `build` only | none |
 | `nightly.yml` | none. From E35-07 `actions: read` in the job `commit`, which finds the candidate; `issues: write` in the job `alarm` only | none |
 | `watch.yml`, `pipeline-numbers.yml` | `issues: write`, `actions: read` | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
@@ -163,7 +164,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 
 | Workflow | Trigger | Group (`concurrency`) | Cancel older | Job limit (T) | Budget (T) |
 |---|---|---|---|---|---|
-| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `local-init` 20 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) and `cluster gate` (4.5) | 10 min; on `master` 9 min |
+| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `java-services` and `local-init` 20 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) and `cluster gate` (4.5) | 10 min; on `master` 9 min |
 | `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
 | `images.yml` | Pull request; push to `master`. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the commit | Pull request only | 20 min | Pull request 7:30 min; `master` 10 min |
 | `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
@@ -173,6 +174,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `watch.yml` | Daily | one group | no | 10 min | 2 min |
 | `pipeline-numbers.yml` | Weekly, Monday 06:41 UTC | one group | no | 10 min | 2 min |
 | `official-samples.yml` | Pull request that changes the list or its script, weekly, by hand | Pull request number, else the commit | Pull request only | 15 min | 1 min |
+| `first-push.yml` | By hand, until E35-06 | one group | no | 5 min | 1 min |
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
@@ -296,7 +298,7 @@ This is the slowest check: in the model project the cluster tests alone need 19 
 
 It takes the newest candidate, or the commit that a person names, and pulls its digests. The artifact names the full commit; the run belongs to the newest `master`, so its own commit ID says nothing. **If the newest candidate already has a green full run, only `image-rescan` runs.**
 
-**Until E35-07 there is no candidate.** Then it takes the newest commit of `master`, or the typed one. Each area builds the images of this commit itself with `ci/build.sh`, because no image may travel as an artifact (09, section 1, rule 4). All areas run each night, `image-rescan` scans these images, and `images` in `full-run.json` is `null`. So no such run can prove a release (section 10.2).
+**Until E35-07 there is no candidate.** Then it takes the newest commit of `master`, or the typed one. Each area builds the images of this commit itself with `ci/build.sh`, because no image may travel as an artifact (09, section 1, rule 4). All areas run each night, `image-rescan` scans these images, and `images` in `full-run.json` is `null`. From E35-07 it is a list of `name` and `digest`, as in `candidate.json`. So no run with `null` can prove a release (section 10.2).
 
 | Job | Content | From step |
 |---|---|---|
@@ -392,6 +394,12 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 - No row can be left out by hand, and there is no list of exceptions.
 - **What a pull request does not see:** an office changed a file, and its row stayed the same. Only the weekly run finds this, up to 7 days later.
 - `watch.yml` opens or updates its issue when the weekly run did not start or is red (section 4.7), up to a day later.
+
+### 4.12 `first-push.yml`
+
+One image with one `TEST-` file and no foreign part, `ghcr.io/artyomsv/docvault/test-push`, shows that the token, the link to this repository and a read without a login work (9.6). A person starts it by hand on `master`. The job `build` pushes only when the owner has set the repository variable `FIRST_PUSH_PERMITTED` to `yes`; `ci/first-push.sh` checks the same again. **The image counts as public at the moment of the push, and nobody can make it private again.** GitHub says that a package takes the visibility of the repository when a workflow makes it with its token ([page](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions)). Another page says that a new package is private at first ([page](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)). So the word of the owner is the only gate, and no step counts on a private time. A second start with the digest reads the image without a login. E35-06 deletes this workflow.
+
+This stops a mistake and not an attack: who can push a branch to this repository can also write a workflow with `packages: write` there. A pull request from a fork has only a token to read.
 
 ---
 
@@ -598,12 +606,12 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 | File types | Only those that Playwright writes: `trace.zip`, pictures, `error-context.md`, `.last-run.json`, and in a trace its known folders. No link. The HTML report is not permitted: it holds many foreign addresses |
 | Size | Folder max 50 MB (T), unpacked max 200 MB (T) |
 | Secrets | No line of a file in the secrets folder of the stack. A secret with less than 8 characters stops the check. A line of 6 digits is a one-time code: it is searched only as a whole word in `error-context.md`, because the numbers of a trace can hold the same digits |
-| Vault codes | No text with the form of a vault code or a recovery key: 9 groups of 4 characters with `-` between them (01, section 7.1). No file holds such a code, so nothing else is known of it. A picture and single keys in a trace are not found |
+| Vault codes | No text with the form of a vault code or a recovery key: 9 groups of 4 characters with `-` between them (01, section 7.1), or only the first 8 groups, also without a sign between them, as on a sheet. These 8 groups are the whole secret. No file holds such a code, so nothing else is known of it. A picture and single keys in a trace are not found |
 | Addresses | Only `*.localhost`, also when the address is written in JSON or in a query. Three fixed texts are permitted, because they are in pages and scripts: `http://www.w3.org` (names of XML languages), `https://react.dev` (error texts of React) and the error page of Chromium |
 
 **Tests with a login have no trace and no screenshot**, because these hold each cookie, typed text and the picture for the second factor. `ci/browser-set.sh` runs a red test with a login: its reports hold no secret, and with the trace switched on the guard finds one.
 
-**Tests with a vault code have no trace, no screenshot and no video** for the same reason. A red `expect` of Playwright also stores the text of the page in `error-context.md`, with the text of each field. So the fixture replaces each code in the errors, and it leaves a page that still shows one. The listeners replace a code in a line of the console. `ci/component-page.sh` runs three red tests with a new code: the log and the reports hold no code, and with the trace switched on the guard finds one.
+**Tests with a vault code have no trace, no screenshot and no video** for the same reason. A red `expect` of Playwright also stores the text of the page in `error-context.md`, with the text of each field. So the fixture replaces each code in the errors and their causes, and at the end it always leaves the page: it can show a code that the test has not read yet. It knows the codes of its test, so it also hides a piece with 8 characters or more, and a code with a colour, a line break or an HTML sign inside. Playwright puts a colour around the characters that differ, and the log drops it later: without this rule the log showed about 3 of 100 codes. The listeners replace a code in a line of the console. The form of a sheet is hidden also when the test does not know its code. `ci/component-page.sh` runs five red tests with a new code. One of them plants each of these ways, and one shows a sheet that nobody has read: the log and the reports hold no code (`ci/code-in-log.mjs` names the test, the length and the line of a find, but not the code), and with the trace switched on the guard finds one.
 
 **Log of the job:** when `ci/browser-tests.sh` knows the secrets folder, it shows the output of Playwright only at the end and through `ci/hide-secrets.sh`. Each line with a secret of 6 characters or more is replaced, and the run is red.
 
@@ -743,7 +751,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 | Repeatable inputs | Bases by digest, libraries by hash, models by hash, JDK version | Needed for section 9.4 |
 | Package update of the base system | Only in `bases.yml` | Fast builds; equal layers when nothing changed |
 | Compression | gzip. No lazy loading of layers | A sandbox must not start before its image is complete |
-| Labels | Title, full commit ID, licence. **No version** | The version is not known when the commit is built. It comes from `release.json` and the chart |
+| Labels | Title, full commit ID, licence, source. **No version** | The version is not known when the commit is built. It comes from `release.json` and the chart |
 | Provenance and SBOM inside the build | Off. The scan job makes the SBOM | The digest holds no time |
 
 `ci/build.sh` runs the same steps on a developer machine: outputs first, then bake. It stops when the JDK or Node is not the one of `ci/tools.lock`, and a second run without a change compiles nothing.
@@ -828,7 +836,7 @@ The repository is public, so the images show nothing that the code does not show
 
 1. The workflow token pushes, with `packages: write` only in the job `build` on `master` and in `bases.yml`. There is no machine account and no stored token. Each image has a source label that links it to this repository.
 2. Before each push, `ci/push-check.sh` looks into every image: no secret, no private key, no `.env` file, no test document, no path of a developer machine, and only files that the image rules permit. A finding stops the job.
-3. Everybody can download the images, so the licence of each foreign part in them must permit that: system packages, libraries, fonts, OCR and AI model files (NFR-63). A part without this permission is not in an image. Our own code keeps the label "All rights reserved".
+3. Everybody can download the images, so the licence of each foreign part in them must permit that: system packages, libraries, fonts, OCR and AI model files (NFR-63). A part without this permission is not in an image. Our own code keeps the label "All rights reserved". `ci/image-licences.sh` compares each package of the system in the parts lists with `ci/licences/system`. The answer of a row is `yes`, `source` (we must also give the source code) or `unclear`. The last two are findings, and an image with a finding is not pushed. At a merge they are only a warning.
 4. The push is the last step of `build`. This is no full protection (3.1). The release key is never in a job that runs build tools.
 5. Base images are public too. Pull requests, also from forks, pull them without a login.
 6. Pushed images get the tag `sha-<12 characters>` for people. No script finds an image by a tag, and there is no `latest`.
@@ -862,7 +870,7 @@ If a pull request is merged while the release pull request is open, its change i
 
 ### 10.2 Job `check`
 
-It fails with one fixed code per line. It builds nothing.
+`ci/release-check.sh` fails with one fixed code per line. It builds nothing.
 
 1. The tag has the form `v<version>`. Its commit is on `master`, and it is **the commit that added this version to `releases.json`**: its parent does not have it. A later commit also has the right `CHANGELOG.md`, but may hold a change that the changelog does not name.
 2. `check-release <version>` passes for this commit.
@@ -872,6 +880,19 @@ It fails with one fixed code per line. It builds nothing.
 6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images.
 7. The way back of 11.6 can be calculated and agrees with the entry in `releases.json`.
 8. The version is greater than each published one.
+
+| Code | Check |
+|---|---|
+| `tag_form`, `tag_not_on_master`, `tag_not_release_commit` | 1. It stops there, because no other answer means something then |
+| `changelog_wrong` | 2 |
+| `gate_not_green` | 3. Red, or missing after the wait |
+| Each code of `ci/find-candidate.sh` with exit code 1, and `build_runs` after the wait | 4. Then 5 and 6 are not possible |
+| `full_run_missing`, `full_run_other_digests` | 5. A full run with a skipped area does not count. It looks at the newest 50 green runs (T) |
+| `digest_missing`, `parts_list_missing`, `finding_blocks` | 6. The digests are read without a login |
+| `release_json_refused` | 7. The writer takes the stricter one of the calculated class and the one in `releases.json` |
+| `version_used`, `version_not_greater` | 8. A draft is not published |
+
+The parts lists are the artifact `parts-lists-<image commit>` in the run of the candidate, one file `<image>.cdx.json` per image. The job `scan` of `images.yml` writes it from E35-06.
 
 **Repair in a hurry:** the same way. A normal repair needs about 10 min on the pull request, 10 min to the candidate, 30 to 45 min for the full run (at the same time as the release pull request) and 3 min for the release. **Together about 70 min (T), of which the full run needs most.** There is no shorter way with fewer checks. If this is too slow for a live fault, the way back (11.6) is the faster tool. For a security fault that the older version has too, the deployment closes `web` until the repair is there.
 
@@ -887,9 +908,9 @@ A blocking finding in a system package needs a new base first: `bases.yml`, its 
 
 Files of the release: `release.json`, `release.json.sig`, `docvault-<version>.tgz`, one SBOM per image, `smoke.sh`. **No image file.** The text is the changelog section plus the late fragments, not the automatic list of GitHub.
 
-A run by hand is always a dry run: it does job `check` and shows `release.json`. It cannot reach the key: the job `publish` starts only for the event `push` of a tag, and the environment permits only tags `v*`. The second rule alone is not enough, because a person can also start a run by hand on a tag.
+A run by hand is always a dry run: it does job `check` and shows `release.json`. It makes the release commit of the next version in a copy on its machine, waits for nothing and prints each fault only as a note. A value that does not exist yet is zero. So it works before the first candidate, and it is red only when `release.json` cannot be written. It cannot reach the key: the job `publish` starts only for the event `push` of a tag, and the environment permits only tags `v*`. The second rule alone is not enough, because a person can also start a run by hand on a tag.
 
-T-ARC-28 (new) reads `release.yml` and fails on `gradlew`, `npm`, `docker build` and `buildx`.
+T-ARC-28 reads `release.yml` and `ci/release-check.sh` and fails on `gradlew`, `npm`, `docker build`, `buildx` and `ci/build.sh`.
 
 ---
 
@@ -1209,7 +1230,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So the limit is at least 19, and a job can also wait below it. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
 | The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
-| The workflow token can create and link each package without a step by hand | CD17 |
+| The workflow token can create and link each package without a step by hand. Two pages of GitHub do not agree if a new package of a workflow is public at once or private at first (section 4.12). We count on public at once | The first push (CD17) |
 | Dependabot updates npm: its run of 24.12.2026 stopped at the time limit of 55 minutes. The last command, `npm install typescript@7.0.2 --force`, wrote nothing more after some seconds. The cause is not known ([run](https://github.com/artyomsv/scrivener/actions/runs/51644916537)) | Next run on a Wednesday |
 | Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
 | The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |
@@ -1218,7 +1239,8 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | `images gate` needs less than 7:30 minutes in half of the runs (section 4.3). **Not reached:** the middle of the first 10 runs with a full cache was 7:56 on 25.12.2026, and 2 of 10 were below 7:30. These runs still had the repeat in `image-checks`. With its own job, about 7:45 is expected, so also above the aim. Open: 10 runs with the job `browser-repeat` | First 10 pull requests with an image input after the merge |
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
-| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
+| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Open: a real image with a finding | CD22 |
+| `release.yml` with a real candidate, a real full run with digests, public images and a tag. The dry run works, 26.12.2026 (same run). GitHub accepts `queue: max`; that three tags in a row wait for each other was not seen | First candidate, first release |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | The step with Firefox and WebKit inside `nightly.yml`. On a push it works (section 7.1) | First full run |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |

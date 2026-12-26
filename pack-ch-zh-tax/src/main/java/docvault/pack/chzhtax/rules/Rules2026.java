@@ -45,9 +45,11 @@ final class Rules2026 implements RuleSet {
                         ChildRules2026.FORMULAS,
                         IncomeRules2026.ALL,
                         EducationRules2026.ALL,
+                        DeductionRules2026.ALL,
                         JobCosts.formulas(2026, Constants2026.ALL),
                         AssetRules.of(constant("withholding_rate")),
-                        PremiumFormulas.of(Constants2026.ALL))
+                        PremiumFormulas.of(Constants2026.ALL),
+                        TotalRules2026.ALL)
                 .flatMap(List::stream)
                 .toList();
     }

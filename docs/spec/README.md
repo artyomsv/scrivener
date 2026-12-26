@@ -550,7 +550,7 @@ Stored: `vault.state` = `SETUP`, `ACTIVE`, `CLOSING`. `app_user.state` = `ACTIVE
 | `DORMANT` | valid | no | After a restart. The next request with the cookie opens the vault again and gives `OPEN` |
 | `ENDED` | deleted | no (dropped within 5 s, T) | See the reasons |
 
-End reasons (fixed list, also in the access log): `IDLE`, `TOTAL`, `USER_LOCK`, `USER_LOCK_ALL`, `USER_ENDED_SESSION`, `LOGOUT`, `LOGIN_CHANGED`, `METHOD_REMOVED`, `ACCOUNT_CLOSING`.
+End reasons (fixed list, also in the access log): `IDLE`, `TOTAL`, `USER_LOCK`, `USER_LOCK_ALL`, `USER_ENDED_SESSION`, `LOGOUT`, `LOGIN_CHANGED`, `METHOD_REMOVED`, `ACCOUNT_CLOSING`, `UNLOCK_FAILED`.
 
 The open vault leaves the memory when its last session ends. Jobs without a packet then go to `WAITING_UNLOCK`.
 
@@ -1187,7 +1187,7 @@ Rules:
 | Attachment and list | `germanText` of `Attachment.nameKey` | `name` in `attachments` and `lists` |
 | Row of a list without a receiver | `germanText` of `ListRow.nameKey` | `name` in the row |
 
-`texts` holds the text of each key in `guide`. A typed text of an own entry stays as it is, also a code like `YES`. If it is the ID of a person, the page shows the name from `persons`. So the copy needs no pack, and a later version of the pack never changes it.
+`texts` holds the text of each key in `guide`. A typed text of an own entry stays as it is, also a code like `YES`. If it is the ID of a person or holds one, the page shows the name from `persons` in its place. So the copy needs no pack, and a later version of the pack never changes it.
 
 UI side:
 

@@ -2,6 +2,7 @@ package docvault.service.vault;
 
 import docvault.service.account.CurrentUser;
 import docvault.service.account.Login;
+import docvault.service.session.RequestSessions;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Needs;
 import docvault.service.web.Refusal;
@@ -27,8 +28,9 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /**
- * The unlock checks (docs/spec/03, section 9.1). The unlock key takes the purpose UNLOCK. The other
- * purposes come later, and until then their check waits until its end.
+ * The unlock checks (docs/spec/03, section 9.1). The unlock key takes the purposes UNLOCK,
+ * ENROL_METHOD and TEST_METHOD. The others come later, and until then their check waits until its
+ * end.
  */
 @Path("/api/vault/checks")
 @Produces(MediaType.APPLICATION_JSON)
@@ -38,15 +40,21 @@ public class CheckResource {
 
     private final CurrentUser user;
     private final UnlockChecks checks;
-    private final Unlocks unlocks;
+    private final UnlockKeys keys;
+    private final RequestSessions sessions;
     private final CurrentVertxRequest request;
 
     @Inject
     CheckResource(
-            CurrentUser user, UnlockChecks checks, Unlocks unlocks, CurrentVertxRequest request) {
+            CurrentUser user,
+            UnlockChecks checks,
+            UnlockKeys keys,
+            RequestSessions sessions,
+            CurrentVertxRequest request) {
         this.user = user;
         this.checks = checks;
-        this.unlocks = unlocks;
+        this.keys = keys;
+        this.sessions = sessions;
         this.request = request;
     }
 
@@ -60,7 +68,8 @@ public class CheckResource {
             description = "Created",
             content = @Content(schema = @Schema(implementation = CheckView.class)))
     public Response start(StartCheck wanted) {
-        CheckView check = checks.start(owner(), wanted.request());
+        boolean isOpen = sessions.openSession(request.getCurrent(), login()).isPresent();
+        CheckView check = checks.start(owner(), isOpen, wanted.request());
         return Response.status(Response.Status.CREATED).entity(check).build();
     }
 
@@ -76,6 +85,7 @@ public class CheckResource {
         ErrorCode.CHECK_EXPIRED,
         ErrorCode.VAULT_LOCKED,
         ErrorCode.UNLOCK_FAILED,
+        ErrorCode.METHOD_TEST_FAILED,
         ErrorCode.METHOD_LIST_DAMAGED,
         ErrorCode.VAULT_CAPACITY_REACHED,
         ErrorCode.STATE_CONFLICT
@@ -91,7 +101,7 @@ public class CheckResource {
         byte[] exact = new byte[0];
         try {
             exact = Arrays.copyOf(sent, body.readNBytes(sent, 0, sent.length));
-            return unlocks.unlock(
+            return keys.take(
                     request.getCurrent(),
                     login(),
                     new CheckId(checkId),

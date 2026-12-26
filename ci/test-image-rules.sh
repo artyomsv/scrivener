@@ -77,6 +77,7 @@ ENV PATH=/opt/java/openjdk/bin
 LABEL org.opencontainers.image.title=gateway
 LABEL org.opencontainers.image.revision=$(git rev-parse HEAD)
 LABEL org.opencontainers.image.licenses=\"All rights reserved\"
+LABEL org.opencontainers.image.source=https://github.com/artyomsv/scrivener
 USER 10002:10002
 ENTRYPOINT [\"java\", \"@/app/java.options\", \"-jar\", \"/app/quarkus-run.jar\"]"
 make docproc "FROM test-rules:gateway
@@ -105,7 +106,7 @@ LABEL org.opencontainers.image.source=https://test.example/"
 finds "wrong and forbidden labels" vault-service labels labels \
   "org.opencontainers.image.revision is" "org.opencontainers.image.title is" \
   "org.opencontainers.image.licenses is" "org.opencontainers.image.version is not permitted" \
-  "org.opencontainers.image.source is not permitted"
+  "org.opencontainers.image.source is"
 
 make licences "FROM $service
 USER 0

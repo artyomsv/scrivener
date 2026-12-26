@@ -115,7 +115,7 @@ public class Sql {
         return run(appPool, currentUser.requireSub(), work);
     }
 
-    /** Work without a request: only for an open vault or a deletion task. */
+    /** Work without a request: only for an open vault, an ended session or a deletion task. */
     public <T> T asKnownUser(KnownUser user, Work<T> work) {
         return run(appPool, user.sub(), work);
     }
@@ -167,7 +167,7 @@ public class Sql {
 Rules:
 
 1. The `true` in `set_config` limits the user to this transaction. A pooled connection cannot keep the last user.
-2. `KnownUser` is an interface with one method, `sub()`. Only `OpenVault` and `DeletionTask` implement it. A test in `arch` checks this list.
+2. `KnownUser` is an interface with one method, `sub()`. Only `OpenVault`, `SessionOwner` and `DeletionTask` implement it. `SessionOwner` takes its `sub` from the signed token of a logout or from a session row whose time is over. A test in `arch` checks this list.
 3. Isolation level: `READ COMMITTED`. A place that reads and then writes locks the row (`FOR UPDATE`) or compares the version in the `UPDATE`.
 4. SQL is a constant text block with `?` only. No text is joined into SQL, except fixed column lists of the same class.
 5. Nested calls are refused. A service method that needs several DAO calls opens one `asUser` block and hands the `Tx` to each DAO.
@@ -185,6 +185,7 @@ SQL errors:
 | none on `idempotency_key_pk` | Second request with the same key. The `INSERT` has `ON CONFLICT DO NOTHING`: it waits for the first transaction and then adds no row | Replay, see [03, section 5](03-api.md) |
 | none on `vault_owner_uq` | Two `POST /api/vault` of one user at the same time. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | `vault_exists` for the second one |
 | none on `filing_period_uq` | A second return for one period. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | `state_conflict` for the second one |
+| none on `index_snapshot_pkey` | Two first snapshots of one vault at the same time. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | None. The second save ends without a change |
 | `23505` on `unlock_method_one_new_uq` | Two replacements of the same kind at the same time | `state_conflict` |
 | `23505` on `key_change_one_running_uq` | A second key change while one runs | `key_change_running` |
 | `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |
@@ -218,6 +219,8 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - `FilingDao` gives a `LockedFiling`: the `LockedRecord` of the return and the ID of its period.
 - `FrozenFilingDao` gives a `LockedFrozenFiling`: the `LockedRecord` with the version 1, the ID of the return and the time of the freeze. A list has the newest copy first. Its only `UPDATE` takes a `RelockedCopy` (section 6.13).
 - `DataKeys` of `docvault.service.vault` deletes the data keys of a record for the other features, because they may not use `DataKeyDao`. It takes the names of the records (`RecordName`: type and ID) and deletes the keys of all their versions.
+- `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document and the ID of its upload. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
+- `UploadDao.update` and `DocumentDao.update` refuse with `version_conflict` or `not_found` themselves (statement 13.3). `IndexSnapshotDao` answers yes or no, because no user waits for a snapshot.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
 - `AccessLogDao.add` finds the `LogUserId` of the transaction itself. If the user has no row, it fails: no action ends without its line.
@@ -229,13 +232,14 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `KeyChangeDao` | `key_change`, `old_vault_key` | app |
 | `DataKeyDao` | `data_key` | app |
 | `VaultSessionDao`, `UnlockCheckDao` | `session.*` | app; `VaultSessionSweepDao` worker |
-| `StoredObjectDao` | `stored_object` | app; `ObjectPurgeDao` worker |
+| `StoredObjectDao`, `FileDeletionDao` | `stored_object` | app; `ObjectPurgeDao` worker |
 | `UploadDao`, `PageSetDao`, `DocumentDao`, `ValueSetDao`, `SplitPlanDao` | same names | app |
 | `IndexSnapshotDao` | `index_snapshot` | app |
 | `JobDao` | `job`, `job_attempt`, `job_result` | app; `JobWorkDao` worker |
 | `ConsentDao`, `AiMonthDao` | `consent`, `ai_month` | app; `AiWorkDao` worker |
 | `AgentRunDao`, `ProposalDao`, `OpenQuestionDao` | same names | app |
 | `PeriodDao`, `FilingDao`, `FrozenFilingDao` | same names | app |
+| `RowDeletionDao` | `upload`, `document`: locks and IDs for their deletion | app |
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
@@ -246,7 +250,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 
 ## 6. Schema
 
-The blocks below are the full content of the migrations, in the order of the plan. Four files came first and have an earlier number: `V5` (section 6.12), `V6` (section 6.5), `V7` (section 6.8) and `V10` (section 6.13). Grants and policies are in section 7; in the real files they stand directly after the tables of the same migration.
+The blocks below are the full content of the migrations, in the order of the plan. Five files came first and have an earlier number: `V5` (section 6.12), `V6` (section 6.5), `V7` (section 6.8), `V10` (section 6.13) and `V13` (section 6.11). Grants and policies are in section 7; in the real files they stand directly after the tables of the same migration.
 
 ### 6.1 `V1__db_schemas.sql`, `V2__account_user.sql`
 
@@ -485,7 +489,7 @@ CREATE TABLE audit.access_log (
   CONSTRAINT access_log_action_ck CHECK (action ~ '^[A-Z][A-Z_]{2,39}$'),
   CONSTRAINT access_log_reason_ck CHECK (reason IS NULL OR (action = 'VAULT_LOCKED' AND reason IN
     ('IDLE', 'TOTAL', 'USER_LOCK', 'USER_LOCK_ALL', 'USER_ENDED_SESSION', 'LOGOUT', 'LOGIN_CHANGED',
-     'METHOD_REMOVED', 'ACCOUNT_CLOSING')))
+     'METHOD_REMOVED', 'ACCOUNT_CLOSING', 'UNLOCK_FAILED')))
 );
 CREATE INDEX access_log_user_ix ON audit.access_log (log_user_id, id DESC);
 CREATE INDEX access_log_at_ix   ON audit.access_log (at);
@@ -564,7 +568,7 @@ CREATE INDEX document_upload_ix ON vault.document (vault_id, upload_id);
 
 The primary key starts with `vault_id`, because each read names the vault. IDs are random, so an ID is unique in practice over all vaults.
 
-### 6.8 `V7__web_idempotency.sql`, `V13__deletion_task.sql`
+### 6.8 `V7__web_idempotency.sql`, `V14__deletion_task.sql`
 
 ```sql
 CREATE TABLE vault.idempotency_key (
@@ -596,6 +600,7 @@ CREATE TABLE vault.deletion_task (
   CONSTRAINT deletion_task_type_ck   CHECK (target_type IN ('ACCOUNT', 'PERIOD', 'UPLOAD', 'DOCUMENT', 'AGENT_RUN',
     'FROZEN_FILING', 'UNLOCK_METHOD')),
   CONSTRAINT deletion_task_target_ck CHECK ((target_type = 'ACCOUNT') = (target_id IS NULL)),
+  CONSTRAINT deletion_task_vault_ck  CHECK (vault_id IS NOT NULL OR target_type = 'ACCOUNT'),
   CONSTRAINT deletion_task_step_ck   CHECK (step IN ('NEW', 'LOCKED_OUT', 'KEYS', 'OBJECTS', 'ROWS', 'LOGIN', 'LISTED')),
   CONSTRAINT deletion_task_state_ck  CHECK (state IN ('PLANNED', 'RUNNING', 'DONE', 'CANCELLED')),
   CONSTRAINT deletion_task_done_ck   CHECK ((state IN ('DONE', 'CANCELLED')) = (finished_at IS NOT NULL))
@@ -610,7 +615,7 @@ CREATE INDEX deletion_task_due_ix ON vault.deletion_task (due_at) WHERE state IN
 - Both values come from `IdempotencyKey` in `vault-crypto`. The key is the 16 bytes of the UUID. `key_hash` is their SHA-256. The HMAC message is the path as it came, one byte 0, then the body as it came. No key of the vault takes part, so it also works while the vault is locked.
 - `IdempotencyPurge` runs at the start and then daily, in parts of 500 rows (T), and only while the instance has the lock. A row counts until it is deleted.
 
-### 6.9 `V14__ai_consent_and_month.sql`
+### 6.9 `V15__ai_consent_and_month.sql`
 
 ```sql
 CREATE TABLE vault.consent (
@@ -650,7 +655,7 @@ CREATE TABLE vault.ai_month (
 
 The state `ACTIVE`, `WITHDRAWN` or `OUTDATED` of a consent is calculated: `withdrawn_at`, and a comparison with the provider list of the configuration. A new consent for the same purpose closes the older row, also of another provider, in the same transaction.
 
-### 6.10 `V15__job_tables.sql`, `V16__ops_runner_state.sql`
+### 6.10 `V16__job_tables.sql`, `V17__ops_runner_state.sql`
 
 ```sql
 CREATE TABLE vault.job (
@@ -752,10 +757,10 @@ CREATE TABLE ops.runner_state (
 - The result itself is an S3 object (`RESULT`), not a column. A result can arrive after the lock. Then only the worker role can store it, and this role never touches a `locked_` column.
 - `job.epoch` belongs to the result secret. The key of `locked_content` is a normal data key with its own epoch.
 
-### 6.11 `V17` to `V20`: page sets, index, values, split
+### 6.11 `V18`, `V13`, `V19`, `V20`: page sets, index, values, split
 
 ```sql
--- V17__document_page_set.sql
+-- V18__document_page_set.sql
 CREATE TABLE vault.page_set (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -774,7 +779,7 @@ CREATE TABLE vault.page_set (
   CONSTRAINT page_set_format_ck  CHECK (format_version >= 1)
 );
 
--- V18__search_index_snapshot.sql
+-- V13__search_index_snapshot.sql
 CREATE TABLE vault.index_snapshot (
   vault_id        UUID PRIMARY KEY REFERENCES vault.vault (id) ON DELETE CASCADE,
   version         INT    NOT NULL DEFAULT 1,
@@ -1023,9 +1028,9 @@ GRANT EXECUTE ON FUNCTION vault.may_access(uuid) TO docvault_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON
   vault.app_user, vault.vault, vault.unlock_method, vault.data_key,
-  vault.upload, vault.page_set, vault.document, vault.value_set, vault.split_plan,
-  vault.index_snapshot, vault.job, vault.job_attempt, vault.job_result, vault.consent, vault.ai_month,
-  vault.agent_run, vault.proposal, vault.open_question, vault.deletion_task
+  vault.page_set, vault.value_set, vault.split_plan,
+  vault.job, vault.job_attempt, vault.job_result, vault.consent, vault.ai_month,
+  vault.agent_run, vault.proposal, vault.open_question
   TO docvault_app;
 
 -- No session or check moves to another vault, user or login, and no session gets a later total end.
@@ -1033,6 +1038,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
 GRANT SELECT, INSERT, DELETE ON session.vault_session, session.unlock_check TO docvault_app;
 GRANT UPDATE (last_active_at, idle_ends_at) ON session.vault_session TO docvault_app;
 GRANT UPDATE (state, expires_at, ended_at) ON session.unlock_check TO docvault_app;
+
+-- No row moves to another vault or upload.
+GRANT SELECT, INSERT, DELETE ON vault.upload, vault.document, vault.index_snapshot TO docvault_app;
+GRANT UPDATE (version, locked_content, updated_at) ON vault.upload, vault.document TO docvault_app;
+GRANT UPDATE (version, padded_bytes, locked_content, saved_at) ON vault.index_snapshot TO docvault_app;
 
 -- No row moves to another vault, period or return. Of a frozen copy only the encryption can become new.
 GRANT SELECT, INSERT, DELETE ON vault.period, vault.filing, vault.frozen_filing TO docvault_app;
@@ -1042,6 +1052,10 @@ GRANT UPDATE (locked_content) ON vault.frozen_filing TO docvault_app;
 -- No file moves to another vault or record. A new name and format come only with a new encryption.
 GRANT SELECT, INSERT, DELETE ON vault.stored_object TO docvault_app;
 GRANT UPDATE (object_name, format_version, state, stored_at, delete_after) ON vault.stored_object TO docvault_app;
+
+-- No deletion task gets another user, vault, target or time.
+GRANT SELECT, INSERT, DELETE ON vault.deletion_task TO docvault_app;
+GRANT UPDATE (step, state, finished_at) ON vault.deletion_task TO docvault_app;
 
 -- Nobody changes an old key, and a key change goes only with its vault.
 GRANT SELECT, INSERT, DELETE ON vault.old_vault_key TO docvault_app;
@@ -1098,6 +1112,10 @@ CREATE POLICY own_vault ON session.vault_session AS RESTRICTIVE FOR INSERT TO do
 CREATE POLICY own_vault ON session.unlock_check AS RESTRICTIVE FOR INSERT TO docvault_app
   WITH CHECK (vault.may_access(vault_id));
 
+-- the vault and the target of a deletion task go to the delete list, so they are never those of another user
+CREATE POLICY own_vault ON vault.deletion_task AS RESTRICTIVE FOR INSERT TO docvault_app
+  WITH CHECK (vault_id IS NULL OR vault.may_access(vault_id));
+
 -- access log: by the random log ID
 ALTER TABLE audit.access_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit.access_log FORCE ROW LEVEL SECURITY;
@@ -1122,7 +1140,7 @@ CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
 | `vault.ai_month` | all | - | `input_tokens`, `output_tokens`, `cost_micros`, `reserved_micros` | - | Settle the cost |
 | `vault.deletion_task` | all | - | - | yes | Pick the next task, purge |
 | `vault.idempotency_key` | `sub`, `key_hash`, `expires_at` | - | - | yes | `IdempotencyPurge` |
-| `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep`, back-channel logout, vault cookie with the login of another user (01, section 10.4) |
+| `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep` (only finds the users), back-channel logout, vault cookie with the login of another user (01, section 10.4) |
 | `session.unlock_check` | `id`, `sub`, `state`, `expires_at` | - | - | yes | `SessionSweep` |
 | `ops.runner_state` | all | all | all | yes | Runner heartbeat |
 | `ops.flyway_schema_history` | `installed_rank`, `version`, `success` | - | - | - | Start check 5 (09, section 13) |
@@ -1245,7 +1263,7 @@ interface SplitPlanContentV1 {
 }
 // vault.index_snapshot
 interface IndexSnapshotContentV1 {
-  indexVersion: string;                        // our own number: part 05, section 14.4
+  indexVersion: string;                        // our own number as a text: part 05, section 14.4
   files: { name: string; objectId: string; bytes: number; sha256: string }[];
   recordVersions: string;                      // hash over (record ID, version) of all indexed records
 }
@@ -1572,6 +1590,15 @@ One transaction with the application role:
 
 After the commit: delete the S3 objects, write the delete list, set the task to `DONE`. A crash here is repaired by `DeletionRun`.
 
+The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of the user starts at `ROWS`. A planned one starts at `NEW`, and `DeletionRun` does steps 1 to 4 of the list above when it is due. Rules:
+
+- The transaction locks the upload first, then changes the task. The end of an upload has the same order (part 05, section 3.4). So either the planned task is cancelled and the upload stays, or the upload is gone.
+- After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
+- An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
+- A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
+- A fault of S3 leaves the task where it is. The next round tries it again. When the fault is one of the whole storage, the round ends.
+- A deletion by the clock writes no line to the access log: the user never had this upload as a document.
+
 | Target | Special rule |
 |---|---|
 | Document | If it is not the last document of its upload, only the document and its value sets go. The file and the page sets stay until the last document is deleted |
@@ -1614,6 +1641,9 @@ One small JSON file per deletion in the bucket `control`:
   "at": "1970-01-01T00:00:00Z"
 }
 ```
+
+- The name of the file is the ID of the task, and the day is the one of `at`. So a second try on the same day replaces the file. On the next day it adds one, which does no harm.
+- `at` is the time of the database after the rows were gone, with its parts of a second. A rounded time could lie before a backup that still has the rows.
 
 After a restore, and before the first login is possible, a command of `vault-service` reads all files whose time is after the backup:
 
@@ -1775,7 +1805,6 @@ What this means:
 | Point | How to close it |
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
-| Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | Size assumptions of section 17. Page images and text are measured with 40 scanned pages (spike 2, [record](../spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
 
@@ -1783,7 +1812,7 @@ What this means:
 
 ## 19. Build slices
 
-Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (the corpus of DM18, the access log and the idempotency keys of DM8, and the periods of DM19 came first and have `V5`, `V6`, `V7` and `V10`), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
+Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (the corpus of DM18, the access log and the idempotency keys of DM8, the periods of DM19 and the index snapshot of DM16 came first and have `V5`, `V6`, `V7`, `V10` and `V13`), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
 
 | No. | Slice | Needs | Done when |
 |---|---|---|---|
@@ -1793,16 +1822,16 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM4 | `V3` table `vault`, `may_access`, first policies, `VaultDao`, `VaultRef` | DM3 | Two `TEST-` users: each sees only its vault, also with raw SQL |
 | DM5 | Column list test and policy test | DM4 | A new column without a line in the file makes the test red |
 | DM6 | `V8`: methods, data keys, key change, epoch trigger | DM4 | Epoch test with two connections passes |
-| DM7 | `V9` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it with the worker role |
+| DM7 | `V9` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it as its user, with a line in the access log |
 | DM8 | `V6` access log, `AccessLogDao`, clean-up role; `V7` idempotency keys | DM4 | Log test passes; the same key twice for one `sub` gives one row |
 | DM9 | `V11` stored objects, S3 client, write in three steps | DM6, 01: stream format | A stop between the steps leaves no row in `STORED` without an object |
 | DM10 | Padding frame and `RecordFormat` with one type (`upload`) | DM6 | Padding test passes; the `TEST-` sample `v1.bin` opens |
 | DM11 | `V12` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
-| DM12 | `V13`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
+| DM12 | `V14`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
 | DM13 | Account deletion steps and the delete list | DM12, DM8 | After a stop at each step the task finishes; no row with the `sub` is left |
-| DM14 | `V14` to `V16`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
+| DM14 | `V15` to `V17`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
 | DM15 | Cost reservation and settlement | DM14 | Two parallel reservations cannot pass the limit; a repeated end message changes nothing |
-| DM16 | `V17`, `V18`: page sets and index snapshot | DM14 | A result of 40 pages is stored and deleted without an orphan |
+| DM16 | `V18`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
 | DM17 | `V19`, `V20`: value sets and split plans | DM16 | Two writers with the same version: one gets a conflict |
 | DM18 | `V5`: corpus | DM2 | A second approved version for the same source and year is refused |
 | DM19 | `V21`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |

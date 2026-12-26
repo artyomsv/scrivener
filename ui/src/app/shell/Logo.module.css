@@ -47,6 +47,19 @@
   line-height: 0.8;
 }
 
+/* Above a page for everybody, on a phone: the language switch stands beside it. */
+@media (max-width: 39.99rem) {
+  .logo:not(.narrow, .large) .symbol {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+
+  .logo:not(.narrow, .large) .name {
+    padding-top: 0.6rem;
+    font-size: 1.28rem;
+  }
+}
+
 @media (max-width: 23.99rem), (min-width: 40rem) and (max-width: 63.99rem) {
   .narrow .name {
     display: none;

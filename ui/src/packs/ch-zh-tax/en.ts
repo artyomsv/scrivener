@@ -182,6 +182,8 @@ export const en: Record<string, string> = {
     "Circular 11a: costs of illness, accident and disability (Kreisschreiben)",
   "ch-zh-tax.src.estv_circular_18a":
     "Circular 18a: payments into and out of pillar 3a (Kreisschreiben)",
+  "ch-zh-tax.src.estv_circular_30":
+    "Circular 30: taxation of couples and families (Kreisschreiben)",
   "ch-zh-tax.src.estv_form_11":
     "Instructions for the salary certificate, form 11 (Lohnausweis)",
   "ch-zh-tax.src.ch_dbg": "Law on the federal tax (DBG, SR 642.11)",
@@ -333,6 +335,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.line.debts.3200": "Total private debts",
   "ch-zh-tax.line.debts.3201": "Total private interest paid on debts",
   "ch-zh-tax.line.debts.debt": "Debt on 31 December",
+  "ch-zh-tax.line.debts.interest": "Interest on debts",
   "ch-zh-tax.sec.health": "Form 370, list of illness and accident costs",
   "ch-zh-tax.line.health.300":
     "Own share by the statement of the health insurer and other insurers",
@@ -475,6 +478,10 @@ export const en: Record<string, string> = {
   "ch-zh-tax.own.meal_days_p2": "Days with a meal outside, person 2",
   "ch-zh-tax.own.shift_days_p1": "Days with shift or night work, person 1",
   "ch-zh-tax.own.shift_days_p2": "Days with shift or night work, person 2",
+  "ch-zh-tax.own.part_time_p1":
+    "Did you work part-time in your main job? (person 1)",
+  "ch-zh-tax.own.part_time_p2":
+    "Did you work part-time in your main job? (person 2)",
   "ch-zh-tax.own.job_costs_actual_p1": "Actual other job costs, person 1",
   "ch-zh-tax.own.job_costs_actual_p2": "Actual other job costs, person 2",
   "ch-zh-tax.own.side_job_costs_actual_p1":
@@ -491,6 +498,8 @@ export const en: Record<string, string> = {
     "Conditions for the education deduction are met, person 2",
   "ch-zh-tax.own.adult_children_in_education":
     "Adult children in their first education",
+  "ch-zh-tax.own.child_upkeep":
+    "Your own or adopted child. Under 18: do you have parental care or custody, and do you provide for the child? From 18: do you pay most of its living costs, because it cannot pay them itself?",
   "ch-zh-tax.own.children_outside_household": "Children outside the household",
   "ch-zh-tax.own.shared_custody":
     "Custody shared with a parent outside this tax return",
@@ -529,6 +538,33 @@ export const en: Record<string, string> = {
     "Meals and shift work together, to compare with the work days and the limit of the year",
   "ch-zh-tax.step.year_limit": "At most the deduction for one year",
   "ch-zh-tax.step.round_francs": "Rounded to whole francs",
+  "ch-zh-tax.note.job_costs_above_salary":
+    "The flat amount or the costs are higher than the salary of this job, or the salary is missing. Please check.",
+  "ch-zh-tax.note.job_costs_part_time":
+    "This is the full flat amount. With part-time work or work in only a part of the year, the federal tax reduces it appropriately; for the canton this is open. Answer the question about part-time work and check the salary period.",
+  "ch-zh-tax.note.job_costs_proof":
+    "Actual costs: you must prove all costs and add a list. The steps show the flat amount too.",
+  "ch-zh-tax.note.job_costs_zero":
+    "Your actual costs are 0. So there is no flat amount either. Check this or delete the entry.",
+  "ch-zh-tax.note.job_costs_flat_and_actual":
+    "The flat amount and the actual costs are both in the form. Only one of them counts.",
+  "ch-zh-tax.step.job_costs_share": "Percentage of the salary of this job",
+  "ch-zh-tax.step.job_costs_flat": "Flat amount, with its minimum and maximum",
+  "ch-zh-tax.step.job_costs_actual": "Actual costs from your entry",
+  "ch-zh-tax.note.asset_costs_flat":
+    "The flat amount is only for securities that others manage, without bank balances and loans. Do you import the bank tax statement? Then its costs are already in the form: do not type them again.",
+  "ch-zh-tax.note.asset_costs_actual":
+    "Actual costs: you must fully prove the payment and that the costs are deductible. Do you import the bank tax statement? Then its costs are already in the form: do not type them again.",
+  "ch-zh-tax.note.asset_costs_zero":
+    "The kind that you chose gives 0, the other one does not. Check your choice.",
+  "ch-zh-tax.note.party_donation":
+    "Not checked: the party must be in the federal register of parties, have a seat in a cantonal parliament, or have reached 3% of the votes in a canton.",
+  "ch-zh-tax.own.asset_cost_kind":
+    "Costs of asset management: flat amount or actual costs",
+  "ch-zh-tax.step.asset_cost_base": "Tax value of the securities",
+  "ch-zh-tax.step.asset_cost_flat":
+    "Flat amount from the tax value, at most the limit",
+  "ch-zh-tax.step.asset_cost_actual": "Actual costs from the papers",
   "ch-zh-tax.note.childcare_child":
     "To check: the paper does not say which child an amount is for.",
   "ch-zh-tax.note.childcare_values":
@@ -541,6 +577,10 @@ export const en: Record<string, string> = {
     "To check: the year of birth of a child is missing or does not fit the tax year.",
   "ch-zh-tax.note.adult_children":
     "To check: more adult children in first education are stated than recorded.",
+  "ch-zh-tax.note.child_which_adult":
+    "To check: not all adult children are in first education, and you do not pay for all of them. It is open for which child the deduction is.",
+  "ch-zh-tax.note.child_adult_means":
+    "No deduction for an adult child that can pay for itself. The canton assumes this from CHF 25'000 of taxable income or CHF 100'000 of liquid assets.",
   "ch-zh-tax.step.childcare_cost":
     "Childcare costs of a paper without meals and contributions of others",
   "ch-zh-tax.step.childcare_cost_flat":
@@ -580,6 +620,40 @@ export const en: Record<string, string> = {
     "The withholding tax (Verrechnungssteuer) on the papers does not fit gross income A. Please check it.",
   "ch-zh-tax.note.debts_above_assets":
     "The debts are higher than the assets. Please check what the form asks for here.",
+  "ch-zh-tax.note.bank_import":
+    "Import this PDF in ZHprivateTax. Do not type the lines. Compare this amount after the import.",
+  "ch-zh-tax.note.bank_imported_debt":
+    "After the import of the electronic tax statement (eSteuerauszug), check if ZHprivateTax already has the debt and its interest. Type only what is missing.",
+  "ch-zh-tax.note.bank_imported_costs":
+    "Look after the import of the electronic tax statement (eSteuerauszug) if ZHprivateTax already has these costs. Type them only if they are missing.",
+  "ch-zh-tax.note.bank_compare":
+    "An electronic tax statement (eSteuerauszug) is part of this total. Compare it after the import in ZHprivateTax.",
+  "ch-zh-tax.note.bank_depot_total":
+    "Tax statement without a barcode: type only the total of the depot, with the kind of security Depot/Steuerauszug. Upload the full statement as a document.",
+  "ch-zh-tax.note.bank_account":
+    "Interest statement: type this account as one line of its own.",
+  "ch-zh-tax.note.bank_unclear":
+    "It is open whether this paper is an electronic tax statement (eSteuerauszug) with barcode pages. Please check or add the field for it.",
+  "ch-zh-tax.note.total_compare":
+    "ZHprivateTax calculates this total itself. Use it only to compare.",
+  "ch-zh-tax.note.deductions_above_income":
+    "The deductions are higher than the income. Please check what the form asks for here.",
+  "ch-zh-tax.note.debt_interest_limit":
+    "The interest is higher than the limit. With real estate, the limit can be higher. Please check.",
+  "ch-zh-tax.note.debt_interest_private":
+    "Only private interest on debts. No deduction here for repayments, leasing rates and rent for building rights (Baurechtszins).",
+  "ch-zh-tax.note.two_earners_unclear":
+    "The lower earned income is not clear, and the deduction depends on it. Possible reasons: daily or family allowances, a purchase into pillar 3a, a purchase into the pension fund without a person, or self-employed work, also together. Please check.",
+  "ch-zh-tax.step.debt_interest_limit":
+    "Limit: income from assets and the fixed amount",
+  "ch-zh-tax.step.two_earners_income": "Earned income of one person",
+  "ch-zh-tax.step.two_earners_costs":
+    "Job costs and pension payments of this person",
+  "ch-zh-tax.step.two_earners_rest": "Remaining earned income",
+  "ch-zh-tax.step.two_earners_lower": "The lower one of the two, not below 0",
+  "ch-zh-tax.step.two_earners_share":
+    "Share, at least the smallest and at most the largest amount",
+  "ch-zh-tax.step.income_less_deductions": "Income less deductions",
   "ch-zh-tax.step.add_amounts": "Sum",
   "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",
   "ch-zh-tax.step.round_to_five_rappen": "Rounded to 5 Rappen",
