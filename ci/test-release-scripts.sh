@@ -30,7 +30,7 @@ same() { # title, expected, actual
 # shellcheck source=ci/planted-faults.sh
 . "$root/ci/planted-faults.sh"
 
-export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 TEST_ANSWERS=$answers
+export GIT_CONFIG_GLOBAL=$work/gitconfig GIT_CONFIG_NOSYSTEM=1 TEST_ANSWERS=$answers TEST_GITHUB=$github
 
 save() { # One commit with all changes, on the master of "GitHub". Prints its ID
   git -C "$mine" add -A
@@ -45,7 +45,9 @@ make_repository() {
   git init -q --object-format=sha256 -b master "$mine"
   git -C "$mine" config user.name TEST
   git -C "$mine" config user.email TEST@invalid
-  git -C "$mine" remote add origin "$github"
+  # The scripts see the real address, and git goes to the folder.
+  git config --global "url.$github.insteadOf" https://github.com/artyomsv/scrivener
+  git -C "$mine" remote add origin https://github.com/artyomsv/scrivener
   git -C "$root" archive HEAD README.md .gitignore .gitleaks.toml changelog.d ci tools/changelog tools/migrations |
     tar -x -C "$mine"
   cp "$scripts"/release-{pr,tag,tools}.sh "$mine/ci/"
@@ -59,10 +61,14 @@ EOF
   cat >"$mine/ci/merge-check.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$TEST_ANSWERS/merge-check"
+if [[ -e $TEST_ANSWERS/race ]]; then git -C "$TEST_GITHUB" update-ref "$(<"$TEST_ANSWERS/race")" refs/heads/master; fi
 exit "$(cat "$TEST_ANSWERS/gates")"
 EOF
   cat >"$mine/ci/hooks/pre-commit" <<'EOF'
 #!/usr/bin/env bash
+if [[ -e $TEST_ANSWERS/race ]]; then
+  env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE git -C "$TEST_GITHUB" update-ref "$(<"$TEST_ANSWERS/race")" refs/heads/master
+fi
 exit "$(cat "$TEST_ANSWERS/hook")"
 EOF
   cat >"$work/bin/gh" <<'EOF'
@@ -73,6 +79,7 @@ case "$1 $2" in
   "pr create")
     [[ ! -e $TEST_ANSWERS/no-pr ]] || exit 1
     cp "${*: -1}" "$TEST_ANSWERS/text"
+    [[ $(wc -c <"$TEST_ANSWERS/text") -le 65536 ]] || exit 1
     echo "${*:1:$#-1}" >>"$TEST_ANSWERS/calls"
     ;;
   "workflow run") echo "$*" >>"$TEST_ANSWERS/calls" ;;
@@ -133,12 +140,18 @@ test_pr() {
   same "a candidate with a green full run" "0 pr create" "$(run release-pr.sh "$version" --real) $(calls)"
 }
 test_stop() {
+  local code
   reset
   printf '1\nRED  no_candidate\n' >"$answers/full-run"
   same "no candidate stops it" 1 "$(run release-pr.sh "$version" --real)"
   same "no candidate: the code, and nothing is changed" "yes " "$(says "no candidate: no_candidate") $(refs)$(calls)"
-  echo 2 >"$answers/full-run"
-  same "a full run that cannot be read stops it" "1 " "$(run release-pr.sh "$version" --real) $(refs)$(calls)"
+  # "1" alone, a code of a program that was stopped, and green without a commit
+  for code in 2 1 137 0; do
+    echo "$code" >"$answers/full-run"
+    same "an unknown answer about the full run stops it: $code" "1 " "$(run release-pr.sh "$version" --real) $(refs)$(calls)"
+  done
+  printf '137\ncommit %s\n' "$start" >"$answers/full-run"
+  same "a stopped check with a commit stops it too" "1 " "$(run release-pr.sh "$version" --real) $(refs)$(calls)"
   reset
   echo 1 >"$answers/hook"
   same "a red hook stops it" "1 " "$(run release-pr.sh "$version" --real) $(refs)$(calls)"
@@ -169,6 +182,55 @@ test_dry() {
   same "a dry run of the tag" "0 " "$(run release-tag.sh "$version" --dry-run) $(refs)"
   same "a dry run of the tag asks for the gates" "--wait 30 $release" "$(cat "$answers/merge-check")"
 }
+# Somebody makes the branch or the tag after the first look. Only the push itself can see it.
+test_race() {
+  reset
+  echo "refs/heads/release/v$version" >"$answers/race"
+  same "a branch that appears later stays as it is" "1 $start " \
+    "$(run release-pr.sh "$version" --real) $(git -C "$github" rev-parse "refs/heads/release/v$version") $(calls)"
+  reset
+  merge_release
+  echo "refs/tags/v$version" >"$answers/race"
+  same "a tag that appears later stays as it is" "1 $later" \
+    "$(run release-tag.sh "$version" --real) $(git -C "$github" rev-parse "refs/tags/v$version")"
+}
+test_place() {
+  local address
+  reset
+  for address in https://github.com/TEST/scrivener https://test.invalid/artyomsv/scrivener "$github"; do
+    git -C "$mine" config remote.origin.url "$address"
+    same "origin is another place: ${address##*://}" "1 1 " \
+      "$(run release-pr.sh "$version" --real) $(run release-tag.sh "$version" --real) $(refs)$(calls)"
+  done
+  git -C "$mine" config remote.origin.url "https://TEST-user:TEST-word@test.invalid/artyomsv/scrivener"
+  run release-pr.sh "$version" --real >/dev/null
+  same "the address is not in the log" 0 "$(grep -c TEST-word "$work/out")"
+  git -C "$mine" config remote.origin.url https://github.com/artyomsv/scrivener
+  git -C "$mine" config remote.origin.pushurl "$github"
+  same "origin has another place for a push" "1 1 " \
+    "$(run release-pr.sh "$version" --real) $(run release-tag.sh "$version" --real) $(refs)$(calls)"
+  git -C "$mine" config --unset remote.origin.pushurl
+  merge_release
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$mine/ci/merge-check.sh"
+  echo 1 >"$answers/gates"
+  same "the check of the gates comes from master, not from the folder" "1 " "$(run release-tag.sh "$version" --real) $(refs)"
+}
+test_long() {
+  local number
+  reset
+  for number in {1..300}; do
+    printf -- '---\nheadline: TEST-%s works\nupgrade: none\n---\n\n- %s\n' "$number" "$(printf 'a sentence without a meaning %.0s' {1..9})" \
+      >"$mine/changelog.d/added-test-$number.md"
+  done
+  save >/dev/null
+  same "a text that is too long: a dry run shows the cut" "0 yes" \
+    "$(run release-pr.sh "$version" --dry-run) $(says "This text is cut")"
+  same "a text that is too long is cut, and the pull request opens" "0 1" \
+    "$(run release-pr.sh "$version" --real) $(grep -cF "/blob/release/v$version/CHANGELOG.md" "$answers/text")"
+  same "the next step is still in it" 1 "$(grep -cF "ci/release-tag.sh $version --real" "$answers/text")"
+  same "the branch has the whole text" 300 "$(git -C "$github" show "refs/heads/release/v$version:CHANGELOG.md" | grep -c 'TEST-[0-9]')"
+}
+
 # Everything is ready here, so only the missing word stops a real start.
 test_word() {
   local words
@@ -229,7 +291,7 @@ plant() { fault_later "$2" find_fault "$@"; }
 
 only=${1:-}
 make_repository
-for group in pr stop dry word tag; do
+for group in pr stop dry word race place long tag; do
   if [[ -z $only || $only == "$group" ]]; then "test_$group"; fi
 done
 if [[ -z ${SCRIPTS:-} ]]; then
@@ -249,6 +311,14 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant tag "a newer release does not move the older one" release-tag.sh 's/^  release=$commit/  release=${release:-$commit}/;s/|| has_version "$release^1"/|| false/'
   plant tag "a red gate gives no tag" release-tag.sh '/^  1) stop/s/stop.*;;/;;/'
   plant tag "a tag is made once" release-tag.sh '/exists already/d;s/^git \(.*\) --force-with-lease=[^ ]*/true \1/;s/^  stop "the tag cannot.*/  true/'
+  plant race "a branch that appears later stays as it is" release-pr.sh 's/--force-with-lease=[^ ]*/--force/'
+  plant race "a tag that appears later stays as it is" release-tag.sh 's/--force-with-lease=[^ ]*/--force/'
+  plant stop "an unknown answer about the full run stops it: 1" release-pr.sh '/^  \[\[ $no_candidate =~/d'
+  plant stop "an unknown answer about the full run stops it: 137" release-pr.sh '/^\[\[ ($code -eq 0/,/cannot be read/d'
+  plant place "origin is another place: github.com/TEST/scrivener" release-tools.sh '/^  \[\[ $address =~/d'
+  plant place "origin has another place for a push" release-tools.sh '/^  \[\[ -z $(git.*pushurl/,/stop/d'
+  plant place "the check of the gates comes from master, not from the folder" release-tag.sh 's|^"$work/ci/merge|"$here/merge|'
+  plant long "a text that is too long is cut, and the pull request opens" release-pr.sh 's/^max_text=60000/max_text=600000/'
   fault_results
 fi
 

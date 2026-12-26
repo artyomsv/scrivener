@@ -27,6 +27,14 @@ check_tools() {
   gh auth status --active >/dev/null 2>&1 || wrong "gh has no login: gh auth login"
 }
 
+check_origin() { # Sets $address. It can hold a token, so it is never a word of a program and never in a text
+  address=$(git -C "$here" config --get-all remote.origin.url || true)
+  local form='^(https://([^/@[:space:]]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)artyomsv/scrivener(\.git)?/?$'
+  [[ $address =~ $form ]] || stop "origin is not artyomsv/scrivener on GitHub. Nothing is changed"
+  [[ -z $(git -C "$here" config --get-all remote.origin.pushurl || true) ]] ||
+    stop "origin has another address for a push (pushurl). Nothing is changed"
+}
+
 load_master() { # Sets $master to its newest commit on GitHub
   [[ $(git -C "$here" rev-parse --is-shallow-repository) == false ]] || wrong "this folder has not the whole history"
   git -C "$here" fetch --quiet origin '+refs/heads/master:refs/remotes/origin/master' || stop "GitHub does not answer"

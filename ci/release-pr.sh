@@ -14,6 +14,7 @@
 set -euo pipefail
 
 repository=artyomsv/scrivener
+max_text=60000 # bytes. GitHub refuses more than 65,536 characters in a pull request
 here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=ci/release-tools.sh
 . "$here/release-tools.sh"
@@ -41,12 +42,13 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n $mode ]] || wrong "say --dry-run to only look, or --real to make the release pull request"
 check_tools
+check_origin
 load_master
 
 branch=release/v$version
 open=$(git -C "$here" ls-remote --heads origin 'refs/heads/release/v*' | sed 's|.*refs/heads/||' | paste -sd ' ' -) ||
   stop "GitHub does not answer"
-[[ -z $open ]] || stop "a release is open: $open. Merge or close it, and delete its branch"
+[[ -z $open ]] || stop "a release is open: $open. Merge or close it. Then delete its branch: git push origin --delete <branch>"
 
 # The copy has the hooks of the newest master, and your name for the commit.
 copy=$work/copy
@@ -65,8 +67,14 @@ node "$copy/tools/changelog/changelog.mjs" check-release "$version" >/dev/null |
 git -C "$copy" add --all
 others=$(git -C "$copy" diff --cached --name-only --no-renames | grep -vE '^(CHANGELOG\.md$|releases\.json$|changelog\.d/)' || true)
 [[ -z $others ]] || stop "the release would change more than the changelog"
+node "$copy/tools/changelog/changelog.mjs" section "$version" >"$work/section"
 {
-  node "$copy/tools/changelog/changelog.mjs" section "$version"
+  # Whole lines only. The branch has the whole text.
+  LC_ALL=C awk -v max="$max_text" '{ size += length($0) + 1; if (size > max) exit; print }' "$work/section"
+  if [[ $(wc -c <"$work/section") -gt $max_text ]]; then
+    printf '\n**This text is cut, because it is too long for GitHub.** The whole text: https://github.com/%s/blob/%s/CHANGELOG.md\n' \
+      "$repository" "$branch"
+  fi
   # shellcheck disable=SC2016 # These signs are Markdown.
   printf '\n---\n\nMerge nothing that changes an image while this is open. After the merge: `ci/release-tag.sh %s --real`\n' "$version"
 } >"$work/text"
@@ -75,11 +83,15 @@ others=$(git -C "$copy" diff --cached --name-only --no-renames | grep -vE '^(CHA
 code=0
 (cd "$copy" && ci/release-check.sh --full-run) >"$work/full-run" || code=$?
 image=$(awk '$1 == "commit" { print $2 }' "$work/full-run")
-case $code/$image in
-  2/*) stop "the candidate or the full run cannot be read" ;;
-  1/) no_candidate=$(awk '$1 == "RED" { print $2 }' "$work/full-run") ;;
-  *) no_candidate="" ;;
-esac
+no_candidate=""
+if [[ $code -eq 1 && -z $image ]]; then
+  no_candidate=$(awk '$1 == "RED" { print $2 }' "$work/full-run")
+  image=none
+  [[ $no_candidate =~ ^[a-z_]+$ ]] || image=""
+fi
+# Every other answer is unknown, and unknown is never green.
+[[ ($code -eq 0 || $code -eq 1) && $image =~ ^([0-9a-f]{64}|none)$ ]] ||
+  stop "the candidate or the full run cannot be read. Nothing is changed"
 
 if [[ $mode != --real ]]; then
   cat "$work/text"
@@ -97,7 +109,8 @@ fi
 git -C "$copy" -c core.hooksPath=ci/hooks commit --quiet --message "Release $version" ||
   stop "the commit is refused. Nothing is changed on GitHub"
 # The empty value: only when nobody made this branch in the meantime.
-git -C "$copy" push --quiet --force-with-lease="refs/heads/$branch:" "$(git -C "$here" remote get-url origin)" \
+printf '[remote "github"]\n\turl = %s\n' "$address" >>"$copy/.git/config"
+git -C "$copy" push --quiet --force-with-lease="refs/heads/$branch:" github \
   "HEAD:refs/heads/$branch" || stop "the branch cannot be pushed"
 gh pr create --repo "$repository" --base master --head "$branch" --title "Release $version" --body-file "$work/text" ||
   stop "the pull request is not open, but the branch is there. Delete it before the next try: git push origin --delete $branch"

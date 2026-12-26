@@ -23,7 +23,10 @@ is_version "$version" || wrong "usage: $0 <version as 1.2.3> --dry-run|--real"
 [[ $# -le 2 && ($mode == --dry-run || $mode == --real) ]] ||
   wrong "say --dry-run to only look, or --real to set the tag: $0 <version> --dry-run|--real"
 check_tools
+check_origin
 load_master
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 
 has_version() { # commit
   git -C "$here" cat-file blob "$1:releases.json" 2>/dev/null |
@@ -44,8 +47,11 @@ done < <(git -C "$here" rev-list --first-parent "$master" -- ':(top)releases.jso
 if [[ -z $release ]] || has_version "$release^1"; then stop "the commit that added this version is not clear"; fi
 echo "release-tag: $version is the commit $release"
 
+# From the newest master too: an old folder could know fewer gates.
+git -C "$here/.." archive "$master" ci/merge-check.sh ci/trusted-runs.sh ci/required-checks | tar -x -C "$work" ||
+  stop "the check of the gates cannot be read"
 code=0
-"$here/merge-check.sh" --wait "$wait_minutes" "$release" || code=$?
+"$work/ci/merge-check.sh" --wait "$wait_minutes" "$release" || code=$?
 case $code in
   0) ;;
   1) stop "a gate of this commit is red or did not end. No tag is made" ;;

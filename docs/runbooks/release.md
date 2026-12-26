@@ -25,13 +25,17 @@ gh workflow run release.yml                    # the dry run on GitHub
 
 ## 2. Release
 
-You need about 9 minutes and the clicks, if the full run is green. Else add up to 45 minutes.
+You need about 9 minutes and the clicks, if the full run is green. Else add up to 45 minutes. Start with the newest scripts:
+
+```bash
+git switch master && git pull
+```
 
 | Step | Do | Time |
 |---|---|---|
 | 1 | Tell everybody: merge nothing that changes an image until the tag is set | - |
 | 2 | `ci/release-pr.sh <version> --real`. It opens the pull request `Release <version>`, and starts the full run if the candidate has no green one | 1 min |
-| 3 | Read the text. Wait for the green gates, then merge | 3 min |
+| 3 | Read the text. Wait for the green gates, then merge. **Then delete the branch:** `git push origin --delete release/v<version>`. Else the next release stops | 3 min |
 | 4 | `ci/release-tag.sh <version> --real`. It waits for the gates of the release commit, and sets the tag there | 3 min |
 | 5 | Wait for the job `check` of `release.yml`. If it says `full_run_missing`, wait for the full run and start this job again | 60 s |
 | 6 | Read `release.json` in the summary. Then approve the environment `release`. **This is the release button** | - |
@@ -46,14 +50,23 @@ You need about 9 minutes and the clicks, if the full run is green. Else add up t
 | You see | It means | Do |
 |---|---|---|
 | `gh ... is too old` | An old `gh` cannot read our commit IDs | Update it |
-| `a release is open` | A branch `release/v...` is on GitHub | Finish that release. Or close its pull request and delete the branch |
+| `a release is open` | A branch `release/v...` is on GitHub | Is its pull request merged? Then only the branch is left: delete it with the command in the message. Is it open? Finish that release, or close it and delete the branch |
 | `say --dry-run to only look, or --real ...` | A word is missing, so nothing happened | Start again with the word that you mean |
 | `the changelog tool refuses this version` | The version is used or too small, or a fragment is wrong. The line above says which | Take the version of `next`, or repair the fragment on `master` |
 | `master has no candidate: build_runs` | The images of the last merge are not ready | Wait about 10 minutes, start again |
 | `master has no candidate:` and another code | See the table in [section 9.3](../spec/11-ci-cd-and-release.md#93-which-commit-needs-a-build) | Repair the cause. Nothing is changed on GitHub |
 | `the pull request is not open, but the branch is there` | GitHub took only the branch | Delete the branch with the command in the message, start again |
+| `origin is not artyomsv/scrivener`, or `(pushurl)` | Your folder sends to another place | Take a clone of `artyomsv/scrivener` |
+| `the candidate or the full run cannot be read` | The answer is unknown, and unknown is never green. Nothing is changed | Wait some minutes, start again |
+| `the commit is refused` | The secret scan or the file guard found something in the changelog | Repair the fragment on `master`, start again |
+| `the branch cannot be pushed` | GitHub does not answer, you have no right, or somebody made the branch in the meantime | Look with `git ls-remote --heads origin 'refs/heads/release/*'`. No branch: start again. A branch: see `a release is open` |
+| `the full run did not start` | The pull request is open, only the full run is missing | Do the command in the message. Do not start the script again |
+| `This text is cut` in the pull request | The text is too long for GitHub | Read the whole text in `CHANGELOG.md` on the branch |
+| A gate of the release pull request is red | Read the log of the red job | A machine or a server failed: `gh run rerun <run> --failed`. Else close the pull request, delete the branch, repair on `master`, start again |
+| The full run is red | The candidate is not good, or a machine failed | A machine failed: `gh run rerun <run> --failed`. Else repair on `master`. This gives a new candidate |
 | `no commit on master has this version` | The pull request is not merged | Step 3 |
 | `a gate of this commit is red or did not end` | No tag is made | Open the red run. Start its job again only when a machine or a server failed. Else repair on `master` and release the next version |
+| `the tag cannot be pushed` | GitHub does not answer, or somebody set the tag in the meantime. The script never moves a tag | Look with `git ls-remote --tags origin 'v<version>'`. No tag: start again. A tag: see the next row |
 | `the tag ... exists already` | Somebody set it, or the last start did | Look at the run of `release.yml` |
 | A code of the job `check` | See the table in [section 10.2](../spec/11-ci-cd-and-release.md#102-job-check) | - |
 
