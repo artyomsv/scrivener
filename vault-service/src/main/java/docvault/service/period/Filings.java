@@ -69,7 +69,7 @@ class Filings {
     }
 
     private FilingView add(Tx tx, VaultRef ref, OpenVault open, PeriodId period, FilingId id) {
-        PeriodContentV1 year = opened(open, periods.oneThatStays(tx, ref, period));
+        PeriodContentV1 year = opened(open, periods.one(tx, ref, period));
         Pack pack =
                 packs.pack(year.packId())
                         .filter(found -> found.yearSupport(year.year()) == YearSupport.FULL)

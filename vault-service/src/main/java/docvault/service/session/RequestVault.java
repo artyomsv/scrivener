@@ -46,6 +46,6 @@ public class RequestVault {
                         .orElseThrow(() -> new Refusal(ErrorCode.VAULT_LOCKED));
         VaultRef vault =
                 sql.asUser(mine::mine).orElseThrow(() -> new Refusal(ErrorCode.VAULT_LOCKED));
-        return vaults.withVault(vault.id(), session, work);
+        return vaults.withVault(vault.id(), session.sid().isEmpty() ? null : work);
     }
 }

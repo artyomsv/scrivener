@@ -45,7 +45,7 @@ public class FilingDao {
             """
             UPDATE vault.filing
                SET version = version + 1, locked_content = ?, updated_at = now()
-             WHERE vault_id = ? AND id = ? AND version = ?
+             WHERE vault_id = ? AND id = ? AND version >= ?
             """;
 
     /**
