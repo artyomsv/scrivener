@@ -453,7 +453,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 | State | What the user sees | Rule |
 |---|---|---|
-| **Start** | App name and a small progress sign | Until `/api/me` answers. After 10 s (T): "This takes longer than normal." |
+| **Start** | The frame with the name of the app. After 1 s (T): "The page is loading." with grey shapes and the progress sign (`Skeleton` with a title) | Until `/api/me` or the file of the page is there. A shorter wait shows nothing. After 10 s (T): "This takes longer than normal." |
 | **Loading** | Grey shapes in the form of the content (`Skeleton`), after 200 ms (T). `aria-busy` on the region, one announcement "Loading" | Old data stays while new data loads. No full-page spinner |
 | **Empty** | One sentence why it is empty and one button for the next step (`EmptyState`) | "No data" and "no match for the filter" are two different texts |
 | **Error** | `ErrorPanel`: text by code, "Try again", request ID under "Details" | Only the part that failed. Typed input stays |
@@ -887,6 +887,7 @@ Content and rules of the pack: [07](07-tax-pack-zurich.md). The core draws it fr
 | State | Display |
 |---|---|
 | Empty | "No year yet. A year is added when you confirm the year of a document, or you add it here." |
+| `contentDamaged` | In place of the year: "This year cannot be read." The row has no numbers and no link, and it is the last one. Below the table: "The other years are not affected. Contact the operator." |
 | `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." There is no "Add as archive": a year with `ARCHIVE_ONLY` is added directly with "Add" |
 | Others | Common |
 
@@ -1329,6 +1330,8 @@ Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and 
 | One document of a split scan | "The original scan stays until its last document is deleted." |
 | Text was sent to an AI provider | "The provider can keep the text for (time)." |
 | Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |
+| Year with `contentDamaged` | "This year cannot be opened. Only the entry of the year and its return are deleted. All documents stay." No year to type, because nobody knows it. The frozen copies as above |
+| Year that is in the list twice | "This year is in the list twice. Only this entry and its return are deleted. All documents stay." Type the year to confirm. The frozen copies as above |
 
 ### 14.7 Error screens
 

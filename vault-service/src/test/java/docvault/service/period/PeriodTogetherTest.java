@@ -145,7 +145,7 @@ class PeriodTogetherTest {
     }
 
     /** What another instance does: a new epoch, and then each data key follows. */
-    private static int changeTheKey(Tx tx) {
+    static int changeTheKey(Tx tx) {
         tx.update("UPDATE vault.vault SET epoch = epoch + 1", Binder.NONE);
         return tx.update("UPDATE vault.data_key SET epoch = epoch + 1", Binder.NONE);
     }
