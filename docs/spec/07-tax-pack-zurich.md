@@ -546,7 +546,7 @@ ID = `ch-zh-tax.check.` + short ID. One item per person or per issuer where the 
 | `premiums` | `health_premiums` | Always for `PRIMARY`, `PARTNER` and `CHILD` | person |
 | `health_costs` | `health_costs_overview`, `medical_bill` | A paper exists, or one existed last year | |
 | `pillar3a` | `pillar3a_certificate` | One existed last year | person, issuer |
-| `childcare` | `childcare_statement` | A child is in the age range of the year, and one existed last year or both adults have a salary certificate | child |
+| `childcare` | `childcare_statement` | A child is in the age range of the year, and one existed last year or each adult has a salary certificate | child |
 | `family_allowance` | `family_allowance` | One existed last year | |
 | `debt` | `debt_statement` | One existed last year | issuer |
 | `life_insurance` | `life_insurance_value` | One existed last year | issuer |
@@ -572,6 +572,14 @@ A wrong "missing" is marked `NOT_NEEDED` by the user. A person who is born after
 - A paper counts for its person and for each person that one of its values names, for example a premium certificate of a family.
 - A paper that names nobody can be of each expected person. It stands in the item of each of them, with `TO_CHECK`. In a row that expects nobody, it stands in the item of `PRIMARY`. The same holds for a `childcare_statement` that names no child.
 - A document type without a row is not in the checklist: `pension_fund_purchase`, `insurance_premium`, `daily_allowance`, `tax_bill`, `filing_receipt`, `unsupported_tax_paper`, `other`. The list of documents shows it (section 23).
+
+**Papers of the year before.**
+
+- `seenInPreviousYear` is true if the year before has a paper of the same item: the same person, and the same issuer in a row per issuer. It is also true for an item that is here. `last_return` and `last_decision` never have it, because they ask for a paper that nobody saw.
+- `salary_again`, `bank_again`, `last_return` and `last_decision` are only in the list while the paper is missing. Then they name the person and the issuer of the paper of last year. A `salary` or `bank` item can be missing beside them.
+- A paper of last year without an issuer gives no `salary_again` and no `bank_again`. In another row per issuer it asks for one paper, and each paper of the same person answers it.
+- A person of last year who is no longer in the household is not asked for a paper.
+- The age range for `childcare` is from the year of birth to the year in which the child reaches `childcare_age` (C23). A child without a year of birth, or a year without rules, gives no expected item. A paper of last year that names no child counts for each child in the range.
 
 If there is no earlier year, the checklist uses only the "always" and "child" rows. The response says `hasPreviousYear: false`, and the UI shows it (FR-30).
 

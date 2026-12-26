@@ -29,10 +29,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 @Covers("FR-30")
 class ChecklistIdTest {
 
-    /** Rows of the table that need the year before. The pack does not have them yet. */
-    private static final Set<String> WITH_THE_YEAR_BEFORE =
-            Set.of("salary_again", "bank_again", "last_return", "last_decision");
-
     @Test
     void anIdStaysWhenAnotherPaperComes() {
         List<String> before = ids(TestYear.single().facts());
@@ -101,8 +97,6 @@ class ChecklistIdTest {
         SpecTable.rows(SpecTable.read(), "### 8.2 ", "## 9. ", 4)
                 .forEach(row ->
                         written.put(SpecTable.code(row.get(0)), SpecTable.codes(row.get(1))));
-        assertTrue(written.keySet().containsAll(WITH_THE_YEAR_BEFORE));
-        written.keySet().removeAll(WITH_THE_YEAR_BEFORE);
 
         assertEquals(
                 written,

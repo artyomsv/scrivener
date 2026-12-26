@@ -19,7 +19,7 @@ final class ChecklistPapers {
     /** One checked paper for each type of each row, and the premiums of the child. */
     static TestYear eachRow() {
         TestYear year = TestYear.single();
-        for (ChecklistRow row : ChecklistRow.ALL) {
+        for (ChecklistRow row : rowsWithPapers()) {
             if (row.id().equals("childcare")) {
                 year.document(
                         new TestPaper("childcare", "childcare_statement", TestYear.CHILD)
@@ -34,6 +34,11 @@ final class ChecklistPapers {
                         new TestPaper("child", "health_premiums", TestYear.CHILD)
                                 .francs("premiums_health", "0.01")
                                 .build());
+    }
+
+    /** The other rows show only what is missing. */
+    static List<ChecklistRow> rowsWithPapers() {
+        return ChecklistRow.ALL.stream().filter(row -> !row.showsOnlyMissing()).toList();
     }
 
     static TestPaper salary(String name) {
@@ -79,6 +84,12 @@ final class ChecklistPapers {
 
     static List<ChecklistItem> items(YearFacts facts) {
         return new ZurichTaxPack().checklist(facts, Optional.empty());
+    }
+
+    /** With the papers of the year before. */
+    static List<ChecklistItem> items(TestYear year, TestYear before) {
+        YearFacts old = new YearFacts(2025, before.facts().persons(), before.facts().documents());
+        return new ZurichTaxPack().checklist(year.facts(), Optional.of(old));
     }
 
     static List<String> ids(YearFacts facts) {
