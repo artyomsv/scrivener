@@ -103,9 +103,17 @@ class StackSearchTest {
                 report.toString());
     }
 
+    /**
+     * The key of a vault code is in the memory of the process and nowhere else. The person also
+     * locks the vault and logs out.
+     */
     @Test
-    void theStackKeepsNothingThatAStrangerSends() throws Exception {
-        List<Marker> sent = Stranger.sendMarkers();
+    void theStackKeepsNoUnlockKeyAndNothingThatAStrangerSends() throws Exception {
+        List<Marker> sent = new ArrayList<>(Stranger.sendMarkers());
+        Person.useAVault();
+        sent.add(Person.KEY);
+        assertTheKeyIsNotInTheTemporaryFiles();
+        assertTheKeyIsFoundWhereItIs();
         Docker.stop(stack);
         List<String> containers = new ArrayList<>(stack);
         containers.add(control);
@@ -131,6 +139,38 @@ class StackSearchTest {
                         .filter(hit -> !hit.marker().equals(KNOWN.name()))
                         .collect(Collectors.toSet()));
         assertEquals(Set.of(), report.faults());
+    }
+
+    private static void assertTheKeyIsNotInTheTemporaryFiles() throws IOException {
+        String service = oneOf("vault-service");
+        Marker planted = Marker.fresh("memory");
+        Docker.writeToMemory(service, planted);
+        List<Place> places = new ArrayList<>(Docker.places(List.of(control)));
+        places.add(Docker.memoryOf(service));
+
+        Report report = new MarkerSearch(CONTROLS).search(places, List.of(Person.KEY, planted));
+
+        assertEquals(
+                new Report(
+                        Set.of(
+                                new Hit(
+                                        Kind.LAYER,
+                                        Docker.nameOf(service) + ":/tmp",
+                                        planted.name(),
+                                        "UTF-8, plain, as written, NFC")),
+                        Set.of()),
+                report);
+    }
+
+    private static void assertTheKeyIsFoundWhereItIs() throws IOException {
+        Map<Kind, Marker> keys = new EnumMap<>(Kind.class);
+        Docker.KINDS.forEach(kind -> keys.put(kind, Person.KEY));
+        String helper = helper(Docker.imageOf(oneOf("postgres")), keys);
+
+        Report report = search(List.of(helper, control), List.of(Person.KEY));
+
+        assertEquals(
+                Docker.KINDS, report.hits().stream().map(Hit::kind).collect(Collectors.toSet()));
     }
 
     private static Report search(List<String> containers, Collection<Marker> markers)

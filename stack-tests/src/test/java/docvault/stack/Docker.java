@@ -40,6 +40,26 @@ final class Docker {
         return open(true, "logs", container);
     }
 
+    /** Writes a marker into /tmp of a running container. This folder is in its memory. */
+    static void writeToMemory(String container, Marker marker) throws IOException {
+        run(
+                "exec",
+                container,
+                "sh",
+                "-euc",
+                "printf %s \"$1\" >/tmp/TEST-control",
+                "sh",
+                marker.text());
+    }
+
+    /** Docker cannot copy such a folder, and it is empty after a stop. */
+    static Place memoryOf(String container) throws IOException {
+        return new Place(
+                Kind.LAYER,
+                nameOf(container) + ":/tmp",
+                () -> open(false, "exec", container, "tar", "-c", "-f", "-", "/tmp"));
+    }
+
     /** All containers of a stack, also those that have ended. */
     static List<String> containers(String project) throws IOException {
         return lines(
