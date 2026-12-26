@@ -24,14 +24,14 @@ public class AccountResource {
     }
 
     @GET
-    @Needs(State.L)
+    @Needs(State.V)
     @Operation(operationId = "accountGet")
     public AccountView read() {
         return account.read();
     }
 
     @PATCH
-    @Needs(State.L)
+    @Needs(State.V)
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(operationId = "accountChange")
     public AccountView change(AccountChange wanted) {
