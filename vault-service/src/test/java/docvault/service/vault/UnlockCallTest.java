@@ -235,15 +235,9 @@ class UnlockCallTest {
                 List.of(422, 400, 200), answers.stream().map(HttpResponse::statusCode).toList());
         assertTrue(log.contains("/api/vault/checks/{checkId}/unlock-key"), log);
         String rows = AllRows.text().replace("\n", "").replace("\r", "");
-        byte[] publicKey =
-                users.connection.asUser(
-                        user.sub,
-                        tx -> {
-                            VaultRef vault = new VaultDao().mine(tx).orElseThrow();
-                            return TestKeys.publicKeyOf(
-                                    vault, TestKeys.codeOf(tx, vault), MethodKind.VAULT_CODE);
-                        });
-        assertTrue(formsOf(publicKey).stream().anyMatch(rows::contains), "the search finds a row");
+        assertTrue(
+                formsOf(publicKeyOfTheCode()).stream().anyMatch(rows::contains),
+                "the search finds a row");
         List<String> forbidden = new ArrayList<>(formsOf(key.getBytes(StandardCharsets.US_ASCII)));
         forbidden.addAll(formsOf(TestKeys.VAULT_KEY.copy()));
         forbidden.add(key);
@@ -252,6 +246,16 @@ class UnlockCallTest {
             assertFalse(log.contains(text), "the log");
             assertFalse(answers.stream().anyMatch(a -> a.body().contains(text)), "the answers");
         }
+    }
+
+    private byte[] publicKeyOfTheCode() {
+        return users.connection.asUser(
+                user.sub,
+                tx -> {
+                    VaultRef vault = new VaultDao().mine(tx).orElseThrow();
+                    return TestKeys.publicKeyOf(
+                            vault, TestKeys.codeOf(tx, vault), MethodKind.VAULT_CODE);
+                });
     }
 
     private static String keyOf(MethodKind kind) {
