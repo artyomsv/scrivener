@@ -7,10 +7,13 @@ import { FLAGS, navigationOf } from "../flags";
 import { PAGES } from "../pages";
 import { meQuery } from "../startQueries";
 import { LOADING } from "./SetupFrame";
+import type { SetupPart } from "./parts";
 import { type CodeCheck, useCodeCheck } from "./useCodeCheck";
-import { type CodePart, useNewCode } from "./useNewCode";
+import { useContinue } from "./useContinue";
+import { useNewCode } from "./useNewCode";
+import { useNewKey } from "./useNewKey";
 
-export type Part = "PRIVACY" | typeof LOADING | CodePart;
+export type Part = "PRIVACY" | typeof LOADING | SetupPart;
 
 /** Not from the memory: another tab can have changed the vault. */
 const vaultQuery = queryOptions({
@@ -26,7 +29,7 @@ function codeOf(vault: VaultView | undefined): MethodView | undefined {
 }
 
 /** Where a user goes on who comes back (part 01, section 9.1). */
-function partOf(vault: VaultView): CodePart {
+function partOf(vault: VaultView): SetupPart {
   switch (codeOf(vault)?.state) {
     case undefined:
       return "HIDDEN";
@@ -35,7 +38,7 @@ function partOf(vault: VaultView): CodePart {
     case "ENROLLED":
       return "CHECK";
     case "ACTIVE":
-      return "NEXT";
+      return "CONTINUE";
   }
 }
 
@@ -61,6 +64,8 @@ export function useSetup() {
     setRead(false);
     newCode.goTo(null);
     void client.resetQueries({ queryKey: vaultQuery.queryKey });
+    // Another tab can have ended the set-up. Then the guard opens the next page.
+    void client.invalidateQueries({ queryKey: READS["/api/me"] });
   }
 
   const codeCheck: CodeCheck = useCodeCheck({
@@ -68,6 +73,12 @@ export function useSetup() {
     goTo: newCode.goTo,
     readAgain,
   });
+  const newKey = useNewKey({
+    readVault: () => client.fetchQuery(vaultQuery),
+    goTo: newCode.goTo,
+    readAgain,
+  });
+  const continued = useContinue(newCode.goTo, readAgain);
   const admin =
     user === undefined
       ? undefined
@@ -76,6 +87,8 @@ export function useSetup() {
     part: partNow(),
     newCode,
     codeCheck,
+    newKey,
+    continued,
     hasVault,
     vault,
     adminPath: admin?.path as `/${string}` | undefined,

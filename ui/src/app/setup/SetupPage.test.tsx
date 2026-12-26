@@ -18,6 +18,7 @@ const CHECK = "00000000-0000-4000-8000-000000000001";
 const SAVE = "Save the code that opens your vault";
 const GONE = "Your code cannot be shown again";
 const ENTER = "Enter the code that you saved";
+const KEY_FOR = "Your recovery key opens the vault if the code is lost";
 const KEY = `PUT /api/vault/checks/${CHECK}/unlock-key`;
 const CODE = /^(?:[0-9A-HJKMNP-TV-Z]{4}-){8}[0-9A-HJKMNP-TV-Z]{4}$/;
 
@@ -63,7 +64,10 @@ beforeEach(() => {
   answers = {
     "GET /api/vault": vaultWith(),
     "POST /api/vault": vaultWith(),
-    "POST /api/vault/methods": { id: METHOD },
+    "POST /api/vault/methods": {
+      id: METHOD,
+      createdAt: "1970-01-01T12:00:00Z",
+    },
     "POST /api/vault/checks": { id: CHECK, vaultId: VAULT },
     [`PUT /api/vault/checks/${CHECK}/unlock-key`]: { state: "USED" },
   };
@@ -273,8 +277,7 @@ it("T-VCO-05 tests the code from an empty field", async () => {
   expect(isHeldByReact(container, code)).toBe(false);
 
   enter(code);
-  await heading("Recovery key");
-  await screen.findByText("The next step is not ready yet.");
+  await heading(KEY_FOR);
   expect(names().slice(4)).toEqual(["POST /api/vault/checks", KEY]);
   expect(calls[4]?.body).toEqual({
     purpose: "TEST_METHOD",
@@ -296,7 +299,7 @@ it("another code does not pass, and the user tries again", async () => {
   expect(codeField().value).toBe("");
   answers[KEY] = { state: "USED" };
   enter(OTHER_CODE, "Try again");
-  await heading("Recovery key");
+  await heading(KEY_FOR);
   expect(calls[0]?.body).toMatchObject({ methodId: METHOD });
 });
 
@@ -342,8 +345,8 @@ it.each(["not_found", "state_conflict", "unlock_failed"])(
       state: "ACTIVE",
     });
     enter(OTHER_CODE);
-    await heading("Recovery key");
-    screen.getByText(/^Your vault code is tested and stays\./);
+    await heading("Continue with your set-up");
+    screen.getByText("Your vault code is tested and stays.");
   },
 );
 

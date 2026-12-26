@@ -50,6 +50,8 @@ interface CommonProps {
   look?: "plain" | "step";
   /** The code did not pass, and the field is empty. The form for saving needs its code again. */
   onStopped?: ((problem: VaultCodeProblem) => void) | undefined;
+  /** Stands below the field and above the button. */
+  below?: ReactNode;
   /** Stands beside the button. */
   children?: ReactNode;
 }
@@ -116,6 +118,7 @@ export function VaultCodeForm({
   isPageStart = false,
   look = "plain",
   onStopped,
+  below,
   children,
 }: VaultCodeFormProps): ReactElement {
   const text = useText();
@@ -208,6 +211,7 @@ export function VaultCodeForm({
             setProblem(null);
           }}
         />
+        {below}
       </div>
       <div className={styles["actions"]}>
         <Button

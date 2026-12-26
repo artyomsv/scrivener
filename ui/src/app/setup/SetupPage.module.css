@@ -22,7 +22,13 @@
   overflow-wrap: anywhere;
 }
 
-/* The place of the code before it is there. */
+.lost {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+/* The place of a code or a key before it is there. */
 .hidden {
   --ground: var(--color-sunken);
 

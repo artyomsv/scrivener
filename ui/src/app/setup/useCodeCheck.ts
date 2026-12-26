@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ApiFault } from "../../api/apiError";
 import { startUnlockCheck } from "../../session/startCheck";
 import type { StartedCheck, VaultCodeProblem } from "../../session/vaultCode";
-import type { CodePart } from "./useNewCode";
+import type { SetupPart } from "./parts";
 
 export interface CodeCheck {
   /** Another valid code was entered. */
@@ -17,7 +17,7 @@ export interface CodeCheck {
 
 interface CodeCheckInput {
   methodId: () => string;
-  goTo: (part: CodePart) => void;
+  goTo: (part: SetupPart) => void;
   readAgain: () => void;
 }
 
@@ -50,7 +50,7 @@ export function useCodeCheck({
     },
     onPassed: () => {
       setRunning(false);
-      goTo("NEXT");
+      goTo("KEY_HIDDEN");
     },
     onStopped: (problem) => {
       setRunning(false);

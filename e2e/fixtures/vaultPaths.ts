@@ -6,10 +6,26 @@ import { expect } from "./listeners.ts";
 // section 9.
 
 const VAULT = "00000000-0000-4000-8000-000000000003";
-const METHOD = "00000000-0000-4000-8000-000000000002";
+const METHODS = {
+  VAULT_CODE: "00000000-0000-4000-8000-000000000002",
+  RECOVERY_KEY: "00000000-0000-4000-8000-000000000004",
+};
 const CHECK = "00000000-0000-4000-8000-000000000001";
 const DAY = "1970-01-01T00:00:00Z";
 const UNLOCK_KEY_BYTES = 32;
+
+type Kind = keyof typeof METHODS;
+
+interface Method {
+  state: "UNTESTED" | "ENROLLED" | "ACTIVE";
+  /** The unlock key of the saved code or key. Another one has another unlock key. */
+  key: string;
+}
+
+interface AskedCheck {
+  purpose: string;
+  methodKind: Kind;
+}
 
 /** An answer that turnOnPages makes into a fault. */
 export interface Fault {
@@ -34,7 +50,7 @@ export async function turnOnPages(page: Page): Promise<void> {
         const features = ["setup-steps", "unlock-page"];
         return Response.json({ ...config, features });
       }
-      if (!input.startsWith("/api/vault/checks")) return answer;
+      if (!/^\/api\/vault\/(?:checks|methods)/.test(input)) return answer;
       const body = (await answer.clone().json()) as { "TEST-fault"?: Fault };
       const fault = body["TEST-fault"];
       if (fault === undefined) return answer;
@@ -69,34 +85,36 @@ export class VaultPaths {
   /** Method and path of each call that changes something. */
   readonly calls: string[] = [];
   #state: "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN";
-  #method: "UNTESTED" | "ENROLLED" | "ACTIVE" | undefined;
-  /** The unlock key of the saved code. Another code has another key. */
-  #key = "";
-  #purpose = "";
+  readonly #methods = new Map<Kind, Method>();
+  #check: AskedCheck = { purpose: "", methodKind: "VAULT_CODE" };
   #fault: Fault | undefined;
   #hold: Promise<void> | undefined;
 
   /** With "isLeft", the user has left the page after the code was shown. */
   constructor(isLeft = false) {
     this.#state = isLeft ? "SETUP" : "NO_VAULT";
-    this.#method = isLeft ? "UNTESTED" : undefined;
+    if (isLeft) this.#methods.set("VAULT_CODE", { state: "UNTESTED", key: "" });
   }
 
-  /** The user has saved a code and comes back for its test. */
-  save(): void {
+  /** The user has saved a code and comes back for its test, or with a tested code. */
+  save(state: "ENROLLED" | "ACTIVE" = "ENROLLED"): void {
     this.#state = "SETUP";
-    this.#method = "ENROLLED";
+    this.#methods.set("VAULT_CODE", { state, key: "" });
   }
 
   get method(): string | undefined {
-    return this.#method;
+    return this.#methods.get("VAULT_CODE")?.state;
+  }
+
+  get recoveryKey(): string | undefined {
+    return this.#methods.get("RECOVERY_KEY")?.state;
   }
 
   lock(): void {
     this.#state = "LOCKED";
   }
 
-  /** The next unlock key gets this answer. */
+  /** The next unlock key or the next new method gets this answer. */
   refuseOnce(fault: Fault): void {
     this.#fault = fault;
   }
@@ -123,31 +141,19 @@ export class VaultPaths {
     }
     await context.route("**/api/vault/methods", (route) => {
       this.#note(route);
-      this.#method = "UNTESTED";
-      return route.fulfill({ status: 201, json: this.#methodView() });
+      return route.fulfill({ status: 201, json: this.#store(route) });
     });
     await context.route("**/api/vault/checks", (route) => {
       this.#note(route);
-      const isLocked = this.#state === "LOCKED";
-      if (isLocked) this.#purpose = "UNLOCK";
-      else {
-        this.#purpose =
-          this.#method === "UNTESTED" ? "ENROL_METHOD" : "TEST_METHOD";
-      }
-      expect(route.request().postDataJSON()).toEqual({
-        purpose: this.#purpose,
-        methodKind: "VAULT_CODE",
-        ...(isLocked ? {} : { methodId: METHOD }),
-      });
-      return route.fulfill({ status: 201, json: this.#check("STARTED") });
+      this.#start(route);
+      return route.fulfill({ status: 201, json: this.#checkView("STARTED") });
     });
     await context.route("**/api/vault/checks/*/unlock-key", async (route) => {
       this.#note(route);
       const key = route.request().postDataBuffer();
       expect(key?.length).toBe(UNLOCK_KEY_BYTES);
       await this.#hold;
-      const fault = this.#fault;
-      this.#fault = undefined;
+      const fault = this.#takeFault();
       if (fault !== undefined) {
         await route.fulfill({ json: { "TEST-fault": fault } });
         return;
@@ -156,15 +162,57 @@ export class VaultPaths {
     });
   }
 
+  /** A second method of a kind must name the first one (part 03, section 9). */
+  #store(route: Route): object {
+    const { kind, ...others } = route.request().postDataJSON() as {
+      kind: Kind;
+    };
+    const fault = this.#takeFault();
+    if (fault !== undefined) return { "TEST-fault": fault };
+    // The set-up never replaces a vault code: "Start again" makes a new vault.
+    const isSecond = kind === "RECOVERY_KEY" && this.#methods.has(kind);
+    expect(others).toEqual(isSecond ? { replaces: METHODS[kind] } : {});
+    this.#methods.set(kind, { state: "UNTESTED", key: "" });
+    return this.#methodView(kind);
+  }
+
+  /** The page must ask for the check that fits the state of the method. */
+  #start(route: Route): void {
+    const asked = route.request().postDataJSON() as AskedCheck;
+    const { methodKind } = asked;
+    const state = this.#methods.get(methodKind)?.state;
+    const isUnlock = this.#state === "LOCKED" || state === "ACTIVE";
+    const next = state === "UNTESTED" ? "ENROL_METHOD" : "TEST_METHOD";
+    const purpose = isUnlock ? "UNLOCK" : next;
+    expect(asked).toEqual({
+      purpose,
+      methodKind,
+      ...(isUnlock ? {} : { methodId: METHODS[methodKind] }),
+    });
+    this.#check = { purpose, methodKind };
+  }
+
   /** What the service does with the key of a check (part 01, section 9). */
   #take(key: string): object {
-    if (this.#purpose === "UNLOCK") this.#state = "OPEN";
-    else if (this.#purpose === "ENROL_METHOD") {
-      this.#key = key;
-      this.#method = "ENROLLED";
-    } else if (key === this.#key) this.#method = "ACTIVE";
-    else return { "TEST-fault": { code: "method_test_failed", status: 422 } };
-    return this.#check("USED");
+    const { purpose, methodKind } = this.#check;
+    const method = this.#methods.get(methodKind);
+    if (purpose === "UNLOCK") {
+      // An open vault without its recovery key stays in the set-up.
+      if (this.#state === "LOCKED") this.#state = "OPEN";
+    } else if (purpose === "ENROL_METHOD") {
+      this.#methods.set(methodKind, { state: "ENROLLED", key });
+    } else if (method !== undefined && key === method.key) {
+      method.state = "ACTIVE";
+    } else {
+      return { "TEST-fault": { code: "method_test_failed", status: 422 } };
+    }
+    return this.#checkView("USED");
+  }
+
+  #takeFault(): Fault | undefined {
+    const fault = this.#fault;
+    this.#fault = undefined;
+    return fault;
   }
 
   #note(route: Route): void {
@@ -179,7 +227,7 @@ export class VaultPaths {
       // A second vault needs the word of the user.
       expect(body).toEqual(this.#state === "SETUP" ? { restart: true } : {});
       this.#state = "SETUP";
-      this.#method = undefined;
+      this.#methods.clear();
     }
     return route.fulfill({
       status: route.request().method() === "POST" ? 201 : 200,
@@ -187,26 +235,28 @@ export class VaultPaths {
         id: VAULT,
         state: "SETUP",
         version: 1,
-        methods: this.#method === undefined ? [] : [this.#methodView()],
+        methods: [...this.#methods.keys()].map((kind) =>
+          this.#methodView(kind),
+        ),
       },
     });
   }
 
-  #methodView() {
+  #methodView(kind: Kind) {
     return {
-      id: METHOD,
-      kind: "VAULT_CODE",
-      state: this.#method,
+      id: METHODS[kind],
+      kind,
+      state: this.#methods.get(kind)?.state,
       createdAt: DAY,
     };
   }
 
-  #check(state: string) {
+  #checkView(state: string) {
     return {
       id: CHECK,
       vaultId: VAULT,
-      methodId: METHOD,
-      purpose: this.#purpose,
+      methodId: METHODS[this.#check.methodKind],
+      purpose: this.#check.purpose,
       expiresAt: DAY,
       state,
     };

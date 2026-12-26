@@ -1,7 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { Button } from "../../design/primitives/Button";
 import { ErrorPanel } from "../../design/primitives/ErrorPanel";
-import { Icon } from "../../design/primitives/Icon";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { Skeleton } from "../../design/primitives/Skeleton";
 import { errorText } from "../../i18n/codeText";
@@ -11,40 +10,15 @@ import { VaultCodeSheet } from "../../session/VaultCodeSheet";
 import { checkStep, factsOf, type Shown } from "./checkStep";
 import { PrivacyFacts } from "./PrivacyFacts";
 import { LOADING, SetupFrame } from "./SetupFrame";
-import styles from "./SetupPage.module.css";
-import type { NewCode } from "./useNewCode";
+import { continueStep, hiddenKeyStep, shownKeyStep } from "./keySteps";
+import { ShowButton } from "./ShowButton";
 import { useSetup } from "./useSetup";
 
-/** The button for the code, and what the last try said. */
-function CodeAction({
-  newCode: { isBusy, fault },
-  label,
-  onPress,
-}: {
-  newCode: NewCode;
-  label: string;
-  onPress: () => void;
-}): ReactElement {
-  const text = useText();
-  return (
-    <>
-      <Button kind="primary" busy={isBusy} onPress={onPress}>
-        {label}
-      </Button>
-      {fault !== null && (
-        <NoticeBar tone="danger" title={text("setup.no_code_made")}>
-          {errorText(text, factsOf(fault)).sentence}
-        </NoticeBar>
-      )}
-    </>
-  );
-}
-
-/** P02. Steps 1 to 3 are here. The others come with E10-20 and E10-21. */
+/** P02. The last two steps come with E10-21. */
 export function SetupPage({ appName }: { appName: string }): ReactElement {
   const text = useText();
-  const { part, newCode, codeCheck, hasVault, vault, adminPath, toCode } =
-    useSetup();
+  const { part, newCode, codeCheck, newKey, continued, ...rest } = useSetup();
+  const { hasVault, vault, adminPath, toCode } = rest;
 
   const apart = {
     title: text("setup.apart"),
@@ -82,15 +56,13 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
           children: (
             <>
               <p>{text("setup.code_about")}</p>
-              <div className={styles["hidden"]}>
-                <Icon name="key" size="large" />
-                <p>{text("setup.code_not_made")}</p>
-                <CodeAction
-                  newCode={newCode}
-                  label={text("setup.show_code")}
-                  onPress={() => void newCode.show(hasVault)}
-                />
-              </div>
+              <ShowButton
+                work={newCode}
+                empty={{ icon: "key", words: text("setup.code_not_made") }}
+                label={text("setup.show_code")}
+                noneMade={text("setup.no_code_made")}
+                onPress={() => void newCode.show(hasVault)}
+              />
             </>
           ),
           aside: apart,
@@ -138,22 +110,30 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
             <>
               <p>{text(`setup.${name}_text`)}</p>
               <p>{text("setup.old_code")}</p>
-              <div className={styles["hidden"]}>
-                <CodeAction
-                  newCode={newCode}
-                  label={text("setup.start_again")}
-                  onPress={() => void newCode.startAgain()}
-                />
-              </div>
+              <ShowButton
+                work={newCode}
+                label={text("setup.start_again")}
+                noneMade={text("setup.no_code_made")}
+                onPress={() => void newCode.startAgain()}
+              />
             </>
           ),
           aside: apart,
         };
       }
-      case "NEXT":
+      case "CONTINUE":
+      case "KEY_ENDED":
+        return continueStep(text, appName, part, newCode, continued);
+      case "KEY_HIDDEN":
+        return hiddenKeyStep(text, newKey);
+      case "KEY_SHOWN":
+        return shownKeyStep(text, appName, newKey, () => {
+          newCode.goTo("KEY_CHECK");
+        });
+      case "KEY_CHECK":
         return {
-          step: 4,
-          title: text("setup.recovery_key"),
+          step: 5,
+          title: text("setup.check_key"),
           children: (
             <NoticeBar tone="info" title={text("setup.not_ready")}>
               {text("setup.not_ready_text")}

@@ -49,7 +49,12 @@ test(
     await vaultCode.enter(field(page), "paste");
     expect(await vaultCode.places()).toEqual(["field"]);
     await press(page, "Check the code");
-    await expect(stepHeading(page, "Recovery key")).toBeFocused();
+    await expect(
+      stepHeading(
+        page,
+        "Your recovery key opens the vault if the code is lost",
+      ),
+    ).toBeFocused();
     expect(paths.method).toBe("ACTIVE");
     expect(await vaultCode.places()).toEqual([]);
     expect(paths.calls.slice(2)).toEqual([
@@ -79,7 +84,7 @@ test(
     await expect(stepHeading(page, ENTER)).toBeFocused();
     await vaultCode.enter(field(page), "password app");
 
-    paths.refuseOnce({ code: "vault_locked", status: 409 });
+    paths.refuseOnce({ code: "vault_locked", status: 423 });
     await press(page, "Check the code");
     await expect(
       stepHeading(page, "Your session ended for safety"),
