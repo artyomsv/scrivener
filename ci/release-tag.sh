@@ -2,11 +2,12 @@
 # Step 4 of a release (part 11, section 10.1; docs/runbooks/release.md). A person starts it on the own
 # machine after the merge of the release pull request.
 #
-#   ci/release-tag.sh <version> [--dry-run]
+#   ci/release-tag.sh <version> --dry-run|--real
 #
 # It finds the commit on master that added the version to releases.json, waits for its gates, and puts the
 # tag v<version> on it. Nobody types a commit, so the tag cannot get to a later one. The tag starts
-# release.yml. --dry-run does all of it but the tag.
+# release.yml. --dry-run does all of it but the tag. Only --real sets the tag, and without one of the two
+# words the script refuses to run.
 # Needs git, gh with a login, jq, node and unzip.
 # Exit code 0: good. 1: stopped, and no tag is made. 2: wrong call or tool.
 set -euo pipefail
@@ -17,8 +18,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 wait_minutes=30 # (T)
 
 version=${1:-}
-is_version "$version" || wrong "usage: $0 <version as 1.2.3> [--dry-run]"
-[[ $# -eq 1 || ($# -eq 2 && $2 == --dry-run) ]] || wrong "usage: $0 <version as 1.2.3> [--dry-run]"
+mode=${2:-}
+is_version "$version" || wrong "usage: $0 <version as 1.2.3> --dry-run|--real"
+[[ $# -le 2 && ($mode == --dry-run || $mode == --real) ]] ||
+  wrong "say --dry-run to only look, or --real to set the tag: $0 <version> --dry-run|--real"
 check_tools
 load_master
 
@@ -49,7 +52,7 @@ case $code in
   *) stop "the gates cannot be read. No tag is made" ;;
 esac
 
-if [[ $# -eq 2 ]]; then
+if [[ $mode != --real ]]; then
   echo "dry run: the tag $tag is not made"
   exit
 fi

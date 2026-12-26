@@ -870,10 +870,10 @@ The repository is public, so the images show nothing that the code does not show
 
 | Step | Who | What | Time (T) |
 |---|---|---|---|
-| 1 | Owner | `ci/release-pr.sh <version>` on the own machine: runs the changelog command, pushes `release/v<version>`, opens the pull request with the text of the section. It also starts `nightly.yml` for the newest candidate if this commit has no green full run. It stops if another `release/v*` branch is open, or if `master` has no candidate | 1 min |
+| 1 | Owner | `ci/release-pr.sh <version> --real` on the own machine: runs the changelog command, pushes `release/v<version>`, opens the pull request with the text of the section. It also starts `nightly.yml` for the newest candidate if this commit has no green full run. It stops if another `release/v*` branch is open, or if `master` has no candidate | 1 min |
 | 2 | CI | Checks of the pull request. No image job, because nothing changed there | 3 min |
 | 3 | Owner | Merges. This is the release commit | - |
-| 4 | Owner | `ci/release-tag.sh <version>`: finds the commit that added the version, waits for its two gates (max 30 min, T), then puts `v<version>` on it | 3 min |
+| 4 | Owner | `ci/release-tag.sh <version> --real`: finds the commit that added the version, waits for its two gates (max 30 min, T), then puts `v<version>` on it | 3 min |
 | 5 | CI | Job `check` of `release.yml` | 60 s |
 | 6 | Owner | Approves the environment `release`. **This is the release button** | - |
 | 7 | CI | Job `publish` | 60 s |
@@ -882,7 +882,7 @@ The repository is public, so the images show nothing that the code does not show
 
 While the release pull request is open, merge nothing that is an image input. If it happens, the release has a new image commit, and that one first needs its own candidate and its own full run.
 
-Both scripts have `--dry-run`, which changes nothing, and stop with a `gh` older than section 13 permits. They work on the newest `master` of GitHub, not on the files in the folder. Nobody types a commit for the tag, so it cannot get to a later one. `ci/release-pr.sh` asks `ci/release-check.sh --full-run` for the candidate and its full run: these are checks 4 and 5 below, without a wait. The runbook is [release.md](../runbooks/release.md).
+Both scripts need one of two words: `--dry-run` changes nothing, and `--real` makes the branch or the tag. Without a word, or with both, they refuse to run. They stop with a `gh` older than section 13 permits. They work on the newest `master` of GitHub, not on the files in the folder. Nobody types a commit for the tag, so it cannot get to a later one. `ci/release-pr.sh` asks `ci/release-check.sh --full-run` for the candidate and its full run: these are checks 4 and 5 below, without a wait. The runbook is [release.md](../runbooks/release.md).
 
 A script on the machine of the owner needs no stored token in a public repository, and its pull request starts the checks, because a person opened it. A button in GitHub can come later with an app (OQ2).
 

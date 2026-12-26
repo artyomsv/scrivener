@@ -112,51 +112,51 @@ test_pr() {
   local branch=refs/heads/release/v$version
   reset
   echo TEST >"$mine/TEST-other-work"
-  same "a release pull request" 0 "$(run release-pr.sh "$version")"
+  same "a release pull request" 0 "$(run release-pr.sh "$version" --real)"
   same "it is one commit on the newest master" "$start" "$(git -C "$github" rev-parse "$branch^1")"
   same "it holds only the changelog" "CHANGELOG.md changelog.d releases.json" \
     "$(git -C "$github" diff --name-only "$branch^1" "$branch" | cut -d / -f 1 | sort -u | paste -sd ' ' -)"
   same "it goes from the branch to master" \
     "pr create --repo artyomsv/scrivener --base master --head release/v$version --title Release $version --body-file" \
     "$(head -n 1 "$answers/calls")"
-  same "its text names the next step" 1 "$(grep -cF "ci/release-tag.sh $version" "$answers/text")"
+  same "its text names the next step" 1 "$(grep -cF "ci/release-tag.sh $version --real" "$answers/text")"
   same "the full run starts for the image commit" \
     "workflow run nightly.yml --repo artyomsv/scrivener --ref master --field commit=$start" "$(sed -n 2p "$answers/calls")"
   same "the own folder does not change" "$start ?? TEST-other-work" \
     "$(git -C "$mine" rev-parse HEAD) $(git -C "$mine" status --porcelain)"
   rm "$answers/calls"
-  same "a second release while the first one is open" 1 "$(run release-pr.sh "${version%.*}.99")"
+  same "a second release while the first one is open" 1 "$(run release-pr.sh "${version%.*}.99" --real)"
   same "it names the open one and starts nothing" "yes $branch" "$(says "a release is open: release/v$version.") $(refs)$(calls)"
 
   reset
   printf '0\ncommit %s\n' "$start" >"$answers/full-run"
-  same "a candidate with a green full run" "0 pr create" "$(run release-pr.sh "$version") $(calls)"
+  same "a candidate with a green full run" "0 pr create" "$(run release-pr.sh "$version" --real) $(calls)"
 }
 test_stop() {
   reset
   printf '1\nRED  no_candidate\n' >"$answers/full-run"
-  same "no candidate stops it" 1 "$(run release-pr.sh "$version")"
+  same "no candidate stops it" 1 "$(run release-pr.sh "$version" --real)"
   same "no candidate: the code, and nothing is changed" "yes " "$(says "no candidate: no_candidate") $(refs)$(calls)"
   echo 2 >"$answers/full-run"
-  same "a full run that cannot be read stops it" "1 " "$(run release-pr.sh "$version") $(refs)$(calls)"
+  same "a full run that cannot be read stops it" "1 " "$(run release-pr.sh "$version" --real) $(refs)$(calls)"
   reset
   echo 1 >"$answers/hook"
-  same "a red hook stops it" "1 " "$(run release-pr.sh "$version") $(refs)$(calls)"
+  same "a red hook stops it" "1 " "$(run release-pr.sh "$version" --real) $(refs)$(calls)"
   reset
   touch "$answers/no-pr"
-  same "a pull request that does not open" 1 "$(run release-pr.sh "$version")"
+  same "a pull request that does not open" 1 "$(run release-pr.sh "$version" --real)"
   same "then it says how to delete the branch" yes "$(says "git push origin --delete release/v$version")"
   reset
   echo 'if (process.argv[2] === "release") (await import("node:fs")).writeFileSync(path.join(root, "TEST.txt"), "TEST");' \
     >>"$mine/tools/changelog/changelog.mjs"
   save >/dev/null
-  same "a change outside the changelog stops it" "1 " "$(run release-pr.sh "$version") $(refs)$(calls)"
+  same "a change outside the changelog stops it" "1 " "$(run release-pr.sh "$version" --real) $(refs)$(calls)"
   reset
-  same "a version that is too small" "1 " "$(run release-pr.sh 0.0.0) $(refs)$(calls)"
-  same "a version with a wrong form" 2 "$(run release-pr.sh "v$version")"
-  same "an unknown word" 2 "$(run release-pr.sh "$version" --TEST)"
+  same "a version that is too small" "1 " "$(run release-pr.sh 0.0.0 --real) $(refs)$(calls)"
+  same "a version with a wrong form" 2 "$(run release-pr.sh "v$version" --real)"
+  same "an unknown word" 2 "$(run release-pr.sh "$version" --real --TEST)"
   echo 2.99.9 >"$answers/gh"
-  same "an old gh" "2 2" "$(run release-pr.sh "$version") $(run release-tag.sh "$version")"
+  same "an old gh" "2 2" "$(run release-pr.sh "$version" --real) $(run release-tag.sh "$version" --real)"
 }
 test_dry() {
   reset
@@ -169,6 +169,22 @@ test_dry() {
   same "a dry run of the tag" "0 " "$(run release-tag.sh "$version" --dry-run) $(refs)"
   same "a dry run of the tag asks for the gates" "--wait 30 $release" "$(cat "$answers/merge-check")"
 }
+# Everything is ready here, so only the missing word stops a real start.
+test_word() {
+  local words
+  reset
+  same "no word: no pull request" "2 yes " "$(run release-pr.sh "$version") $(says "say --dry-run to only look, or --real") $(refs)$(calls)"
+  for words in "--real --dry-run" "--dry-run --real" "--real --real" "--way-back restore" "--REAL" "real"; do
+    # shellcheck disable=SC2086 # More than one word is the case.
+    same "a pull request with the words $words" "2 " "$(run release-pr.sh "$version" $words) $(refs)$(calls)"
+  done
+  merge_release
+  same "no word: no tag" "2 yes " "$(run release-tag.sh "$version") $(says "say --dry-run to only look, or --real") $(refs)"
+  for words in "--real --dry-run" "--dry-run --real" "--REAL" "real"; do
+    # shellcheck disable=SC2086 # More than one word is the case.
+    same "a tag with the words $words" "2 " "$(run release-tag.sh "$version" $words) $(refs)"
+  done
+}
 merge_release() { # The release commit, and one more commit on master
   node "$mine/tools/changelog/changelog.mjs" release "$version" >/dev/null
   release=$(save)
@@ -177,24 +193,24 @@ merge_release() { # The release commit, and one more commit on master
 }
 test_tag() {
   reset
-  same "a version that is not on master" "1 " "$(run release-tag.sh "$version") $(refs)"
+  same "a version that is not on master" "1 " "$(run release-tag.sh "$version" --real) $(refs)"
   merge_release
-  same "a good tag" 0 "$(run release-tag.sh "$version")"
+  same "a good tag" 0 "$(run release-tag.sh "$version" --real)"
   same "the tag is on the release commit and not on the later one" "$release" "$(git -C "$github" rev-parse "v$version")"
   same "it waited for the gates of this commit" "--wait 30 $release" "$(cat "$answers/merge-check")"
-  same "a tag is made once" "1 $release" "$(run release-tag.sh "$version") $(git -C "$github" rev-parse "v$version")"
+  same "a tag is made once" "1 $release" "$(run release-tag.sh "$version" --real) $(git -C "$github" rev-parse "v$version")"
   git -C "$github" update-ref -d "refs/tags/v$version"
   node "$mine/tools/changelog/changelog.mjs" release "${version%%.*}.999.0" >/dev/null
   save >/dev/null
   same "a newer release does not move the older one" "0 $release" \
-    "$(run release-tag.sh "$version") $(git -C "$github" rev-parse "v$version")"
+    "$(run release-tag.sh "$version" --real) $(git -C "$github" rev-parse "v$version")"
   reset
   merge_release
   echo 1 >"$answers/gates"
-  same "a red gate gives no tag" "1 " "$(run release-tag.sh "$version") $(refs)"
+  same "a red gate gives no tag" "1 " "$(run release-tag.sh "$version" --real) $(refs)"
   echo 2 >"$answers/gates"
-  same "gates that cannot be read give no tag" "1 " "$(run release-tag.sh "$version") $(refs)"
-  same "a tag with a wrong form" 2 "$(run release-tag.sh "$later")"
+  same "gates that cannot be read give no tag" "1 " "$(run release-tag.sh "$version" --real) $(refs)"
+  same "a tag with a wrong form" 2 "$(run release-tag.sh "$later" --real)"
 }
 
 find_fault() { # group, title of the case that must turn red, script, sed command
@@ -213,7 +229,7 @@ plant() { fault_later "$2" find_fault "$@"; }
 
 only=${1:-}
 make_repository
-for group in pr stop dry tag; do
+for group in pr stop dry word tag; do
   if [[ -z $only || $only == "$group" ]]; then "test_$group"; fi
 done
 if [[ -z ${SCRIPTS:-} ]]; then
@@ -223,8 +239,12 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant stop "a red hook stops it" release-pr.sh 's/core.hooksPath=ci.hooks/core.hooksPath=TEST/'
   plant stop "a change outside the changelog stops it" release-pr.sh '/^\[\[ -z $others/d'
   plant stop "an old gh" release-tools.sh 's/== "$oldest" \]\]/== * ]]/'
-  plant dry "a dry run changes nothing" release-pr.sh 's/^if \[\[ $dry == yes/if [[ $dry == TEST/'
-  plant dry "a dry run of the tag" release-tag.sh 's/^if \[\[ $# -eq 2/if [[ $# -eq 9/'
+  plant dry "a dry run changes nothing" release-pr.sh 's/^if \[\[ $mode != --real/if [[ $mode == TEST/'
+  plant dry "a dry run of the tag" release-tag.sh 's/^if \[\[ $mode != --real/if [[ $mode == TEST/'
+  plant word "no word: no pull request" release-pr.sh '/^\[\[ -n $mode/d;s/^if \[\[ $mode != --real/if [[ $mode == --dry-run/'
+  plant word "a pull request with the words --dry-run --real" release-pr.sh '/^      \[\[ -z $mode/d'
+  plant word "no word: no tag" release-tag.sh 's/^\[\[ $# -le 2 .*/true ||/;s/^if \[\[ $mode != --real/if [[ $mode == --dry-run/'
+  plant word "a tag with the words --real --dry-run" release-tag.sh 's/^\[\[ $# -le 2 \&\& /[[ /'
   plant tag "the tag is on the release commit and not on the later one" release-tag.sh 's/^release=""/release=$master/;s/^  release=$commit/  true/;s/|| has_version "$release^1"/|| false/'
   plant tag "a newer release does not move the older one" release-tag.sh 's/^  release=$commit/  release=${release:-$commit}/;s/|| has_version "$release^1"/|| false/'
   plant tag "a red gate gives no tag" release-tag.sh '/^  1) stop/s/stop.*;;/;;/'

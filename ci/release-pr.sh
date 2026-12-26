@@ -2,12 +2,13 @@
 # Step 1 of a release (part 11, section 10.1; docs/runbooks/release.md). A person starts it on the own
 # machine, so the repository stores no strong token, and the pull request starts the checks.
 #
-#   ci/release-pr.sh <version> [--dry-run] [--way-back <class> --reason <text>]
+#   ci/release-pr.sh <version> --dry-run|--real [--way-back <class> --reason <text>]
 #
 # It writes the changelog on top of the newest master, pushes the branch release/v<version>, opens the
 # pull request and starts the full run when the candidate has no green one. It works in a copy, so your
 # folder can hold other work. --way-back and --reason go to the changelog tool.
-# --dry-run changes nothing, here and on GitHub. It shows the text and what it would start.
+# --dry-run changes nothing, here and on GitHub. It shows the text and what it would start. Only --real
+# makes the branch and the pull request. Without one of the two words the script refuses to run.
 # Needs git, gh with a login, jq, node and unzip.
 # Exit code 0: good. 1: stopped before or at a step; the text says what to do. 2: wrong call or tool.
 set -euo pipefail
@@ -20,13 +21,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 version=${1:-}
-is_version "$version" || wrong "usage: $0 <version as 1.2.3> [--dry-run] [--way-back <class> --reason <text>]"
+is_version "$version" || wrong "usage: $0 <version as 1.2.3> --dry-run|--real [--way-back <class> --reason <text>]"
 shift
-dry=no options=()
+mode="" options=()
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --dry-run)
-      dry=yes
+    --dry-run | --real)
+      [[ -z $mode ]] || wrong "say --dry-run or --real, and only once"
+      mode=$1
       shift
       ;;
     --way-back | --reason)
@@ -37,6 +39,7 @@ while [[ $# -gt 0 ]]; do
     *) wrong "unknown word, see the head of this file" ;;
   esac
 done
+[[ -n $mode ]] || wrong "say --dry-run to only look, or --real to make the release pull request"
 check_tools
 load_master
 
@@ -65,7 +68,7 @@ others=$(git -C "$copy" diff --cached --name-only --no-renames | grep -vE '^(CHA
 {
   node "$copy/tools/changelog/changelog.mjs" section "$version"
   # shellcheck disable=SC2016 # These signs are Markdown.
-  printf '\n---\n\nMerge nothing that changes an image while this is open. After the merge: `ci/release-tag.sh %s`\n' "$version"
+  printf '\n---\n\nMerge nothing that changes an image while this is open. After the merge: `ci/release-tag.sh %s --real`\n' "$version"
 } >"$work/text"
 
 # The release commit changes no image, so the candidate of master is the one of the release.
@@ -78,7 +81,7 @@ case $code/$image in
   *) no_candidate="" ;;
 esac
 
-if [[ $dry == yes ]]; then
+if [[ $mode != --real ]]; then
   cat "$work/text"
   echo
   echo "dry run: the branch $branch and its pull request are not made"
@@ -103,4 +106,4 @@ if [[ $code -eq 1 ]]; then
     stop "the full run did not start. Start it: gh workflow run nightly.yml -f commit=$image"
   echo "release-pr: the full run of $image starts now. It needs up to 45 minutes"
 fi
-echo "release-pr: next step after the merge: ci/release-tag.sh $version"
+echo "release-pr: next step after the merge: ci/release-tag.sh $version --real"

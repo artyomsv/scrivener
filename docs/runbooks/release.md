@@ -8,7 +8,7 @@ This page is public. Keep names, addresses and the place of the keys outside the
 
 ## 1. Dry run
 
-It changes nothing, here and on GitHub. Do it before the first release and after each change of the scripts.
+It changes nothing, here and on GitHub. Each script needs one of two words: `--dry-run` only looks, `--real` makes the release. Without a word it refuses to run. Do the dry run before the first release and after each change of the scripts.
 
 ```bash
 git switch master && git pull
@@ -30,9 +30,9 @@ You need about 9 minutes and the clicks, if the full run is green. Else add up t
 | Step | Do | Time |
 |---|---|---|
 | 1 | Tell everybody: merge nothing that changes an image until the tag is set | - |
-| 2 | `ci/release-pr.sh <version>`. It opens the pull request `Release <version>`, and starts the full run if the candidate has no green one | 1 min |
+| 2 | `ci/release-pr.sh <version> --real`. It opens the pull request `Release <version>`, and starts the full run if the candidate has no green one | 1 min |
 | 3 | Read the text. Wait for the green gates, then merge | 3 min |
-| 4 | `ci/release-tag.sh <version>`. It waits for the gates of the release commit, and sets the tag there | 3 min |
+| 4 | `ci/release-tag.sh <version> --real`. It waits for the gates of the release commit, and sets the tag there | 3 min |
 | 5 | Wait for the job `check` of `release.yml`. If it says `full_run_missing`, wait for the full run and start this job again | 60 s |
 | 6 | Read `release.json` in the summary. Then approve the environment `release`. **This is the release button** | - |
 | 7 | Job `publish`. Then look at the release on GitHub | 60 s |
@@ -47,6 +47,7 @@ You need about 9 minutes and the clicks, if the full run is green. Else add up t
 |---|---|---|
 | `gh ... is too old` | An old `gh` cannot read our commit IDs | Update it |
 | `a release is open` | A branch `release/v...` is on GitHub | Finish that release. Or close its pull request and delete the branch |
+| `say --dry-run to only look, or --real ...` | A word is missing, so nothing happened | Start again with the word that you mean |
 | `the changelog tool refuses this version` | The version is used or too small, or a fragment is wrong. The line above says which | Take the version of `next`, or repair the fragment on `master` |
 | `master has no candidate: build_runs` | The images of the last merge are not ready | Wait about 10 minutes, start again |
 | `master has no candidate:` and another code | See the table in [section 9.3](../spec/11-ci-cd-and-release.md#93-which-commit-needs-a-build) | Repair the cause. Nothing is changed on GitHub |
