@@ -35,9 +35,16 @@ describe("text of a vault code", () => {
   it("does not stay on a sheet that the test has not read", () => {
     const groups = CODE.slice(0, -5);
     const plain = groups.replaceAll("-", "");
-    for (const shown of [plain, groups, groups.replaceAll("-", "\n  ")]) {
-      expect(hideCodes(`TEST ${shown}Check group: FVAM`)).toBe(
-        "TEST (a vault code)Check group: FVAM",
+    const spaced = groups.replaceAll("-", " ");
+    for (const shown of [
+      plain,
+      groups,
+      groups.replaceAll("-", "\n  "),
+      spaced.replace("E209 ", "E209\n  "),
+      spaced.replace("E209 ", "E209\\n"),
+    ]) {
+      expect(hideCodes(`TEST: ${shown}Check group: FVAM`)).toBe(
+        "TEST: (a vault code)Check group: FVAM",
       );
     }
     for (const other of [
