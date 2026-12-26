@@ -26,7 +26,8 @@ final class CheckRules {
     /**
      * What the browser wants to start.
      *
-     * @param named the method that the request names. Only ENROL_METHOD and TEST_METHOD read it
+     * @param named the method that the request names. It must be of this vault. Only ENROL_METHOD
+     *     and TEST_METHOD take it
      */
     record Request(CheckPurpose purpose, MethodKind kind, Optional<MethodId> named) {}
 
@@ -45,6 +46,9 @@ final class CheckRules {
         if (FailureLimit.isReached(caller.failedAt(), now)) {
             return new Refused<>(ErrorCode.TOO_MANY_REQUESTS);
         }
+        if (request.named().filter(id -> !isOneOf(methods, id)).isPresent()) {
+            return new Refused<>(ErrorCode.NOT_FOUND);
+        }
         if (!request.purpose().permits(caller.vault())) {
             return new Refused<>(ErrorCode.VAULT_LOCKED);
         }
@@ -61,6 +65,11 @@ final class CheckRules {
         }
         return new Permitted<>(
                 UnlockCheck.start(caller.owner(), request.purpose(), meant.get(), now));
+    }
+
+    /** A method of another user is not in the list, so it is the same as one that never was. */
+    private static boolean isOneOf(List<UnlockMethod> methods, MethodId id) {
+        return methods.stream().anyMatch(method -> method.id().equals(id));
     }
 
     private static boolean isMeant(Request request, UnlockMethod method) {
