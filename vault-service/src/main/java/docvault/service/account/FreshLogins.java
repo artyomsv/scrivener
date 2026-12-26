@@ -13,8 +13,9 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * Has the person typed the password a short time ago (docs/spec/01, section 12.2)? An action asks
  * this when it needs the person but no open vault.
  *
- * <p>An old copy of the login cookie becomes fresh too when the person logs in again. So no new
- * action uses this rule before that limit is gone, or before a new security review.
+ * <p>The time alone is not enough. Keycloak keeps it for its whole session, so after a new login of
+ * the person, an old copy of the login cookie gets the new time with its next token. A renewed
+ * token is therefore never fresh.
  */
 @Singleton
 public class FreshLogins {
@@ -37,7 +38,7 @@ public class FreshLogins {
         this.clock = clock;
     }
 
-    /** Refuses a login that is too old. The page then asks for a fresh one. */
+    /** Refuses a login that is too old or was renewed. The page then asks for a fresh one. */
     public void require(Login login) {
         if (!isFresh(login)) {
             throw new Refusal(ErrorCode.FRESH_LOGIN_REQUIRED);
@@ -45,7 +46,7 @@ public class FreshLogins {
     }
 
     boolean isFresh(Login login) {
-        return isFresh(login.at(), clock.instant(), most);
+        return !login.isRenewed() && isFresh(login.at(), clock.instant(), most);
     }
 
     static boolean isFresh(Instant login, Instant now, Duration most) {

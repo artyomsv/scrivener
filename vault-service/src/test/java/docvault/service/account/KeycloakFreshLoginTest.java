@@ -95,14 +95,15 @@ class KeycloakFreshLoginTest {
     }
 
     /**
-     * A known limit (docs/spec/01, section 12.2). Keycloak keeps the time of the login for all
-     * tokens of its session. When this test is red, the limit is gone, and the text must change.
+     * Keycloak keeps the time of the login for all tokens of its session, so the copy gets the new
+     * time. Only the missing nonce tells that nobody typed a password there.
      */
     @Test
-    void anOldCopyOfTheLoginBecomesFreshToo() throws Exception {
+    void anOldCopyOfTheLoginIsNeverFresh() throws Exception {
         KeycloakBrowser browser = logIn("TEST-user-19");
         waitUntilTheLoginIsOld();
         assertOld(browser);
+        Instant before = timeOf(person(browser));
         KeycloakBrowser thief = browser.copy();
         Instant endOfItsToken = Instant.now().plus(TestKeycloak.TOKEN_LIFE).plusSeconds(1);
 
@@ -111,7 +112,21 @@ class KeycloakFreshLoginTest {
         Duration left = Duration.between(Instant.now(), endOfItsToken);
         Thread.sleep(left.isNegative() ? Duration.ZERO : left);
 
-        assertEquals(200, thief.get(ACTION).statusCode());
+        assertOld(thief);
+        assertTrue(timeOf(person(thief)).isAfter(before), "the copy has the new time");
+    }
+
+    /** The time of this login is still new enough. The page then asks for one more login. */
+    @Test
+    void aRenewedLoginNeedsANewOne() throws Exception {
+        KeycloakBrowser browser = logIn("TEST-user-20");
+        assertEquals(200, browser.get(ACTION).statusCode());
+
+        Thread.sleep(TestKeycloak.TOKEN_LIFE.plusSeconds(1));
+        assertOld(browser);
+
+        logInAgain(browser);
+        assertEquals(200, browser.get(ACTION).statusCode());
     }
 
     /** Else the person would have no login at all until Keycloak is back. */

@@ -12,9 +12,12 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
  *
  * @param at when the person typed the password. A token without this time counts as very old, so it
  *     is never a fresh login
+ * @param isRenewed whether the token did not come directly from a login. Keycloak gives the "nonce"
+ *     of the login only to the first token, and Quarkus has compared it there
  */
 // holds content
-public record Login(String sub, String sid, Instant at, String name, String email) {
+public record Login(
+        String sub, String sid, Instant at, boolean isRenewed, String name, String email) {
 
     /** Empty for a token without "sub" or "sid". Nothing stands in for them. */
     public static Optional<Login> of(SecurityIdentity identity) {
@@ -31,6 +34,7 @@ public record Login(String sub, String sid, Instant at, String name, String emai
                         sub,
                         sid,
                         time(token, Claims.auth_time.name()),
+                        text(token, Claims.nonce.name()) == null,
                         text(token, "name"),
                         text(token, Claims.email.name())));
     }

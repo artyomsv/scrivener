@@ -3,6 +3,8 @@ package docvault.service.web;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
@@ -92,7 +94,18 @@ class LoginPathsTest {
         TestApi.assertHeaders(response);
     }
 
-    /** Between the login and the callback, the cookie has the state and the PKCE verifier. */
+    /** Quarkus refuses a token with another nonce. FreshLogins needs the nonce of each login. */
+    @Test
+    void eachLoginHasItsOwnNonce() throws Exception {
+        String first = queryOfKeycloak(api.get(LOGIN)).get("nonce");
+        String second = queryOfKeycloak(api.get(LOGIN)).get("nonce");
+
+        assertNotNull(first);
+        assertNotNull(second);
+        assertNotEquals(first, second);
+    }
+
+    /** Between the login and the callback, the cookie has the state, the nonce and the verifier. */
     @Test
     void theCookieIsOnlyForTheApiAndNotForScripts() throws Exception {
         String cookie = stateCookie(api.get(LOGIN));

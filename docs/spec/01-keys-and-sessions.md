@@ -750,6 +750,7 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 |---|---|---|
 | `application-type` | `web-app` for `/api` | The browser never sees a token |
 | `authentication.pkce-required` | `true` | |
+| `authentication.nonce-required` | `true` | Only the first token of a login has the nonce. The rule of 12.2 needs it |
 | `authentication.cookie-path` | `/api` | |
 | `authentication.redirect-path` | `/api/auth/callback` | Must be inside the cookie path |
 | `authentication.java-script-auto-redirect` | `false` | `fetch` gets 499 and not a redirect |
@@ -783,13 +784,13 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 ### 12.2 Fresh login
 
-Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. The clock of Keycloak can be ahead, so an `auth_time` up to 1 minute in the future is fresh too, and a later one is not. Else `fresh_login_required`. Class `FreshLogins` of the package `account` has this rule.
+Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. The clock of Keycloak can be ahead, so an `auth_time` up to 1 minute in the future is fresh too, and a later one is not. The ID token must also come directly from a login and not from a renewal: it has the claim `nonce`. Else `fresh_login_required`. Class `FreshLogins` of the package `account` has this rule.
 
-The UI then opens GET `/api/auth/login?prompt=login`. If `auth_time` is older than L06, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. The browser comes back to the callback and not to this path, so there is no loop, also when Keycloak would give an old `auth_time` again. A login that is still fresh goes to `/` at once.
+The UI then opens GET `/api/auth/login?prompt=login`. If the login is not fresh by this rule, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. The browser comes back to the callback and not to this path, so there is no loop, also when Keycloak would give an old `auth_time` again. A login that is still fresh goes to `/` at once.
 
 Two rules protect the login. A request with `prompt=login` and `Sec-Fetch-Site: cross-site` is `origin_refused`, because it ends the local login as a logout does. If Keycloak does not answer, the local login stays and the browser goes to `/welcome` (section 12).
 
-Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). Known limit: Keycloak keeps `auth_time` in its own session, and not per browser. If somebody has an older copy of the login cookie, a fresh login of the person makes this copy fresh too, as soon as its token is renewed (T-SES-11). The fresh login ends the cookie in the browser of the person, but not the copy. So for 5 minutes the holder of the copy can plan an account deletion without the password. It waits 7 days (L07), and the person can cancel it. But a planned deletion also ends all vault sessions, and most paths answer `account_closing` until the person cancels. A real logout ends the copy too. The copy never opens a vault, because that needs the vault cookie or an unlock. No action uses this rule before the limit is gone (artyomsv/scrivener#1083) or was reviewed again.
+Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). Keycloak keeps `auth_time` in its own session, and not per browser. If somebody has an older copy of the login cookie, a fresh login of the person gives this copy the new `auth_time` too, as soon as its token is renewed. So the time alone is not enough. Quarkus sends a new `nonce` with each login and compares it with the first ID token. Keycloak gives a renewed ID token no `nonce`, so the copy is never fresh (T-SES-11). A login of the person whose token was renewed is not fresh either, and the page asks for one more. In production this is rare, because a token lives as long as a login is fresh (5 minutes). A client with the scope `offline_access` would keep the `nonce` in a renewed token, but the realm gives this scope to no client (part 09, section 11.2).
 
 With the same `sid` the vault session goes on. If the `sid` changes, the next request with the vault cookie ends it with `LOGIN_CHANGED` (10.4), which is safe.
 
@@ -1208,7 +1209,7 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
 | Fresh login (12.2): another person logs in on the page of Keycloak that asks for the password again. The rule of 10.4 must then end the vault session | Account deletion, E14-11 | Account deletion |
 
-Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); an old copy of the login cookie that a fresh login makes fresh too (12.2); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
+Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 
 Decisions of the owner that touch this part: D6 (host names, before real data), D14 (import after the lock), D15 (devices).
 
