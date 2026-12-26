@@ -146,9 +146,9 @@ class UploadContentTest {
     void aBodyThatEndsTooEarlyIsPurged() throws Exception {
         String id = browser.announced(5_000);
 
-        try (SlowUpload upload = new SlowUpload(browser, id, 5_000, start(2_000))) {
-            waitFor(id, "v1, 0, PLANNED, WRITING");
-        }
+        SlowUpload upload = new SlowUpload(browser, id, 5_000, start(2_000));
+        waitFor(id, "v1, 0, PLANNED, WRITING");
+        upload.close();
 
         waitFor(id, WAITS_AGAIN);
         answer(200, browser.put(id, start(5_000)));
