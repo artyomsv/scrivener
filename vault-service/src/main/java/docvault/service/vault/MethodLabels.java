@@ -20,10 +20,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
 /**
  * The locked content of the unlock methods: the label, and the number of a recovery key
@@ -192,9 +190,7 @@ class MethodLabels {
         }
         List<StoredMethod> keys = all.stream().filter(key -> key.kind() == kind).toList();
         // The label of a vault code has nothing to do with it, and must not stop it.
-        Set<MethodId> ids = keys.stream().map(StoredMethod::id).collect(Collectors.toSet());
-        Map<MethodId, Optional<UnlockMethodContentV1>> contents =
-                some(tx, vault, open, id -> ids.isEmpty() || true);
+        Map<MethodId, Optional<UnlockMethodContentV1>> contents = all(tx, vault, open);
         // The keys of before can be gone.
         int last = vaults.lastKeyNumber(tx, vault);
         for (StoredMethod key : keys) {
