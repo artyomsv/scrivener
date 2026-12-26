@@ -38,7 +38,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
-@Covers({"FR-06", "NFR-02", "NFR-17"})
+@Covers({"FR-06", "NFR-02"})
 class VaultLockTest {
 
     private static final Duration FRESH = Duration.ofMinutes(1);
