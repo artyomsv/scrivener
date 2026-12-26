@@ -258,7 +258,7 @@ msgstr "You need it if you lose the vault code. The app shows it one time. Be al
 
 #. js-lingui-explicit-id
 msgid "setup.older_code"
-msgstr "Keep the vault code that opened your vault on this page. An older vault code opens nothing now, and you can delete it."
+msgstr "Only one vault code opens your vault now: the one that passed its test. Delete an older one only after you have opened the vault with the code that you keep."
 
 #. js-lingui-explicit-id
 msgid "setup.key_not_made"

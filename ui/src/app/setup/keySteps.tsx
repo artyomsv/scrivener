@@ -37,7 +37,7 @@ export function hiddenKeyStep(text: TextFunction, newKey: NewKey): Shown {
     children: (
       <>
         <p>{text("setup.key_about")}</p>
-        {/* Each way to this step goes through a vault code that opened the vault. */}
+        {/* A code has passed its test, but maybe in another tab: the last code entered here can be a wrong one. */}
         <p>{text("setup.older_code")}</p>
         <ShowButton
           work={newKey}

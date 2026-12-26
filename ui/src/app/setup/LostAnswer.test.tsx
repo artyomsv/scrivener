@@ -62,6 +62,24 @@ async function testKey(): Promise<void> {
   fireEvent.paste(first, { clipboardData: { getData: () => RECOVERY_KEY } });
 }
 
+it("names no code as the right one when another tab has tested it", async () => {
+  await testCode();
+  service.answers[PUT_KEY] = "method_test_failed";
+  press(CHECK_CODE);
+  await screen.findByText(/The code did not open the vault\./);
+  // The same wrong code again. Its answer gets lost, and in the other tab the right one passes.
+  service.answers[PUT_KEY] = LOST;
+  service.answers["GET /api/vault"] = vaultWith(CODE);
+  fireEvent.input(screen.getByLabelText("Vault code"), {
+    target: { value: VAULT_CODE },
+  });
+  press("Try again");
+  await heading(KEY_FOR);
+  screen.getByText(
+    "Only one vault code opens your vault now: the one that passed its test. Delete an older one only after you have opened the vault with the code that you keep.",
+  );
+});
+
 async function expectKeep(sentence: RegExp): Promise<void> {
   press(LATER);
   const { textContent } = await screen.findByRole("dialog");

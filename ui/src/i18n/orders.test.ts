@@ -21,7 +21,8 @@ const PERMITTED = {
   "setup.ended_text": "the app deletes the empty vault, not the person",
   "setup.code_lost_text": "the app deletes the empty vault, not the person",
   "setup.why_new_key_text": "the app throws the key away, not the person",
-  "setup.older_code": "step 4: the newest code has opened the vault",
+  "setup.older_code":
+    "step 4: only after the person has opened the vault with the other code",
   "setup.old_paper_text":
     "the vault has the new key already, and its code is tested",
 };

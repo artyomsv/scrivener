@@ -259,7 +259,7 @@ msgstr "Sie brauchen ihn, wenn Sie den Tresorcode verlieren. Die App zeigt ihn n
 
 #. js-lingui-explicit-id
 msgid "setup.older_code"
-msgstr "Behalten Sie den Tresorcode, der Ihren Tresor auf dieser Seite geöffnet hat. Ein älterer Tresorcode öffnet jetzt nichts mehr, und Sie können ihn löschen."
+msgstr "Nur ein Tresorcode öffnet jetzt Ihren Tresor: der Code, der die Prüfung bestanden hat. Löschen Sie einen älteren erst, wenn Sie den Tresor mit dem Code geöffnet haben, den Sie behalten."
 
 #. js-lingui-explicit-id
 msgid "setup.key_not_made"
