@@ -36,6 +36,14 @@ interface Formula {
     }
 
     /**
+     * The lines that the result leaves out while they need a check and have no amount. The amount
+     * of the others stays, and a note says that a line is missing.
+     */
+    default Set<String> leftOut() {
+        return Set.of();
+    }
+
+    /**
      * The IDs of the official sources that hold the rule itself. The sources of the constants are
      * known without this.
      */
