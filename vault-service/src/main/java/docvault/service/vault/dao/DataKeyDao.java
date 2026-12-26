@@ -4,6 +4,7 @@ import docvault.crypto.ContentPart;
 import docvault.service.db.Tx;
 import docvault.service.vault.DataKeyName;
 import docvault.service.vault.LockedDataKey;
+import docvault.service.vault.RecordName;
 import jakarta.inject.Singleton;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -42,7 +43,6 @@ public class DataKeyDao {
 
     private static final String DELETE = "DELETE FROM vault.data_key" + BY_NAME;
 
-    /** Each version and each part. */
     private static final String DELETE_ALL =
             """
             DELETE FROM vault.data_key WHERE vault_id = ? AND record_type = ? AND record_id = ?
@@ -84,15 +84,15 @@ public class DataKeyDao {
         return tx.update(DELETE, statement -> bindName(statement, 1, vault, name)) == 1;
     }
 
-    /** Deletes all keys of these records. A record without a key is no fault. */
-    public void deleteAll(Tx tx, VaultRef vault, String recordType, List<UUID> recordIds) {
+    /** Deletes the keys of all versions and parts of these records. */
+    public void deleteAll(Tx tx, VaultRef vault, List<RecordName> records) {
         tx.batch(
                 DELETE_ALL,
-                recordIds,
-                (statement, id) -> {
+                records,
+                (statement, record) -> {
                     statement.setObject(1, vault.id().value());
-                    statement.setString(2, recordType);
-                    statement.setObject(3, id);
+                    statement.setString(2, record.recordType());
+                    statement.setObject(3, record.recordId());
                 });
     }
 

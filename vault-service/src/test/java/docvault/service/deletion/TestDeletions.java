@@ -18,9 +18,8 @@ import docvault.service.storage.MemoryList;
 import docvault.service.storage.MemoryStore;
 import docvault.service.storage.ObjectStore;
 import docvault.service.storage.dao.FileDeletionDao;
-import docvault.service.vault.DataKeys;
+import docvault.service.vault.TestDataKeys;
 import docvault.service.vault.Vaults;
-import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
@@ -53,7 +52,7 @@ final class TestDeletions implements AutoCloseable {
                 new UploadDao(),
                 new DocumentDao(),
                 files,
-                new DataKeys(new DataKeyDao()),
+                TestDataKeys.create(),
                 HOUR) {
             @Override
             public void delete(Tx tx, VaultRef vault, UploadId upload) {

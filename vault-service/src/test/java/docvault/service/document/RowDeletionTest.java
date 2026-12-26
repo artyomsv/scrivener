@@ -9,14 +9,13 @@ import docvault.service.document.dao.RowDeletionDao;
 import docvault.service.document.dao.UploadDao;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.dao.FileDeletionDao;
-import docvault.service.vault.DataKeys;
-import docvault.service.vault.dao.DataKeyDao;
+import docvault.service.vault.RecordName;
+import docvault.service.vault.TestDataKeys;
 import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.TwoTransactions;
 import docvault.service.vault.dao.VaultRef;
 import java.time.Duration;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +32,7 @@ class RowDeletionTest {
                     new UploadDao(),
                     new DocumentDao(),
                     new FileDeletion(new FileDeletionDao()),
-                    new DataKeys(new DataKeyDao()),
+                    TestDataKeys.create(),
                     Duration.ofHours(1));
 
     private final TestVaults users = new TestVaults();
@@ -133,13 +132,15 @@ class RowDeletionTest {
     void onlyKeysOfThisTypeGo() {
         String user = users.add();
         Rows upload = TestUploads.add(users, user, 1);
-        DataKeys keys = new DataKeys(new DataKeyDao());
+        List<RecordName> others =
+                List.of(
+                        new RecordName("upload", upload.file()),
+                        new RecordName("document", upload.upload().value()));
 
         users.with(
                 user,
                 (tx, vault) -> {
-                    keys.deleteAll(tx, vault, "upload", List.of(upload.file(), UUID.randomUUID()));
-                    keys.deleteAll(tx, vault, "document", List.of());
+                    TestDataKeys.create().deleteAll(tx, vault, others);
                     return "";
                 });
         assertEquals("1 1 4 1 0", TestUploads.counts(users, user));

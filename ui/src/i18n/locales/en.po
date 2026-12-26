@@ -1302,7 +1302,7 @@ msgstr "Let your password app fill in the code. If it does not offer the code, c
 
 #. js-lingui-explicit-id
 msgid "vault_code.save_help"
-msgstr "Your password app can offer to save it when you go on. If it does not, copy the code there yourself."
+msgstr "Your password app can offer to save it when you go on. It may not ask you. Then make a new entry by hand, with this user name and this code."
 
 #. js-lingui-explicit-id
 msgid "vault_code.empty"
@@ -1331,3 +1331,207 @@ msgstr "There is a mistake in the code. Compare it with the one that you saved."
 #. js-lingui-explicit-id
 msgid "vault_code.is_recovery_key"
 msgstr "This is your recovery key, not your vault code."
+
+#. js-lingui-explicit-id
+msgid "stepper.count"
+msgstr "Step {number} of {count}"
+
+#. js-lingui-explicit-id
+msgid "stepper.steps"
+msgstr "Steps"
+
+#. js-lingui-explicit-id
+msgid "stepper.done"
+msgstr "done"
+
+#. js-lingui-explicit-id
+msgid "vault_code.sheet"
+msgstr "{app} vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.copy_code"
+msgstr "Copy the code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.copy_user_name"
+msgstr "Copy the user name"
+
+#. js-lingui-explicit-id
+msgid "vault_code.code_copied"
+msgstr "The code is in the clipboard."
+
+#. js-lingui-explicit-id
+msgid "vault_code.user_name_copied"
+msgstr "The user name is in the clipboard."
+
+#. js-lingui-explicit-id
+msgid "vault_code.not_copied"
+msgstr "The browser did not copy it. Mark the text and copy it yourself."
+
+#. js-lingui-explicit-id
+msgid "vault_code.clipboard"
+msgstr "Other programs can read the clipboard. The app cannot empty it for sure."
+
+#. js-lingui-explicit-id
+msgid "setup.privacy"
+msgstr "Privacy"
+
+#. js-lingui-explicit-id
+msgid "setup.code"
+msgstr "Vault code"
+
+#. js-lingui-explicit-id
+msgid "setup.check_code"
+msgstr "Check the code"
+
+#. js-lingui-explicit-id
+msgid "setup.recovery_key"
+msgstr "Recovery key"
+
+#. js-lingui-explicit-id
+msgid "setup.check_key"
+msgstr "Check the key"
+
+#. js-lingui-explicit-id
+msgid "setup.warning"
+msgstr "Warning"
+
+#. js-lingui-explicit-id
+msgid "setup.later"
+msgstr "Stop and continue later"
+
+#. js-lingui-explicit-id
+msgid "setup.what_happens"
+msgstr "What happens with your papers"
+
+#. js-lingui-explicit-id
+msgid "setup.stored"
+msgstr "What is stored"
+
+#. js-lingui-explicit-id
+msgid "setup.stored_text"
+msgstr "Your files, their text, the values and your questions. All of this is locked with your key."
+
+#. js-lingui-explicit-id
+msgid "setup.where"
+msgstr "Where"
+
+#. js-lingui-explicit-id
+msgid "setup.where_text"
+msgstr "The operator has not named the country yet."
+
+#. js-lingui-explicit-id
+msgid "setup.thief"
+msgstr "What a thief of the database sees"
+
+#. js-lingui-explicit-id
+msgid "setup.thief_text"
+msgstr "Your name and email, how many files you have, about how large they are, and when you used the app. Not what is in them."
+
+#. js-lingui-explicit-id
+msgid "setup.ai"
+msgstr "What an AI provider gets"
+
+#. js-lingui-explicit-id
+msgid "setup.ai_text"
+msgstr "Nothing before you agree. Then the text of the papers that you chose. The app shows the provider, its country and its storage rules first."
+
+#. js-lingui-explicit-id
+msgid "setup.full_privacy"
+msgstr "Read the full privacy page"
+
+#. js-lingui-explicit-id
+msgid "setup.have_read"
+msgstr "I have read this"
+
+#. js-lingui-explicit-id
+msgid "setup.you_need"
+msgstr "For this set-up you need"
+
+#. js-lingui-explicit-id
+msgid "setup.need_code"
+msgstr "A password app, or a pen and paper, for the vault code."
+
+#. js-lingui-explicit-id
+msgid "setup.need_key"
+msgstr "A printer, or a pen and paper, for the recovery key."
+
+#. js-lingui-explicit-id
+msgid "setup.save_code"
+msgstr "Save the code that opens your vault"
+
+#. js-lingui-explicit-id
+msgid "setup.code_about"
+msgstr "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you. The app does not store it. Be alone in front of the screen."
+
+#. js-lingui-explicit-id
+msgid "setup.code_not_made"
+msgstr "The code is not made yet."
+
+#. js-lingui-explicit-id
+msgid "setup.show_code"
+msgstr "Show my vault code"
+
+#. js-lingui-explicit-id
+msgid "setup.no_code_made"
+msgstr "No code was made."
+
+#. js-lingui-explicit-id
+msgid "setup.only_now"
+msgstr "The app shows this code only now."
+
+#. js-lingui-explicit-id
+msgid "setup.save_it"
+msgstr "Save it in a password app, or write it on paper. If you leave or reload this page, the code is gone."
+
+#. js-lingui-explicit-id
+msgid "setup.have_saved"
+msgstr "I have saved the code"
+
+#. js-lingui-explicit-id
+msgid "setup.saving"
+msgstr "Setting the code..."
+
+#. js-lingui-explicit-id
+msgid "setup.apart"
+msgstr "Keep your keys apart"
+
+#. js-lingui-explicit-id
+msgid "setup.apart_apps"
+msgstr "Do not keep the login password, the one-time codes and this vault code all in the same password app."
+
+#. js-lingui-explicit-id
+msgid "setup.apart_reader"
+msgstr "Who can open your password app has this code."
+
+#. js-lingui-explicit-id
+msgid "setup.apart_paper"
+msgstr "No password app? Write the code on paper. It has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "setup.code_gone"
+msgstr "Your code cannot be shown again"
+
+#. js-lingui-explicit-id
+msgid "setup.code_gone_text"
+msgstr "The app showed a vault code only once and did not keep it. Start again: this deletes the empty vault and makes a new one. No document is lost, because the vault is empty."
+
+#. js-lingui-explicit-id
+msgid "setup.old_code"
+msgstr "A code that you saved before is of no use now. Delete it where you saved it."
+
+#. js-lingui-explicit-id
+msgid "setup.start_again"
+msgstr "Start again"
+
+#. js-lingui-explicit-id
+msgid "setup.not_ready"
+msgstr "The next step is not ready yet."
+
+#. js-lingui-explicit-id
+msgid "setup.not_ready_text"
+msgstr "Your vault cannot be used until then. The next time, the set-up starts again with a new code."
+
+#. js-lingui-explicit-id
+msgid "setup.step_missing"
+msgstr "This step cannot be shown."

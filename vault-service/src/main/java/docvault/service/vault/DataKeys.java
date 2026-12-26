@@ -6,9 +6,8 @@ import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.List;
-import java.util.UUID;
 
-/** What other features may do with the table of the data keys. */
+/** What other features may do with the data keys of their records. */
 @Singleton
 public class DataKeys {
 
@@ -29,12 +28,10 @@ public class DataKeys {
     }
 
     /**
-     * Deletes all keys of these records, in the transaction that deletes the records. Then nobody
-     * can open them again.
-     *
-     * @param recordType the table without the schema
+     * Deletes the keys of all versions and parts of these records. After the commit, nobody can
+     * open them, also not in a row that stays by mistake.
      */
-    public void deleteAll(Tx tx, VaultRef vault, String recordType, List<UUID> recordIds) {
-        dao.deleteAll(tx, vault, recordType, recordIds);
+    public void deleteAll(Tx tx, VaultRef vault, List<RecordName> records) {
+        dao.deleteAll(tx, vault, records);
     }
 }

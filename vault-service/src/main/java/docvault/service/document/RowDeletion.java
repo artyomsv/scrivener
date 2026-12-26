@@ -7,6 +7,7 @@ import docvault.service.document.dao.UploadDao;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.ObjectId;
 import docvault.service.vault.DataKeys;
+import docvault.service.vault.RecordName;
 import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -75,8 +76,8 @@ public class RowDeletion {
     /** The upload with all its documents. */
     public void delete(Tx tx, VaultRef vault, UploadId upload) {
         lock(tx, vault, upload);
-        keys.deleteAll(tx, vault, "document", rows.documentsOf(tx, vault, upload));
-        keys.deleteAll(tx, vault, "upload", List.of(upload.value()));
+        deleteKeys(tx, vault, "document", rows.documentsOf(tx, vault, upload));
+        deleteKeys(tx, vault, "upload", List.of(upload.value()));
         deleteFiles(tx, vault, upload);
         uploads.delete(tx, vault, upload);
     }
@@ -96,7 +97,7 @@ public class RowDeletion {
             delete(tx, vault, upload.get());
             return;
         }
-        keys.deleteAll(tx, vault, "document", List.of(document.value()));
+        deleteKeys(tx, vault, "document", List.of(document.value()));
         documents.delete(tx, vault, document);
     }
 
@@ -106,6 +107,10 @@ public class RowDeletion {
                 files.mark(tx, vault, upload.value(), unfinished).stream()
                         .map(ObjectId::value)
                         .toList();
-        keys.deleteAll(tx, vault, "stored_object", marked);
+        deleteKeys(tx, vault, "stored_object", marked);
+    }
+
+    private void deleteKeys(Tx tx, VaultRef vault, String recordType, List<UUID> ids) {
+        keys.deleteAll(tx, vault, ids.stream().map(id -> new RecordName(recordType, id)).toList());
     }
 }

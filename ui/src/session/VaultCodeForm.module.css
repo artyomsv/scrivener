@@ -18,3 +18,52 @@
   align-items: center;
   gap: var(--space-3);
 }
+
+/* The set-up: the fields go on below its content, and the button is in its footer (app/setup/SetupFrame). */
+.step {
+  display: contents;
+}
+
+.step .fields {
+  max-width: calc(44rem + 2 * var(--space-4));
+  flex: 1;
+  align-content: start;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+}
+
+.step .actions {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  padding: var(--space-4);
+  border-top: 2px solid var(--color-ink);
+  background: var(--color-surface);
+}
+
+@media (max-width: 39.99rem) {
+  .step .actions button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (min-width: 40rem) {
+  .step .fields {
+    max-width: calc(44rem + 2 * var(--space-6));
+    padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+
+  .step .actions {
+    padding: var(--space-4) var(--space-6);
+  }
+}
+
+@media (min-width: 75rem) {
+  .step .fields {
+    max-width: calc(44rem + 2 * var(--space-8));
+    padding: var(--space-5) var(--space-8) var(--space-7);
+  }
+
+  .step .actions {
+    padding-inline: var(--space-8);
+  }
+}
