@@ -11,6 +11,9 @@ from uuid import UUID
 
 from docproc import crypto, padding
 
+# Numbers that a test found. The log of each run shows them, also of a green one (conftest.py).
+MEASURED: list[str] = []
+
 ROOT = Path(__file__).parents[2]
 SCHEMAS = ROOT / "job-contract" / "src" / "main" / "resources" / "contract" / "v1"
 SAMPLES = ROOT / "job-contract" / "src" / "test" / "resources" / "samples"

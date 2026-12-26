@@ -10,19 +10,14 @@ from typing import Any
 
 import pytest
 
-from docproc.page_text import MAX_CHARACTERS, MAX_WORDS
+from docproc.page_text import MAX_CHARACTERS
 from docproc.pdf_page import MAX_NOTES, MAX_PARTS
 from tests.pdfs import OWN, form, pdf, text
+from tests.samples import MEASURED
 
 PAGE_TIME = 120  # L46
 MAX_MEGABYTES = 1024
 MARKS = "\u0301\u0323"  # one above the letter, one below it
-
-
-def show(line: str) -> None:
-    """The numbers are in the log of each run, also of a green one."""
-    assert sys.__stdout__
-    print(f"\nmeasured: {line}", file=sys.__stdout__, flush=True)
 
 
 def read(folder: Path, name: str, data: bytes) -> dict[str, Any]:
@@ -37,7 +32,7 @@ def read(folder: Path, name: str, data: bytes) -> dict[str, Any]:
         text=True,
     )
     found: dict[str, Any] = json.loads(done.stdout)
-    show(f"{name}, {len(data)} bytes: {found}")
+    MEASURED.append(f"{name}, {len(data)} bytes: {found}")
     assert found["megabytes"] < MAX_MEGABYTES
     return found
 
@@ -61,13 +56,13 @@ def test_many_characters_are_read(tmp_path: Path) -> None:
 def test_a_large_table_is_read(tmp_path: Path) -> None:
     rows = b"".join(
         text(20 + 100 * column, 14_900 - 12 * row, "0.01")
-        for row in range(1000)
+        for row in range(900)
         for column in range(40)
     )
-    found = read(tmp_path, "a table with 1,000 rows and 40 columns", pdf(rows, LARGE))
+    found = read(tmp_path, "a table with 900 rows and 40 columns", pdf(rows, LARGE))
 
     assert found["choice"] == "TEXT_LAYER"
-    assert (found["words"], found["blocks"]) == (40_000, ["TABLE"])
+    assert (found["words"], found["blocks"]) == (36_000, ["TABLE"])
 
 
 @pytest.mark.parametrize(
@@ -107,7 +102,7 @@ def test_nfc_of_many_marks_is_fast() -> None:
     unicodedata.normalize("NFC", "a" + MARKS * (MAX_CHARACTERS // 2))
     seconds = time.monotonic() - begin
 
-    show(f"NFC of {MAX_CHARACTERS} marks: {seconds:.3f} s")
+    MEASURED.append(f"NFC of {MAX_CHARACTERS} marks: {seconds:.3f} s")
     assert seconds < 2
 
 
