@@ -171,6 +171,10 @@ class FilingDaoTest {
 
         assertEquals(Optional.empty(), one(b, id));
         assertEquals(Optional.empty(), ofPeriod(b, period));
+        assertEquals(
+                Optional.of(id), vaults.with(user, (tx, own) -> DAO.idOfPeriod(tx, own, period)));
+        assertEquals(
+                Optional.empty(), vaults.with(b, (tx, own) -> DAO.idOfPeriod(tx, own, period)));
         assertFalse(update(b, id, 1, NEXT_CONTENT));
         assertRefused(b, tx -> DAO.add(tx, TestVaults.mine(tx), newId(), period, CONTENT));
 

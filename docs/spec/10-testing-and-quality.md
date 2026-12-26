@@ -152,7 +152,7 @@ The test is in tier 2, in the tests of `vault-service`. A test of the running st
 | `ID` | Path has an ID | Each attacker sends the ID of A with a **valid** body. Answer: 404 `not_found` |
 | `BODY_ID` | Body has an ID, for example documents of a run or the receipt of a freeze | 404 `not_found`, nothing is created |
 | `LIST` | Gives many records | No ID, name or count of A |
-| `SELF` | Only the own user | B sees B. A and B have a vault, so `vault_exists` is a good answer of the path that makes one |
+| `SELF` | Only the own user | B sees B. A and B have a vault, so `vault_exists` is a good answer of the path that makes one. A year is there only once, so `state_conflict` is a good answer for the second same year |
 | `ROLE` | Admin path | Users without the role: 403 `role_missing` |
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
@@ -239,7 +239,9 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 - It reads a place as a stream and keeps only the last bytes, so a form on the border of two parts is found.
 - It opens each ZIP, gzip and zlib part, wherever it starts in the bytes. At most 6 parts inside each other and 1 GiB of unpacked bytes for one place (T). More is a fault.
 - Fault, and never "nothing found": a place that cannot be read to its end, a damaged or cut ZIP or gzip part, a ZIP part with a password or an unknown packing, a passed limit, and a kind of place without a found control marker.
-- A gzip header also comes by chance: three bytes of a number and then zeros, as a database has them. So a gzip part that breaks in its first bytes is a fault only when the 64 bytes after the header have many different values, as packed bytes have. A part that is cut, or that breaks later, is always a fault. The report names the packing, the position and the fixed header, and no other content.
+- A gzip header also comes by chance: three bytes of a number and then zeros, as a database has them. So a gzip part that breaks in its first bytes is a fault only when the 64 bytes after the header have many different values, as packed bytes have. Zeros at the end of the 64 bytes do not count, and at least 40 bytes must remain (T). A part that is cut, or that breaks later, is always a fault. The report names the packing, the position and the fixed header, and no other content.
+- **Known gap:** a short gzip part that breaks in its first bytes can be missed. Tried with wrong bytes in the first 40 places: with 31 packed bytes, each part before zeros was missed and 26 % before the rows of a database; with 45 bytes, none before zeros and 1 % before rows; with 180 bytes, none. What came out before the break is still searched. So a miss hides only that somebody must look at this place, and not a marker that was found.
+- In the volume of the test database, 290 of 148,299 places that break after a header by chance would be a fault, 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51954231460)). Without the rule about zeros it was 259.
 - A zlib part starts with only two bytes, which also come by chance. So a damaged one is no fault; what it gave before is searched.
 - Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
 
@@ -348,7 +350,8 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-DOC-13 | Account deletion at once and after 7 days, cancel, break after each step. At the end no row, object, old version, key or Keycloak user; access log without a link to the person (MVP check 8) | 2, 3 |
 | T-DOC-14 | Statement import: barcode parts missing, too large when unpacked, wrong schema, then OCR (S) | 1, 3 |
 | T-DOC-15 | Names and tables of the export: each forbidden sign and each reserved name, a name with 300 characters, a text that a spreadsheet could run, numbers and quotes | 2 |
-| T-DOC-16 | Text layer (05, section 6.1): each of the five tests just inside its limit, at it and just outside. A blank page needs no OCR. Places of a page that is turned by 0, 90, 180 and 270 degrees. `start` and `length` cut the same word when UTF-16 units are counted, with an umlaut in two parts and an emoji | 1 |
+| T-DOC-16 | Text layer (05, section 6.1): each test with a limit just inside it, at it and just outside. A form field or a note needs OCR. A blank page needs no OCR. Places of a page that is turned by 0, 90, 180 and 270 degrees. `start` and `length` cut the same word when UTF-16 units are counted, with an umlaut in two parts and an emoji | 1 |
+| T-DOC-17 | Pages of PDF files (05, sections 6.1 and 6.4): the made letter, table and scan; text in four directions with each turn in the file; hyphen, crop box, hidden text, a bad font, a page that is not straight, a picture in a form, fields and notes; each layout rule at its limit. Pages with numbers at places of chance: each number of the text is a number of the page and stands in its line, or the page goes to OCR. The same for raised cents, one digit in each box, text at the side and two numbers on one place. Very many characters, words, letter marks, pictures, lines and notes, and long lines of numbers, end within L46. Forms in forms end only when the process is killed | 1 |
 | T-SRC-01 | "Betreuung" finds "Kinderbetreuungskosten"; `ae` finds `ä`; `ss` finds `ß`; hit is marked on the page. Word list of cases in the module `text-index` | 1, 4 |
 | T-SRC-02 | Index file changed, missing, or from an old version: refused, built again, same results | 2 |
 | T-SRC-03 | Filters by year, type, person, issuer, amount. The search text is in the body, never in a path | 2 |
@@ -467,7 +470,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-A11-02 | Keyboard only: T-VCO-01, T-VCO-02, value check, split, lock dialog. Focus is visible, never lost, never trapped; a dialog gives the focus back | Playwright |
 | T-A11-03 | 320 px width and 400% zoom: no scrolling in two directions, except tables and page images | Playwright |
 | T-A11-04 | Contrast of all token pairs that the UI uses, light and dark: text 4.5:1, large text and controls 3:1. The list of pairs is in the design folder | Vitest, calculated from the tokens |
-| T-A11-05 | Text spacing of WCAG 1.4.12, reduced motion, forced colours of the system | Playwright |
+| T-A11-05 | Text spacing of WCAG 1.4.12 (without `hyphens`, because a browser can have no German word list), reduced motion, forced colours of the system | Playwright |
 | T-A11-06 | Time limits: warning 2 minutes before the lock, can be extended with one key, is read aloud. The total time cannot be extended; the page says why (security) | Playwright |
 | T-A11-07 | Screen reader by hand: NVDA with Firefox, VoiceOver with Safari. The value review and the marks "read by machine", "unclear", "calculated", "checked" are clear without colour | By hand, before a release that changes these pages |
 | T-A11-08 | The component page (08, section 15.2): axe finds no violation in both themes and languages, also with an open menu, tooltip and toast. There is one polite and one assertive region, and loading is announced once. With reduced motion nothing moves, and the text still says what runs | Playwright, `ci/component-page.sh` |
@@ -702,7 +705,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-18 | M | 01 | T-VCO-09 |
 | FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
 | FR-21 | M | 05, 09 | T-UPL-02, T-ARC-12 |
-| FR-22 | M | 05 | T-DOC-01, T-DOC-16, T-JOB-10 |
+| FR-22 | M | 05 | T-DOC-01, T-DOC-16, T-DOC-17, T-JOB-10 |
 | FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01, T-PAC-07, T-PAC-10 |
 | FR-24 | M | 06, 07 | T-DOC-02, T-QUA-06, T-PAC-10 |
 | FR-25 | M | 05, 06, 07 | T-DOC-03, T-QUA-06, T-PAC-10 |
@@ -778,7 +781,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |

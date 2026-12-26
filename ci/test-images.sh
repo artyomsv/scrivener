@@ -154,6 +154,7 @@ start_database() {
     echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/db_$role"
   done
   echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/oidc_web"
+  echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/s3_app"
   chmod 644 "$work/secrets/"*
   network=$(docker network create "test-images-$$")
   networks+=("$network")
@@ -252,12 +253,16 @@ test_start() {
   login_of app
   app=("${login[@]}")
   login_of worker
-  # There is no login here, and the service starts without it.
+  # There is no login and no storage here, and the service starts without them.
   service=(--network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt
     --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_CORPUS_SIGNING_KEY=/tls/corpus.key
     --env DOCVAULT_BRAND_NAME=TEST-app
     --env DOCVAULT_LOGIN_URL=https://localhost:1/realms/TEST-realm --env DOCVAULT_LOGIN_CA=/tls/server.crt
     --env DOCVAULT_LOGIN_SECRET_FILE=/run/secrets/oidc_web --volume "$work/secrets/oidc_web:/run/secrets/oidc_web:ro"
+    --env DOCVAULT_STORAGE_ENDPOINT=https://localhost:1 --env DOCVAULT_STORAGE_REGION=us-east-1
+    --env DOCVAULT_STORAGE_CA=/tls/server.crt --env DOCVAULT_STORAGE_KEY_ID=TEST-app
+    --env DOCVAULT_STORAGE_SECRET_FILE=/run/secrets/s3_app --volume "$work/secrets/s3_app:/run/secrets/s3_app:ro"
+    --env DOCVAULT_STORAGE_BUCKETS_VAULT=vault --env DOCVAULT_STORAGE_BUCKETS_CONTROL=control
     --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1
     --env DOCVAULT_PACKS_ENABLED=ch-zh-tax vault-service:local)
   start 9000 "${service[@]}"
@@ -336,12 +341,15 @@ test_docproc() {
     "Python $(sed -nE 's/^python .*cpython-([0-9.]+)%2B.*/\1/p' ci/tools.lock)" "$(in_image docproc python --version)"
   same "docproc: nobody can install a package" "/opt/venv/bin/python: No module named pip" "$(in_image docproc python -m pip)"
   same "docproc: no installer of the base is left" "" "$(in_image docproc sh -c 'ls -d /usr/local/bin/pip* /usr/local/lib/python3*/site-packages/pip* 2>/dev/null')"
+  # An engine for scripts would be a word in this list.
+  same "docproc: PDFium starts and runs no script" "()" \
+    "$(in_image docproc python -c "import pypdfium2; print(pypdfium2.PDFIUM_INFO.flags)")"
   # Without this locale in the image, the answer has a warning and another name.
   same "docproc: the locale is German" $'de_DE.UTF-8\nUTF-8' "$(in_image docproc sh -c 'echo "$LANG"; locale charmap')"
   # The packages without a licence text in their folder. "docproc.Dockerfile" adds the text of each.
-  same "docproc: each package has its licence text" $'9 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
+  same "docproc: each package has its licence text" $'10 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
     "$(in_image docproc sh -c 'cd /opt/venv/lib/python3*/site-packages && ls -d *.dist-info | wc -l | sed "s/$/ packages/"
-      for one in *.dist-info; do find "$one" -type f | grep -iE "/(licen[cs]e|copying)[^/]*$" >/dev/null || echo "${one%%-*}"; done
+      for one in *.dist-info; do find "$one" -type f | grep -iE "/(licenses/.*|(licen[cs]e|copying)[^/]*)$" >/dev/null || echo "${one%%-*}"; done
       ls /licenses/libraries')"
 
   job_network=$(docker network create --internal "test-docproc-$$")

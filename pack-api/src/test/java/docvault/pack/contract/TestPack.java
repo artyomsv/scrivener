@@ -177,7 +177,9 @@ class TestPack implements Pack {
                         name("item_name"),
                         ItemState.PRESENT,
                         List.of(),
-                        previous.isPresent()));
+                        previous.isPresent(),
+                        Optional.empty(),
+                        Optional.empty()));
     }
 
     @Override
