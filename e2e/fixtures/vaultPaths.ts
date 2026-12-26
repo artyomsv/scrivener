@@ -16,6 +16,8 @@ const UNLOCK_KEY_BYTES = 32;
 type Kind = "VAULT_CODE" | "RECOVERY_KEY";
 
 interface Method {
+  /** Only the one of a recovery key goes to the page. */
+  number: number;
   id: string;
   state: "UNTESTED" | "ENROLLED" | "ACTIVE";
   /** The unlock key of the saved code or key. Another one has another unlock key. */
@@ -115,7 +117,11 @@ export class VaultPaths {
       kind === "VAULT_CODE"
         ? CODE_METHOD
         : KEY_METHOD + String(100 + this.#madeKeys);
-    this.#methods.set(kind, { id, state, key: "" });
+    // No paper of an untested key exists, so the next key takes its number.
+    const old = this.#methods.get(kind);
+    const isOnPaper = old !== undefined && old.state !== "UNTESTED";
+    const number = (old?.number ?? 1) + (isOnPaper ? 1 : 0);
+    this.#methods.set(kind, { id, state, key: "", number });
   }
 
   /** The session of the vault ends in the set-up. */
@@ -293,7 +299,9 @@ export class VaultPaths {
   }
 
   #methodView(kind: Kind) {
+    const number = this.#methods.get(kind)?.number;
     return {
+      ...(kind === "RECOVERY_KEY" ? { keyNumber: number } : {}),
       id: this.#methods.get(kind)?.id,
       kind,
       state: this.#methods.get(kind)?.state,

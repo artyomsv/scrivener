@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../fixtures/vaultCode.ts";
 import {
+  hasFacts,
   KEY_CALLS,
   keySheet,
   openVault,
@@ -33,14 +34,6 @@ async function openKeyStep(page: Page): Promise<VaultPaths> {
 
 function qrCode(page: Page) {
   return page.getByRole("img", { name: "QR code of the recovery key" });
-}
-
-// True or false, because the message of a red "expect" would hold the key.
-function hasFacts(page: Page, facts: string): Promise<boolean> {
-  return keySheet(page).evaluate(
-    (sheet: HTMLElement, wanted) => sheet.innerText.includes(wanted),
-    facts,
-  );
 }
 
 test(
@@ -136,9 +129,8 @@ test(
     await openVault(page);
     await press(page, SHOW);
     await vaultCode.readSheet(keySheet(page));
-    // After the reload the page does not know the number of the first paper.
-    expect(await hasFacts(page, "01.01.1970")).toBe(true);
-    expect(await hasFacts(page, "Key no.")).toBe(false);
+    // Also after a reload, two papers never have the same number.
+    expect(await hasFacts(page, "Key no. 2, 01.01.1970")).toBe(true);
     await expect(page.getByRole("main")).toContainText(
       "An older paper with a recovery key does not work any more. Destroy it.",
     );
