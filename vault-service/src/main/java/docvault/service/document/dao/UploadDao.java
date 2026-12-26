@@ -1,0 +1,113 @@
+package docvault.service.document.dao;
+
+import docvault.service.db.Tx;
+import docvault.service.document.UploadId;
+import docvault.service.vault.LockedRecord;
+import docvault.service.vault.dao.VaultRef;
+import docvault.service.web.ErrorCode;
+import docvault.service.web.Refusal;
+import jakarta.inject.Singleton;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * The table vault.upload (docs/spec/02, sections 5 and 6.7). It moves closed bytes and opens
+ * nothing. The service writes and deletes the data key of a version in the same transaction.
+ */
+@Singleton
+public class UploadDao {
+
+    private static final String ADD =
+            "INSERT INTO vault.upload (id, vault_id, locked_content) VALUES (?, ?, ?)";
+
+    private static final String ONE =
+            """
+            SELECT u.id, u.version, u.locked_content, k.locked_key, k.epoch
+              FROM vault.upload u
+              LEFT JOIN vault.data_key k
+                ON k.vault_id = u.vault_id AND k.record_type = 'upload' AND k.record_id = u.id
+               AND k.part = 'content' AND k.version = u.version
+             WHERE u.vault_id = ? AND u.id = ?
+            """;
+
+    private static final String UPDATE =
+            """
+            UPDATE vault.upload
+               SET version = version + 1, locked_content = ?, updated_at = now()
+             WHERE vault_id = ? AND id = ? AND version = ?
+            """;
+
+    private static final String DELETE = "DELETE FROM vault.upload WHERE vault_id = ? AND id = ?";
+
+    /** Adds an upload with the version 1. */
+    public void add(Tx tx, VaultRef vault, UploadId id, byte[] lockedContent) {
+        tx.update(
+                ADD,
+                statement -> {
+                    statement.setObject(1, id.value());
+                    statement.setObject(2, vault.id().value());
+                    statement.setBytes(3, lockedContent);
+                });
+    }
+
+    public Optional<LockedRecord> one(Tx tx, VaultRef vault, UploadId id) {
+        return tx.one(
+                ONE,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setObject(2, id.value());
+                },
+                UploadDao::read);
+    }
+
+    /**
+     * Writes the next version. Refuses with {@code not_found} when the vault has no such upload,
+     * and with {@code version_conflict} when it has another version now.
+     *
+     * @param version the one that the caller read
+     */
+    public void update(Tx tx, VaultRef vault, UploadId id, int version, byte[] lockedContent) {
+        int changed =
+                tx.update(
+                        UPDATE,
+                        statement -> {
+                            statement.setBytes(1, lockedContent);
+                            statement.setObject(2, vault.id().value());
+                            statement.setObject(3, id.value());
+                            statement.setInt(4, version);
+                        });
+        if (changed == 0) {
+            throw new Refusal(
+                    one(tx, vault, id).isPresent()
+                            ? ErrorCode.VERSION_CONFLICT
+                            : ErrorCode.NOT_FOUND);
+        }
+    }
+
+    /** Its documents go with it, but not the data keys and not the file in S3. */
+    public boolean delete(Tx tx, VaultRef vault, UploadId id) {
+        return tx.update(
+                        DELETE,
+                        statement -> {
+                            statement.setObject(1, vault.id().value());
+                            statement.setObject(2, id.value());
+                        })
+                == 1;
+    }
+
+    /** Nobody can open an upload without its key again, so this is a fault and no empty answer. */
+    private static LockedRecord read(ResultSet row) throws SQLException {
+        byte[] lockedKey = row.getBytes("locked_key");
+        if (lockedKey == null) {
+            throw new IllegalStateException("an upload has no data key");
+        }
+        return new LockedRecord(
+                row.getObject("id", UUID.class),
+                row.getInt("version"),
+                row.getBytes("locked_content"),
+                lockedKey,
+                row.getInt("epoch"));
+    }
+}
