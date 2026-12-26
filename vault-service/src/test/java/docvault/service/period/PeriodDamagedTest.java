@@ -158,7 +158,8 @@ class PeriodDamagedTest {
 
     private void change(String sql, PeriodId id) {
         String statement = sql.formatted(id.value());
-        assertEquals(1, users.asUser(sub, tx -> tx.update(statement, Binder.NONE)));
+        int changed = users.asUser(sub, tx -> tx.update(statement, Binder.NONE));
+        assertEquals(1, changed);
     }
 
     private List<JsonObject> years() {
