@@ -7,6 +7,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.sql.DataSource;
 
 /**
  * {@link Sql} over the shared database. Each pool has one connection, so a user always gets the
@@ -19,6 +21,9 @@ public final class OneConnection implements AutoCloseable {
     private final PoolSettings settings;
     private final AgroalDataSource app;
     private final AgroalDataSource worker;
+
+    /** Null when no commit shall fail. */
+    private final AtomicReference<String> commitFault = new AtomicReference<>();
 
     public OneConnection() {
         this(1);
@@ -54,7 +59,17 @@ public final class OneConnection implements AutoCloseable {
 
     /** For a request with this login. */
     public Sql of(SignedInUser user) {
-        return new Sql(() -> app, () -> worker, user);
+        return new Sql(this::nextApp, () -> worker, user);
+    }
+
+    /** The next transaction of the app does its work and then fails with this SQLSTATE. */
+    public void failNextCommit(String state) {
+        commitFault.set(state);
+    }
+
+    private DataSource nextApp() {
+        String state = commitFault.getAndSet(null);
+        return state == null ? app : FailingCommit.of(app, state);
     }
 
     public <T> T asUser(String sub, Work<T> work) {

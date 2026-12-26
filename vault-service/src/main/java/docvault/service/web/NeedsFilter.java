@@ -3,21 +3,26 @@ package docvault.service.web;
 import docvault.service.account.AccountStates;
 import docvault.service.account.AppState;
 import docvault.service.account.Login;
+import docvault.service.session.RequestSessions;
+import docvault.service.session.RequestSessions.IdleEnd;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
+import io.vertx.core.MultiMap;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * Steps 5 to 8 of the checks: role, account, vault and vault session (docs/spec/03, section 2). It
- * runs before the resources, because they look at the body first. In doubt it refuses.
+ * Steps 5 to 9 of the checks: role, account, vault, vault session and set-up (docs/spec/03, section
+ * 2). It runs before the resources, because they look at the body and at the IDs first. In doubt it
+ * refuses.
  */
 @Singleton
 class NeedsFilter {
@@ -32,12 +37,15 @@ class NeedsFilter {
     private final NeededStates states;
     private final OpenPaths open;
     private final AccountStates accounts;
+    private final RequestSessions sessions;
 
     @Inject
-    NeedsFilter(NeededStates states, OpenPaths open, AccountStates accounts) {
+    NeedsFilter(
+            NeededStates states, OpenPaths open, AccountStates accounts, RequestSessions sessions) {
         this.states = states;
         this.open = open;
         this.accounts = accounts;
+        this.sessions = sessions;
     }
 
     void addFilter(@Observes Router router) {
@@ -69,17 +77,50 @@ class NeedsFilter {
             refuse(context, ErrorCode.ROLE_MISSING);
         } else {
             context.vertx()
-                    .executeBlocking(() -> accounts.of(identity), false)
+                    .executeBlocking(() -> faultOf(context, needs, identity), false)
                     .onFailure(context::fail)
-                    .onSuccess(state -> goOn(context, needs, state));
+                    .onSuccess(fault ->
+                            fault.ifPresentOrElse(code -> refuse(context, code), context::next));
         }
     }
 
-    private static void goOn(RoutingContext context, State needs, AppState state) {
-        faultOf(needs, context.request().path(), state)
-                .ifPresentOrElse(code -> refuse(context, code), context::next);
+    private Optional<ErrorCode> faultOf(
+            RoutingContext context, State needs, SecurityIdentity identity) {
+        AppState state = accounts.of(identity);
+        Optional<ErrorCode> fault = faultOf(needs, context.request().path(), state);
+        return fault.isEmpty() && needs == State.V ? sessionFault(context, identity, state) : fault;
     }
 
+    /** Steps 8 and 9. Nobody has looked at an ID of the request, so no answer depends on one. */
+    private Optional<ErrorCode> sessionFault(
+            RoutingContext context, SecurityIdentity identity, AppState state) {
+        Optional<ErrorCode> setupFault = setupFault(context.request().path(), state);
+        IdleEnd idleEnd =
+                setupFault.isEmpty() && isActionOfTheUser(context.request().headers())
+                        ? IdleEnd.MOVES
+                        : IdleEnd.STAYS;
+        return sessions.permits(context, identity, idleEnd)
+                ? setupFault
+                : Optional.of(ErrorCode.VAULT_LOCKED);
+    }
+
+    /** Another site cannot send this header. With a second value it does not count. */
+    static boolean isActionOfTheUser(MultiMap headers) {
+        return List.of("user").equals(headers.getAll("X-Docvault-Activity"));
+    }
+
+    /**
+     * During the first run only the paths of the vault itself work: its methods, checks, sessions
+     * and the lock. All other paths with the state V are of docs/spec/03, sections 10 to 14.
+     */
+    static Optional<ErrorCode> setupFault(String path, AppState state) {
+        boolean isOfTheVault = path.equals("/api/vault") || path.startsWith("/api/vault/");
+        return state == AppState.SETUP && !isOfTheVault
+                ? Optional.of(ErrorCode.VAULT_SETUP_INCOMPLETE)
+                : Optional.empty();
+    }
+
+    /** Steps 6 and 7. */
     static Optional<ErrorCode> faultOf(State needs, String path, AppState state) {
         if (state == AppState.CLOSING && !WHILE_CLOSING.contains(path)) {
             return Optional.of(ErrorCode.ACCOUNT_CLOSING);
@@ -87,15 +128,7 @@ class NeedsFilter {
         if (needs == State.S && state == AppState.NO_VAULT) {
             return Optional.of(ErrorCode.NOT_FOUND);
         }
-        return needs == State.V ? vaultSessionFault() : Optional.empty();
-    }
-
-    /**
-     * Step 8, the one place for the check of the vault session. No vault session exists yet, so
-     * each vault is locked.
-     */
-    private static Optional<ErrorCode> vaultSessionFault() {
-        return Optional.of(ErrorCode.VAULT_LOCKED);
+        return Optional.empty();
     }
 
     private static void refuse(RoutingContext context, ErrorCode code) {

@@ -2,11 +2,13 @@ package docvault.service.session;
 
 import docvault.crypto.KeyBytes;
 import docvault.crypto.LockContext;
+import docvault.crypto.MethodList;
 import docvault.crypto.NotOpened;
 import docvault.crypto.Suite1;
 import docvault.service.db.KnownUser;
 import docvault.service.vault.DataKeyName;
 import docvault.service.vault.LockedDataKey;
+import docvault.service.vault.MethodId;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
@@ -22,7 +24,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
  * <p>At the end only the array of the key is overwritten. Nobody can promise that Java has no other
  * copy in its memory (section 19).
  */
-public final class OpenVault implements KnownUser {
+public final class OpenVault implements KnownUser, MethodSealer {
 
     private static final Suite1 SUITE = new Suite1();
 
@@ -102,6 +104,26 @@ public final class OpenVault implements KnownUser {
                 name.part(),
                 name.version(),
                 keyEpoch);
+    }
+
+    @Override
+    public byte[] sealTo(byte[] publicKey, MethodId method) {
+        return sealer().sealTo(publicKey, method);
+    }
+
+    @Override
+    public byte[] methodListCheck(MethodList list) {
+        return sealer().methodListCheck(list);
+    }
+
+    @Override
+    public boolean isMethodListCheck(MethodList list, byte[] check) {
+        return sealer().isMethodListCheck(list, check);
+    }
+
+    private MethodSealer sealer() {
+        requireUse();
+        return new VaultKeySealer(id, epoch, vaultKey);
     }
 
     /** Refuses a thread that is in no use of this vault, also for what belongs to the vault. */

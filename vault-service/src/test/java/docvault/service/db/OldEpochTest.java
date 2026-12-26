@@ -71,8 +71,16 @@ class OldEpochTest {
         assertEquals("0", ask(Role.APP, USER + "SELECT count(*) FROM session.vault_session"));
 
         assertEquals(GOOD, faultOf(addSession(2)));
-        assertEquals(OLD_EPOCH, faultOf("UPDATE session.vault_session SET epoch = 1"));
-        assertEquals(GOOD, faultOf("UPDATE session.vault_session SET epoch = 2"));
+        assertEquals(OLD_EPOCH, faultOfTheEpochOfASession(1));
+        assertEquals(GOOD, faultOfTheEpochOfASession(2));
+    }
+
+    /** The key change will need this right. Until then, the app does not have it. */
+    private static String faultOfTheEpochOfASession(int epoch) throws SQLException {
+        return MigratedDatabase.whileChanged(
+                "GRANT UPDATE (epoch) ON session.vault_session TO docvault_app",
+                "REVOKE UPDATE (epoch) ON session.vault_session FROM docvault_app",
+                () -> faultOf("UPDATE session.vault_session SET epoch = " + epoch));
     }
 
     /** The writer read the epoch before the key change, and writes while the change runs. */

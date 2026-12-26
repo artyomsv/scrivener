@@ -27,6 +27,10 @@ meGet:
   class: SELF
 publicConfigGet:
   class: PUBLIC
+# The vault of the "{newKey}" is in SETUP. In an ACTIVE vault nobody gets an answer without a fresh check.
+methodAdd:
+  class: BODY_ID
+  body: { kind: RECOVERY_KEY, replaces: "{newKey}" }
 # A and B have a vault, so both get vault_exists. VaultCreateTest makes the vaults.
 vaultCreate:
   class: SELF

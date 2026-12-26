@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** The rules C04, C05 and C33 to C35 of docs/spec/07, section 11. */
 final class AssetRules {
@@ -104,6 +106,14 @@ final class AssetRules {
     private record LineSum(String lineId) implements Formula {
 
         @Override
+        public Set<String> parts(YearFacts facts) {
+            String place = lineId.substring(LINE.length());
+            return LineInputs.of(Inputs2026.ALL, place).lines().stream()
+                    .map(LINE::concat)
+                    .collect(Collectors.toUnmodifiableSet());
+        }
+
+        @Override
         public Result result(
                 YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
             if (otherLines.isEmpty()) {
@@ -126,6 +136,11 @@ final class AssetRules {
         @Override
         public String lineId() {
             return LINE + "assets.490";
+        }
+
+        @Override
+        public Set<String> parts(YearFacts facts) {
+            return Set.of(ASSETS, DEBTS);
         }
 
         @Override
