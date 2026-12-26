@@ -111,7 +111,9 @@ test(
     await vaultCode.readSheet(keySheet(page));
     await expect(qrCode(page)).toHaveCount(0);
     await page.getByRole("main").getByRole("group").click();
-    await expect(qrCode(page)).toBeInViewport();
+    // It opens below its button, and that can be below the window.
+    await qrCode(page).scrollIntoViewIfNeeded();
+    await expect(qrCode(page)).toBeInViewport({ ratio: 1 });
     await press(page, DONE);
   },
 );
