@@ -114,6 +114,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
 | T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
 | T-ARC-41 | Only the classes in the list of the rule call `OpenVaults.withVault` without the session of a request. The list is empty until the job engine needs it, and a new name needs a security review (part 01, section 11.1). Only `KeyExchange` calls the inner method `inUse`, and it checks the session itself |
+| T-ARC-42 | Each SQL text of `vault-service` that writes to a table with a `kind` of the change feed stands in a method that also gives the entry (part 03, section 12.1). The rule has a list of the writes without an entry, each with its reason, the class that gives the entry, or its issue. Each `kind` has a table. The rule does not see a wrong `kind` or rows that a foreign key deletes |
 
 ---
 
@@ -153,7 +154,7 @@ The test is in tier 2, in the tests of `vault-service`. A test of the running st
 | `ID` | Path has an ID | Each attacker sends the ID of A with a **valid** body. Answer: 404 `not_found` |
 | `BODY_ID` | Body has an ID, for example documents of a run or the receipt of a freeze | 404 `not_found`, nothing is created |
 | `LIST` | Gives many records | No ID, name or count of A |
-| `SELF` | Only the own user | B sees B. A and B have a vault, so `vault_exists` is a good answer of the path that makes one. A year is there only once, so `state_conflict` is a good answer for the second same year |
+| `SELF` | Only the own user | B sees B. A and B have a vault, so `vault_exists` is a good answer of the path that makes one. A year is there only once, so `state_conflict` is a good answer for the second same year. `/api/changes` is here too: its list is empty without a cursor, and `ChangesCallTest` attacks it with cursors |
 | `ROLE` | Admin path | Users without the role: 403 `role_missing` |
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
@@ -391,7 +392,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SBX-09 | Pod proof and admission policy: other image, command, variable, host alias, extra container, host path, service account or runtime class is refused; a pod with a wrong token gets `pod_proof_invalid`. Gate step |
 | T-SBX-10 | The whole contract test with gVisor on the k3s test system |
 | T-SBX-11 | The gateway certificate is wrong or of another unit: the sandbox sends nothing |
-| T-SBX-12 | One attempt of `docproc` from the key to the end, against a small gateway for tests: lost answers and 503 are tried again, a refusal ends the attempt, an input that does not open gives its failure code, and the time limit gives `job_timeout`. The program prints nothing, has the core limit 1, writes only into its two memory folders, and its exit code is 0 only after a result or a failure code. `ci/test-images.sh` shows the same for the image |
+| T-SBX-12 | One attempt of `docproc` from the key to the end, against a small gateway for tests: lost answers and 503 are tried again, a refusal ends the attempt, an input that does not open gives its failure code, and the time limit gives `job_timeout`. The program prints nothing, has the core limit 1, writes only into its two memory folders, and its exit code is 0 only after a result or a failure code. `ci/test-images.sh` shows the same for the image. Only without the image: a parser that a file took over cannot look into the program, a control without the setting can, and no process that a worker leaves behind stays |
 
 ### 12.3 Gateway
 
@@ -691,7 +692,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
 | FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
 | FR-05 | M | 08 | T-VCO-01 |
-| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04 |
+| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04, T-UIX-03 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
 | FR-09 | M | 05 | T-DOC-11, T-DOC-15, T-VCO-09 |

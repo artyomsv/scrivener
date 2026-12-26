@@ -843,12 +843,12 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 There are no WebSockets and no server-sent events in the MVP. The browser polls one path.
 
 ```http
-GET /api/changes?after=0
+GET /api/changes?after=00000000-0000-4000-8000-000000000000-0
 ```
 
 ```json
 {
-  "cursor": "1",
+  "cursor": "00000000-0000-4000-8000-000000000000-1",
   "reset": false,
   "appState": "OPEN",
   "idleEndsAt": "1970-01-01T00:15:00Z",
@@ -862,7 +862,8 @@ GET /api/changes?after=0
 - An item says only that a record changed. It holds no content. The browser then reads the record again.
 - `kind`: `vault`, `unlock_method`, `vault_session`, `key_change`, `upload`, `document`, `value_set`, `split_plan`, `job`, `agent_run`, `proposal`, `open_question`, `period`, `filing`, `frozen_filing`, `consent`, `ai_use`, `account`.
 - `idleEndsAt` and `totalEndsAt` are there only while this browser has a vault session, also in `SETUP`.
-- The feed is in the memory of `vault-service`: the last 1,000 items per user (T). A cursor is an opaque text. If it is not known (restart, too old), the answer has `reset: true` and the browser reads all its data again.
+- The feed is in the memory of `vault-service`: the last 1,000 changed records per user (L67) and 20,000 of all users (L68). It goes away when no browser of the user asked for one hour (L69). A cursor is an opaque text. If it is not known (first request, restart, too old, of another user), the answer has `reset: true` and the browser reads all its data again.
+- There is one feed because there is one instance (TD3). With a second one, a browser would not hear the changes that the other one made.
 - Interval (T): 3 seconds while a job of the user is active, else 15 seconds. No polling in a hidden tab; one request when the tab becomes visible. After an error: pause doubles up to 60 seconds, with a random part.
 - **Polling never extends the idle time.** Only requests with `X-Docvault-Activity: user` do, and never more than the total time.
 - When `appState` is not `OPEN`, or a request gets `vault_locked`, the browser clears all opened data at once and tells other tabs (`BroadcastChannel` name `docvault`).
@@ -922,7 +923,7 @@ Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8
 
 ## 14. Limits
 
-All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. The numbers L67 to L69 are free. "Checked by" names the place that refuses; the UI also shows the limit.
+All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. "Checked by" names the place that refuses; the UI also shows the limit.
 
 | No. | Limit | Value | Key `docvault.` | Checked by |
 |---|---|---|---|---|
@@ -992,6 +993,9 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L64 | Export part | 1 GB | `export.part-bytes` | `vault-service` |
 | L65 | Warning for the operator: a price is older than | 90 days | `ai.price-max-age` | `vault-service` |
 | L66 | Memory of one index during a rebuild or a merge | 320 MiB | `index.max-rebuild` | `vault-service` |
+| L67 | Changed records in the change feed of one user | 1,000 | - | `vault-service` |
+| L68 | Changed records in the change feeds of all users | 20,000 | - | `vault-service` |
+| L69 | A change feed that nobody reads is kept | 1 h | - | `vault-service` |
 | L70 | Access log is kept | 12 months | `retention.access-log` | clean-up job |
 | L71 | Finished job rows are kept | 30 days | `retention.jobs` | `vault-service` |
 | L72 | Backups are kept | 35 days | part 09 | backup job |
