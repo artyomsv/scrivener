@@ -5,7 +5,9 @@ import java.util.Locale;
 /** The kinds of a security alarm (docs/spec/09, section 19.2). The log holds only this code. */
 public enum AlarmKind {
     /** The check value of the method list is wrong, or the locked content does not open. */
-    METHOD_LIST_DAMAGED;
+    METHOD_LIST_DAMAGED,
+    /** A vault cookie came with another "sub" or "sid". */
+    SESSION_MISMATCH;
 
     @Override
     public String toString() {

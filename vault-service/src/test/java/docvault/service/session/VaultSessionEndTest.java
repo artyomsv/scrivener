@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
-import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.SessionRows;
 import docvault.service.ops.InstanceLockLost;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.dao.VaultSessionDao;
@@ -225,8 +225,7 @@ class VaultSessionEndTest {
     }
 
     private void change(String values) {
-        users.asUser(
-                user, tx -> tx.update("UPDATE session.vault_session SET " + values, Binder.NONE));
+        SessionRows.set(user, values);
     }
 
     private boolean isValid(SessionRow row) {
@@ -238,20 +237,7 @@ class VaultSessionEndTest {
                 .isPresent();
     }
 
-    /** Each line as "action reason session". */
     private List<String> log() {
-        return users.asUser(
-                user,
-                tx ->
-                        tx.list(
-                                """
-                                SELECT concat_ws(' ', action, coalesce(reason, '-'), session_id)
-                                  FROM audit.access_log
-                                 WHERE log_user_id = (SELECT log_user_id FROM vault.app_user
-                                                       WHERE sub = current_setting('docvault.sub'))
-                                 ORDER BY id
-                                """,
-                                Binder.NONE,
-                                row -> row.getString(1)));
+        return SessionLog.of(users, user);
     }
 }
