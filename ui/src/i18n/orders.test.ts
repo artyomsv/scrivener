@@ -23,8 +23,8 @@ const PERMITTED = {
   "setup.why_new_key_text": "the app throws the key away, not the person",
   "setup.older_code":
     "step 4: only after the person has opened the vault with the other code",
-  "setup.old_paper_text":
-    "the vault has the new key already, and its code is tested",
+  "setup.older_papers":
+    "step 6: the new key has passed its test, and the text names its paper",
 };
 
 function textsOf(language: keyof typeof ENDING): Map<string, string> {

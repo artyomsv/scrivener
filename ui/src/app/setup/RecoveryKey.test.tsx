@@ -170,6 +170,9 @@ it("makes the next key after the page was left", async () => {
   await shownKey();
   screen.getByText("Key no. 2, 01.01.1970");
   screen.getByText(OLD_PAPER);
+  // The new key is not tested yet.
+  screen.getByText("Do not mix it up with the new one.");
+  expect(screen.queryByText(/destroy/i)).toBeNull();
 });
 
 it("keeps the saved key when the person does not confirm", async () => {

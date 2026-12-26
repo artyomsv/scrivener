@@ -362,7 +362,7 @@ msgstr "An older paper with a recovery key does not work any more."
 
 #. js-lingui-explicit-id
 msgid "setup.old_paper_text"
-msgstr "Destroy it."
+msgstr "Do not mix it up with the new one."
 
 #. js-lingui-explicit-id
 msgid "setup.type_key"
@@ -439,6 +439,18 @@ msgstr "Vault code, tested."
 #. js-lingui-explicit-id
 msgid "setup.key_tested"
 msgstr "Recovery key on paper, tested."
+
+#. js-lingui-explicit-id
+msgid "setup.keep_paper"
+msgstr "Keep the paper “{paper}”."
+
+#. js-lingui-explicit-id
+msgid "setup.older_papers"
+msgstr "Only this recovery key opens your vault now. Destroy an older paper: its number is lower, or it has no number."
+
+#. js-lingui-explicit-id
+msgid "setup.same_day"
+msgstr "An older paper can have the same day, but it opens nothing. If you have two, keep both until you have opened your vault with one of them."
 
 #. js-lingui-explicit-id
 msgid "setup.key_number_tested"

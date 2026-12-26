@@ -1,14 +1,17 @@
+import type { ReactElement } from "react";
 import { Button } from "../../design/primitives/Button";
 import { Checkbox } from "../../design/primitives/Checkbox";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { TextField } from "../../design/primitives/TextField";
 import { errorText } from "../../i18n/codeText";
+import { formatDay } from "../../i18n/format";
 import type { TextFunction } from "../../i18n/useText";
 import { RecoveryKeyForm } from "../../session/RecoveryKeyForm";
 import { factsOf, sentenceOf, type Shown } from "./checkStep";
 import { CHANGED } from "./testFaults";
 import type { Ending } from "./useEnding";
 import type { KeyCheck } from "./useKeyCheck";
+import type { NewKey } from "./useNewKey";
 import type { Wait } from "./useWait";
 import { WaitStep } from "./WaitStep";
 
@@ -68,19 +71,41 @@ export function checkKeyStep(
   };
 }
 
+/**
+ * The only place that may tell a person to destroy a paper: the new key has passed its test. It names what
+ * stands on the right paper. Without a number, two papers can look the same, so it gives no such order.
+ */
+function papersNotice(
+  text: TextFunction,
+  { keyNumber, madeAt }: NewKey["facts"],
+): ReactElement {
+  const day = formatDay(madeAt);
+  const paper =
+    keyNumber === null
+      ? day
+      : text("recovery_key.number", { number: keyNumber, day });
+  return (
+    <NoticeBar tone="warning" title={text("setup.keep_paper", { paper })}>
+      {text(keyNumber === null ? "setup.same_day" : "setup.older_papers")}
+    </NoticeBar>
+  );
+}
+
 /** Step 6: the sentence of FR-05. The vault is ready. */
 export function warningStep(
   text: TextFunction,
-  keyNumber: number | null,
+  { facts, isReplaced }: Pick<NewKey, "facts" | "isReplaced">,
   ending: Ending,
 ): Shown {
   const { isUnderstood, isBusy, fault } = ending;
+  const { keyNumber } = facts;
   return {
     step: 6,
     title: text("warning.all_keys_lost"),
     isLarge: true,
     children: (
       <>
+        {isReplaced && papersNotice(text, facts)}
         <TextField
           label={text("setup.where_paper")}
           hint={text("setup.where_help")}

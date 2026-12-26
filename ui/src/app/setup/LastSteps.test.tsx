@@ -250,6 +250,21 @@ it("names no number on the warning when the service cannot read it", async () =>
   madeKey({ contentDamaged: true });
   await openWarning();
   screen.getByText("Recovery key on paper, tested.");
+  // An older paper can have the same day, so nobody may destroy one now.
+  screen.getByText("Keep the paper “01.01.1970”.");
+  screen.getByText(/keep both until you have opened your vault with one/);
+  expect(screen.queryByText(/destroy/i)).toBeNull();
+});
+
+it("names the right paper after its test, and only then ends the older ones", async () => {
+  madeKey({ keyNumber: 2 });
+  await openCheck();
+  expect(screen.queryByText(/destroy/i)).toBeNull();
+  pasteKey(RECOVERY_KEY);
+  press(CHECK_KEY);
+  await heading(WARNING);
+  screen.getByText("Keep the paper “Key no. 2, 01.01.1970”.");
+  screen.getByText(/^Only this recovery key .+ Destroy an older paper:/);
 });
 
 it("forgets the typed groups when the page is left", async () => {
@@ -267,6 +282,8 @@ it("forgets the typed groups when the page is left", async () => {
 it("opens the home page only after the person has understood the warning", async () => {
   await openWarning();
   screen.getByText("Recovery key no. 1 on paper, tested.");
+  // It is the first paper, so there is no older one.
+  expect(screen.queryByText(/^Keep the paper/)).toBeNull();
   user("OPEN");
   const place = screen.getByLabelText("Where do you keep the paper?");
   fireEvent.change(place, { target: { value: "TEST place" } });

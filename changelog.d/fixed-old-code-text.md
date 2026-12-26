@@ -6,4 +6,5 @@ refs: artyomsv/scrivener#1082
 
 - Before, it said "Delete it" when no new code was there yet. A code of another tab can still work.
 - The question before the logout says to keep the code or the paper until a new one has passed its test.
+- "Destroy it" for an older paper with a recovery key comes only after the new key has passed its test. The text names the number and the day on the right paper.
 - When the logout of "Stop and continue later" does not come, the question is there again after 10 seconds.

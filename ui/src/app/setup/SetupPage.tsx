@@ -152,7 +152,7 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
       case "KEY_CHECK":
         return checkKeyStep(text, keyCheck, wait);
       case "WARNING":
-        return warningStep(text, newKey.facts.keyNumber, ending);
+        return warningStep(text, newKey, ending);
     }
   }
 

@@ -363,7 +363,7 @@ msgstr "Ein älteres Papier mit einem Wiederherstellungsschlüssel funktioniert 
 
 #. js-lingui-explicit-id
 msgid "setup.old_paper_text"
-msgstr "Vernichten Sie es."
+msgstr "Verwechseln Sie es nicht mit dem neuen."
 
 #. js-lingui-explicit-id
 msgid "setup.type_key"
@@ -440,6 +440,18 @@ msgstr "Tresorcode, geprüft."
 #. js-lingui-explicit-id
 msgid "setup.key_tested"
 msgstr "Wiederherstellungsschlüssel auf Papier, geprüft."
+
+#. js-lingui-explicit-id
+msgid "setup.keep_paper"
+msgstr "Behalten Sie das Papier „{paper}“."
+
+#. js-lingui-explicit-id
+msgid "setup.older_papers"
+msgstr "Nur dieser Wiederherstellungsschlüssel öffnet jetzt Ihren Tresor. Vernichten Sie ein älteres Papier: Seine Nummer ist kleiner, oder es hat keine Nummer."
+
+#. js-lingui-explicit-id
+msgid "setup.same_day"
+msgstr "Ein älteres Papier kann denselben Tag haben, aber es öffnet nichts. Wenn Sie zwei haben, behalten Sie beide, bis Sie Ihren Tresor mit einem davon geöffnet haben."
 
 #. js-lingui-explicit-id
 msgid "setup.key_number_tested"
