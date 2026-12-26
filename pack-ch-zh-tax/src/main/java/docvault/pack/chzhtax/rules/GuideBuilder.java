@@ -25,11 +25,8 @@ import java.util.stream.Stream;
 /** Makes the guide of one return. An instance is for one answer. */
 final class GuideBuilder {
 
-    private static final Set<GuideFieldState> SETTLED =
-            Set.of(GuideFieldState.READY, GuideFieldState.EMPTY, GuideFieldState.IMPORT_IN_FORM);
-
     private static final Set<String> PRECISE =
-            Set.of(AssetTexts.OTHER_OWNER, HealthTexts.REFUND_MISSING);
+            Set.of(AssetTexts.OTHER_OWNER, HealthTexts.REFUND_MISSING, GuideNotes.TRAVEL_FREE);
 
     private final RuleSet rules;
     private final YearFacts facts;
@@ -169,11 +166,7 @@ final class GuideBuilder {
             if (useful) {
                 result =
                         Optional.ofNullable(formulas.get(line.id()))
-                                .map(formula ->
-                                        missingPart(formula, others)
-                                                .orElseGet(() ->
-                                                        formula.result(
-                                                                facts, entries, amounts(others))));
+                                .map(formula -> result(formula, others));
                 content = content(input, result);
                 result.ifPresent(found -> reasons.addAll(stepCheck.reasons(found, done)));
             }
@@ -190,23 +183,21 @@ final class GuideBuilder {
                 input.text().flatMap(answers::text));
     }
 
+    private Result result(Formula formula, List<GuideField> others) {
+        return OpenParts.missing(formula.parts(facts, entries), others)
+                .orElseGet(() ->
+                        OpenParts.withNote(
+                                formula.result(facts, entries, amounts(others)),
+                                formula.leftOut(),
+                                others));
+    }
+
     private List<GuideField> sources(FormLine line, LineInputs input) {
         Stream<GuideField> list =
                 listEntries.stream()
                         .filter(entry -> entry.column().goesTo(line))
                         .map(ListEntry::field);
         return Stream.concat(list, fields(input.lines(), line.column()).stream()).toList();
-    }
-
-    /** Without a result. The note of the other line says why, if it has one. */
-    private Optional<Result> missingPart(Formula formula, List<GuideField> others) {
-        Set<String> parts = formula.parts(facts, entries);
-        return others.stream()
-                .filter(field -> parts.contains(field.id()))
-                .filter(field -> field.amount().isEmpty() && !SETTLED.contains(field.state()))
-                .findFirst()
-                .map(field -> field.noteKey().orElse(GuideNotes.PART_MISSING))
-                .map(note -> new Result(List.of(), Optional.empty(), Optional.of(note)));
     }
 
     private boolean isUseful(LineInputs input, PaperValues papers, List<GuideField> sources) {
@@ -247,7 +238,7 @@ final class GuideBuilder {
         if (papers.open() || unread || !input.answers().stream().allMatch(answers::isAnswered)) {
             reasons.add(Reason.ANSWER_MISSING);
         }
-        if (!others.stream().allMatch(field -> SETTLED.contains(field.state()))) {
+        if (!others.stream().allMatch(field -> OpenParts.SETTLED.contains(field.state()))) {
             reasons.add(Reason.LINE_NOT_READY);
         }
     }
@@ -260,14 +251,13 @@ final class GuideBuilder {
                             ? GuideNotes.OWN_ENTRY_USED
                             : GuideNotes.OWN_ENTRY_ONLY);
         }
-        Optional<String> doubt = result.flatMap(Result::doubt);
+        Optional<String> found =
+                result.flatMap(Result::doubt).or(() -> result.flatMap(Result::note));
         // These notes say more than that an answer is missing.
         boolean missing =
                 reasons.contains(Reason.ANSWER_MISSING)
-                        && doubt.filter(PRECISE::contains).isEmpty();
-        return missing
-                ? Optional.of(GuideNotes.ANSWER_MISSING)
-                : doubt.or(() -> result.flatMap(Result::note));
+                        && found.filter(PRECISE::contains).isEmpty();
+        return missing ? Optional.of(GuideNotes.ANSWER_MISSING) : found;
     }
 
     /** The fields of other lines. The state tax never uses an amount of the federal tax. */
