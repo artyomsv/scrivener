@@ -550,8 +550,8 @@ Table `session.vault_session`, `UNLOGGED`, own schema, not in dumps (NFR-54). Me
 | Lookup ID | HKDF of the session secret, 32 bytes. Primary key |
 | `VaultSessionId` | Public ID for the list of FR-15 |
 | `sub`, `sid`, vault ID, epoch | Bindings |
-| Created, idle end, total end | Database clock, whole milliseconds |
-| Device type | `DESKTOP`, `PHONE`, `TABLET`, `OTHER`, from the user agent. The user agent itself is not stored |
+| Created, idle end, total end | Database clock. Only the total end is cut to whole milliseconds (10.3) |
+| Device type | `DESKTOP`, `PHONE`, `TABLET`, `OTHER`, from the user agent. The user agent itself is not stored. It is only a help in the list: a browser can send any text, and a new iPad says that it is a Mac |
 | `locked_vault_key` | Vault key, locked with the session lock key |
 
 A thief of the table gets no cookie value and no key: the lookup ID and the lock key come from the secret in two different ways.
@@ -565,6 +565,7 @@ valid         = now < idle_ends_at          (now = clock of the database)
 ```
 
 - `docvault.session.login-max` must be equal to the maximum session time of the Keycloak realm. So a vault session never lasts longer than the login. The login time is the claim `auth_time`.
+- `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
 - Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it for clicks, typing and page changes, max one request per 30 s (T) for this purpose. Polling, uploads in the background and `/api/me` never send it.
 - The update skips a gain of less than 15 s (T), to save writes. It never changes an ended row:
 
@@ -598,7 +599,9 @@ UPDATE session.vault_session
 | Another login with the same cookie | This one | `LOGIN_CHANGED` |
 | Key change | All others | `METHOD_REMOVED` |
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
-| New unlock in the same browser | The old row of this cookie | `USER_LOCK` |
+| New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
+
+Start of a session, `VaultSessions.start`: the end of the old row, the new row, the used check and their log lines are one transaction. The cookie is written last. If something fails after this transaction, the new row is deleted, and the answer has no cookie.
 
 Order of a lock:
 
@@ -633,7 +636,6 @@ What is still running at the lock:
 | `vaultId`, `sub` | From the protected DAO at unlock |
 | `epoch`, `vaultKey` | Current key |
 | `oldVaultKey`, `oldEpoch` | Only while a key change runs |
-| `index` | Owned by part 05. Also the data keys that part 05, section 14.4 prepares for the save at the lock |
 | `endsAt` | Largest end of all valid sessions. Only the timer holds it |
 | Lock | One read-write lock: uses take the read side; key change and drop take the write side |
 
@@ -651,6 +653,7 @@ public interface VaultWork<T> {
 }
 
 public final class OpenVault {
+    public void requireUse();                                              // refuses a thread in no use
     public KeyBytes openDataKey(LockedDataKey row);
     public byte[] lockDataKey(DataKeyName name, KeyBytes dataKey);         // current epoch
     public LockedKey lockResultSecret(JobId job, KeyBytes secret);
@@ -659,6 +662,8 @@ public final class OpenVault {
 ```
 
 An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
+
+The search index is not in this object, because the package `session` knows no other feature. `docvault.service.search.VaultIndexes` holds one index per open vault, from `VaultOpened` to `VaultClosed` (part 05, section 14.1). It gives an index only for an `OpenVault` and only to a thread that uses it. The data keys that part 05, section 14.4 prepares for the save at the lock are with the index too.
 
 Rules for the 8 places:
 

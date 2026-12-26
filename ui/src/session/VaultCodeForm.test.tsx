@@ -169,7 +169,10 @@ describe("T-VCO-04 a mistake stops before the check", () => {
     enter(entered);
     await screen.findByText(sentence);
     expect(field().getAttribute("aria-invalid")).toBe("true");
-    expect(document.activeElement).toBe(field());
+    // The focus comes after the text.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field());
+    });
     expect(field().value).toBe("");
     expect(startCheck).not.toHaveBeenCalled();
     expect(onPassed).not.toHaveBeenCalled();
