@@ -274,11 +274,12 @@ check   = HMAC-SHA-256(key, message)
 - The list holds only methods in state `ENROLLED` or `ACTIVE`. An `UNTESTED` method has no key and opens nothing.
 - The times and the label are not in the list. The label is locked content with its own check data.
 - The value is written in the same transaction as each change of the list.
-- The table is read once, and this read is checked. The service makes its change on this checked list in memory, and it makes the new value from it, never from a second read. A public key for a new sealing also comes only from this list. If somebody changed the table in the meantime, the table does not fit the new value, and the next use of the list finds it. Before the first vault key there is no value to check: then the list holds only the method that is enrolled now.
+- The new value comes from one read, and this read is checked. The service makes its change on this checked list in memory, and it makes the new value from it, never from a second read. The public key of a method that stays comes only from this list. If somebody changed the table in the meantime, the table does not fit the new value, and the next use of the list finds it. Before the first vault key there is no value to check: then the list holds only the method that is enrolled now.
 
 | When | If the value is wrong |
 |---|---|
 | At each unlock, and when a `DORMANT` vault opens again, after the vault key is open | The vault stays closed. No session, no new key. The user gets `method_list_damaged` |
+| Before `TEST_METHOD` answers that the vault has a working method of this kind already | Check `FAILED`, `method_list_damaged`. That method can be a planted row |
 | Before each new sealing and each key change | The transaction is rolled back, `method_list_damaged` |
 | Before a fresh check | The check becomes `FAILED`, `method_list_damaged`. A changed public key could belong to an attacker |
 
