@@ -41,6 +41,10 @@ it("opens the vault with the tested code, and makes no key before the click", as
   screen.getByText("Your vault code is tested and stays.");
   unlock();
   const title = await heading(KEY_FOR);
+  // Only now: this code has opened the vault.
+  screen.getByText(
+    /^Keep the vault code that you entered last: .* delete it\.$/,
+  );
   await waitFor(() => {
     expect(document.activeElement).toBe(title);
   });

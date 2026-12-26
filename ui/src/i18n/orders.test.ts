@@ -1,0 +1,60 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import PO from "pofile";
+import { describe, expect, it } from "vitest";
+import { LANGUAGES } from "./language";
+
+// Part 08, page P02: no text tells a person to delete a code or to destroy a paper before a new one has
+// opened the vault. A person who does it too early can lose the vault.
+
+const ENDING = {
+  en: /delet|destroy|remov|discard|throw|eras|shred|tear|burn|get rid|useless|of no use|not need/i,
+  de: /l[öo]sch|vernicht|zerst[öo]r|zerrei|w[eio]rf|entfern|verbrenn|schredder|nützt|nutzlos|wertlos|entsorg|nicht mehr brauch/i,
+};
+
+/** The keys with such a word. A new one needs a reason here. */
+const PERMITTED = {
+  "setup.code_gone_text": "the app deletes the empty vault, not the person",
+  "setup.ended_text": "the app deletes the empty vault, not the person",
+  "setup.code_lost_text": "the app deletes the empty vault, not the person",
+  "setup.why_new_key_text": "the app throws the key away, not the person",
+  "setup.older_code": "step 4: the newest code has opened the vault",
+  "setup.old_paper_text":
+    "the vault has the new key already, and its code is tested",
+};
+
+function textsOf(language: keyof typeof ENDING): Map<string, string> {
+  const texts = ["setup", "unlock"].flatMap((group) => {
+    const file = `locales/${language}/${group}Texts.po`;
+    const po = readFileSync(path.join(import.meta.dirname, file), "utf8");
+    return PO.parse(po).items.map(
+      ({ msgid, msgstr }) => [msgid, msgstr.join(" ")] as const,
+    );
+  });
+  return new Map(texts);
+}
+
+function found(language: keyof typeof ENDING): string[] {
+  return [...textsOf(language)]
+    .filter(([, words]) => ENDING[language].test(words))
+    .map(([key]) => key)
+    .sort();
+}
+
+describe.each(LANGUAGES)("the set-up and the unlock page in %s", (language) => {
+  // Both languages have the same list. So a word that is missing in one of them is found by the other.
+  it("have an order to end a code or a paper only where it is safe", () => {
+    expect(textsOf(language).size).toBeGreaterThan(100);
+    expect(found(language)).toEqual(Object.keys(PERMITTED).sort());
+  });
+});
+
+it.each([
+  ["en", "A code that you saved before is of no use now."],
+  ["en", "Then tear up the paper."],
+  ["de", "Löschen Sie ihn dort, wo Sie ihn gespeichert haben."],
+  ["de", "Werfen Sie das Papier weg."],
+] as const)("finds a planted order: %s, %s", (language, order) => {
+  expect(order).toMatch(ENDING[language]);
+});

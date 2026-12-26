@@ -73,7 +73,9 @@ test(
     await turnOnSetup(page);
     // With 204 the browser stays on the page, and for the page the logout still runs. A request that
     // waits is no way: Playwright does not look at a page while it opens another one.
+    let calls = 0;
     await page.route("**/api/auth/logout", async (route) => {
+      calls += 1;
       await route.fulfill({ status: 204 });
     });
     await page.goto("/setup");
@@ -89,6 +91,7 @@ test(
     );
     await page.keyboard.press("Escape");
     await expect(dialog).toBeVisible();
+    expect(calls).toBe(1);
   },
 );
 

@@ -40,6 +40,8 @@ export interface SetupFrameProps {
   aside?: { title: string; points: readonly string[] };
   /** The first page of the admin pages, for a user with a role. */
   adminPath?: `/${string}` | undefined;
+  /** The logout starts, or the person is back. */
+  onLeaving: (isLeaving: boolean) => void;
 }
 
 /**
@@ -57,6 +59,7 @@ export function SetupFrame({
   form,
   aside,
   adminPath,
+  onLeaving,
 }: SetupFrameProps): ReactElement {
   const text = useText();
   const { announce } = useAnnouncer();
@@ -108,7 +111,7 @@ export function SetupFrame({
         <h1>{text("page.setup.title")}</h1>
         <Stepper steps={STEPS.map((key) => text(key))} current={step} />
         <div className={styles["leave"]}>
-          <StopSetup part={part} />
+          <StopSetup part={part} onLeaving={onLeaving} />
           {adminPath !== undefined && (
             <Link href={adminPath}>{text("nav.admin")}</Link>
           )}

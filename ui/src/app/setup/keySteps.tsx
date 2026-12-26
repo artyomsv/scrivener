@@ -37,6 +37,8 @@ export function hiddenKeyStep(text: TextFunction, newKey: NewKey): Shown {
     children: (
       <>
         <p>{text("setup.key_about")}</p>
+        {/* Each way to this step goes through a vault code that opened the vault. */}
+        <p>{text("setup.older_code")}</p>
         <ShowButton
           work={newKey}
           empty={{ icon: "paper-key", words: text("setup.key_not_made") }}
@@ -112,7 +114,7 @@ export function continueStep(
     <Disclosure title={text("setup.code_lost")}>
       <div className={styles["lost"]}>
         <p>{text("setup.code_lost_text")}</p>
-        <p>{text("setup.code_lost_old")}</p>
+        <p>{text("setup.old_code")}</p>
         {/* Else the vault could open after it was deleted. */}
         {!isRunning && (
           <Button busy={isBusy} onPress={() => void startAgain(true)}>

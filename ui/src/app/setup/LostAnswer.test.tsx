@@ -140,6 +140,33 @@ describe.each([
     await heading(next);
   });
 
+  it("asks nothing while the logout runs, and goes on after it", async () => {
+    await fill();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    service.answers[PUT_KEY] = LOST;
+    service.answers["GET /api/vault"] = LOST;
+    press(button);
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    await heading(step);
+    press(LATER);
+    // jsdom cannot open a page.
+    const stop = (event: Event) => {
+      event.preventDefault();
+    };
+    window.addEventListener("click", stop);
+    fireEvent.click(await screen.findByRole("link", { name: "Log out" }));
+    window.removeEventListener("click", stop);
+    await screen.findByRole("button", { name: /^Logging you out/ });
+    service.answers["GET /api/vault"] = taken;
+    service.calls = [];
+    await act(() => vi.advanceTimersByTimeAsync(7000));
+    expect(service.calls).toEqual([]);
+    // The logout did not come, so the dialog asks again.
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    press("Stay here");
+    await heading(next);
+  });
+
   it("stays when the vault has not taken it", async () => {
     await fill();
     service.answers[PUT_KEY] = LOST;

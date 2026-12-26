@@ -67,11 +67,11 @@ msgstr "Sie werden abgemeldet..."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_code"
-msgstr "Wenn die Prüfung Ihres Tresorcodes nicht zu Ende war, macht die App beim nächsten Mal einen neuen Code. Behalten Sie den gespeicherten Code, bis die App Ihnen einen neuen zeigt."
+msgstr "Wenn Ihr Tresorcode die Prüfung nicht bestanden hat, macht die App beim nächsten Mal einen neuen Code. Behalten Sie den gespeicherten Code, bis die App Ihnen einen neuen zeigt."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_key"
-msgstr "Ihr Tresorcode bleibt, und Sie brauchen ihn dann auch. Wenn die Prüfung Ihres Wiederherstellungsschlüssels nicht zu Ende war, macht die App beim nächsten Mal einen neuen Schlüssel. Behalten Sie das Papier, bis die App Ihnen einen neuen Schlüssel zeigt."
+msgstr "Ihr Tresorcode bleibt, und Sie brauchen ihn dann auch. Wenn Ihr Wiederherstellungsschlüssel die Prüfung nicht bestanden hat, macht die App beim nächsten Mal einen neuen Schlüssel. Behalten Sie das Papier, bis die App Ihnen einen neuen Schlüssel zeigt."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_ready"
@@ -195,7 +195,7 @@ msgstr "Die App hat einen Tresorcode nur einmal gezeigt und nicht behalten. Begi
 
 #. js-lingui-explicit-id
 msgid "setup.old_code"
-msgstr "Ein Code, den Sie vorher gespeichert haben, nützt jetzt nichts mehr. Löschen Sie ihn dort, wo Sie ihn gespeichert haben."
+msgstr "Haben Sie vorher einen Code gespeichert? Behalten Sie ihn, bis ein neuer Code die Prüfung bestanden hat."
 
 #. js-lingui-explicit-id
 msgid "setup.start_again"
@@ -256,6 +256,10 @@ msgstr "Ihr Wiederherstellungsschlüssel öffnet den Tresor, wenn der Code verlo
 #. js-lingui-explicit-id
 msgid "setup.key_about"
 msgstr "Sie brauchen ihn, wenn Sie den Tresorcode verlieren. Die App zeigt ihn nur einmal. Seien Sie allein vor dem Bildschirm."
+
+#. js-lingui-explicit-id
+msgid "setup.older_code"
+msgstr "Behalten Sie den Tresorcode, den Sie zuletzt eingegeben haben: Er öffnet Ihren Tresor. Ein älterer Tresorcode öffnet jetzt nichts mehr, und Sie können ihn löschen."
 
 #. js-lingui-explicit-id
 msgid "setup.key_not_made"
@@ -344,10 +348,6 @@ msgstr "Warum ein neuer Wiederherstellungsschlüssel?"
 #. js-lingui-explicit-id
 msgid "setup.why_new_key_text"
 msgstr "Die App zeigt einen Wiederherstellungsschlüssel nie ein zweites Mal. Ein Schlüssel, den Sie nicht geprüft haben, wird verworfen."
-
-#. js-lingui-explicit-id
-msgid "setup.code_lost_old"
-msgstr "Dann nützt der alte Code nichts mehr. Löschen Sie ihn dort, wo Sie ihn gespeichert haben."
 
 #. js-lingui-explicit-id
 msgid "setup.changed"
