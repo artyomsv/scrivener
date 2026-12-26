@@ -13,10 +13,9 @@ import docvault.service.deletion.DeletionSteps;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
+import docvault.service.storage.StoreFault;
 import docvault.service.storage.TestStorage;
 import docvault.service.vault.TestUnlock;
-import docvault.service.web.ErrorCode;
-import docvault.service.web.Refusal;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -64,7 +63,7 @@ class UnfinishedUploadTest {
 
     @AfterEach
     void closeTheVaults() {
-        storage.memory.fault = Optional.empty();
+        storage.memory.faultOfWrite = Optional.empty();
         TestPlaces.free(vaults);
     }
 
@@ -83,12 +82,9 @@ class UnfinishedUploadTest {
     @Test
     void aBrokenStreamLeavesNoFile() throws Exception {
         String id = browser.announced(9);
-        storage.memory.afterPut =
-                name -> {
-                    throw new Refusal(ErrorCode.SERVICE_UNAVAILABLE);
-                };
+        storage.memory.faultOfWrite = Optional.of(StoreFault.UNREACHABLE);
         assertRefused(503, "service_unavailable", browser.put(id, UploadRows.content()));
-        storage.memory.afterPut = name -> {};
+        storage.memory.faultOfWrite = Optional.empty();
         assertEquals("v1, 0, PLANNED, DELETE_PENDING", state(id));
 
         afterMinutes(60);

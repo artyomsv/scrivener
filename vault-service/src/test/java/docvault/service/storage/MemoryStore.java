@@ -18,6 +18,9 @@ public final class MemoryStore implements ObjectStore {
     /** Each call has this fault. */
     public volatile Optional<StoreFault> fault = Optional.empty();
 
+    /** Only the end of a write has this fault. The question before it says that all is well. */
+    public volatile Optional<StoreFault> faultOfWrite = Optional.empty();
+
     /** The deletion of this file alone has a fault. */
     public volatile Optional<ObjectName> broken = Optional.empty();
 
@@ -31,7 +34,9 @@ public final class MemoryStore implements ObjectStore {
     public void put(ObjectName name, long length, InputStream locked) {
         requireNoFault();
         try {
-            files.put(name, new KnownLengthStream(locked, length).readAllBytes());
+            byte[] file = new KnownLengthStream(locked, length).readAllBytes();
+            throwIfThere(faultOfWrite);
+            files.put(name, file);
         } catch (IOException e) {
             throw StoreFaults.named(e);
         }
@@ -57,6 +62,10 @@ public final class MemoryStore implements ObjectStore {
     }
 
     private void requireNoFault() {
+        throwIfThere(fault);
+    }
+
+    private static void throwIfThere(Optional<StoreFault> fault) {
         fault.ifPresent(found -> {
             throw new ObjectStoreException(found);
         });
