@@ -14,7 +14,6 @@ import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
-import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -70,16 +69,9 @@ class MethodLabels {
         return labels;
     }
 
-    /** The label and the number of one method, whatever the others have. */
-    Optional<UnlockMethodContentV1> one(Tx tx, VaultRef vault, OpenVault open, MethodId id) {
-        return row(tx, vault, id)
-                .map(row -> read(vault, open, row).orElseThrow(MethodLabels::damaged));
-    }
-
+    /** A damaged content is named in the view, as in {@link #all}. */
     MethodView view(Tx tx, VaultRef vault, OpenVault open, StoredMethod method) {
-        return one(tx, vault, open, method.id())
-                .map(content -> MethodView.of(method, content))
-                .orElseGet(() -> MethodView.of(method));
+        return MethodView.of(method, all(tx, vault, open));
     }
 
     /**
@@ -221,10 +213,6 @@ class MethodLabels {
         } finally {
             Arrays.fill(opened, (byte) 0);
         }
-    }
-
-    private static Refusal damaged() {
-        return new Refusal(ErrorCode.INTERNAL_ERROR);
     }
 
     private static LockContext.Content context(VaultRef vault, DataKeyName name) {

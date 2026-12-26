@@ -1,0 +1,70 @@
+import type { Page } from "@playwright/test";
+import { expect } from "../../fixtures/listeners.ts";
+
+export const ID = "00000000-0000-4000-8000-000000000000";
+
+/** An open vault for all tabs of a test. No page of the app needs more of the service yet. */
+export class OpenVault {
+  /** The body of each lock call. */
+  readonly locks: unknown[] = [];
+  /** The next lock calls get an error. */
+  isBroken = false;
+  /** The next lock calls get no answer. */
+  isLost = false;
+  /** The lock call waits for it. */
+  answer: Promise<unknown> = Promise.resolve();
+  #appState = "OPEN";
+
+  async start(page: Page): Promise<void> {
+    const context = page.context();
+    // A real call without an answer would be a line in the console, so the browser makes this fault.
+    await context.addInitScript(() => {
+      const real = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const answer = await real(input, init);
+        if (answer.headers.get("X-Test") === "lost")
+          throw new TypeError("TEST");
+        return answer;
+      };
+    });
+    await context.route("**/api/me", (route) =>
+      route.fulfill({
+        json: {
+          appState: this.#appState,
+          roles: [],
+          version: "TEST-0.0.1",
+          // Long ago, so the text names this time and not the one of the idle time.
+          totalEndsAt: "1970-01-01T00:00:00Z",
+        },
+      }),
+    );
+    await context.route("**/api/vault/lock", async (route) => {
+      this.locks.push(route.request().postDataJSON());
+      await this.answer;
+      if (this.isBroken) {
+        await route.fulfill({ status: 500, json: {} });
+        return;
+      }
+      if (this.isLost) {
+        await route.fulfill({ json: {}, headers: { "X-Test": "lost" } });
+        return;
+      }
+      this.#appState = "LOCKED";
+      await route.fulfill({ status: 204 });
+    });
+  }
+}
+
+export async function openDocument(page: Page): Promise<void> {
+  await page.goto(`/documents/${ID}`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Document" }),
+  ).toBeVisible();
+}
+
+/** The whole page: the side bar, the head, the content and the texts for a screen reader. */
+export async function expectNowhere(page: Page, text: string): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => document.body.textContent))
+    .not.toContain(text);
+}
