@@ -59,15 +59,19 @@ public final class LogLines {
 
     private LogLines() {}
 
-    /** For an action that sends no request. */
+    /** For an action that sends no request. Else the last line of a request can be missing. */
     public static List<JsonObject> of(Runnable action) {
         PrintStream original = System.out;
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ANSWERED.clear();
         System.setOut(new PrintStream(bytes, true, StandardCharsets.UTF_8));
         try {
             action.run();
         } finally {
             System.setOut(original);
+        }
+        if (!ANSWERED.isEmpty()) {
+            throw new AssertionError("The action sent a request, so use LogLines.ofRequests");
         }
         return parsed(bytes.toString(StandardCharsets.UTF_8));
     }
