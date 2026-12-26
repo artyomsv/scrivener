@@ -20,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -139,6 +140,19 @@ class MethodFormatTest {
 
         assertEquals(
                 2, made(call.add(MethodKind.RECOVERY_KEY, second, null)).getInteger("keyNumber"));
+    }
+
+    /** The first answer can be lost. The repeat shows only the new key. */
+    @ParameterizedTest
+    @ValueSource(strings = {NEWER_CONTENT, NEWER_KEY})
+    void aNewerLabelOfTheCodeStopsNoRepeat(String newer) throws Exception {
+        ReplaceCall call = ReplaceCall.setUp(users);
+        String second = secondPaper(call);
+        String key = UUID.randomUUID().toString();
+        JsonObject first = made(call.replace(second, null, key));
+        call.user().change(newer.formatted(MethodKind.VAULT_CODE));
+
+        assertEquals(first, made(call.replace(second, null, key)));
     }
 
     private static String secondPaper(ReplaceCall call) throws Exception {

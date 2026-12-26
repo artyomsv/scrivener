@@ -1378,7 +1378,7 @@ public interface RecordFormat<T> {
 |---|---|
 | Read an old version | `read` upgrades in memory. Nothing is written |
 | Write a record | Always the newest version, with a new data key |
-| Unknown higher version (after a step back to an older build) | `internal_error` and an alarm: the event `record_format_unknown` in the technical log (09, section 16.1). No write. The unlock step has its own answers (01, section 5) |
+| Unknown higher version (after a step back to an older build) | `internal_error` and an alarm. No write. For now the alarm is only the line `record_format_unknown` in the technical log, and only for the content of a record (01, section 5). artyomsv/scrivener#641 adds a rule that sends it. The unlock step has its own answers (01, section 5) |
 | Upgrade in the background | Not in the MVP. It is needed before the first old reader is removed. It works like the key change: batches while the vault is open, statement 13.8 |
 | Old rows of `value_set` | The background step writes them again under the **same** record version with a new data key |
 | Index | Never upgraded. An unknown `indexVersion` deletes the snapshot and builds the index again |
