@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
 @Covers("NFR-09")
 class OldEpochTest {
 
+    private static final String EPOCH_OF_A_SESSION = "UPDATE session.vault_session SET epoch = ";
+
     private static final Duration LIMIT = Duration.ofSeconds(4);
 
     private static final String USER = actAs("TEST-epoch");
@@ -71,16 +73,8 @@ class OldEpochTest {
         assertEquals("0", ask(Role.APP, USER + "SELECT count(*) FROM session.vault_session"));
 
         assertEquals(GOOD, faultOf(addSession(2)));
-        assertEquals(OLD_EPOCH, faultOfTheEpochOfASession(1));
-        assertEquals(GOOD, faultOfTheEpochOfASession(2));
-    }
-
-    /** The key change will need this right. Until then, the app does not have it. */
-    private static String faultOfTheEpochOfASession(int epoch) throws SQLException {
-        return MigratedDatabase.whileChanged(
-                "GRANT UPDATE (epoch) ON session.vault_session TO docvault_app",
-                "REVOKE UPDATE (epoch) ON session.vault_session FROM docvault_app",
-                () -> faultOf("UPDATE session.vault_session SET epoch = " + epoch));
+        assertEquals(OLD_EPOCH, faultOf(EPOCH_OF_A_SESSION + 1));
+        assertEquals(GOOD, faultOf(EPOCH_OF_A_SESSION + 2));
     }
 
     /** The writer read the epoch before the key change, and writes while the change runs. */

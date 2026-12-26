@@ -38,9 +38,13 @@ public final class OpenVault implements KnownUser, MethodSealer {
 
     /** Takes a copy of the key. The caller closes its own one. */
     OpenVault(VaultRef vault, String sub, KeyBytes vaultKey) {
-        this.id = vault.id();
+        this(vault.id(), sub, vault.epoch(), vaultKey);
+    }
+
+    private OpenVault(VaultId id, String sub, int epoch, KeyBytes vaultKey) {
+        this.id = id;
         this.sub = sub;
-        this.epoch = vault.epoch();
+        this.epoch = epoch;
         byte[] copy = vaultKey.copy();
         try {
             this.vaultKey = KeyBytes.copyOf(copy);
@@ -139,7 +143,18 @@ public final class OpenVault implements KnownUser, MethodSealer {
         return vaultKey.isSameAs(other);
     }
 
-    /** False when somebody overwrites the key at this moment. */
+    /** The same vault with the key of the next epoch. */
+    OpenVault withNextKey(KeyBytes nextKey) {
+        return new OpenVault(id, sub, epoch + 1, nextKey);
+    }
+
+    /** What the row of this session gets. Only the cookie with the secret opens it. */
+    byte[] lockForSession(KeyBytes sessionSecret, LockContext.Session bound) {
+        requireUse();
+        return SessionKeys.lock(sessionSecret, vaultKey, bound);
+    }
+
+    /** False when somebody overwrites or changes the key at this moment. */
     boolean tryToStartUse() {
         return uses.readLock().tryLock();
     }
@@ -151,6 +166,20 @@ public final class OpenVault implements KnownUser, MethodSealer {
 
     void endUse() {
         uses.readLock().unlock();
+    }
+
+    /** Waits for the end of all uses. Then only this thread uses the vault, for a key change. */
+    void startChange() {
+        if (uses.getReadHoldCount() > 0) {
+            throw new IllegalStateException("a key change inside of a use");
+        }
+        uses.writeLock().lock();
+        uses.readLock().lock();
+    }
+
+    void endChange() {
+        uses.readLock().unlock();
+        uses.writeLock().unlock();
     }
 
     /** Waits for the end of all uses. A use that comes later finds no key. */
