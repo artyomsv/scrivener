@@ -85,8 +85,7 @@ class WorkflowOnlyHereTest extends ArchitectureTest {
         assertFindings(push.replace("if: TEST", "environment: release"), "a");
         assertFindings(push.replace("if: TEST", "env:\n      A: ${{ secrets.TEST }}"), "a");
         assertFindings(
-                "on: [pull_request, schedule]\njobs:\n  a:\n    environment: release\n",
-                "a");
+                "on: [pull_request, schedule]\njobs:\n  a:\n    environment: release\n", "a");
     }
 
     private static void assertFindings(String workflow, String... jobs) {
