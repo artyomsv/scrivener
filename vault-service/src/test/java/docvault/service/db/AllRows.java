@@ -17,11 +17,15 @@ public final class AllRows {
                AND n.nspname !~ '^(pg_|information_schema$)'
             """;
 
-    /** The tables with rows of users. Row-level security gives only those of the asking user. */
+    /**
+     * The tables with rows of users. Row-level security gives only those of the asking user. The
+     * rows are sorted, because PostgreSQL can read a table in another order at any time.
+     */
     private static final String OWN =
             """
             SELECT string_agg(
-                     query_to_xml(format('SELECT * FROM %I.%I', n.nspname, c.relname),
+                     query_to_xml(format('SELECT * FROM %I.%I t ORDER BY t::text',
+                                         n.nspname, c.relname),
                                   true, false, '')::text, '' ORDER BY c.oid)
               FROM pg_class c
               JOIN pg_namespace n ON n.oid = c.relnamespace

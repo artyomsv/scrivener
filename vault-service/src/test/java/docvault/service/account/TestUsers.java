@@ -6,6 +6,7 @@ import docvault.service.accesslog.dao.AccessLogDao;
 import docvault.service.account.dao.UserDao;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
+import docvault.service.db.Work;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

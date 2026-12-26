@@ -231,9 +231,7 @@ class FilingCallTest {
         assertRefused(423, "vault_locked", browser.change(id, remove(1, "TEST-a")));
     }
 
-    /**
-     * T-CAN-01: a good request, one with a wrong entry, one with an old version and a broken one.
-     */
+    /** A good request, one with a wrong entry, one with an old version and a broken one. */
     @Test
     void amountTextAndNoteAreInNoLogAndNoTable() throws Exception {
         UUID id = users.asUser(sub, TestPeriods::addFiling).value();
