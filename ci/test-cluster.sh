@@ -19,6 +19,7 @@ work=$(mktemp -d)
 cluster=docvault-test
 export KUBECONFIG=$work/kubeconfig
 forward=""
+holder=""
 cases=0
 red=0
 
@@ -117,6 +118,8 @@ YAML
   must "the cluster takes Calico" "$kubectl" create --filename "$work/calico.yaml"
   must "Calico runs on each node" "$kubectl" --namespace kube-system rollout status daemonset/calico-node --timeout 300s
   must "the nodes are ready" "$kubectl" wait --for condition=Ready nodes --all --timeout 120s
+  # Its pods start only when a node is ready. Before that, no place finds a name.
+  must "the name server of the cluster runs" "$kubectl" --namespace kube-system rollout status deployment/coredns --timeout 120s
   # The nodes share the kernel of this machine, and their start sets this value to "core". So it comes last.
   echo "with the nodes: core pattern '$(core_pattern)'"
   sudo sysctl --quiet --write 'kernel.core_pattern=|/bin/false'
@@ -514,6 +517,23 @@ job_ends() { # name of the job
 }
 job_says() { "$kubectl" --namespace test logs "job/$1"; } # name of the job
 
+# A dump reads each table. So a locked one holds the daily backup open until the test frees it, on a fast
+# and on a slow machine.
+hold_dump() {
+  sql "CREATE SCHEMA test_hold CREATE TABLE held (id int)"
+  sql "BEGIN; LOCK TABLE test_hold.held; SELECT pg_sleep(900) /* test_hold */" >/dev/null 2>&1 &
+  holder=$!
+  wait_for 30 locks 1 true
+}
+locks() { # number, "true" for a lock that somebody has or "false" for one that somebody waits for
+  [[ $(sql "SELECT count(*) FROM pg_locks WHERE relation = 'test_hold.held'::regclass AND granted = $2") == "$1" ]]
+}
+free_dump() {
+  sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query LIKE '%/* test_hold */' AND pid <> pg_backend_pid()" >/dev/null
+  wait "$holder" || true
+  sql "DROP SCHEMA test_hold CASCADE"
+}
+
 # When the only container of a job started and ended, in seconds
 job_time() { # name of the job, startedAt or finishedAt
   "$kubectl" --namespace test get pods --selector "job-name=$1" --output json |
@@ -521,9 +541,6 @@ job_time() { # name of the job, startedAt or finishedAt
 }
 overlap() { # name of the job that started first, name of the other one
   if [[ $(job_time "$2" startedAt) -lt $(job_time "$1" finishedAt) ]]; then echo together; else echo "one after the other"; fi
-}
-made() { # name of the job. When it was made, in seconds
-  "$kubectl" --namespace test get job "$1" --output json | jq '.metadata.creationTimestamp | fromdate'
 }
 
 test_log_clean() {
@@ -541,18 +558,26 @@ job_runs() { # name of the job
     jq --exit-status '.items[0].status.containerStatuses[0].state | .running or .terminated' >/dev/null
 }
 
-# The daily run needs some seconds, so the other one is made while it runs and has to wait.
+# The rule of the chart, and no other reason, keeps the pod of the job from starting.
+job_waits() { # name of the job
+  "$kubectl" --namespace test get pods --selector "job-name=$1" --output json |
+    jq --exit-status '.items[0].status.conditions[]? | select(.type == "PodScheduled" and .status == "False")
+      | .message | test("anti-affinity")' >/dev/null
+}
+
+# The daily run cannot end before the other one waits for it.
 test_backup() {
+  must "a locked table holds each dump" hold_dump
   must "the daily backup is made" start_job backup
-  must "the daily backup starts" wait_for 120 job_runs test-backup
+  must "the daily backup waits for the locked table" wait_for 120 locks 1 false
   must "the backup on request is made" start_job backup-request
+  same "the backup on request waits while the daily one runs" yes "$(answer wait_for 60 job_waits test-backup-request)"
+  must "the table is free again" free_dump
   must "the daily backup ends well" job_ends test-backup
   must "the backup on request ends well" job_ends test-backup-request
   same "the daily backup sent both dumps and read them back" "docvault keycloak deleted" \
     "$(job_says test-backup | awk '$2 == "dump" || $1 == "deleted" { print $1 }' | xargs)"
   same "nobody asked for an extra backup" "no request" "$(job_says test-backup-request)"
-  same "the backup on request was made while the daily one ran" yes \
-    "$([[ $(made test-backup-request) -lt $(job_time test-backup finishedAt) ]] && echo yes || echo no)"
   same "they ran one after the other" "one after the other" "$(overlap test-backup test-backup-request)"
 }
 
@@ -566,10 +591,13 @@ start_free_jobs() {
 }
 
 test_backup_faults() {
+  must "a locked table holds each dump again" hold_dump
   must "two backups without the rule start" start_free_jobs
+  must "the free daily backup waits for the locked table" wait_for 120 locks 1 false
+  same "planted fault: without the rule, two backups run together" yes "$(answer wait_for 120 job_runs fault-backup-request)"
+  must "the table is free after the fault" free_dump
   must "the free daily backup ends well" job_ends fault-backup
   must "the free backup on request ends well" job_ends fault-backup-request
-  same "planted fault: without the rule, two backups run together" together "$(overlap fault-backup fault-backup-request)"
 }
 
 start_cluster

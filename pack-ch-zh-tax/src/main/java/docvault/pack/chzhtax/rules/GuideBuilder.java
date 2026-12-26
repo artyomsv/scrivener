@@ -182,7 +182,7 @@ final class GuideBuilder {
                 own,
                 result.map(Result::steps).orElse(List.of()),
                 values,
-                stepCheck.sources(result),
+                stepCheck.sources(Optional.ofNullable(formulas.get(line.id())), result),
                 note(own.isPresent(), content, reasons, result),
                 input.text().flatMap(answers::text));
     }

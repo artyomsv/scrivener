@@ -16,7 +16,7 @@ public final class OneConnection implements AutoCloseable {
 
     private record Login(String url, Path ca, Path passwordFile) implements PoolsConfig.Login {}
 
-    private final PoolSettings settings = new PoolSettings();
+    private final PoolSettings settings;
     private final AgroalDataSource app;
     private final AgroalDataSource worker;
 
@@ -26,7 +26,20 @@ public final class OneConnection implements AutoCloseable {
 
     /** For uses that run at the same time. */
     public OneConnection(int connections) {
-        Map<String, String> values = settings.start();
+        this(new PoolSettings(), connections);
+    }
+
+    private OneConnection(PoolSettings settings, int connections) {
+        this(settings, settings.start(), connections);
+    }
+
+    /** For a second process, with the values that {@link PoolSettings} gave to the first one. */
+    public OneConnection(Map<String, String> values, int connections) {
+        this(new PoolSettings(), values, connections);
+    }
+
+    private OneConnection(PoolSettings settings, Map<String, String> values, int connections) {
+        this.settings = settings;
         app = Pools.pool(login(values, "app"), "docvault_app", connections);
         worker = Pools.pool(login(values, "worker"), "docvault_worker", connections);
     }
