@@ -200,7 +200,7 @@ class TestMethodCallTest {
     void noKeyIsInTheLogOrInAnAnswer() {
         List<HttpResponse<String>> answers = new ArrayList<>();
         String log =
-                LogLines.of(
+                LogLines.ofRequests(
                                 () -> {
                                     answers.add(
                                             UnlockUsers.done(() ->
