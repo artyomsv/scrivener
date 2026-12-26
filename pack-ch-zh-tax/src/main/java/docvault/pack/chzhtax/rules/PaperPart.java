@@ -92,7 +92,7 @@ record PaperPart(DocumentFact document, Optional<Integer> row, List<ValueFact> v
                                         && isUnderAge(person, facts.year())));
     }
 
-    private static boolean isUnderAge(PersonFact child, int year) {
+    static boolean isUnderAge(PersonFact child, int year) {
         return child.birthYear().filter(born -> year - born < ADULT_AGE).isPresent();
     }
 }

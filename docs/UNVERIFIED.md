@@ -106,7 +106,6 @@ Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
 | L66 (320 MiB) for a rebuild and for merges. Measured on GitHub machines, 24.12.2026: rebuild 320 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)), largest sample during merges 303.5 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)). Open: the target host; many changes in one go, where the whole process needed 640 MiB; what happens when a merge, or a rebuild that is found only after the opening, has no room in the sum of all indexes | Slice 14 |
 | Document list with 5,000 entries in less than 50 ms (section 13). Not reached: median 71 ms ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) and 138.5 ms on another machine ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)), code not tuned. L62 passes | Slice 15 |
 | L12 with scans: a clean grey page with 300 dpi has about 556 KB ([run](https://github.com/artyomsv/scrivener/actions/runs/51467829995)), so such a scan reaches the 50 MB of L11 at about 90 pages and never the 200 pages of L12 | Decision about L11 and L12; real scans |
-| Lucene writes no temporary file with `ByteBuffersDirectory` | Test in slice 12 |
 | Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
 | S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
 | The limit of 95 for amounts (L28). Preliminary: spike 2 had only six wrong amounts with the first setting and two with the chosen one | More scans, T-QUA-01 |
@@ -126,6 +125,7 @@ Source: [section 21](spec/06-ai-analyst.md#21-open-points).
 | Output cap for models that think. Swiss models: 4,096 (L53) | Spike 3 |
 | Characters per token in German for each model: 3.0 (T) | Spike 3 |
 | Text order of tables in official PDFs | The editor compares pages with tables |
+| A corpus release with all official sources stays below 30 MB packed and 150 MB unpacked (section 16.5, T) | The first real release: write down both sizes here |
 | Enough official samples with filled amounts exist (section 18). Search of 24.12.2026 for tax year 2025: no, 41 key amounts by a first count, 50 were asked for ([list](../testdata/official/SOURCES.md)). Decision of the owner of 24.12.2026: only these official amounts, no real papers. So 98% stays without a proof | Two people check the count, E03-07 |
 | The questions, sources, pages and readings of [E3 and E4](../testdata/quality/README.md) are right, and E5 is fair. A script found the words on the named pages on 24.12.2026, not in CI | A second person sets each case to `CONFIRMED`, E03-08 |
 | Copies of official guides, liability for hints, consent texts | Lawyer |
