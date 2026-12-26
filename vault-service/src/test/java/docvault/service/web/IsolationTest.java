@@ -16,6 +16,7 @@ import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.TestKeys;
 import docvault.service.vault.TestMethods;
+import docvault.service.vault.TestPersons;
 import docvault.service.web.IsolationList.Entry;
 import docvault.service.web.IsolationUsers.Records;
 import io.quarkus.test.common.WithTestResource;
@@ -49,7 +50,7 @@ class IsolationTest {
     private record Rows(OneConnection connection) implements Records {
         @Override
         public Set<String> kinds() {
-            return Set.of("method", "check", "newKey", "period", "filing");
+            return Set.of("method", "check", "newKey", "period", "filing", "person");
         }
 
         @Override
@@ -66,6 +67,7 @@ class IsolationTest {
                         connection.asUser(sub, TestMethods::startTheSetUp).value().toString();
                 case "period" -> connection.asUser(sub, TestPeriods::add).value().toString();
                 case "filing" -> connection.asUser(sub, TestPeriods::addFiling).value().toString();
+                case "person" -> connection.asUser(sub, TestPersons::add).toString();
                 default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
             };
         }

@@ -439,6 +439,37 @@
         ],
         "type": "object"
       },
+      "Person": {
+        "properties": {
+          "birthYear": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "personId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "role": {
+            "$ref": "#/components/schemas/PersonRole"
+          }
+        },
+        "required": [
+          "name",
+          "role"
+        ],
+        "type": "object"
+      },
+      "PersonRole": {
+        "enum": [
+          "PRIMARY",
+          "PARTNER",
+          "CHILD",
+          "OTHER"
+        ],
+        "type": "string"
+      },
       "ProviderView": {
         "properties": {
           "country": {
@@ -582,6 +613,30 @@
         "pattern": "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
         "type": "string"
       },
+      "VaultChange": {
+        "properties": {
+          "jurisdiction": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "persons": {
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
       "VaultState": {
         "enum": [
           "SETUP",
@@ -595,12 +650,24 @@
           "id": {
             "$ref": "#/components/schemas/UUID"
           },
+          "jurisdiction": {
+            "type": "string"
+          },
           "keyChange": {
             "$ref": "#/components/schemas/KeyChangeView"
           },
           "methods": {
             "items": {
               "$ref": "#/components/schemas/MethodView"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "persons": {
+            "items": {
+              "$ref": "#/components/schemas/Person"
             },
             "type": "array"
           },
@@ -827,6 +894,36 @@
           }
         },
         "x-needs": "S"
+      },
+      "patch": {
+        "operationId": "vaultChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaultChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "not_found",
+          "state_conflict"
+        ],
+        "x-needs": "V"
       },
       "post": {
         "operationId": "vaultCreate",

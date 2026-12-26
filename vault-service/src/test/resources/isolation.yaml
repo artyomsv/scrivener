@@ -50,6 +50,10 @@ methodChange:
   class: ID
   path: { methodId: "{method}" }
   body: { label: TEST-label }
+# The new record is version 1 of the content of the vault, with only this person.
+vaultChange:
+  class: BODY_ID
+  body: { version: 1, persons: [{ personId: "{person}", name: TEST-person, role: PRIMARY }] }
 # A and B have a vault, so both get vault_exists. VaultCreateTest makes the vaults.
 vaultCreate:
   class: SELF

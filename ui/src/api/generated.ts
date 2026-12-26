@@ -127,7 +127,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["vaultChange"];
         trace?: never;
     };
     "/api/vault/checks": {
@@ -336,6 +336,15 @@ export interface components {
             note?: string;
             text?: string;
         };
+        Person: {
+            /** Format: int32 */
+            birthYear?: number;
+            name: string;
+            personId?: components["schemas"]["UUID"];
+            role: components["schemas"]["PersonRole"];
+        };
+        /** @enum {string} */
+        PersonRole: "PRIMARY" | "PARTNER" | "CHILD" | "OTHER";
         ProviderView: {
             country: string;
             id: string;
@@ -377,12 +386,22 @@ export interface components {
         };
         /** Format: uuid */
         UUID: string;
+        VaultChange: {
+            jurisdiction?: string;
+            name?: string;
+            persons?: components["schemas"]["Person"][];
+            /** Format: int32 */
+            version: number;
+        };
         /** @enum {string} */
         VaultState: "SETUP" | "ACTIVE" | "CLOSING";
         VaultView: {
             id: components["schemas"]["UUID"];
+            jurisdiction?: string;
             keyChange?: components["schemas"]["KeyChangeView"];
             methods: components["schemas"]["MethodView"][];
+            name?: string;
+            persons?: components["schemas"]["Person"][];
             state: components["schemas"]["VaultState"];
             /** Format: int32 */
             version: number;
@@ -422,12 +441,15 @@ export type NewFiling = components['schemas']['NewFiling'];
 export type NewMethod = components['schemas']['NewMethod'];
 export type NewVault = components['schemas']['NewVault'];
 export type OwnEntry = components['schemas']['OwnEntry'];
+export type Person = components['schemas']['Person'];
+export type PersonRole = components['schemas']['PersonRole'];
 export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
 export type Role = components['schemas']['Role'];
 export type StartCheck = components['schemas']['StartCheck'];
 export type UUID = components['schemas']['UUID'];
+export type VaultChange = components['schemas']['VaultChange'];
 export type VaultState = components['schemas']['VaultState'];
 export type VaultView = components['schemas']['VaultView'];
 export type $defs = Record<string, never>;
@@ -637,6 +659,30 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultView"];
+                };
+            };
+        };
+    };
+    vaultChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaultChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

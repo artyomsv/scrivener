@@ -294,13 +294,19 @@ interface SessionView {
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
 | POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
 | GET `/api/vault` | S | - | `VaultView` | - |
-| PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `state_conflict` (a removed person is still used by a document) |
+| PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `not_found` (a `personId` is no person of this vault), `state_conflict` (a removed person is still used by a document) |
 | GET `/api/vault/key-change` | V | - | `KeyChangeView` of the newest change | `not_found` |
 | POST `/api/vault/key-change` | V, F `LOST_METHOD` | `{}`. The user replaces the lost method first; this call then gives all data new keys and removes no method | 202 `KeyChangeView`, `REENCRYPT`. All other vault sessions end | `key_change_running`, `method_list_damaged` |
 | POST `/api/vault/lock` | L | `{ scope: 'THIS' \| 'ALL' }` | 204, deletes the cookie. Also 204 if nothing is open | - |
 | POST `/api/vault/activity` | V | `{}` with `X-Docvault-Activity: user` | `Me` | - |
 | GET `/api/vault/sessions` | L | - | `Items<SessionView>` | - |
 | DELETE `/api/vault/sessions/{sessionId}` | L | - | 204 | - |
+
+- **PATCH `/api/vault`.** A field that is not there changes nothing. An empty `name` or `jurisdiction` takes the stored one away, and an empty `persons` takes all persons away. A request without all three is `name` / `required`.
+- `jurisdiction` has the form of the sources (02, section 6.12), for example `CH` or `CH-ZH`. The core does not know which packs exist, so it checks only the form.
+- A person needs `name` and `role`. `birthYear` is a year (section 8). A `personId` that stands twice is `persons` / `not_allowed`. More than 20 persons are `persons` / `too_large`. A new person gets a random ID.
+- The PATCH works also in `SETUP` while the vault is open. The first content is then written before the set-up ends.
+- An open vault always has `persons` in `VaultView`, also as an empty list. A content of the vault row that does not open is a fault of the storage: `GET /api/vault` of the open vault gives `internal_error`, and the next unlock is refused too (01, section 8.3, step 7).
 
 ### 9.1 Unlock methods and checks
 

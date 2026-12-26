@@ -2,6 +2,7 @@ package docvault.service.vault.dao;
 
 import docvault.service.db.Binder;
 import docvault.service.db.Tx;
+import docvault.service.vault.LockedRecord;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.VaultState;
 import jakarta.inject.Singleton;
@@ -49,6 +50,25 @@ public class VaultDao {
             """
             UPDATE vault.vault SET locked_content = ?
              WHERE id = ? AND epoch = ? AND owner_sub = current_setting('docvault.sub')
+            """;
+
+    private static final String CONTENT =
+            """
+            SELECT v.id, v.version, v.locked_content, k.locked_key, k.epoch
+              FROM vault.vault v
+              LEFT JOIN vault.data_key k
+                ON k.vault_id = v.id AND k.record_type = 'vault' AND k.record_id = v.id
+               AND k.part = 'content' AND k.version = v.version
+             WHERE v.id = ? AND v.locked_content IS NOT NULL
+               AND v.owner_sub = current_setting('docvault.sub')
+            """;
+
+    private static final String SAVE_NEXT_CONTENT =
+            """
+            UPDATE vault.vault
+               SET version = version + 1, locked_content = ?, updated_at = now()
+             WHERE id = ? AND epoch = ? AND version = ?
+               AND owner_sub = current_setting('docvault.sub')
             """;
 
     private static final String LAST_KEY_NUMBER =
@@ -137,7 +157,49 @@ public class VaultDao {
         return save(tx, SAVE_METHOD_LIST_CHECK, vault, check);
     }
 
-    /** Its data key goes to {@link DataKeyDao} in the same transaction. */
+    /** The locked content with its data key. Empty before the first one, and only in SETUP. */
+    public Optional<LockedRecord> content(Tx tx, VaultRef vault) {
+        return tx.one(
+                CONTENT,
+                statement -> statement.setObject(1, vault.id().value()),
+                VaultDao::readContent);
+    }
+
+    /** Nobody can open a content without its key again, so this is a fault. */
+    private static LockedRecord readContent(ResultSet row) throws SQLException {
+        byte[] lockedKey = row.getBytes("locked_key");
+        if (lockedKey == null) {
+            throw new IllegalStateException("the content of the vault has no data key");
+        }
+        return new LockedRecord(
+                row.getObject("id", UUID.class),
+                row.getInt("version"),
+                row.getBytes("locked_content"),
+                lockedKey,
+                row.getInt("epoch"));
+    }
+
+    /**
+     * Writes the next version. False when the vault has another version or another key now.
+     *
+     * @param version the one that the user saw
+     */
+    public boolean saveNextContent(Tx tx, VaultRef vault, int version, byte[] lockedContent) {
+        return tx.update(
+                        SAVE_NEXT_CONTENT,
+                        statement -> {
+                            statement.setBytes(1, lockedContent);
+                            statement.setObject(2, vault.id().value());
+                            statement.setInt(3, vault.epoch());
+                            statement.setInt(4, version);
+                        })
+                == 1;
+    }
+
+    /**
+     * The first content. The version stays. Its data key goes to {@link DataKeyDao} in the same
+     * transaction.
+     */
     public boolean saveContent(Tx tx, VaultRef vault, byte[] lockedContent) {
         return save(tx, SAVE_CONTENT, vault, lockedContent);
     }
