@@ -14,6 +14,7 @@ public enum Route {
     ME("/api/me"),
     PUBLIC_CONFIG("/api/public-config"),
     AI_PROVIDERS("/api/ai/providers"),
+    CHANGES("/api/changes"),
     VAULT("/api/vault"),
     VAULT_LOCK("/api/vault/lock"),
     VAULT_ACTIVITY("/api/vault/activity"),
@@ -26,6 +27,7 @@ public enum Route {
 
     PERIODS("/api/periods"),
     PERIOD("/api/periods/{periodId}"),
+    UPLOADS("/api/uploads"),
     PERIOD_FILING("/api/periods/{periodId}/filing"),
     FILING("/api/filings/{filingId}"),
     INTERNAL_CLAIM("/internal/jobs/claim"),

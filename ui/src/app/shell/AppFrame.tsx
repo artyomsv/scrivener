@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import type {
+  LockDoubt,
   LockView,
   VaultActions,
   VaultTimes,
@@ -18,6 +19,7 @@ import { TabBar } from "./TabBar";
 export interface ShellFacts extends NavigationFacts {
   actions: VaultActions;
   times?: VaultTimes | undefined;
+  lockDoubt?: LockDoubt | undefined;
   notes?: NavNotes | undefined;
   notices?: readonly ShellNotice[] | undefined;
 }
@@ -31,7 +33,12 @@ export interface AppFrameProps {
   children: ReactNode;
 }
 
-function vaultOf({ page, user, times }: ShellFacts): LockView | undefined {
+function vaultOf({
+  page,
+  user,
+  times,
+  lockDoubt,
+}: ShellFacts): LockView | undefined {
   switch (user.appState) {
     case "OPEN":
       return { state: "open", times };
@@ -40,6 +47,7 @@ function vaultOf({ page, user, times }: ShellFacts): LockView | undefined {
       return {
         state: "locked",
         unlockPath: page.path === UNLOCK_PATH ? undefined : UNLOCK_PATH,
+        doubt: lockDoubt,
       };
     case "CLOSING":
       return { state: "locked" };

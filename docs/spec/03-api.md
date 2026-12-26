@@ -459,6 +459,7 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 
 Details:
 
+- **Announcement.** `name` in the answer is the cleaned name (part 05, section 3.3). `jobs` is missing until the first kind of job exists.
 - **Upload.** `POST` checks the announced data; `PUT` checks the first bytes (PDF, JPEG, PNG) before it writes anything to S3. If the stream breaks, the upload stays `RECEIVING` and the browser may send the whole content again within one hour (L18). There is no resume in the middle. `web` must pass this path without buffering to disk (part 09).
 - **Split.** `ranges` must cover each page of the upload exactly once, in order. Else 400 with `ranges` / `not_allowed`. `REJECTED` keeps one document over all pages. `APPROVED` without `ranges` takes the proposal. `version` is missing only when no plan was stored.
 - **Values.** `value` is required for `CORRECT` and refused for the other actions. `RESTORE` takes `DISMISS` back. A `fieldId` that the pack does not know is `not_allowed`. For type `MONEY`, `money` is required.
@@ -524,15 +525,19 @@ interface Changes {
 
 Contract: README, section 12. Details:
 
-- **Cursor.** Text form `<start>-<number>`: a random value of this service start, and a counter per user. The browser does not read it.
-- **`after` missing, unknown, or too old:** `reset: true`, no items, and the newest cursor. The browser then reads its visible data again.
-- **`after=0`:** all items, while the feed still holds its first item. Else like "too old".
-- **Order.** The service writes the item after the commit of the change. So a browser that reads the record finds the new data.
+- **Cursor.** Text form `<start>-<number>`: a random value of this feed, and a counter of the changes of this user. Another user, an older feed and the time before a restart have other start values. So their cursors are unknown, and a cursor says nothing about another user. The browser does not read it.
+- **`after` missing, unknown, or too old:** `reset: true`, no items, and the newest cursor. The browser then reads its visible data again. There is no value for "all items": the feed starts with the first request of a browser, so nobody can know what changed before it.
+- **Too old** is a cursor before a change that the feed does not hold any more (L67, L68). Then the answer has `reset: true`. One rare gap has none, see "Order".
+- **Memory.** When all feeds together are above L68, the feed with the most records loses its oldest one. There are max 1,000 feeds (T). For one more, the feed that nobody read for the longest time goes away.
+- **Order.** The service adds the item after the commit of the change. So a browser that reads the record finds the new data. A transaction that rolls back adds nothing. When the connection breaks during the commit, nobody knows if the change is stored. Then the feed of this user goes away, and the next answer has `reset: true`. One rare gap stays: the browser reads its data again at once, and only after that PostgreSQL ends the commit. Then this browser shows the old data and no item tells it. The next change of the same record, or the next time that the browser reads all its data, brings the new data.
 - **Several changes** of one record since the cursor give one item with the newest version.
 - **`version`** is missing for kinds without a version: `job`, `consent`, `ai_use`, `account`, `unlock_method`, `vault_session`, `key_change`, `frozen_filing`.
-- **`id`** for `ai_use` and `account` is the vault ID; without a vault these kinds are not sent.
+- **`id`** for `ai_use`, `account` and `key_change` is the vault ID; without a vault these kinds are not sent.
+- **When.** `account`: also when the state of the vault changes, because `appState` changes with it. A new start of the set-up deletes the old vault: `vault` with its last version and `account`, both with the old ID, then the two of the new vault. `unlock_method`: also after an unlock, because of `lastUsedAt`. `vault_session`: start and end, not each move of the idle end. `GET /api/vault` shows the unlock methods, so the browser reads it again for `vault`, `unlock_method` and `key_change`.
+- **The browser reads a record again for each item,** also when it knows the version already. An item can come without a higher version: `vault` keeps its version when it becomes active.
+- **A deleted account** loses its feed in the same moment, by a call of `lose(sub)`. The user ID may stay in the memory for max 10 minutes after the deletion, and the feed alone would keep it for one hour (L69).
 - **After an unlock** the browser reads all its data and starts with a new cursor.
-- The answer does not wait for a change (no long poll). It reads only memory and the session row, so it is cheap.
+- The answer does not wait for a change (no long poll). It reads the memory and a few short rows (user, vault state, session), and writes nothing.
 - A vault that has just ended by time answers here with `appState: "LOCKED"` and status 200, not with 423.
 
 ---
@@ -666,7 +671,8 @@ Content: part [07](07-tax-pack-zurich.md). `ChecklistItem`, `OverviewSection`, `
 
 ```ts
 interface PeriodView {
-  id: Uuid; version: number; year: number; packId: string; support: 'FULL' | 'ARCHIVE_ONLY' | 'NOT_SUPPORTED';
+  id: Uuid; version: number; year?: number; packId?: string; support?: 'FULL' | 'ARCHIVE_ONLY' | 'NOT_SUPPORTED';
+  contentDamaged?: true;                                         // year and pack cannot be opened
   counts?: { documents: number; valuesToCheck: number; missingItems: number };
   filing?: { id: Uuid; state: 'DRAFT' | 'READY' | 'FROZEN' };
 }
@@ -727,6 +733,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | GET `/api/access-log` | L | `offset`, `limit` | `Page<AccessLogEntry>`, newest first | - |
 
 - **Years.** `counts` is missing until the service has the paths of the documents and the checklist (E21, artyomsv/scrivener#545). The page then shows a dash and never 0. `support` is the answer of the pack now; for a pack that is not enabled it is `NOT_SUPPORTED`. A new year with `NOT_SUPPORTED` is refused with `year_not_supported`, so also each year of a pack that is not enabled. A year is there once per vault, whatever its pack (part 02, rule R4).
+- **Damaged year.** A damaged content (the locked bytes or their data key do not open) does not stop the list: the answer is 200, and this year has `contentDamaged: true` and no `year`, `packId` and `support`. It comes after all other years, and these are as usual. The technical log gets `period_content_damaged` with the period ID. `GET /api/periods/{periodId}` of this year is 500 `internal_error`. Another year can still be added (part 02, rule R4). `DELETE` of this year deletes no document (part 02, section 14.1). An unknown format is no damage: the list is 500 `internal_error`. The fields `year`, `packId` and `support` are missing in no other case.
 - The `null` in `CompareView` is the one exception of "a missing value is left out": a list needs its place.
 - `freeze` calculates the guide again on the server. If a value changed since the page was loaded, the `version` of the return may still be the same; so `freeze` also checks that all used values, also those of a list row, are checked at this moment.
 - All labels of the copy come from the server (README, section 16). The body of `freeze` has no field for a text.
