@@ -227,7 +227,7 @@ class EnrolCallTest {
         List<HttpResponse<String>> answers = new ArrayList<>();
 
         String log =
-                LogLines.of(() ->
+                LogLines.ofRequests(() ->
                                 answers.add(UnlockUsers.done(() -> browser.enrol(CODE, code, key))))
                         .toString();
 
@@ -254,7 +254,7 @@ class EnrolCallTest {
 
     private void assertDamaged(Callable<HttpResponse<String>> request) {
         List<HttpResponse<String>> answers = new ArrayList<>();
-        String log = LogLines.of(() -> answers.add(UnlockUsers.done(request))).toString();
+        String log = LogLines.ofRequests(() -> answers.add(UnlockUsers.done(request))).toString();
 
         assertRefused(409, "method_list_damaged", answers.getFirst());
         assertEquals(List.of(), UnlockCall.vaultCookies(answers.getFirst()));
