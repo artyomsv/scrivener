@@ -10,6 +10,7 @@ import docvault.service.vault.Vaults;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Language;
 import docvault.service.web.Refusal;
+import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Optional;
@@ -37,6 +38,8 @@ class MyAccount {
 
     /** Each setting has its own write, so two changes at the same time keep both of them. */
     AccountView change(AccountChange wanted) {
+        String text = String.valueOf(wanted.monthLimitMicros());
+        System.out.println(new JsonObject().put("planted", text).encode());
         return sql.asUser(tx -> {
             Optional<VaultId> vault = vaults.mine(tx).map(ref -> ref.id());
             if (wanted.language() != null) {

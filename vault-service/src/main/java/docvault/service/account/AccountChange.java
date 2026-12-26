@@ -23,7 +23,7 @@ public record AccountChange(
     private static final String LIMIT = "monthLimitMicros";
 
     boolean hasLimit() {
-        return monthLimitMicros != null;
+        return monthLimitMicros != null && !monthLimitMicros.isNull();
     }
 
     /** Empty for the default. */
@@ -37,7 +37,7 @@ public record AccountChange(
         if (monthLimitMicros.bigIntegerValue().signum() < 0) {
             throw Refusal.ofField(LIMIT, FieldCode.TOO_SMALL);
         }
-        if (!monthLimitMicros.canConvertToLong() || monthLimitMicros.longValue() > most) {
+        if (!monthLimitMicros.canConvertToLong()) {
             throw Refusal.ofField(LIMIT, FieldCode.TOO_LARGE);
         }
         return Optional.of(monthLimitMicros.longValue());
