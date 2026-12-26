@@ -131,6 +131,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
+| `first-push.yml`, until E35-06 | `packages: write` in the job `build` only | none |
 | `nightly.yml` | none. From E35-07 `actions: read` in the job `commit`, which finds the candidate; `issues: write` in the job `alarm` only | none |
 | `watch.yml`, `pipeline-numbers.yml` | `issues: write`, `actions: read` | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
@@ -173,6 +174,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `watch.yml` | Daily | one group | no | 10 min | 2 min |
 | `pipeline-numbers.yml` | Weekly, Monday 06:41 UTC | one group | no | 10 min | 2 min |
 | `official-samples.yml` | Pull request that changes the list or its script, weekly, by hand | Pull request number, else the commit | Pull request only | 15 min | 1 min |
+| `first-push.yml` | By hand, until E35-06 | one group | no | 5 min | 1 min |
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
@@ -398,6 +400,12 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 - No row can be left out by hand, and there is no list of exceptions.
 - **What a pull request does not see:** an office changed a file, and its row stayed the same. Only the weekly run finds this, up to 7 days later.
 - `watch.yml` opens or updates its issue when the weekly run did not start or is red (section 4.7), up to a day later.
+
+### 4.12 `first-push.yml`
+
+One image with one `TEST-` file and no foreign part, `ghcr.io/artyomsv/docvault/test-push`, shows that the token, the link to this repository and a read without a login work (9.6). A person starts it by hand on `master`. The job `build` pushes only when the owner has set the repository variable `FIRST_PUSH_PERMITTED` to `yes`; `ci/first-push.sh` checks the same again. **The image counts as public at the moment of the push, and nobody can make it private again.** GitHub says that a package takes the visibility of the repository when a workflow makes it with its token ([page](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions)). Another page says that a new package is private at first ([page](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)). So the word of the owner is the only gate, and no step counts on a private time. A second start with the digest reads the image without a login. E35-06 deletes this workflow.
+
+This stops a mistake and not an attack: who can push a branch to this repository can also write a workflow with `packages: write` there. A pull request from a fork has only a token to read.
 
 ---
 
@@ -749,7 +757,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 | Repeatable inputs | Bases by digest, libraries by hash, models by hash, JDK version | Needed for section 9.4 |
 | Package update of the base system | Only in `bases.yml` | Fast builds; equal layers when nothing changed |
 | Compression | gzip. No lazy loading of layers | A sandbox must not start before its image is complete |
-| Labels | Title, full commit ID, licence. **No version** | The version is not known when the commit is built. It comes from `release.json` and the chart |
+| Labels | Title, full commit ID, licence, source. **No version** | The version is not known when the commit is built. It comes from `release.json` and the chart |
 | Provenance and SBOM inside the build | Off. The scan job makes the SBOM | The digest holds no time |
 
 `ci/build.sh` runs the same steps on a developer machine: outputs first, then bake. It stops when the JDK or Node is not the one of `ci/tools.lock`, and a second run without a change compiles nothing.
@@ -833,7 +841,7 @@ The repository is public, so the images show nothing that the code does not show
 
 1. The workflow token pushes, with `packages: write` only in the job `build` on `master` and in `bases.yml`. There is no machine account and no stored token. Each image has a source label that links it to this repository.
 2. Before each push, `ci/push-check.sh` looks into every image: no secret, no private key, no `.env` file, no test document, no path of a developer machine, and only files that the image rules permit. A finding stops the job.
-3. Everybody can download the images, so the licence of each foreign part in them must permit that: system packages, libraries, fonts, OCR and AI model files (NFR-63). A part without this permission is not in an image. Our own code keeps the label "All rights reserved".
+3. Everybody can download the images, so the licence of each foreign part in them must permit that: system packages, libraries, fonts, OCR and AI model files (NFR-63). A part without this permission is not in an image. Our own code keeps the label "All rights reserved". `ci/image-licences.sh` compares each package of the system in the parts lists with `ci/licences/system`. The answer of a row is `yes`, `source` (we must also give the source code) or `unclear`. The last two are findings, and an image with a finding is not pushed. At a merge they are only a warning.
 4. The push is the last step of `build`. This is no full protection (3.1). The release key is never in a job that runs build tools.
 5. Base images are public too. Pull requests, also from forks, pull them without a login.
 6. Pushed images get the tag `sha-<12 characters>` for people. No script finds an image by a tag, and there is no `latest`.
@@ -1227,7 +1235,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 40 jobs for the Pro plan, which the account has since 24.12.2026, and 20 for the Free plan. Counted once after the change: 34. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So a job can also wait below the limit. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
 | The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
-| The workflow token can create and link each package without a step by hand | CD17 |
+| The workflow token can create and link each package without a step by hand. Two pages of GitHub do not agree if a new package of a workflow is public at once or private at first (section 4.12). We count on public at once | The first push (CD17) |
 | Dependabot updates npm: its run of 24.12.2026 stopped at the time limit of 55 minutes. The last command, `npm install typescript@7.0.2 --force`, wrote nothing more after some seconds. The cause is not known ([run](https://github.com/artyomsv/scrivener/actions/runs/51644916537)) | Next run on a Wednesday |
 | Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
 | The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |
