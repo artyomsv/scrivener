@@ -37,7 +37,8 @@ final class ChecklistKeys {
         this.facts = facts;
         this.before = previous.map(YearFacts::documents).orElse(List.of());
         this.owners = new ChecklistOwners(facts);
-        this.comparable = before.stream().filter(owners::isOfSomebodyHere).toList();
+        this.comparable =
+                before.stream().filter(paper -> !paper.documentTypeId().isEmpty()).toList();
     }
 
     private static ChecklistRow row(String id) {
@@ -61,14 +62,7 @@ final class ChecklistKeys {
 
     /** The papers of this year. */
     Map<ChecklistKey, List<DocumentFact>> papers(ChecklistRow row) {
-        List<UUID> expected = new ArrayList<>(persons(row));
-        if (row.need() == Need.AS_LAST_YEAR) {
-            comparable.stream()
-                    .filter(row::isOf)
-                    .flatMap(old -> owners.named(row, old))
-                    .forEach(expected::add);
-        }
-        return grouped(row, facts.documents(), expected.stream().distinct().toList());
+        return grouped(row, facts.documents(), persons(row));
     }
 
     /** The papers of the year before. */
@@ -96,22 +90,18 @@ final class ChecklistKeys {
             case EACH_YEAR, CHILDCARE -> eachYear(row);
             case AS_LAST_YEAR ->
                     papersBefore(row).keySet().stream()
-                            .filter(key -> isNamed(row, key) || !hasOther(key, present))
+                            .filter(key -> isNamed(row, key) || present.size() < 100)
                             .toList();
             case AGAIN ->
                     papersBefore(row).keySet().stream().filter(key -> isNamed(row, key)).toList();
             case RETURN -> once(!before.isEmpty() && !isThere(LAST_RETURN));
-            case DECISION -> once(isThere(LAST_RETURN) && !isThere(LAST_DECISION));
+            case DECISION -> once(!before.isEmpty() && !isThere(LAST_DECISION));
         };
     }
 
     /** A paper of the last year that says no issuer cannot be asked for by name. */
     private static boolean isNamed(ChecklistRow row, ChecklistKey key) {
         return !row.hasIssuers() || !key.issuer().isEmpty();
-    }
-
-    private static boolean hasOther(ChecklistKey key, Set<ChecklistKey> present) {
-        return present.stream().anyMatch(other -> other.personId().equals(key.personId()));
     }
 
     private boolean isThere(ChecklistRow row) {
@@ -162,7 +152,7 @@ final class ChecklistKeys {
                         .flatMap(paper -> owners.named(SALARY, paper))
                         .collect(Collectors.toSet());
         List<UUID> adults = persons(SALARY);
-        return !adults.isEmpty() && paid.containsAll(adults);
+        return !adults.isEmpty() && adults.stream().anyMatch(paid::contains);
     }
 
     /** In the year of the last birthday, the costs before this day still count (rule C23). */
@@ -174,7 +164,7 @@ final class ChecklistKeys {
                         .map(constant -> constant.value().intValueExact())
                         .findFirst();
         return Children.age(facts, child)
-                .filter(age -> age >= 0 && last.filter(most -> age <= most).isPresent())
+                .filter(age -> age >= 0 && last.filter(most -> age < most).isPresent())
                 .isPresent();
     }
 }
