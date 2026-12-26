@@ -35,7 +35,7 @@ function isForThePage(fault: unknown): fault is Error {
 function wordsOf(
   text: TextFunction,
   fault: unknown,
-  way: SecretKind,
+  kind: SecretKind,
 ): { title: string; help: string } {
   const seconds = secondsToWait(fault);
   if (seconds !== undefined) {
@@ -45,14 +45,16 @@ function wordsOf(
       help: `${text("unlock.too_many_help", { minutes })} ${text("fresh.not_affected")}`,
     };
   }
-  const { title, help } = noticeOf(text, fault);
+  const { title, help } = noticeOf(text, fault, kind);
   const isRefused = fault instanceof ApiFault && fault.code === "unlock_failed";
   if (!isRefused) return { title, help };
-  const older = way === "VAULT_CODE" ? "fresh.older_code" : "fresh.older_paper";
+  const older =
+    kind === "VAULT_CODE" ? "fresh.older_code" : "fresh.older_paper";
   return { title, help: `${text("fresh.nothing_done")} ${text(older)}` };
 }
 
 interface Stop {
+  kind: SecretKind;
   number: number;
   /** Null: the browser found a mistake, and the form shows it. */
   fault: unknown;
@@ -67,9 +69,15 @@ function OpenDialog({ appName, asked }: OpenProps): ReactElement {
   const text = useText();
   const formId = useId();
   const checkId = useRef("");
+  /** Of the key that the person sent. The check group tells it, and not the field. */
+  const kind = useRef<SecretKind>("VAULT_CODE");
   const [way, setWay] = useState<SecretKind>("VAULT_CODE");
   const [isBusy, setBusy] = useState(false);
-  const [stop, setStop] = useState<Stop>({ number: 0, fault: null });
+  const [stop, setStop] = useState<Stop>({
+    kind: "VAULT_CODE",
+    number: 0,
+    fault: null,
+  });
   const { purpose, words, onlyCode = false, onCancel } = asked;
   const isCode = way === "VAULT_CODE";
   const isOff =
@@ -77,8 +85,8 @@ function OpenDialog({ appName, asked }: OpenProps): ReactElement {
   const isTooOld = asked.isAgain && stop.number === 0;
 
   async function startCheck(methodKind: SecretKind): Promise<StartedCheck> {
-    setBusy(true);
-    setStop(({ number }) => ({ number, fault: null }));
+    kind.current = methodKind;
+    setStop((last) => ({ ...last, fault: null }));
     const started = await startUnlockCheck({ purpose, methodKind });
     checkId.current = started.checkId;
     return started;
@@ -88,13 +96,23 @@ function OpenDialog({ appName, asked }: OpenProps): ReactElement {
     setBusy(false);
     const fault = problem.mistake === "FAULT" ? problem.fault : null;
     if (isForThePage(fault)) asked.onFault(fault);
-    else setStop(({ number }) => ({ number: number + 1, fault }));
+    else {
+      setStop(({ number }) => ({
+        kind: kind.current,
+        number: number + 1,
+        fault,
+      }));
+    }
   }
 
   const form = {
     formId,
     // The dialog shows it above the form.
     faultText: () => null,
+    onSubmit: () => {
+      kind.current = way;
+      setBusy(true);
+    },
     onPassed: () => {
       asked.onPassed(checkId.current);
     },
@@ -128,7 +146,7 @@ function OpenDialog({ appName, asked }: OpenProps): ReactElement {
             {isCode && !onlyCode && !isBusy && (
               <Button
                 onPress={() => {
-                  setStop({ number: 0, fault: null });
+                  setStop({ kind: "RECOVERY_KEY", number: 0, fault: null });
                   setWay("RECOVERY_KEY");
                 }}
               >
@@ -152,9 +170,9 @@ function OpenDialog({ appName, asked }: OpenProps): ReactElement {
         <NoticeBar
           key={stop.number}
           tone="danger"
-          title={wordsOf(text, stop.fault, way).title}
+          title={wordsOf(text, stop.fault, stop.kind).title}
         >
-          {wordsOf(text, stop.fault, way).help}
+          {wordsOf(text, stop.fault, stop.kind).help}
         </NoticeBar>
       )}
       {!isOff && isCode && (
@@ -167,8 +185,9 @@ function OpenDialog({ appName, asked }: OpenProps): ReactElement {
       )}
       {!isOff && !isCode && (
         <RecoveryKeyForm
+          use="UNLOCK"
           isBlocked={false}
-          startCheck={() => startCheck("RECOVERY_KEY")}
+          startCheck={startCheck}
           {...form}
         />
       )}
@@ -181,7 +200,7 @@ function OpenDialog({ appName, asked }: OpenProps): ReactElement {
 
 /**
  * D-FRESH-CHECK (part 08, section 14.2): the person confirms one action with the vault code or the recovery
- * key. A page has one, with "asked" of useFreshCheck. It needs the texts "unlock" and "setup".
+ * key. A page has one, with "asked" of useFreshCheck. It needs the texts "unlock".
  */
 export function FreshCheckDialog({
   appName,
