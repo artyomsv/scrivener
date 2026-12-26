@@ -29,6 +29,9 @@ public enum LogEvent {
     AI_PROVIDER_WARNED,
     IDEMPOTENCY_PURGE_FAILED,
 
+    /** Some deletions of a round did not get on. The next round tries them again. */
+    DELETION_RUN_FAILED,
+
     /** After a logout, or in SessionSweep. The rows stay, and a later round of it deletes them. */
     SESSION_END_FAILED,
 

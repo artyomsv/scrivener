@@ -64,7 +64,7 @@ class MethodsWithNewKey {
     }
 
     private Optional<MethodView> find(Tx tx, MethodId id, VaultRef ref, OpenVault old) {
-        return rows.find(tx, id).map(method -> MethodView.of(method, labels.all(tx, ref, old)));
+        return rows.find(tx, id).map(method -> labels.view(tx, ref, old, method));
     }
 
     /** "changed" gets the vault with its new epoch, when the key changes. */
@@ -93,11 +93,11 @@ class MethodsWithNewKey {
         boolean hasNewKey = changed.get() != null;
         VaultRef current = hasNewKey ? changed.get() : ref;
         OpenVault open = hasNewKey ? next : old;
-        return wanted.cleanLabel()
-                .map(label ->
-                        MethodView.of(
-                                method, labels.save(tx, current, open, method, label, number)))
-                .orElseGet(() -> MethodView.of(method));
+        if (!wanted.hasContent()) {
+            return MethodView.of(method);
+        }
+        return MethodView.of(
+                method, labels.write(tx, current, open, id, wanted.cleanLabel(), number));
     }
 
     private static CheckPurpose purposeOf(MethodKind kind) {

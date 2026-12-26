@@ -81,6 +81,7 @@ class WallAttackTest {
                                         "vault.upload",
                                         "vault.document",
                                         "vault.index_snapshot",
+                                        "vault.deletion_task",
                                         "vault.period",
                                         "vault.filing",
                                         "vault.frozen_filing",
@@ -117,6 +118,20 @@ class WallAttackTest {
                 faultsOfSessions(
                         "DROP POLICY own_vault ON session.unlock_check;"
                                 + " DROP POLICY own_vault ON session.vault_session; "));
+    }
+
+    /** Its vault and target go to the delete list. After a restore the list would delete them. */
+    @Test
+    void theVaultOfADeletionIsAlsoCheckedByThePolicy() throws SQLException {
+        String rule = " WITH CHECK (vault_id IS NULL OR vault.may_access(vault_id))";
+        assertEquals(
+                List.of("vault.deletion_task: INSERT with the vault of A as B gives 1"),
+                MigratedDatabase.whileChanged(
+                        "DROP POLICY own_vault ON vault.deletion_task",
+                        "CREATE POLICY own_vault ON vault.deletion_task AS RESTRICTIVE FOR INSERT"
+                                + " TO docvault_app"
+                                + rule,
+                        () -> WallAttack.faults(WallRows.INSERTS, A, B)));
     }
 
     @Test

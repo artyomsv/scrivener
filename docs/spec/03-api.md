@@ -334,7 +334,9 @@ interface NewMethod {
 - A missing, unknown, used, old or foreign check in `X-Docvault-Check` always gives the same answer: 403 `fresh_check_required`.
 - `replaces` is required if the vault has a method of this kind, and it names the `ACTIVE` one. In `SETUP`, it can also name the unfinished recovery key. An unfinished vault code in `SETUP` is replaced with `restart` (POST `/api/vault`), because no other method could open the vault. `replaces` is missing only for the first method of a kind, and after a restore that left no `ACTIVE` method of this kind ([01, section 6.2](01-keys-and-sessions.md)).
 - The call first deletes an unfinished method of the same kind (`UNTESTED` or `ENROLLED`). If it was `ENROLLED`, this starts a key change `RELOCK`, because its code or paper could exist. So a kind never has more than 2 rows (L09).
-- In `SETUP` the call works also with a closed vault. Two things need the vault key, so they give `vault_locked` then: a `label`, and the end of an `ENROLLED` method.
+- In `SETUP` the call works also with a closed vault. Three things need the vault key, so they give `vault_locked` then: a `label`, the end of an `ENROLLED` method, and the end of a recovery key with a stored number, which the new key takes over.
+- `keyNumber` is in the answer when the vault is open. If it is missing for a recovery key of an open vault, the number is 1.
+- A damaged label gives `internal_error` for `GET /api/vault`. PATCH writes it again, and it works also when another label is damaged.
 - The `ACTIVE` method works until the new one passes `TEST_METHOD`. If a key change still runs at that moment, the answer is `key_change_running`, the check stays unused, and the browser tries again later.
 - No path removes a method alone. One `ACTIVE` vault code and one `ACTIVE` recovery key must always stay (FR-04).
 

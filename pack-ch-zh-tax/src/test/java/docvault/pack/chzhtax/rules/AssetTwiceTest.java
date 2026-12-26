@@ -79,6 +79,10 @@ class AssetTwiceTest {
                 bank().paper("bank_tax_statement", "debt_total=1.00", "debt_interest=0.01")
                         .paper("debt_statement", "debt=1.00", "interest=0.01");
         assertTwice(year, "debts.3200", "2", ListColumn.DEBT);
+        AssetYear interest =
+                bank().paper("bank_tax_statement", "debt_total=1.00", "debt_interest=1.00")
+                        .paper("debt_statement", "debt=1.00", "interest=1.00");
+        assertTwice(interest, "debts.3201", "2", ListColumn.DEBT_INTEREST);
 
         AssetYear none =
                 bank().paper("bank_tax_statement", "debt_total=0.00", "debt_interest=0.00")
