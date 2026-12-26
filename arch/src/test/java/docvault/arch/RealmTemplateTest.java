@@ -66,6 +66,14 @@ class RealmTemplateTest extends ArchitectureTest {
                             "\"TEST\"",
                             "docvault-web: PKCE with S256 is not required"),
                     new Fault(
+                            "\"optionalClientScopes\": []",
+                            "\"optionalClientScopes\": [\"offline_access\"]",
+                            "docvault-web: a renewed login looks like a new one"),
+                    new Fault(
+                            "\"acr\", \"basic\"",
+                            "\"offline_access\", \"basic\"",
+                            "docvault-web: a renewed login looks like a new one"),
+                    new Fault(
                             "\"included.custom.audience\"",
                             "\"TEST\"",
                             "docvault-runner: the audience docvault-internal is missing"),

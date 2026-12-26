@@ -129,6 +129,23 @@ class KeycloakFreshLoginTest {
         assertEquals(200, browser.get(ACTION).statusCode());
     }
 
+    /**
+     * A known limit (docs/spec/01, section 12.2). This cookie is a login at Keycloak itself, so it
+     * gives a new login at the app without a password. When this test is red, the text must change.
+     */
+    @Test
+    void aCopyOfTheCookieOfKeycloakIsFresh() throws Exception {
+        KeycloakBrowser browser = logIn("TEST-user-21");
+        KeycloakBrowser thief = browser.copy();
+        thief.forgetTheApp();
+        Thread.sleep(TestKeycloak.TOKEN_LIFE.plusSeconds(1));
+
+        logInAgain(browser);
+
+        assertTrue(thief.open("/api/auth/login"), "Keycloak asks for no password");
+        assertEquals(200, thief.get(ACTION).statusCode());
+    }
+
     /** Else the person would have no login at all until Keycloak is back. */
     @Test
     void withoutKeycloakTheOldLoginStays() throws Exception {
