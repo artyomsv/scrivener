@@ -1535,3 +1535,75 @@ msgstr "Your vault cannot be used until then. The next time, the set-up starts a
 #. js-lingui-explicit-id
 msgid "setup.step_missing"
 msgstr "This step cannot be shown."
+
+#. js-lingui-explicit-id
+msgid "unlock.title"
+msgstr "Unlock your vault"
+
+#. js-lingui-explicit-id
+msgid "unlock.busy"
+msgstr "Opening the vault..."
+
+#. js-lingui-explicit-id
+msgid "unlock.locked_idle"
+msgstr "Locked after 15 minutes without activity."
+
+#. js-lingui-explicit-id
+msgid "unlock.locked_by_user"
+msgstr "You locked your vault."
+
+#. js-lingui-explicit-id
+msgid "unlock.refused"
+msgstr "This key does not open your vault."
+
+#. js-lingui-explicit-id
+msgid "unlock.refused_help"
+msgstr "Is it an older code? Use the newest one, or the recovery key."
+
+#. js-lingui-explicit-id
+msgid "unlock.expired"
+msgstr "The time was over."
+
+#. js-lingui-explicit-id
+msgid "unlock.expired_help"
+msgstr "Enter the code again."
+
+#. js-lingui-explicit-id
+msgid "unlock.capacity"
+msgstr "Too many vaults are open at the moment."
+
+#. js-lingui-explicit-id
+msgid "unlock.capacity_help"
+msgstr "Try again in a few minutes. Your data is not affected."
+
+#. js-lingui-explicit-id
+msgid "unlock.damaged"
+msgstr "The list of your keys was changed in a wrong way."
+
+#. js-lingui-explicit-id
+msgid "unlock.damaged_help"
+msgstr "Your data was not changed. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "unlock.no_repair"
+msgstr "No button repairs this. The vault stays closed."
+
+#. js-lingui-explicit-id
+msgid "unlock.too_many"
+msgstr "Too many tries."
+
+#. js-lingui-explicit-id
+msgid "unlock.too_many_help"
+msgstr "{minutes, plural, one {Wait # minute.} other {Wait # minutes.}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.possible_again"
+msgstr "{minutes, plural, one {Possible again in # minute.} other {Possible again in # minutes.}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.idle_time"
+msgstr "An open vault locks 15 minutes after your last action."
+
+#. js-lingui-explicit-id
+msgid "unlock.lost_all"
+msgstr "I lost all my keys"
