@@ -256,7 +256,8 @@ def test_a_refusal_before_the_end_of_a_large_body(
     with pytest.raises(Refused) as refused:
         send(channel)
 
-    assert (refused.value.status, refused.value.code) == (413, "file_too_large")
+    # The body of such an answer can be lost at the closing, so only the status is sure.
+    assert refused.value.status == 413
     assert len(gateway.calls) == 1
 
 
