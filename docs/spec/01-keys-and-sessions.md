@@ -590,7 +590,7 @@ UPDATE session.vault_session
 3. Cookie is missing or is not 43 base64url characters: `vault_locked`.
 4. Calculate the lookup ID and read the row of this `sub` and `sid`. It is valid: go on with step 6.
 5. A valid row with this lookup ID has another `sub` or `sid`: delete it, alarm `session_mismatch`, `vault_locked`. No such row: `vault_locked`. An ended row is no alarm, because a new login in the same browser is normal then. It waits for the sweep.
-6. The vault is not in memory: open it again (11.3). Until this is built: `vault_locked`, and the row stays.
+6. The vault is not in memory: open it again (11.3). Then read the row once more, because the session can end while its vault opens.
 7. Vault state is `SETUP`: `vault_setup_incomplete`, but only for the paths of [03](03-api.md), sections 10 to 14. These are all paths with state V that do not start with `/api/vault`. Methods, checks, activity and lock must work during the first run.
 8. If the request has the activity header: move the idle end.
 
@@ -603,7 +603,7 @@ Step 5 in detail. The rules of the rows show `docvault_app` only the rows of its
 | the same `sub`, another `sid` | `docvault_app`, as this user | In the same transaction `VAULT_LOCKED` with `LOGIN_CHANGED` and `SECURITY_ALARM`, both with the `VaultSessionId` |
 | another `sub` | `docvault_worker`, by lookup ID. It has this right already for the sweep and cannot read `locked_vault_key`. No role gets a new right | `SECURITY_ALARM` for the user who sent the cookie, without an ID. The other user gets no line, because nobody writes into the log of somebody else |
 
-The technical log gets only the kind. A vault without another session then leaves the memory at once. `GET /api/me` does none of this: it needs no state V, only reads, and shows `LOCKED`.
+The technical log gets only the kind. A vault without another session then leaves the memory at once. `GET /api/me` does none of this: it needs no state V and only reads. It shows `LOCKED` for a cookie of another login. It shows `OPEN` for a `DORMANT` session with the right epoch, else the page would ask for an unlock after each restart.
 
 ### 10.5 How a session ends
 
@@ -620,6 +620,7 @@ The technical log gets only the kind. A vault without another session then leave
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
+| A `DORMANT` vault fails a test when it opens again (11.3) | This one | `UNLOCK_FAILED` |
 
 Each of these events writes `IDLE` or `TOTAL` for a row whose time was over before it came.
 
@@ -719,13 +720,15 @@ A timer per open vault drops it when its last session ends. It measures the time
 
 ### 11.3 After a restart
 
-The memory is empty, and the rows stay: state `DORMANT`. At the next request with the cookie:
+The memory is empty, and the rows stay: state `DORMANT`. The next request with the cookie opens the vault again. This is a request with state V, or one that looks for an open vault without needing it, for example `GET /api/vault`:
 
 1. Do the checks of 10.4.
-2. Make the session lock key from the cookie and open `locked_vault_key`. If this fails, or the epoch is not the epoch of the vault: delete the row, `vault_locked`.
-3. Do both tests of 6.2.
+2. Lock the row of the vault, so that no change of the methods or of the key runs between the reads. Then make the session lock key from the cookie and open `locked_vault_key`. If this fails, or the epoch is not the epoch of the vault: delete the row, `vault_locked`. The answer and the logs name no reason.
+3. Do both tests of 6.2. If one fails: delete the row, write `SECURITY_ALARM`, and this one answer is `method_list_damaged`. The next request gets `vault_locked`.
 4. If a key change is not finished: open the old vault key.
-5. Put the vault into `OpenVaults` and load the index. Two requests at the same time do this once.
+5. Put the vault into `OpenVaults` and load the index. Two requests at the same time do this once. Both end times stay as they are in the row.
+
+Before both tests are passed, the key is used for nothing else. Without a place (L61) the answer is `vault_capacity_reached`, and without the lock of the instance (11.4) it is `service_unavailable`. The session is right in both cases, so its row stays for the next try. Class `DormantSessions` of the package `session` does all this.
 
 After a crash of PostgreSQL the `UNLOGGED` table is empty, and all users unlock again. A clean stop of `vault-service` drops the memory but not the rows.
 

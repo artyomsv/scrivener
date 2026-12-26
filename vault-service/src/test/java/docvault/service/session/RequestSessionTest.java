@@ -200,17 +200,6 @@ class RequestSessionTest {
         assertOpen("SETUP", browser.me());
     }
 
-    /** The key is not there. The row stays, because the vault can open again with it. */
-    @Test
-    void aSessionWithoutItsVaultInMemoryIsLocked() throws Exception {
-        browser.startAndKeep();
-        vaults.instanceLockLost(new InstanceLockLost());
-
-        assertRefused(423, "vault_locked", browser.get(OPEN));
-        assertLocked(browser.me());
-        onlyRow();
-    }
-
     @Test
     void aSessionWithAnOldEpochIsLocked() throws Exception {
         browser.startAndKeep();

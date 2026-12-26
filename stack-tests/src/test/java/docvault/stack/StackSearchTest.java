@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
  * container holds the control markers. This test stops the stack.
  */
 @Tag("search")
-@Covers("NFR-62")
+@Covers({"FR-06", "NFR-62"})
 class StackSearchTest {
 
     private static final String PROJECT = System.getProperty("docvault.stack.project");
@@ -129,7 +129,7 @@ class StackSearchTest {
     @Test
     void theStackKeepsNoUnlockKeyAndNothingThatAStrangerSends() throws Exception {
         List<Marker> sent = new ArrayList<>(Stranger.sendMarkers());
-        List<Marker> secrets = Person.useAVault(oneOf("postgres"));
+        List<Marker> secrets = Person.useAVault(oneOf("postgres"), oneOf("vault-service"));
         sent.addAll(secrets);
         assertNoSecretIsInTheTemporaryFiles(secrets);
         assertAKeyIsFoundWhereItIs(secrets.getFirst());

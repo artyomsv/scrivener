@@ -5,13 +5,22 @@ import docvault.service.session.EndedSession;
 import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Singleton;
 import java.util.List;
+import java.util.Optional;
 
 /**
- * What a key change does with the rows of session.vault_session (docs/spec/01, section 16.1, step
- * 9). The {@link VaultRef} has the new epoch.
+ * The vault key in the rows of session.vault_session, for a restart and for a key change
+ * (docs/spec/01, sections 11.3 and 16.1, step 9). In a key change, the {@link VaultRef} has the new
+ * epoch.
  */
 @Singleton
 public class SessionKeyDao {
+
+    private static final String LOCKED_VAULT_KEY =
+            """
+            SELECT locked_vault_key FROM session.vault_session
+             WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
+               AND now() < least(idle_ends_at, total_ends_at)
+            """;
 
     private static final String LOCK_AGAIN =
             """
@@ -29,6 +38,17 @@ public class SessionKeyDao {
                            WHEN idle_ends_at <= now() THEN 'IDLE'
                            ELSE 'METHOD_REMOVED' END AS reason
             """;
+
+    /** What only the cookie of this session opens. Empty when the session has ended. */
+    public Optional<byte[]> lockedVaultKey(Tx tx, byte[] lookupId, String sid) {
+        return tx.one(
+                LOCKED_VAULT_KEY,
+                statement -> {
+                    statement.setBytes(1, lookupId);
+                    statement.setString(2, sid);
+                },
+                row -> row.getBytes("locked_vault_key"));
+    }
 
     /** Gives the session of this cookie the new vault key. False when it has ended. */
     public boolean lockAgain(

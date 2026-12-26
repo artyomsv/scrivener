@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.security.GeneralSecurityException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,18 @@ final class Person {
     private static final Map<String, Marker> KEYS =
             Map.of(CODE, Marker.fresh("code-key"), "RECOVERY_KEY", Marker.fresh("paperkey"));
 
+    private static final String UNLOCK = "{\"purpose\":\"UNLOCK\",\"methodKind\":\"" + CODE + "\"}";
+
+    /** A restart, or the time until the service has its database again. */
+    private static final Duration LONGEST_BREAK = Duration.ofSeconds(90);
+
+    /** All that belongs to the vaults, as the database holds it. */
+    private static final String VAULTS =
+            """
+            SELECT string_agg(v::text || m::text, ' ' ORDER BY m.id)
+              FROM vault.vault v JOIN vault.unlock_method m ON m.vault_id = v.id
+            """;
+
     private static final String VAULT_COOKIE = "__Host-docvault";
 
     private static final Pattern ID = Pattern.compile("\"id\":\"([^\"]+)\"");
@@ -39,21 +53,26 @@ final class Person {
     /** The container of the database. */
     private final String postgres;
 
+    /** The container of vault-service. */
+    private final String service;
+
     private final List<Marker> oldCookies = new ArrayList<>();
 
-    private Person(Browser browser, String postgres) {
+    private Person(Browser browser, String postgres, String service) {
         this.browser = browser;
         this.postgres = postgres;
+        this.service = service;
     }
 
-    /** Gives the two keys that it has sent, and then the cookies of its two vault sessions. */
-    static List<Marker> useAVault(String postgres)
+    /** Gives the two keys that it has sent, and then the cookies of its vault sessions. */
+    static List<Marker> useAVault(String postgres, String service)
             throws IOException, InterruptedException, GeneralSecurityException {
         KEYS.values().forEach(key -> assertEquals(32, key.text().getBytes(US_ASCII).length));
         List<Marker> sent = new ArrayList<>(KEYS.values());
         try (Browser browser = new Browser()) {
-            Person person = new Person(browser, postgres);
+            Person person = new Person(browser, postgres, service);
             person.useIt();
+            person.goOnAfterARestartAndACrash();
             sent.addAll(person.oldCookies);
         }
         return sent;
@@ -69,7 +88,7 @@ final class Person {
         browser.keepForTheApp(VAULT_COOKIE, oldCookie);
         assertEquals("LOCKED", appState(), "the old cookie opens nothing");
 
-        useTheKey(CODE, "{\"purpose\":\"UNLOCK\",\"methodKind\":\"" + CODE + "\"}");
+        useTheKey(CODE, UNLOCK);
         assertEquals("OPEN", appState());
 
         oldCookie = vaultCookie();
@@ -85,6 +104,50 @@ final class Person {
         nextLogin(secondFactor);
         browser.keepForTheApp(VAULT_COOKIE, oldCookie);
         assertEquals("LOCKED", appState(), "the vault does not open with the next login");
+    }
+
+    /**
+     * T-SES-04. The cookie opens the vault again after a restart of the service. A crash of the
+     * database deletes the sessions and nothing else, so the person unlocks again.
+     */
+    private void goOnAfterARestartAndACrash() throws IOException, InterruptedException {
+        useTheKey(CODE, UNLOCK);
+        vaultCookie();
+        Docker.run("restart", service);
+        waitFor("OPEN");
+        assertEquals(200, stayOpen(), browser::text);
+
+        String before = Docker.ask(postgres, VAULTS);
+        Docker.crash(postgres);
+        waitFor("LOCKED");
+        assertTrue(before.equals(Docker.ask(postgres, VAULTS)), "the vault is as before");
+        unlockWhenReady();
+        assertEquals(200, stayOpen(), browser::text);
+        vaultCookie();
+    }
+
+    /** It needs the open vault, so it opens a vault that is only in the database. */
+    private int stayOpen() throws IOException, InterruptedException {
+        return post("/api/vault/activity", "{}");
+    }
+
+    private void waitFor(String state) throws IOException, InterruptedException {
+        Instant end = Instant.now().plus(LONGEST_BREAK);
+        browser.openApp("/api/me");
+        while (!browser.text().contains("\"appState\":\"" + state + "\"")) {
+            assertTrue(Instant.now().isBefore(end), browser::text);
+            Thread.sleep(500);
+            browser.openApp("/api/me");
+        }
+    }
+
+    /** The service opens no vault before it has the lock of the only instance again. */
+    private void unlockWhenReady() throws IOException, InterruptedException {
+        Instant end = Instant.now().plus(LONGEST_BREAK);
+        while (post("/api/vault/checks", UNLOCK) != 201 || sendTheKey(CODE) != 200) {
+            assertTrue(Instant.now().isBefore(end), browser::text);
+            Thread.sleep(1000);
+        }
     }
 
     private int rowsOf(String session) throws IOException {
@@ -148,12 +211,14 @@ final class Person {
 
     private void useTheKey(String kind, String check) throws IOException, InterruptedException {
         assertEquals(201, post("/api/vault/checks", check), browser::text);
+        assertEquals(200, sendTheKey(kind), browser::text);
+    }
+
+    /** For the check of the last answer. */
+    private int sendTheKey(String kind) throws IOException, InterruptedException {
         String path = "/api/vault/checks/" + found(ID) + "/unlock-key";
         BodyPublisher key = BodyPublishers.ofString(KEYS.get(kind).text(), US_ASCII);
-        assertEquals(
-                200,
-                browser.sendToTheApp("PUT", path, key, "Content-Type", "application/octet-stream"),
-                browser::text);
+        return browser.sendToTheApp("PUT", path, key, "Content-Type", "application/octet-stream");
     }
 
     private int post(String path, String json) throws IOException, InterruptedException {

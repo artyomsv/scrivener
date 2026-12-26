@@ -52,7 +52,7 @@ One request passes these steps. The first fault answers.
 | 5 | Role for CE and OP | 403 `role_missing` |
 | 6 | Account state. In `CLOSING` only these work: `/api/me`, `/api/public-config`, `/api/auth/*`, `/api/account`, `/api/account/deletion`, `/api/access-log`, `/api/changes` | 409 `account_closing` |
 | 7 | Vault state: S needs a vault | 404 `not_found` |
-| 8 | Vault session for V: cookie, `sub`, `sid`, both times | 423 `vault_locked` |
+| 8 | Vault session for V: cookie, `sub`, `sid`, both times | 423 `vault_locked`. When the vault opens again after a restart (part 01, section 11.3), also 409 `method_list_damaged` and 503 `vault_capacity_reached` |
 | 9 | Setup finished, for all paths of sections 10 to 14 with state V | 409 `vault_setup_incomplete` |
 | 10 | Content type, size, JSON, fields | 415, 413, 400 |
 | 11 | Record exists for this user | 404 `not_found` |
