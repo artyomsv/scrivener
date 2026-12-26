@@ -22,7 +22,11 @@ checkUnlockKeySend:
 filingChange:
   class: ID
   path: { filingId: "{filing}" }
-  body: { version: 1, set: [{ fieldId: TEST-read.own.amount, amount: { amount: "0.01", currency: CHF } }] }
+  body:
+    version: 1
+    set:
+      - fieldId: TEST-read.own.amount
+        amount: { amount: "0.01", currency: CHF }
 filingCreate:
   class: ID
   path: { periodId: "{period}" }
