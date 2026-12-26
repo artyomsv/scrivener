@@ -107,7 +107,7 @@ final class Inputs2026 {
         return List.of(
                 line("deductions", 220).lines("job_costs", 220).build(),
                 line("deductions", 240).lines("job_costs", 240).build(),
-                line("deductions", 250).lines("debts", 3201).compared("income", 150).build(),
+                line("deductions", 250).lines("debts", 3201).compared("income", 150, 188).build(),
                 paid3a(Who.ONE),
                 paid3a(Who.TWO),
                 pillar3a(Who.ONE),
@@ -132,7 +132,8 @@ final class Inputs2026 {
                 line("deductions", 290)
                         .role("PARTNER")
                         .entries("earned_income_other_p1", "earned_income_other_p2")
-                        .lines("income", 100, 101, 102, 103)
+                        .lines("income", 100, 101, 102, 103, 120, 121, 122, 123)
+                        .lines("income", 140, 141, 142, 143)
                         .compared("deductions", 220, 240, 260, 261, 264, 280)
                         .build(),
                 line("deductions", 299)
