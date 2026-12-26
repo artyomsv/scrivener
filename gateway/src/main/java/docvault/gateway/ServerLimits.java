@@ -12,8 +12,8 @@ import java.util.Map;
  * of the AI provider ({@link JobLimits#AI_TIMEOUT}). The header size counts 32 bytes more for each
  * header.
  *
- * <p>{@code nodelay} is no limit. Without it, up to 58 of 100 early refusals were lost. Probably
- * a small answer waits in this computer until the sandbox has confirmed what was sent before it, and
+ * <p>{@code nodelay} is no limit. Without it, up to 58 of 100 early refusals were lost. Probably a
+ * small answer waits in this computer until the sandbox has confirmed what was sent before it, and
  * the gateway closes the connection in this time.
  */
 final class ServerLimits {
