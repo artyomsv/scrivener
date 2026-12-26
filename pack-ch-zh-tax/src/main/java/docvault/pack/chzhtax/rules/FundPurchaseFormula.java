@@ -17,22 +17,30 @@ record FundPurchaseFormula(String lineId) implements Formula {
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         ReturnFacts data = new ReturnFacts(facts, entries);
-        List<ValueFact> paid = data.values(Who.ANY, PURCHASE, "amount");
-        if (paid.isEmpty()) {
+        List<DocumentFact> papers = data.papers(PURCHASE);
+        if (papers.isEmpty()) {
             // A purchase in the salary certificate is not here: the net salary is already lower.
             return new Result(List.of(), Optional.empty());
         }
-        if (!ReturnFacts.areUsable(paid)) {
+        if (!papers.stream().allMatch(paper -> Household.isOfAdults(facts, paper))) {
+            return new Result(List.of(), Optional.of(AssetTexts.OTHER_OWNER));
+        }
+        List<ValueFact> paid = data.values(Who.ANY, PURCHASE, "amount");
+        boolean missing =
+                papers.stream().anyMatch(paper -> Paper.values(paper, "amount").isEmpty());
+        if (missing || !ReturnFacts.areUsable(paid)) {
             return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
         }
         Steps steps = new Steps();
         steps.round(steps.sum(paid.stream().map(Steps::value).toList()));
-        return new Result(
-                steps.all(),
-                isMaybeCountedTwice(data)
-                        ? Optional.of(PensionTexts.COUNTED_TWICE)
-                        : Optional.empty(),
-                Optional.of(PensionTexts.WITHDRAWAL));
+        return new Result(steps.all(), twice(data, papers), Optional.of(PensionTexts.WITHDRAWAL));
+    }
+
+    private static Optional<String> twice(ReturnFacts data, List<DocumentFact> papers) {
+        if (isMaybeCountedTwice(data)) {
+            return Optional.of(PensionTexts.COUNTED_TWICE);
+        }
+        return SamePaper.isAmong(papers) ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty();
     }
 
     private static boolean isMaybeCountedTwice(ReturnFacts data) {
