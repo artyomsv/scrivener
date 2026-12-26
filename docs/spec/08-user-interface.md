@@ -129,6 +129,8 @@ flowchart TD
 - A missing role shows "Page not found", not "Forbidden".
 - **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
 - **Reason for the welcome page.** The same file stores why the user comes to P01, because a logout is a page load by way of Keycloak: `LOGIN_ENDED`, `LOGGED_OUT` or `ACCOUNT_DELETED` (key `docvault.reason`). P01 reads it once and deletes it. Any other text is ignored. The reason is never in the address: else a foreign link could say "Your account is deleted."
+- **Reason for the unlock page.** "Lock now" loads the app again, so the same file stores why the vault is locked: `USER_LOCK` or `IDLE` (key `docvault.lock`). P03 reads it once and deletes it. Any other text is ignored.
+- **Focus.** At a change of the page, the heading gets the focus. On P03 the field for the vault code gets it, also on the first page, because it is the one task of the page.
 
 ### 2.4 Code splitting
 
@@ -573,7 +575,7 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 
 **Purpose:** open the vault with the vault code or the recovery key.
 
-**Content:** lock icon with the word "Locked"; heading "Unlock your vault"; the reason of the last lock, if the page knows it ("Locked after 15 minutes without activity"); the form for the vault code (section 5) with the primary button "Unlock"; second link "Use the recovery key"; line "0 tasks wait for unlock", only if there are any; links "Log out", "I lost all my keys" (goes to P27).
+**Content:** lock icon with the word "Locked"; heading "Unlock your vault"; the reason of the last lock, if the page knows it ("Locked after 15 minutes without activity." or "You locked your vault.", de: "Sie haben Ihren Tresor gesperrt."); the form for the vault code (section 5) with the primary button "Unlock"; second link "Use the recovery key"; line "0 tasks wait for unlock", only if there are any; links "Log out", "I lost all my keys" (goes to P27).
 
 ```mermaid
 sequenceDiagram
@@ -592,19 +594,20 @@ sequenceDiagram
 
 **With the recovery key:** the same page shows `RecoveryKeyInput` and "Scan the code". After the unlock, one page part (not a dialog) says "You used your recovery key" and offers two steps in this order: 1. replace the vault code, 2. make a new recovery key. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
 
-**Data:** `GET /api/vault` (methods without labels), `GET /api/jobs` for the waiting count.
+**Data:** `GET /api/jobs` for the waiting count. The page does not read the methods: the service finds the active one of each kind.
 
 | State | Display |
 |---|---|
-| Loading | The field is there at once. The button works as soon as the methods are known |
+| Without the flag `unlock-page` | "This page is not ready yet." The page is not P32, because a locked vault sends its user here |
+| Loading | Nothing to load. The field and the button work at once |
 | In work | The field is off, button text "Opening the vault..." (target 5 s, L63). A full vault shows a progress sign without a percentage |
 | The code has a mistake | "There is a mistake in the code. Compare it with the one that you saved." below the field, or the wrong group. No request |
 | Code of the other kind | The browser sees it from the check group and unlocks with this kind. After a recovery key, the page part of the recovery key is shown. In the fields of the recovery key: the same the other way round |
 | `unlock_failed` | "This key does not open your vault. Is it an older code? Use the newest one, or the recovery key." |
-| `check_expired` | New check, "The time was over. Press the button again." |
-| `too_many_requests` | "Too many tries. Wait 0 minutes." The button is off until then, with a count in minutes |
-| `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes." |
-| `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." No button repairs it |
+| `check_expired`, or `not_found` for a check of an older login | "The time was over. Enter the code again." The field is empty after each try, and the next try starts a new check |
+| `too_many_requests` | "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down |
+| `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes. Your data is not affected." |
+| `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." The field is not there and the button is off: "No button repairs this. The vault stays closed." |
 | Vault opened in another tab | Goes on by itself |
 
 **Phone:** field and button in the lower half, reachable with the thumb. **Keyboard:** the field of the vault code has the focus, Enter starts.

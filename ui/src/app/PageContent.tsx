@@ -2,12 +2,13 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useText } from "../i18n/useText";
 import { lazyPage } from "./errors/missingFile";
-import { SETUP_FLAG } from "./flags";
+import { SETUP_FLAG, UNLOCK_FLAG } from "./flags";
 import { NotFoundPage } from "./NotFoundPage";
 import styles from "./PageContent.module.css";
 import type { Page } from "./pages";
 import { StartPage } from "./StartPage";
 import { publicConfigQuery } from "./startQueries";
+import { UnlockPage } from "./unlock/UnlockPage";
 
 const PrivacyPage = lazyPage(() => import("./privacy/PrivacyPage"));
 const SetupPage = lazyPage(() => import("./setup/setup"));
@@ -23,13 +24,22 @@ function UnbuiltPage({ titleKey }: { titleKey: string }): ReactElement {
   );
 }
 
-/** P02 waits for the flag together with the page, so its heading gets the focus. */
-function SetupOrUnbuilt({ titleKey }: { titleKey: string }): ReactElement {
+/** Waits for the flag together with the page, so its heading gets the focus. */
+function PageBehind({
+  flag,
+  titleKey,
+  children,
+}: {
+  flag: string;
+  titleKey: string;
+  children: (appName: string) => ReactElement;
+}): ReactElement {
   const { data } = useSuspenseQuery(publicConfigQuery);
-  if (!data.features.includes(SETUP_FLAG)) {
-    return <UnbuiltPage titleKey={titleKey} />;
-  }
-  return <SetupPage appName={data.appName} />;
+  return data.features.includes(flag) ? (
+    children(data.appName)
+  ) : (
+    <UnbuiltPage titleKey={titleKey} />
+  );
 }
 
 /** A page of an own chunk comes here with lazyPage (part 08, section 2.4). */
@@ -38,7 +48,17 @@ export function PageContent({ page }: { page: Page }): ReactElement {
     case "P01":
       return <StartPage />;
     case "P02":
-      return <SetupOrUnbuilt titleKey={page.titleKey} />;
+      return (
+        <PageBehind flag={SETUP_FLAG} titleKey={page.titleKey}>
+          {(appName) => <SetupPage appName={appName} />}
+        </PageBehind>
+      );
+    case "P03":
+      return (
+        <PageBehind flag={UNLOCK_FLAG} titleKey={page.titleKey}>
+          {(appName) => <UnlockPage appName={appName} />}
+        </PageBehind>
+      );
     case "P31":
       return <PrivacyPage />;
     case "P32":
