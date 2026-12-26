@@ -81,7 +81,6 @@ quarkus:
       source: accesstoken
     token:
       refresh-expired: true
-      refresh-token-time-skew: 60S
       # Keycloak takes a refresh token once. Requests that come at the same time share the answer.
       refresh-token-cache-time-to-live: 10S
     logout:
@@ -90,6 +89,11 @@ quarkus:
       backchannel:
         path: /api/auth/backchannel-logout
         token-cache-size: 1000
+
+# The maximum session time of the Keycloak realm (docs/spec/09, section 11.2).
+docvault:
+  session:
+    login-max: 10h
 
 # The tests use the real ports.
 "%test":

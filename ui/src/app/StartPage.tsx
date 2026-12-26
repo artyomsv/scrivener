@@ -1,13 +1,176 @@
-import type { ReactElement } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { Navigate } from "react-router";
+import { ApiFault } from "../api/apiError";
+import { Button } from "../design/primitives/Button";
+import { ButtonLink } from "../design/primitives/ButtonLink";
+import { NoticeBar } from "../design/primitives/NoticeBar";
 import { useText } from "../i18n/useText";
-import styles from "./PageContent.module.css";
+import {
+  dropStartReason,
+  readStartReason,
+  type StartReason,
+} from "../session/returnPath";
+import { HOME } from "./pages";
+import { StartArt } from "./StartArt";
+import styles from "./StartPage.module.css";
+import { meQuery } from "./startQueries";
 
-/** P01 */
-export function StartPage(): ReactElement {
+function isLoginServiceDown(error: Error | null): boolean {
+  return (
+    error instanceof ApiFault && error.code === "login_service_unavailable"
+  );
+}
+
+function ReasonNotice({ reason }: { reason: StartReason }): ReactElement {
+  const text = useText();
+  switch (reason) {
+    case "LOGIN_ENDED":
+      return (
+        <NoticeBar tone="info" title={text("page.welcome.login_ended")}>
+          {text("page.welcome.log_in_again")}
+        </NoticeBar>
+      );
+    case "LOGGED_OUT":
+      return <NoticeBar tone="info" title={text("page.welcome.logged_out")} />;
+    case "ACCOUNT_DELETED":
+      return (
+        <NoticeBar tone="info" title={text("page.welcome.account_deleted")} />
+      );
+  }
+}
+
+/** The sentences are those of architecture.md, section 4.2, word by word. The page promises nothing else. */
+function Promises(): ReactElement {
   const text = useText();
   return (
-    <section className={styles["page"]}>
-      <h1>{text("app.name")}</h1>
-    </section>
+    <ul className={styles["promises"]}>
+      <li>
+        <h2>{text("page.welcome.about_copies")}</h2>
+        <p>{text("promise.copy")}</p>
+      </li>
+      <li>
+        <h2>{text("page.welcome.about_keys")}</h2>
+        <p>{text("promise.no_key")}</p>
+      </li>
+      <li>
+        <h2>{text("page.welcome.about_session")}</h2>
+        <p>{text("promise.session")}</p>
+      </li>
+    </ul>
+  );
+}
+
+/** What the page knows about the user and the login service. It waits for nothing. */
+function useStart() {
+  const { data: user, error, refetch } = useQuery(meQuery);
+  const [isTrying, setTrying] = useState(false);
+  const [stored] = useState(readStartReason);
+  useEffect(() => {
+    dropStartReason();
+  }, []);
+
+  const isAnonymous = user?.appState === "ANONYMOUS";
+  // A login that ended is known from the code of the service. The other two are only what the user
+  // wanted, so they are true only when the service sees no login any more.
+  const reason = stored === "LOGIN_ENDED" || isAnonymous ? stored : null;
+  // A new try deletes the error of the query.
+  const isDown = isTrying || (user === undefined && isLoginServiceDown(error));
+  // The logout could not reach the login service. This stays true when the service is back.
+  const [isStillOpen, setStillOpen] = useState(false);
+  if (isDown && stored === "LOGGED_OUT" && !isStillOpen) setStillOpen(true);
+  return {
+    reason,
+    isStillOpen,
+    // After "Your login ended." the page stays: a service that says both would send the user around.
+    isLoggedIn: user !== undefined && !isAnonymous && stored !== "LOGIN_ENDED",
+    isTrying,
+    isDown,
+    /** True: the login service answers again. */
+    tryAgain: async (): Promise<boolean> => {
+      setTrying(true);
+      const next = await refetch();
+      setTrying(false);
+      return !isLoginServiceDown(next.error);
+    },
+  };
+}
+
+/** P01. The page is static, and "Log in" works before any answer is there. */
+export function StartPage(): ReactElement {
+  const text = useText();
+  const noticeId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { reason, isStillOpen, isLoggedIn, isTrying, isDown, tryAgain } =
+    useStart();
+
+  function tryNow(): void {
+    void tryAgain().then((isBack) => {
+      // The button goes away, and the focus must not get lost.
+      if (isBack) heading.current?.focus();
+    });
+  }
+
+  // The home page takes the return path, and there the guard decides again.
+  if (isLoggedIn) return <Navigate to={HOME} replace />;
+
+  let notice: ReactNode = null;
+  if (isStillOpen) {
+    notice = (
+      <NoticeBar
+        tone={isDown ? "danger" : "warning"}
+        title={text("page.welcome.logged_out_here")}
+      >
+        {text("page.welcome.login_still_open")}
+      </NoticeBar>
+    );
+  } else if (isDown) {
+    notice = (
+      <NoticeBar tone="danger" title={text("error.login_service_unavailable")}>
+        {text("page.welcome.documents_safe")}
+      </NoticeBar>
+    );
+  } else if (reason !== null) {
+    notice = <ReasonNotice reason={reason} />;
+  }
+  return (
+    <div className={styles["page"]}>
+      <section className={styles["start"]}>
+        {/* A screen reader reads the message together with the heading, which gets the focus. */}
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          {...(notice === null ? {} : { "aria-describedby": noticeId })}
+        >
+          {text("page.welcome.sentence")}
+        </h1>
+        {notice !== null && (
+          <div id={noticeId} className={styles["notice"]}>
+            {notice}
+          </div>
+        )}
+        <div className={styles["action"]}>
+          {isDown ? (
+            <Button kind="primary" busy={isTrying} onPress={tryNow}>
+              {text("action.try_again")}
+            </Button>
+          ) : (
+            <ButtonLink kind="primary" href="/api/auth/login">
+              {text("action.log_in")}
+            </ButtonLink>
+          )}
+          <p>{text("page.welcome.account_note")}</p>
+        </div>
+      </section>
+      <StartArt />
+      <Promises />
+    </div>
   );
 }

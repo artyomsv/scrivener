@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # T-UIX-02 in the real stack: starts deploy/local/compose.yml with the overlay compose.e2e.yml and runs
-# the browser tests with the tag @pr (part 11, sections 7.1 and 7.6). Before that, two planted faults in
+# the browser tests with the tags @serial and @pr (part 11, sections 7.1 and 7.6). Before that, two planted faults in
 # the image "web", a page that does not start and an inline script, must make the set red. And a red test
 # with a login must leave no secret in the reports; with the trace switched on, the guard must find one.
 #
-#   ci/browser-set.sh <new folder>
+#   ci/browser-set.sh [--start] <new folder>
 #
+# --start ends when the stack runs. It starts no browser.
 # The new folder keeps the secrets of the stack in deploy/local/secrets, for ci/report-guard.sh and
 # ci/repeat-browser-tests.sh. The stack still runs at the end. To stop it:
 #   docker compose --project-name docvault-e2e down --volumes
@@ -16,8 +17,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export NO_COLOR=1
+only_start=no
+if [[ ${1:-} == --start ]]; then
+  only_start=yes
+  shift
+fi
 [[ $# -eq 1 ]] || {
-  echo "usage: $0 <new folder>" >&2
+  echo "usage: $0 [--start] <new folder>" >&2
   exit 2
 }
 mkdir -p "$1"
@@ -145,10 +151,13 @@ test_overlay
 export COMPOSE_FILE=$local/compose.yml:$local/compose.e2e.yml
 start
 echo "ok   the stack is ready after $SECONDS s"
+if [[ $only_start == yes ]]; then exit; fi
 plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('heading', { level: 1 })"
 plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
 start --no-deps web
 test_login_reports
+# It pauses Keycloak, so it runs alone (part 11, section 7.3).
+ci/browser-tests.sh "$ca" --project serial --reporter list || fail "a browser test that runs alone is red"
 # At the end, because each run deletes the pictures and reports of the one before.
 browser_set || fail "a browser test is red"
 echo "ok   the browser tests are green, $SECONDS s for all"

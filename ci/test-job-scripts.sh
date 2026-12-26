@@ -72,7 +72,9 @@ test_paths() {
   same "an empty list switches on everything" "$everything" "$(files pull_request "")"
   same "documents" "java-fast" "$(files pull_request docs/spec/TEST-a.md README.md)"
   same "the lists of codes and tables also test the UI and the database" "java-fast java-services ui" "$(files pull_request docs/spec/README.md)"
-  same "the list of readable fields also tests the database" "java-fast java-services" "$(files pull_request docs/architecture.md)"
+  same "the promises and the list of readable fields also test the UI and the database" "java-fast java-services ui" "$(files pull_request docs/architecture.md)"
+  same "the decisions about a restore also test the database" "java-fast java-services" "$(files pull_request docs/spec/09-build-deploy-operate.md)"
+  same "the texts of the user interface also test the UI" "java-fast ui images" "$(files pull_request docs/spec/08-user-interface.md)"
   same "the test values of the keys also test the UI" "java-fast java-services ui images semgrep" "$(files pull_request vault-crypto/src/test/vectors/suite-1.json)"
   same "the tokens of the brand also test the UI" "java-fast ui" "$(files pull_request design/brand/tokens.css)"
   same "the list of releases gives no work" "" "$(files pull_request releases.json)"
@@ -94,11 +96,15 @@ test_paths() {
   same "a schema for the chart starts no cluster" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/schemas/TEST.json)"
   same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
   same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install semgrep scan-tests" "$(files pull_request deploy/images.lock)"
+  same "a new tool for the cluster runs its tests again" \
+    "java-fast java-services dependency-files ui docproc made-files images cluster chart-install semgrep dependency-scan licence-check private-mode-check scan-tests" \
+    "$(files pull_request ci/tools.lock)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
   same "the realm of Keycloak" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/keycloak/TEST.json)"
   same "a migration of the database" "java-fast java-services local-init images semgrep" \
     "$(files pull_request vault-service/src/main/resources/db/migration/TEST.sql)"
   same "the scripts of ops-tools" "java-fast local-init images semgrep" "$(files pull_request deploy/ops/TEST.sh)"
+  same "the SQL after a restore" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/ops/TEST.sql)"
   same "the images of the local stack" "java-fast local-init images semgrep" "$(files pull_request deploy/images/TEST.Dockerfile)"
   same "the first start of the local stack" "java-fast local-init ui images semgrep" "$(files pull_request deploy/local/init.sh)"
   same "a made file" "java-fast java-services docproc made-files images" "$(files pull_request testdata/made/TEST-a.pdf)"
@@ -246,6 +252,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
   plant "the chart" changes.paths '/^extra deploy\/helm\/docvault/d'
+  plant "a new tool for the cluster runs its tests again" changes.paths '/^extra ci\/tools.lock/s/ chart-install//'
   plant "the gateway needs the cluster" changes.paths '/^place gateway/d'
   plant "the lock file of the plugins in the settings" changes.paths '/^extra .*settings-gradle.lockfile  dependency-scan/d'
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'
@@ -253,6 +260,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the realm of Keycloak" changes.paths '/^extra deploy\/keycloak/d'
   plant "the scripts of ops-tools" changes.paths '/^extra deploy\/ops/d'
+  plant "the decisions about a restore also test the database" changes.paths '/^extra docs\/spec\/09/d'
+  plant "the SQL after a restore" changes.paths '/^extra deploy\/ops\/\*/d'
   plant "the images of the local stack" changes.paths '/^extra deploy\/images\//d'
   plant "the first start of the local stack" changes.paths '/^extra deploy\/local/d'
   plant "a made file" changes.paths '/^extra testdata\/made/d'

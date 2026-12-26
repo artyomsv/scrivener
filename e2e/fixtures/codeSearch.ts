@@ -1,0 +1,95 @@
+import type { Page } from "@playwright/test";
+import { formsOf, secretOf } from "./codeText.ts";
+
+// T-VCO-12: each place in which a vault code could stay after its use. A line in the console is no
+// place here, because the listeners make each test with one red, and e2e/self-test plants it. Nobody
+// can search the memory of JavaScript: a text that was in a field stays there for some time.
+
+/** Collects each request of the browser from now on: address, headers and body. */
+export function watchRequests(page: Page): string[] {
+  const requests: string[] = [];
+  page.context().on("request", (request) => {
+    requests.push(
+      [
+        `${request.method()} ${request.url()}`,
+        JSON.stringify(request.headers()),
+        request.postDataBuffer()?.toString("latin1") ?? "",
+      ].join("\n"),
+    );
+  });
+  return requests;
+}
+
+/** Without the files of the page: a font comes with its first letter. */
+export function callsOf(requests: readonly string[]): readonly string[] {
+  return requests.filter((request) => !/^GET \S+\/assets\//.test(request));
+}
+
+/** What the page keeps, by the name of the place. */
+function keptBy(page: Page): Promise<Record<string, string[]>> {
+  return page.evaluate(async () => {
+    const { navigation } = window as unknown as {
+      navigation: { entries: () => { url: string | null }[] };
+    };
+    const fields = [...document.forms].flatMap((form) => [...form.elements]);
+    // Without the getters of the browser: some of them write a warning.
+    const globals = Object.values(
+      Object.getOwnPropertyDescriptors<object>(window),
+    ).map(({ value }: { value?: unknown }): string => {
+      if (typeof value !== "string" && typeof value !== "object") return "";
+      try {
+        return JSON.stringify(value);
+      } catch {
+        // A list that holds itself, for example the window.
+        return "";
+      }
+    });
+    return {
+      address: [location.href],
+      title: [document.title],
+      field: fields.map((field) =>
+        field instanceof HTMLInputElement ? field.value : "",
+      ),
+      history: [
+        JSON.stringify(history.state),
+        ...navigation.entries().map(({ url }) => url ?? ""),
+      ],
+      "local storage": [JSON.stringify(localStorage)],
+      "session storage": [JSON.stringify(sessionStorage)],
+      global: [window.name, ...globals],
+      // The app has none of them (part 08, section 2.2), so each one is a finding.
+      database: (await indexedDB.databases()).map(() => "ANY"),
+      cache: (await caches.keys()).map(() => "ANY"),
+    };
+  });
+}
+
+/** The places that hold the code or its 20 bytes, in any usual form. */
+export async function placesOfCode(
+  page: Page,
+  requests: readonly string[],
+  code: string,
+): Promise<string[]> {
+  const plain = code.replaceAll("-", "");
+  const hidden = [code, plain, ...formsOf(secretOf(code))].concat(
+    [code, plain].flatMap((text) => formsOf(Buffer.from(text))),
+  );
+  const places: Record<string, readonly string[]> = {
+    request: requests,
+    page: [await page.content()],
+    cookie: [JSON.stringify(await page.context().cookies())],
+    ...(await keptBy(page)),
+  };
+  return Object.entries(places)
+    .filter(([, texts]) =>
+      texts.some(
+        (text) =>
+          text === "ANY" ||
+          hidden.some((each) =>
+            text.toUpperCase().includes(each.toUpperCase()),
+          ),
+      ),
+    )
+    .map(([place]) => place)
+    .sort();
+}

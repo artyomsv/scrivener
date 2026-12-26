@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** The lists of the documents with which the tests compare the database. */
 final class SpecLists {
@@ -20,6 +21,8 @@ final class SpecLists {
 
     private static final String README = "spec/README.md";
     private static final String DATA_MODEL = "spec/02-data-model.md";
+    private static final String OPERATE = "spec/09-build-deploy-operate.md";
+    private static final String RESTORE = "## 21. Restore";
 
     private static final Pattern TABLE_NAME = Pattern.compile("`(\\w+\\.\\w+)`");
 
@@ -49,6 +52,37 @@ final class SpecLists {
     /** The cells SELECT, INSERT, UPDATE and DELETE of each table (part 02, section 7.2). */
     static Map<String, List<String>> workerRights() {
         return tables(DATA_MODEL, "### 7.2 Worker role: the complete list of its columns");
+    }
+
+    /** The tables that after-restore.sql changes (part 09, section 21). */
+    static Set<String> changedAfterRestore() {
+        return found(tables(OPERATE, RESTORE).keySet(), "of changed tables");
+    }
+
+    /** The tables that a restore leaves as they are, from the same section. */
+    static Set<String> keptAfterRestore() {
+        Set<String> names =
+                section(OPERATE, RESTORE)
+                        .lines()
+                        .filter(line -> line.startsWith("All other tables stay as they are: "))
+                        .flatMap(line -> TABLE_NAME.matcher(line).results())
+                        .map(result -> result.group(1))
+                        .collect(Collectors.toSet());
+        return found(names, "of kept tables");
+    }
+
+    /** The statement of part 02, section 6, that makes this table. */
+    static String createTable(String table) {
+        String start = "CREATE TABLE " + table + " (";
+        String text =
+                lines(DATA_MODEL)
+                        .dropWhile(line -> !line.equals(start))
+                        .takeWhile(line -> !line.equals(");"))
+                        .collect(Collectors.joining("\n"));
+        if (text.isEmpty()) {
+            throw new IllegalStateException("The documents have no table " + table);
+        }
+        return text + "\n);";
     }
 
     static Map<String, Fields> fields() {
@@ -87,12 +121,16 @@ final class SpecLists {
 
     /** The lines below the heading, up to the next heading. */
     private static String section(String file, String heading) {
+        return lines(file)
+                .dropWhile(line -> !line.equals(heading))
+                .skip(1)
+                .takeWhile(line -> !line.startsWith("#"))
+                .collect(Collectors.joining("\n"));
+    }
+
+    private static Stream<String> lines(String file) {
         try {
-            return Files.readAllLines(Path.of("../docs", file)).stream()
-                    .dropWhile(line -> !line.equals(heading))
-                    .skip(1)
-                    .takeWhile(line -> !line.startsWith("#"))
-                    .collect(Collectors.joining("\n"));
+            return Files.readAllLines(Path.of("../docs", file)).stream();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

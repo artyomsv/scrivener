@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isPathOf, keepReturnPath, takeReturnPath } from "./returnPath";
+import {
+  dropLockReason,
+  dropStartReason,
+  isPathOf,
+  keepLockReason,
+  keepReturnPath,
+  keepStartReason,
+  readLockReason,
+  readStartReason,
+  takeReturnPath,
+} from "./returnPath";
 
 const ID = "00000000-0000-4000-8000-00000000000a";
 const PATTERNS = ["/documents", "/documents/:documentId", "/years/:id/return"];
@@ -66,6 +76,40 @@ it("a pattern takes the whole path only", () => {
   expect(isPathOf("/", "/documents")).toBe(false);
 });
 
+describe("the reason for the welcome page", () => {
+  it.each(["LOGIN_ENDED", "LOGGED_OUT", "ACCOUNT_DELETED"] as const)(
+    "%s stays until it is dropped",
+    (reason) => {
+      keepStartReason(reason);
+      expect(Object.keys(sessionStorage)).toEqual(["docvault.reason"]);
+      expect(readStartReason()).toBe(reason);
+      expect(readStartReason()).toBe(reason);
+      dropStartReason();
+      expect(sessionStorage).toHaveLength(0);
+      expect(readStartReason()).toBeNull();
+    },
+  );
+
+  it.each(["", "CANARY-reason", "logged_out", "LOGGED_OUT\n"])(
+    "is only one of the list: %j",
+    (stored) => {
+      sessionStorage.setItem("docvault.reason", stored);
+      expect(readStartReason()).toBeNull();
+    },
+  );
+});
+
+it("the reason for the unlock page has its own name and list", () => {
+  sessionStorage.setItem("docvault.lock", "CANARY-reason");
+  expect(readLockReason()).toBeNull();
+  keepLockReason("IDLE");
+  expect(Object.keys(sessionStorage)).toEqual(["docvault.lock"]);
+  expect(readStartReason()).toBeNull();
+  expect(readLockReason()).toBe("IDLE");
+  dropLockReason();
+  expect(sessionStorage).toHaveLength(0);
+});
+
 it("works in a browser that refuses the storage", () => {
   const refuse = (): never => {
     throw new Error("TEST");
@@ -77,6 +121,12 @@ it("works in a browser that refuses the storage", () => {
   });
   expect(() => {
     keepReturnPath("/documents", PATTERNS);
+    keepStartReason("LOGGED_OUT");
+    dropStartReason();
+    keepLockReason("IDLE");
+    dropLockReason();
   }).not.toThrow();
   expect(takeReturnPath(PATTERNS)).toBeNull();
+  expect(readStartReason()).toBeNull();
+  expect(readLockReason()).toBeNull();
 });

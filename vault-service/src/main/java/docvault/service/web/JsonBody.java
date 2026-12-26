@@ -39,7 +39,7 @@ public class JsonBody implements ReaderInterceptor {
         if (!"json".equalsIgnoreCase(context.getMediaType().getSubtype())) {
             return context.proceed();
         }
-        context.setInputStream(new ByteArrayInputStream(read(context.getInputStream())));
+        context.setInputStream(new ByteArrayInputStream(read(context.getInputStream(), limit)));
         Object value;
         try {
             value = context.proceed();
@@ -54,7 +54,7 @@ public class JsonBody implements ReaderInterceptor {
     }
 
     /** Stops with the first byte over the limit, and does not wait for the end of the body. */
-    private byte[] read(InputStream body) {
+    static byte[] read(InputStream body, int limit) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         byte[] part = new byte[PART];
         try {
