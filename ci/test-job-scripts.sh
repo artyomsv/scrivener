@@ -117,7 +117,7 @@ test_paths() {
   same "the gate tests everything" "$everything" "$(files pull_request ci/gate.sh)"
   same "a push with an image input runs every scan" "java-fast ui images semgrep dependency-scan licence-check private-mode-check" "$(files push ui/src/TEST.ts)"
   same "a push with only documents runs no scan" "java-fast" "$(files push docs/TEST.md)"
-  same "the rules of the secret scan start the tests of the scans" "java-fast scan-tests" "$(files pull_request .gitleaks.toml)"
+  same "the rules of the secret scan start the tests of the scans" "java-fast images scan-tests" "$(files pull_request .gitleaks.toml)"
   same "a script in ci starts the tests of the scans" \
     "java-fast java-services dependency-files ui docproc images semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/TEST.sh)"

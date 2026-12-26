@@ -8,7 +8,13 @@ import path from "node:path";
 import { test } from "node:test";
 import zlib from "node:zlib";
 import { readTar, readZip } from "../archives.mjs";
-import { linesOf, readSearch, secretNames, settingsOf } from "../check.mjs";
+import {
+  linesOf,
+  readFiles,
+  readSearch,
+  secretNames,
+  settingsOf,
+} from "../check.mjs";
 import { look, textOf } from "../content.mjs";
 import {
   debianFiles,
@@ -30,15 +36,17 @@ import { save, tar, zip } from "./kit.mjs";
 function lookAt(name, content, isTestDocument = () => false) {
   const found = [];
   const texts = {};
+  const names = [];
   look(
     { path: name, bytes: Buffer.from(content) },
     {
       found: (rule, place) => found.push(`${rule} ${place}`),
       text: (text, place) => (texts[place] = text),
+      name: (place) => names.push(place),
       isTestDocument,
     },
   );
-  return { found, texts };
+  return { found, texts, names };
 }
 
 test("a file inside of a JAR inside of a tar is read", () => {
@@ -125,6 +133,24 @@ for (const [title, name, content, rule] of [
     Buffer.from("504b03040000", "hex"),
     "closed-archive app/a.zip",
   ],
+  [
+    "a password in the list of users",
+    "etc/shadow",
+    "TEST-a:*:0:::::\nTEST-b:$6$TEST:0:::::\n",
+    "password etc/shadow",
+  ],
+  [
+    "a user without a password",
+    "etc/shadow-",
+    "TEST-a::0:::::\n",
+    "password etc/shadow-",
+  ],
+  [
+    "the password of a group",
+    "etc/gshadow",
+    "TEST-a:$6$TEST::\n",
+    "password etc/gshadow",
+  ],
 ]) {
   test(`planted fault: ${title}`, () => {
     assert.deepEqual(lookAt(name, content).found, [rule]);
@@ -147,6 +173,9 @@ test("planted fault: an archive in an archive without an end", () => {
 });
 
 test("harmless names and texts are no findings", () => {
+  const users = "TEST-a:*:0:::::\nTEST-b:!:0:::::\nTEST-c:!*:0:::::\n";
+  assert.deepEqual(lookAt("etc/shadow", users).found, []);
+  assert.deepEqual(lookAt("etc/gshadow", "TEST-a:::\nTEST-b:!::\n").found, []);
   assert.deepEqual(
     lookAt("app/environment.txt", "/home/runner/work/x /home/x C:\\Windows")
       .found,
@@ -162,7 +191,135 @@ test("the text of a program is each longer row of signs", () => {
     Buffer.from("TEST-text-in-a-class"),
   ]);
   assert.equal(textOf(inClass), "TEST-text-in-a-class\n");
-  assert.equal(textOf(Buffer.from("\ufeffTEST", "utf16le")).slice(1), "TEST");
+});
+
+test("a text with two bytes for each sign is read", () => {
+  const wide = (text) => Buffer.from(text, "utf16le");
+  const has = (bytes, text) =>
+    textOf(bytes).split("\n").includes(text) && !textOf(bytes).includes("\0");
+  const text = "TEST-text \u00fc in UTF-16";
+  assert.ok(textOf(wide(`\ufeff${text}`)).includes(text));
+  assert.ok(textOf(wide(`\ufeff${text}`).swap16()).includes(text));
+  // Without a mark: a row of 8 or more signs
+  assert.ok(has(wide("TEST-text"), "TEST-text"));
+  assert.ok(has(wide("TEST-text").swap16(), "TEST-text"));
+});
+
+test("planted fault: a wrong mark or a zero sign hides a text", () => {
+  for (const mark of [
+    [0xff, 0xfe],
+    [0xfe, 0xff],
+  ]) {
+    for (const end of ["", "x"]) {
+      const bytes = Buffer.concat([
+        Buffer.from(mark),
+        Buffer.from(`TEST-text-behind-it${end}`),
+      ]);
+      assert.ok(textOf(bytes).includes("TEST-text-behind-it"));
+    }
+  }
+  const zero = textOf(Buffer.from("\ufeffTEST\0-text", "utf16le"));
+  assert.ok(zero.includes("TEST\n-text"));
+  assert.ok(!zero.includes("\0"));
+});
+
+test("the name of each file is known before the file is opened", () => {
+  const jar = zip({ "TEST.docx": "x", "TEST.zip": Buffer.from("PK\x03\x04") });
+  const { found, names } = lookAt("a.jar", jar);
+  assert.deepEqual(names, ["a.jar", "a.jar!TEST.docx", "a.jar!TEST.zip"]);
+  assert.deepEqual(found, [
+    "document a.jar!TEST.docx",
+    "closed-archive a.jar!TEST.zip",
+  ]);
+});
+
+/** Reads the files as one layer, and gives the findings and the names. */
+function readAll(files, rows, packages = []) {
+  const findings = [];
+  const places = [];
+  const names = readFiles(
+    {
+      layers: [readTar(tar(files))],
+      isOfPackage: () => false,
+      packagesOf: () => packages,
+    },
+    {
+      image: "one",
+      rows,
+      texts: { add: (text, place) => places.push({ text, ...place }) },
+      documents: new Set(),
+      add: (rule, name, about) =>
+        findings.push({ image: "one", rule, path: name, ...about }),
+    },
+  );
+  return { findings, places, names };
+}
+
+test("planted fault: a secret as the name of an archive in an archive", () => {
+  const rows = readRows("own  one  a.jar  TEST");
+  for (const [name, content, rule] of [
+    ["TEST-secret.docx", "x", "document"],
+    ["TEST-secret.zip", Buffer.from("PK\x03\x04"), "closed-archive"],
+    ["TEST-secret.zst", Buffer.from("28b52ffd00", "hex"), "closed-archive"],
+  ]) {
+    const jar = zip({ [name]: content });
+    const { findings, names } = readAll(
+      [{ path: "a.jar", content: jar }],
+      rows,
+    );
+    // The search finds the row of the name, as the real search does.
+    const line = names.findIndex(({ row }) => row.includes("TEST-secret")) + 1;
+    assert.equal(line, 2);
+    const lines = linesOf(
+      [...findings, { image: "one", rule: "TEST-rule", path: "(names)", line }],
+      { one: names.map(({ path: place }) => place) },
+    );
+    assert.ok(lines.some((row) => row.startsWith(`RED  one: ${rule} in`)));
+    assert.ok(!lines.join().includes("TEST-secret"));
+  }
+});
+
+test("planted fault: a known file has another content", () => {
+  const sha256 = (text) =>
+    crypto.createHash("sha256").update(text).digest("hex");
+  const rows = readRows(
+    [
+      "foreign  one  java.security  TEST",
+      "foreign  one  a-1.jar  TEST",
+      `known  image:java-1  TEST-rule  java.security  ${sha256("good")}  TEST`,
+      `known  image:java-1  TEST-rule  a-1.jar!b.class  ${sha256("good")}  TEST`,
+    ].join("\n"),
+  );
+  for (const [content, good] of [
+    ["good", true],
+    ["good and a password", false],
+  ]) {
+    const { places } = readAll(
+      [
+        { path: "java.security", content },
+        { path: "a-1.jar", content: zip({ "b.class": content }) },
+      ],
+      rows,
+      ["image:java-1"],
+    );
+    assert.deepEqual(
+      places.map((place) => isKnown(rows, { ...place, rule: "TEST-rule" })),
+      [good, good],
+    );
+  }
+});
+
+test("the home of a person is a finding in our file, not in a foreign one", () => {
+  const content = `x /ho${""}me/TEST-person/x`;
+  const files = [
+    { path: "our", content },
+    { path: "foreign", content },
+  ];
+  const rows = readRows("own  one  our  TEST\nforeign  one  foreign  TEST");
+  assert.deepEqual(
+    readAll(files, rows).findings.map(({ rule, path: name }) => [rule, name]),
+    [["developer-path", "our"]],
+  );
 });
 
 test("a tar file gives its files, links and long names", () => {
@@ -342,7 +499,8 @@ const ROWS = [
   "own      one  app/our.*.jar  TEST",
   "foreign  one  app/*.jar  TEST",
   "own      *    data/**  TEST",
-  "known    jar:a-1  TEST-rule  app/a-*.jar!**  TEST reason",
+  `known    jar:a-1  TEST-rule  app/a-*.jar!**  ${"0".repeat(64)}  TEST reason`,
+  "known    apk:b  TEST-rule  b  package  TEST reason",
 ].join("\n");
 
 test("the first row that fits decides about a file", () => {
@@ -394,9 +552,17 @@ test("a known text helps only its rule and its foreign file", () => {
     rule: "TEST-rule",
     path: "app/a-1.jar!b/c",
     own: false,
+    ofPackage: false,
+    hash: "0".repeat(64),
     packages: ["jar:a-1"],
   };
   assert.equal(isKnown(rows, finding), true);
+  // Another content of the file
+  assert.equal(isKnown(rows, { ...finding, hash: "1".repeat(64) }), false);
+  assert.equal(isKnown(rows, { ...finding, hash: undefined }), false);
+  const ofPackage = { ...finding, path: "b", packages: ["apk:b"] };
+  assert.equal(isKnown(rows, { ...ofPackage, ofPackage: true }), true);
+  assert.equal(isKnown(rows, ofPackage), false);
   assert.equal(isKnown(rows, { ...finding, own: true }), false);
   // A new version asks again.
   assert.equal(isKnown(rows, { ...finding, packages: ["jar:a-2"] }), false);
@@ -409,8 +575,16 @@ test("wrong rows are refused", () => {
   assert.throws(() => readRows("own  one\n"), /line 1/);
   // A row without a reason
   assert.throws(() => readRows("own  one  a\n"), /line 1/);
-  assert.throws(() => readRows(`${ROWS}\nknown  a  b  c\n`), /line 6/);
-  assert.throws(() => readRows(`${ROWS}\nTEST  a  b  c\n`), /line 6/);
+  for (const row of [
+    "TEST  a  b  c",
+    // Without the content of the file, and with one that nobody can compare
+    "known  apk:a  b  c  TEST",
+    "known  apk:a  b  c  TEST  TEST",
+    "known  jar:a-1  b  c  package  TEST",
+    "known  image:java-1  b  c  package  TEST",
+  ]) {
+    assert.throws(() => readRows(`${ROWS}\n${row}\n`), /line 7/);
+  }
   assert.throws(() => readRows("# TEST\n"), /permit no file/);
 });
 

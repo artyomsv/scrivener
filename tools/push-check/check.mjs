@@ -115,7 +115,7 @@ export function secretNames({ config = {} }) {
 }
 
 /** Looks at the files of all layers, and gives the names of these files and of those inside. */
-function readFiles(
+export function readFiles(
   { layers, isOfPackage, packagesOf },
   { image, rows, texts, documents, add },
 ) {
@@ -133,23 +133,27 @@ function readFiles(
     // The mark that a file of a layer below is deleted. That layer is read too.
     const isMark = path.posix.basename(entry.path).startsWith(".wh.");
     if (isMark && entry.bytes.length === 0) continue;
-    const kind = isOfPackage(entry)
-      ? "foreign"
-      : kindOf(rows, image, entry.path);
+    const ofPackage = isOfPackage(entry);
+    const kind = ofPackage ? "foreign" : kindOf(rows, image, entry.path);
     const own = kind !== "foreign";
     const packages = own ? [] : packagesOf(entry);
-    if (kind === undefined) add("not-permitted", entry.path, true);
+    // What a "known" row asks. The hash is the one of the file inside of an archive.
+    const about = (bytes) =>
+      own ? { own } : { own, packages, ofPackage, hash: hashOf(bytes) };
+    if (kind === undefined) add("not-permitted", entry.path, { own });
     look(entry, {
-      found: (rule, name) => {
-        // The programmer of a foreign file can have a home.
-        if (rule === "developer-path" && !own) return;
-        if (rule === "test-file" && isNamed(rows, image, name)) return;
-        add(rule, name, own, packages);
-      },
-      text: (text, name) => {
-        texts.add(text, { image, layer: i, path: name, own, packages });
+      // Before the file is opened: a finding prints this name, so the search must know it.
+      name: (name) => {
         if (name !== entry.path) names.push({ path: name, row: name });
       },
+      found: (rule, name, bytes) => {
+        // The programmer of a foreign file can have a home (part 11, section 9.6, rule 2).
+        if (rule === "developer-path" && !own) return;
+        if (rule === "test-file" && isNamed(rows, image, name)) return;
+        add(rule, name, about(bytes));
+      },
+      text: (text, name, bytes) =>
+        texts.add(text, { image, layer: i, path: name, ...about(bytes) }),
       isTestDocument: (bytes) => documents.has(hashOf(bytes)),
     });
   }
@@ -160,8 +164,8 @@ function readFiles(
 
 function readOne(folder, image, rows, texts, documents) {
   const findings = [];
-  const add = (rule, name, own, packages = []) =>
-    findings.push({ image, rule, path: name, own, packages });
+  const add = (rule, name, about) =>
+    findings.push({ image, rule, path: name, ...about });
   const content = readImage(path.join(folder, image, "saved"));
   const list = fs.readFileSync(path.join(folder, image, "files"), "utf8");
   const missing = missingFiles(content.layers, list).length;
@@ -172,13 +176,14 @@ function readOne(folder, image, rows, texts, documents) {
   }
   const names = readFiles(content, { image, rows, texts, documents, add });
   for (const name of secretNames(content.settings))
-    add("secret-name", name, true);
+    add("secret-name", name, { own: true });
   // One row for each name, so the row of a finding says which name holds a secret.
   const rowsOfNames = names
-    .map(({ row }) => row.replaceAll("\n", " "))
+    .map(({ row }) => row.replaceAll(/[\0-\x08\x0a-\x1f]/g, " "))
     .join("\n");
   const visitor = {
-    found: (rule, name) => add(rule, name, true),
+    name: () => {},
+    found: (rule, name) => add(rule, name, { own: true }),
     text: (text, name) =>
       texts.add(text, { image, layer: 0, path: name, own: true }),
     isTestDocument: () => false,

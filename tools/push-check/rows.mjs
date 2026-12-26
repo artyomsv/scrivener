@@ -3,9 +3,13 @@
 const FORMS = {
   own: 4,
   foreign: 4,
-  known: 5,
+  known: 6,
   fingerprint: 4,
 };
+
+// The lists of these packages hold a hash of each file, and image.mjs compares it.
+const HAS_HASHES = /^(apk|deb|python):/;
+const CONTENT = /^([0-9a-f]{64}|package)$/;
 
 /** "*" is a part of a name, "**" also goes over folders. */
 function pattern(text) {
@@ -32,8 +36,14 @@ export function readRows(text) {
       throw new Error(`line ${i + 1} of the rows is wrong`);
     }
     if (kind === "known") {
-      const [, owner, rule, path] = words;
+      const [, owner, rule, path, content] = words;
+      if (
+        !CONTENT.test(content) ||
+        (content === "package" && !HAS_HASHES.test(owner))
+      )
+        throw new Error(`line ${i + 1} of the rows is wrong`);
       rows.known.push({
+        content,
         rule,
         owner,
         path: pattern(path),
@@ -79,14 +89,20 @@ export function isNamed(rows, image, path) {
   return rows.files.some((row) => row.image === image && row.text === path);
 }
 
-/** A known text is only possible in a foreign file, and only in the package of the row. */
+/**
+ * A known text is only possible in a foreign file, in the package of the row and with the content of the
+ * row: its SHA-256, or "package" when the list of the package has the hash of this file.
+ */
 export function isKnown(rows, finding) {
   if (finding.own) return false;
   const row = rows.known.find(
     (one) =>
       one.rule === finding.rule &&
       finding.packages.includes(one.owner) &&
-      one.path.test(finding.path),
+      one.path.test(finding.path) &&
+      (one.content === "package"
+        ? finding.ofPackage === true
+        : one.content === finding.hash),
   );
   if (row) row.used = true;
   return row !== undefined;

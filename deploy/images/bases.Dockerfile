@@ -42,7 +42,7 @@ FROM ${FOREIGN_PYTHON} AS docproc-packages
 COPY docproc/requirements.txt /build/
 RUN python -m venv --without-pip /opt/venv \
   && python -m pip --python /opt/venv/bin/python install --quiet --disable-pip-version-check --no-cache-dir \
-    --no-deps --only-binary :all: --require-hashes --requirement /build/requirements.txt
+    --no-compile --no-deps --only-binary :all: --require-hashes --requirement /build/requirements.txt
 
 # apt checks the signature of each package, and Debian deletes old versions like Alpine. Nobody installs a
 # package later, so the installer of Python goes away.

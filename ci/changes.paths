@@ -164,7 +164,7 @@ extra **/models.lock               licence-check
 # Top level
 place .gitignore                   java-fast images
 extra .gitignore                   local-init
-place .gitleaks.toml               java-fast scan-tests
+place .gitleaks.toml               java-fast images scan-tests
 place .dockerignore                java-fast images
 place LICENSE                      java-fast images licence-check
 place NOTICE                       java-fast images licence-check

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Tests ci/push-check.sh with a real image that holds one planted fault of each kind. All values are made
-# here at run time. tools/push-check/test has the cases that need no image. Needs web:local and
-# ops-tools:local (ci/build.sh), Docker with buildx, Node and openssl.
+# here at run time. tools/push-check/test has the cases that need no image. Needs web:local,
+# ops-tools:local and vault-service:local (ci/build.sh), Docker with buildx, Node and openssl.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 work=$(mktemp -d)
 clean_up() {
-  docker image rm --force test-push-check:{faults,history,package,changed,shells,small} >/dev/null 2>&1 || true
+  docker image rm --force test-push-check:{faults,history,package,changed,java,java-changed,shells,small} >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap clean_up EXIT
@@ -79,6 +79,21 @@ COPY --from=files /lib/apk/db/installed /lib/apk/db/installed
 COPY --from=files /age /usr/bin/age
 EOF
 done
+# No package has the hash of this file, so its row has it. A password that comes later is of the same rule.
+java=opt/java/openjdk/conf/security/java.security
+version=$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' vault-service:local | sed -n 's/^JAVA_VERSION=//p')
+password=$(printf TEST-java | openssl dgst -sha256 -binary | base64 | tr -d '+/=')
+for change in java java-changed; do
+  if [[ $change == java-changed ]]; then added="keystore.password=$password"; else added=""; fi
+  docker buildx build --quiet --load --network none --tag "test-push-check:$change" --file - "$files" >/dev/null <<EOF
+FROM vault-service:local AS files
+USER 0
+RUN cp /$java /java.security && printf '%s' '$added' >>/java.security
+FROM scratch
+ENV JAVA_VERSION=$version
+COPY --from=files /java.security /$java
+EOF
+done
 # The row of this file permits only that it is there, not each content.
 printf '/bin/sh\n/bin/bash\n%s\n' "$(token shells)" >"$files/shells"
 docker buildx build --quiet --load --network none --tag test-push-check:shells --file - "$files" >/dev/null <<EOF
@@ -124,6 +139,11 @@ check 1 test-push-check:changed ops-tools
 same "planted fault: a secret in a file with a known text" \
   "generic-api-key github-pat not-permitted" \
   "$(sed -nE 's|^RED  ops-tools: ([a-z-]+) in "/usr/bin/age".*|\1|p' <<<"$out" | sort -u | paste -sd ' ')"
+check 0 test-push-check:java vault-service
+check 1 test-push-check:java-changed vault-service
+same "planted fault: a password in a file with a known text of the same rule" \
+  "RED  vault-service: generic-api-key in \"/$java\", layer 1" "$(grep '^RED' <<<"$out")"
+same "the log does not show the password" 0 "$(grep -cF "${password:9:20}" <<<"$out")"
 check 1 test-push-check:shells ops-tools
 same "planted fault: a secret in a file that a row permits" 'RED  ops-tools: github-pat in "/etc/shells", layer 1' \
   "$(grep '^RED' <<<"$out")"
