@@ -151,7 +151,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "CLOSING";
+        AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN" | "CLOSING";
         /** @enum {string} */
         CheckPurpose: "UNLOCK" | "ENROL_METHOD" | "TEST_METHOD" | "REPLACE_VAULT_CODE" | "REPLACE_RECOVERY_KEY" | "LOST_METHOD" | "EXPORT" | "GIVE_CONSENT" | "DELETE_ACCOUNT" | "INVITE_MEMBER";
         /** @enum {string} */
@@ -191,9 +191,11 @@ export interface components {
         Me: {
             appState: components["schemas"]["AppState"];
             email?: string;
+            idleEndsAt?: components["schemas"]["Instant"];
             language?: components["schemas"]["Language"];
             name?: string;
             roles: components["schemas"]["Role"][];
+            totalEndsAt?: components["schemas"]["Instant"];
             version: string;
         };
         /** @enum {string} */

@@ -462,6 +462,7 @@ The log gets only the step number. For the right state in step 5: `ENROL_METHOD`
 | Length | Exactly 32 bytes. Else `malformed_request` |
 | Method | Fixed when the check starts: the `ACTIVE` method of the named kind, or the method named in the check for `ENROL_METHOD` and `TEST_METHOD` |
 | Order of the work for `UNLOCK` | Two transactions. The first one does the steps 1 to 8 and stores a wrong key. The second one writes the session: it does the steps 1 to 5 again, sets the check to `USED` and writes the access log. If it fails, the check stays `STARTED`. So one check gives one session, also when its key comes twice at the same time |
+| Order of the work for `ENROL_METHOD` | In an open vault: one transaction. For the first method of a vault: two transactions, as for `UNLOCK`. The second one makes the key pair, seals the new vault key and writes the check value together with the session. If the vault row has a check value but no method has a key, somebody removed a method: `method_list_damaged`, and the vault gets no new key |
 | Login older than `docvault.session.login-max` | `login_required`. The check stays `STARTED` |
 | Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
 | L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). The service locks the vault row at each start of a check and at each unlock key, so the requests of one user go one after the other: two tries at the same time cannot go over the limit, and a check takes only one key. This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
@@ -582,12 +583,24 @@ UPDATE session.vault_session
 ### 10.4 Check at each request that needs state V
 
 1. Login is valid; take `sub` and `sid`. No `sub`: no access. No fallback to the user name.
-2. Cookie is missing or is not 43 base64url characters: `vault_locked`.
-3. Calculate the lookup ID and read the row. No row, or not valid: `vault_locked`.
-4. `sub` or `sid` is different: delete the row, end reason `LOGIN_CHANGED`, `vault_locked`.
-5. Vault state is `CLOSING`: `account_closing`. Vault state is `SETUP`: `vault_setup_incomplete`, but only for the paths of [03](03-api.md), sections 10 to 14. Methods, checks, activity and lock must work during the first run.
-6. The vault is not in memory: open it again (11.3).
-7. If the request has the activity header: move the idle end.
+2. The account or the vault is `CLOSING`: `account_closing`. This is step 6 of [03](03-api.md), section 2, so it comes before the cookie.
+3. Cookie is missing or is not 43 base64url characters: `vault_locked`.
+4. Calculate the lookup ID and read the row of this `sub` and `sid`. It is valid: go on with step 6.
+5. A valid row with this lookup ID has another `sub` or `sid`: delete it, alarm `session_mismatch`, `vault_locked`. No such row: `vault_locked`. An ended row is no alarm, because a new login in the same browser is normal then. It waits for the sweep.
+6. The vault is not in memory: open it again (11.3). Until this is built: `vault_locked`, and the row stays.
+7. Vault state is `SETUP`: `vault_setup_incomplete`, but only for the paths of [03](03-api.md), sections 10 to 14. These are all paths with state V that do not start with `/api/vault`. Methods, checks, activity and lock must work during the first run.
+8. If the request has the activity header: move the idle end.
+
+Class `RequestSessions` does this, and only `NeedsFilter` asks it. No step looks at an ID of the path or of the body, so a locked vault answers the same for a real and a random ID. The answer names no reason. A passed check is no key: each use of the vault asks again (11.2).
+
+Step 5 in detail. The rules of the rows show `docvault_app` only the rows of its own user, so there are two ways:
+
+| The row has | Deleted by | Access log |
+|---|---|---|
+| the same `sub`, another `sid` | `docvault_app`, as this user | In the same transaction `VAULT_LOCKED` with `LOGIN_CHANGED` and `SECURITY_ALARM`, both with the `VaultSessionId` |
+| another `sub` | `docvault_worker`, by lookup ID. It has this right already for the sweep and cannot read `locked_vault_key`. No role gets a new right | `SECURITY_ALARM` for the user who sent the cookie, without an ID. The other user gets no line, because nobody writes into the log of somebody else |
+
+The technical log gets only the kind. A vault without another session then leaves the memory at once. `GET /api/me` does none of this: it needs no state V, only reads, and shows `LOCKED`.
 
 ### 10.5 How a session ends
 
@@ -598,7 +611,7 @@ UPDATE session.vault_session
 | "Lock everywhere", `scope: ALL` | All of the user | `USER_LOCK_ALL` |
 | End one session in the list | That one | `USER_ENDED_SESSION` |
 | Logout, back-channel logout | All with this `sub` and `sid` | `LOGOUT` |
-| Another login with the same cookie | This one | `LOGIN_CHANGED` |
+| Another login with the same cookie | This one | `LOGIN_CHANGED`. In the access log only when it is the same user (10.4) |
 | Key change | All others | `METHOD_REMOVED` |
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |

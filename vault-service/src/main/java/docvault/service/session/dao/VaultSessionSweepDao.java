@@ -2,15 +2,18 @@ package docvault.service.session.dao;
 
 import docvault.service.db.Binder;
 import docvault.service.db.Tx;
+import docvault.service.session.MismatchedSession;
 import docvault.service.vault.VaultId;
 import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The statements of SessionSweep for the rows of all users (docs/spec/02, section 14.4). They run
- * as the worker role, which cannot read the locked vault key.
+ * The statements for the rows of all users: SessionSweep (docs/spec/02, section 14.4), and a cookie
+ * that came with the login of somebody else (docs/spec/01, section 10.4). They run as the worker
+ * role, which cannot read the locked vault key.
  */
 @Singleton
 public class VaultSessionSweepDao {
@@ -27,6 +30,29 @@ public class VaultSessionSweepDao {
 
     private static final String VAULTS_IN_USE =
             "SELECT DISTINCT vault_id FROM session.vault_session WHERE idle_ends_at > now()";
+
+    /** The rows of the asking user are the work of VaultSessionDao. An ended row is no alarm. */
+    private static final String DELETE_OF_ANOTHER_USER =
+            """
+            DELETE FROM session.vault_session
+             WHERE lookup_id = ? AND sub <> ? AND idle_ends_at > now()
+            RETURNING id, vault_id
+            """;
+
+    /**
+     * Ends the session of this cookie when it is of another user.
+     *
+     * @param sub the user who sent the cookie
+     */
+    public Optional<MismatchedSession> deleteOfAnotherUser(Tx tx, byte[] lookupId, String sub) {
+        return tx.one(
+                DELETE_OF_ANOTHER_USER,
+                statement -> {
+                    statement.setBytes(1, lookupId);
+                    statement.setString(2, sub);
+                },
+                VaultSessionDao::readMismatched);
+    }
 
     /** Gives the number of deleted sessions. */
     public int deleteEnded(Tx tx) {

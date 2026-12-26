@@ -88,7 +88,7 @@ class ChecksAtTheSameTimeTest {
                             .map(connection ->
                                     threads.submit(() -> {
                                         start.await(30, TimeUnit.SECONDS);
-                                        return checksOf(connection).start(owner, UNLOCK);
+                                        return checksOf(connection).start(owner, false, UNLOCK);
                                     }))
                             .toList();
             for (Future<CheckView> answer : answers) {
@@ -167,7 +167,7 @@ class ChecksAtTheSameTimeTest {
     }
 
     private String takeKey(Tx tx, CheckId id) {
-        return switch (checksOf(first).accept(tx, owner, id, GOOD_BODY)) {
+        return switch (checksOf(first).accept(tx, owner, false, id, GOOD_BODY)) {
             case Permitted<UnlockCheck> permitted ->
                     DAO.pass(tx, id, owner.sid(), UnlockCheck.LIFE) ? "passed" : "not passed";
             case Refused<UnlockCheck> refused -> refused.code().name();
