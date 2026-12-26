@@ -11,8 +11,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
 /** The delete list in a real bucket, in the form that the backup job copies (part 02, 12.1). */
@@ -45,6 +47,45 @@ class S3DeleteListTest {
                             .getObjectAsBytes(
                                     request -> request.bucket(TestObjectStore.CONTROL).key(key))
                             .asUtf8String());
+        }
+    }
+
+    /** Our code never writes one of the others, so it also never deletes one. */
+    @Test
+    void onlyOldFilesWithTheExactNameAreFoundAndDeleted() {
+        DeleteListFile first = new DeleteListFile(DAY, NAME);
+        DeleteListFile second = new DeleteListFile(DAY.plusDays(1), NAME);
+        String entry = "/" + NAME + ".json";
+        List<String> others =
+                List.of(
+                        "deleted/1970-01-01/" + NAME,
+                        "deleted/1970-01-01/" + NAME + ".json.old",
+                        "deleted/1970-01-01/TEST-clock.json",
+                        "deleted/1970-01-01/TESTX" + entry,
+                        "deleted/1970-01-03" + entry,
+                        "deleted/1970-01-32" + entry,
+                        "deleted/TEST" + entry,
+                        "ops/1970-01-01" + entry);
+        try (TestObjectStore server = TestObjectStore.start();
+                S3DeleteList list = server.openList()) {
+            list.add(first.day(), first.name(), bytes("TEST-entry"));
+            list.add(second.day(), second.name(), bytes("TEST-entry"));
+            others.forEach(key ->
+                    server.admin()
+                            .putObject(
+                                    request -> request.bucket(TestObjectStore.CONTROL).key(key),
+                                    RequestBody.fromString("TEST-other")));
+            LocalDate end = DAY.plusDays(2);
+
+            assertEquals(List.of(first, second), list.before(end, Optional.empty(), 10));
+            assertEquals(List.of(first), list.before(end, Optional.empty(), 1));
+            assertEquals(List.of(second), list.before(end, Optional.of(first), 1));
+            assertEquals(List.of(), list.before(end, Optional.of(second), 1));
+
+            list.delete(first);
+            list.delete(first);
+            list.delete(second);
+            assertEquals(others, server.names(TestObjectStore.CONTROL, ""));
         }
     }
 

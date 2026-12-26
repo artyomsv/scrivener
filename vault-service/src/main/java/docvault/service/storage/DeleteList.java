@@ -1,6 +1,8 @@
 package docvault.service.storage;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -15,4 +17,17 @@ public interface DeleteList {
      * @throws ObjectStoreException when S3 did not confirm the file, or the bucket is not ours
      */
     void add(LocalDate day, UUID name, byte[] entry);
+
+    /**
+     * The next files of the days before this one, the oldest ones first and not more than max. A
+     * file whose name has another form is never in the answer. An empty list is the end.
+     */
+    List<DeleteListFile> before(LocalDate day, Optional<DeleteListFile> after, int max);
+
+    /**
+     * Returns when S3 confirmed that no version is left. A file that is not there is no fault.
+     *
+     * @throws ObjectStoreException when S3 did not confirm it, or the bucket is not ours
+     */
+    void delete(DeleteListFile file);
 }

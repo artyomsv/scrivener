@@ -89,6 +89,7 @@ class LoginPathsTest {
                 () -> assertEquals("S256", query.get("code_challenge_method")),
                 () -> assertFalse(query.get("code_challenge").isEmpty()),
                 () -> assertFalse(query.containsKey("prompt")),
+                () -> assertFalse(query.containsKey("ui_locales")),
                 () ->
                         assertEquals(
                                 "https://localhost:" + TestApi.PORT + CALLBACK,
@@ -123,6 +124,21 @@ class LoginPathsTest {
         assertEquals("login", queryOfKeycloak(api.get(LOGIN + "?prompt=login")).get("prompt"));
     }
 
+    /** Else Keycloak shows the language of the browser and not the one of the app. */
+    @ParameterizedTest
+    @ValueSource(strings = {"de", "en"})
+    void theLanguageReachesKeycloak(String language) throws Exception {
+        Map<String, String> usual = queryOfKeycloak(api.get(LOGIN + "?ui_locales=" + language));
+        Map<String, String> fresh =
+                queryOfKeycloak(api.get(LOGIN + "?prompt=login&ui_locales=" + language));
+
+        assertAll(
+                () -> assertEquals(language, usual.get("ui_locales")),
+                () -> assertFalse(usual.containsKey("prompt")),
+                () -> assertEquals(language, fresh.get("ui_locales")),
+                () -> assertEquals("login", fresh.get("prompt")));
+    }
+
     /** No name and no header changes where the browser goes. */
     @ParameterizedTest
     @ValueSource(
@@ -132,6 +148,16 @@ class LoginPathsTest {
                 LOGIN + "?prompt=none",
                 LOGIN + "?prompt=login&prompt=login",
                 LOGIN + "?prompt=login&target=/CANARY-",
+                LOGIN + "?ui_locales=",
+                LOGIN + "?ui_locales=fr",
+                LOGIN + "?ui_locales=DE",
+                LOGIN + "?ui_locales=de%20en",
+                LOGIN + "?ui_locales=de&ui_locales=en",
+                LOGIN + "?ui_locales=de&prompt=login",
+                LOGIN + "?ui_locales=de&target=/CANARY-",
+                LOGIN + "?ui%5Flocales=de",
+                LOGIN + "?kc_locale=de",
+                LOGOUT + "?ui_locales=de",
                 LOGOUT + "?post_logout_redirect_uri=https://canary.localhost",
                 LOGOUT + "?prompt=login"
             })

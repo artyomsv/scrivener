@@ -207,7 +207,7 @@ public class DeletionSteps implements DeletionRun.Steps {
     }
 
     /** True when the next call to S3 would have the same fault. */
-    private static boolean isForAll(ObjectStoreException failure) {
+    static boolean isForAll(ObjectStoreException failure) {
         return failure.fault() != StoreFault.OTHER;
     }
 
