@@ -1,6 +1,7 @@
 """T-SBX-11: a job through the installed program of the module "gateway".
 
-Its certificate comes from keytool, as the runner makes it. ci/docproc.sh gives the program.
+Its certificate comes from keytool, as the runner makes it. ci/docproc.sh gives the folder of its
+libraries. Java starts it without the start script, as in the image, which has no shell.
 """
 
 import base64
@@ -83,7 +84,9 @@ def behind(
 @contextmanager
 def running(values: dict[str, str], secrets: bytes) -> Iterator[None]:
     """The program ends itself after its time, so this never waits for ever."""
-    program = [os.environ["DOCVAULT_TEST_GATEWAY"]]
+    java = str(Path(os.environ["JAVA_HOME"], "bin", "java"))
+    libraries = str(Path(os.environ["DOCVAULT_TEST_GATEWAY"], "*"))
+    program = [java, "-cp", libraries, "docvault.gateway.Gateway"]
     with subprocess.Popen(
         program, env=values, stdin=subprocess.PIPE, stdout=subprocess.PIPE
     ) as process:
