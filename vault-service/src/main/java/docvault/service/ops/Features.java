@@ -28,7 +28,10 @@ public class Features {
      * The only list of flags. T-ARC-20 reads it as text and fails when an entry is 90 days old. The
      * form of an entry is: new Feature("test-name", "1970-01-01", "What is not finished").
      */
-    static final List<Feature> ALL = List.of();
+    static final List<Feature> ALL =
+            List.of(
+                    new Feature("setup-steps", "2026-12-25", "P02 has only steps 1 and 2 of 6"),
+                    new Feature("unlock-page", "2026-12-26", "The service opens no vault yet"));
 
     private static final String PREFIX = "docvault.features.";
 

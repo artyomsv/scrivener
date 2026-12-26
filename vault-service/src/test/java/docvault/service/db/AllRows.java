@@ -6,7 +6,7 @@ import java.io.IOException;
 public final class AllRows {
 
     /** Each table of the database, also one of a later migration. */
-    private static final String ALL =
+    static final String ALL =
             """
             SELECT string_agg(
                      query_to_xml(format('SELECT * FROM %I.%I', n.nspname, c.relname),
@@ -17,9 +17,29 @@ public final class AllRows {
                AND n.nspname !~ '^(pg_|information_schema$)'
             """;
 
+    /** The tables with rows of users. Row-level security gives only those of the asking user. */
+    private static final String OWN =
+            """
+            SELECT string_agg(
+                     query_to_xml(format('SELECT * FROM %I.%I', n.nspname, c.relname),
+                                  true, false, '')::text, '' ORDER BY c.oid)
+              FROM pg_class c
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE c.relkind IN ('r', 'p')
+               AND c.relrowsecurity
+               AND has_table_privilege(c.oid, 'SELECT')
+            """;
+
     private AllRows() {}
 
     public static String text() throws IOException, InterruptedException {
         return TestDatabase.shared().asSuperuser(ALL);
+    }
+
+    /** All rows that belong to this user. */
+    public static String of(OneConnection connection, String sub) {
+        return connection
+                .asUser(sub, tx -> tx.one(OWN, Binder.NONE, row -> row.getString(1)))
+                .orElseThrow();
     }
 }

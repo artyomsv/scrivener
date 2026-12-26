@@ -1,8 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 import type {
+  LockView,
   VaultActions,
   VaultTimes,
-  VaultView,
 } from "../../design/domain/LockState";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { Frame } from "./Frame";
@@ -26,10 +26,12 @@ export interface AppFrameProps {
   kind: FrameKind;
   /** Undefined as long as nobody knows the user. */
   shell?: ShellFacts | undefined;
+  /** Below a page without navigation. */
+  footer?: ReactNode;
   children: ReactNode;
 }
 
-function vaultOf({ page, user, times }: ShellFacts): VaultView | undefined {
+function vaultOf({ page, user, times }: ShellFacts): LockView | undefined {
   switch (user.appState) {
     case "OPEN":
       return { state: "open", times };
@@ -67,11 +69,15 @@ function ShellNoticeBar({
 export function AppFrame({
   kind,
   shell,
+  footer,
   children,
 }: AppFrameProps): ReactElement {
   if (kind === "welcome" || kind === "public" || shell === undefined) {
     return (
-      <Frame header={kind === "welcome" ? <WelcomeHeader /> : <PublicHeader />}>
+      <Frame
+        header={kind === "welcome" ? <WelcomeHeader /> : <PublicHeader />}
+        after={footer}
+      >
         {children}
       </Frame>
     );

@@ -2,6 +2,22 @@
 // (part 03, section 16).
 
 export interface paths {
+    "/api/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["aiProviderList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/callback": {
         parameters: {
             query?: never;
@@ -66,12 +82,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["vaultGet"];
+        put?: never;
+        post: operations["vaultCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/checks/{checkId}/unlock-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["checkUnlockKeySend"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
         AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "CLOSING";
+        /** @enum {string} */
+        CheckPurpose: "UNLOCK" | "ENROL_METHOD" | "TEST_METHOD" | "REPLACE_VAULT_CODE" | "REPLACE_RECOVERY_KEY" | "LOST_METHOD" | "EXPORT" | "GIVE_CONSENT" | "DELETE_ACCOUNT" | "INVITE_MEMBER";
+        /** @enum {string} */
+        CheckState: "STARTED" | "PASSED" | "USED" | "FAILED" | "EXPIRED";
+        CheckView: {
+            expiresAt: components["schemas"]["Instant"];
+            id: components["schemas"]["UUID"];
+            methodId: components["schemas"]["UUID"];
+            purpose: components["schemas"]["CheckPurpose"];
+            state: components["schemas"]["CheckState"];
+            vaultId: components["schemas"]["UUID"];
+        };
+        /**
+         * Format: date-time
+         * @example 2022-03-10T16:15:50Z
+         */
+        Instant: string;
+        ItemsProviderView: {
+            items: components["schemas"]["ProviderView"][];
+        };
+        /** @enum {string} */
+        KeyChangeKind: "RELOCK" | "REENCRYPT";
+        /** @enum {string} */
+        KeyChangeState: "KEY_CHANGED" | "RELOCKING" | "REENCRYPTING" | "DONE";
+        KeyChangeView: {
+            /** Format: int64 */
+            doneRows: number;
+            finishedAt?: components["schemas"]["Instant"];
+            kind: components["schemas"]["KeyChangeKind"];
+            startedAt: components["schemas"]["Instant"];
+            state: components["schemas"]["KeyChangeState"];
+            /** Format: int64 */
+            totalRows: number;
+        };
         /** @enum {string} */
         Language: "de" | "en";
         Me: {
@@ -81,6 +179,33 @@ export interface components {
             name?: string;
             roles: components["schemas"]["Role"][];
             version: string;
+        };
+        /** @enum {string} */
+        MethodKind: "VAULT_CODE" | "RECOVERY_KEY";
+        /** @enum {string} */
+        MethodState: "UNTESTED" | "ENROLLED" | "ACTIVE";
+        MethodView: {
+            createdAt: components["schemas"]["Instant"];
+            id: components["schemas"]["UUID"];
+            kind: components["schemas"]["MethodKind"];
+            lastUsedAt?: components["schemas"]["Instant"];
+            state: components["schemas"]["MethodState"];
+        };
+        ModelGroup: {
+            id: string;
+            name: string;
+        };
+        NewVault: {
+            restart?: boolean;
+        };
+        ProviderView: {
+            country: string;
+            id: string;
+            isDefault: boolean;
+            modelGroups: components["schemas"]["ModelGroup"][];
+            name: string;
+            retentionClass: string;
+            textVersion: string;
         };
         PublicConfig: {
             appName: string;
@@ -107,6 +232,23 @@ export interface components {
         };
         /** @enum {string} */
         Role: "corpus-editor" | "operator";
+        StartCheck: {
+            methodId?: components["schemas"]["UUID"];
+            methodKind: components["schemas"]["MethodKind"];
+            purpose: components["schemas"]["CheckPurpose"];
+        };
+        /** Format: uuid */
+        UUID: string;
+        /** @enum {string} */
+        VaultState: "SETUP" | "ACTIVE" | "CLOSING";
+        VaultView: {
+            id: components["schemas"]["UUID"];
+            keyChange?: components["schemas"]["KeyChangeView"];
+            methods: components["schemas"]["MethodView"][];
+            state: components["schemas"]["VaultState"];
+            /** Format: int32 */
+            version: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -115,13 +257,51 @@ export interface components {
     pathItems: never;
 }
 export type AppState = components['schemas']['AppState'];
+export type CheckPurpose = components['schemas']['CheckPurpose'];
+export type CheckState = components['schemas']['CheckState'];
+export type CheckView = components['schemas']['CheckView'];
+export type Instant = components['schemas']['Instant'];
+export type ItemsProviderView = components['schemas']['ItemsProviderView'];
+export type KeyChangeKind = components['schemas']['KeyChangeKind'];
+export type KeyChangeState = components['schemas']['KeyChangeState'];
+export type KeyChangeView = components['schemas']['KeyChangeView'];
 export type Language = components['schemas']['Language'];
 export type Me = components['schemas']['Me'];
+export type MethodKind = components['schemas']['MethodKind'];
+export type MethodState = components['schemas']['MethodState'];
+export type MethodView = components['schemas']['MethodView'];
+export type ModelGroup = components['schemas']['ModelGroup'];
+export type NewVault = components['schemas']['NewVault'];
+export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
 export type Role = components['schemas']['Role'];
+export type StartCheck = components['schemas']['StartCheck'];
+export type UUID = components['schemas']['UUID'];
+export type VaultState = components['schemas']['VaultState'];
+export type VaultView = components['schemas']['VaultView'];
 export type $defs = Record<string, never>;
 export interface operations {
+    aiProviderList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsProviderView"];
+                };
+            };
+        };
+    };
     loginCallback: {
         parameters: {
             query?: never;
@@ -194,6 +374,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicConfig"];
+                };
+            };
+        };
+    };
+    vaultGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultView"];
+                };
+            };
+        };
+    };
+    vaultCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVault"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultView"];
+                };
+            };
+        };
+    };
+    checkStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartCheck"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckView"];
+                };
+            };
+        };
+    };
+    checkUnlockKeySend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checkId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckView"];
                 };
             };
         };

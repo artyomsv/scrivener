@@ -11,6 +11,131 @@
         ],
         "type": "string"
       },
+      "CheckPurpose": {
+        "enum": [
+          "UNLOCK",
+          "ENROL_METHOD",
+          "TEST_METHOD",
+          "REPLACE_VAULT_CODE",
+          "REPLACE_RECOVERY_KEY",
+          "LOST_METHOD",
+          "EXPORT",
+          "GIVE_CONSENT",
+          "DELETE_ACCOUNT",
+          "INVITE_MEMBER"
+        ],
+        "type": "string"
+      },
+      "CheckState": {
+        "enum": [
+          "STARTED",
+          "PASSED",
+          "USED",
+          "FAILED",
+          "EXPIRED"
+        ],
+        "type": "string"
+      },
+      "CheckView": {
+        "properties": {
+          "expiresAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "methodId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/CheckPurpose"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CheckState"
+          },
+          "vaultId": {
+            "$ref": "#/components/schemas/UUID"
+          }
+        },
+        "required": [
+          "id",
+          "vaultId",
+          "purpose",
+          "state",
+          "expiresAt",
+          "methodId"
+        ],
+        "type": "object"
+      },
+      "Instant": {
+        "examples": [
+          "2022-03-10T16:15:50Z"
+        ],
+        "format": "date-time",
+        "type": "string"
+      },
+      "ItemsProviderView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "KeyChangeKind": {
+        "enum": [
+          "RELOCK",
+          "REENCRYPT"
+        ],
+        "type": "string"
+      },
+      "KeyChangeState": {
+        "enum": [
+          "KEY_CHANGED",
+          "RELOCKING",
+          "REENCRYPTING",
+          "DONE"
+        ],
+        "type": "string"
+      },
+      "KeyChangeView": {
+        "properties": {
+          "doneRows": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "finishedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KeyChangeKind"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "state": {
+            "$ref": "#/components/schemas/KeyChangeState"
+          },
+          "totalRows": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "state",
+          "doneRows",
+          "totalRows",
+          "startedAt"
+        ],
+        "type": "object"
+      },
       "Language": {
         "enum": [
           "de",
@@ -46,6 +171,108 @@
           "appState",
           "roles",
           "version"
+        ],
+        "type": "object"
+      },
+      "MethodKind": {
+        "enum": [
+          "VAULT_CODE",
+          "RECOVERY_KEY"
+        ],
+        "type": "string"
+      },
+      "MethodState": {
+        "enum": [
+          "UNTESTED",
+          "ENROLLED",
+          "ACTIVE"
+        ],
+        "type": "string"
+      },
+      "MethodView": {
+        "properties": {
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MethodKind"
+          },
+          "lastUsedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MethodState"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ModelGroup": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "NewVault": {
+        "properties": {
+          "restart": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ProviderView": {
+        "properties": {
+          "country": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "modelGroups": {
+            "items": {
+              "$ref": "#/components/schemas/ModelGroup"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "retentionClass": {
+            "type": "string"
+          },
+          "textVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "modelGroups",
+          "country",
+          "retentionClass",
+          "textVersion",
+          "isDefault"
         ],
         "type": "object"
       },
@@ -130,6 +357,67 @@
           "operator"
         ],
         "type": "string"
+      },
+      "StartCheck": {
+        "properties": {
+          "methodId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "methodKind": {
+            "$ref": "#/components/schemas/MethodKind"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/CheckPurpose"
+          }
+        },
+        "required": [
+          "purpose",
+          "methodKind"
+        ],
+        "type": "object"
+      },
+      "UUID": {
+        "format": "uuid",
+        "pattern": "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
+        "type": "string"
+      },
+      "VaultState": {
+        "enum": [
+          "SETUP",
+          "ACTIVE",
+          "CLOSING"
+        ],
+        "type": "string"
+      },
+      "VaultView": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "keyChange": {
+            "$ref": "#/components/schemas/KeyChangeView"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/MethodView"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/VaultState"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "version",
+          "methods"
+        ],
+        "type": "object"
       }
     }
   },
@@ -139,6 +427,24 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/ai/providers": {
+      "get": {
+        "operationId": "aiProviderList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsProviderView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "L"
+      }
+    },
     "/api/auth/callback": {
       "get": {
         "operationId": "loginCallback",
@@ -195,6 +501,135 @@
           }
         },
         "x-needs": "A"
+      }
+    },
+    "/api/vault": {
+      "get": {
+        "operationId": "vaultGet",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "S"
+      },
+      "post": {
+        "operationId": "vaultCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVault"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "vault_exists"
+        ],
+        "x-idempotent": true,
+        "x-needs": "L"
+      }
+    },
+    "/api/vault/checks": {
+      "post": {
+        "operationId": "checkStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "not_found",
+          "state_conflict",
+          "vault_locked"
+        ],
+        "x-needs": "S"
+      }
+    },
+    "/api/vault/checks/{checkId}/unlock-key": {
+      "put": {
+        "operationId": "checkUnlockKeySend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "checkId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "check_expired",
+          "method_list_damaged",
+          "not_found",
+          "state_conflict",
+          "unlock_failed",
+          "vault_capacity_reached",
+          "vault_locked"
+        ],
+        "x-needs": "S"
       }
     }
   }
