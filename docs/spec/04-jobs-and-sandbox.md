@@ -1332,6 +1332,7 @@ Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.
 | Danger | Wall |
 |---|---|
 | Very large picture | Read the size from the header first. Over 100 million pixels (L47): `page_too_large` |
+| Picture in another form | Pillow opens hostile files too, and it has a parser for more than 40 forms. So `Image.open` gets a fixed list with one name: `JPEG` or `PNG`, as the first bytes of the file say. Of the camera data only the turn is used. Pillow runs only in `image_worker`, with its own limit of memory and time (20.2). `main` never imports it (T-DOC-17, T-DOC-18) |
 | Very large PDF page | Size of the page at the wanted resolution is calculated before rendering. Same limit |
 | Endless page | 120 s per page (L46), then the worker is killed. A file of 5 KB can draw 10 forms in each of 10 forms, and so on: only this wall stops it (T-DOC-17) |
 | Script, link, attached file, form in a PDF | Never run, never opened, never followed. Counted only |

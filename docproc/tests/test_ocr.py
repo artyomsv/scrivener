@@ -178,9 +178,9 @@ def test_a_page_that_nobody_can_draw_has_no_text(
 
     page_set = json.loads(output(service, 1))
     assert contract.faults("page-set.schema.json#/$defs/fromSandbox", page_set) == set()
-    assert [(one["source"], one["turned"]) for one in page_set["pages"]] == [
-        ("NONE", 0),
-        ("TEXT_LAYER", 0),
+    assert [(one["source"], one["turned"], one["drawn"]) for one in page_set["pages"]] == [
+        ("NONE", 0, False),
+        ("TEXT_LAYER", 0, True),
     ]
     white = output(service, 2)
     assert file_type.size_of_picture(io.BytesIO(white), file_type.PNG) == (1, 1)
@@ -320,6 +320,8 @@ def test_one_bad_page_does_not_stop_the_job(
     assert [page["source"] for page in pages] == ["NONE", "TEXT_LAYER"]
     # Only the picture knows its turn.
     assert (pages[0]["text"], pages[0]["turned"], parts.turns) == ("", 270, [None, 0])
+    # A person can see this page. Only its text is missing.
+    assert [page["drawn"] for page in pages] == [True, True]
 
 
 @pytest.mark.parametrize(

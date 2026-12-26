@@ -70,6 +70,7 @@
       "required": [
         "page",
         "source",
+        "drawn",
         "turned",
         "text",
         "image",
@@ -79,6 +80,10 @@
       "properties": {
         "page": { "$ref": "values.schema.json#/$defs/positive" },
         "source": { "enum": ["TEXT_LAYER", "OCR", "STATEMENT", "NONE"] },
+        "drawn": {
+          "description": "false: nobody can draw this page. Its image is one white pixel.",
+          "type": "boolean"
+        },
         "turned": { "enum": [0, 90, 180, 270] },
         "text": {
           "description": "Refused: control characters except tab and line feed, the soft hyphen, half characters, and all above U+FFFF.",
@@ -99,7 +104,12 @@
           "maxItems": 5000,
           "items": { "$ref": "#/$defs/block" }
         }
-      }
+      },
+      "if": {
+        "required": ["drawn"],
+        "properties": { "drawn": { "const": false } }
+      },
+      "then": { "properties": { "source": { "const": "NONE" } } }
     },
     "image": {
       "type": "object",

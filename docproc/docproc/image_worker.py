@@ -22,6 +22,8 @@ from docproc.file_type import JPEG, MAX_IMAGE_BYTES, PDF, PNG
 from docproc.worker_process import READY
 
 SMALL_PNG = 500_000  # bytes. Above it a JPEG is smaller
+# All that Pillow may open. It knows more than 40 forms, and each is one more parser for a hostile file.
+_FORMATS = {JPEG: "JPEG", PNG: "PNG"}
 _POINTS_TO_300_DPI = 300 / 72  # so a small receipt does not become very large
 _FIELD = re.compile(rb"/Subtype\s*/Widget\b")
 _QUALITIES = (85, 70)
@@ -68,7 +70,7 @@ def _answer(
         kind = file_type.type_of(file)
     if kind == PDF:
         picture, turned = _drawn(path, page, turned, max_pixels, side)
-    elif kind in (JPEG, PNG) and page == 1:
+    elif kind in _FORMATS and page == 1:
         picture, turned = _opened(path, kind, turned, max_pixels, side)
     else:
         raise ValueError
@@ -138,7 +140,7 @@ def _opened(
     path: str, kind: str, turned: int | None, max_pixels: int, side: int
 ) -> tuple[Image.Image, int]:
     """The header is read here. The pixels are unpacked only when their number is good."""
-    with Image.open(path, formats=["JPEG" if kind == JPEG else "PNG"]) as picture:
+    with Image.open(path, formats=[_FORMATS[kind]]) as picture:
         if picture.width * picture.height > max_pixels:
             raise TooLarge
         orientation = picture.getexif().get(_ORIENTATION, 1)

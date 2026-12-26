@@ -792,7 +792,7 @@ The line between the panes can be moved with pointer and keys. Its place is save
 | Failed | Reason, "Read again", "Download original", "Add a value" |
 | Blocked | No image, no download. "Virus found." Button "Delete" |
 | All checked | "All values are checked." Button "Next document to check" |
-| Page image missing | In the viewer only: "This page cannot be shown." The values work |
+| Page image missing, or `drawn` of the page is `false` | In the viewer only: "This page cannot be shown." The values work |
 | Locked, error, not found | Common |
 
 **Phone:** the page shows the image and the values one below the other (NFR-65). The image takes max 45% of the height and stays visible while the values scroll. If a value is chosen, the image zooms to its place. The bar with "Check" and "Correct" is at the bottom.

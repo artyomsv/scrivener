@@ -93,6 +93,7 @@ def ocr_with(contract: Contract, make_image: MakeImage, engine: Engine) -> Work:
                 clock.used[page] = clock.used.get(page, 0) + time.monotonic() - begin
             turned = found.turned if found else None
             image = make_image(file, page, turned, clock.rest_of(page))
+            drawn = image is not None
             if image is None:
                 # Nobody can compare a text without its page.
                 found, image = None, _white(file.with_name(f"image-{page}"))
@@ -100,7 +101,7 @@ def ocr_with(contract: Contract, make_image: MakeImage, engine: Engine) -> Work:
                 raise JobFailed("internal_error")  # the words would stand at wrong places
             images.append(image)
             rows.append(_row(page, source, found, image))
-            rows[-1]["image"] = _image_row(number, image)
+            rows[-1] |= {"drawn": drawn, "image": _image_row(number, image)}
         if all(row["source"] == "NONE" for row in rows):
             raise JobFailed("ocr_failed")
         named = {"name": engine.name, "version": engine.version}
@@ -120,7 +121,10 @@ def ocr_with(contract: Contract, make_image: MakeImage, engine: Engine) -> Work:
 
 
 def _white(target: Path) -> PageImage:
-    """Stands for a page that nobody can draw, because the page set needs a picture for each page."""
+    """Stands for a page that nobody can draw. The page set needs a picture for each page.
+
+    The viewer does not look at its size: "drawn" of the page is false.
+    """
     target.write_bytes(_WHITE)
     return PageImage(target, "image/png", 1, 1, 0)
 

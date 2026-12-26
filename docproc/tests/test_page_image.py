@@ -9,9 +9,9 @@ from random import Random
 from typing import Any
 
 import pytest
-from PIL import Image, ImageCms, PngImagePlugin
+from PIL import Image, ImageCms, PngImagePlugin, UnidentifiedImageError
 
-from docproc import file_type, page_image
+from docproc import file_type, image_worker, page_image
 from docproc.file_type import JPEG, MAX_IMAGE_BYTES, PNG, has_only_pixels
 from docproc.job import JobFailed
 from docproc.ocr import PageImage
@@ -245,6 +245,50 @@ def test_a_damaged_picture_costs_only_its_page(path: Path, content: bytes) -> No
     path.write_bytes(content)
 
     assert make_page_image(path, 1, None, LIMITS) is None
+
+
+OTHER_FORMS = ["BMP", "GIF", "ICO", "PPM", "TGA", "TIFF", "WEBP"]
+
+
+def opens(path: Path, kind: str) -> bool:
+    try:
+        image_worker._opened(str(path), kind, None, 100_000_000, 2_000)
+    except UnidentifiedImageError:
+        return False
+    return True
+
+
+@pytest.mark.covers("NFR-24")
+@pytest.mark.parametrize("form", OTHER_FORMS)
+def test_pillow_opens_only_jpeg_and_png(
+    path: Path, form: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The test goes around the look at the first bytes, so only the list of Pillow is left."""
+    path.write_bytes(saved(Image.new("RGB", (9, 9)), form))
+    assert make_page_image(path, 1, None, LIMITS) is None
+    assert (opens(path, JPEG), opens(path, PNG)) == (False, False)
+
+    # Planted fault: without the list, Pillow opens this file.
+    real = Image.open
+    monkeypatch.setattr(Image, "open", lambda file, formats: real(file))
+    assert opens(path, JPEG)
+
+
+def test_the_list_of_pillow_has_two_forms(path: Path) -> None:
+    assert image_worker._FORMATS == {JPEG: "JPEG", PNG: "PNG"}
+    for content, kind, other in ((GOOD_JPEG, JPEG, PNG), (GOOD_PNG, PNG, JPEG)):
+        path.write_bytes(content)
+        assert (opens(path, kind), opens(path, other)) == (True, False)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_photo_with_a_second_picture_shows_the_first(path: Path) -> None:
+    """Some cameras put a second picture into one JPEG file."""
+    second = Image.new("RGB", (400, 300), "black")
+    first = Image.open(io.BytesIO(photo()))
+    content = saved(first, "MPO", save_all=True, append_images=[second])
+
+    assert corner(opened(made(path, content))) == "above left"
 
 
 # --- Answers that nobody trusts
