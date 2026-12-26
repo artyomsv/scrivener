@@ -1537,6 +1537,16 @@ The service is ready only when both guards are open. The marker proves only the 
 
 **Restore.** `after-restore.sql` gives the database a new ID and sets `marked_at` if it is empty. So a restored copy never writes or deletes in the old live buckets, also when its settings still name them, and it never marks a bucket by itself. A person copies the objects back, only those below `o/`, looks at the names of the buckets, and starts `mark-storage` (part 09, section 21). `made_for` holds the number of the server and of the database for which the script made the ID. So a second run of the script changes nothing.
 
+What happens after each kind of restore:
+
+| Restored | Database and marker | Service |
+|---|---|---|
+| Only the database | The database has a new ID. The markers in the old buckets have the old one: `foreign` | Both guards stay closed, and it is not ready. Nothing is written or deleted in the old buckets. A person takes new buckets, or replaces the markers by name |
+| Only a bucket, into a new one | The database keeps its ID, and the new bucket has no marker: `missing`. `marked_at` is set, so the service writes none | The guard of this bucket stays closed until a person starts `mark-storage --real`. If the copy brought our own marker with the right role, the guard opens: the database and the bucket belong together. The old bucket, if it still exists, keeps files that nobody deletes any more, so a person deletes it |
+| Both | A new ID, and no marker in the new buckets: `missing`. A copied old marker is `foreign` | As in the first row: closed until a person decides |
+
+The first and the last row need `after-restore.sql`. Without it the restored database has the old ID, and its old deletion tasks run in the old buckets. This is the first limit below.
+
 **Limits**
 
 - A copy of the database that starts without `after-restore.sql` has the ID of the original. The same holds for a copy of the disk of a database server on which the script ran once: `made_for` is the same there, so the script changes nothing. For such a copy, a person first sets `made_for` to empty.

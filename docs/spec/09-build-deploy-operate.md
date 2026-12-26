@@ -1325,17 +1325,30 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 
 **The commands of step 6** (rules: 02, section 12.4). PostgreSQL and S3 must run, and `vault-service` must be off. In the local stack:
 
-```bash
-# only for a backup from before V15, and before after-restore.sql
-docker compose -f deploy/local/compose.yml run --rm --no-deps migrate
-# it only looks
-docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage
-# it writes the missing markers
-docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real
-# only as the table below says. Take the ID from "markerId"
-docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real --replace 00000000-0000-4000-8000-000000000000
-docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real --replace unreadable
-```
+1. Only for a backup from before `V15`, and before `after-restore.sql`:
+
+   ```bash
+   docker compose -f deploy/local/compose.yml run --rm --no-deps migrate
+   ```
+
+2. Look. This writes nothing:
+
+   ```bash
+   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage
+   ```
+
+3. Write the missing markers:
+
+   ```bash
+   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real
+   ```
+
+4. Only as the table below says. The ID is the one in `markerId`:
+
+   ```bash
+   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real --replace 00000000-0000-4000-8000-000000000000
+   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real --replace unreadable
+   ```
 
 In a cluster it is the same image with the settings and secrets of `vault-service` and `args: [mark-storage]`. The chart has no job for it yet; it comes with the restore script (artyomsv/scrivener#327).
 
