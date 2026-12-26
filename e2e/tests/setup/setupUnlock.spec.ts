@@ -47,6 +47,14 @@ async function enterOtherCode(
   await expect(field).toHaveValue("");
 }
 
+/** The vault that the service has for this user now. */
+function vaultId(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const answer = await fetch("/api/vault");
+    return ((await answer.json()) as { id: string }).id;
+  });
+}
+
 async function lock(page: Page): Promise<void> {
   await press(page, "Lock now");
   await expect(page).toHaveURL(/\/unlock$/);
@@ -154,11 +162,25 @@ test(
     await turnOnSetup(page);
     const field = page.getByLabel("Vault code", { exact: true });
     // The page shows them in this order.
-    const [oldCode, newCode, oldKey] = [0, 1, 2];
+    const [savedCode, newCode, oldKey] = [1, 2, 3];
 
-    await test.step("the vault starts again with a new code", async () => {
+    await test.step("Start again gives a new vault", async () => {
       await page.goto("/setup");
       await showCode(page);
+      await vaultCode.readFrom(newCodeField(page));
+      const first = await vaultId(page);
+      await page.reload();
+      await press(page, "Start again");
+      await expect(
+        stepHeading(page, "Save the code that opens your vault"),
+      ).toBeFocused();
+      const second = await vaultId(page);
+      expect(second).toMatch(/^[0-9a-f-]{36}$/);
+      expect(second).not.toBe(first);
+    });
+
+    await test.step("a new code replaces the saved one", async () => {
+      await press(page, "Show my vault code");
       await vaultCode.readFrom(newCodeField(page));
       await press(page, "I have saved the code");
       await press(page, "Make a new code");
@@ -168,7 +190,7 @@ test(
       await expect(
         stepHeading(page, "Enter the code that you saved"),
       ).toBeFocused();
-      await vaultCode.enter(field, "password app", oldCode);
+      await vaultCode.enter(field, "password app", savedCode);
       await sendRefused(
         page,
         "Check the code",
