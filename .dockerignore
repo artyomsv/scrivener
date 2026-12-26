@@ -5,6 +5,7 @@
 !LICENSE
 !NOTICE
 !build/licences/*.txt
+!deploy/images/docproc-root.py
 !deploy/images/java.options
 !deploy/keycloak/realm-docvault.json
 !deploy/keycloak/refused-passwords.txt

@@ -226,6 +226,33 @@ test_gate_needs() {
   same "needs: no jobs" "exit 2" "$(needs "")"
 }
 
+# Each machine of the job browser-repeat must get its own part. With 3/3 on all three machines a test runs
+# only 9 times, and every machine is green.
+own_parts() { # workflow file
+  local line
+  while IFS= read -r line; do
+    [[ $(tr -d '\r' <"$1" | sed 's/^ *//' | grep -cF -- "$line") -eq 1 ]] || {
+      echo wrong
+      return
+    }
+  done <<'LINES'
+part: ${{ fromJSON(needs.changes.outputs.parts) }}
+PART: ${{ matrix.part }}/${{ strategy.job-total }}
+ci/repeat-browser-tests.sh --part "$PART"
+LINES
+  echo right
+}
+
+test_own_parts() {
+  local workflow fault
+  workflow=$(dirname "$self")/../.github/workflows/images.yml
+  same "repeat: each machine gets its own part" right "$(own_parts "$workflow")"
+  for fault in 's|PART: .*|PART: 3/3|' 's|{ matrix.part }|{ strategy.job-total }|' 's| --part "$PART"||' 's|part: .*fromJSON.*|part: [1, 2]|'; do
+    sed "$fault" "$workflow" >"$work/images.yml"
+    same "repeat: planted fault $fault" wrong "$(own_parts "$work/images.yml")"
+  done
+}
+
 most_at_once() { # The most faults that ran at the same time on a machine with 2 cores
   (
     work=$(mktemp -d "$work/limit.XXXXXX")
@@ -276,6 +303,7 @@ test_paths
 test_commits
 test_gate
 test_gate_needs
+test_own_parts
 test_fault_limit
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "an unknown path switches on everything" changes.sh 's/everything "unknown path.*/true/'

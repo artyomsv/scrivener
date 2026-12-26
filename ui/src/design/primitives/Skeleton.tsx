@@ -14,7 +14,7 @@ export interface SkeletonProps {
   /** Says what runs, for work that takes longer. Without it there are only the grey rows. */
   title?: string;
   /** What the user can do meanwhile. Only with a title. */
-  children?: string;
+  children?: string | undefined;
   level?: 2 | 3;
 }
 

@@ -9,12 +9,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 
-from docproc.places import Box, Sheet
+from docproc.places import Box, Sheet, quarter
 
 MIN_CHARACTERS = 50
 MIN_USUAL_PERCENT = 95
 MAX_UNKNOWN_PERCENT = 1
 MAX_HIDDEN_PERCENT = 5
+MAX_SLANTED_PERCENT = 5
 MAX_PICTURE_PERCENT = 50
 MIN_CHARACTERS_WITH_PICTURES = 300
 MIN_SIZE = 2  # points
@@ -37,6 +38,9 @@ class Character:
     size: float  # in points on the page, after each change of the scale
     drawn: bool = True  # false for the drawing modes without a visible form
     known: bool = True  # false when the font names no Unicode value
+    angle: float = 0  # degrees that its line must be turned clockwise to be upright
+    added: bool = False  # true when the reader of the PDF added it. It is not in the file
+    begins: bool = False  # true for the first one of a text in the file
 
     @property
     def text(self) -> str:
@@ -73,12 +77,16 @@ class Character:
 
 @dataclass(frozen=True)
 class Layer:
-    """What a page has. "marks" counts all that is drawn and is no text, also the pictures."""
+    """What a page has. "marks" counts all that is drawn and is no text, also the pictures.
+
+    "notes" counts the form fields and notes that the page shows. The layer does not have their text.
+    """
 
     sheet: Sheet
     characters: Sequence[Character] = field(repr=False)
     pictures: Sequence[Box] = ()
     marks: int = 0
+    notes: int = 0
 
 
 class Fault(Enum):
@@ -87,6 +95,8 @@ class Fault(Enum):
     UNKNOWN = "too many characters without a known value"
     HIDDEN = "too much hidden text"
     PICTURES = "large pictures and little text"
+    SLANTED = "too much text that is not straight"
+    NOTES = "form fields or notes with a text of their own"
 
 
 class Choice(Enum):
@@ -97,7 +107,7 @@ class Choice(Enum):
 
 def choose(layer: Layer) -> Choice:
     """A blank page is found first, so it costs no OCR."""
-    if not layer.marks and not layer.pictures and not _counted(layer):
+    if not (layer.marks or layer.pictures or layer.notes or _counted(layer)):
         return Choice.BLANK
     return Choice.OCR if faults(layer) else Choice.TEXT_LAYER
 
@@ -109,6 +119,7 @@ def faults(layer: Layer) -> set[Fault]:
     usual = sum(_is_usual(one.text) for one in characters)
     unknown = sum(one.text == UNKNOWN for one in characters)
     hidden = sum(one.is_hidden(layer.sheet) for one in characters)
+    slanted = sum(quarter(one.angle) is None for one in characters)
     cells = _cells_under_pictures(layer)
     results = {
         Fault.CHARACTERS: count < MIN_CHARACTERS,
@@ -117,6 +128,8 @@ def faults(layer: Layer) -> set[Fault]:
         Fault.HIDDEN: hidden * 100 > MAX_HIDDEN_PERCENT * count,
         Fault.PICTURES: cells * 100 > MAX_PICTURE_PERCENT * _CELLS**2
         and count < MIN_CHARACTERS_WITH_PICTURES,
+        Fault.SLANTED: slanted * 100 > MAX_SLANTED_PERCENT * count,
+        Fault.NOTES: layer.notes > 0,
     }
     return {fault for fault, failed in results.items() if failed}
 

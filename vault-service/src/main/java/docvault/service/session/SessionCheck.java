@@ -44,7 +44,8 @@ class SessionCheck {
                 .isPresent();
     }
 
-    private static boolean fits(StoredSession session, VaultRef vault) {
+    /** The session row names this vault and the epoch of its key. */
+    static boolean fits(StoredSession session, VaultRef vault) {
         return session.vault().equals(vault.id()) && session.epoch() == vault.epoch();
     }
 }
