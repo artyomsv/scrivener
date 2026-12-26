@@ -308,7 +308,7 @@ On a pull request: one job, `cluster gate`. It builds our images itself and push
 
 - **Calico:** `ci/tools.lock` has the hash of its file with objects, and `deploy/images.lock` its images by digest. The test writes these digests into the objects and stops when one image has none. Both files start the cluster again, so a new version really runs the tests.
 - `testKubernetes` comes with its first test (E17-27). From then the runner, the sandbox modules and the gateway also start the cluster.
-- **`cluster gate` is a required check on GitHub** since 26.12.2026. It does not run on `master`, so a release does not ask for it.
+- **`cluster gate` is a required check on GitHub** since 26.12.2026. It does not run on `master`, so a release does not ask for it. Two merges that break the chart only together are not seen there, and today no night run has a cluster job either. The next pull request with a change of the chart sees it. From E17-28 `nightly.yml` has cluster jobs.
 - The other clusters (Cilium, and one that enforces no rules) run in `nightly.yml`.
 
 This is the slowest check: in the model project the cluster tests alone need 19 to 20 min, and the start of the cluster with its network plugin about 1 min (measured). The job builds its images itself, about 3 min (T).
@@ -880,7 +880,7 @@ The repository is public, so the images show nothing that the code does not show
 | 1 | Owner | `ci/release-pr.sh <version> --real` on the own machine: runs the changelog command, pushes `release/v<version>`, opens the pull request with the text of the section. It also starts `nightly.yml` for the newest candidate if this commit has no green full run. It stops if another `release/v*` branch is open, or if `master` has no candidate | 1 min |
 | 2 | CI | Checks of the pull request. No image job, because nothing changed there | 3 min |
 | 3 | Owner | Merges, and deletes the branch. This is the release commit | - |
-| 4 | Owner | `ci/release-tag.sh <version> --real`: finds the commit that added the version, waits for its two gates (max 30 min, T), then puts `v<version>` on it | 3 min |
+| 4 | Owner | `ci/release-tag.sh <version> --real`: finds the commit that added the version, waits for `ci gate`, `security gate` and, until E35-06, `images gate` of this commit (max 30 min, T), then puts `v<version>` on it | 3 min |
 | 5 | CI | Job `check` of `release.yml` | 60 s |
 | 6 | Owner | Approves the environment `release`. **This is the release button** | - |
 | 7 | CI | Job `publish` | 60 s |
