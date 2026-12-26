@@ -78,7 +78,7 @@ export class KeysVault {
           contentType: "application/problem+json",
           body: JSON.stringify({
             code: "internal_error",
-            requestId: "TEST-0000-0000",
+            requestId: "00000000-0000-4000-8000-000000000000",
           }),
         });
         return;

@@ -76,9 +76,10 @@ export interface SettingsFrameProps {
   children: ReactNode;
 }
 
-/** The focus was in a part that is gone now. */
-function isFocusLost(): boolean {
+/** The focus was in a part that is gone now. A form in the new part may have taken it already. */
+function isFocusLost(part: Element): boolean {
   const { activeElement } = document;
+  if (part.contains(activeElement)) return false;
   return !(
     activeElement instanceof HTMLElement &&
     activeElement !== document.body &&
@@ -133,10 +134,8 @@ export function SettingsFrame({
   useEffect(() => {
     if (before.current === shown) return;
     before.current = shown;
-    if (!isFocusLost()) return;
-    panes.current
-      ?.querySelector<HTMLElement>(`[data-pane="${shown}"] h2`)
-      ?.focus();
+    const part = panes.current?.querySelector(`[data-pane="${shown}"]`);
+    if (part && isFocusLost(part)) part.querySelector("h2")?.focus();
   }, [shown]);
 
   return (
