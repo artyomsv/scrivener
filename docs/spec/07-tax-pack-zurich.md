@@ -1217,9 +1217,25 @@ Part 10 owns the levels. Rules for this pack:
 | Determinism | Same facts in another order give the same result |
 | Texts | Each key exists in both languages; `germanText` gives the German text of the UI for each key of a guide, an attachment, a list row and an own entry; each `originalName` is filled |
 | eCH-0196 | Hand-made XML with `TEST-` names and 0.01 amounts, valid by the XSD; broken variants: missing segment, wrong order, zip bomb, DTD, wrong year |
-| Official example | The examples in the official documents, only in tests, with a link to the source |
+| Official example | The examples in the official documents, only in tests, with a link to the source (21.1) |
 | Instructions | T-PAC-10: sections 7 and 19 |
 | Core free of tax | `arch` rule 3 of README 3.1 |
+
+### 21.1 Official examples
+
+Searched on 26.12.2026 in the sources of 18.1. Two documents have a filled-in return with numbers. An example is only in a test, never in a screen, a fixture of the app or a sample vault.
+
+| Document | Pages | What it proves |
+|---|---|---|
+| [Guide 2025](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2025/est-wegleitungen/305_Wegleitung_ZH_2025_HA%20bf%20DEF.pdf), whole year | 33 to 38 | C01, C04 to C08, C10, C12 to C14, C16 to C18, C22, C24 to C26, C28 to C35. The amounts are those of 2026, but for the tax of the canton line 290 had CHF 6'100 and line 370 CHF 9'300: these two are own entries in the test |
+| [Guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), 1 January to 31 May | 34 to 38 | The sums of C04 to C06, C25, C26, C29, C32 and C35, and the amounts of C30 for two children. The pack does not calculate a part of a year, so each amount for 150 days is an own entry in the test |
+
+Two numbers of the canton do not fit to its own forms. The rules stay as they are:
+
+- **Guide 2026, page 37, line 299, federal tax:** printed 23'205. The lines above it make 23'305: the CHF 100 of line 284 are missing, and so in the lines 310, 350 and 390 too. The same column of the guide 2025 counts line 284.
+- **Guide 2025, page 34, line 540:** printed 1'345.05, which is 35% of the income A and B (3'843). The form says 35% of the total of A, which is 493.15. The guide 2026 calculates with A only: 35% of 1'380 is 483.00.
+
+No example found for: C02 and C11 (side job), C03 (allowances), C09 (shift work), C15 (purchase in pillar 3a), C19 (pension fund purchase), C20 (education), C21 (asset costs; the guide 2025 shows only the result, 240), C23 (childcare) and C27 (health costs). [Circular 30](https://www.estv.admin.ch/dam/de/sd-web/2YuHXYYJMbn9/dbst-ks-2010-1-030-d-de.pdf), page 15, has an example for childcare, but for parents who are not taxed together. That is shared custody, which the pack does not support. A car or a bicycle (C07), a limit of a party donation (C22) and a small second income (C24) are in no example either.
 
 ---
 
