@@ -119,7 +119,11 @@ class DormantSessions {
             return new NothingToDo();
         }
         LockContext.Session bound = contextOf(session.get(), login);
-        Optional<KeyBytes> found = SessionKeys.open(sessionSecret, locked.get(), bound);
+        // The binding refuses a changed row too. Both must fail before a wrong row opens.
+        Optional<KeyBytes> found =
+                SessionCheck.fits(session.get(), ref)
+                        ? SessionKeys.open(sessionSecret, locked.get(), bound)
+                        : Optional.empty();
         if (found.isEmpty()) {
             return alarm(tx, ref, name, session.get(), AlarmKind.SESSION_ROW_DAMAGED);
         }
@@ -133,7 +137,7 @@ class DormantSessions {
 
     /**
      * What the service bound the key to. All values are those of the session row, so a changed row
-     * does not open. Both tests of the key then compare it with the row of the vault.
+     * does not open.
      */
     private static LockContext.Session contextOf(StoredSession session, Login login) {
         return new LockContext.Session(
