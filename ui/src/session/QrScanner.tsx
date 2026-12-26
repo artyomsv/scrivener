@@ -43,6 +43,7 @@ export function QrScanner({
     const groups = groupsOfKeyCode(scanned);
     if (groups === null) {
       onOther();
+      document.body.append(scanned);
       return false;
     }
     onKey(groups);

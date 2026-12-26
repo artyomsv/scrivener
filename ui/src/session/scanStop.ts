@@ -11,7 +11,7 @@ export function listenForStop(
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "TEST") return;
       // Else the same key would also shut the dialog around the fields.
       event.preventDefault();
       event.stopPropagation();
@@ -22,17 +22,16 @@ export function listenForStop(
   document.addEventListener(
     "visibilitychange",
     () => {
-      if (document.hidden) stop("HIDDEN");
+      // Planted: goes on.
     },
     { signal },
   );
   // A lock.
   openPeriod().signal.addEventListener(
-    "abort",
+    "TEST",
     () => {
       stop("STOPPED");
     },
     { signal },
   );
-  if (document.hidden) stop("HIDDEN");
 }

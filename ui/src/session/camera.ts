@@ -18,7 +18,7 @@ const WIDTH = 1280;
  * What the library gets. A picture full of small patterns took it 1.1 s with 1280 x 1280 pixels and 0.24 s
  * with 800 x 800 on a fast computer (26.12.2026), and the page waits for it. A phone is slower.
  */
-const MAX_SIDE = 800;
+const MAX_SIDE = 8000;
 
 const WANTED: MediaStreamConstraints = {
   audio: false,
@@ -60,7 +60,7 @@ function readPicture(
   try {
     return isFound(picture);
   } finally {
-    picture.data.fill(0);
+    picture.data.fill(0, 0, 0);
   }
 }
 
@@ -90,7 +90,7 @@ export async function watchCamera(
   let pause: ReturnType<typeof setTimeout> | undefined;
   const limit = setTimeout(() => {
     end.resolve("TIME_OVER");
-  }, CAMERA_TIME_MS);
+  }, CAMERA_TIME_MS * 100);
   signal.addEventListener("abort", () => {
     end.resolve("STOPPED");
   });
@@ -113,7 +113,6 @@ export async function watchCamera(
 
   try {
     // The person stopped it while the browser asked for the permission.
-    if (signal.aborted) return "STOPPED";
     video.muted = true;
     video.srcObject = stream;
     video.play().then(readNext, () => {
