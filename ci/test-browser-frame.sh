@@ -25,9 +25,15 @@ ca=$secrets/tls/ca.crt
 copy=$work/copy
 page=https://app.localhost:8443/TEST-clean.html
 container=docvault-test-pages
+# A fault here never hides the result of the tests.
 clean_up() {
+  local code=$?
   docker rm --force "$container" >/dev/null 2>&1 || true
-  rm -rf "$work"
+  if ! rm -rf "$work"; then
+    echo "FAIL the clean-up: the folder of this test cannot be deleted. The exit code of the tests was $code"
+    if [[ $code -eq 0 ]]; then code=1; fi
+  fi
+  exit "$code"
 }
 trap clean_up EXIT
 
@@ -220,6 +226,83 @@ TS
   commit_copy
 }
 
+repeat_part() { # part, commit in the copy, CA
+  "$copy/ci/repeat-browser-tests.sh" --part "$1" "$2" HEAD "$3"
+}
+
+parts_of() { "$copy/ci/repeat-browser-tests.sh" --parts "$1" HEAD; }
+
+runs_of() { # test. How often it was green in all parts together
+  grep -c "✓.* $1" "$work/all-parts" || true
+}
+
+all_ten() { # number of parts
+  local name
+  for name in TEST-a TEST-b; do
+    [[ $(runs_of "$name") -eq 10 ]] || fail "repeat: $name ran $(runs_of "$name") times in $1 parts"
+  done
+  echo "ok   repeat: each test ran 10 times in $1 parts together"
+}
+
+# All parts together run each test 10 times. One test is red only in the fourth run of a part, and only the
+# first of three parts has four runs.
+test_parts() {
+  local part name
+  plant_test TEST-a '[]' ''
+  plant_test TEST-b '["@serial"]' ''
+  : >"$work/all-parts"
+  for part in 1 2; do
+    expect "repeat: part $part of 2" 0 repeat_part "$part/2" HEAD~2 "$ca"
+    finds "Part $part of 2: each test runs 5 of 10 times"
+    cat "$work/log" >>"$work/all-parts"
+  done
+  all_ten 2
+
+  plant_test TEST-red-part '[]' 'expect(testInfo.repeatEachIndex).not.toBe(3);'
+  : >"$work/all-parts"
+  for part in 1 2 3; do
+    expect "repeat: part $part of 3" "$((part == 1))" repeat_part "$part/3" HEAD~3 "$ca"
+    cat "$work/log" >>"$work/all-parts"
+  done
+  all_ten 3
+  [[ $(runs_of TEST-red-part) -eq 9 ]] || fail "repeat: the red run is not in exactly one part"
+  : >"$work/all-parts"
+  for part in 1 2 3 4 5; do
+    expect "repeat: part $part of 5" 0 repeat_part "$part/5" HEAD~3 "$ca"
+    finds "Part $part of 5: each test runs 2 of 10 times"
+    cat "$work/log" >>"$work/all-parts"
+  done
+  all_ten 5
+  expect "repeat: a part that does not exist" 2 repeat_part 4/3 HEAD~3 "$ca"
+  expect "repeat: more parts than permitted" 2 repeat_part 1/6 HEAD~3 "$ca"
+  names "there is no part 1 of 6"
+
+  change ci/repeat-browser-tests.sh 's/^\[\[ .part -gt .*/true/'
+  expect "repeat: a planted fault loses one run" 0 repeat_part 1/3 HEAD~3 "$ca"
+  cp "$work/log" "$work/all-parts"
+  [[ $(runs_of TEST-a) -eq 3 ]] || fail "repeat: the planted fault is not seen in the number of runs"
+  git -C "$copy" checkout -q -- ci/repeat-browser-tests.sh
+
+  [[ $(parts_of HEAD) == 0 ]] || fail "repeat: parts without a test"
+  [[ $(parts_of HEAD~1) == 1 ]] || fail "repeat: one small file needs one part"
+  [[ $(parts_of HEAD~2) == 2 ]] || fail "repeat: two files need two parts"
+  [[ $(parts_of HEAD~3) == 3 ]] || fail "repeat: three files need three parts"
+  for name in {1..9}; do echo "test(\"TEST-$name\", () => {});"; done >"$copy/e2e/tests/TEST-many.spec.ts"
+  commit_copy
+  [[ $(parts_of HEAD~1) == 3 ]] || fail "repeat: nine tests in one file need three parts"
+  [[ $(parts_of HEAD~4) == 4 ]] || fail "repeat: four files need four parts"
+  for name in {10..17}; do echo "test(\"TEST-$name\", () => {});"; done >>"$copy/e2e/tests/TEST-many.spec.ts"
+  commit_copy
+  [[ $(parts_of HEAD~1) == 5 ]] || fail "repeat: 17 tests in one file need five parts"
+  for name in {18..40}; do echo "test(\"TEST-$name\", () => {});"; done >>"$copy/e2e/tests/TEST-many.spec.ts"
+  commit_copy
+  [[ $(parts_of HEAD~1) == 5 ]] || fail "repeat: more than five parts"
+  echo 'const check = test; check("TEST-hidden", () => {});' >"$copy/e2e/tests/TEST-hidden.spec.ts"
+  commit_copy
+  [[ $(parts_of HEAD~1) == 1 ]] || fail "repeat: a file whose tests the count does not see needs one part"
+  echo "ok   repeat: the number of parts"
+}
+
 repeat() { # commit in the copy, CA
   "$copy/ci/repeat-browser-tests.sh" "$1" HEAD "$2"
 }
@@ -261,14 +344,54 @@ YAML
   ! grep -qE '[0-9]+ (passed|failed)' "$work/log" || fail "the test in quarantine ran"
   git -C "$copy" checkout -q -- e2e/quarantine.yaml
 
-  change e2e/playwright.repeat.config.ts 's/repeatEach: 10/repeatEach: 1/'
+  change ci/repeat-browser-tests.sh 's/^repeats=10$/repeats=1/'
   expect "repeat: one run alone does not find it" 0 repeat HEAD~1 "$ca"
-  git -C "$copy" checkout -q -- e2e/playwright.repeat.config.ts
+  git -C "$copy" checkout -q -- ci/repeat-browser-tests.sh
+
+  test_parts
 
   plant_test TEST-slow '[]' 'await expect(page).toHaveTitle("TEST never", { timeout: 25_000 });'
   change ci/repeat-browser-tests.sh 's/^max_seconds=180$/max_seconds=5/'
   expect "repeat: tests over the time limit" 2 repeat HEAD~1 "$ca"
   names "Timed out waiting 5s"
+  test_left_processes
+}
+
+# The processes that work in the copy. ci/browser-tests.sh finds them in another way, so that one fault cannot
+# hide in both.
+left_in_copy() {
+  local place
+  for place in /proc/[0-9]*/cwd; do
+    if [[ $(readlink "$place" 2>/dev/null) == "$copy"/* ]]; then cut -d / -f 3 <<<"$place"; fi
+  done
+}
+
+# The planted test starts a process that never ends and writes into the copy, as a stopped browser can do.
+test_left_processes() {
+  local left end
+  cat >>"$copy/e2e/tests/TEST-slow.spec.ts" <<'TS'
+import { spawn } from "node:child_process";
+spawn("sh", ["-c", "while :; do date >TEST-left; sleep 0.1; done"], { detached: true, stdio: "ignore" }).unref();
+TS
+  commit_copy
+  expect "repeat: a run over the time limit with a process that never ends" 2 repeat HEAD~1 "$ca"
+  names "ended the processes that this run left"
+  left=$(left_in_copy)
+  [[ -z $left ]] || fail "repeat: a stopped run leaves processes"
+  echo "ok   repeat: a stopped run leaves no process"
+
+  change ci/browser-tests.sh 's/^  end_left .*/  true/'
+  expect "repeat: a planted fault does not end the processes" 2 repeat HEAD~1 "$ca"
+  left=$(left_in_copy)
+  [[ -n $left ]] || fail "repeat: the search finds no process that a run left"
+  echo "ok   repeat: the search finds the processes that a run left"
+  end=$((SECONDS + 10))
+  while [[ -n $left ]]; do
+    [[ $SECONDS -lt $end ]] || fail "repeat: the planted processes do not end"
+    xargs kill -KILL <<<"$left" 2>/dev/null || true
+    sleep 0.1
+    left=$(left_in_copy)
+  done
 }
 
 full_set() { "$copy/ci/full-browser-set.sh" "$ca" "$work/unstable"; }
@@ -311,6 +434,5 @@ test_local_ca
 test_switched_off
 test_hidden_output
 test_full_set
-# The last one, because a stopped run can still write into the copy.
 test_repeat
 echo "All planted faults were found"

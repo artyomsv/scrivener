@@ -326,6 +326,7 @@ Access column: **V** = row-level security by vault. **U** = row-level security b
 | `corpus.corpus_event` | `corpus` | P | Who uploaded, approved or withdrew, and when |
 | `audit.access_log` | `accesslog` | U by `LogUserId`, insert only | Access log |
 | `ops.runner_state` | `ops` | S | Last sign of life, version and signature age of each runner |
+| `ops.installation` | `storage` | S | The ID of this installation, for the marker of each bucket. One row, no user content, so no row-level security |
 | `ops.flyway_schema_history` | `db` | S | Flyway |
 
 Database roles:
@@ -346,9 +347,9 @@ S3 buckets (names from the configuration):
 
 | Bucket | Content |
 |---|---|
-| `vault` | Locked objects of all vaults |
+| `vault` | Locked objects of all vaults, and the marker `installation.json` |
 | `corpus` | Official files and their text. Readable |
-| `control` | Delete list and the state of the last backup (`ops/backup-status.json`), and the request for an extra backup (`ops/backup-request.json`). Not in the normal backup |
+| `control` | The marker `installation.json`, the delete list and the state of the last backup (`ops/backup-status.json`), and the request for an extra backup (`ops/backup-request.json`). Not in the normal backup |
 | `audit` | Daily copy of the access log, write-once. From the gate step |
 
 ---
@@ -377,16 +378,16 @@ An ID of another user always gives 404 `not_found`.
 |---|---|---|
 | GET `/api/public-config` | App name, limits, languages, version | A |
 | GET `/api/me` | Login state, roles, language, app state (9.1), remaining session times. Never extends a session | A |
-| GET `/api/auth/login` | Start the login. `?prompt=login` asks Keycloak for a fresh login | A |
+| GET `/api/auth/login` | Start the login. `?prompt=login` asks Keycloak for a fresh login and ends an old login at the app first; refused when `Sec-Fetch-Site` is `cross-site` | A |
 | GET `/api/auth/callback` | Return from Keycloak | A |
-| GET `/api/auth/logout` | End the login and all vault sessions of this login. The only GET with an effect; refused when `Sec-Fetch-Site` is `cross-site` | A |
+| GET `/api/auth/logout` | End the login and all vault sessions of this login. With the fresh login, the only GET with an effect; refused when `Sec-Fetch-Site` is `cross-site` | A |
 | POST `/api/auth/backchannel-logout` | Signed logout message from Keycloak. No CSRF header; the token signature is checked | A |
 | GET `/api/account` | Settings and account state | L |
 | PATCH `/api/account` | Change language or monthly AI limit | L |
-| POST `/api/account/deletion` | Delete the account. With a fresh check: at once. With only a fresh Keycloak login: after the waiting time | L |
+| POST `/api/account/deletion` | Delete the account. With a fresh check: at once. With only a fresh Keycloak login: after the waiting time | L, or V+F to delete at once |
 | DELETE `/api/account/deletion` | Cancel a deletion that still waits | L |
 | POST `/api/vault` | Create the vault in state `SETUP`. Field `restart`: first delete the own vault that is still in `SETUP` | L |
-| GET `/api/vault` | State, unlock methods (labels only if the vault is open), key change state | S |
+| GET `/api/vault` | State, unlock methods, key change state. Labels, the name and the persons only if the vault is open | S |
 | PATCH `/api/vault` | Vault name, persons of the household | V |
 | POST `/api/vault/checks` | Start a check for one purpose (9.4). Returns the IDs that the browser needs to make the unlock key | S |
 | PUT `/api/vault/checks/{checkId}/unlock-key` | Raw, 32 bytes. Opens the vault key. Purpose `UNLOCK` creates the vault session | S |
@@ -523,7 +524,7 @@ The sandbox may send `/job/v1/key` again with the **same** public key after a lo
 - Paging: `offset` and `limit` in the query (GET) or body (query paths). Answer: `{"items": [], "total": 0, "offset": 0, "limit": 50}`.
 - Versioned records send `version`. PATCH, PUT and decision requests send back the `version` that the user saw. A difference gives 409 `version_conflict`.
 - Create requests need `Idempotency-Key`. The same key with the same body gives the first answer again.
-- GET changes no record and no session state, except the logout. Three side effects are permitted: a line in the access log, a longer idle time if the request has `X-Docvault-Activity: user`, and the end of a vault session whose cookie comes with another login (01, section 10.4). Another site cannot send this header, and it cannot change a cookie.
+- GET changes no record and no session state, except the logout and the fresh login (`/api/auth/login?prompt=login`, which ends an old login at the app). Another site cannot start these two. Three side effects are permitted: a line in the access log, a longer idle time if the request has `X-Docvault-Activity: user`, and the end of a vault session whose cookie comes with another login (01, section 10.4). Another site cannot send this header, and it cannot change a cookie.
 
 ---
 
@@ -784,7 +785,7 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 403 | `role_missing` | The role is missing |
 | 403 | `origin_refused` | CSRF header, Origin or Sec-Fetch-Site is wrong |
 | 403 | `fresh_check_required` | No passed, unused check for this action |
-| 403 | `fresh_login_required` | The Keycloak login is too old for this action |
+| 403 | `fresh_login_required` | The Keycloak login is too old for this action, or the person did not type the password for it |
 | 403 | `consent_required` | No active consent for this provider and purpose |
 | 404 | `not_found` | Does not exist, or belongs to another user |
 | 405 | `method_not_allowed` | |
@@ -843,12 +844,12 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 There are no WebSockets and no server-sent events in the MVP. The browser polls one path.
 
 ```http
-GET /api/changes?after=0
+GET /api/changes?after=00000000-0000-4000-8000-000000000000-0
 ```
 
 ```json
 {
-  "cursor": "1",
+  "cursor": "00000000-0000-4000-8000-000000000000-1",
   "reset": false,
   "appState": "OPEN",
   "idleEndsAt": "1970-01-01T00:15:00Z",
@@ -862,7 +863,8 @@ GET /api/changes?after=0
 - An item says only that a record changed. It holds no content. The browser then reads the record again.
 - `kind`: `vault`, `unlock_method`, `vault_session`, `key_change`, `upload`, `document`, `value_set`, `split_plan`, `job`, `agent_run`, `proposal`, `open_question`, `period`, `filing`, `frozen_filing`, `consent`, `ai_use`, `account`.
 - `idleEndsAt` and `totalEndsAt` are there only while this browser has a vault session, also in `SETUP`.
-- The feed is in the memory of `vault-service`: the last 1,000 items per user (T). A cursor is an opaque text. If it is not known (restart, too old), the answer has `reset: true` and the browser reads all its data again.
+- The feed is in the memory of `vault-service`: the last 1,000 changed records per user (L67) and 20,000 of all users (L68). It goes away when no browser of the user asked for one hour (L69). A cursor is an opaque text. If it is not known (first request, restart, too old, of another user), the answer has `reset: true` and the browser reads all its data again.
+- There is one feed because there is one instance (TD3). With a second one, a browser would not hear the changes that the other one made.
 - Interval (T): 3 seconds while a job of the user is active, else 15 seconds. No polling in a hidden tab; one request when the tab becomes visible. After an error: pause doubles up to 60 seconds, with a random part.
 - **Polling never extends the idle time.** Only requests with `X-Docvault-Activity: user` do, and never more than the total time.
 - When `appState` is not `OPEN`, or a request gets `vault_locked`, the browser clears all opened data at once and tells other tabs (`BroadcastChannel` name `docvault`).
@@ -922,7 +924,7 @@ Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8
 
 ## 14. Limits
 
-All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. The numbers L67 to L69 are free. "Checked by" names the place that refuses; the UI also shows the limit.
+All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. "Checked by" names the place that refuses; the UI also shows the limit.
 
 | No. | Limit | Value | Key `docvault.` | Checked by |
 |---|---|---|---|---|
@@ -992,6 +994,9 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L64 | Export part | 1 GB | `export.part-bytes` | `vault-service` |
 | L65 | Warning for the operator: a price is older than | 90 days | `ai.price-max-age` | `vault-service` |
 | L66 | Memory of one index during a rebuild or a merge | 320 MiB | `index.max-rebuild` | `vault-service` |
+| L67 | Changed records in the change feed of one user | 1,000 | - | `vault-service` |
+| L68 | Changed records in the change feeds of all users | 20,000 | - | `vault-service` |
+| L69 | A change feed that nobody reads is kept | 1 h | - | `vault-service` |
 | L70 | Access log is kept | 12 months | `retention.access-log` | clean-up job |
 | L71 | Finished job rows are kept | 30 days | `retention.jobs` | `vault-service` |
 | L72 | Backups are kept | 35 days | part 09 | backup job |
@@ -1154,7 +1159,7 @@ Rules:
 2. The core knows the shapes above. It never tests for a special ID of a pack.
 3. Text for people is a key. The texts are in `ui/src/packs/<pack ID>/` in both languages. `originalName` is the official German name and is never translated.
 4. A pack never sets `CHECKED`. A guide field is `READY` only if all its values count as checked (9.6).
-5. The core checks each answer of a pack: known IDs only, money in the currency of the pack, and no `READY` field with an unchecked value.
+5. The core checks each answer of a pack: known IDs only, no document in a checklist item that says there is none, money in the currency of the pack, and no `READY` field with an unchecked value.
 6. Instructions and answer schemas travel in the job packet. `docproc` and `agent` hold no text of a pack.
 7. The version of the pack is stored in each value set, return and frozen return.
 8. Tax constants (limits, rates) are in the pack, each with a `SourceNeed` ID and a year. No constant comes from memory; the corpus must hold its source.

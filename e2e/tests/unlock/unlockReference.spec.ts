@@ -3,6 +3,7 @@ import { compareWithReference } from "../../fixtures/reference.ts";
 import {
   codeField,
   enterTestCode,
+  openKeyFields,
   openUnlock,
   TEST_CODE,
   TOO_MANY,
@@ -45,6 +46,15 @@ test(
       "reference-p03-ready-desktop-dark.png",
       "reference-p03-ready-phone-light.png",
     ]);
+
+    await openKeyFields(page);
+    expect(await compareWithReference(page, "p03", "recovery")).toEqual(
+      pictureOf("recovery"),
+    );
+    await page
+      .getByRole("button", { name: "Use the vault code", exact: true })
+      .click();
+    await expect(codeField(page)).toBeFocused();
 
     await codeField(page).fill(TEST_CODE.replace(/M$/, "N"));
     await codeField(page).press("Enter");

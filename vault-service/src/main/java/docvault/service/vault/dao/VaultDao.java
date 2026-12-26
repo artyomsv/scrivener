@@ -1,7 +1,9 @@
 package docvault.service.vault.dao;
 
 import docvault.service.db.Binder;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
+import docvault.service.vault.LockedRecord;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.VaultState;
 import jakarta.inject.Singleton;
@@ -51,6 +53,25 @@ public class VaultDao {
              WHERE id = ? AND epoch = ? AND owner_sub = current_setting('docvault.sub')
             """;
 
+    private static final String CONTENT =
+            """
+            SELECT v.id, v.version, v.locked_content, k.locked_key, k.epoch
+              FROM vault.vault v
+              JOIN vault.data_key k
+                ON k.vault_id = v.id AND k.record_type = 'vault' AND k.record_id = v.id
+               AND k.part = 'content' AND k.version = v.version
+             WHERE v.id = ? AND v.locked_content IS NOT NULL
+               AND v.owner_sub = current_setting('docvault.sub')
+            """;
+
+    private static final String SAVE_NEXT_CONTENT =
+            """
+            UPDATE vault.vault
+               SET version = version + 1, locked_content = ?, updated_at = now()
+             WHERE id = ? AND epoch = ? AND version = ?
+               AND owner_sub = current_setting('docvault.sub')
+            """;
+
     private static final String LAST_KEY_NUMBER =
             """
             SELECT last_key_number FROM vault.vault
@@ -69,12 +90,14 @@ public class VaultDao {
             UPDATE vault.vault SET state = 'ACTIVE'
              WHERE id = ? AND epoch = ? AND state = 'SETUP'
                AND owner_sub = current_setting('docvault.sub')
+            RETURNING version
             """;
 
     private static final String DELETE_SET_UP =
             """
             DELETE FROM vault.vault
              WHERE id = ? AND state = 'SETUP' AND owner_sub = current_setting('docvault.sub')
+            RETURNING version
             """;
 
     private static final String NEXT_EPOCH =
@@ -102,7 +125,11 @@ public class VaultDao {
 
     /** Makes the vault. False when this user has one, and also when there is no user row. */
     public boolean create(Tx tx, VaultId id) {
-        return tx.update(CREATE, statement -> statement.setObject(1, id.value())) == 1;
+        boolean isNew = tx.update(CREATE, statement -> statement.setObject(1, id.value())) == 1;
+        if (isNew) {
+            tellNewState(tx, id, 1);
+        }
+        return isNew;
     }
 
     /** The vault of the user of this transaction. Empty when this user has none. */
@@ -137,7 +164,51 @@ public class VaultDao {
         return save(tx, SAVE_METHOD_LIST_CHECK, vault, check);
     }
 
-    /** Its data key goes to {@link DataKeyDao} in the same transaction. */
+    /**
+     * The locked content with its data key. Empty before the first one, and also when the key is
+     * lost. {@link #proof} tells the two apart.
+     */
+    public Optional<LockedRecord> content(Tx tx, VaultRef vault) {
+        return tx.one(
+                CONTENT,
+                statement -> statement.setObject(1, vault.id().value()),
+                VaultDao::readContent);
+    }
+
+    private static LockedRecord readContent(ResultSet row) throws SQLException {
+        return new LockedRecord(
+                row.getObject("id", UUID.class),
+                row.getInt("version"),
+                row.getBytes("locked_content"),
+                row.getBytes("locked_key"),
+                row.getInt("epoch"));
+    }
+
+    /**
+     * Writes the next version. False when the vault has another version or another key now.
+     *
+     * @param version the one that the user saw
+     */
+    public boolean saveNextContent(Tx tx, VaultRef vault, int version, byte[] lockedContent) {
+        int changed =
+                tx.update(
+                        SAVE_NEXT_CONTENT,
+                        statement -> {
+                            statement.setBytes(1, lockedContent);
+                            statement.setObject(2, vault.id().value());
+                            statement.setInt(3, vault.epoch());
+                            statement.setInt(4, version);
+                        });
+        if (changed == 1) {
+            tx.changed(ChangeKind.VAULT, vault.id().value(), version + 1);
+        }
+        return changed == 1;
+    }
+
+    /**
+     * The first content. The version stays. Its data key goes to {@link DataKeyDao} in the same
+     * transaction.
+     */
     public boolean saveContent(Tx tx, VaultRef vault, byte[] lockedContent) {
         return save(tx, SAVE_CONTENT, vault, lockedContent);
     }
@@ -171,8 +242,13 @@ public class VaultDao {
      * With all its rows. False when it is not in SETUP. A stored object of the vault refuses it.
      */
     public boolean deleteSetUp(Tx tx, VaultRef vault) {
-        return tx.update(DELETE_SET_UP, statement -> statement.setObject(1, vault.id().value()))
-                == 1;
+        Optional<Integer> version =
+                tx.one(
+                        DELETE_SET_UP,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row -> row.getInt("version"));
+        version.ifPresent(last -> tellNewState(tx, vault.id(), last));
+        return version.isPresent();
     }
 
     /**
@@ -198,13 +274,22 @@ public class VaultDao {
 
     /** SETUP to ACTIVE. */
     public boolean activate(Tx tx, VaultRef vault) {
-        return tx.update(
+        Optional<Integer> version =
+                tx.one(
                         ACTIVATE,
                         statement -> {
                             statement.setObject(1, vault.id().value());
                             statement.setInt(2, vault.epoch());
-                        })
-                == 1;
+                        },
+                        row -> row.getInt("version"));
+        version.ifPresent(now -> tellNewState(tx, vault.id(), now));
+        return version.isPresent();
+    }
+
+    /** The state of the vault is a part of what the account shows first. */
+    private static void tellNewState(Tx tx, VaultId id, int version) {
+        tx.changed(ChangeKind.VAULT, id.value(), version);
+        tx.changed(ChangeKind.ACCOUNT, id.value());
     }
 
     /** The state of the same vault. */

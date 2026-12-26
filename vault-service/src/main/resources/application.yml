@@ -72,6 +72,8 @@ quarkus:
       tls-configuration-name: login
     authentication:
       pkce-required: true
+      # FreshLogins knows a real login by it. A renewed token has none.
+      nonce-required: true
       cookie-path: /api
       redirect-path: /api/auth/callback
       java-script-auto-redirect: false
