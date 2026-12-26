@@ -10,6 +10,7 @@ import docvault.service.period.dao.FrozenFilingDao;
 import docvault.service.period.dao.PeriodDao;
 import docvault.service.session.OpenVault;
 import docvault.service.session.RequestVault;
+import docvault.service.vault.LockedRecord;
 import docvault.service.vault.LockedRecords;
 import docvault.service.vault.NewVersion;
 import docvault.service.vault.dao.VaultRef;
@@ -68,7 +69,7 @@ class Filings {
     }
 
     private FilingView add(Tx tx, VaultRef ref, OpenVault open, PeriodId period, FilingId id) {
-        PeriodContentV1 year = period(tx, ref, open, period);
+        PeriodContentV1 year = opened(open, periods.oneThatStays(tx, ref, period));
         Pack pack =
                 packs.pack(year.packId())
                         .filter(found -> found.yearSupport(year.year()) == YearSupport.FULL)
@@ -110,7 +111,7 @@ class Filings {
     private FilingContentV1 changed(
             Tx tx, VaultRef ref, OpenVault open, LockedFiling stored, FilingChange wanted) {
         FilingContentV1 now = records.open(open, FILING, stored.record());
-        PeriodContentV1 year = period(tx, ref, open, stored.periodId());
+        PeriodContentV1 year = opened(open, periods.one(tx, ref, stored.periodId()));
         EntryChanges changes = EntryChanges.of(packs.pack(year.packId()), year.year());
         return new FilingContentV1(
                 now.packVersion(), changes.apply(now.entries(), wanted), now.frozenFingerprint());
@@ -131,9 +132,8 @@ class Filings {
         }
     }
 
-    private PeriodContentV1 period(Tx tx, VaultRef ref, OpenVault open, PeriodId id) {
-        return periods.one(tx, ref, id)
-                .map(record -> records.open(open, PERIOD, record))
+    private PeriodContentV1 opened(OpenVault open, Optional<LockedRecord> period) {
+        return period.map(record -> records.open(open, PERIOD, record))
                 .orElseThrow(Filings::notFound);
     }
 

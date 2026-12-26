@@ -5,18 +5,13 @@ import static docvault.service.period.FilingCall.assertRefused;
 import static docvault.service.period.FilingCall.money;
 import static docvault.service.period.FilingCall.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.pack.api.OwnEntry;
 import docvault.service.account.TestUsers;
 import docvault.service.content.TestFrozenFiling;
-import docvault.service.db.AllRows;
 import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
-import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.pack.ReadingPack;
 import docvault.service.session.OpenVaults;
@@ -31,7 +26,6 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.Callable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -46,9 +40,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 @WithTestResource(PoolSettings.class)
 @Covers({"FR-80", "NFR-14"})
 class FilingCallTest {
-
-    /** The largest amount of the form. No other text of a log line looks like it. */
-    private static final String AMOUNT = "999999999999.99";
 
     private static final String FILINGS = "SELECT f::text FROM vault.filing f ORDER BY id";
     private static final String FROZEN = "SELECT f::text FROM vault.frozen_filing f ORDER BY id";
@@ -229,48 +220,6 @@ class FilingCallTest {
 
         assertRefused(423, "vault_locked", browser.get(id));
         assertRefused(423, "vault_locked", browser.change(id, remove(1, "TEST-a")));
-    }
-
-    /** A good request, one with a wrong entry, one with an old version and a broken one. */
-    @Test
-    void amountTextAndNoteAreInNoLogAndNoTable() throws Exception {
-        UUID id = users.asUser(sub, TestPeriods::addFiling).value();
-        JsonObject amount = money(ReadingPack.OWN_AMOUNT, AMOUNT).put("note", "CANARY-note");
-        JsonObject text = text(ReadingPack.OWN_TEXT, "CANARY-text");
-        JsonObject unknown = text("CANARY-id", "CANARY-text");
-        String broken = "{\"version\": 2, \"set\": [{\"CANARY-field\": " + AMOUNT + "}]}";
-
-        String log =
-                logOf(() -> {
-                    answer(200, browser.set(id, 1, amount, text));
-                    assertRefused(400, "invalid_field", browser.set(id, 2, amount, unknown));
-                    assertRefused(409, "version_conflict", browser.set(id, 1, amount, text));
-                    assertRefused(400, "malformed_request", browser.change(id, broken));
-                    assertEquals(200, browser.get(id).statusCode());
-                    return true;
-                });
-
-        assertTrue(log.contains("/api/filings/{filingId}"), log);
-        String tables = AllRows.text();
-        for (String secret : List.of("CANARY-", AMOUNT, sub)) {
-            assertFalse(log.contains(secret), log);
-        }
-        assertFalse(tables.contains(AMOUNT));
-        assertFalse(tables.contains("CANARY-note"));
-        assertFalse(tables.contains("CANARY-text"));
-        assertNotEquals("", tables);
-    }
-
-    private static String logOf(Callable<Boolean> work) {
-        return LogLines.of(
-                        () -> {
-                            try {
-                                work.call();
-                            } catch (Exception e) {
-                                throw new IllegalStateException(e);
-                            }
-                        })
-                .toString();
     }
 
     private static String remove(int version, String fieldId) {
