@@ -40,16 +40,17 @@ def peeping(given: Packet, files: Mapping[int, Path], send: Send) -> Result:
     raise JobFailed("ocr_failed")
 
 
-def outputs_first(channel: Channel, public_key: bytes) -> Answer:
+class WatchedChannel(Channel):
     """Writes down the outputs at the time of the key. Nobody else can see them."""
-    if len(sys.argv) > 2:
-        found = [os.readlink(f"/proc/self/fd/{number}") for number in (0, 1, 2)]
-        Path(sys.argv[2]).write_text(json.dumps(found), encoding="ascii")
-    return _ask_packet(channel, public_key)
+
+    def ask_packet(self, public_key: bytes) -> Answer:
+        if len(sys.argv) > 2:
+            found = [os.readlink(f"/proc/self/fd/{number}") for number in (0, 1, 2)]
+            Path(sys.argv[2]).write_text(json.dumps(found), encoding="ascii")
+        return super().ask_packet(public_key)
 
 
-_ask_packet = Channel.ask_packet
-Channel.ask_packet = outputs_first  # type: ignore[method-assign]
+vars(program)["Channel"] = WatchedChannel
 if sys.argv[1] == "peep-open":
     vars(program)["hide_memory"] = lambda: None
 WORK = printing if sys.argv[1] == "print" else peeping
