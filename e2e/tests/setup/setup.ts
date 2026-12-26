@@ -91,3 +91,12 @@ export function hasFacts(page: Page, facts: string): Promise<boolean> {
     facts,
   );
 }
+
+/** The end of a saved recovery key needs the vault code once more. */
+export async function confirmNewKey(page: Page): Promise<void> {
+  const field = page
+    .getByRole("dialog", { name: "Confirm with your key", exact: true })
+    .getByLabel("Vault code", { exact: true });
+  await field.fill(TESTED_CODE);
+  await field.press("Enter");
+}

@@ -13,10 +13,10 @@ import { watchConsole } from "./watchConsole";
 
 // The set-up with a tested vault code, for the tests of the steps 4 to 6. The service is a fake.
 
-const VAULT = "00000000-0000-4000-8000-000000000003";
+export const VAULT = "00000000-0000-4000-8000-000000000003";
 const CODE_METHOD = "00000000-0000-4000-8000-000000000002";
 export const NEW_KEY = "00000000-0000-4000-8000-000000000005";
-const CHECK = "00000000-0000-4000-8000-000000000001";
+export const CHECK = "00000000-0000-4000-8000-000000000001";
 export const PUT_KEY = `PUT /api/vault/checks/${CHECK}/unlock-key`;
 export const CONTINUE = "Continue with your set-up";
 export const KEY_FOR = "Your recovery key opens the vault if the code is lost";
@@ -34,6 +34,8 @@ interface Call {
   /** Method and path. */
   name: string;
   body: unknown;
+  /** The ID of a fresh check. */
+  checkId?: string;
 }
 
 interface Service {
@@ -73,6 +75,7 @@ export function madeKey(more: object = { keyNumber: 1 }): void {
 
 function answerOf(name: string): Response {
   const answer = service.answers[name];
+  if (answer instanceof Response) return answer.clone();
   if (typeof answer === "object") return Response.json(answer);
   return new Response(JSON.stringify({ code: answer ?? "internal_error" }), {
     status: 409,
@@ -98,9 +101,11 @@ export function startService(): void {
     const name = `${init.method ?? "GET"} ${path}`;
     if (init.method !== "GET") {
       const { body } = init;
+      const checkId = new Headers(init.headers).get("X-Docvault-Check");
       service.calls.push({
         name,
         body: typeof body === "string" ? JSON.parse(body) : null,
+        ...(checkId === null ? {} : { checkId }),
       });
     }
     return service.answers[name] === LOST
@@ -145,6 +150,18 @@ export function unlock(code = VAULT_CODE): void {
     target: { value: code },
   });
   press("Unlock");
+}
+
+/** Enters the code in the dialog that asks before an action. */
+export async function confirmWith(
+  code: string,
+  title = "Confirm with your key",
+): Promise<void> {
+  await screen.findByRole("dialog", { name: title });
+  fireEvent.input(screen.getByLabelText("Vault code"), {
+    target: { value: code },
+  });
+  press("Confirm");
 }
 
 /** Goes on with a tested code to the button for the key. */

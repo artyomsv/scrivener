@@ -92,6 +92,8 @@ export class VaultPaths {
   #madeKeys = 0;
   #check: AskedCheck = { purpose: "", methodKind: "VAULT_CODE" };
   #isClosed = false;
+  /** A check for the end of a saved recovery key has passed, and no call has used it. */
+  #isConfirmed = false;
   #fault: Fault | undefined;
   #hold: Promise<void> | undefined;
 
@@ -198,8 +200,8 @@ export class VaultPaths {
   }
 
   /**
-   * A second method of a kind must name the first one (part 03, section 9). The real service cannot
-   * replace a saved recovery key yet: it answers vault_locked (artyomsv/scrivener#236).
+   * A second method of a kind must name the first one, and the end of a saved recovery key needs a fresh
+   * check (part 03, section 9).
    */
   #store(route: Route): object {
     const { kind, ...others } = route.request().postDataJSON() as {
@@ -208,9 +210,15 @@ export class VaultPaths {
     const fault = this.#takeFault();
     if (fault !== undefined) return { "TEST-fault": fault };
     // The set-up never replaces a vault code: "Start again" makes a new vault.
-    const old =
-      kind === "RECOVERY_KEY" ? this.#methods.get(kind)?.id : undefined;
-    expect(others).toEqual(old === undefined ? {} : { replaces: old });
+    const old = kind === "RECOVERY_KEY" ? this.#methods.get(kind) : undefined;
+    expect(others).toEqual(old === undefined ? {} : { replaces: old.id });
+    if (old?.state === "ENROLLED") {
+      const check = route.request().headers()["x-docvault-check"];
+      if (!this.#isConfirmed || check !== CHECK) {
+        return { "TEST-fault": { code: "fresh_check_required", status: 403 } };
+      }
+      this.#isConfirmed = false;
+    }
     this.#put(kind, "UNTESTED");
     return this.#methodView(kind);
   }
@@ -222,6 +230,15 @@ export class VaultPaths {
     // The service looks at the vault before the method. Only an unlock opens it.
     if (this.#isClosed && asked.purpose !== "UNLOCK") {
       return { code: "vault_locked", status: 423 };
+    }
+    if (asked.purpose === "REPLACE_RECOVERY_KEY") {
+      // No recovery key is tested yet, so only the vault code can confirm.
+      expect(asked).toEqual({
+        purpose: asked.purpose,
+        methodKind: "VAULT_CODE",
+      });
+      this.#check = { purpose: asked.purpose, methodKind };
+      return undefined;
     }
     const { id, state } = this.#methods.get(methodKind) ?? {};
     // Another tab has replaced this key.
@@ -244,6 +261,10 @@ export class VaultPaths {
   #take(key: string): object {
     const { purpose, methodKind } = this.#check;
     const method = this.#methods.get(methodKind);
+    if (purpose === "REPLACE_RECOVERY_KEY") {
+      this.#isConfirmed = true;
+      return this.#checkView("PASSED");
+    }
     if (purpose === "UNLOCK") {
       this.#isClosed = false;
       // An open vault without its recovery key stays in the set-up.

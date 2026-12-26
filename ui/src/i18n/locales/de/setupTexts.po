@@ -483,3 +483,7 @@ msgstr "Die Prüfgruppe hat ein falsches Zeichen."
 #. js-lingui-explicit-id
 msgid "recovery_key.is_vault_code"
 msgstr "Das ist Ihr Tresorcode, nicht Ihr Wiederherstellungsschlüssel."
+
+#. js-lingui-explicit-id
+msgid "setup.want_new_key"
+msgstr "Sie möchten einen neuen Wiederherstellungsschlüssel erstellen. Der auf dem älteren Papier öffnet dann nichts mehr."

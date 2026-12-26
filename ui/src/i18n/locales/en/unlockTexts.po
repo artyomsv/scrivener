@@ -159,3 +159,51 @@ msgstr "An open vault locks 15 minutes after your last action."
 #. js-lingui-explicit-id
 msgid "unlock.lost_all"
 msgstr "I lost all my keys"
+
+#. js-lingui-explicit-id
+msgid "fresh.title"
+msgstr "Confirm with your key"
+
+#. js-lingui-explicit-id
+msgid "fresh.again"
+msgstr "Confirm again with your key"
+
+#. js-lingui-explicit-id
+msgid "fresh.type_key"
+msgstr "Type the recovery key"
+
+#. js-lingui-explicit-id
+msgid "fresh.confirm"
+msgstr "Confirm"
+
+#. js-lingui-explicit-id
+msgid "fresh.busy"
+msgstr "Checking..."
+
+#. js-lingui-explicit-id
+msgid "fresh.use_key"
+msgstr "Use the recovery key"
+
+#. js-lingui-explicit-id
+msgid "fresh.valid"
+msgstr "The confirmation is valid for 2 minutes and for this action only."
+
+#. js-lingui-explicit-id
+msgid "fresh.too_old"
+msgstr "The confirmation was valid for 2 minutes. This time is over."
+
+#. js-lingui-explicit-id
+msgid "fresh.nothing_done"
+msgstr "Nothing was done."
+
+#. js-lingui-explicit-id
+msgid "fresh.older_code"
+msgstr "Is it an older code? Use the newest one."
+
+#. js-lingui-explicit-id
+msgid "fresh.older_paper"
+msgstr "Is it an older paper? Use the newest one."
+
+#. js-lingui-explicit-id
+msgid "fresh.not_affected"
+msgstr "Your vault and your documents are not affected."

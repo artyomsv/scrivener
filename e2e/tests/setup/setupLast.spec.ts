@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../fixtures/vaultCode.ts";
 import {
+  confirmNewKey,
   KEY_CALLS,
   keyFields,
   keySheet,
@@ -94,6 +95,7 @@ test(
 
     await press(page, "Make a new key");
     await press(page, SHOW);
+    await confirmNewKey(page);
     await vaultCode.readSheet(keySheet(page));
     await press(page, DONE);
     await expect(stepHeading(page, TYPE)).toBeFocused();
@@ -116,6 +118,7 @@ test(
     await other.goto("/setup");
     await openVault(other);
     await press(other, SHOW);
+    await confirmNewKey(other);
     await expect(keySheet(other)).toBeVisible();
     await other.close();
 

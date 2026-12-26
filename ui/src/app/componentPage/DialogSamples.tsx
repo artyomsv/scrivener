@@ -5,6 +5,8 @@ import { Button } from "../../design/primitives/Button";
 import { Dialog } from "../../design/primitives/Dialog";
 import { SidePanel } from "../../design/primitives/SidePanel";
 import { useText } from "../../i18n/useText";
+import { FreshCheckDialog } from "../freshCheck/FreshCheckDialog";
+import { useFreshCheck } from "../freshCheck/useFreshCheck";
 import styles from "./ComponentPage.module.css";
 import { Sample } from "./Sample";
 
@@ -161,6 +163,7 @@ const LAYERS = [
   "long dialog",
   "side panel",
   "leave question",
+  "fresh check",
 ] as const;
 type Layer = (typeof LAYERS)[number];
 
@@ -170,6 +173,7 @@ export function DialogSamples(): ReactElement {
   const [isAsking, setAsking] = useState(false);
   const [isWarned, setWarned] = useState(false);
   const [deleted, setDeleted] = useState(0);
+  const { asked, confirm } = useFreshCheck();
 
   function close(): void {
     setLayer(undefined);
@@ -183,7 +187,18 @@ export function DialogSamples(): ReactElement {
             key={each}
             size="small"
             onPress={() => {
-              setLayer(each);
+              if (each !== "fresh check") {
+                setLayer(each);
+                return;
+              }
+              // The words of design/reference/dialogs/fresh-check.
+              void confirm(
+                {
+                  purpose: "EXPORT",
+                  words: "You want to export all your documents.",
+                },
+                () => Promise.resolve(),
+              );
             }}
           >
             {`Open the ${each}`}
@@ -228,6 +243,7 @@ export function DialogSamples(): ReactElement {
           setAsking(true);
         }}
       />
+      <FreshCheckDialog appName="Scrivener" asked={asked} />
       <LeaveQuestion
         isAsking={layer === "leave question"}
         onStay={close}

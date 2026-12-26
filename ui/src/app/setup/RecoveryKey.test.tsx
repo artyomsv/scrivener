@@ -2,7 +2,9 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { switchLanguage } from "../../i18n/switchLanguage";
 import {
+  CHECK,
   CODE,
+  confirmWith,
   CONTINUE,
   heading,
   KEY_FOR,
@@ -116,13 +118,15 @@ it.each<[string, object, string, boolean]>([
     madeKey(answer);
     await openStep();
     press(SHOW);
+    if (state === "ENROLLED") await confirmWith(VAULT_CODE);
     await shownKey();
     screen.getByText(facts);
     expect(screen.queryByText(OLD_PAPER) !== null).toBe(hasOldPaper);
-    expect(service.calls[0]?.body).toEqual({
-      kind: "RECOVERY_KEY",
-      replaces: OLD_KEY,
-    });
+    const [made] = service.calls.filter(
+      ({ name }) => name === "POST /api/vault/methods",
+    );
+    expect(made?.body).toEqual({ kind: "RECOVERY_KEY", replaces: OLD_KEY });
+    expect(made?.checkId).toBe(state === "ENROLLED" ? CHECK : undefined);
   },
 );
 
@@ -158,9 +162,36 @@ it("makes the next key after the page was left", async () => {
   unlock();
   await heading(KEY_FOR);
   press(SHOW);
+  await confirmWith(VAULT_CODE);
   await shownKey();
   screen.getByText("Key no. 2, 01.01.1970");
   screen.getByText(OLD_PAPER);
+});
+
+it("keeps the saved key when the person does not confirm", async () => {
+  service.answers["GET /api/vault"] = vaultWith(CODE, keyMethod("ENROLLED"));
+  await openStep();
+  press(SHOW);
+  await screen.findByRole("dialog", { name: "Confirm with your key" });
+  screen.getByText(/^You want to make a new recovery key\./);
+  // No recovery key is tested yet.
+  expect(screen.queryByRole("button", { name: /recovery key/ })).toBeNull();
+  press("Cancel");
+  await waitFor(() => {
+    expect(document.activeElement?.textContent).toBe(SHOW);
+  });
+  expect(service.calls).toEqual([]);
+  expect(screen.queryByText("No key was made.")).toBeNull();
+});
+
+it("goes back to the code when the vault closed before the confirmation", async () => {
+  service.answers["GET /api/vault"] = vaultWith(CODE, keyMethod("ENROLLED"));
+  await openStep();
+  service.answers["POST /api/vault/checks"] = "vault_locked";
+  press(SHOW);
+  await confirmWith(VAULT_CODE);
+  await screen.findByText("Your session ended for safety.");
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("keeps the key on its sheet when the language changes", async () => {

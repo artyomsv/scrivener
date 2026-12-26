@@ -10,7 +10,7 @@ export interface Reaction {
   /** "opened" is the data of the open vault. "all" is also the data that needs only the login. */
   clear?: "opened" | "all";
   goTo?: ReactionPage;
-  ask?: "conflict" | "consent" | "freshCheck";
+  ask?: "conflict" | "consent";
 }
 
 export const REACTIONS: ReadonlyMap<string, Reaction> = new Map<
@@ -26,8 +26,6 @@ export const REACTIONS: ReadonlyMap<string, Reaction> = new Map<
   ["version_conflict", { ask: "conflict" }],
   ["consent_required", { ask: "consent" }],
   ["consent_outdated", { ask: "consent" }],
-  ["fresh_check_required", { ask: "freshCheck" }],
-  ["check_expired", { ask: "freshCheck" }],
 ]);
 
 export interface ReactionHandlers {
@@ -37,8 +35,6 @@ export interface ReactionHandlers {
   conflict: (error: ApiError) => void;
   /** Opens D-AI-CONSENT. */
   consent: (error: ApiError) => void;
-  /** Opens D-FRESH-CHECK again, once per action. */
-  freshCheck: (error: ApiError) => void;
 }
 
 let registered: readonly Partial<ReactionHandlers>[] = [];

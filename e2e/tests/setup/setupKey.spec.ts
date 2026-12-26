@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../fixtures/vaultCode.ts";
 import {
+  confirmNewKey,
   hasFacts,
   KEY_CALLS,
   keySheet,
@@ -128,6 +129,7 @@ test(
 
     await openVault(page);
     await press(page, SHOW);
+    await confirmNewKey(page);
     await vaultCode.readSheet(keySheet(page));
     // Also after a reload, two papers never have the same number.
     expect(await hasFacts(page, "Key no. 2, 01.01.1970")).toBe(true);
@@ -144,6 +146,7 @@ test(
     await expect(stepHeading(page, KEY_FOR)).toBeFocused();
     paths.refuseOnce({ code: "vault_locked", status: 423 });
     await press(page, SHOW);
+    await confirmNewKey(page);
     await expect(stepHeading(page, CONTINUE)).toBeFocused();
     await expect(page.getByRole("main")).toContainText(
       "Your session ended for safety.",

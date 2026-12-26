@@ -1,0 +1,5 @@
+/* The sizes of design/reference, dialog fresh-check. */
+.valid {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}

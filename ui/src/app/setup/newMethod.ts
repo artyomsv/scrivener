@@ -11,11 +11,13 @@ interface NewMethodInput {
 export function storeMethod(
   json: NewMethodInput,
   idempotencyKey: string,
+  checkId?: string,
 ): Promise<MethodView> {
   return apiFetch("/api/vault/methods", {
     method: "POST",
     json,
     userAction: true,
     idempotencyKey,
+    ...(checkId === undefined ? {} : { checkId }),
   });
 }
