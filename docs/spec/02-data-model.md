@@ -220,6 +220,8 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - `FrozenFilingDao` gives a `LockedFrozenFiling`: the `LockedRecord` with the version 1, the ID of the return and the time of the freeze. A list has the newest copy first. Its only `UPDATE` takes a `RelockedCopy` (section 6.13).
 - `DataKeys` of `docvault.service.vault` deletes the data keys of a record for the other features, because they may not use `DataKeyDao`. It takes the names of the records (`RecordName`: type and ID) and deletes the keys of all their versions.
 - `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document and the ID of its upload. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
+- `UploadDao` gives a `LockedUpload`: the `LockedRecord` of the upload and the time of its announcement.
+- For the limits of an announcement (part 05, section 3.2), three services count for `document`: `Vaults.lockMine` locks the row of the vault, `Deletions.planned` counts the planned deletions, and `OriginalFiles` adds the sizes of the original files.
 - `UploadDao.update` and `DocumentDao.update` refuse with `version_conflict` or `not_found` themselves (statement 13.3). `IndexSnapshotDao` answers yes or no, because no user waits for a snapshot.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.

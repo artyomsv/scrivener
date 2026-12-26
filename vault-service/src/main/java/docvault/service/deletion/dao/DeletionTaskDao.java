@@ -29,6 +29,13 @@ public class DeletionTaskDao {
             VALUES (?, current_setting('docvault.sub'), ?, ?, ?, 'ROWS', 'RUNNING')
             """;
 
+    private static final String PLANNED =
+            """
+            SELECT count(*) FROM vault.deletion_task
+             WHERE sub = current_setting('docvault.sub') AND vault_id = ? AND target_type = ?
+               AND state = 'PLANNED'
+            """;
+
     private static final String CANCEL =
             """
             UPDATE vault.deletion_task SET state = 'CANCELLED', finished_at = now()
@@ -72,6 +79,18 @@ public class DeletionTaskDao {
                     statement.setObject(4, targetId);
                     statement.setDouble(5, (double) wait.toSeconds());
                 });
+    }
+
+    /** How many deletions of this kind are planned and have not started. */
+    public int planned(Tx tx, VaultRef vault, DeletionTarget target) {
+        return tx.one(
+                        PLANNED,
+                        statement -> {
+                            statement.setObject(1, vault.id().value());
+                            statement.setString(2, target.name());
+                        },
+                        row -> row.getInt(1))
+                .orElseThrow();
     }
 
     /** Adds the task of a deletion whose rows go in the same transaction. */

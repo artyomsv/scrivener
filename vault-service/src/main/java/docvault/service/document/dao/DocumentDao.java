@@ -43,6 +43,8 @@ public class DocumentDao {
     private static final String OF_UPLOAD =
             SELECT + " AND d.upload_id = ? ORDER BY d.created_at, d.id";
 
+    private static final String COUNT = "SELECT count(*) FROM vault.document WHERE vault_id = ?";
+
     /** Statement 13.3 of part 02. */
     private static final String UPDATE =
             """
@@ -87,6 +89,15 @@ public class DocumentDao {
                     statement.setObject(2, upload.value());
                 },
                 DocumentDao::read);
+    }
+
+    /** All documents of the vault. */
+    public int count(Tx tx, VaultRef vault) {
+        return tx.one(
+                        COUNT,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row -> row.getInt(1))
+                .orElseThrow();
     }
 
     /**

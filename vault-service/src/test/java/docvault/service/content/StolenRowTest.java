@@ -195,7 +195,7 @@ class StolenRowTest {
 
             @Override
             public LockedRecord one(Tx tx, VaultRef vault, UUID id) {
-                return UPLOADS.one(tx, vault, new UploadId(id)).orElseThrow();
+                return UPLOADS.one(tx, vault, new UploadId(id)).orElseThrow().record();
             }
         };
     }
