@@ -7,6 +7,8 @@ import {
 } from "@playwright/test";
 import { target } from "../target.ts";
 import { hideCodes } from "./codeText.ts";
+import { isKnownLine } from "./knownLines.ts";
+import { isInPicture, waitForMessages } from "./picture.ts";
 
 // T-UIX-02: no CSP violation, no console output and no request to another origin, in every test.
 // e2e/self-test holds one page with a planted fault for each listener.
@@ -127,22 +129,15 @@ function listenForRequests(context: BrowserContext, report: Report) {
   });
 }
 
-/** Messages of a page arrive in their order, so after this answer all older ones are here. */
-async function waitForMessages(context: BrowserContext) {
-  await Promise.all(
-    context.pages().map((page) =>
-      // A page that is closed or on its way to another one has no answer.
-      page.evaluate(() => null).catch(() => null),
-    ),
-  );
-}
-
 /** Each browser test uses this "test". The lint refuses the one of Playwright. */
 export const test = base.extend<{ pageListeners: undefined }>({
   pageListeners: [
     async ({ context }, use) => {
       const findings: string[] = [];
+      const browser = context.browser()?.browserType().name() ?? "";
       const report: Report = (kind, page, detail) => {
+        const isPicture = page !== null && isInPicture(page);
+        if (isKnownLine({ kind, detail }, { browser, isPicture })) return;
         // The detail can hold an address or a text of the page, so a stage does not show it.
         const shown =
           target.userSource === "local" ? hideCodes(detail).slice(0, 300) : "";
@@ -152,7 +147,7 @@ export const test = base.extend<{ pageListeners: undefined }>({
       listenForRequests(context, report);
       await listenForCsp(context, report);
       await use(undefined);
-      await waitForMessages(context);
+      await Promise.all(context.pages().map(waitForMessages));
       if (findings.length > 0) {
         throw new Error(
           ["The listeners found:", ...findings].join("\n  finding: "),

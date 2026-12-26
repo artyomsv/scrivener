@@ -1,3 +1,4 @@
+import { setTimeout as wait } from "node:timers/promises";
 import type { JSHandle, Page } from "@playwright/test";
 
 // The functions inside "evaluate" run in the browser, so they cannot use another function of this file.
@@ -101,6 +102,29 @@ async function goToStart(page: Page) {
   });
 }
 
+/**
+ * Two browsers of the full run are slower than the test. After the last control of the page, Firefox can
+ * need a second Tab to leave it. A trap holds this one too. WebKit scrolls a moment after the focus moved.
+ */
+async function goToNext(
+  page: Page,
+  stops: JSHandle<Element[]>,
+  last: number,
+): Promise<Stop | null> {
+  const browser = page.context().browser()?.browserType().name();
+  await page.keyboard.press("Tab");
+  let stop = await stops.evaluate(readFocus);
+  if (browser === "firefox" && stop?.index === last) {
+    await page.keyboard.press("Tab");
+    if ((await stops.evaluate(readFocus)) === null) return null;
+  }
+  for (let tries = 0; stop?.isInView === false && tries < 10; tries += 1) {
+    await wait(50);
+    stop = await stops.evaluate(readFocus);
+  }
+  return stop;
+}
+
 async function walk(page: Page, stops: JSHandle<Element[]>): Promise<string[]> {
   const names = await stops.evaluate((elements) =>
     elements.map(
@@ -114,8 +138,7 @@ async function walk(page: Page, stops: JSHandle<Element[]>): Promise<string[]> {
   const seen = new Set<number>();
   await goToStart(page);
   for (let last = -1; ;) {
-    await page.keyboard.press("Tab");
-    const stop = await stops.evaluate(readFocus);
+    const stop = await goToNext(page, stops, last);
     if (stop?.index === last) faults.push(`the focus stays on "${stop.name}"`);
     if (stop === null || seen.has(stop.index)) break;
     seen.add(stop.index);

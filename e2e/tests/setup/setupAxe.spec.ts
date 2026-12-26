@@ -2,6 +2,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { pageFaults } from "../../fixtures/accessibility.ts";
 import { expect, test } from "../../fixtures/listeners.ts";
+import { takePicture } from "../../fixtures/picture.ts";
 import { showWholePage } from "../../fixtures/reference.ts";
 import { roomAboveBar, turnOnSetup, useTestCode, VaultPaths } from "./setup.ts";
 
@@ -52,7 +53,7 @@ async function expectRoomAboveBar(page: Page, { field }: Words, name: string) {
   });
   expect(await roomAboveBar(code)).toBeGreaterThanOrEqual(16);
   await showWholePage(page);
-  await page.screenshot({ path: path.join(PICTURES, name), scale: "css" });
+  await takePicture(page, { path: path.join(PICTURES, name), scale: "css" });
 }
 
 async function expectNoFaults(page: Page, heading: string): Promise<void> {

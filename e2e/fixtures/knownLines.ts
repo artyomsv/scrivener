@@ -1,0 +1,54 @@
+/** What a listener found in a page, as the listeners report it. */
+export interface Finding {
+  kind: string;
+  detail: string;
+}
+
+interface Moment {
+  /** "chromium", "firefox" or "webkit". */
+  browser: string;
+  /** The test takes a picture of this page now. */
+  isPicture: boolean;
+}
+
+interface KnownLine extends Finding {
+  onlyInPicture: boolean;
+}
+
+// All lines of WebKit that are no fault of the app. A line with one other letter is a finding.
+const WEBKIT: KnownLine[] = [
+  {
+    // Our server sends Cross-Origin-Opener-Policy, which protects the page, and not the second header that
+    // SharedArrayBuffer needs. The app does not use this function. Only WebKit writes a line about it.
+    kind: "console",
+    detail:
+      "warning: This document is not cross-origin isolated because the Cross-Origin-Embedder-Policy header is missing (it must be 'require-corp'). window.crossOriginIsolated is false and SharedArrayBuffer is unavailable.",
+    onlyInPicture: false,
+  },
+  // Before a picture, Playwright puts an empty style element into the page, and only in WebKit. Our CSP
+  // refuses it. The same style element from the app gives the same two lines, so they are permitted only
+  // while the test takes a picture.
+  {
+    kind: "console",
+    detail:
+      "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+    onlyInPicture: true,
+  },
+  {
+    kind: "CSP",
+    detail: "style-src-elem blocked inline",
+    onlyInPicture: true,
+  },
+];
+
+export function isKnownLine(found: Finding, moment: Moment): boolean {
+  return (
+    moment.browser === "webkit" &&
+    WEBKIT.some(
+      ({ kind, detail, onlyInPicture }) =>
+        kind === found.kind &&
+        detail === found.detail &&
+        (moment.isPicture || !onlyInPicture),
+    )
+  );
+}

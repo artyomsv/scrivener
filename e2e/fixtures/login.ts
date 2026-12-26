@@ -80,8 +80,13 @@ export function codeField(page: Page): Locator {
   return page.getByRole("textbox", { name: "One-time code", exact: true });
 }
 
+/**
+ * With a click, as a person does it. Firefox writes a warning about a site that sends a person to another
+ * one without a click.
+ */
 export async function sendPassword(page: Page, user: TestUser): Promise<void> {
-  await page.goto("/api/auth/login");
+  await page.goto("/");
+  await page.getByRole("link", { name: "Log in", exact: true }).click();
   await enter(
     page.getByRole("textbox", { name: "Username", exact: true }),
     user.name,
