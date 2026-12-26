@@ -88,7 +88,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
         silent = silentPort();
         settings.put("docvault.login.url", "https://localhost:" + door.port() + "/realms/docvault");
         // The service has 10 seconds, and MeTest looks at that value.
-        settings.put("quarkus.oidc.connection-timeout", "3S");
+        settings.put("quarkus.tls.login.handshake-timeout", "3S");
         settings.put(PASSWORD, password);
         settings.put(KEY, key);
         return settings;

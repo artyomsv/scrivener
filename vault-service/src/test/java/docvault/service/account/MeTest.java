@@ -58,7 +58,7 @@ class MeTest {
         assertEquals(
                 "10S",
                 ConfigProvider.getConfig()
-                        .getValue("quarkus.oidc.connection-timeout", String.class));
+                        .getValue("quarkus.tls.login.handshake-timeout", String.class));
     }
 
     /** The whole answer, so a new field is seen here. */
