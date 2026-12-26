@@ -11,9 +11,6 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 /** The delete list in S3. The settings name the bucket "control". */
 public final class S3DeleteList implements DeleteList, AutoCloseable {
 
-    /** Part 02, section 12.1. The backup job reads this form. */
-    private static final String KEY = "deleted/%s/%s.json";
-
     private static final String CONTENT_TYPE = "application/octet-stream";
 
     private final S3Client client;
@@ -40,12 +37,13 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
         }
     }
 
+    /** The backup job reads this form of the name (docs/spec/02, section 12.1). */
     @Override
     public void add(LocalDate day, UUID name, byte[] entry) {
         PutObjectRequest request =
                 PutObjectRequest.builder()
                         .bucket(bucket)
-                        .key(KEY.formatted(day, name))
+                        .key("deleted/%s/%s.json".formatted(day, name))
                         .contentType(CONTENT_TYPE)
                         .build();
         try {

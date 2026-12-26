@@ -11,8 +11,7 @@ import java.time.ZoneOffset;
  * time, and nothing about the content.
  *
  * @param at after the rows were gone. A restore compares it with the time of the backup, so it
- *     keeps its parts of a second: a rounded time could lie before a backup that still has the
- *     rows
+ *     keeps its parts of a second: a rounded time could lie before a backup that still has the rows
  */
 record DeleteListEntry(DeletionTask task, Instant at) {
 

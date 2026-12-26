@@ -126,7 +126,8 @@ class DeletionTaskDaoTest {
                 List.of(DeletionTarget.UPLOAD, DeletionTarget.DOCUMENT),
                 found.stream().map(TaskRow::target).sorted().toList());
         for (TaskRow row : found) {
-            assertEquals(new TaskRow(row.id(), user, vault, row.target(), target, DeletionStep.NEW),
+            assertEquals(
+                    new TaskRow(row.id(), user, vault, row.target(), target, DeletionStep.NEW),
                     row);
             assertFalse(row.toString().contains(user), row::toString);
         }
@@ -157,11 +158,11 @@ class DeletionTaskDaoTest {
         UUID task = onlyTask(a).id();
 
         assertFalse(cancel(b));
-        assertFalse(users.holds(
-                b,
-                users.load(a),
-                (tx, vault) ->
-                        DAO.cancel(tx, vault, DeletionTarget.UPLOAD, target)));
+        assertFalse(
+                users.holds(
+                        b,
+                        users.load(a),
+                        (tx, vault) -> DAO.cancel(tx, vault, DeletionTarget.UPLOAD, target)));
         assertFalse(startRows(b, task));
         change(b, task);
 

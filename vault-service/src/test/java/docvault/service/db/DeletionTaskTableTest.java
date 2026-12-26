@@ -98,9 +98,7 @@ class DeletionTaskTableTest {
     /** Else a task for one record could become the deletion of another one. */
     @ParameterizedTest
     @ValueSource(
-            strings = {
-                "id", "sub", "vault_id", "target_type", "target_id", "created_at", "due_at"
-            })
+            strings = {"id", "sub", "vault_id", "target_type", "target_id", "created_at", "due_at"})
     void theOtherColumnsNeverChange(String column) {
         assertRefused(
                 Role.APP, USER + "UPDATE vault.deletion_task SET %1$s = %1$s".formatted(column));
@@ -171,8 +169,7 @@ class DeletionTaskTableTest {
                 "INSERT INTO vault.deletion_task (id, sub, target_type, target_id)"
                         + " VALUES (gen_random_uuid(), 'TEST-deletion-a', %s)";
 
-        assertConstraint(
-                "deletion_task_vault_ck", insert.formatted("'UPLOAD', gen_random_uuid()"));
+        assertConstraint("deletion_task_vault_ck", insert.formatted("'UPLOAD', gen_random_uuid()"));
         run(Role.APP, "BEGIN; " + USER + insert.formatted("'ACCOUNT', NULL") + "; ROLLBACK");
     }
 

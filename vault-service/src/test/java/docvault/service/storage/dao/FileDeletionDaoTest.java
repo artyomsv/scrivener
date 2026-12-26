@@ -100,23 +100,24 @@ class FileDeletionDaoTest {
         VaultRef vaultOfA = users.load(a);
 
         assertEquals(List.of(), mark(b, rows));
-        assertTrue(users.holds(
-                b,
-                vaultOfA,
-                (tx, vault) ->
-                        DAO.mark(tx, vault, rows.upload().value(), HOUR).isEmpty()));
+        assertTrue(
+                users.holds(
+                        b,
+                        vaultOfA,
+                        (tx, vault) -> DAO.mark(tx, vault, rows.upload().value(), HOUR).isEmpty()));
         assertEquals("1 1 4 1 0", TestUploads.counts(users, a));
 
         mark(a, rows);
         deleteRow(b, due(rows));
-        assertTrue(users.holds(
-                b,
-                vaultOfA,
-                (tx, vault) -> {
-                    DAO.deleteRows(tx, vault, List.of(due(rows)));
-                    return DAO.due(tx, vault, 10).isEmpty()
-                            && !DAO.isLeft(tx, vault, rows.upload().value());
-                }));
+        assertTrue(
+                users.holds(
+                        b,
+                        vaultOfA,
+                        (tx, vault) -> {
+                            DAO.deleteRows(tx, vault, List.of(due(rows)));
+                            return DAO.due(tx, vault, 10).isEmpty()
+                                    && !DAO.isLeft(tx, vault, rows.upload().value());
+                        }));
         assertEquals("1 1 4 1 1", TestUploads.counts(users, a));
     }
 

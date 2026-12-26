@@ -80,8 +80,7 @@ class DeletionStepsTest {
 
         JsonObject entry = new JsonObject(test.list.entries.values().iterator().next());
         assertEquals(Set.of("vaultId", "targetType", "targetId", "at"), entry.fieldNames());
-        assertEquals(
-                test.users.load(user).id().value().toString(), entry.getString("vaultId"));
+        assertEquals(test.users.load(user).id().value().toString(), entry.getString("vaultId"));
         assertEquals("UPLOAD", entry.getString("targetType"));
         assertEquals(upload.upload().value().toString(), entry.getString("targetId"));
         // Not rounded: a backup of the same second can still have the rows.
