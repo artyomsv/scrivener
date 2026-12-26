@@ -155,7 +155,6 @@ public class PeriodDao {
                 row -> new RecordName(recordType, row.getObject("id", UUID.class)));
     }
 
-    /** Nobody can open a period without its key again, so this is a fault and no empty answer. */
     /**
      * A lost data key is no fault here. The list still names this period (docs/spec/03, section
      * 14).
