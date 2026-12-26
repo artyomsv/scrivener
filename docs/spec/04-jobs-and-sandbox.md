@@ -1224,7 +1224,7 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 
 | Part | Rule |
 |---|---|
-| Base | Slim Python image by digest, German locale |
+| Base | Empty. Python and the German locale come from the slim Python image by digest, see below |
 | ClamAV | `clamscan` only. No daemon, no `freshclam`, no signatures in the image |
 | PDF and images | pypdfium2, Pillow |
 | Layout and tables | docling, CPU build |
@@ -1232,10 +1232,12 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 | Barcodes | A PDF417 reader, chosen with `STATEMENT_IMPORT` (S). Not in the MVP image |
 | Crypto | Tink for Python 1.16.1, in one file `docproc/crypto.py`. The rules for it are in [01, section 5](01-keys-and-sessions.md#5-envelopes) |
 | Models | In the image under `/models`, listed in `models.lock` with source, licence and SHA-256. The build fails if a hash is different |
-| Not in the image | The programs curl, wget and git, a compiler, the package manager cache, test files |
+| Not in the image | A shell, a package manager, the public certificates (section 9.2, rule 3: only the certificate of the gateway counts), the programs curl, wget and git, a compiler, test files |
 | In the image, although it can use a network | The library `libcurl`. ClamAV of Debian needs it. Only the program `curl` is forbidden. The wall against the network is section 17, not this list |
 
-**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. It also has pypdfium2, but no job uses it yet. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
+**How a file comes into the image.** The image starts empty. `deploy/images/docproc-root.py` runs in the build and copies Python, our packages, the German locale and two users. It asks the loader of Debian which libraries these programs need, and copies them with the entry and the licence text of their package. A new Python package, for example for OCR, is one row in `docproc/requirements.txt`. The libraries that it needs are found and copied, but only from packages that are in the stage `docproc-system` of `bases.Dockerfile`: so a new one of Debian is added there. When it is not there, the build stops and names it. A program of Debian, for example ClamAV, is one more package in this stage and one path in the list `PROGRAMS`. Models are a layer of their own. A library that no file names, because a program loads it later by its name, is found by the tests that run inside of the image.
+
+**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. With pypdfium2 it has the steps of `SCAN` behind the virus scan. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. `SCAN` ends with `internal_error` too as long as the virus scan is missing: no file counts as clean without one. Nobody looks for a bank statement yet, so `statementFound` is always `false`. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
 
 Fixed environment in the image: `DOCLING_ARTIFACTS_PATH=/models`, `HF_HUB_OFFLINE=1`, `OMP_NUM_THREADS=4`, `HOME=/work/home`, `TMPDIR=/work/tmp`, `PYTHONDONTWRITEBYTECODE=1`. RapidOCR uses ONNX Runtime, so also `ORT_DISABLE_TELEMETRY=1`: its telemetry is on by default and wrote a device ID and an event store to `HOME` and `TMPDIR`. With this value it wrote nothing. The remote services of docling stay off (its default). docling can [run without a network](https://docling-project.github.io/docling/faq/) if the models are present. The tools also run with a read-only root file system and the settings of 15.2, without a network ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641), 5 clean pages). Not verified: gVisor, 40 pages, hostile files.
 
@@ -1248,7 +1250,8 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
  +- ocr worker       layout and OCR, one page after the other
 ```
 
-- `main` never parses the file. A worker gets a path in `/work` and gives back JSON over a pipe. `main` checks this JSON with the schema.
+- `main` never parses the file. A worker gets a path in `/work` and gives back lines over a pipe: first the word `ready`, then JSON. `main` checks this JSON before it uses it, and the whole result with the schema.
+- A worker is a new program, not a copy of `main`. So its memory never had a key. It is given no variable of `main` and no open file. `main` ends the worker with all processes that it started.
 - Workers get no keys. `main` overwrites the packet and the data keys after the inputs are open, as well as Python permits. All processes have the same user, so this is a help, not a wall. The wall is the sandbox.
 - `main` makes itself not readable (`PR_SET_DUMPABLE` 0) before it asks for the packet and before it starts a worker. A worker that a file took over then gets a refusal for `/proc/<pid>/mem`, `/proc/<pid>/environ`, `ptrace` and `process_vm_readv`. If the setting does not work, the program ends with exit code 1. It does **not** stop these:
   - A worker can send a signal to `main` and end it. The job then fails.

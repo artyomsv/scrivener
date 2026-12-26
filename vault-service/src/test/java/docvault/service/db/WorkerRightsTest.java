@@ -40,11 +40,10 @@ class WorkerRightsTest {
     @Test
     void oneMoreReadableColumnIsFound() throws SQLException {
         String grant = "GRANT SELECT (locked_content) ON vault.vault TO docvault_worker";
-        String revoke = "REVOKE SELECT (locked_content) ON vault.vault FROM docvault_worker";
         List<String> fault = List.of("against part 02, section 7.2: SELECT " + LOCKED);
 
-        assertEquals(fault, whileChanged(grant, revoke, WorkerRightsTest::inCatalog));
-        assertEquals(fault, whileChanged(grant, revoke, WorkerRightsTest::byAsking));
+        assertEquals(fault, TableRights.whileChanged(grant, WorkerRightsTest::inCatalog));
+        assertEquals(fault, TableRights.whileChanged(grant, WorkerRightsTest::byAsking));
     }
 
     @Test
@@ -53,20 +52,18 @@ class WorkerRightsTest {
                 List.of(
                         "against part 02, section 7.2: DELETE vault.app_user",
                         "against part 02, section 7.2: UPDATE vault.app_user.state"),
-                whileChanged(
+                TableRights.whileChanged(
                         "GRANT UPDATE (state), DELETE ON vault.app_user TO docvault_worker",
-                        "REVOKE UPDATE (state), DELETE ON vault.app_user FROM docvault_worker",
                         WorkerRightsTest::inCatalog));
     }
 
     @Test
     void aMissingRightIsFound() throws SQLException {
-        String grant = "GRANT SELECT (id) ON vault.vault TO docvault_worker";
         String revoke = "REVOKE SELECT (id) ON vault.vault FROM docvault_worker";
         List<String> fault = List.of("missing: SELECT vault.vault.id");
 
-        assertEquals(fault, whileChanged(revoke, grant, WorkerRightsTest::inCatalog));
-        assertEquals(fault, whileChanged(revoke, grant, WorkerRightsTest::byAsking));
+        assertEquals(fault, TableRights.whileChanged(revoke, WorkerRightsTest::inCatalog));
+        assertEquals(fault, TableRights.whileChanged(revoke, WorkerRightsTest::byAsking));
     }
 
     /** The word "all" in the specification never means a locked column. */
@@ -96,12 +93,6 @@ class WorkerRightsTest {
                 Set.of(),
                 WorkerRights.permitted(
                         columns, Map.of("vault.test", List.of("-", "-", "-", "-", "TEST"))));
-    }
-
-    private static List<String> whileChanged(
-            String change, String undo, MigratedDatabase.Question<List<String>> question)
-            throws SQLException {
-        return MigratedDatabase.whileChanged(change, undo, question);
     }
 
     private static Set<String> permitted() throws SQLException {

@@ -16,7 +16,9 @@ import docvault.service.vault.UnlockUsers.User;
 import docvault.service.web.ChangesCall;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
+import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Set;
@@ -130,6 +132,26 @@ class VaultChangesTest {
         assertEquals(List.of("vault_session " + session), phone.nextItems());
     }
 
+    /**
+     * The item says that the household is new, and not what is in it. A refused save is no item.
+     */
+    @Test
+    void aNewNameOfTheVaultIsAChange() throws Exception {
+        User user = users.add();
+        assertEquals(200, user.browser.keepCookie(user.unlock()).statusCode());
+        TestBrowser desktop = user.browser.browser();
+        JsonObject vault = ChangesCall.answer(desktop.get(VaultCall.PATH));
+        int version = vault.getInteger("version");
+        ChangesCall phone = ChangesCall.startedBy(VaultCall.logIn(user.sub));
+        String body = "{\"version\": " + version + ", \"name\": \"CANARY-name\"}";
+        HttpResponse<String> answer = patch(desktop, VaultCall.PATH, body);
+        assertEquals(200, answer.statusCode(), answer::body);
+        assertEquals(
+                List.of("vault " + vault.getString("id") + " " + (version + 1)), phone.nextItems());
+        assertRefused(409, "version_conflict", patch(desktop, VaultCall.PATH, body));
+        assertEquals(List.of(), phone.nextItems());
+    }
+
     /** The item says that there is a new label, and not which one. */
     @Test
     void aNewLabelIsAChange() throws Exception {
@@ -138,13 +160,10 @@ class VaultChangesTest {
         ChangesCall phone = ChangesCall.startedBy(VaultCall.logIn(user.sub));
         String code = codeOf(user);
         HttpResponse<String> answer =
-                user.browser
-                        .browser()
-                        .send(
-                                "PATCH",
-                                "/api/vault/methods/" + code,
-                                "{\"label\": \"CANARY-label\"}",
-                                fromOurPage().toArray(String[]::new));
+                patch(
+                        user.browser.browser(),
+                        "/api/vault/methods/" + code,
+                        "{\"label\": \"CANARY-label\"}");
         assertEquals(200, answer.statusCode(), answer::body);
         assertEquals(List.of("unlock_method " + code), phone.nextItems());
     }
@@ -170,6 +189,11 @@ class VaultChangesTest {
                         "unlock_method " + paper,
                         "key_change " + vault),
                 Set.copyOf(phone.nextItems()));
+    }
+
+    private static HttpResponse<String> patch(TestBrowser browser, String path, String body)
+            throws IOException, InterruptedException {
+        return browser.send("PATCH", path, body, fromOurPage().toArray(String[]::new));
     }
 
     private static String codeOf(User user) {

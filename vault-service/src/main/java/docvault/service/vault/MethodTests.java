@@ -1,8 +1,6 @@
 package docvault.service.vault;
 
 import docvault.crypto.KeyBytes;
-import docvault.crypto.LockContext;
-import docvault.crypto.Suite1;
 import docvault.service.accesslog.AccessAction;
 import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
@@ -11,7 +9,6 @@ import docvault.service.session.OpenVault;
 import docvault.service.vault.Decision.Permitted;
 import docvault.service.vault.Decision.Refused;
 import docvault.service.vault.MethodLists.OurList;
-import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRow;
@@ -30,16 +27,12 @@ import java.util.Optional;
 @Singleton
 class MethodTests {
 
-    private static final Suite1 SUITE = new Suite1();
-    private static final VaultContentV1 NO_CONTENT =
-            new VaultContentV1(Optional.empty(), Optional.empty(), List.of());
-
     private final OpenVaultChecks openVaults;
     private final CheckEnds ends;
     private final MethodLists lists;
     private final VaultDao vaults;
     private final UnlockMethodDao methods;
-    private final DataKeyDao dataKeys;
+    private final VaultContents contents;
     private final AccessLog log;
 
     @Inject
@@ -49,14 +42,14 @@ class MethodTests {
             MethodLists lists,
             VaultDao vaults,
             UnlockMethodDao methods,
-            DataKeyDao dataKeys,
+            VaultContents contents,
             AccessLog log) {
         this.openVaults = openVaults;
         this.ends = ends;
         this.lists = lists;
         this.vaults = vaults;
         this.methods = methods;
-        this.dataKeys = dataKeys;
+        this.contents = contents;
         this.log = log;
     }
 
@@ -128,21 +121,7 @@ class MethodTests {
 
     /** An ACTIVE vault always has locked content, because each unlock tests that it opens. */
     private void endTheSetUp(Tx tx, VaultRow vault, OpenVault open) {
-        if (vaults.proof(tx, vault.ref()).lockedContent().isEmpty()) {
-            DataKeyName name = VaultKeyTests.contentOf(vault);
-            LockContext.Content bound =
-                    new LockContext.Content(
-                            vault.ref().id().value(),
-                            name.recordType(),
-                            name.recordId(),
-                            name.part(),
-                            name.version());
-            try (KeyBytes dataKey = KeyBytes.random()) {
-                dataKeys.add(tx, vault.ref(), name, open.lockDataKey(name, dataKey));
-                byte[] content = new VaultFormat().write(NO_CONTENT);
-                vaults.saveContent(tx, vault.ref(), SUITE.lock(dataKey, content, bound));
-            }
-        }
+        contents.addMissing(tx, vault, open);
         if (!vaults.activate(tx, vault.ref())) {
             throw new Refusal(ErrorCode.STATE_CONFLICT);
         }

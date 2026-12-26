@@ -21,6 +21,12 @@ public enum LogEvent {
     STORAGE_AWAY,
 
     STORAGE_BACK,
+
+    /** The three of the command "mark-storage". */
+    STORAGE_MARKER_SEEN,
+
+    STORAGE_MARKED,
+    STORAGE_MARK_FAILED,
     REQUEST_ENDED,
 
     /** Only for a fault of our own, with the class of its cause. */
@@ -52,8 +58,14 @@ public enum LogEvent {
      */
     METHOD_CONTENT_DAMAGED,
 
+    /** The same for the name and the persons of a vault. The line does not say of which one. */
+    VAULT_CONTENT_DAMAGED,
+
     /** A year cannot be opened. The other years of the vault can. */
     PERIOD_CONTENT_DAMAGED,
+
+    /** An alarm: a newer build wrote a record, or somebody changed it. Nothing is written over. */
+    RECORD_FORMAT_UNKNOWN,
 
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;

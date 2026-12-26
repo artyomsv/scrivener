@@ -87,7 +87,8 @@ def test_many_numbers_on_one_place_need_ocr(tmp_path: Path) -> None:
     found = read(tmp_path, "48,000 numbers on one place", heap_page(48_000))
 
     assert found["choice"] == "OCR"
-    assert found["seconds"] < 20
+    # Much room for a slow machine: 3 to 10 s, and more than 120 s when each is compared with each.
+    assert found["seconds"] < 60
 
 
 @pytest.mark.parametrize(

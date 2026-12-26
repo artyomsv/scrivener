@@ -3,10 +3,9 @@ import config, { SERIAL } from "./playwright.config.ts";
 import { QUARANTINED } from "./quarantine.ts";
 
 // Runs new and changed tests 10 times, also those without the tag @pr (part 11, section 7.7).
-// Start it only with ci/repeat-browser-tests.sh, which chooses the files.
+// Start it only with ci/repeat-browser-tests.sh, which chooses the files and the number of runs.
 export default defineConfig({
   ...config,
-  repeatEach: 10,
   projects: [
     {
       name: "repeat",

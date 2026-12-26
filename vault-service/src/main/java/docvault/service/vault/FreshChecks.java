@@ -6,9 +6,11 @@ import docvault.service.vault.dao.UnlockCheckDao;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
+import io.vertx.ext.web.RoutingContext;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** The passed check of an action, from the head of its request (docs/spec/01, section 14). */
@@ -16,6 +18,16 @@ import java.util.UUID;
 class FreshChecks {
 
     static final String HEADER = "X-Docvault-Check";
+
+    private static final String EXPECTED = FreshChecks.class.getName();
+    private static final String USED = EXPECTED + ".used";
+
+    /**
+     * What the REST method says.
+     *
+     * @param isAlwaysNeeded false when only some of its requests need the check
+     */
+    record Expected(Set<CheckPurpose> purposes, boolean isAlwaysNeeded) {}
 
     private final CurrentVertxRequest request;
     private final CurrentUser user;
@@ -28,8 +40,26 @@ class FreshChecks {
         this.checks = checks;
     }
 
-    /** In the transaction of the action, so a failed action leaves the check as it was. */
+    static void expect(RoutingContext context, Expected expected) {
+        context.put(EXPECTED, expected);
+    }
+
+    static boolean isForgotten(RoutingContext context) {
+        Expected expected = context.get(EXPECTED);
+        return expected != null && expected.isAlwaysNeeded() && context.get(USED) == null;
+    }
+
+    /**
+     * In the transaction of the action, so a failed action leaves the check as it was. With an
+     * Idempotency-Key, it belongs into "create" of Idempotency: a repeated request has a used
+     * check.
+     */
     void use(Tx tx, CheckPurpose purpose) {
+        RoutingContext context = request.getCurrent();
+        Expected expected = context.get(EXPECTED);
+        if (expected == null || !expected.purposes().contains(purpose)) {
+            throw new IllegalStateException("The REST method has no @FreshCheck for " + purpose);
+        }
         boolean isUsed =
                 user.login()
                         .flatMap(login ->
@@ -39,6 +69,7 @@ class FreshChecks {
             // The same answer for each fault, so it tells no reason.
             throw new Refusal(ErrorCode.FRESH_CHECK_REQUIRED);
         }
+        context.put(USED, true);
     }
 
     private Optional<CheckId> sent() {

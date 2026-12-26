@@ -123,6 +123,29 @@ class AfterRestoreTest {
                 "a higher value stays");
     }
 
+    /** Else a restored copy could delete in the old live buckets (part 02, section 12.4). */
+    @Test
+    void aRestoredDatabaseIsANewInstallation() throws Exception {
+        String old = database.ask("SELECT id, marked_at IS NULL FROM ops.installation");
+        assertTrue(old.endsWith("|t"), old);
+
+        assertWorks(database.runScript("-v", "ai_cost=0"));
+
+        String restored = database.ask("SELECT id, marked_at IS NULL FROM ops.installation");
+        assertTrue(restored.endsWith("|f"), "the service never writes the marker by itself");
+        assertNotEquals(id(old), id(restored));
+
+        // The dump of a restored database holds the number of its server.
+        database.ask("UPDATE ops.installation SET made_for = 'TEST-other', marked_at = 'epoch'");
+        assertWorks(database.runScript("-v", "ai_cost=0"));
+        assertNotEquals(id(restored), database.ask("SELECT id FROM ops.installation"));
+        assertEquals("t", database.ask("SELECT marked_at = 'epoch' FROM ops.installation"));
+    }
+
+    private static String id(String row) {
+        return row.substring(0, row.indexOf('|'));
+    }
+
     @Test
     void aSecondRunChangesNothing() throws Exception {
         String before = database.ask(AllRows.ALL);
