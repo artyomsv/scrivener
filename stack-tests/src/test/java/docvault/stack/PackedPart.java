@@ -26,7 +26,7 @@ final class PackedPart {
     /** So many bytes after the header show whether they are packed. */
     static final int START = 64;
 
-    /** Other bytes seldom unpack so far without a fault. */
+    /** Other bytes seldom give content from so many bytes. Zeros can pass as a table of deflate. */
     static final int PROOF = 32;
 
     private final Packing packing;
@@ -127,7 +127,8 @@ final class PackedPart {
 
     /** False when the part has ended. */
     private boolean breakOff() {
-        if (!certain || inflater.getBytesRead() >= PROOF) {
+        boolean proven = inflater.getBytesWritten() > 0 && inflater.getBytesRead() >= PROOF;
+        if (!certain || proven) {
             return stop(faultIfCertain());
         }
         broken = true;
