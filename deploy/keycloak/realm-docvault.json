@@ -167,9 +167,7 @@
         "post.logout.redirect.uris": "https://@PUBLIC_HOST_PORT@/",
         "backchannel.logout.url": "https://@PUBLIC_HOST_PORT@/api/auth/backchannel-logout",
         "backchannel.logout.session.required": "true"
-      },
-      "defaultClientScopes": ["acr", "basic", "profile", "roles"],
-      "optionalClientScopes": []
+      }
     },
     {
       "clientId": "docvault-runner",
