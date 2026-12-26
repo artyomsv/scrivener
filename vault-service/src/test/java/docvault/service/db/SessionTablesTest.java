@@ -106,16 +106,18 @@ class SessionTablesTest {
 
     /** So no session moves to another vault, and none lasts longer than its total end. */
     @Test
-    void theAppChangesOnlyTheTimesAndTheState() throws SQLException {
+    void theAppChangesOnlyTheTimesTheStateAndTheKey() throws SQLException {
         assertEquals(
                 List.of(
                         List.of("unlock_check.ended_at"),
                         List.of("unlock_check.expires_at"),
                         List.of("unlock_check.state"),
+                        List.of("vault_session.epoch"),
                         List.of("vault_session.idle_ends_at"),
-                        List.of("vault_session.last_active_at")),
+                        List.of("vault_session.last_active_at"),
+                        List.of("vault_session.locked_vault_key")),
                 TestSql.rows(Role.APP, CHANGEABLE));
-        for (String column : List.of("vault_id", "sub", "sid", "epoch", "total_ends_at")) {
+        for (String column : List.of("vault_id", "sub", "sid", "total_ends_at")) {
             assertRefused(
                     Role.APP, USER + "UPDATE session.vault_session SET %s = %<s".formatted(column));
         }

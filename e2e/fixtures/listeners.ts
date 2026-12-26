@@ -1,6 +1,7 @@
 import {
   test as base,
   type BrowserContext,
+  type ConsoleMessage,
   type Page,
   type Request,
 } from "@playwright/test";
@@ -41,6 +42,45 @@ function isPermitted(request: Request): boolean {
   return page !== null && new URL(page.url()).origin === LOGIN;
 }
 
+/** An answer with a fault that a test wants to see. */
+export interface Refusal {
+  path: RegExp;
+  status: number;
+}
+
+const wantedRefusals = new WeakMap<BrowserContext, Refusal[]>();
+
+/**
+ * Chromium and WebKit write each answer 4xx to the console. This permits one line, for one path and one
+ * status. The self-tests plant other lines.
+ */
+export function expectRefusal(page: Page, refusal: Refusal): void {
+  const context = page.context();
+  const wanted = wantedRefusals.get(context) ?? [];
+  wantedRefusals.set(context, [...wanted, refusal]);
+}
+
+/** Takes the refusal out, so the same line a second time is a finding. */
+function isWanted(context: BrowserContext, message: ConsoleMessage): boolean {
+  const { url } = message.location();
+  if (message.type() !== "error" || !URL.canParse(url)) return false;
+  const { origin, pathname } = new URL(url);
+  const wanted = wantedRefusals.get(context) ?? [];
+  const found = wanted.findIndex(
+    ({ path, status }) =>
+      origin === APP &&
+      path.test(pathname) &&
+      message
+        .text()
+        .startsWith(
+          `Failed to load resource: the server responded with a status of ${String(status)} `,
+        ),
+  );
+  if (found < 0) return false;
+  wanted.splice(found, 1);
+  return true;
+}
+
 async function listenForCsp(context: BrowserContext, report: Report) {
   await context.exposeBinding(
     CSP_BINDING,
@@ -64,6 +104,7 @@ async function listenForCsp(context: BrowserContext, report: Report) {
 
 function listenForConsole(context: BrowserContext, report: Report) {
   context.on("console", (message) => {
+    if (isWanted(context, message)) return;
     report("console", message.page(), `${message.type()}: ${message.text()}`);
   });
   // The browser writes an error that nobody catches to the console, but Playwright names it apart.
