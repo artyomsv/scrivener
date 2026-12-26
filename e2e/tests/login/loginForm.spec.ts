@@ -60,13 +60,13 @@ for (const { locale, user, password, send } of FORMS) {
 
 // The browser wants the other language each time, so only the choice in the app can decide.
 const CHOICES = [
-  { browser: "de-CH", choice: "English", logIn: "Log in", form: FORMS[0] },
-  { browser: "en-GB", choice: "Deutsch", logIn: "Anmelden", form: FORMS[1] },
+  { locale: "de-CH", choice: "English", logIn: "Log in", form: FORMS[0] },
+  { locale: "en-GB", choice: "Deutsch", logIn: "Anmelden", form: FORMS[1] },
 ] as const;
 
-for (const { browser, choice, logIn, form } of CHOICES) {
+for (const { locale, choice, logIn, form } of CHOICES) {
   test.describe(() => {
-    test.use({ locale: browser });
+    test.use({ locale });
 
     test(
       `the login form has the language of the app: ${choice}`,
