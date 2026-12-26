@@ -61,6 +61,7 @@ class KeycloakLoginTest {
     private final HeldOutput output = new HeldOutput();
 
     @Inject LoginEvents events;
+    @Inject LoginService service;
 
     /** TestKeycloak sets it. It changes who answers at the address of Keycloak. */
     Consumer<String> wayToKeycloak;
@@ -75,6 +76,8 @@ class KeycloakLoginTest {
 
     @AfterEach
     void noSecretIsInTheOutput() {
+        // Else a red test leaves the fault to the next one for some seconds.
+        service.hasAnswered();
         System.out.println(PLANTED + " " + PLANTED_TOKEN);
         String text = output.end();
 
