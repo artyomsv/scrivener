@@ -81,7 +81,8 @@ final class StoppedWrite {
         TestVaults users = new TestVaults(new OneConnection(database, 1));
         try (TestMemory memory = new TestMemory(1, users, new OneConnection(database, 2));
                 S3ObjectStore store =
-                        S3ObjectStore.open(settings, TestObjectStore.only(words[3]))) {
+                        TestObjectStore.opened(
+                                S3ObjectStore.open(settings, TestObjectStore.only(words[3])))) {
             VaultRef vault = memory.open(words[1]);
             Owner owner =
                     new Owner(

@@ -32,6 +32,9 @@ public enum StoreFault {
     /** Not the fault of S3: the stream of the caller broke or had another length. */
     SOURCE_BROKEN,
 
+    /** Not the fault of S3: the marker of the bucket is missing or is not ours. */
+    WRONG_BUCKET,
+
     /** Any other answer. */
     OTHER;
 
