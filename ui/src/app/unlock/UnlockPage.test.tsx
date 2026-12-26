@@ -7,7 +7,11 @@ import { makeQueryClient } from "../../api/queryClient";
 import { connectSession } from "../../api/sessionPort";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import type { Language } from "../../i18n/language";
-import { keepLockReason, readLockReason } from "../../session/returnPath";
+import {
+  dropLockReason,
+  keepLockReason,
+  readLockReason,
+} from "../../session/returnPath";
 import { onTabMessage, tellTabs } from "../../session/tabMessages";
 import { isHeldByReact } from "../../test/heldByReact";
 import { renderWithText } from "../../test/renderWithText";
@@ -54,7 +58,7 @@ beforeEach(() => {
   fault = undefined;
   calls = [];
   lines = watchConsole();
-  sessionStorage.clear();
+  dropLockReason();
   const { signal } = new AbortController();
   connectSession({ openPeriod: () => ({ number: 1, signal }) });
   vi.stubGlobal("fetch", (path: string, init: RequestInit) => {
@@ -215,13 +219,6 @@ it.each([
   await open();
   screen.getByText(text);
   expect(readLockReason()).toBeNull();
-});
-
-it("gives no reason for a foreign text", async () => {
-  sessionStorage.setItem("docvault.lock", "CANARY-reason");
-  const container = await open();
-  expect(container.textContent).not.toContain("CANARY");
-  expect(container.textContent).not.toContain("Locked after");
 });
 
 it("has all texts in German", async () => {

@@ -41,17 +41,16 @@ export function useUnlock(): Unlock {
     },
     [askAgain],
   );
+  // The generated list has no "OPEN" yet, because the service opens no vault (E11-08).
+  const appState: string | undefined = user?.appState;
   return {
-    isOpen: user?.appState === "OPEN",
+    isOpen: appState === "OPEN",
     lastTry,
     start: () => {
       setLastTry(({ number }) => ({ number, fault: null }));
     },
     opened: () => {
-      // The service has said it. The new read brings the rest, for example the end times.
-      client.setQueryData(meQuery.queryKey, (me) =>
-        me === undefined ? me : { ...me, appState: "OPEN" as const },
-      );
+      // The guard decides with the same answer, so the page waits for it.
       askAgain();
       tellTabs("opened");
     },

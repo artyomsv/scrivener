@@ -33,6 +33,8 @@ test(
   { tag: ["@pr", "@NFR-65"] },
   async ({ page }) => {
     const paths = await openUnlock(page);
+    // The page takes the reason once, so it must be there before the next one is stored.
+    await expect(codeField(page)).toBeFocused();
     await page.evaluate(() => {
       sessionStorage.setItem("docvault.lock", "IDLE");
     });

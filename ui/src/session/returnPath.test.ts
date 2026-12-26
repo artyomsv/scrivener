@@ -99,7 +99,9 @@ describe("the reason for the welcome page", () => {
   );
 });
 
-it("the reason for the unlock page has its own name", () => {
+it("the reason for the unlock page has its own name and list", () => {
+  sessionStorage.setItem("docvault.lock", "CANARY-reason");
+  expect(readLockReason()).toBeNull();
   keepLockReason("IDLE");
   expect(Object.keys(sessionStorage)).toEqual(["docvault.lock"]);
   expect(readStartReason()).toBeNull();

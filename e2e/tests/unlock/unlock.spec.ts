@@ -61,7 +61,7 @@ test(
     await second.goto("/unlock");
     await expect(codeField(second)).toBeFocused();
     await page.evaluate(() => {
-      sessionStorage.setItem("docvault.return", "https://canary.invalid/");
+      sessionStorage.setItem("docvault.return", "//canary.invalid/documents");
     });
     await enterTestCode(codeField(page));
     await expect(page).toHaveURL((url) => url.pathname === "/");
