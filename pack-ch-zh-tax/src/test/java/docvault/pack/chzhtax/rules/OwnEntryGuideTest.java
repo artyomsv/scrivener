@@ -81,7 +81,16 @@ class OwnEntryGuideTest {
     void anOwnEntryNeverHidesAnUncheckedValue() {
         TestYear year =
                 TestYear.single()
-                        .paper("salary_certificate", TestYear.PRIMARY, Map.of("side_job", "false"))
+                        .paper(
+                                "salary_certificate",
+                                TestYear.PRIMARY,
+                                Map.of(
+                                        "side_job",
+                                        "false",
+                                        "period_from",
+                                        "2026-01-01",
+                                        "period_to",
+                                        "2026-12-31"))
                         .amount("line_100");
         assertEquals(GuideFieldState.READY, line(new Rules2026(), year, "income.100").state());
 

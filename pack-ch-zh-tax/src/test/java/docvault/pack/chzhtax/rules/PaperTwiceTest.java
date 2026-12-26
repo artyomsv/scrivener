@@ -123,10 +123,10 @@ class PaperTwiceTest {
                 two(
                         paper("1", 102, TestYear.PRIMARY, "0.50")
                                 .issuer(ISSUER)
-                                .word("period_from", ValueType.DATE, "1970-01-01"),
+                                .word("period_from", ValueType.DATE, "2026-01-01"),
                         paper("2", 102, TestYear.PRIMARY, "0.50")
                                 .issuer(ISSUER)
-                                .word("period_from", ValueType.DATE, "1970-01-02"));
+                                .word("period_from", ValueType.DATE, "2026-01-02"));
         assertReady("1", guide(year).get("income.102"));
     }
 
