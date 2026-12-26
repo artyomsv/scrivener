@@ -130,7 +130,10 @@ export async function writeQrText(
   return `DV1:${characters}:${String(keyNumber)}`;
 }
 
-/** Some programs make a long dash of "-" at a paste. Only a-z: toUpperCase alone turns other letters into two that are valid. */
+/**
+ * Some programs make a long dash of "-" at a paste. Only a-z: toUpperCase alone turns other letters into two
+ * that are valid.
+ */
 function normalize(entered: string): string[] {
   const text = entered
     .replaceAll(/[\s\p{Dash_Punctuation}]/gu, "")

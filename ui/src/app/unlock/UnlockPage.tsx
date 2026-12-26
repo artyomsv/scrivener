@@ -21,7 +21,7 @@ import {
   readLockReason,
 } from "../../session/returnPath";
 import { UnlockForm } from "../../session/UnlockForm";
-import type { SecretKind } from "../../session/unlockSecret";
+import type { SecretKind } from "../../session/VaultCodeForm";
 import { lockDoubtOf } from "../lockDoubt";
 import { HOME } from "../pages";
 import { LOGOUT_PATH } from "../shell/navigation";

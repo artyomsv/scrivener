@@ -46,6 +46,7 @@ export function checkKeyStep(
       ) : (
         <RecoveryKeyForm
           use="TEST"
+          look="step"
           submitLabel={text(hasFailed ? "action.try_again" : "setup.check_key")}
           busyLabel={text("setup.checking_key")}
           isBlocked={isRunning}

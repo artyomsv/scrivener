@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { ApiFault } from "../../api/apiError";
 import { READS } from "../../api/queryKeys";
 import { endPageLock } from "../../session/lockedPage";
-import type { SecretKind } from "../../session/unlockSecret";
+import type { SecretKind } from "../../session/VaultCodeForm";
 import { tellTabs } from "../../session/tabMessages";
 import { meQuery } from "../startQueries";
 import { useHold } from "../useHold";

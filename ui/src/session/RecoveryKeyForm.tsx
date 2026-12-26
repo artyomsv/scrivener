@@ -24,6 +24,8 @@ export interface RecoveryKeyFormProps {
   submitLabel?: string;
   busyLabel?: string;
   formId?: string;
+  /** "step": the button stands in a bar below the content, as in the set-up. */
+  look?: "plain" | "step";
   /** Starts the check on the server. It gets the kind and never the key. */
   startCheck: CheckStarter;
   /** The person sends the text. "onPassed" or "onStopped" is the end. */
@@ -100,6 +102,7 @@ export function RecoveryKeyForm({
   submitLabel,
   busyLabel,
   formId,
+  look = "plain",
   startCheck,
   onSubmit,
   onPassed,
@@ -135,10 +138,7 @@ export function RecoveryKeyForm({
 
   return (
     <form
-      className={classes(
-        styles["form"],
-        formId === undefined && styles["step"],
-      )}
+      className={classes(styles["form"], look === "step" && styles["step"])}
       {...(formId === undefined ? {} : { id: formId })}
       method="post"
       noValidate

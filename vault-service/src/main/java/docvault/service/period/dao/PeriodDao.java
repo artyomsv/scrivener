@@ -1,5 +1,6 @@
 package docvault.service.period.dao;
 
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.period.PeriodId;
 import docvault.service.vault.LockedRecord;
@@ -69,6 +70,7 @@ public class PeriodDao {
                     statement.setObject(2, vault.id().value());
                     statement.setBytes(3, lockedContent);
                 });
+        tx.changed(ChangeKind.PERIOD, id.value(), 1);
     }
 
     public Optional<LockedRecord> one(Tx tx, VaultRef vault, PeriodId id) {
@@ -155,17 +157,16 @@ public class PeriodDao {
                 row -> new RecordName(recordType, row.getObject("id", UUID.class)));
     }
 
-    /** Nobody can open a period without its key again, so this is a fault and no empty answer. */
+    /**
+     * A lost data key is no fault here. The list still names this period (docs/spec/03, section
+     * 14).
+     */
     private static LockedRecord read(ResultSet row) throws SQLException {
-        byte[] lockedKey = row.getBytes("locked_key");
-        if (lockedKey == null) {
-            throw new IllegalStateException("a period has no data key");
-        }
         return new LockedRecord(
                 row.getObject("id", UUID.class),
                 row.getInt("version"),
                 row.getBytes("locked_content"),
-                lockedKey,
+                row.getBytes("locked_key"),
                 row.getInt("epoch"));
     }
 }

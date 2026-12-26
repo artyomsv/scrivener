@@ -394,7 +394,7 @@ it("has all texts in German", async () => {
     }),
   );
   await screen.findByRole("button", {
-    name: "Mit dem Wiederherstellungsschlüssel entsperren",
+    name: "Mit diesem Schlüssel entsperren",
   });
   expect(container.textContent).not.toMatch(noKey);
 });

@@ -2,7 +2,7 @@ import { ApiFault } from "../../api/apiError";
 import type { NoticeTone } from "../../design/primitives/NoticeBar";
 import { errorText } from "../../i18n/codeText";
 import type { TextFunction } from "../../i18n/useText";
-import type { SecretKind } from "../../session/unlockSecret";
+import type { SecretKind } from "../../session/VaultCodeForm";
 
 export interface FaultNotice {
   tone: NoticeTone;
