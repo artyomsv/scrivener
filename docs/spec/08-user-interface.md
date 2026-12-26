@@ -140,7 +140,7 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 | Chunk | Content |
 |---|---|
 | `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the next two rows |
-| `unlock` | P03, the form for the vault code. Its texts have an own chunk for each language |
+| `unlock` | P03, the forms for the vault code and the recovery key. Its texts have an own chunk for each language |
 | `setup` | P02, QR code, print sheet. Its texts have an own chunk for each language, and it also loads the texts of `unlock` |
 | `documents` | P05, upload panel |
 | `review` | P06, P07, `PageViewer` |
@@ -567,7 +567,7 @@ If you lose all keys, the data is gone. We cannot help.
 
 The print style shows only this sheet, black on white, also in the dark theme. The key number comes from the service (03, section 9). If the service cannot read it (`contentDamaged`), only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
 
-**Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces and hyphens are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character.", and in the last field "The check group has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper." Missing characters: "0 characters are missing. The key has 36 characters." Nothing typed: "Enter the recovery key." The fields with the mistake are marked, and the first one gets the focus. The typed text stays until the check starts. Only a vault code goes away at once (rule 2). A pasted text with 32 characters or more begins in the first field.
+**Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces, hyphens and long dashes are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character.", and in the last field "The check group has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper." Missing characters: "0 characters are missing. The key has 36 characters." Nothing typed: "Enter the recovery key." The fields with the mistake are marked, and the first one gets the focus. The typed text stays until the check starts. Only a vault code goes away at once (rule 2). A pasted text with 32 characters or more begins in the first field.
 
 | State | Display |
 |---|---|
@@ -609,7 +609,7 @@ sequenceDiagram
   B->>B: New open period, tell other tabs, go to the return path
 ```
 
-**With the recovery key:** the same page shows `RecoveryKeyInput` and "Scan the code". After the unlock, one page part (not a dialog) says "You used your recovery key" and offers two steps in this order: 1. replace the vault code, 2. make a new recovery key. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
+**With the recovery key:** the same page shows "Type the recovery key from your paper." (de: "Geben Sie den Wiederherstellungsschlüssel von Ihrem Papier ein."), `RecoveryKeyInput`, the button "Unlock with the recovery key", "Scan the code" (comes with `QrScanner`; until then there is no button) and "Use the vault code", which goes back. The first field has the focus. The two links are not there while a check runs. The next part comes with the replacement on P23, because until then its steps lead nowhere: after the unlock, one page part (not a dialog) says "You used your recovery key" and offers two steps in this order: 1. replace the vault code, 2. make a new recovery key. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
 
 **Data:** `GET /api/jobs` for the waiting count. The page does not read the methods: the service finds the active one of each kind.
 
@@ -619,8 +619,8 @@ sequenceDiagram
 | In work | The field is off, button text "Opening the vault..." (target 5 s, L63). A full vault shows a progress sign without a percentage |
 | The code has a mistake | "There is a mistake in the code. Compare it with the one that you saved." below the field, or the wrong group. No request |
 | Code of the other kind | The browser sees it from the check group and unlocks with this kind. After a recovery key, the page part of the recovery key is shown. In the fields of the recovery key: the same the other way round |
-| `unlock_failed` | "This key does not open your vault. Is it an older code? Use the newest one, or the recovery key." |
-| `check_expired`, or `not_found` for a check of an older login | "The time was over. Enter the code again." The field is empty after each try, and the next try starts a new check |
+| `unlock_failed` | "This key does not open your vault. Is it an older code? Use the newest one, or the recovery key." After a recovery key, in each of the two forms: "This key does not open your vault. Is it an older paper? Use the newest one." The check group tells the kind, and not the field |
+| `check_expired`, or `not_found` for a check of an older login | "The time was over. Enter the code again.", or after a recovery key "Enter the key again." (de: "Geben Sie den Schlüssel noch einmal ein.") The field is empty after each try, and the next try starts a new check |
 | `too_many_requests` | "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down |
 | `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes. Your data is not affected." |
 | `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." The field is not there and the button is off: "No button repairs this. The vault stays closed." |
@@ -924,7 +924,7 @@ A year appears only after a person confirmed the year of a document or added it 
 
 ### P11 Checklist, `/years/:periodId/checklist` (FR-30)
 
-**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. The same line stands on P10 and P12.
+**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. `salary_again` stands under `salary` of the same person, and `bank_again` under `bank`, as one entry with the name of the employer or the bank, so one missing paper is not shown and counted as two. Its text says that no paper with this name was found, not that the paper is surely missing: a paper without an issuer can be the one. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. The same line stands on P10 and P12.
 
 **Calls:** `GET .../checklist`, `PATCH .../checklist`.
 
@@ -1153,6 +1153,8 @@ States: empty "Nothing yet" per tab / waiting "0 tasks wait for unlock" with "Un
 | Language | English, Deutsch. Works at once. "Answers of the analyst use this language." | `PATCH /api/account` |
 | Theme | System, light, dark. Saved in this browser only | - |
 | Household (needs V) | Vault name; persons with name, role ("Person 1", "Partner", "Child", "Other person" for `PRIMARY`, `PARTNER`, `CHILD`, `OTHER`) and birth year if the pack needs it; add, change, remove | `GET /api/vault`, `PATCH /api/vault` |
+
+If the vault has `contentDamaged`, the household block shows empty fields and above them: "The name and the persons of your vault cannot be read. Enter them again. When you save, the old ones are lost for ever." (de: "Der Name und die Personen Ihres Tresors sind nicht lesbar. Geben Sie sie neu ein. Wenn Sie speichern, sind die alten für immer verloren.") Documents and returns stay, but they can name an old person. Then the person must be chosen again.
 
 If the vault is locked, the household block shows "Unlock to see this." with a button. If `/api/me` has no name or email, the block shows only the link to the login account.
 

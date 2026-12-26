@@ -5,11 +5,15 @@ import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
+import docvault.service.log.LogEvent;
+import docvault.service.log.SafeLog;
+import docvault.service.session.OpenVault;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.SessionName;
 import docvault.service.vault.dao.KeyChangeDao;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
+import docvault.service.vault.dao.VaultRef;
 import docvault.service.vault.dao.VaultRow;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Idempotency;
@@ -33,6 +37,7 @@ class MyVault {
     private final OpenVaults openVaults;
     private final BrowserSession browser;
     private final MethodLabels labels;
+    private final VaultContents contents;
     private final SetUpRestart restart;
 
     @Inject
@@ -46,6 +51,7 @@ class MyVault {
             OpenVaults openVaults,
             BrowserSession browser,
             MethodLabels labels,
+            VaultContents contents,
             SetUpRestart restart) {
         this.sql = sql;
         this.idempotency = idempotency;
@@ -56,6 +62,7 @@ class MyVault {
         this.openVaults = openVaults;
         this.browser = browser;
         this.labels = labels;
+        this.contents = contents;
         this.restart = restart;
     }
 
@@ -92,7 +99,7 @@ class MyVault {
         return made;
     }
 
-    /** The vault as it is now. With the labels, when it is open in this browser. */
+    /** The vault as it is now. With its content, when it is open in this browser. */
     VaultView read() {
         VaultView closed =
                 sql.asUser(tx -> vaults.myRow(tx).map(vault -> view(tx, vault)))
@@ -105,21 +112,29 @@ class MyVault {
     /** Empty when the vault was locked in this moment. */
     private Optional<VaultView> readOpen(VaultId id, SessionName session) {
         try {
-            return Optional.of(
-                    openVaults.withVault(
-                            id,
-                            session,
-                            (tx, ref, open) ->
-                                    view(
-                                            tx,
-                                            vaults.myRow(tx).orElseThrow(),
-                                            labels.all(tx, ref, open))));
+            return Optional.of(openVaults.withVault(id, session, this::open));
         } catch (Refusal refusal) {
             if (refusal.code() == ErrorCode.VAULT_LOCKED) {
                 return Optional.empty();
             }
             throw refusal;
         }
+    }
+
+    /**
+     * The open vault with its labels, its name and its persons. The version is read first. After a
+     * change in between it is too old, and the next change is refused. The other order would
+     * overwrite what nobody has seen.
+     */
+    VaultView open(Tx tx, VaultRef ref, OpenVault open) {
+        VaultRow vault = vaults.myRow(tx).orElseThrow();
+        VaultView closed = view(tx, vault, labels.all(tx, ref, open));
+        return contents.open(tx, ref, open)
+                .map(closed::with)
+                .orElseGet(() -> {
+                    SafeLog.warn(LogEvent.VAULT_CONTENT_DAMAGED);
+                    return closed.withDamage();
+                });
     }
 
     private VaultView create(Tx tx, VaultId id) {
@@ -147,7 +162,7 @@ class MyVault {
 
     private VaultView view(
             Tx tx, VaultRow vault, Map<MethodId, Optional<UnlockMethodContentV1>> known) {
-        return VaultView.of(
+        return VaultView.closed(
                 vault,
                 methods.all(tx, vault.ref()).stream()
                         .map(method -> MethodView.of(method, known))

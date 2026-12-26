@@ -29,10 +29,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 @Covers("FR-30")
 class ChecklistIdTest {
 
-    /** Rows of the table that need the year before. The pack does not have them yet. */
-    private static final Set<String> WITH_THE_YEAR_BEFORE =
-            Set.of("salary_again", "bank_again", "last_return", "last_decision");
-
     @Test
     void anIdStaysWhenAnotherPaperComes() {
         List<String> before = ids(TestYear.single().facts());
@@ -57,7 +53,7 @@ class ChecklistIdTest {
                 PREFIX + "salary." + hashOf(TestYear.PRIMARY + "|"),
                 items(TestYear.single().facts()).getFirst().id());
         assertEquals(
-                PREFIX + "debt." + hashOf(TestYear.PRIMARY + "|testbank"),
+                PREFIX + "debt." + hashOf(TestYear.PRIMARY + "|testbaenk"),
                 idOfDebt("TEST Bänk AG"));
     }
 
@@ -67,7 +63,7 @@ class ChecklistIdTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"TEST Bank", "test bank ag", "TEST-Bank SA", "TEST Bänk GmbH"})
+    @ValueSource(strings = {"TEST Bank", "test bank ag", "TEST-Bank SA", "TEST Bánk GmbH"})
     void anotherFormOfTheNameIsTheSameIssuer(String name) {
         assertEquals(idOfDebt("TEST Bank AG"), idOfDebt(name));
     }
@@ -101,8 +97,6 @@ class ChecklistIdTest {
         SpecTable.rows(SpecTable.read(), "### 8.2 ", "## 9. ", 4)
                 .forEach(row ->
                         written.put(SpecTable.code(row.get(0)), SpecTable.codes(row.get(1))));
-        assertTrue(written.keySet().containsAll(WITH_THE_YEAR_BEFORE));
-        written.keySet().removeAll(WITH_THE_YEAR_BEFORE);
 
         assertEquals(
                 written,

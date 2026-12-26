@@ -1,4 +1,13 @@
-import { expect, me, signIn, test } from "../../fixtures/login.ts";
+import {
+  codeOf,
+  expect,
+  expectSignedIn,
+  me,
+  sendCode,
+  sendPassword,
+  signIn,
+  test,
+} from "../../fixtures/login.ts";
 
 const WANTED = "/documents/00000000-0000-4000-8000-000000000000";
 
@@ -56,14 +65,17 @@ test(
       ).toBeNull();
     }
     await second.close();
+    const user = await makeUser("is set up");
+    await sendPassword(page, user);
     // A new user has no vault and would come to the set-up from each page. With an open vault, the home
-    // page and the old path are two different pages.
+    // page and the old path are two different pages. Not before the login: it starts on the welcome page.
     await page.context().route("**/api/me", (route) =>
       route.fulfill({
         json: { appState: "OPEN", roles: [], version: "TEST-0.0.1" },
       }),
     );
-    await signIn(page, await makeUser("is set up"));
+    await sendCode(page, codeOf(user));
+    await expectSignedIn(page, user);
     await expect(
       page.getByRole("heading", { level: 1, name: "Home", exact: true }),
     ).toBeVisible();
