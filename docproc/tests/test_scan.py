@@ -117,7 +117,14 @@ def test_a_picture_is_one_page_without_a_text(look: Any, content: bytes, kind: s
         (with_packed_objects(1), 1),
         (with_password(b""), 1),  # only the owner has a password, and nobody needs it for reading
     ],
-    ids=["most pages", "largest side", "packed file", "script", "password of the owner"],
+    ids=[
+        "most pages",
+        "largest side",
+        "packed file",
+        "script",
+        "packed objects",
+        "password of the owner",
+    ],
 )
 def test_a_file_that_may_be_imported(look: Any, content: bytes, count: int) -> None:
     assert look(content)["pageCount"] == count
