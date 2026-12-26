@@ -46,7 +46,7 @@ public class FreshLogins {
     }
 
     boolean isFresh(Login login) {
-        return !login.isRenewed() && isFresh(login.at(), clock.instant(), most);
+        return isFresh(login.at(), clock.instant(), most);
     }
 
     static boolean isFresh(Instant login, Instant now, Duration most) {
