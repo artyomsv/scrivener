@@ -20,9 +20,6 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
 public record Login(
         String sub, String sid, Instant at, boolean byPassword, String name, String email) {
 
-    /** The level of a login with the password. Our login flow then wants the second factor too. */
-    private static final String PASSWORD = "1";
-
     /** Empty for a token without "sub" or "sid". Nothing stands in for them. */
     public static Optional<Login> of(SecurityIdentity identity) {
         if (!(identity.getPrincipal() instanceof JsonWebToken token)) {
@@ -44,8 +41,7 @@ public record Login(
     }
 
     private static boolean isByPassword(JsonWebToken token) {
-        return text(token, Claims.nonce.name()) != null
-                && PASSWORD.equals(text(token, Claims.acr.name()));
+        return text(token, Claims.nonce.name()) != null;
     }
 
     private static String text(JsonWebToken token, String claim) {
