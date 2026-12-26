@@ -195,7 +195,7 @@ Stream details: the ciphertext parts have 1,048,576 bytes, the last one can be s
 
 Rules for reading:
 
-1. Unknown format version or suite: stop with the internal reason `UNKNOWN_FORMAT`. Never try another one.
+1. Unknown format version or suite: stop with the internal reason `UNKNOWN_FORMAT`. Never try another one. It is no damage: a newer build wrote it. So the API answers `internal_error`, and nothing is shown as damaged or written over. Only the unlock step (8.3) gives its usual refusal and alarm, because else one changed byte in the database would stop the alarm.
 2. Too short, wrong tag, wrong check data: all give the same internal reason `NOT_OPENED`. The API answers `internal_error`, except in the unlock step (section 8.4).
 3. A stream is complete only after its last part was checked. A reader that stores or indexes a file waits for this. The HTTP answer of a file is cut without a normal end if a part is wrong, so the browser sees an error and not a short file. Good parts come out before a bad part is found: in the trial 2,031,616 bytes of 3 parts, in both languages.
 4. Padding is inside the encrypted content. Part 02 owns its form.

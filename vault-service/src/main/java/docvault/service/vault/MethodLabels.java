@@ -73,7 +73,7 @@ class MethodLabels {
     /** The label and the number of one method, whatever the others have. */
     Optional<UnlockMethodContentV1> one(Tx tx, VaultRef vault, OpenVault open, MethodId id) {
         return row(tx, vault, id)
-                .map(row -> read(vault, open, row).orElseThrow(MethodLabels::damaged));
+                .map(row -> read(vault, open, row).orElseThrow(MethodLabels::notReadable));
     }
 
     MethodView view(Tx tx, VaultRef vault, OpenVault open, StoredMethod method) {
@@ -89,11 +89,11 @@ class MethodLabels {
      */
     UnlockMethodContentV1 change(
             Tx tx, VaultRef vault, OpenVault open, StoredMethod method, String label) {
-        Optional<Integer> number =
-                method.kind() == MethodKind.RECOVERY_KEY
-                        ? Optional.of(numberOf(tx, vault, open, method))
-                        : Optional.empty();
-        return write(tx, vault, open, method.id(), Optional.of(label), number);
+        // Also for a code: it refuses a content of a newer build, which must not be written over.
+        int number = numberOf(tx, vault, open, method);
+        Optional<Integer> kept =
+                method.kind() == MethodKind.RECOVERY_KEY ? Optional.of(number) : Optional.empty();
+        return write(tx, vault, open, method.id(), Optional.of(label), kept);
     }
 
     private int numberOf(Tx tx, VaultRef vault, OpenVault open, StoredMethod key) {
@@ -198,7 +198,10 @@ class MethodLabels {
         return Optional.of(last + 1);
     }
 
-    /** Empty when the content or its data key does not open, or when the data key is lost. */
+    /**
+     * Empty when the content or its data key is damaged, or when the data key is lost. An unknown
+     * format is no damage: a newer build wrote it, and the user must not repair it.
+     */
     private static Optional<UnlockMethodContentV1> read(
             VaultRef vault, OpenVault open, LockedLabel row) {
         if (row.key().isEmpty()) {
@@ -211,10 +214,15 @@ class MethodLabels {
             opened = SUITE.open(dataKey, locked, context(vault, key.name()));
             return Optional.of(FORMAT.read(locked[0], opened));
         } catch (NotOpened e) {
-            return Optional.empty();
+            if (isDamage(e)) {
+                return Optional.empty();
+            }
+            Refusal refusal = notReadable();
+            refusal.initCause(e);
+            throw refusal;
         } catch (Refusal refusal) {
             // The open vault says it like this when the data key does not open.
-            if (refusal.getCause() instanceof NotOpened) {
+            if (refusal.getCause() instanceof NotOpened fault && isDamage(fault)) {
                 return Optional.empty();
             }
             throw refusal;
@@ -223,7 +231,11 @@ class MethodLabels {
         }
     }
 
-    private static Refusal damaged() {
+    private static boolean isDamage(NotOpened fault) {
+        return fault.reason() == NotOpened.Reason.NOT_OPENED;
+    }
+
+    private static Refusal notReadable() {
         return new Refusal(ErrorCode.INTERNAL_ERROR);
     }
 
