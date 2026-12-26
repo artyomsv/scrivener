@@ -217,6 +217,25 @@ class MethodContentTest {
         assertEquals(before, user.texts(ROWS));
     }
 
+    /** The first answer can be lost. The browser needs the ID to go on with the set-up. */
+    @ParameterizedTest
+    @ValueSource(strings = {BROKEN_CONTENT, BROKEN_KEY, LOST_KEY})
+    void aRepeatedRequestNamesTheDamage(String damage) throws Exception {
+        User user = users.addWithNewVault();
+        String code = user.browser.addMethod(CODE);
+        assertEquals(200, user.browser.enrol(CODE, code, TestKeys.CODE_KEY).statusCode());
+        String body = new JsonObject().put("kind", PAPER.name()).encode();
+        String key = UUID.randomUUID().toString();
+        JsonObject first = made(postTo(user.browser.browser(), PATH, body, key));
+        user.change(damage.formatted(PAPER));
+
+        JsonObject second = made(postTo(user.browser.browser(), PATH, body, key));
+
+        assertEquals(first.getString("id"), second.getString("id"));
+        assertEquals(true, second.getBoolean("contentDamaged"));
+        assertFalse(second.containsKey("keyNumber"));
+    }
+
     /** Its number cannot be read, so the counter of the vault goes on. */
     @ParameterizedTest
     @ValueSource(strings = {BROKEN_CONTENT, BROKEN_KEY, LOST_KEY})
