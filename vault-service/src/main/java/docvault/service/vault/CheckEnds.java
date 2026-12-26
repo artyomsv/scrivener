@@ -71,7 +71,8 @@ class CheckEnds {
         };
     }
 
-    private static Refusal refusal(ErrorCode code) {
+    /** A damaged list is also an alarm in the log. */
+    static Refusal refusal(ErrorCode code) {
         if (code == ErrorCode.METHOD_LIST_DAMAGED) {
             SafeLog.warn(
                     LogEvent.SECURITY_ALARM,
@@ -107,17 +108,30 @@ class CheckEnds {
 
     /** Asks the rules again. A refusal here rolls all back, so the check stays as it was. */
     CheckView use(Tx tx, KeyRequest request) {
-        CheckOwner owner = request.owner();
-        CheckId id = request.check();
-        UnlockCheck check =
-                switch (rules.accept(tx, owner, request.isOpen(), id, request.head())) {
-                    case Permitted<UnlockCheck>(UnlockCheck accepted) -> accepted;
-                    case Refused<UnlockCheck>(ErrorCode code) -> throw UnlockChecks.refusal(code);
-                };
-        if (!checks.pass(tx, id, owner.sid(), UnlockCheck.LIFE)
-                || !checks.use(tx, id, owner.sid(), check.purpose())) {
+        CheckPurpose purpose = pass(tx, request).purpose();
+        if (!checks.use(tx, request.check(), request.owner().sid(), purpose)) {
             throw new Refusal(ErrorCode.STATE_CONFLICT);
         }
+        return view(tx, request);
+    }
+
+    /** The same for an action that comes later. The user gets a new time for it. */
+    CheckView pass(Tx tx, KeyRequest request) {
+        CheckOwner owner = request.owner();
+        CheckId id = request.check();
+        if (rules.accept(tx, owner, request.isOpen(), id, request.head())
+                instanceof Refused<UnlockCheck>(ErrorCode code)) {
+            throw UnlockChecks.refusal(code);
+        }
+        if (!checks.pass(tx, id, owner.sid(), UnlockCheck.LIFE)) {
+            throw new Refusal(ErrorCode.STATE_CONFLICT);
+        }
+        return view(tx, request);
+    }
+
+    private CheckView view(Tx tx, KeyRequest request) {
+        CheckOwner owner = request.owner();
+        CheckId id = request.check();
         StoredCheck row = checks.mine(tx, id, owner.sid()).orElseThrow();
         VaultId vault = vaults.mine(tx).orElseThrow().id();
         return CheckView.of(id, vault, UnlockCheck.of(owner, row));

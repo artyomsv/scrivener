@@ -29,8 +29,8 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /**
  * The unlock checks (docs/spec/03, section 9.1). The unlock key takes the purposes UNLOCK,
- * ENROL_METHOD and TEST_METHOD. The others come later, and until then their check waits until its
- * end.
+ * ENROL_METHOD and TEST_METHOD, and those of a replacement. The others come later, and until then
+ * their check waits until its end.
  */
 @Path("/api/vault/checks")
 @Produces(MediaType.APPLICATION_JSON)

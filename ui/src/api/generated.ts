@@ -721,7 +721,10 @@ export interface operations {
     methodAdd: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A passed check. Needed when an enrolled method goes away */
+                "X-Docvault-Check"?: components["schemas"]["UUID"];
+            };
             path?: never;
             cookie?: never;
         };
