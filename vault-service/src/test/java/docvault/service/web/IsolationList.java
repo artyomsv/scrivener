@@ -51,14 +51,20 @@ final class IsolationList {
             }
             path = path == null ? Map.of() : Map.copyOf(path);
             // A field of a PATCH can be null, so this is no Map.copyOf.
-            body = body == null ? Map.of() : Collections.unmodifiableMap(body);
-            if (raw != null && !body.isEmpty()) {
+            body = body == null ? null : Collections.unmodifiableMap(body);
+            if (raw != null && body != null) {
                 throw new IllegalArgumentException("an entry has two bodies");
             }
         }
 
         Entry(AttackClass attackClass, Map<String, String> path, Map<String, Object> body) {
             this(attackClass, path, body, null);
+        }
+
+        /** Empty for none, and also for the body "{}". */
+        @Override
+        public Map<String, Object> body() {
+            return body == null ? Map.of() : body;
         }
 
         String contentType() {
@@ -69,7 +75,7 @@ final class IsolationList {
             if (raw != null) {
                 return raw;
             }
-            return body.isEmpty() ? "" : new JsonObject(body).encode();
+            return body == null ? "" : new JsonObject(body).encode();
         }
     }
 
