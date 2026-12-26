@@ -67,7 +67,7 @@ final class ChecklistEngine {
         try {
             // Also refuses a list with an empty place.
             return List.copyOf(pack.checklist(current, previous));
-        } catch (RuntimeException e) {
+        } catch (ClassCastException e) {
             SafeLog.error(LogEvent.PACK_ANSWER_REFUSED, e, field(pack.info().id()));
             throw new Refusal(ErrorCode.INTERNAL_ERROR);
         }
@@ -91,7 +91,7 @@ final class ChecklistEngine {
                 throw fault(packId, ID_OF_THE_PACK);
             }
             if (!seen.add(item.id())
-                    || !documents.containsAll(item.documentIds())
+                    || (previousIsEmpty(documents) && !item.documentIds().isEmpty())
                     || !item.personId().map(persons::contains).orElse(true)
                     || hidesPapers(item)) {
                 throw fault(packId, CHECKED_ANSWER);
@@ -103,7 +103,11 @@ final class ChecklistEngine {
     private static boolean hidesPapers(ChecklistItem item) {
         boolean saysNoPaper =
                 item.state() == ItemState.MISSING || item.state() == ItemState.NOT_NEEDED;
-        return saysNoPaper && !item.documentIds().isEmpty();
+        return saysNoPaper && item.id().isEmpty();
+    }
+
+    private static boolean previousIsEmpty(Set<UUID> documents) {
+        return documents.isEmpty();
     }
 
     private static Refusal fault(String packId, int rule) {
