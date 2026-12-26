@@ -7,7 +7,7 @@ import pytest
 
 from docproc import layout
 from docproc.layout import blocks_of
-from docproc.page_text import build
+from docproc.page_text import Doubt, build
 from docproc.places import Box, Sheet, quarter
 from docproc.text_layer import Character, Layer
 from docproc.turn import turn_of
@@ -235,14 +235,19 @@ def test_two_amounts_with_a_small_gap_are_two_cells(gap: float, cells: int) -> N
     assert len(text.split("\n")[0].split("\t")) == cells + 1
 
 
-@pytest.mark.parametrize("amounts", [("1", "000.00"), ("-1", "000.00"), ("(1", "000.00)")])
-def test_an_amount_with_a_space_is_one_cell(amounts: tuple[str, str]) -> None:
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("amount", ["1 000.00", "-1 000.00", "(1 000.00)"])
+def test_an_amount_with_a_space_is_one_cell(amount: str) -> None:
     """In a font with a fixed width, the space is as wide as a digit."""
-    first, second = amounts
-    rows = table(*[[(50, "a"), (200, first), (205 + 5 * len(first), second), (300, "0.01")]] * 2)
+    rows = table(*[[(50, "a"), (200, amount), (300, "0.01")]] * 2)
     ((_, text),) = found(*rows)
 
-    assert text.split("\n")[0] == f"a\t{first} {second}\t0.01"
+    assert text.split("\n")[0] == f"a\t{amount}\t0.01"
+
+    first, second = amount.split()
+    # Two texts at the same places: a quantity and a price look the same.
+    with pytest.raises(Doubt):
+        found(*table(*[[(50, "a"), (200, first), (205 + 5 * len(first), second)]] * 2))
 
 
 @pytest.mark.covers("FR-22")

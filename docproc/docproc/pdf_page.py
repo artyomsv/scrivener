@@ -5,7 +5,7 @@ pdf worker calls this file: "main" can kill that process after the time of L46.
 """
 
 import math
-from ctypes import c_double
+from ctypes import c_double, c_void_p, cast
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -13,7 +13,7 @@ import pypdfium2.raw as pdfium
 from pypdfium2 import PdfDocument, PdfiumError, PdfMatrix, PdfPage
 
 from docproc.layout import blocks_of
-from docproc.page_text import MAX_CHARACTERS, PageText, TooMuchText, build
+from docproc.page_text import MAX_CHARACTERS, Doubt, PageText, TooMuchText, build
 from docproc.places import ABOVE, BELOW, Box, Sheet, quarter
 from docproc.text_layer import Character, Choice, Layer, choose
 from docproc.turn import turn_of
@@ -40,6 +40,7 @@ class Reading:
     choice: Choice
     turned: int
     text: PageText | None = field(default=None, repr=False)
+    doubt: str = ""  # why the text of a good layer is not taken
 
 
 def read_page(document: PdfDocument, at: int) -> Reading:
@@ -66,8 +67,12 @@ def _read(page: PdfPage, sheet: Sheet) -> Reading:
     upright = replace(sheet, turned=turn_of(characters, sheet))
     layer = Layer(upright, characters, pictures, marks, _notes(page))
     choice = choose(layer)
-    text = None if choice is Choice.OCR else build(blocks_of(layer))
-    return Reading(choice, upright.turned, text)
+    if choice is Choice.OCR:
+        return Reading(choice, upright.turned)
+    try:
+        return Reading(choice, upright.turned, build(blocks_of(layer)))
+    except Doubt as doubt:
+        return Reading(Choice.OCR, upright.turned, doubt=str(doubt))
 
 
 def _characters(page: PdfPage) -> list[Character]:
@@ -79,8 +84,12 @@ def _characters(page: PdfPage) -> list[Character]:
         if count > MAX_CHARACTERS:
             raise TooMuchText
         characters = []
+        last = None
         for at in range(count):
             one = _character(text, at)
+            if not one.added:
+                thing = cast(pdfium.FPDFText_GetTextObject(text, at), c_void_p).value
+                one, last = replace(one, begins=thing != last), thing
             characters.append(one)
             if one.code == _HYPHEN_AND_LINE_END:
                 characters[-1:] = replace(one, code=ord("-")), replace(one, code=ord("\n"))

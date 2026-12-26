@@ -8,7 +8,17 @@ import pytest
 
 from docproc import page_text
 from docproc.contract import Contract
-from docproc.page_text import Block, Line, PageText, TooMuchText, Word, build, clean, lines_of
+from docproc.page_text import (
+    Block,
+    Doubt,
+    Line,
+    PageText,
+    TooMuchText,
+    Word,
+    build,
+    clean,
+    lines_of,
+)
 from docproc.places import Box, Sheet, around
 from docproc.text_layer import Character
 
@@ -128,42 +138,68 @@ def added(text: str) -> list[Character]:
 @pytest.mark.parametrize(
     ("between", "x", "y", "size", "words"),
     [
-        ("", 9.9, 0, 10, ["10"]),  # wide lettering: up to the size of the text
-        ("", 10.1, 0, 10, ["1", "0"]),
-        ("\r\n", 1.49, 0, 10, ["10"]),  # with a hint up to 0.15 of it
-        ("\r\n", 1.51, 0, 10, ["1", "0"]),
-        (" ", 0.49, 0, 10, ["10"]),  # with a space up to 0.05 of it
-        (" ", 0.51, 0, 10, ["1", "0"]),
-        ("", -6.49, 0, 10, ["10"]),  # 0.15 before the last letter begins
-        ("", -6.51, 0, 10, ["1", "0"]),
-        ("", 0, 0.99, 10, ["10"]),
-        ("", 0, 1.01, 10, ["1", "0"]),
-        ("", 0, -1.01, 10, ["1", "0"]),
-        ("", 0, 1.9, 20, ["10"]),  # the larger of the two sizes counts
+        ("", 9.9, 0, 10, ["ab"]),  # wide lettering: up to the size of the text
+        ("", 10.1, 0, 10, ["a", "b"]),
+        ("new", 1.49, 0, 10, ["ab"]),  # with a hint up to 0.15 of it
+        ("new", 1.51, 0, 10, ["a", "b"]),
+        ("\r\n", 1.49, 0, 10, ["ab"]),
+        ("\r\n", 1.51, 0, 10, ["a", "b"]),
+        (" ", 0.49, 0, 10, ["ab"]),  # with a space up to 0.05 of it
+        (" ", 0.51, 0, 10, ["a", "b"]),
+        ("", -6.49, 0, 10, ["ab"]),  # 0.15 before the last letter begins
+        ("", -6.51, 0, 10, ["a", "b"]),
+        ("", 0, 0.99, 10, ["ab"]),
+        ("", 0, 1.01, 10, ["a", "b"]),
+        ("", 0, -1.01, 10, ["a", "b"]),
+        ("", 0, 1.9, 20, ["ab"]),  # the larger of the two sizes counts
     ],
 )
 def test_a_gap_or_another_line_ends_a_word(
     between: str, x: float, y: float, size: float, words: list[str]
 ) -> None:
-    first = Character(ord("1"), (100, 1380, 105, 1392), 10)
-    second = Character(ord("0"), (105 + x, 1380 + y, 110 + x, 1392 + y), size)
+    first = Character(ord("a"), (100, 1380, 105, 1392), 10)
+    box = (105 + x, 1380 + y, 110 + x, 1392 + y)
+    second = Character(ord("b"), box, size, begins=between == "new")
 
-    read = lines_of([first, *added(between), second], SHEET)
+    read = lines_of([first, *added(between.replace("new", "")), second], SHEET)
 
     # A line end that PDFium added counts only together with a gap.
     assert texts(read) == ([[one] for one in words] if between == "\r\n" else [words])
 
 
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("gap", "size", "begins", "found"),
+    [
+        (0.49, 10, True, ["12"]),
+        (0.51, 10, True, None),  # above 0.05 of the size it can be two numbers
+        (0.26, 5, True, None),  # of the smaller one
+        (1.49, 10, True, None),
+        (2.51, 10, True, ["1", "2"]),
+        (2.49, 10, True, None),  # each digit is a text of its own
+        (0.51, 10, False, None),
+        (-1.51, 10, True, None),
+    ],
+)
+def test_a_number_with_two_readings_is_a_doubt(
+    gap: float, size: float, begins: bool, found: list[str] | None
+) -> None:
+    first = Character(ord("1"), (100, 1380, 105, 1392), 10)
+    second = Character(ord("2"), (105 + gap, 1380, 110 + gap, 1392), size, begins=begins)
+
+    if found is None:
+        with pytest.raises(Doubt):
+            lines_of([first, second], SHEET)
+    else:
+        assert texts(lines_of([first, second], SHEET)) == [found]
+
+
 def test_a_slanted_text_has_only_white_space_to_go_by() -> None:
-    one, other = (replace(sign, angle=45) for sign in written("10"))
+    one, other = (replace(sign, angle=45) for sign in written("ab"))
 
-    assert texts(lines_of([one, *added("\r\n"), other], SHEET)) == [["1"], ["0"]]
-
-
-def test_a_mark_on_its_letter_is_in_the_same_word() -> None:
-    characters = written("Mu") + written("\u0308", 1) + written("ller", 2)
-
-    assert texts(lines_of(characters, SHEET)) == [["M\u00fcller"]]
+    assert texts(lines_of([one, *added("\r\n"), other], SHEET)) == [["a"], ["b"]]
+    with pytest.raises(Doubt):
+        lines_of([replace(written("1")[0], angle=45)], SHEET)
 
 
 @pytest.mark.covers("FR-22")

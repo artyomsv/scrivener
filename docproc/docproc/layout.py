@@ -11,13 +11,17 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
 from docproc.page_text import (
+    NUMBER_GAP,
     OTHER_LINE,
     WORD_GAP,
     Block,
+    Doubt,
     Kind,
     Line,
     Word,
+    are_of_number,
     clean,
+    is_torn,
     lines_of,
 )
 from docproc.places import ABOVE, BELOW, FOOT, Box, around, quarter
@@ -25,6 +29,7 @@ from docproc.text_layer import Character, Layer
 
 # In heights of the text.
 SAME_LINE = 0.35  # between the lines on which two words stand, of the lower one
+NEAR_ROWS = 3  # above and below a number, to see if it fits to one of them
 SAME_CELL = 0.7  # between two words side by side
 SAME_NUMBER = 0.32  # between two numbers: they can be two amounts in two columns
 SAME_BLOCK = 0.7  # between two lines
@@ -45,7 +50,7 @@ MAX_PICTURES = 100
 SMALL_SIGN = 0.95  # of the height beside it. A browser makes a raised sign with 0.83
 
 _SHORT = 3  # letters beside a number, like a currency
-# 1 000.00 is one number. A font with a fixed width has a wide gap in it.
+# 1 000.00 is one number, but "1" and "100.00" can be a quantity and a price.
 _BEGIN, _NEXT = re.compile(r"\D?\d{1,3}"), re.compile(r"\d{3}(\D.*)?")
 _STEPS = 200  # places where a gap between two columns of text can be
 _BULLETS = frozenset("•◦‣▪■●∙·")
@@ -125,27 +130,87 @@ def _piece(words: list[Word], size: tuple[float, float]) -> _Piece:
 def _rows(pieces: Iterable[_Piece]) -> list[_Row]:
     """The pieces on one line, from left to right. Pieces with a small gap between them become one."""
     rows: list[_Row] = []
-    largest: list[_Piece] = []  # of each row
     for piece in sorted(pieces, key=lambda one: one.base):
-        if rows and _is_on_line(largest[-1], piece):
-            rows[-1].append(piece)
-            largest[-1] = max(largest[-1], piece, key=lambda one: one.height)
+        if rows and _is_on_line(_largest(rows[-1]), piece):
+            # The largest one is the first of the row.
+            at = 0 if piece.height > rows[-1][0].height else len(rows[-1])
+            rows[-1].insert(at, piece)
         else:
             rows.append([piece])
-            largest.append(piece)
-        if len(rows) > 1 and _is_raised(largest[-2], largest[-1]):
-            rows[-2:] = [rows[-2] + rows[-1]]
-            del largest[-2]
+    rows = _with_small_text(rows)
+    _look_for_doubt(rows)
     return [_joined(sorted(row, key=lambda one: one.box[0])) for row in rows]
 
 
+def _largest(row: _Row) -> _Piece:
+    return row[0]
+
+
 def _is_on_line(above: _Piece, below: _Piece) -> bool:
-    return below.base - above.base <= SAME_LINE * below.height
+    return below.base - above.base <= SAME_LINE * min(above.height, below.height)
 
 
-def _is_raised(above: _Piece, below: _Piece) -> bool:
-    """A small sign of a note is higher than the line to which it belongs."""
-    return above.height < SMALL_SIGN * below.height and _is_on_line(above, below)
+def _with_small_text(rows: list[_Row]) -> list[_Row]:
+    """Puts small text on the line of the large text beside it: the sign of a note, or a label.
+
+    Not when the large text already has such text on its line.
+    """
+    results: list[_Row] = []
+    for at, row in enumerate(rows):
+        large = _largest(row)
+        above: list[_Row] = []
+        while results and _is_beside(_largest(results[-1]), large):
+            above.append(results.pop())
+        own = [
+            one
+            for one in above
+            if any(_is_same_size(small, other) for small in one for other in row)
+        ]
+        small = [one for one in above if one not in own]
+        near = [one[0] for one in small]
+        if at + 1 < len(rows) and _is_beside(_largest(rows[at + 1]), large) and near:
+            near.append(_largest(rows[at + 1]))
+        if _has_digit(row) and any(map(_is_same_size, near, near[1:])):
+            raise Doubt("a number beside two lines of small text")
+        results.extend(reversed(own))
+        results.append(row + [piece for one in small for piece in one])
+    return results
+
+
+def _look_for_doubt(rows: list[_Row]) -> None:
+    """A number that stands a little beside its line must not fit to another line too."""
+    for at, row in enumerate(rows):
+        line = _largest(row)
+        for piece in row:
+            if not _has_digit([piece]):
+                continue
+            off = abs(piece.base - line.base) * (ABOVE + BELOW) > OTHER_LINE * piece.height
+            for other in rows[max(at - NEAR_ROWS, 0) : at] + rows[at + 1 : at + 1 + NEAR_ROWS]:
+                if (off or len(row) == 1) and _is_beside(piece, _largest(other)):
+                    raise Doubt("a number that fits to two lines")
+                if any(_is_beside(piece, one) and _is_near(piece, one) for one in other):
+                    raise Doubt("a number that touches another line")
+
+
+def _is_near(one: _Piece, other: _Piece) -> bool:
+    gap = max(one.box[0] - other.box[2], other.box[0] - one.box[2])
+    return 0 <= gap + WORD_GAP * other.height and gap <= WORD_GAP * other.height
+
+
+def _is_beside(small: _Piece, large: _Piece) -> bool:
+    return (
+        small.height < SMALL_SIGN * large.height
+        and abs(large.base - small.base) <= SAME_LINE * large.height
+    )
+
+
+def _is_same_size(one: _Piece, other: _Piece) -> bool:
+    small, large = sorted((one.height, other.height))
+    return large <= small * OTHER_SIZE
+
+
+def _has_digit(row: _Row) -> bool:
+    return any(sign.isdigit() for one in row for word in one.words for sign in word.text)
 
 
 def _joined(row: _Row) -> _Row:
@@ -177,11 +242,22 @@ def _whole_words(row: _Row) -> _Row:
 
 
 def _is_touched(left: _Piece, right: _Piece) -> bool:
+    size = max(left.height, right.height) / (ABOVE + BELOW)
+    gap = (right.box[0] - left.box[2]) / size if size > 0 else 0
+    if gap < -WORD_GAP and _has_digit([left]) and _has_digit([right]):
+        raise Doubt("two numbers stand on each other")
     if left.words[-1].apart_from == right.words[0].number:
         return False
-    size = max(left.height, right.height) / (ABOVE + BELOW)
-    gap = right.box[0] - left.box[2]
-    return abs(gap) <= WORD_GAP * size and abs(right.base - left.base) <= OTHER_LINE * size
+    same_line = abs(right.base - left.base) <= OTHER_LINE * size
+    texts = left.words[-1].text, right.words[0].text
+    if is_torn(*texts, gap, same_line) and gap > WORD_GAP:
+        raise Doubt("a number in parts")
+    if not same_line or abs(gap) > WORD_GAP:
+        return False
+    smaller = min(left.height, right.height) / (ABOVE + BELOW)
+    if are_of_number(*texts) and abs(gap) * size > NUMBER_GAP * smaller:
+        raise Doubt("one number or two with a small gap")
+    return True
 
 
 def _one_word(group: _Row) -> _Piece:
@@ -200,6 +276,7 @@ def _one_word(group: _Row) -> _Piece:
             around([one.box for one in parts]),
             number=parts[0].number,
             apart_from=parts[-1].apart_from,
+            spaced=parts[-1].spaced,
         )
         for parts in words
     ]
@@ -207,12 +284,13 @@ def _one_word(group: _Row) -> _Piece:
 
 
 def _are_two_numbers(one: Word, other: Word) -> bool:
-    """Not when they fit together, and each letter and the gap have the same width."""
     if _BEGIN.fullmatch(one.text) and _NEXT.fullmatch(other.text):
+        if one.spaced and one.apart_from == other.number:
+            return False
         first, second = ((word.box[2] - word.box[0]) / len(word.text) for word in (one, other))
         gap = other.box[0] - one.box[2]
         if max(abs(first - second), abs(gap - second)) < second / 20:
-            return False
+            raise Doubt("one number with a space or two numbers")
     return all(
         any(map(str.isdigit, word.text)) and not any(map(str.isalpha, word.text))
         for word in (one, other)

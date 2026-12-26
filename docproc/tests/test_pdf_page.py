@@ -234,7 +234,7 @@ def test_a_table_with_a_text_for_each_letter(turn: str, x: int, y: int, stored: 
 
 
 @pytest.mark.covers("FR-22")
-@pytest.mark.parametrize(("font", "gap"), [("Courier", 6), ("Helvetica", 5)])
+@pytest.mark.parametrize(("font", "gap"), [("Courier", 6), ("Courier", 5), ("Helvetica", 5)])
 def test_a_quantity_and_a_price_with_their_unit(font: str, gap: float) -> None:
     """In Courier the gap is one letter wide, so nobody can say that these are two numbers."""
     objects = {3: f"<< /Type /Font /Subtype /Type1 /BaseFont /{font} >>".encode()}
@@ -245,9 +245,13 @@ def test_a_quantity_and_a_price_with_their_unit(font: str, gap: float) -> None:
         + text(200 + width + gap, 700 - 14 * at, "100.00 CHF")
         for at in range(5)
     )
-    first = blocks(read(pdf(rows, "", objects)))[0][1].split("\n")[0]
+    reading = read(pdf(rows, "", objects))
 
-    assert first.split("\t")[1:] == (["1 100.00 CHF"] if font == "Courier" else ["1", "100.00 CHF"])
+    if gap == 6:
+        assert (reading.choice, bool(reading.doubt)) == (Choice.OCR, True)
+    else:
+        first = blocks(reading)[0][1].split("\n")[0]
+        assert first.split("\t")[1:] == ["1", "100.00 CHF"]
 
 
 @pytest.mark.parametrize("small", [5, 8, 9.9])
