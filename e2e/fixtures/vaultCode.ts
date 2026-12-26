@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import { isShown, placesOfCode, watchRequests } from "./codeSearch.ts";
 import { hideCodes, isCode } from "./codeText.ts";
 import { expect, test as base } from "./listeners.ts";
@@ -136,28 +136,35 @@ function hideInError(error: object, vaultCode: VaultCode): void {
   }
 }
 
-interface OfTheTest {
+export interface OfTheVaultCode {
   vaultCode: VaultCode;
 }
 
-export const test = base.extend<OfTheTest>({
+/** The fixture. Its test must have no trace and no picture. */
+export async function keepVaultCode(
+  { page }: { page: Page },
+  use: (vaultCode: VaultCode) => Promise<void>,
+  testInfo: TestInfo,
+): Promise<void> {
+  const vaultCode = new VaultCode(page);
+  await use(vaultCode);
+  for (const error of testInfo.errors) hideInError(error, vaultCode);
+  const places = await vaultCode.places();
+  // After a red test, Playwright writes the texts of the page into a file. The page can also show a code
+  // that this test has not read yet, or in a moment.
+  if (!page.isClosed()) await page.goto("about:blank");
+  if (places.length === 0) return;
+  throw new Error(`The vault code stayed in: ${places.join(", ")}`);
+}
+
+export const test = base.extend<OfTheVaultCode>({
   // A trace holds each typed text, and a picture shows the code. ci/component-page.sh proves with
   // planted faults that no log and no report of these tests holds one.
   trace: "off",
   screenshot: "off",
   video: "off",
 
-  vaultCode: async ({ page }, use, testInfo) => {
-    const vaultCode = new VaultCode(page);
-    await use(vaultCode);
-    for (const error of testInfo.errors) hideInError(error, vaultCode);
-    const places = await vaultCode.places();
-    // After a red test, Playwright writes the texts of the page into a file. The page can also show a code
-    // that this test has not read yet, or in a moment.
-    if (!page.isClosed()) await page.goto("about:blank");
-    if (places.length === 0) return;
-    throw new Error(`The vault code stayed in: ${places.join(", ")}`);
-  },
+  vaultCode: keepVaultCode,
 });
 
 export { expect } from "./listeners.ts";
