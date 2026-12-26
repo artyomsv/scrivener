@@ -53,8 +53,13 @@ class CheckEnds {
 
     /** The caller must commit, else the failure does not count. */
     <T> Decision<T> fail(Tx tx, KeyRequest request, AccessAction action, ErrorCode code) {
-        checks.fail(tx, request.check(), request.login().sid());
         add(tx, action);
+        return fail(tx, request, code);
+    }
+
+    /** The same for a fault that is no line in the access log. */
+    <T> Decision<T> fail(Tx tx, KeyRequest request, ErrorCode code) {
+        checks.fail(tx, request.check(), request.login().sid());
         return new Refused<>(code);
     }
 
