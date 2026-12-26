@@ -63,6 +63,14 @@ class Sheet:
                 return across, down
 
 
+def turned_place(place: Box, turn: int) -> Box:
+    """A place from 0 to 1, after the page is turned clockwise by 0, 90, 180 or 270 degrees."""
+    for _ in range(turn // 90):
+        x0, y0, x1, y1 = place
+        place = _part(1 - y1), x0, _part(1 - y0), x1
+    return place
+
+
 def around(boxes: list[Box]) -> Box:
     """The smallest box that holds all of them, whatever corner comes first. There must be one."""
     across = [x for box in boxes for x in box[::2]]

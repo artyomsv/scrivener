@@ -97,3 +97,86 @@ def _rows(pen: _Pen, size: float, y: float) -> Iterator[Row]:
             end += chance.choice([chance.uniform(0.06, 0.6), chance.uniform(0.6, 6)]) * high
         yield row
         y -= distance
+
+
+def odd_page(kind: str, seed: int) -> tuple[bytes, list[Row]]:
+    """A number that only a person can read, or lines at the side. No text must say another number."""
+    chance = Random(f"{kind} {seed}")
+    pen = _Pen(chance)
+    size = chance.uniform(6, 12)
+    pen.turn, pen.left, pen.low = TURNS[0]
+    pen.write(40, 780, LINE, 8)
+    pen.write(40, 760, LINE, 8)
+    parts = {"cents": _cents, "boxes": _boxes, "side": _side, "layers": _layers}[kind](pen, size)
+    rows = [row for row, _ in parts]
+    pieces = [piece for _, some in parts for piece in some]
+    if chance.random() < 0.5:
+        chance.shuffle(pieces)  # a file can have its texts in any order
+    if kind in ("side", "layers"):
+        pen.turn, pen.left, pen.low = chance.choice(TURNS[1:])
+    for piece in pieces:
+        pen.write(*piece)
+    font = f"<< /Type /Font /Subtype /Type1 /BaseFont /{pen.font} /Encoding /WinAnsiEncoding >>"
+    return pdf(pen.content, "", {3: font.encode()}), rows
+
+
+type _Pieces = list[tuple[float, float, str, float]]
+
+
+def _cents(pen: _Pen, size: float) -> list[tuple[Row, _Pieces]]:
+    """Two small digits, as high as the large ones or below them."""
+    chance = pen.chance
+    number, part = chance.choice(["1", "100", "1'234"]), chance.uniform(0.5, 0.8)
+    high = chance.choice([0, 0.7 * (1 - part), 0.7 * (1 - part) + 0.1]) * size
+    end = 200 + (pen.width(number) + chance.uniform(0, 0.4)) * size
+    pieces = [
+        (40, 500, "TEST-a", size),
+        (200, 500, number, size),
+        (end, 500 + high, "50", part * size),
+    ]
+    return [(Row("TEST-a", [number + ".50"]), pieces)]
+
+
+def _boxes(pen: _Pen, size: float) -> list[tuple[Row, _Pieces]]:
+    """Each sign in the middle of its box."""
+    chance = pen.chance
+    number, step = chance.choice(["123", "1234.50", "-250.00"]), chance.uniform(0.85, 3) * size
+    pieces: _Pieces = [(40, 500, "TEST-a", size)]
+    for at, sign in enumerate(number):
+        pieces.append((200 + at * step - pen.width(sign) * size / 2, 500, sign, size))
+    return [(Row("TEST-a", [number]), pieces)]
+
+
+def _side(pen: _Pen, size: float) -> list[tuple[Row, _Pieces]]:
+    chance = pen.chance
+    parts = []
+    for at in range(chance.randint(1, 3)):
+        label, y = "TEST-" + "abc"[at], 300 - 1.5 * at * size
+        first, second = chance.choice(NUMBERS[2:5]), chance.choice(NUMBERS[2:7])
+        gap = chance.choice([0, 0.1, chance.uniform(0.2, 1), 3])
+        end = 200 + (pen.width(first) + gap) * size
+        pieces = [(100, y, label, size), (200, y, first, size), (end, y, second, size)]
+        # Nobody sees that numbers without a gap are two.
+        parts.append((Row(label, [first, second] if gap else [first + second]), pieces))
+    return parts
+
+
+def _layers(pen: _Pen, size: float) -> list[tuple[Row, _Pieces]]:
+    """Two numbers on one place. Nobody can read them, so no text is right."""
+    x = 200 + pen.chance.uniform(0, 0.8) * size
+    pieces: _Pieces = [
+        (100, 300, "TEST-a", size),
+        (200, 300, "123.00", size),
+        (x, 300, "450.00", size),
+    ]
+    return [(Row("TEST-a", ["TEST"]), pieces)]
+
+
+def wide_page(numbers: int) -> tuple[bytes, list[Row]]:
+    """Seven long lines of small text on the widest page."""
+    rows = [Row("TEST-" + "abcdefg"[at], ["10"] * numbers) for at in range(7)]
+    lines = (
+        text(20, 800 - 4 * at, " ".join([row.label, *row.numbers]), size=2.5)
+        for at, row in enumerate(rows)
+    )
+    return pdf(b"".join(lines), "/MediaBox [0 0 14400 842]"), rows
