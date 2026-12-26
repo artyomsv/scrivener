@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
 import { keys, READS } from "../api/queryKeys";
@@ -19,7 +19,8 @@ import { meQuery } from "./startQueries";
 
 vi.mock("./browserPage", { spy: true });
 
-const ME = READS["/api/me"];
+const ME_PATH = "/api/me";
+const ME = READS[ME_PATH];
 let client: QueryClient;
 let end: () => void;
 let otherTab: BroadcastChannel;
@@ -92,6 +93,26 @@ it("a tab that does not know the user yet locks too", async () => {
   });
 });
 
+it("one single message asks the service, and its answer ends the wait for the names", async () => {
+  // As the page that is open: its query is in use, so the browser asks at once.
+  const page = new QueryObserver(client, meQuery);
+  const stop = page.subscribe(() => undefined);
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", (address: string) => {
+    asked.push(address);
+    return Promise.resolve(
+      Response.json({ appState: "LOCKED", roles: [], version: "TEST" }),
+    );
+  });
+  otherTab.postMessage({ type: "locked" });
+  await vi.waitFor(() => {
+    expect(openPeriod().mayRead).toBeUndefined();
+    expect(lockedPage().isLocked).toBe(true);
+    expect(asked).toEqual([ME_PATH]);
+  });
+  stop();
+});
+
 it("a logout says nothing to a tab without a login", async () => {
   client.setQueryData(ME, { appState: "ANONYMOUS" });
   otherTab.postMessage({ type: "logged-out" });
@@ -156,7 +177,33 @@ it("a page for everybody stays after a logout in another tab", async () => {
     expect(loadAgain).toHaveBeenCalledOnce();
   });
   expect(openPath).not.toHaveBeenCalled();
+  expect(readStartReason()).toBeNull();
 });
+
+it("the welcome page keeps the reason when it is loaded again", async () => {
+  window.history.replaceState(null, "", "/welcome");
+  otherTab.postMessage({ type: "logged-out" });
+  await vi.waitFor(() => {
+    expect(loadAgain).toHaveBeenCalledOnce();
+  });
+  expect(readStartReason()).toBe("LOGIN_ENDED");
+});
+
+it.each(["/privacy", "/welcome"])(
+  "%s without a known user does nothing at a logout",
+  async (path) => {
+    window.history.replaceState(null, "", path);
+    client.removeQueries({ queryKey: ME });
+    otherTab.postMessage({ type: "logged-out" });
+    // The next message proves that the first one was heard.
+    otherTab.postMessage({ type: "locked" });
+    await vi.waitFor(() => {
+      expect(lockedPage().isLocked).toBe(true);
+    });
+    expect(loadAgain).not.toHaveBeenCalled();
+    expect(readStartReason()).toBeNull();
+  },
+);
 
 it("takes the theme of another tab, and ignores an unknown message", async () => {
   otherTab.postMessage("TEST");

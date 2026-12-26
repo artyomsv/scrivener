@@ -8,6 +8,8 @@ export const ID = "00000000-0000-4000-8000-000000000000";
 export class OpenVault {
   /** The body of each lock call. */
   readonly locks: unknown[] = [];
+  /** The next lock calls get an error. */
+  isBroken = false;
   /** The next lock calls get no answer. */
   isLost = false;
   /** The lock call waits for it. */
@@ -41,6 +43,10 @@ export class OpenVault {
     await context.route("**/api/vault/lock", async (route) => {
       this.locks.push(route.request().postDataJSON());
       await this.answer;
+      if (this.isBroken) {
+        await route.fulfill({ status: 500, json: {} });
+        return;
+      }
       if (this.isLost) {
         await route.fulfill({ json: {}, headers: { "X-Test": "lost" } });
         return;

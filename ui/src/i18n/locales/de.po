@@ -578,7 +578,7 @@ msgstr "Ihre Dokumente sind nicht betroffen. Nicht gespeicherte Eingaben sind ve
 
 #. js-lingui-explicit-id
 msgid "screen.lock_failed"
-msgstr "Ihr Tresor konnte nicht gesperrt werden."
+msgstr "Unklar, ob Ihr Tresor gesperrt ist."
 
 #. js-lingui-explicit-id
 msgid "screen.lock_failed_help"
@@ -982,7 +982,7 @@ msgstr "Diese Seite ist schon leer."
 
 #. js-lingui-explicit-id
 msgid "vault.not_sure"
-msgstr "Nicht sicher gesperrt"
+msgstr "Unklar, ob gesperrt"
 
 #. js-lingui-explicit-id
 msgid "vault.not_sure_word"

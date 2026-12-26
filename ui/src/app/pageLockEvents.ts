@@ -4,6 +4,7 @@ import { switchLanguage } from "../i18n/switchLanguage";
 import { endPageLock, setLockedPage } from "../session/lockedPage";
 import {
   clearPage,
+  isLoggedIn,
   isLoggedOut,
   isPageLocked,
   lockPage,
@@ -27,9 +28,13 @@ function isForEverybody(path: string): boolean {
 function leave(client: QueryClient): void {
   // The page holds nothing of a user. Without this, two tabs could load each other again and again.
   if (isLoggedOut(client)) return;
+  const path = window.location.pathname;
+  const isOpenToAll = isForEverybody(path);
+  if (isOpenToAll && !isLoggedIn(client)) return;
   lockPage(client, "OTHER_TAB");
   dropReturnPath();
-  if (isForEverybody(window.location.pathname)) {
+  if (isOpenToAll) {
+    if (path === "/welcome") keepStartReason("LOGIN_ENDED");
     loadAgain();
     return;
   }
@@ -55,8 +60,8 @@ export function listenForLocks(client: QueryClient): () => void {
       case "locked":
         // A second lock would stop the lock call of this tab.
         if (!isPageLocked(client)) lockPage(client, "OTHER_TAB");
-        // The second message: the lock call is over, so the service knows more now.
-        else void client.invalidateQueries({ queryKey: meQuery.queryKey });
+        // Only the service knows if the vault is locked. Until it says so, the page reads nothing.
+        void client.invalidateQueries({ queryKey: meQuery.queryKey });
         break;
       case "opened":
         // The cookie belongs to the browser, so one unlock opens all tabs.

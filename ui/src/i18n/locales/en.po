@@ -578,7 +578,7 @@ msgstr "Your documents are not affected. Input that was not saved is lost."
 
 #. js-lingui-explicit-id
 msgid "screen.lock_failed"
-msgstr "Your vault could not be locked."
+msgstr "Not sure if your vault is locked."
 
 #. js-lingui-explicit-id
 msgid "screen.lock_failed_help"

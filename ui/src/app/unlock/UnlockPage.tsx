@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   type ReactElement,
   useCallback,
@@ -22,6 +23,7 @@ import { UnlockForm } from "../../session/UnlockForm";
 import { lockDoubtOf } from "../lockDoubt";
 import { HOME } from "../pages";
 import { LOGOUT_PATH } from "../shell/navigation";
+import { meQuery } from "../startQueries";
 import { isDamaged, noticeOf, secondsToWait } from "./unlockFault";
 import styles from "./UnlockPage.module.css";
 import { useUnlock } from "./useUnlock";
@@ -60,7 +62,8 @@ const WORDS = {
 /** The big words above the heading. A person reads them first, so they must be true. */
 function LockWord(): ReactElement {
   const text = useText();
-  const doubt = lockDoubtOf(useLockedPage());
+  const { data: me } = useQuery({ ...meQuery, enabled: false });
+  const doubt = lockDoubtOf(useLockedPage(), me?.appState);
   return (
     <p className={styles["word"]}>
       <Icon name={doubt === undefined ? "lock" : "open"} size="large" />

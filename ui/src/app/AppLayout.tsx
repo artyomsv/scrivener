@@ -78,7 +78,7 @@ function useShell(
     user?.appState === "OPEN",
   );
   const notices = useShellNotices(lock);
-  const lockDoubt = lockDoubtOf(useLockedPage());
+  const lockDoubt = lockDoubtOf(useLockedPage(), me?.appState);
   if (user === undefined) return { facts: undefined, question };
   const features = config?.features ?? [];
   return {

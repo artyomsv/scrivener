@@ -1,6 +1,6 @@
 import { pageFaults } from "../../fixtures/accessibility.ts";
 import { axeFaults } from "../../fixtures/axe.ts";
-import { expect, test } from "../../fixtures/listeners.ts";
+import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
 import { compareWithReference } from "../../fixtures/reference.ts";
 import { ID, openDocument, OpenVault } from "./lock.ts";
 
@@ -76,6 +76,37 @@ test(
     await expect(page.getByRole("banner")).toContainText("Vault locked");
     await expect(page.locator("body")).not.toContainText("Not sure");
     expect(vault.locks).toEqual([{ scope: "THIS" }, { scope: "THIS" }]);
+  },
+);
+
+test(
+  "an error of the lock call: no tab says that the vault is locked, until a new try locks",
+  TAGS,
+  async ({ page }) => {
+    const vault = new OpenVault();
+    expectRefusal(page, { path: /^\/api\/vault\/lock$/, status: 500 });
+    vault.isBroken = true;
+    await vault.start(page);
+    const second = await page.context().newPage();
+    await openDocument(second);
+    await openDocument(page);
+    await page.getByRole("button", { name: "Lock now" }).first().click();
+    await expect(page.getByRole("main")).toContainText(
+      "This page is empty, but the server answered with an error.",
+    );
+    for (const tab of [page, second]) {
+      await expect(tab.getByRole("banner")).toContainText("Not sure if locked");
+      await expect(tab.getByRole("main")).toContainText("Not sure if locked");
+      await expect(tab.locator("body")).not.toContainText("Vault locked");
+    }
+    vault.isBroken = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    for (const tab of [page, second]) {
+      await expect(tab.getByRole("banner")).toContainText("Vault locked");
+      await expect(tab.locator("body")).not.toContainText("Not sure");
+    }
+    // Only the first tab has called.
+    expect(vault.locks).toHaveLength(2);
   },
 );
 
