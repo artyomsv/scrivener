@@ -59,7 +59,7 @@ public final class VaultCookie {
     }
 
     /** Also when the request has none. Without its secret, nobody can open the row again. */
-    static void delete(RoutingContext context) {
+    public static void delete(RoutingContext context) {
         add(context, "", OptionalLong.of(0));
     }
 

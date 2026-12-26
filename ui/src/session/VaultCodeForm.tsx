@@ -46,6 +46,8 @@ interface CommonProps {
   faultText: (fault: unknown) => string | null;
   /** The field has the focus when the page starts (app/usePageStart). */
   isPageStart?: boolean;
+  /** The page does something else now that ends this code, so nobody can send it. */
+  isBlocked?: boolean;
   /** "step": the button stands in a bar below the content, as in the set-up. */
   look?: "plain" | "step";
   /** The code did not pass, and the field is empty. The form for saving needs its code again. */
@@ -114,6 +116,7 @@ export function VaultCodeForm({
   onPassed,
   faultText,
   isPageStart = false,
+  isBlocked = false,
   look = "plain",
   onStopped,
   children,
@@ -173,7 +176,7 @@ export function VaultCodeForm({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (isBusy) return;
+        if (isBusy || isBlocked) return;
         setBusy(true);
         setProblem(null);
         void check(takeText());
@@ -198,7 +201,7 @@ export function VaultCodeForm({
           inputRef={field}
           autoComplete={rules.autoComplete}
           readOnly={use === "SAVE"}
-          disabled={isBusy}
+          disabled={isBusy || isBlocked}
           isPageStart={isPageStart}
           isShown={isShown}
           onShow={setShown}

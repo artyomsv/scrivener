@@ -82,9 +82,8 @@ T-SBX-08
 T-SBX-09
 T-SBX-10
 T-SBX-11
-T-SES-03
-# T-SES-05 is written for a cookie with another login. The part of the logout comes with the end of
-# the sessions (docs/spec/01, section 10.5).
+# T-SES-05 is written for a cookie with another login and for the logout. The back-channel logout is
+# missing (docs/spec/01, section 12.1).
 T-SES-06
 T-SES-07
 T-SES-09
@@ -105,7 +104,6 @@ T-UPL-05
 T-VCO-01
 T-VCO-02
 T-VCO-03
-T-VCO-05
 T-VCO-08
 T-VCO-09
 T-VCO-10

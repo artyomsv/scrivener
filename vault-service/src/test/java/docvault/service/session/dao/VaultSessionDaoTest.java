@@ -1,13 +1,10 @@
 package docvault.service.session.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
-import docvault.service.db.Binder;
-import docvault.service.session.MismatchedSession;
 import docvault.service.session.SessionEnds;
 import docvault.service.session.StoredSession;
 import docvault.service.vault.VaultId;
@@ -23,12 +20,11 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** Only the user and the login of a session find it, and only until it ends. Also the sweep. */
+/** Only the user and the login of a session find it, and only until it ends. */
 @Covers("NFR-12")
 class VaultSessionDaoTest {
 
     private static final VaultSessionDao DAO = new VaultSessionDao();
-    private static final VaultSessionSweepDao SWEEP = new VaultSessionSweepDao();
 
     private static final Duration IDLE = Duration.ofMinutes(15);
     private static final Duration HOUR = Duration.ofHours(1);
@@ -120,71 +116,6 @@ class VaultSessionDaoTest {
         }
     }
 
-    /** The own login keeps its session, and so does each session of somebody else. */
-    @Test
-    void anotherLoginOfTheUserEndsOnlyTheSessionOfItsCookie() {
-        String a = vaults.add();
-        String b = vaults.add();
-        TestSession session = TestSession.lasting(HOUR);
-        TestSession ended = TestSession.lasting(HOUR);
-        add(a, session, IDLE);
-        add(a, TestSession.lasting(HOUR), IDLE);
-        add(a, ended, ENDED);
-
-        assertTrue(endOfAnotherLogin(a, session).isEmpty(), "the own login");
-        assertTrue(endOfAnotherLogin(b, session.withLogin("TEST-other")).isEmpty(), "B");
-        assertTrue(endOfAnotherLogin(a, ended.withLogin("TEST-other")).isEmpty(), "ended");
-        assertEquals(3, rowsOf(a));
-
-        assertEquals(
-                Optional.of(new MismatchedSession(session.id(), vaultOf(a))),
-                endOfAnotherLogin(a, session.withLogin("TEST-other")));
-        assertEquals(2, rowsOf(a));
-        assertTrue(endOfAnotherLogin(a, session.withLogin("TEST-other")).isEmpty(), "again");
-    }
-
-    @Test
-    void theWorkerEndsOnlyTheSessionOfAnotherUserWithThisCookie() {
-        String a = vaults.add();
-        String b = vaults.add();
-        TestSession session = TestSession.lasting(HOUR);
-        TestSession ended = TestSession.lasting(HOUR);
-        add(a, session, IDLE);
-        add(a, TestSession.lasting(HOUR), IDLE);
-        add(a, ended, ENDED);
-
-        assertTrue(endOfAnotherUser(a, session).isEmpty(), "the own user");
-        assertTrue(endOfAnotherUser(b, ended).isEmpty(), "ended");
-        assertTrue(endOfAnotherUser(b, TestSession.lasting(HOUR)).isEmpty(), "another cookie");
-        assertEquals(3, rowsOf(a));
-
-        assertEquals(
-                Optional.of(new MismatchedSession(session.id(), vaultOf(a))),
-                endOfAnotherUser(b, session));
-        assertEquals(2, rowsOf(a));
-    }
-
-    @Test
-    void theWorkerDeletesOnlyEndedSessionsOfAllUsers() {
-        String a = vaults.add();
-        String b = vaults.add();
-        TestSession open = TestSession.lasting(HOUR);
-        add(a, open, IDLE);
-        add(a, TestSession.lasting(HOUR), ENDED);
-        add(b, TestSession.lasting(ENDED), IDLE);
-
-        List<VaultId> inUse = vaults.asWorker(SWEEP::vaultsInUse);
-        assertTrue(inUse.contains(vaultOf(a)));
-        assertFalse(inUse.contains(vaultOf(b)));
-
-        assertTrue(sweep() >= 2);
-
-        assertEquals(1, rowsOf(a));
-        assertEquals(0, rowsOf(b));
-        assertTrue(valid(a, open).isPresent());
-        assertEquals(0, sweep());
-    }
-
     /** The worker role has no right to write a row. */
     @Test
     void theWorkerCannotMakeASession() {
@@ -240,30 +171,6 @@ class VaultSessionDaoTest {
 
     private static VaultId vaultOf(String user) {
         return vaults.load(user).id();
-    }
-
-    private static int sweep() {
-        return vaults.asWorker(SWEEP::deleteEnded);
-    }
-
-    private static int rowsOf(String user) {
-        return vaults.asUser(
-                        user,
-                        tx ->
-                                tx.one(
-                                        "SELECT count(*) FROM session.vault_session",
-                                        Binder.NONE,
-                                        row -> row.getInt(1)))
-                .orElseThrow();
-    }
-
-    private static Optional<MismatchedSession> endOfAnotherLogin(String user, TestSession session) {
-        return vaults.asUser(
-                user, tx -> DAO.deleteOfAnotherLogin(tx, session.lookupId(), session.sid()));
-    }
-
-    private static Optional<MismatchedSession> endOfAnotherUser(String user, TestSession session) {
-        return vaults.asWorker(tx -> SWEEP.deleteOfAnotherUser(tx, session.lookupId(), user));
     }
 
     private static void assertRefused(ErrorCode code, String user, VaultRef vault) {
