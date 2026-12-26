@@ -12,13 +12,11 @@ import {
   stepHeading,
   TESTED_CODE,
   turnOnSetup,
-  useTestCode,
 } from "./setup.ts";
 
-// The first tests of the set-up and the unlock in which no answer of the service is a fake.
+// The first tests of the set-up and the unlock in which no answer of the service is a fake. The page
+// makes its real random secrets here, so nobody outside the browser knows a key of this test.
 
-/** The code of this test comes from a secret that counts from here, so TESTED_CODE is another code. */
-const FIRST_BYTE = 1;
 const UNLOCK_KEY = /^\/api\/vault\/checks\/[0-9a-f-]{36}\/unlock-key$/;
 const KEY_STEP = "Your recovery key opens the vault if the code is lost";
 
@@ -50,7 +48,6 @@ test(
     const user = await makeUser("is set up");
     await signIn(page, user);
     await turnOnSetup(page);
-    await useTestCode(page, FIRST_BYTE);
     const field = page.getByLabel("Vault code", { exact: true });
 
     await test.step("steps 1 to 3 save and test the code", async () => {
