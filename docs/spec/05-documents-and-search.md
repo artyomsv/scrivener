@@ -297,6 +297,15 @@ A page skips OCR only if its text layer is usable. All tests must pass. Spike 2 
 | Text that is invisible, outside of the page or smaller than 2 points | max 5% |
 | Pictures cover more than 50% of the page, and the text layer has fewer than 300 characters | then use OCR |
 
+How the tests count (`docproc/docproc/text_layer.py`):
+
+- White space counts in no test, because a PDF reader adds some of it by itself.
+- Usual signs are the Unicode categories L, M, N, P and S: letters with their marks, digits, punctuation and symbols.
+- A character has no known value when the font names none, and also when its value is 0, U+FFFD, a private one or half of a pair. In the text it becomes U+FFFD, so it never looks like a good one.
+- A character counts once as hidden, also when two of the three reasons fit. Outside means: no part of it is on the page.
+- The part under pictures is counted on a grid of 100 x 100 cells. Two pictures on one place count once.
+- Hidden characters of a usable text layer are left out of the text. A person who compares the text with the picture could not see them.
+
 A page without text and without marks is a blank page. It is found **before** OCR, so it costs no OCR time. It gets an empty text and is not an error.
 
 A hostile or bad PDF can still show one number and hold another in the text layer. Two measures: the person checks against the picture (rule 2), and a second OCR of the amounts. It takes 0.57 s per page (spike 2, [record](../spikes/spike-2-ocr.md)). Not decided: if we add it.
@@ -352,12 +361,12 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 | Field | Rule |
 |---|---|
 | `source` | `TEXT_LAYER`, `OCR`, `STATEMENT`, `NONE` |
-| `turned` | 0, 90, 180 or 270: how far the original was turned to make it upright |
-| `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab |
+| `turned` | 0, 90, 180 or 270: how far the original was turned clockwise to make it upright |
+| `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab, and an empty cell keeps its tab. A block without a word is left out, but not a picture |
 | `words` | `[start, length, x0, y0, x1, y1, confidence]`. Places from 0 to 1 with 4 decimals. Confidence 0 to 100; for a text layer it is 100 |
 | `blocks` | `TITLE`, `TEXT`, `TABLE`, `LIST`, `HEADER`, `FOOTER`, `PICTURE`. `box` is `[x0, y0, x1, y1]`. `length` is 0 for a picture without text |
 
-**Characters.** The text is Unicode NFC. Control characters except `\n` and tab are removed, and soft hyphens too. Characters above U+FFFF are replaced by U+FFFD. Reason: Python counts code points, Java and JavaScript count UTF-16 units. Without these characters, `start` and `length` are equal in all three.
+**Characters.** The text is Unicode NFC. Control characters except `\n` and tab are removed, and soft hyphens too. Characters above U+FFFF and half characters are replaced by U+FFFD. The removing comes first, then NFC, then the replacing: a removed sign can stand between a letter and its mark. Reason: Python counts code points, Java and JavaScript count UTF-16 units. Without these characters, `start` and `length` are equal in all three.
 
 **What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the two limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
