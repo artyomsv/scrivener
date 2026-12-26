@@ -3,7 +3,6 @@ upgrade: none
 refs: artyomsv/scrivener#235
 headline: The vault can have a name and the persons of the household
 ---
-
 - `PATCH /api/vault` changes the name, the canton and the persons of the open vault, max 20 persons. All of
   it is locked with the vault key. The page for it comes later.
 - `GET /api/vault` shows them only while the vault is open.

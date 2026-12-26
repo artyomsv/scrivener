@@ -13,6 +13,7 @@ import docvault.service.web.ErrorCode;
 import docvault.service.web.FieldCode;
 import docvault.service.web.FieldFault;
 import docvault.service.web.Refusal;
+import docvault.service.web.Sent;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -37,17 +38,30 @@ class VaultChangeTest {
     void aFieldThatIsNotThereStays() {
         assertEquals(
                 new VaultContentV1(Optional.of("TEST-new"), NOW.jurisdiction(), NOW.persons()),
-                after(new VaultChange(1, "  TEST-new ", null, null)));
+                after(new VaultChange(1, Sent.of("  TEST-new "), null, null)));
         assertEquals(
                 new VaultContentV1(NOW.name(), Optional.of("CH"), NOW.persons()),
-                after(new VaultChange(1, null, "CH", null)));
+                after(new VaultChange(1, null, Sent.of("CH"), null)));
     }
 
     @Test
-    void anEmptyTextAndAnEmptyListTakeTheValueAway() {
+    void nullTakesTheValueAway() {
         assertEquals(
                 new VaultContentV1(Optional.empty(), Optional.empty(), List.of()),
-                after(new VaultChange(1, " ", "", List.of())));
+                after(new VaultChange(1, Sent.nothing(), Sent.nothing(), Sent.nothing())));
+        assertEquals(
+                new VaultContentV1(NOW.name(), NOW.jurisdiction(), List.of()),
+                after(new VaultChange(1, null, null, Sent.of(List.of()))));
+    }
+
+    /** An empty text is the same as a missing one. */
+    @Test
+    void anEmptyTextChangesNothing() {
+        assertEquals(
+                new VaultContentV1(NOW.name(), NOW.jurisdiction(), List.of()),
+                after(new VaultChange(1, Sent.of(" "), Sent.of(""), Sent.of(List.of()))));
+        assertFault(
+                "name", FieldCode.REQUIRED, new VaultChange(1, Sent.of(" "), Sent.of(""), null));
     }
 
     @Test
@@ -55,8 +69,7 @@ class VaultChangeTest {
         PersonView same = new PersonView(STORED.personId(), "TEST-renamed", Role.OTHER, null);
         PersonView first = new PersonView(null, " TEST-child ", Role.CHILD, 1970);
 
-        List<Person> persons =
-                after(new VaultChange(1, null, null, List.of(first, same, first))).persons();
+        List<Person> persons = after(with(List.of(first, same, first))).persons();
 
         assertEquals(
                 new Person(STORED.personId(), "TEST-renamed", Role.OTHER, Optional.empty()),
@@ -73,7 +86,7 @@ class VaultChangeTest {
     @Test
     void anUnknownPersonIsNotFound() {
         PersonView unknown = new PersonView(UUID.randomUUID(), "TEST-other", Role.OTHER, null);
-        VaultChange change = new VaultChange(1, null, null, List.of(unknown));
+        VaultChange change = with(unknown);
 
         Refusal refusal = assertThrows(Refusal.class, () -> after(change));
 
@@ -83,7 +96,10 @@ class VaultChangeTest {
 
     @Test
     void theVersionAndOneFieldMustBeThere() {
-        assertFault("version", FieldCode.REQUIRED, new VaultChange(null, "TEST-name", null, null));
+        assertFault(
+                "version",
+                FieldCode.REQUIRED,
+                new VaultChange(null, Sent.of("TEST-name"), null, null));
         assertFault("name", FieldCode.REQUIRED, new VaultChange(1, null, null, null));
     }
 
@@ -93,13 +109,16 @@ class VaultChangeTest {
         assertFault(
                 "jurisdiction",
                 FieldCode.WRONG_FORMAT,
-                new VaultChange(1, "TEST-name", place, null));
+                new VaultChange(1, null, Sent.of(place), null));
     }
 
     @Test
     void aNameHasAtMostTwoHundredCharacters() {
-        assertDoesNotThrow(() -> new VaultChange(1, "a".repeat(200), null, null).check());
-        assertFault("name", FieldCode.TOO_LONG, new VaultChange(1, "a".repeat(201), null, null));
+        assertDoesNotThrow(() -> new VaultChange(1, Sent.of("a".repeat(200)), null, null).check());
+        assertFault(
+                "name",
+                FieldCode.TOO_LONG,
+                new VaultChange(1, Sent.of("a".repeat(201)), null, null));
         assertFault("name", FieldCode.TOO_LONG, with(person("a".repeat(201), Role.CHILD, null)));
         assertFault("name", FieldCode.WRONG_FORMAT, with(person("TEST\n1", Role.CHILD, null)));
     }
@@ -143,7 +162,9 @@ class VaultChangeTest {
     @Test
     void noTextShowsTheContent() {
         PersonView person = person("CANARY-person", Role.CHILD, 1970);
-        VaultChange change = new VaultChange(1, "CANARY-name", "CH-ZH", List.of(person));
+        VaultChange change =
+                new VaultChange(
+                        1, Sent.of("CANARY-name"), Sent.of("CH-ZH"), Sent.of(List.of(person)));
         VaultContentV1 content = change.after(NOW);
         VaultView view =
                 new VaultView(
@@ -176,7 +197,7 @@ class VaultChangeTest {
     }
 
     private static VaultChange with(List<PersonView> persons) {
-        return new VaultChange(1, null, null, persons);
+        return new VaultChange(1, null, null, Sent.of(persons));
     }
 
     private static void assertFault(String field, FieldCode code, VaultChange change) {

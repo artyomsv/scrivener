@@ -2,7 +2,14 @@
   "components": {
     "schemas": {
       "AppState": {
-        "enum": ["ANONYMOUS", "NO_VAULT", "SETUP", "LOCKED", "OPEN", "CLOSING"],
+        "enum": [
+          "ANONYMOUS",
+          "NO_VAULT",
+          "SETUP",
+          "LOCKED",
+          "OPEN",
+          "CLOSING"
+        ],
         "type": "string"
       },
       "CheckPurpose": {
@@ -21,7 +28,13 @@
         "type": "string"
       },
       "CheckState": {
-        "enum": ["STARTED", "PASSED", "USED", "FAILED", "EXPIRED"],
+        "enum": [
+          "STARTED",
+          "PASSED",
+          "USED",
+          "FAILED",
+          "EXPIRED"
+        ],
         "type": "string"
       },
       "CheckView": {
@@ -74,11 +87,17 @@
             "type": "integer"
           }
         },
-        "required": ["version"],
+        "required": [
+          "version"
+        ],
         "type": "object"
       },
       "FilingState": {
-        "enum": ["DRAFT", "READY", "FROZEN"],
+        "enum": [
+          "DRAFT",
+          "READY",
+          "FROZEN"
+        ],
         "type": "string"
       },
       "FilingView": {
@@ -135,11 +154,17 @@
             "$ref": "#/components/schemas/UUID"
           }
         },
-        "required": ["id", "filedOn", "createdAt"],
+        "required": [
+          "id",
+          "filedOn",
+          "createdAt"
+        ],
         "type": "object"
       },
       "Instant": {
-        "examples": ["2022-03-10T16:15:50Z"],
+        "examples": [
+          "2022-03-10T16:15:50Z"
+        ],
         "format": "date-time",
         "type": "string"
       },
@@ -152,15 +177,25 @@
             "type": "array"
           }
         },
-        "required": ["items"],
+        "required": [
+          "items"
+        ],
         "type": "object"
       },
       "KeyChangeKind": {
-        "enum": ["RELOCK", "REENCRYPT"],
+        "enum": [
+          "RELOCK",
+          "REENCRYPT"
+        ],
         "type": "string"
       },
       "KeyChangeState": {
-        "enum": ["KEY_CHANGED", "RELOCKING", "REENCRYPTING", "DONE"],
+        "enum": [
+          "KEY_CHANGED",
+          "RELOCKING",
+          "REENCRYPTING",
+          "DONE"
+        ],
         "type": "string"
       },
       "KeyChangeView": {
@@ -186,15 +221,26 @@
             "type": "integer"
           }
         },
-        "required": ["kind", "state", "doneRows", "totalRows", "startedAt"],
+        "required": [
+          "kind",
+          "state",
+          "doneRows",
+          "totalRows",
+          "startedAt"
+        ],
         "type": "object"
       },
       "Language": {
-        "enum": ["de", "en"],
+        "enum": [
+          "de",
+          "en"
+        ],
         "type": "string"
       },
       "LocalDate": {
-        "examples": ["2022-03-10"],
+        "examples": [
+          "2022-03-10"
+        ],
         "format": "date",
         "type": "string"
       },
@@ -204,11 +250,16 @@
             "$ref": "#/components/schemas/LockScope"
           }
         },
-        "required": ["scope"],
+        "required": [
+          "scope"
+        ],
         "type": "object"
       },
       "LockScope": {
-        "enum": ["THIS", "ALL"],
+        "enum": [
+          "THIS",
+          "ALL"
+        ],
         "type": "string"
       },
       "Me": {
@@ -241,7 +292,11 @@
             "type": "string"
           }
         },
-        "required": ["appState", "roles", "version"],
+        "required": [
+          "appState",
+          "roles",
+          "version"
+        ],
         "type": "object"
       },
       "MethodChange": {
@@ -250,15 +305,24 @@
             "type": "string"
           }
         },
-        "required": ["label"],
+        "required": [
+          "label"
+        ],
         "type": "object"
       },
       "MethodKind": {
-        "enum": ["VAULT_CODE", "RECOVERY_KEY"],
+        "enum": [
+          "VAULT_CODE",
+          "RECOVERY_KEY"
+        ],
         "type": "string"
       },
       "MethodState": {
-        "enum": ["UNTESTED", "ENROLLED", "ACTIVE"],
+        "enum": [
+          "UNTESTED",
+          "ENROLLED",
+          "ACTIVE"
+        ],
         "type": "string"
       },
       "MethodView": {
@@ -289,7 +353,12 @@
             "$ref": "#/components/schemas/MethodState"
           }
         },
-        "required": ["id", "kind", "state", "createdAt"],
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "createdAt"
+        ],
         "type": "object"
       },
       "ModelGroup": {
@@ -301,7 +370,10 @@
             "type": "string"
           }
         },
-        "required": ["id", "name"],
+        "required": [
+          "id",
+          "name"
+        ],
         "type": "object"
       },
       "Money": {
@@ -313,7 +385,10 @@
             "type": "string"
           }
         },
-        "required": ["amount", "currency"],
+        "required": [
+          "amount",
+          "currency"
+        ],
         "type": "object"
       },
       "NewFiling": {
@@ -331,7 +406,9 @@
             "$ref": "#/components/schemas/UUID"
           }
         },
-        "required": ["kind"],
+        "required": [
+          "kind"
+        ],
         "type": "object"
       },
       "NewVault": {
@@ -357,7 +434,9 @@
             "type": "string"
           }
         },
-        "required": ["fieldId"],
+        "required": [
+          "fieldId"
+        ],
         "type": "object"
       },
       "Person": {
@@ -376,11 +455,19 @@
             "$ref": "#/components/schemas/PersonRole"
           }
         },
-        "required": ["name", "role"],
+        "required": [
+          "name",
+          "role"
+        ],
         "type": "object"
       },
       "PersonRole": {
-        "enum": ["PRIMARY", "PARTNER", "CHILD", "OTHER"],
+        "enum": [
+          "PRIMARY",
+          "PARTNER",
+          "CHILD",
+          "OTHER"
+        ],
         "type": "string"
       },
       "ProviderView": {
@@ -445,7 +532,13 @@
             "type": "string"
           }
         },
-        "required": ["appName", "languages", "version", "features", "limits"],
+        "required": [
+          "appName",
+          "languages",
+          "version",
+          "features",
+          "limits"
+        ],
         "type": "object"
       },
       "PublicLimits": {
@@ -491,7 +584,10 @@
         "type": "object"
       },
       "Role": {
-        "enum": ["corpus-editor", "operator"],
+        "enum": [
+          "corpus-editor",
+          "operator"
+        ],
         "type": "string"
       },
       "StartCheck": {
@@ -506,7 +602,10 @@
             "$ref": "#/components/schemas/CheckPurpose"
           }
         },
-        "required": ["purpose", "methodKind"],
+        "required": [
+          "purpose",
+          "methodKind"
+        ],
         "type": "object"
       },
       "UUID": {
@@ -517,27 +616,42 @@
       "VaultChange": {
         "properties": {
           "jurisdiction": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "persons": {
             "items": {
               "$ref": "#/components/schemas/Person"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "version": {
             "format": "int32",
             "type": "integer"
           }
         },
-        "required": ["version"],
+        "required": [
+          "version"
+        ],
         "type": "object"
       },
       "VaultState": {
-        "enum": ["SETUP", "ACTIVE", "CLOSING"],
+        "enum": [
+          "SETUP",
+          "ACTIVE",
+          "CLOSING"
+        ],
         "type": "string"
       },
       "VaultView": {
@@ -574,7 +688,12 @@
             "type": "integer"
           }
         },
-        "required": ["id", "state", "version", "methods"],
+        "required": [
+          "id",
+          "state",
+          "version",
+          "methods"
+        ],
         "type": "object"
       }
     }
@@ -742,7 +861,10 @@
             "description": "Created"
           }
         },
-        "x-errors": ["state_conflict", "year_not_supported"],
+        "x-errors": [
+          "state_conflict",
+          "year_not_supported"
+        ],
         "x-idempotent": true,
         "x-needs": "V"
       }
@@ -806,7 +928,10 @@
             "description": "OK"
           }
         },
-        "x-errors": ["not_found", "state_conflict"],
+        "x-errors": [
+          "not_found",
+          "state_conflict"
+        ],
         "x-needs": "V"
       },
       "post": {
@@ -833,7 +958,9 @@
             "description": "Created"
           }
         },
-        "x-errors": ["vault_exists"],
+        "x-errors": [
+          "vault_exists"
+        ],
         "x-idempotent": true,
         "x-needs": "L"
       }
@@ -863,7 +990,11 @@
             "description": "Created"
           }
         },
-        "x-errors": ["not_found", "state_conflict", "vault_locked"],
+        "x-errors": [
+          "not_found",
+          "state_conflict",
+          "vault_locked"
+        ],
         "x-needs": "S"
       }
     },
@@ -1019,7 +1150,9 @@
             "description": "OK"
           }
         },
-        "x-errors": ["not_found"],
+        "x-errors": [
+          "not_found"
+        ],
         "x-needs": "V"
       }
     }

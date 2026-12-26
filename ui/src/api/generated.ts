@@ -387,9 +387,9 @@ export interface components {
         /** Format: uuid */
         UUID: string;
         VaultChange: {
-            jurisdiction?: string;
-            name?: string;
-            persons?: components["schemas"]["Person"][];
+            jurisdiction?: string | null;
+            name?: string | null;
+            persons?: components["schemas"]["Person"][] | null;
             /** Format: int32 */
             version: number;
         };

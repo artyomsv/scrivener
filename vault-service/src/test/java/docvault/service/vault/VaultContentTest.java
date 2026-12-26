@@ -120,6 +120,10 @@ class VaultContentTest {
                 first.getString("personId"), persons.getJsonObject(0).getString("personId"));
         assertFalse(persons.getJsonObject(0).containsKey("birthYear"));
         assertEquals(persons, changed(change(user, named("TEST-name"))).getJsonArray("persons"));
+
+        JsonObject away = changed(change(user, new JsonObject().putNull("name")));
+        assertFalse(away.containsKey("name"));
+        assertEquals(persons, away.getJsonArray("persons"));
     }
 
     @Test
