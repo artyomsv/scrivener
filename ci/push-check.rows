@@ -7,9 +7,10 @@
 #   known    <rule>   <path>  <reason>
 #   fingerprint  <image>  <variable>   the 40 signs of a public key in the settings of a foreign image
 #
-# The image "*" is each image. A file of an Alpine or Debian package needs no row when its content is the
-# one of the package. A row only permits that the file is there. Its content is searched like all others. "!" stands before a file inside of an archive. A "known" row is only for a text that everybody
-# can read in the foreign program, and never for our files.
+# The image "*" is each image. A file of a package of Alpine, Debian or Python needs no row when its
+# content is the one of the package. A row only permits that the file is there. Its content is searched
+# like all others. "!" stands before a file inside of an archive. A "known" row is only for a text that
+# everybody can read in the foreign program, and never for our files.
 
 own      *              licenses/LICENSE
 own      *              licenses/NOTICE
@@ -34,13 +35,21 @@ own      vault-service  app/quarkus/*
 foreign  vault-service  app/lib/boot/*.jar
 foreign  vault-service  app/lib/main/*.jar
 foreign  vault-service  __cacert_entrypoint.sh
-foreign  vault-service  opt/java/openjdk/**
+foreign  vault-service  opt/java/openjdk/NOTICE
+foreign  vault-service  opt/java/openjdk/bin/*
+foreign  vault-service  opt/java/openjdk/conf/**
+foreign  vault-service  opt/java/openjdk/legal/**
+foreign  vault-service  opt/java/openjdk/lib/**
+foreign  vault-service  opt/java/openjdk/release
 foreign  vault-service  usr/share/fonts/dejavu/fonts.*
 foreign  vault-service  var/cache/fontconfig/*
 
 own      web            app/nginx.conf
 own      web            app/start.sh
-own      web            srv/ui/**
+own      web            srv/ui/assets/*
+own      web            srv/ui/index.html
+own      web            srv/ui/licences/*.txt
+own      web            srv/ui/theme.js
 foreign  web            docker-entrypoint.d/*
 foreign  web            docker-entrypoint.sh
 foreign  web            etc/apk/keys/nginx_signing.rsa.pub
@@ -51,8 +60,8 @@ own      ops-tools      ops/*
 own      ops-tools      ops/keycloak/refused-passwords.txt
 own      ops-tools      ops/keycloak/start.sh
 
-own      docproc        app/contract/v1/**
-own      docproc        app/docproc/**
+own      docproc        app/contract/v1/*.json
+own      docproc        app/docproc/*.py
 foreign  docproc        etc/.pwd.lock
 foreign  docproc        etc/apt/apt.conf.d/docker-*
 foreign  docproc        etc/apt/sources.list.d/debian.sources
@@ -81,52 +90,98 @@ foreign  docproc        etc/subgid
 foreign  docproc        etc/subgid-
 foreign  docproc        etc/subuid
 foreign  docproc        etc/subuid-
-foreign  docproc        opt/venv/**
+foreign  docproc        opt/venv/bin/*
+foreign  docproc        opt/venv/pyvenv.cfg
+foreign  docproc        opt/venv/lib/python3.*/site-packages/*.dist-info/RECORD
+foreign  docproc        opt/venv/lib/python3.*/site-packages/**/__pycache__/*.pyc
 foreign  docproc        root/.bashrc
 foreign  docproc        root/.profile
 foreign  docproc        root/.python_history
 foreign  docproc        root/.wget-hsts
 foreign  docproc        usr/lib/locale/locale-archive
-foreign  docproc        usr/local/**
+foreign  docproc        usr/local/bin/*
+foreign  docproc        usr/local/include/python3.*/**
+foreign  docproc        usr/local/lib/libpython3*.so*
+foreign  docproc        usr/local/lib/pkgconfig/python*.pc
+foreign  docproc        usr/local/lib/python3.*/**
+foreign  docproc        usr/local/share/man/man1/python3.*.1
 foreign  docproc        usr/sbin/policy-rc.d
 foreign  docproc        var/cache/apt/archives/lock
 foreign  docproc        var/cache/debconf/*
 foreign  docproc        var/cache/ldconfig/aux-cache
 foreign  docproc        var/lib/apt/extended_states
-foreign  docproc        var/lib/apt/lists/*
-foreign  docproc        var/lib/dpkg/**
-foreign  docproc        var/lib/pam/*
+foreign  docproc        var/lib/apt/lists/deb.debian.org_debian*_InRelease
+foreign  docproc        var/lib/apt/lists/lock
+foreign  docproc        var/lib/dpkg/alternatives/*
+foreign  docproc        var/lib/dpkg/arch-native
+foreign  docproc        var/lib/dpkg/available
+foreign  docproc        var/lib/dpkg/cmethopt
+foreign  docproc        var/lib/dpkg/diversions*
+foreign  docproc        var/lib/dpkg/info/*
+foreign  docproc        var/lib/dpkg/lock*
+foreign  docproc        var/lib/dpkg/status*
+foreign  docproc        var/lib/dpkg/triggers/*
+foreign  docproc        var/lib/pam/account
+foreign  docproc        var/lib/pam/auth
+foreign  docproc        var/lib/pam/password
+foreign  docproc        var/lib/pam/seen
+foreign  docproc        var/lib/pam/session
+foreign  docproc        var/lib/pam/session-noninteractive
 foreign  docproc        var/lib/shells.state
-foreign  docproc        var/lib/systemd/deb-systemd-helper-enabled/**
-foreign  docproc        var/log/*
-foreign  docproc        var/log/apt/*
+foreign  docproc        var/lib/systemd/deb-systemd-helper-enabled/*.timer.dsh-also
+foreign  docproc        var/lib/systemd/deb-systemd-helper-enabled/timers.target.wants/*.timer
+foreign  docproc        var/log/alternatives.log
+foreign  docproc        var/log/apt/eipp.log.xz
+foreign  docproc        var/log/apt/history.log
+foreign  docproc        var/log/apt/term.log
+foreign  docproc        var/log/btmp
+foreign  docproc        var/log/dpkg.log
+foreign  docproc        var/log/lastlog
+foreign  docproc        var/log/wtmp
 fingerprint  docproc    GPG_KEY
 
 own      test-push      TEST-file
 
+known  age-secret-key        usr/bin/age-keygen  The start of each key as a text of the program
 known  closed-archive        var/log/apt/eipp.log.xz  The log of the install in the Python image. Our build deletes it
+known  docvault-code-compact  usr/bin/rclone  A row of letters in the program
 known  docvault-code-compact  usr/lib/x86_64-linux-gnu/perl-base/Config_heavy.pl  A row of letters in Perl
 known  docvault-code-compact  usr/local/lib/python3.*/ensurepip/_bundled/pip-*.whl!pip/_vendor/certifi/cacert.pem  Public certificates
 known  docvault-code-compact  usr/local/lib/python3.*/site-packages/pip/_vendor/certifi/cacert.pem  Public certificates
-known  docvault-code-groups  usr/lib/x86_64-linux-gnu/perl-base/unicore/To/NFKCCF.pl  A table of characters
-known  generic-api-key       opt/venv/lib/python3.*/site-packages/google/protobuf/descriptor_pb2.py  Names of fields
-known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/**  Names of fields, and values of the public tests
-known  jwt                   opt/venv/lib/python3.*/site-packages/tink/jwt/__pycache__/_jwt_hmac_key_manager_test.*.pyc  A value of the public tests
-known  picture               usr/local/lib/python3.*/idlelib/Icons/*  The pictures of the editor of Python
-known  picture               usr/share/pixmaps/debian-logo.png  The picture of Debian
-known  age-secret-key        usr/bin/age-keygen  The start of each key as a text of the program
-known  docvault-code-compact  usr/bin/rclone  A row of letters in the program
 known  docvault-code-groups  usr/bin/rclone  A row of letters in the program
-known  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/*.class  The pattern that reads such a key
-known  generic-api-key       app/lib/main/io.smallrye.smallrye-jwt-*.jar!**  Names of settings
-known  generic-api-key       app/lib/main/org.bitbucket.b_c.jose4j-*.jar!**  A text of a message
-known  generic-api-key       app/lib/main/software.amazon.awssdk.regions-*.jar!**  Names of services
+known  docvault-code-groups  usr/lib/x86_64-linux-gnu/perl-base/unicore/To/NFKCCF.pl  A table of characters
+known  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/JdkSslServerContext.class  The text around such a key
+known  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/OpenSsl.class  The text around such a key
+known  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/PemPrivateKey.class  The text around such a key
+known  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/SslUtils.class  The text around such a key
+known  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/util/SelfSignedCertificate.class  The text around such a key
+known  generic-api-key       app/lib/main/io.smallrye.smallrye-jwt-*.jar!io/smallrye/jwt/auth/principal/JWTAuthContextInfo.class  Names of settings
+known  generic-api-key       app/lib/main/org.bitbucket.b_c.jose4j-*.jar!org/jose4j/keys/resolvers/JwksVerificationKeyResolver.class  A text of a message
+known  generic-api-key       app/lib/main/software.amazon.awssdk.regions-*.jar!software/amazon/awssdk/regions/servicemetadata/ApiTunnelingIotServiceMetadata.class  Names of services
 known  generic-api-key       opt/java/openjdk/conf/security/java.security  An example in a comment
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/google/protobuf/descriptor_pb2.py  Names of fields
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/__pycache__/_keyset_reader_test.*.pyc  A text in the public tests
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/_keyset_handle.py  Names of fields
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/_keyset_handle_test.py  A text in the public tests
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/_keyset_reader_test.py  A text in the public tests
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/_keyset_writer_test.py  A text in the public tests
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/core/_crypto_format.py  Names of fields
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/core/_crypto_format_test.py  A text in the public tests
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/core/_primitive_set_test.py  A text in the public tests
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/jwt/_jwk_set_converter.py  Names of fields
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/testing/keyset_builder.py  Names of fields
 known  generic-api-key       sbin/apk  Names of functions
 known  generic-api-key       usr/bin/age  Names of functions
 known  generic-api-key       usr/bin/age-keygen  Names of functions
 known  generic-api-key       usr/bin/openssl  Names of options
 known  generic-api-key       usr/bin/rclone  Names of settings
+known  jwt                   opt/venv/lib/python3.*/site-packages/tink/jwt/__pycache__/_jwt_hmac_key_manager_test.*.pyc  A text in the public tests
 known  picture               app/lib/main/io.vertx.vertx-web-*.jar!META-INF/vertx/web/favicon.ico  The picture of the library
-known  private-key           app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/*.class  The pattern that reads such a key
-known  private-key           app/lib/main/io.smallrye.certs.smallrye-private-key-pem-parser-*.jar!**  The pattern that reads such a key
+known  picture               usr/local/lib/python3.*/idlelib/Icons/*  The pictures of the editor of Python
+known  picture               usr/share/pixmaps/debian-logo.png  The picture of Debian
+known  private-key           app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/JdkSslServerContext.class  The text around such a key
+known  private-key           app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/OpenSsl.class  The text around such a key
+known  private-key           app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/PemPrivateKey.class  The text around such a key
+known  private-key           app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/SslUtils.class  The text around such a key
+known  private-key           app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/util/SelfSignedCertificate.class  The text around such a key
+known  private-key           app/lib/main/io.smallrye.certs.smallrye-private-key-pem-parser-*.jar!io/smallrye/certs/pem/parsers/EncryptedPKCS8Parser.class  The pattern that reads such a key

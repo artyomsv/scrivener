@@ -7,7 +7,9 @@ import { gunzip, isGzip, readTar } from "./archives.mjs";
 
 const APK_LIST = /^(usr\/)?lib\/apk\/db\/installed$/;
 const DEB_SUMS = /^var\/lib\/dpkg\/info\/[^/]+\.md5sums$/;
+const PYTHON_LIST = /\/site-packages\/[^/]+\.dist-info\/RECORD$/;
 const DEB_STATUS = "var/lib/dpkg/status";
+const PACKAGE_LISTS = /(^|\/)lib\/(apk|dpkg)\/|\.dist-info\/RECORD$/;
 const FILE_TYPES = ["0", "7", "1", "2"];
 // Docker makes them for each container.
 const MADE_BY_DOCKER =
@@ -54,12 +56,25 @@ function readLayer(folder, name, wanted) {
   return readTar(bytes).map((entry) => ({ ...entry, path: clean(entry.path) }));
 }
 
+/** The files of the packages of Python with the hash of their content. RECORD stands beside the package. */
+export function pythonFiles(name, text) {
+  const files = new Map();
+  if (!PYTHON_LIST.test(name)) return files;
+  const folder = path.posix.dirname(path.posix.dirname(name));
+  for (const [, file, hash] of text.matchAll(
+    /^([^",\n]+),sha256=([\w-]+),\d+\r?$/gm,
+  )) {
+    files.set(
+      path.posix.join(folder, file),
+      Buffer.from(hash, "base64url").toString("base64"),
+    );
+  }
+  return files;
+}
+
 function listsOf(entries, kind, form, read) {
   return entries
-    .filter(
-      (entry) =>
-        /(^|\/)lib\/(apk|dpkg)\//.test(entry.path) && entry.bytes.length > 0,
-    )
+    .filter((entry) => PACKAGE_LISTS.test(entry.path) && entry.bytes.length > 0)
     .map((entry) => ({
       kind,
       form,
@@ -94,6 +109,7 @@ export function readImage(folder) {
       APK_LIST.test(name) ? packageFiles(text) : undefined,
     ),
     ...listsOf(entries, "md5", "hex", debianFiles),
+    ...listsOf(entries, "sha256", "base64", pythonFiles),
   ];
   const isOfPackage = (entry) => {
     // Debian lists some files as "lib/..." and stores them as "usr/lib/...".

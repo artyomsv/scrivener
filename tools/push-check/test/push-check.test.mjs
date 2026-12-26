@@ -13,6 +13,7 @@ import { look, textOf } from "../content.mjs";
 import {
   debianFiles,
   missingFiles,
+  pythonFiles,
   packageFiles,
   readImage,
 } from "../image.mjs";
@@ -257,6 +258,23 @@ test("a file of a Debian package is known only with its own content", (t) => {
     true,
     false,
   ]);
+});
+
+test("a file of a Python package is known only with its own content", () => {
+  const hash = crypto.createHash("sha256").update("good").digest();
+  const record = `a/b.py,sha256=${hash.toString("base64url")},4\na/c.pyc,,\n../../../bin/a,sha256=${hash.toString("base64url")},4\n`;
+  const files = pythonFiles(
+    "opt/venv/lib/python3/site-packages/a-1.dist-info/RECORD",
+    record,
+  );
+  assert.deepEqual(
+    [...files],
+    [
+      ["opt/venv/lib/python3/site-packages/a/b.py", hash.toString("base64")],
+      ["opt/venv/bin/a", hash.toString("base64")],
+    ],
+  );
+  assert.equal(pythonFiles("app/RECORD", record).size, 0);
 });
 
 test("planted fault: an image without a layer", (t) => {
