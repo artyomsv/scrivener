@@ -56,20 +56,20 @@ class AssetTwiceTest {
 
     @ParameterizedTest
     @CsvSource({
-        "bank_tax_statement, client_last4=0001, client_last4=0001, true",
-        "bank_tax_statement, client_last4=0001, client_last4=0002, false",
-        "bank_tax_statement, client_last4=0001, client_last4=0002?, true",
-        "bank_interest_statement, account_last4=0001, account_last4=0001, true",
-        "bank_interest_statement, account_last4=0001, account_last4=0002, false",
-        "bank_interest_statement, account_last4=0001, account_fees=0.01, true"
+        "bank_tax_statement, client_last4=0001, client_last4=0001, paper_twice",
+        "bank_tax_statement, client_last4=0001, client_last4=0002, bank_depot_total",
+        "bank_tax_statement, client_last4=0001, client_last4=0002?, paper_twice",
+        "bank_interest_statement, account_last4=0001, account_last4=0001, paper_twice",
+        "bank_interest_statement, account_last4=0001, account_last4=0002, bank_account",
+        "bank_interest_statement, account_last4=0001, account_fees=0.01, paper_twice"
     })
     void onlyTwoCheckedNumbersMakeTwoAccounts(
-            String type, String first, String second, boolean twice) {
+            String type, String first, String second, String note) {
         String value =
                 type.equals("bank_tax_statement") ? "tax_value_total=1.00" : "tax_value=1.00";
         AssetYear year = bank().paper(type, value, first).paper(type, value, second);
         assertEquals(
-                twice ? List.of("paper_twice", "paper_twice") : List.of("", ""),
+                List.of(note, note),
                 year.list(ListColumn.TAX_VALUE).stream().map(AssetYear::note).toList());
     }
 
