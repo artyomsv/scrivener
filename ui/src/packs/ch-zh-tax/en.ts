@@ -644,12 +644,15 @@ export const en: Record<string, string> = {
     "Only private interest on debts. No deduction here for repayments, leasing rates and rent for building rights (Baurechtszins).",
   "ch-zh-tax.note.two_earners_unclear":
     "The lower earned income is not clear, and the deduction depends on it. Possible reasons: daily or family allowances, a purchase into pillar 3a, a purchase into the pension fund without a person, or self-employed work, also together. Please check.",
-  "ch-zh-tax.step.debt_interest_limit": "Limit: income from assets and the fixed amount",
+  "ch-zh-tax.step.debt_interest_limit":
+    "Limit: income from assets and the fixed amount",
   "ch-zh-tax.step.two_earners_income": "Earned income of one person",
-  "ch-zh-tax.step.two_earners_costs": "Job costs and pension payments of this person",
+  "ch-zh-tax.step.two_earners_costs":
+    "Job costs and pension payments of this person",
   "ch-zh-tax.step.two_earners_rest": "Remaining earned income",
   "ch-zh-tax.step.two_earners_lower": "The lower one of the two, not below 0",
-  "ch-zh-tax.step.two_earners_share": "Share, at least the smallest and at most the largest amount",
+  "ch-zh-tax.step.two_earners_share":
+    "Share, at least the smallest and at most the largest amount",
   "ch-zh-tax.step.income_less_deductions": "Income less deductions",
   "ch-zh-tax.step.add_amounts": "Sum",
   "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",

@@ -664,11 +664,14 @@ export const de: Record<string, string> = {
     "Nur private Schuldzinsen. Kein Abzug hier für Amortisationen, Leasingraten und Baurechtszinsen.",
   "ch-zh-tax.note.two_earners_unclear":
     "Das niedrigere Erwerbseinkommen ist nicht klar, und davon hängt der Abzug ab. Möglich sind: Taggelder oder Familienzulagen, ein Einkauf in die Säule 3a, ein Einkauf in die Pensionskasse ohne Person, oder selbständige Arbeit, auch gemeinsam. Bitte prüfen.",
-  "ch-zh-tax.step.debt_interest_limit": "Grenzbetrag: Einkünfte aus Vermögen und der feste Betrag",
+  "ch-zh-tax.step.debt_interest_limit":
+    "Grenzbetrag: Einkünfte aus Vermögen und der feste Betrag",
   "ch-zh-tax.step.two_earners_income": "Erwerbseinkommen einer Person",
-  "ch-zh-tax.step.two_earners_costs": "Berufsauslagen und Vorsorge dieser Person",
+  "ch-zh-tax.step.two_earners_costs":
+    "Berufsauslagen und Vorsorge dieser Person",
   "ch-zh-tax.step.two_earners_rest": "Verbleibendes Erwerbseinkommen",
-  "ch-zh-tax.step.two_earners_lower": "Das niedrigere der beiden, nicht unter 0",
+  "ch-zh-tax.step.two_earners_lower":
+    "Das niedrigere der beiden, nicht unter 0",
   "ch-zh-tax.step.two_earners_share":
     "Anteil, mindestens der kleinste und höchstens der grösste Betrag",
   "ch-zh-tax.step.income_less_deductions": "Einkünfte abzüglich Abzüge",
