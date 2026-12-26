@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { ApiFault } from "./apiError";
-import { clearOpenedData } from "./openedData";
+
 import { keys } from "./queryKeys";
 
 const RETRIES = 2;
@@ -44,5 +44,5 @@ export function makeQueryClient(): QueryClient {
 export function forgetOpened(client: QueryClient): void {
   client.removeQueries({ queryKey: keys.open });
   client.getMutationCache().clear();
-  clearOpenedData();
+
 }
