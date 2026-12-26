@@ -6,7 +6,7 @@ import styles from "./SetupPage.module.css";
 /** The keys are "setup.<name>" and "setup.<name>_text". */
 const FACTS = ["stored", "where", "thief", "ai"];
 
-/** Step 1: the short text about the data. It calls nothing. */
+/** Step 1: the short text about the data. It calls nothing. AppLayout has already looked for WebCrypto. */
 export function PrivacyFacts(): ReactElement {
   const text = useText();
   return (

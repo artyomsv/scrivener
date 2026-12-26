@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { expect } from "../../fixtures/listeners.ts";
 
 // The set-up is behind a flag, and the service does not have all of its paths yet (E10-09). So the
@@ -136,6 +136,23 @@ export const KEY_CALLS = [
 
 export function newCodeField(page: Page) {
   return page.getByLabel("New vault code", { exact: true });
+}
+
+/**
+ * The pixels between the last text of the form and the bar with its button, as they stand in the window
+ * now. Less than 0: the bar lies over the text.
+ */
+export function roomAboveBar(field: Locator): Promise<number> {
+  return field.evaluate((input: HTMLInputElement) => {
+    const [fields, bar] = input.form?.children ?? [];
+    if (fields === undefined || bar === undefined) {
+      throw new Error("The form has another build.");
+    }
+    const ends = [...fields.children].map(
+      (part) => part.getBoundingClientRect().bottom,
+    );
+    return bar.getBoundingClientRect().top - Math.max(...ends);
+  });
 }
 
 export function stepHeading(page: Page, name: string) {
