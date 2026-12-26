@@ -3,6 +3,7 @@ package docvault.service.period;
 import static docvault.service.period.FilingCall.answer;
 import static docvault.service.period.FilingCall.assertRefused;
 import static docvault.service.period.FilingCall.money;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
@@ -14,19 +15,23 @@ import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.TestUnlock;
 import docvault.service.web.ChangesCall;
+
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
+
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.UUID;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** A new and a changed return in the change feed. */
+import java.util.List;
+import java.util.UUID;
+
+/** A new year, and a new and a changed return, in the change feed. */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
@@ -63,6 +68,18 @@ class FilingChangesTest {
     @AfterEach
     void closeTheVaults() {
         TestPlaces.free(vaults);
+    }
+
+    @Test
+    void aNewYearIsAChangeWithTheVersionOne() throws Exception {
+        PeriodCall years = new PeriodCall(browser);
+        UUID key = UUID.randomUUID();
+        String body = PeriodCall.body(1970, ReadingPack.ID);
+        String id = answer(201, years.create(key, body)).getString("id");
+        assertEquals(List.of("period " + id + " 1"), poll.nextItems());
+        answer(201, years.create(key, body));
+        assertRefused(409, "state_conflict", years.create(UUID.randomUUID(), body));
+        assertEquals(List.of(), poll.nextItems());
     }
 
     @Test

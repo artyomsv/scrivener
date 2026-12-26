@@ -3,6 +3,7 @@ package docvault.service.session;
 import static docvault.service.session.RequestSessionTest.OPEN;
 import static docvault.service.session.RequestSessionTest.activate;
 import static docvault.service.session.RequestSessionTest.assertRefused;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
@@ -11,16 +12,22 @@ import docvault.service.db.SessionRows;
 import docvault.service.ops.TestCertificate;
 import docvault.service.vault.dao.TestVaults;
 import docvault.service.web.ChangesCall;
+
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonObject;
+
 import jakarta.inject.Inject;
-import java.time.Duration;
-import java.util.List;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
 
 /** Each end of a vault session comes to the other browser of the user, and to nobody else. */
 @QuarkusTest
@@ -95,6 +102,26 @@ class SessionChangesTest {
         newLogin.keep(cookie);
         assertRefused(423, "vault_locked", newLogin.get(OPEN));
         assertEquals(session, phone.nextItems());
+    }
+
+    /**
+     * B polls with the cookie while the session of A is still valid. The poll only reads, so the
+     * session stays, and B sees nothing of it.
+     */
+    @Test
+    void thePollWithTheValidCookieOfAnotherUser() throws Exception {
+        String b = users.add();
+        activate(users, b);
+        SessionCall browserOfB = SessionCall.of(b, FRESH);
+        ChangesCall pollOfB = startedBy(browserOfB);
+        browserOfB.keep(cookie);
+        JsonObject answer = pollOfB.next();
+        assertEquals(Set.of("cursor", "reset", "appState", "items"), answer.fieldNames());
+        assertEquals(false, answer.getBoolean("reset"));
+        assertEquals("LOCKED", answer.getString("appState"));
+        assertEquals(List.of(), ChangesCall.itemsOf(answer));
+        assertEquals(List.of(), phone.nextItems());
+        SessionCall.okay(desktop.get(OPEN));
     }
 
     /** B sends the cookie. A hears of the end, and B hears nothing. */

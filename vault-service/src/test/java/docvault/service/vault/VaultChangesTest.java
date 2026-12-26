@@ -4,6 +4,7 @@ import static docvault.service.vault.VaultCall.assertRefused;
 import static docvault.service.vault.VaultCall.fromOurPage;
 import static docvault.service.vault.VaultCall.made;
 import static docvault.service.vault.VaultCall.postBy;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
@@ -14,17 +15,21 @@ import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.UnlockUsers.User;
 import docvault.service.web.ChangesCall;
+
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+
 import jakarta.inject.Inject;
-import java.net.http.HttpResponse;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+
+import java.net.http.HttpResponse;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 /** What the phone hears when the person makes, opens and locks the vault on the desktop. */
 @QuarkusTest
@@ -67,6 +72,22 @@ class VaultChangesTest {
         made(postBy(desktop, "{}", key));
         assertRefused(409, "vault_exists", postBy(desktop, "{}"));
         assertEquals(List.of(), phone.nextItems());
+    }
+
+    /** The old vault comes with its last version. Its methods have no item: they go with it. */
+    @Test
+    void aSecondStartOfTheSetUpIsAChange() throws Exception {
+        User user = users.addWithNewVault();
+        String old = user.vault().id().value().toString();
+        ChangesCall phone = ChangesCall.startedBy(VaultCall.logIn(user.sub));
+        String vault = made(postBy(user.browser.browser(), "{\"restart\": true}")).getString("id");
+        assertEquals(
+                List.of(
+                        "vault " + old + " 1",
+                        "account " + old,
+                        "vault " + vault + " 1",
+                        "account " + vault),
+                phone.nextItems());
     }
 
     @Test
@@ -133,7 +154,13 @@ class VaultChangesTest {
         assertEquals(List.of("unlock_method " + code), phone.nextItems());
     }
 
-    /** The paper goes away, the code gets the new key, and a new paper comes. */
+    /**
+     * The paper goes away, the code gets the new key, and a new paper comes.
+     *
+     * <p>KeyChangeDao tells the key change at three places, all in this one transaction, and the
+     * feed makes one item of them. So this test is green when only one or two of the three are
+     * missing. When a key change runs in several transactions, each place needs its own test.
+     */
     @Test
     void aKeyChangeIsAChange() throws Exception {
         ReplaceCall desktop = ReplaceCall.setUp(users);

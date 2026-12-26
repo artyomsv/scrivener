@@ -5,7 +5,9 @@ import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.VaultState;
+
 import jakarta.inject.Singleton;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
@@ -77,6 +79,7 @@ public class VaultDao {
             """
             DELETE FROM vault.vault
              WHERE id = ? AND state = 'SETUP' AND owner_sub = current_setting('docvault.sub')
+            RETURNING version
             """;
 
     private static final String NEXT_EPOCH =
@@ -177,8 +180,13 @@ public class VaultDao {
      * With all its rows. False when it is not in SETUP. A stored object of the vault refuses it.
      */
     public boolean deleteSetUp(Tx tx, VaultRef vault) {
-        return tx.update(DELETE_SET_UP, statement -> statement.setObject(1, vault.id().value()))
-                == 1;
+        Optional<Integer> version =
+                tx.one(
+                        DELETE_SET_UP,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row -> row.getInt("version"));
+        version.ifPresent(last -> tellNewState(tx, vault.id(), last));
+        return version.isPresent();
     }
 
     /**

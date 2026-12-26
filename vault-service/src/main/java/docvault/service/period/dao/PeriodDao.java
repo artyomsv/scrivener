@@ -1,11 +1,14 @@
 package docvault.service.period.dao;
 
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.period.PeriodId;
 import docvault.service.vault.LockedRecord;
 import docvault.service.vault.RecordName;
 import docvault.service.vault.dao.VaultRef;
+
 import jakarta.inject.Singleton;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -69,6 +72,7 @@ public class PeriodDao {
                     statement.setObject(2, vault.id().value());
                     statement.setBytes(3, lockedContent);
                 });
+        tx.changed(ChangeKind.PERIOD, id.value(), 1);
     }
 
     public Optional<LockedRecord> one(Tx tx, VaultRef vault, PeriodId id) {
