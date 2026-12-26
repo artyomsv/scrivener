@@ -150,7 +150,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | Meals and shift work share one limit of the year, and no day counts twice (07, section 11, C09). Until then the pack asks | Tax office or tax expert |
 | By how much part-time work or a part of a year reduces the flat job costs (07, section 11, C10). The federal order, [SR 642.118.1](https://www.fedlex.admin.ch/eli/cc/1993/1363_1363_1363/de), art. 7, paragraph 2, says "appropriately" and no number. The order of the canton for 2026, LS 631.33, does not have the rule. Until then the pack reduces nothing: it asks about part-time work, and the line needs a check with part-time work, without an answer and for a part of a year | Tax office or tax expert |
-| A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
+| Two-earner deduction (07, section 11, C24): a 3a purchase, daily allowances for the state tax, family allowances, and work together in one business. Until then the line needs a check if it would change | Tax office or tax expert |
 | Names and order of the fields in ZHprivateTax 2026, accepted file types and sizes, accepted number format for "Copy" | Demo, when the 2026 version is online |
 | Rules C01 to C35 are correct | Tax expert, if the owner decides so (D8). Until then the owner checks them |
 | eCH-0196 versions 2.0 and 2.1 use the same namespace (section 13) | Official schema files, before the reader is built |

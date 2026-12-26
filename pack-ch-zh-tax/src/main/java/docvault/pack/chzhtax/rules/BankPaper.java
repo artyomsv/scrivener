@@ -41,7 +41,7 @@ enum BankPaper {
 
     /** What the user does with an amount that is clear. */
     Optional<String> note(ListColumn column) {
-        if (column == ListColumn.DEBT) {
+        if (column == ListColumn.DEBT || column == ListColumn.DEBT_INTEREST) {
             return this == IMPORT ? Optional.of(BankTexts.IMPORTED_DEBT) : Optional.empty();
         }
         return switch (this) {

@@ -19,8 +19,8 @@ final class BankTexts {
                     "Importieren Sie dieses PDF in ZHprivateTax. Tippen Sie nichts ab. Vergleichen"
                             + " Sie nach dem Import diesen Betrag.",
                     IMPORTED_DEBT,
-                    "Prüfen Sie nach dem Import des eSteuerauszugs, ob die Schuld schon in"
-                            + " ZHprivateTax steht. Tippen Sie sie nur ein, wenn sie fehlt.",
+                    "Prüfen Sie nach dem Import des eSteuerauszugs, ob die Schuld und ihre"
+                            + " Zinsen schon in ZHprivateTax stehen. Tippen Sie nur ein, was fehlt.",
                     IMPORTED_COSTS,
                     "Prüfen Sie nach dem Import des eSteuerauszugs, ob diese Kosten schon in"
                             + " ZHprivateTax stehen. Tippen Sie sie nur ein, wenn sie fehlen.",
