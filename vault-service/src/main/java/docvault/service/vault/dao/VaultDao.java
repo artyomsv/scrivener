@@ -5,9 +5,7 @@ import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.VaultState;
-
 import jakarta.inject.Singleton;
-
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;

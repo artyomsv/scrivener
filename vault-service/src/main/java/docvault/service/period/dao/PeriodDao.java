@@ -6,9 +6,7 @@ import docvault.service.period.PeriodId;
 import docvault.service.vault.LockedRecord;
 import docvault.service.vault.RecordName;
 import docvault.service.vault.dao.VaultRef;
-
 import jakarta.inject.Singleton;
-
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;

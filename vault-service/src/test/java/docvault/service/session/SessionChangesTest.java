@@ -12,22 +12,18 @@ import docvault.service.db.SessionRows;
 import docvault.service.ops.TestCertificate;
 import docvault.service.vault.dao.TestVaults;
 import docvault.service.web.ChangesCall;
-
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
-
 import jakarta.inject.Inject;
-
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import java.time.Duration;
-import java.util.List;
-import java.util.Set;
 
 /** Each end of a vault session comes to the other browser of the user, and to nobody else. */
 @QuarkusTest

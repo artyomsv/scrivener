@@ -1,7 +1,6 @@
 package docvault.arch;
 
 import docvault.arch.JavaFile.Part;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
