@@ -1,7 +1,11 @@
 package docvault.service.vault.dao;
 
+import docvault.crypto.ContentPart;
 import docvault.service.db.Binder;
 import docvault.service.db.Tx;
+import docvault.service.vault.DataKeyName;
+import docvault.service.vault.LockedDataKey;
+import docvault.service.vault.LockedLabel;
 import docvault.service.vault.MethodId;
 import docvault.service.vault.MethodKind;
 import docvault.service.vault.MethodState;
@@ -29,6 +33,16 @@ public class UnlockMethodDao {
             SELECT id, kind, state, public_key, sealed_vault_key, epoch, locked_content, created_at,
                    last_used_at
               FROM vault.unlock_method WHERE vault_id = ? ORDER BY created_at, id
+            """;
+
+    private static final String LABELS =
+            """
+            SELECT m.id AS method_id, m.locked_content, k.id, k.version, k.epoch, k.locked_key
+              FROM vault.unlock_method m
+              LEFT JOIN vault.data_key k
+                ON k.vault_id = m.vault_id AND k.record_type = 'unlock_method'
+               AND k.record_id = m.id AND k.part = 'content'
+             WHERE m.vault_id = ? AND m.locked_content IS NOT NULL
             """;
 
     private static final String ADD =
@@ -71,6 +85,14 @@ public class UnlockMethodDao {
                 ALL,
                 statement -> statement.setObject(1, vault.id().value()),
                 UnlockMethodDao::read);
+    }
+
+    /** The locked labels of the methods that have one. */
+    public List<LockedLabel> labels(Tx tx, VaultRef vault) {
+        return tx.list(
+                LABELS,
+                statement -> statement.setObject(1, vault.id().value()),
+                UnlockMethodDao::readLabel);
     }
 
     /** Adds an UNTESTED method. It has no key yet and opens nothing. */
@@ -148,6 +170,29 @@ public class UnlockMethodDao {
             statement.setObject(1, vault.id().value());
             statement.setObject(2, id.value());
         };
+    }
+
+    private static LockedLabel readLabel(ResultSet row) throws SQLException {
+        byte[] lockedKey = row.getBytes("locked_key");
+        MethodId method = new MethodId(row.getObject("method_id", UUID.class));
+        if (lockedKey == null) {
+            return new LockedLabel(method, row.getBytes("locked_content"), Optional.empty());
+        }
+        DataKeyName name =
+                new DataKeyName(
+                        "unlock_method",
+                        method.value(),
+                        ContentPart.CONTENT,
+                        row.getInt("version"));
+        return new LockedLabel(
+                method,
+                row.getBytes("locked_content"),
+                Optional.of(
+                        new LockedDataKey(
+                                row.getObject("id", UUID.class),
+                                name,
+                                row.getInt("epoch"),
+                                lockedKey)));
     }
 
     private static StoredMethod read(ResultSet row) throws SQLException {
