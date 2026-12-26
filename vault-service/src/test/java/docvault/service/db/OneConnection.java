@@ -59,7 +59,12 @@ public final class OneConnection implements AutoCloseable {
 
     /** For a request with this login. */
     public Sql of(SignedInUser user) {
-        return new Sql(this::nextApp, () -> worker, user);
+        return of(user, ChangeSink.NONE);
+    }
+
+    /** The same, and this one hears of each change. */
+    public Sql of(SignedInUser user, ChangeSink changes) {
+        return new Sql(this::nextApp, () -> worker, user, changes);
     }
 
     /** The next transaction of the app does its work and then fails with this SQLSTATE. */

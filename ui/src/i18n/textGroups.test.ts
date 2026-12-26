@@ -11,8 +11,8 @@ import { LANGUAGES } from "./language";
 const SOURCE = path.resolve(import.meta.dirname, "..");
 
 const GROUPS = {
-  unlock: /^(?:unlock|vault_code)\./,
-  setup: /^(?:setup|recovery_key|stepper)\./,
+  unlock: /^(?:unlock|vault_code|recovery_key|fresh)\./,
+  setup: /^(?:setup|stepper)\./,
 };
 const IMPORT = /\bfrom "(\.[^"]+)"|^import "(\.[^"]+)"/gm;
 /** The first characters of a key in quotes, also of one that the code puts together. */

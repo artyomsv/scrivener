@@ -81,7 +81,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault`, `SessionOwner` and `DeletionTask` implement `KnownUser` (02, section 4) |
 | T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. A path with `V+F` is a fault until the filter for step 13 (03, section 2) exists. The path is a plain text in `@Path`. Its operation ID has an entry in the isolation list `isolation.yaml` (section 6.2) |
-| T-ARC-09 | All GET methods are in the list `arch/src/test/resources/get-methods.txt` with "no effect", "access log line" or "logout". No other entry kind exists, and only the logout has the last one |
+| T-ARC-09 | All GET methods are in the list `arch/src/test/resources/get-methods.txt` with "no effect", "access log line", "logout" or "fresh login". No other entry kind exists. Only `/api/auth/logout` has "logout", and only `/api/auth/login` has "fresh login" |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write`. Also refused: `FileWriter`, `PrintWriter`, `PrintStream`, `FileChannel`, `RandomAccessFile`, `java.io.File`, `Files.copy`, `move` and `create...`, and `newOutputStream`, `newBufferedWriter` and `newByteChannel` |
@@ -91,7 +91,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-16 | Each module with tests has one tier |
 | T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are not older than 180 days (T). The version of a library in the catalogue is in a lock file, or the library is in none |
 | T-ARC-18 | Dependabot covers each folder with a Dockerfile, `package.json`, Gradle or Python lock file, workflow or own action, and names no folder without one. Its settings follow part 11, section 4.9 |
-| T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the audience is set; only `docvault-accounts` has a right in Keycloak, and only the one of part 09, section 11.1 |
+| T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the login of people has exactly the scopes of part 09, section 11.2; the audience is set; only `docvault-accounts` has a right in Keycloak, and only the one of part 09, section 11.1 |
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T). No file of the product or under `deploy/` turns one on, and each has a reason |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default. Each variable has the form `${NAME:?text}`, no password is a value in the environment, and each secret is a file in `./secrets/` |
@@ -113,7 +113,10 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
 | T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
 | T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
+| T-ARC-41 | Only the classes in the list of the rule call `OpenVaults.withVault` without the session of a request. The list is empty until the job engine needs it, and a new name needs a security review (part 01, section 11.1). Only `KeyExchange` calls the inner method `inUse`, and it checks the session itself |
+| T-ARC-42 | Each SQL text of `vault-service` that writes to a table with a `kind` of the change feed stands in a method that also gives the entry (part 03, section 12.1). The rule has a list of the writes without an entry, each with its reason, the class that gives the entry, or its issue. Each `kind` has a table. The rule does not see a wrong `kind` or rows that a foreign key deletes |
 | T-ARC-43 | Product code writes and deletes in S3 only in the classes in the list of the rule: `S3Keys`, which asks the guard of the bucket, and `S3MarkedBucket`, which writes the marker (part 02, section 12.4) |
+| T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
 
 ---
 
@@ -153,7 +156,7 @@ The test is in tier 2, in the tests of `vault-service`. A test of the running st
 | `ID` | Path has an ID | Each attacker sends the ID of A with a **valid** body. Answer: 404 `not_found` |
 | `BODY_ID` | Body has an ID, for example documents of a run or the receipt of a freeze | 404 `not_found`, nothing is created |
 | `LIST` | Gives many records | No ID, name or count of A |
-| `SELF` | Only the own user | B sees B. A and B have a vault, so `vault_exists` is a good answer of the path that makes one. A year is there only once, so `state_conflict` is a good answer for the second same year |
+| `SELF` | Only the own user | B sees B. A and B have a vault, so `vault_exists` is a good answer of the path that makes one. A year is there only once, so `state_conflict` is a good answer for the second same year. `/api/changes` is here too: its list is empty without a cursor, and `ChangesCallTest` attacks it with cursors |
 | `ROLE` | Admin path | Users without the role: 403 `role_missing` |
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
@@ -240,9 +243,12 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 - It reads a place as a stream and keeps only the last bytes, so a form on the border of two parts is found.
 - It opens each ZIP, gzip and zlib part, wherever it starts in the bytes. At most 6 parts inside each other and 1 GiB of unpacked bytes for one place (T). More is a fault.
 - Fault, and never "nothing found": a place that cannot be read to its end, a damaged or cut ZIP or gzip part, a ZIP part with a password or an unknown packing, a passed limit, and a kind of place without a found control marker.
-- A gzip header also comes by chance: three bytes of a number and then zeros, as a database has them. So a gzip part that breaks in its first bytes is a fault only when the 64 bytes after the header have many different values, as packed bytes have. A part that is cut, or that breaks later, is always a fault. The report names the packing, the position and the fixed header, and no other content.
+- A gzip header also comes by chance: three bytes of a number and then zeros, as a database has them. So a gzip part that breaks in its first bytes is a fault only when the 64 bytes after the header have many different values, as packed bytes have. Zeros at the end of the 64 bytes do not count, and at least 40 bytes must remain (T). A part that is cut, or that breaks later, is always a fault. The report names the packing, the position and the fixed header, and no other content.
+- **Known gap:** a short gzip part that breaks in its first bytes can be missed. Tried with wrong bytes in the first 40 places: with 31 packed bytes, each part before zeros was missed and 26 % before the rows of a database; with 45 bytes, none before zeros and 1 % before rows; with 180 bytes, none. What came out before the break is still searched. So a miss hides only that somebody must look at this place, and not a marker that was found.
+- In the volume of the test database, 290 of 148,299 places that break after a header by chance would be a fault, 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51954231460)). Without the rule about zeros it was 259.
 - A zlib part starts with only two bytes, which also come by chance. So a damaged one is no fault; what it gave before is searched.
 - Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
+- The check sum at the end of a gzip or ZIP part is not compared. So a damage that does not stop the unpacking is no fault. The unpacked bytes and the packed ones are still searched.
 
 `ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. A person logs in, goes through the set-up with a vault code and a recovery key, locks, unlocks and logs out. The unlock keys are markers of 32 bytes, and the old vault cookies are markers too. The old vault cookie must open nothing after the lock and after the next login, and the logout must delete the row of the vault session. While the stack runs, some folders in memory are searched, because they are empty after a stop: `/tmp` and `/dev/shm` of `vault-service` and `web`, `/tmp` and `/run/postgresql` of the database. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The logs of `vault-service` and `web` must hold the line of the request with the unlock key. Not seen: a file that was deleted before the search, the folders in memory of Keycloak and of the storage, `/dev/shm` of the database, and the memory of a process. The rest of the flow and the other places of T-CAN-01 are not in it yet.
 
@@ -321,7 +327,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SES-08 | Cookie attributes. New secret at each unlock. The table holds no direct form of the cookie |
 | T-SES-09 | Session list with start time and device type; end one session |
 | T-SES-10 | L60 and L61: one more unlock gives `vault_capacity_reached`; open vaults keep working |
-| T-SES-11 | Login without role, without second factor, with an expired token. No page or path with user data opens without login |
+| T-SES-11 | Login without role, without second factor, with an expired token. No page or path with user data opens without login. A fresh login with `prompt=login` |
 
 ---
 
@@ -349,7 +355,8 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-DOC-13 | Account deletion at once and after 7 days, cancel, break after each step. At the end no row, object, old version, key or Keycloak user; access log without a link to the person (MVP check 8) | 2, 3 |
 | T-DOC-14 | Statement import: barcode parts missing, too large when unpacked, wrong schema, then OCR (S) | 1, 3 |
 | T-DOC-15 | Names and tables of the export: each forbidden sign and each reserved name, a name with 300 characters, a text that a spreadsheet could run, numbers and quotes | 2 |
-| T-DOC-16 | Text layer (05, section 6.1): each of the five tests just inside its limit, at it and just outside. A blank page needs no OCR. Places of a page that is turned by 0, 90, 180 and 270 degrees. `start` and `length` cut the same word when UTF-16 units are counted, with an umlaut in two parts and an emoji | 1 |
+| T-DOC-16 | Text layer (05, section 6.1): each test with a limit just inside it, at it and just outside. A form field or a note needs OCR. A blank page needs no OCR. Places of a page that is turned by 0, 90, 180 and 270 degrees. `start` and `length` cut the same word when UTF-16 units are counted, with an umlaut in two parts and an emoji | 1 |
+| T-DOC-17 | Pages of PDF files (05, sections 6.1 and 6.4): the made letter, table and scan; text in four directions with each turn in the file; hyphen, crop box, hidden text, a bad font, a page that is not straight, a picture in a form, fields and notes; each layout rule at its limit. Pages with numbers at places of chance: each number of the text is a number of the page and stands in its line, or the page goes to OCR. The same for raised cents, one digit in each box, text at the side and two numbers on one place. Very many characters, words, letter marks, pictures, lines and notes, and long lines of numbers, end within L46. Forms in forms end only when the process is killed | 1 |
 | T-SRC-01 | "Betreuung" finds "Kinderbetreuungskosten"; `ae` finds `ä`; `ss` finds `ß`; hit is marked on the page. Word list of cases in the module `text-index` | 1, 4 |
 | T-SRC-02 | Index file changed, missing, or from an old version: refused, built again, same results | 2 |
 | T-SRC-03 | Filters by year, type, person, issuer, amount. The search text is in the body, never in a path | 2 |
@@ -388,7 +395,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SBX-09 | Pod proof and admission policy: other image, command, variable, host alias, extra container, host path, service account or runtime class is refused; a pod with a wrong token gets `pod_proof_invalid`. Gate step |
 | T-SBX-10 | The whole contract test with gVisor on the k3s test system |
 | T-SBX-11 | The gateway certificate is wrong or of another unit: the sandbox sends nothing |
-| T-SBX-12 | One attempt of `docproc` from the key to the end, against a small gateway for tests: lost answers and 503 are tried again, a refusal ends the attempt, an input that does not open gives its failure code, and the time limit gives `job_timeout`. The program prints nothing, has the core limit 1, writes only into its two memory folders, and its exit code is 0 only after a result or a failure code. `ci/test-images.sh` shows the same for the image |
+| T-SBX-12 | One attempt of `docproc` from the key to the end, against a small gateway for tests: lost answers and 503 are tried again, a refusal ends the attempt, an input that does not open gives its failure code, and the time limit gives `job_timeout`. The program prints nothing, has the core limit 1, writes only into its two memory folders, and its exit code is 0 only after a result or a failure code. `ci/test-images.sh` shows the same for the image. Only without the image: a parser that a file took over cannot look into the program, a control without the setting can, and no process that a worker leaves behind stays |
 
 ### 12.3 Gateway
 
@@ -468,7 +475,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-A11-02 | Keyboard only: T-VCO-01, T-VCO-02, value check, split, lock dialog. Focus is visible, never lost, never trapped; a dialog gives the focus back | Playwright |
 | T-A11-03 | 320 px width and 400% zoom: no scrolling in two directions, except tables and page images | Playwright |
 | T-A11-04 | Contrast of all token pairs that the UI uses, light and dark: text 4.5:1, large text and controls 3:1. The list of pairs is in the design folder | Vitest, calculated from the tokens |
-| T-A11-05 | Text spacing of WCAG 1.4.12, reduced motion, forced colours of the system | Playwright |
+| T-A11-05 | Text spacing of WCAG 1.4.12 (without `hyphens`, because a browser can have no German word list), reduced motion, forced colours of the system | Playwright |
 | T-A11-06 | Time limits: warning 2 minutes before the lock, can be extended with one key, is read aloud. The total time cannot be extended; the page says why (security) | Playwright |
 | T-A11-07 | Screen reader by hand: NVDA with Firefox, VoiceOver with Safari. The value review and the marks "read by machine", "unclear", "calculated", "checked" are clear without colour | By hand, before a release that changes these pages |
 | T-A11-08 | The component page (08, section 15.2): axe finds no violation in both themes and languages, also with an open menu, tooltip and toast. There is one polite and one assertive region, and loading is announced once. With reduced motion nothing moves, and the text still says what runs | Playwright, `ci/component-page.sh` |
@@ -688,7 +695,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
 | FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
 | FR-05 | M | 08 | T-VCO-01 |
-| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03 |
+| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04, T-UIX-03 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
 | FR-09 | M | 05 | T-DOC-11, T-DOC-15, T-VCO-09 |
@@ -698,12 +705,12 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-13 | M | 08, 03 | T-UIX-07 |
 | FR-14 | M | 01, 08 | T-VCO-10, T-VCO-03, T-VCO-06 |
 | FR-15 | M | 01, 08 | T-SES-09 |
-| FR-16 | M | 01, 05 | T-DOC-13 |
+| FR-16 | M | 01, 05 | T-DOC-13, T-SES-11 |
 | FR-17 | M | 01 | T-VCO-01, T-VCO-05, T-VCO-06 |
 | FR-18 | M | 01 | T-VCO-09 |
 | FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
 | FR-21 | M | 05, 09 | T-UPL-02, T-ARC-12 |
-| FR-22 | M | 05 | T-DOC-01, T-DOC-16, T-JOB-10 |
+| FR-22 | M | 05 | T-DOC-01, T-DOC-16, T-DOC-17, T-JOB-10 |
 | FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01, T-PAC-07, T-PAC-10 |
 | FR-24 | M | 06, 07 | T-DOC-02, T-QUA-06, T-PAC-10 |
 | FR-25 | M | 05, 06, 07 | T-DOC-03, T-QUA-06, T-PAC-10 |
@@ -759,7 +766,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | ID | Parts | Tests |
 |---|---|---|
 | NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11, T-CRY-09 |
-| NFR-02 | 01 | T-CPY-02, T-SES-03, T-VCO-06 |
+| NFR-02 | 01 | T-CPY-02, T-SES-03, T-SES-04, T-VCO-06 |
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05, T-CAN-04 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
@@ -767,7 +774,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09, T-ISO-09 |
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
-| NFR-10 | 02 | T-ARC-05, T-ARC-07, T-ISO-01 |
+| NFR-10 | 02 | T-ARC-05, T-ARC-07, T-ARC-41, T-ISO-01 |
 | NFR-11 | 01, 02 | T-SES-11, T-ISO-01 |
 | NFR-12 | 02 | T-ARC-10, T-ISO-04, T-ISO-05, T-ISO-06, T-OPS-01 |
 | NFR-13 | 01, 02 | T-ISO-07 |
@@ -779,7 +786,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
@@ -823,6 +830,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | Point | Closed by |
 |---|---|
 | Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost`. No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, steps 2 and 4 |
+| A password app may offer to save a vault code that is only half typed, when the person changes to the fields of the recovery key on the unlock page | By hand, with the test of the password app (T-MAN-01) |
 | Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). The spike code also passed in Firefox and in WebKit on Linux ([record](../spikes/spike-1-vault-code.md)). Open: the product code in these two, and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |

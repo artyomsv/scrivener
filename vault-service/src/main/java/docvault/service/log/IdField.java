@@ -14,6 +14,9 @@ public record IdField(Name name, UUID id) implements Field {
         /** An unlock method. */
         METHOD_ID("methodId"),
 
+        /** A year of a vault. */
+        PERIOD_ID("periodId"),
+
         /** The ID in our database, and the one in the marker of a bucket. */
         INSTALLATION_ID("installationId"),
         MARKER_ID("markerId");

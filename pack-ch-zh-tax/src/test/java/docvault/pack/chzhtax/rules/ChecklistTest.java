@@ -58,7 +58,9 @@ class ChecklistTest {
         YearFacts facts = eachRow().facts();
 
         assertEquals(
-                ChecklistRow.ALL.stream().map(row -> row.id() + " PRESENT 1").toList(),
+                ChecklistPapers.rowsWithPapers().stream()
+                        .map(row -> row.id() + " PRESENT 1")
+                        .toList(),
                 shown(facts).stream()
                         .map(item -> item.replace("PRESENT 2", "PRESENT 1"))
                         .distinct()

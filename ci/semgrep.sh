@@ -2,10 +2,10 @@
 # Looks for faults in our own code with Semgrep: the rule sets p/default and p/secrets, and our own
 # rules in ci/semgrep/ (part 09, section 6). Reads only what is in the commit HEAD.
 #
-#   ci/semgrep.sh pull_request <base>   red for a finding that <base> does not have
-#   ci/semgrep.sh push <before>         the same
+#   ci/semgrep.sh pull_request <base>   red for a finding that is new since the branch left <base>
+#   ci/semgrep.sh push <before>         red for a finding that <before> does not have
 #   ci/semgrep.sh schedule <any>        shows every finding and is green
-#   ci/semgrep.sh all                   the same, for a start by hand
+#   ci/semgrep.sh all                   the same as the clock, for a start by hand
 #
 # An exception is a comment on the line, or on the line before it, with the ID of the rule and a
 # reason. Its form:   nosemgrep: the-id-of-the-rule and the reason
@@ -47,16 +47,13 @@ image=$(awk '$1 == "semgrep" { print $3 }' "$folder/../deploy/images.lock")
 [[ $image == *@sha256:* ]] || fail "no image in deploy/images.lock"
 (copy_repository) || fail "cannot copy the repository"
 
-# Three tries, as part 11, section 3, rule 8 wants for each download
-for pause in 5 15 0; do
-  if docker pull --quiet "$image" >/dev/null; then break; fi
-  [[ $pause -gt 0 ]] || fail "cannot load $image"
-  sleep "$pause"
-done
+"$folder/foreign-images.sh" semgrep || fail "cannot load $image"
 
 options=()
 if [[ $gate == yes ]]; then
-  if base=$(git -C "$work/code" rev-parse --verify --quiet --end-of-options "$2^{commit}"); then
+  # In the real folder, because the copy has no "refs/remotes/origin/master".
+  if base=$(git -C "$root" rev-parse --verify --quiet --end-of-options "$2^{commit}") &&
+    { [[ $1 == push ]] || base=$(git -C "$root" merge-base "$base" HEAD); }; then
     options=(--baseline-commit "$base")
   else
     echo "semgrep: there is no commit '$2' here, so every finding counts"

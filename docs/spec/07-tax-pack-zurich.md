@@ -182,7 +182,7 @@ The rule set of the year gives this list to the core with `ownEntries(year)` (RE
 | `earned_income_other_p1`, `_p2` | Money | Only if the lower income of a couple is not fully in salary certificates |
 | `education_allowed_p1`, `_p2` | `YES`, `NO` | Condition of line 292 |
 | `adult_children_in_education` | Whole number | Line 370 |
-| `child_upkeep` | For each child `<person ID>=YES` or `=NO`, with a comma between two children | Line 370, for each child: "Your own or adopted child. Under 18: do you have parental care or custody, and do you provide for the child? From 18: do you pay most of its living costs, because it cannot pay them itself?" `YES`: the child can count. `NO`: no deduction for this child. No answer for a child that could count, or two answers for one child: `NEEDS_CHECK` without an amount (C30). An answer for a person who is no longer in the household changes nothing |
+| `child_upkeep` | For each child `<person ID>=YES` or `=NO`, with a comma between two children | Line 370, for each child: "Your own or adopted child. Under 18: do you have parental care or custody, and do you provide for the child? From 18: do you pay most of its living costs, because it cannot pay them itself?" `YES`: the child can count. `NO`: no deduction for this child. No answer for a child that could count, or two answers for one child: `NEEDS_CHECK` without an amount (C30). An answer for a person who is no longer in the household gives no deduction, and the line is `NEEDS_CHECK` until the user corrects the entry (part 03, section 9). **Not built yet:** today such an answer changes nothing, so the deduction can be too low without a word. The first route that shows the guide waits for this (artyomsv/scrivener#596) |
 | `children_outside_household` | Whole number | Line 372: `NOT_SUPPORTED` if more than 0 |
 | `shared_custody` | `YES`, `NO` | `YES`: lines 370 and 376 are `NOT_SUPPORTED`. Without an answer they are not `READY`. `YES` also for parents who are not taxed together and live with the child in one home (ZStB 34.1, no. 4 and 51) |
 | `childcare_allowed` | `YES`, `NO` | Condition of line 376: the care was only needed because each parent works, is in education, or cannot work and cannot care (guide p. 17; ZStB 34.1, no. 44, 48 and 49). `NO`: the line is `EMPTY` |
@@ -533,6 +533,8 @@ An item that is not expected and has no document is not in the list. Its name is
 
 ### 8.2 Items
 
+An item names its person in the rows per person or per child, and its issuer in the rows per issuer, as it stands on the first paper. An item for the whole year names nobody, also if its ID uses `PRIMARY`. If no paper says whose it is and nobody is expected, the item names nobody too. The issuer is content: it is in no log and not readable in the ID.
+
 ID = `ch-zh-tax.check.` + short ID. One item per person or per issuer where the table says so. The ID must stay the same when another paper comes in, because the mark "not needed" is stored by ID. So the ID ends in 12 hex characters of a hash over person ID and folded issuer (T): the first 12 of `UUID.nameUUIDFromBytes` over `<person ID>|<folded issuer>` in UTF-16BE. It is not SHA-256, because a pack may not use `java.security` (README, section 16, rule 14). The hash protects nothing: it only makes a short and stable ID without a name. For an item without a person, the person ID of `PRIMARY` is used; without an issuer, the text after the bar is empty. The issuer itself is not in the ID.
 
 | Item | Documents | Expected if | Per |
@@ -544,7 +546,7 @@ ID = `ch-zh-tax.check.` + short ID. One item per person or per issuer where the 
 | `premiums` | `health_premiums` | Always for `PRIMARY`, `PARTNER` and `CHILD` | person |
 | `health_costs` | `health_costs_overview`, `medical_bill` | A paper exists, or one existed last year | |
 | `pillar3a` | `pillar3a_certificate` | One existed last year | person, issuer |
-| `childcare` | `childcare_statement` | A child is in the age range of the year, and one existed last year or both adults have a salary certificate | child |
+| `childcare` | `childcare_statement` | A child is in the age range of the year, and one existed last year or each adult has a salary certificate | child |
 | `family_allowance` | `family_allowance` | One existed last year | |
 | `debt` | `debt_statement` | One existed last year | issuer |
 | `life_insurance` | `life_insurance_value` | One existed last year | issuer |
@@ -571,9 +573,20 @@ A wrong "missing" is marked `NOT_NEEDED` by the user. A person who is born after
 - A paper that names nobody can be of each expected person. It stands in the item of each of them, with `TO_CHECK`. In a row that expects nobody, it stands in the item of `PRIMARY`. The same holds for a `childcare_statement` that names no child.
 - A document type without a row is not in the checklist: `pension_fund_purchase`, `insurance_premium`, `daily_allowance`, `tax_bill`, `filing_receipt`, `unsupported_tax_paper`, `other`. The list of documents shows it (section 23).
 
+**Papers of the year before.**
+
+- `seenInPreviousYear` is true if the year before has a paper of the same item: the same person in a row per person, and the same issuer in a row per issuer. It is also true for an item that is here. `last_return` and `last_decision` never have it, because they ask for a paper that nobody saw.
+- `salary_again`, `bank_again`, `last_return` and `last_decision` are only in the list while the paper is missing. `salary_again` names the person and the issuer of the paper of last year, `bank_again` only the issuer, and the other two name nothing. A `salary` or `bank` item can be missing beside them. The page shows the two as one entry (08, P11).
+- **A paper that names nobody can be of each person, in both years.** This year's paper stands in the item of each person who had a paper of the same issuer last year, with `TO_CHECK`. A paper of last year that names nobody counts there for the persons of the rule above, so in most rows for `PRIMARY`. So a certificate without a name answers `salary_again` for each person of this employer. A paper of last year that names nobody is answered by one of this year of the same issuer, whoever it names. If last year has one paper of the partner and one without a name, and this year only the one of the partner, nothing asks for the other: the paper without a name can be of the same person. In a row without issuers, the issuer does not count.
+- **A paper of this year without an issuer answers no name.** The item of last year's issuer stays `MISSING`, although the paper may be the wanted one. Nobody can know it, and a forgotten paper costs more than one click.
+- **A paper of last year without an issuer** gives no `salary_again` and no `bank_again`. In another row per issuer it asks for one paper. A paper of this year answers it if it has no issuer, or one that this person did not have last year. In a row per person it must also be of the same person, or one of the two papers names nobody.
+- The facts do not say if a person checked the issuer (`DocumentFact` holds no state for it). So a wrong issuer of last year can ask for a paper of a bank that does not exist. The user marks it `NOT_NEEDED`, or corrects the old paper.
+- A person of last year who is no longer in the household is not asked for a paper.
+- The age range for `childcare` is from the year of birth to the year in which the child reaches `childcare_age` (C23). A child without a year of birth, or a year without rules, gives no expected item. A paper of last year that names no child counts for each child in the range. One that names a child who is no longer in the household counts for no other child. A person whom neither year knows is not taken for a child, so such a paper counts as one that names no child: better one question too many than a missing one.
+
 If there is no earlier year, the checklist uses only the "always" and "child" rows. The response says `hasPreviousYear: false`, and the UI shows it (FR-30).
 
-"Issuer" is compared in a simple form: lower case, umlauts folded, legal forms (`AG`, `GmbH`, `SA`) removed (T). A wrong match gives a wrong "missing"; the user marks it `NOT_NEEDED`.
+"Issuer" is compared in a simple form (T): lower case, `ä`, `ö` and `ü` written as `ae`, `oe` and `ue`, no other accents, no space and no sign. Legal forms (`AG`, `SA`, `GmbH`, `Sàrl`, `Ltd`) are removed at each place of the name. The first four are also removed with dots and no space (`S.A.`, `(S.A.)`), at each place, and so is the usual form `S.à r.l.` with its one space. With dots and spaces (`S. A.`) they are removed only at the end of the name and only after another word: before a word they can be the initials of a person, so "S. A. TEST" and "TEST" stay two names. A name that is only `S. A.` stays, but `SA` or `S.A.` alone becomes empty and counts as no issuer. Known risk: "S.A. TEST" and "A.G. TEST" without a space both become "test". So a paper of a private lender with such initials can be hidden behind one of another lender with the same family name. A longer row of single letters with dots stays (`S.A.S.`), and so does `S A` without dots. A written `ue` is never changed to `u`: so "Zürcher" and "Zuercher" are one name, but "Bauer" and "Baur" or "Joe" and "Jo" stay two. "Zurcher" without the dots is another name then. This gives a wrong "missing", which the user can see and mark `NOT_NEEDED`. Two different names that became one would hide a paper, and nobody would see it. This form is in the ID of an item. A change of it loses marks.
 
 ---
 
@@ -1328,7 +1341,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | The checklist has no row for some document types (8.2), for example `daily_allowance` and `insurance_premium`. Does the user miss them there? | Owner, before the page of the checklist is built |
-| `ChecklistItem` (README, section 16) names no person and no issuer. So a couple sees two equal rows "Salary certificate", and the page cannot show the "person if it matters" of [08](08-user-interface.md), P11. Proposal: add `Optional<UUID> personId` and `Optional<String> issuer` to the record | Coordinator, before the engine or the page of the checklist is built |
+| The checklist asks for the papers of last year's issuers, also if nobody checked the issuer. `DocumentFact` has no state for it (8.2). Is a new field needed? | First real year with a year before |
 | Liability for a wrong guide | Lawyer (NFR-37) |
 
 ---

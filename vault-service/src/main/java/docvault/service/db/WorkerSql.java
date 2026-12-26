@@ -36,7 +36,8 @@ public final class WorkerSql {
                             () -> source,
                             () -> {
                                 throw noUser();
-                            }));
+                            },
+                            ChangeSink.NONE));
         } catch (IOException e) {
             return Optional.empty();
         }
