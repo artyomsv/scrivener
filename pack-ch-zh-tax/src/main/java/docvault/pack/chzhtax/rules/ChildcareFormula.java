@@ -30,21 +30,21 @@ record ChildcareFormula(
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         if (new OwnAnswers(entries, List.of()).says("childcare_allowed", "NO")) {
-            return ChildSteps.nothing();
+            return Result.nothing();
         }
         ChildcarePapers papers = ChildcarePapers.of(facts);
         Optional<String> doubt =
                 papers.doubt()
                         .or(() ->
-                                ChildSteps.children(facts).stream()
+                                Children.of(facts).stream()
                                         .flatMap(child -> doubt(facts, child, papers).stream())
                                         .findFirst());
         if (doubt.isPresent()) {
-            return ChildSteps.doubt(doubt.get());
+            return Result.unclear(doubt.get());
         }
         List<Step> steps = new ArrayList<>();
         List<BigDecimal> amounts = new ArrayList<>();
-        for (PersonFact child : ChildSteps.children(facts)) {
+        for (PersonFact child : Children.of(facts)) {
             List<Cost> costs = costsOf(child.personId(), papers);
             if (!costs.isEmpty() && isYoung(facts, child)) {
                 List<Step> own = costs.stream().map(this::cost).toList();
@@ -54,7 +54,7 @@ record ChildcareFormula(
                 amounts.add(deduction.result().amount());
             }
         }
-        return amounts.isEmpty() ? ChildSteps.nothing() : sum(steps, amounts, twice(facts));
+        return amounts.isEmpty() ? Result.nothing() : sum(steps, amounts, twice(facts));
     }
 
     /** A bill of one month and the statement of the year. The pack cannot see their months. */
@@ -70,7 +70,7 @@ record ChildcareFormula(
         if (costs.isEmpty()) {
             return Optional.empty();
         }
-        Optional<Integer> reached = ChildSteps.age(facts, child);
+        Optional<Integer> reached = Children.age(facts, child);
         if (reached.filter(years -> years >= 0).isEmpty()) {
             return Optional.of(ChildNotes.BIRTH_YEAR);
         }
@@ -84,7 +84,7 @@ record ChildcareFormula(
     }
 
     private boolean isYoung(YearFacts facts, PersonFact child) {
-        return ChildSteps.age(facts, child).filter(years -> years < lastYear()).isPresent();
+        return Children.age(facts, child).filter(years -> years < lastYear()).isPresent();
     }
 
     private int lastYear() {
@@ -100,33 +100,33 @@ record ChildcareFormula(
             RuleConstant part = flatPart.orElseThrow();
             BigDecimal total = cost.withoutParts();
             BigDecimal notAllowed = total.multiply(part.value()).movePointLeft(2);
-            return ChildSteps.step(
+            return Steps.step(
                     "childcare_cost_flat",
-                    List.of(ChildSteps.value(cost.total()), ChildSteps.constant(part)),
+                    List.of(Operands.value(cost.total()), Operands.constant(part)),
                     total.subtract(notAllowed));
         }
         List<Operand> operands =
                 Stream.of(Optional.of(cost.total()), cost.meals(), cost.subsidy())
                         .flatMap(Optional::stream)
-                        .map(ChildSteps::value)
+                        .map(Operands::value)
                         .toList();
-        return ChildSteps.step("childcare_cost", operands, cost.withoutParts());
+        return Steps.step("childcare_cost", operands, cost.withoutParts());
     }
 
     private Step deduction(List<Step> costs) {
         List<BigDecimal> amounts = costs.stream().map(cost -> cost.result().amount()).toList();
         List<Operand> operands = new ArrayList<>(operands(amounts));
-        operands.add(ChildSteps.constant(limit));
-        operands.add(ChildSteps.constant(age));
-        return ChildSteps.step("childcare_child", operands, total(amounts).min(limit.value()));
+        operands.add(Operands.constant(limit));
+        operands.add(Operands.constant(age));
+        return Steps.step("childcare_child", operands, total(amounts).min(limit.value()));
     }
 
     private static Result sum(List<Step> steps, List<BigDecimal> amounts, Optional<String> doubt) {
         BigDecimal sum = total(amounts);
         List<Step> all = new ArrayList<>(steps);
-        all.add(ChildSteps.step("childcare_sum", operands(amounts), sum));
+        all.add(Steps.step("childcare_sum", operands(amounts), sum));
         all.add(
-                ChildSteps.step(
+                Steps.step(
                         "childcare_rounded",
                         operands(List.of(sum)),
                         sum.setScale(0, RoundingMode.HALF_UP)));
@@ -134,7 +134,7 @@ record ChildcareFormula(
     }
 
     private static List<Operand> operands(List<BigDecimal> amounts) {
-        return amounts.stream().map(ChildSteps::amount).toList();
+        return amounts.stream().map(Operands::amount).toList();
     }
 
     private static BigDecimal total(List<BigDecimal> amounts) {

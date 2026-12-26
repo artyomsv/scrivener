@@ -51,7 +51,7 @@ record TwoEarners(
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         if (facts.persons().stream().noneMatch(person -> person.role().equals("PARTNER"))) {
-            return AmountSteps.nothing();
+            return Result.nothing();
         }
         ReturnFacts data = new ReturnFacts(facts, entries);
         Stream<Money> own =
@@ -59,7 +59,7 @@ record TwoEarners(
                         .flatMap(entry -> data.answers().amount(entry).stream());
         if (!Stream.concat(otherLines.values().stream(), own)
                 .allMatch(amount -> Steps.isUsable(Optional.of(amount)))) {
-            return AmountSteps.unclear(PensionTexts.AMOUNT_UNUSABLE);
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         EarnedRest one = EarnedRest.of(Who.ONE, column, data, otherLines);
         EarnedRest two = EarnedRest.of(Who.TWO, column, data, otherLines);
@@ -78,7 +78,7 @@ record TwoEarners(
         BigDecimal lower =
                 steps.add(
                         "two_earners_lower",
-                        List.of(Steps.amount(first), Steps.amount(second)),
+                        List.of(Operands.amount(first), Operands.amount(second)),
                         first.min(second).max(BigDecimal.ZERO));
         steps.round(write(steps, lower));
         return new Result(steps.all(), doubt);
@@ -99,15 +99,15 @@ record TwoEarners(
 
     private BigDecimal write(Steps steps, BigDecimal lower) {
         if (rate.isEmpty() || min.isEmpty()) {
-            return steps.min(List.of(Steps.amount(lower), Steps.constant(max)));
+            return steps.min(List.of(Operands.amount(lower), Operands.constant(max)));
         }
         return steps.add(
                 "two_earners_share",
                 List.of(
-                        Steps.amount(lower),
-                        Steps.constant(rate.get()),
-                        Steps.constant(min.get()),
-                        Steps.constant(max)),
+                        Operands.amount(lower),
+                        Operands.constant(rate.get()),
+                        Operands.constant(min.get()),
+                        Operands.constant(max)),
                 deduction(lower));
     }
 

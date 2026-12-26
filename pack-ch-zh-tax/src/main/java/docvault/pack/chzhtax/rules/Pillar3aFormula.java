@@ -32,10 +32,10 @@ record Pillar3aFormula(String lineId, Who who, PensionConstants constants) imple
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         Optional<Money> paid = Optional.ofNullable(otherLines.get(paidLine()));
         if (paid.isEmpty()) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         if (!Steps.isUsable(paid)) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         Pillar3aLimit limit =
                 Pillar3aLimit.of(
@@ -48,7 +48,7 @@ record Pillar3aFormula(String lineId, Who who, PensionConstants constants) imple
             return new Result(List.of(), limit.doubt());
         }
         Steps steps = new Steps().addAll(limit.steps());
-        Operand amount = Steps.reference(paidLine(), paid.get());
+        Operand amount = Operands.reference(paidLine(), paid.get());
         steps.round(
                 steps.min(Stream.concat(Stream.of(amount), limit.operands().stream()).toList()));
         return new Result(steps.all(), limit.doubt());

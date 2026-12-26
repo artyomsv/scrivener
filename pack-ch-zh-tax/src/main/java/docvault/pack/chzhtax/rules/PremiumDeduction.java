@@ -20,17 +20,17 @@ record PremiumDeduction(String lineId, String paid, String limit) implements For
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         if (!otherLines.keySet().containsAll(parts(facts))) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         if (!LineSum.areUsable(parts(facts), otherLines)) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         Steps steps = new Steps();
         steps.round(
                 steps.min(
                         List.of(
-                                Steps.reference(paid, otherLines.get(paid)),
-                                Steps.reference(limit, otherLines.get(limit)))));
+                                Operands.reference(paid, otherLines.get(paid)),
+                                Operands.reference(limit, otherLines.get(limit)))));
         return new Result(steps.all(), Optional.empty());
     }
 }
