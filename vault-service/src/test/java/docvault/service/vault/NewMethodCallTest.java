@@ -210,7 +210,7 @@ class NewMethodCallTest {
         users.addVault(sub, "SETUP");
 
         List<JsonObject> lines =
-                LogLines.of(() ->
+                LogLines.ofRequests(() ->
                         UnlockUsers.done(() -> {
                             assertRefused(status, code, postTo(browser, PATH, body, newKey()));
                             return true;
