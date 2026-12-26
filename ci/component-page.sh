@@ -181,19 +181,24 @@ test("TEST ways", async ({ page, vaultCode }) => {
 // A key that the test has not read, in the form of RecoveryKeySheet. So the mask does not know it.
 test("TEST sheet", async ({ page, vaultCode }) => {
   await showCode(page, vaultCode);
-  await page.setContent('<section aria-label="TEST sheet"><p></p><p>Check group: <span></span></p></section>');
-  const sheet = page.getByRole("region", { name: "TEST sheet" });
-  await sheet.evaluate((section) => {
+  // With elements: the policy of the page refuses HTML as text.
+  await page.evaluate(() => {
     const all = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     const signs = Array.from(crypto.getRandomValues(new Uint8Array(36)), (byte) => all.charAt(byte % 32)).join("");
-    const [groups, check] = section.children;
-    groups?.replaceChildren(...(signs.slice(0, 32).match(/.{4}/g) ?? []).map((group) => {
-      const place = document.createElement("span");
-      place.textContent = group;
-      return place;
-    }));
-    check?.lastElementChild?.replaceChildren(signs.slice(32));
+    const add = (parent: HTMLElement, name: string, text = "") => {
+      const element = document.createElement(name);
+      element.textContent = text;
+      parent.append(element);
+      return element;
+    };
+    document.body.replaceChildren();
+    const section = add(document.body, "section");
+    section.setAttribute("aria-label", "TEST sheet");
+    const groups = add(section, "p");
+    for (let start = 0; start < 32; start += 4) add(groups, "span", signs.slice(start, start + 4));
+    add(add(section, "p", "Check group: "), "span", signs.slice(32));
   });
+  const sheet = page.getByRole("region", { name: "TEST sheet" });
   await expect(sheet).toHaveText("TEST-nobody", { timeout: 1000 });
 });
 test("TEST request and console", async ({ page, vaultCode }) => {
