@@ -30,6 +30,11 @@ public class AccountStates {
         return users.state();
     }
 
+    /** The same for a resource, where the request already has its login. */
+    public AppState ofThisRequest() {
+        return users.state();
+    }
+
     /** True when the user of this transaction has a row. Without it, there is no access log. */
     public boolean isKnown(Tx tx) {
         return users.isKnown(tx);
