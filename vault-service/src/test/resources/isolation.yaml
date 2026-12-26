@@ -40,6 +40,15 @@ loginStart:
   class: PUBLIC
 meGet:
   class: SELF
+# A year is there only once, so the second request of the same user gets state_conflict.
+periodCreate:
+  class: SELF
+  body: { year: 1971, packId: TEST-read }
+periodGet:
+  class: ID
+  path: { periodId: "{period}" }
+periodList:
+  class: LIST
 publicConfigGet:
   class: PUBLIC
 # The vault of the "{newKey}" is in SETUP. In an ACTIVE vault nobody gets an answer without a fresh check.

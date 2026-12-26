@@ -29,6 +29,11 @@ public record NewMethod(MethodKind kind, String label, UUID replaces) {
         return Texts.line("label", label);
     }
 
+    /** A recovery key has at least its number. */
+    boolean hasContent() {
+        return kind == MethodKind.RECOVERY_KEY || cleanLabel().isPresent();
+    }
+
     @Override
     public String toString() {
         return "NewMethod";

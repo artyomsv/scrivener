@@ -32,6 +32,9 @@ final class ByteSearch {
 
     private int lastFour;
 
+    /** The position of the first byte of the window in the whole stream. */
+    private long before;
+
     /** The end of the bytes of the window that surely belong to a packed part. */
     private int covered;
 
@@ -68,6 +71,7 @@ final class ByteSearch {
             int all = kept + size;
             kept = Math.min(all, forms.longest());
             System.arraycopy(window, all - kept, window, 0, kept);
+            before += all - kept;
             next += size;
         }
     }
@@ -91,8 +95,9 @@ final class ByteSearch {
             Packing packing = Packing.startingWith(lastFour);
             if (packing != null) {
                 boolean again = repeated || index < covered;
-                PackedPart part = new PackedPart(packing, this, findings, again);
-                if (feed(part, index + 1 - packing.start(), to)) {
+                int start = index + 1 - packing.start();
+                PackedPart part = new PackedPart(packing, this, findings, again, before + start);
+                if (feed(part, start, to)) {
                     parts.add(part);
                 }
             }

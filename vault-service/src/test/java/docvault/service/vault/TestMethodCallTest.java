@@ -176,6 +176,25 @@ class TestMethodCallTest {
         assertDamaged();
     }
 
+    /** The planted method must not hide behind the answer for a replacement. */
+    @Test
+    void aPlantedActiveMethodIsSeen() throws Exception {
+        user.change(
+                """
+                INSERT INTO vault.unlock_method
+                       (id, vault_id, kind, state, public_key, sealed_vault_key, epoch, tested_at)
+                SELECT gen_random_uuid(), vault_id, kind, 'ACTIVE',
+                       public_key, sealed_vault_key, epoch, now()
+                  FROM vault.unlock_method
+                """);
+
+        assertRefused(409, "method_list_damaged", browser.test(CODE, code, TestKeys.CODE_KEY));
+
+        assertEquals(List.of("VAULT_CODE ACTIVE", "VAULT_CODE ENROLLED"), user.texts(METHODS));
+        assertEquals(List.of("FAILED", "USED"), user.checks());
+        assertEquals("SECURITY_ALARM", user.accessLog().getLast());
+    }
+
     /** The end of a replacement needs a key change, which does not exist yet. */
     @Test
     void aReplacementCannotEndYet() throws Exception {

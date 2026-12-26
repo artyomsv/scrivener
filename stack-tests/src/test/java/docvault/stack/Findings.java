@@ -25,7 +25,8 @@ final class Findings implements AutoCloseable {
 
     private final Set<Hit> hits = new LinkedHashSet<>();
 
-    private final Set<Fault> faults = new LinkedHashSet<>();
+    /** The first one of each reason. A broken place could have thousands. */
+    private final Map<Reason, Fault> faults = new EnumMap<>(Reason.class);
 
     /** Random bytes start many parts that end at once, so the next part takes the same inflater. */
     private final Map<Packing, Deque<Inflater>> free = new EnumMap<>(Packing.class);
@@ -45,7 +46,14 @@ final class Findings implements AutoCloseable {
     }
 
     void fault(Reason reason) {
-        faults.add(new Fault(place.kind(), place.name(), reason));
+        fault(reason, "");
+    }
+
+    /**
+     * @param where the packing, the position and the header, and no content
+     */
+    void fault(Reason reason, String where) {
+        faults.putIfAbsent(reason, new Fault(place.kind(), place.name(), reason, where));
     }
 
     boolean isTooDeep(int depth) {
@@ -72,7 +80,7 @@ final class Findings implements AutoCloseable {
     }
 
     Report report() {
-        return new Report(hits, faults);
+        return new Report(hits, Set.copyOf(faults.values()));
     }
 
     @Override

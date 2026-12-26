@@ -17,6 +17,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -169,6 +170,28 @@ public final class TestMemory implements AutoCloseable {
     /** The next transaction of a user does its work and then fails with this SQLSTATE. */
     public void failNextCommit(String state) {
         connections.failNextCommit(state);
+    }
+
+    /**
+     * The thread of the next transaction of a user stops after its commit and waits for this work.
+     * The work has its own thread, because no thread may have two transactions.
+     */
+    void afterNextCommit(Runnable work) {
+        connections.afterNextCommit(() ->
+                CompletableFuture.runAsync(work, run -> Thread.ofVirtual().start(run))
+                        .orTimeout(LONG.toSeconds(), TimeUnit.SECONDS)
+                        .join());
+    }
+
+    /** What the check at the start of a request says. */
+    boolean isOpenFor(VaultRef vault, SessionName session) {
+        return vaults.isOpen(stored(vault, session));
+    }
+
+    StoredSession stored(VaultRef vault, SessionName session) {
+        return users.asUser(
+                        userOf(vault), tx -> SESSIONS.valid(tx, session.lookupId(), session.sid()))
+                .orElseThrow();
     }
 
     public String userOf(VaultRef vault) {
