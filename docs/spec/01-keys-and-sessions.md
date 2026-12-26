@@ -462,7 +462,7 @@ The log gets only the step number. For the right state in step 5: `ENROL_METHOD`
 | Length | Exactly 32 bytes. Else `malformed_request` |
 | Method | Fixed when the check starts: the `ACTIVE` method of the named kind, or the method named in the check for `ENROL_METHOD` and `TEST_METHOD` |
 | Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
-| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
+| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). The service locks the vault row at each start of a check and at each unlock key, so the requests of one user go one after the other: two tries at the same time cannot go over the limit, and a check takes only one key. This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
 | No memory left (L60, L61) | `vault_capacity_reached`, before a session row is written. The check becomes `USED` |
 
 ### 8.5 Derivation in the browser
@@ -550,8 +550,8 @@ Table `session.vault_session`, `UNLOGGED`, own schema, not in dumps (NFR-54). Me
 | Lookup ID | HKDF of the session secret, 32 bytes. Primary key |
 | `VaultSessionId` | Public ID for the list of FR-15 |
 | `sub`, `sid`, vault ID, epoch | Bindings |
-| Created, idle end, total end | Database clock, whole milliseconds |
-| Device type | `DESKTOP`, `PHONE`, `TABLET`, `OTHER`, from the user agent. The user agent itself is not stored |
+| Created, idle end, total end | Database clock. Only the total end is cut to whole milliseconds (10.3) |
+| Device type | `DESKTOP`, `PHONE`, `TABLET`, `OTHER`, from the user agent. The user agent itself is not stored. It is only a help in the list: a browser can send any text, and a new iPad says that it is a Mac |
 | `locked_vault_key` | Vault key, locked with the session lock key |
 
 A thief of the table gets no cookie value and no key: the lookup ID and the lock key come from the secret in two different ways.
@@ -565,6 +565,7 @@ valid         = now < idle_ends_at          (now = clock of the database)
 ```
 
 - `docvault.session.login-max` must be equal to the maximum session time of the Keycloak realm. So a vault session never lasts longer than the login. The login time is the claim `auth_time`.
+- `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
 - Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it for clicks, typing and page changes, max one request per 30 s (T) for this purpose. Polling, uploads in the background and `/api/me` never send it.
 - The update skips a gain of less than 15 s (T), to save writes. It never changes an ended row:
 
@@ -598,7 +599,9 @@ UPDATE session.vault_session
 | Another login with the same cookie | This one | `LOGIN_CHANGED` |
 | Key change | All others | `METHOD_REMOVED` |
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
-| New unlock in the same browser | The old row of this cookie | `USER_LOCK` |
+| New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
+
+Start of a session, `VaultSessions.start`: the end of the old row, the new row, the used check and their log lines are one transaction. The cookie is written last. If something fails after this transaction, the new row is deleted, and the answer has no cookie.
 
 Order of a lock:
 
@@ -810,7 +813,7 @@ UPDATE session.unlock_check
 ```
 
 3. Zero rows changed gives `fresh_check_required`, with no reason. If the action fails, the transaction is rolled back and the check can be used again until its end.
-4. A start of a new check with the same purpose ends the older ones that are not `PASSED`.
+4. A start of a new check ends the older one of the same login with the same purpose, if it is still `STARTED`. A check of another login goes on: the user can unlock two devices at the same time.
 5. The page asks for the code again for each check. The browser never keeps the code or the unlock key for a later check.
 
 What it does not stop: bad JavaScript in our own origin can show a false dialog, read the code, and use the unlock key for other actions too. The CSP and the rule "no third-party script" are the wall there (NFR-64).

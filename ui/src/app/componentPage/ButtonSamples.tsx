@@ -91,6 +91,9 @@ export function ButtonSamples(): ReactElement {
           </div>
         ))}
         <Button block>{text("action.lock_everywhere")}</Button>
+        <Button block>
+          TEST button with so many words that a phone shows two lines
+        </Button>
         <p>
           <Link href="#TEST-link" icon="document">
             {text("nav.documents")}

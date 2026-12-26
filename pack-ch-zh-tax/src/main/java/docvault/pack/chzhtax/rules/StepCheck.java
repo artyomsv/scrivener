@@ -91,15 +91,18 @@ final class StepCheck {
         return Stream.concat(papers.stream(), used).distinct().toList();
     }
 
-    /** The sources of the constants in the order of the steps. */
-    List<String> sources(Optional<Result> result) {
-        return result.stream()
-                .flatMap(StepCheck::operands)
-                .flatMap(operand -> operand.constantId().stream())
-                .flatMap(id -> Stream.ofNullable(constants.get(id)))
-                .map(RuleConstant::sourceNeedId)
-                .distinct()
-                .toList();
+    /** The sources of the constants in the order of the steps, then those of the rule. */
+    List<String> sources(Optional<Formula> formula, Optional<Result> result) {
+        Optional<Result> found = result.filter(known -> !known.steps().isEmpty());
+        Stream<String> ofConstants =
+                found.stream()
+                        .flatMap(StepCheck::operands)
+                        .flatMap(operand -> operand.constantId().stream())
+                        .flatMap(id -> Stream.ofNullable(constants.get(id)))
+                        .map(RuleConstant::sourceNeedId);
+        Stream<String> ofRule =
+                found.flatMap(known -> formula).stream().flatMap(rule -> rule.sources().stream());
+        return Stream.concat(ofConstants, ofRule).distinct().toList();
     }
 
     private static Stream<Operand> operands(Result result) {

@@ -13,6 +13,11 @@ import java.util.stream.Stream;
 record Pillar3aFormula(String lineId, Who who, PensionConstants constants) implements Formula {
 
     @Override
+    public List<String> sources() {
+        return List.of(PensionFormulas.CIRCULAR_18A);
+    }
+
+    @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         String paidLine = PensionFormulas.LINE + who.code(262, 1);
         Optional<Money> paid = Optional.ofNullable(otherLines.get(paidLine));

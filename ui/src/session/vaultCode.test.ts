@@ -4,7 +4,7 @@ import { readSecretText } from "./unlockSecret";
 import {
   makeVaultCode,
   sendVaultCode,
-  type StartCheck,
+  type CheckStarter,
   VAULT_CODE_USES,
   type VaultCodeUse,
   vaultUserName,
@@ -20,7 +20,7 @@ const RECOVERY_KEY = `${FORM}-PKBN`;
 const CHECK = { checkId: "TEST-check", vaultId: "TEST-vault" };
 const USES: readonly VaultCodeUse[] = ["SAVE", "TEST", "UNLOCK"];
 
-const startCheck = vi.fn<StartCheck>();
+const startCheck = vi.fn<CheckStarter>();
 /** The bytes that the call got, and the same array after the call. */
 let given: number[][] = [];
 let arrays: Uint8Array[] = [];
