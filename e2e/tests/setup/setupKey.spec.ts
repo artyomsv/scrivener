@@ -5,6 +5,7 @@ import {
   keySheet,
   openVault,
   press,
+  printsOnlySheet,
   stepHeading,
   turnOnSetup,
   VaultPaths,
@@ -39,14 +40,6 @@ function hasFacts(page: Page, facts: string): Promise<boolean> {
   return keySheet(page).evaluate(
     (sheet: HTMLElement, wanted) => sheet.innerText.includes(wanted),
     facts,
-  );
-}
-
-function printsOnlySheet(page: Page): Promise<boolean> {
-  return keySheet(page).evaluate(
-    (sheet: HTMLElement) =>
-      sheet.innerText.length > 0 &&
-      document.body.innerText.trim() === sheet.innerText.trim(),
   );
 }
 

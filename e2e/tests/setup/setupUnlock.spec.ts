@@ -1,19 +1,38 @@
 import type { Page } from "@playwright/test";
 import { expectSignedIn, me, signIn } from "../../fixtures/login.ts";
+import { expectRefusal } from "../../fixtures/listeners.ts";
 import { expect, lockInService, test } from "../../fixtures/vaultUser.ts";
 import {
   keyFields,
   keySheet,
   newCodeField,
   press,
+  printsOnlySheet,
   showCode,
   stepHeading,
+  TESTED_CODE,
   turnOnSetup,
 } from "./setup.ts";
 
-// The first tests of the set-up and the unlock in which no answer of the service is a fake.
+// The first tests of the set-up and the unlock in which no answer of the service is a fake. The page
+// makes its real random secrets here, so nobody outside the browser knows a key of this test.
 
+const UNLOCK_KEY = /^\/api\/vault\/checks\/[0-9a-f-]{36}\/unlock-key$/;
 const KEY_STEP = "Your recovery key opens the vault if the code is lost";
+
+/** The service refuses a good code of another vault. */
+async function enterOtherCode(
+  page: Page,
+  button: string,
+  sentence: string,
+): Promise<void> {
+  const field = page.getByLabel("Vault code", { exact: true });
+  await field.fill(TESTED_CODE);
+  expectRefusal(page, { path: UNLOCK_KEY, status: 422 });
+  await press(page, button);
+  await expect(page.getByRole("main")).toContainText(sentence);
+  await expect(field).toHaveValue("");
+}
 
 async function lock(page: Page): Promise<void> {
   await press(page, "Lock now");
@@ -40,8 +59,13 @@ test(
         stepHeading(page, "Enter the code that you saved"),
       ).toBeFocused();
       expect(await vaultCode.places()).toEqual([]);
+      await enterOtherCode(
+        page,
+        "Check the code",
+        "The code did not open the vault.",
+      );
       await vaultCode.enter(field, "password app");
-      await press(page, "Check the code");
+      await press(page, "Try again");
       await expect(stepHeading(page, KEY_STEP)).toBeFocused();
       expect((await me(page)).appState).toBe("SETUP");
     });
@@ -60,6 +84,10 @@ test(
     await test.step("steps 4 to 6 save and test the recovery key", async () => {
       await press(page, "Show my recovery key");
       await vaultCode.readSheet(keySheet(page));
+      expect(await printsOnlySheet(page)).toBe(false);
+      await page.emulateMedia({ media: "print" });
+      expect(await printsOnlySheet(page)).toBe(true);
+      await page.emulateMedia({ media: "screen" });
       await press(page, "I have the key on paper");
       await expect(
         stepHeading(page, "Type the key from the paper"),
@@ -84,6 +112,11 @@ test(
     for (const which of ["first", "newest"] as const) {
       await test.step(`the ${which} key opens the locked vault`, async () => {
         await lock(page);
+        await enterOtherCode(
+          page,
+          "Unlock",
+          "This key does not open your vault.",
+        );
         await vaultCode.enter(field, "password app", which);
         await press(page, "Unlock");
         await expectSignedIn(page, user);
