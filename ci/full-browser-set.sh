@@ -40,6 +40,9 @@ run() { # name, browser of ci/tools.lock, word for Playwright...
 for browser in "$@"; do
   run "$browser-repeat" "$browser" --project "full-$browser" --grep-invert '@no-repeat(?![\w-])' --retries 1
   run "$browser-no-repeat" "$browser" --project "full-$browser" --grep '@no-repeat(?![\w-])' --pass-with-no-tests
+  # Chromium has them below, in the headless shell.
+  [[ $browser == chromium ]] ||
+    run "$browser-serial" "$browser" --project "serial-$browser" --pass-with-no-tests
 done
 run serial chromium-headless-shell --project serial --pass-with-no-tests
 
