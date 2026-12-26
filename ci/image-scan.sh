@@ -58,6 +58,22 @@ report() { # name of the image, name of the report, word of Trivy, its argument.
   echo "image-scan: $name has $parts parts"
 }
 
+# A row for an image that we do not have is dead. An image on one of these bases needs its row, or the scan
+# would be silent about the biggest program in it.
+check_programs() {
+  local images image base program
+  images=$(ci/image-names.sh) || exit 2
+  while read -r image _; do
+    grep -qxF -- "$image" <<<"$images" || fail "ci/image-programs: there is no image '$image'"
+  done <"$work/programs"
+  while read -r base program; do
+    while read -r image; do
+      grep -qE "^$image +$program +" "$work/programs" || fail "ci/image-programs: $image has no row for $program"
+    done < <(awk -v base="\"target:$base\"" '/^target "/ { gsub(/"/, "", $2); name = $2 } index($0, base) { print name }' \
+      deploy/images/docker-bake.hcl)
+  done <<<$'base-jre java\ndocproc-base python'
+}
+
 # Prints a parts list with the programs of an image, or nothing when it has none. Bitnami writes the fourth
 # number of a Java version behind a line: 25.0.5.1 is 25.0.5-1.
 list_programs() { # name of the image
@@ -70,7 +86,7 @@ list_programs() { # name of the image
     version=${BASH_REMATCH[1]}${BASH_REMATCH[3]:+-${BASH_REMATCH[3]}}
     jq --null-input --arg name "$name" --arg version "$version" '"pkg:bitnami/\($name)@\($version)" as $purl
       | {"bom-ref": $purl, type: "library", $name, $version, $purl}'
-  done < <(sed -E '/^ *(#|$)/d' ci/image-programs) |
+  done <"$work/programs" |
     jq --slurp 'select(length > 0) | {bomFormat: "CycloneDX", specVersion: "1.6", version: 1, components: .}'
 }
 
@@ -95,11 +111,8 @@ scan_image() { # name
 
 trivy=$(ci/load-tool.sh trivy) || fail "no trivy"
 mkdir "$work/empty"
-# A row for an image that we do not have would be dead.
-images=$(ci/image-names.sh) || exit 2
-while read -r image _; do
-  grep -qxF -- "$image" <<<"$images" || fail "ci/image-programs: there is no image '$image'"
-done < <(sed -E '/^ *(#|$)/d' ci/image-programs)
+sed -E '/^ *(#|$)/d' ci/image-programs >"$work/programs" || fail "cannot read ci/image-programs"
+check_programs
 mode=${1:-images}
 case $mode in
   images | warn)

@@ -170,6 +170,19 @@ holds "a program without a version" "no version of 'TEST-row'"
 echo 'test-c  TEST-program  TEST-row' >"$tree/ci/image-programs"
 scan "a program of an image that is not there" 2 warn
 holds "a program of an image that is not there" "there is no image 'test-c'"
+rm "$tree/ci/image-programs"
+scan "no list of the programs" 2 warn
+holds "no list of the programs" "cannot read ci/image-programs"
+echo 'test-b  java  TEST-row' >"$tree/ci/image-programs"
+for base in base-jre docproc-base; do
+  bake test-a
+  printf 'target "test-b" {\n  contexts = { %s = "target:%s" }\n}\n' "$base" "$base" >>"$tree/deploy/images/docker-bake.hcl"
+  [[ $base == docproc-base ]] || echo 'test-b  python  TEST-row' >"$tree/ci/image-programs"
+  scan "an image on $base without its row" 2 warn
+  echo 'test-b  java  TEST-row' >"$tree/ci/image-programs"
+done
+holds "an image on docproc-base without its row" "test-b has no row for python"
+bake test-a test-b
 echo "# TEST" >"$tree/ci/image-programs"
 
 echo '{"Results": null}' >"$work/test-b.answer"
@@ -238,7 +251,7 @@ sed -nE 's/^[a-z][a-z-]*( .*)$/test-programs\1/p' "$root/ci/image-programs" >ci/
 printf 'python 3.13.3-slim TEST\ntemurin-jre 25.0.4.1_1-jre TEST\n' >deploy/images.lock
 docker tag test-nginx:local test-programs:local
 scan "the real scanner finds old programs without a package" 1
-holds "old programs" "RED  test-programs: python 3.13.3: CVE-2025-4517, CRITICAL" "RED  test-programs: java 25.0.4-1: CVE-2026-"
+holds "old programs" "RED  test-programs: python 3.13.3: CVE-2025-4517, CRITICAL" "RED  test-programs: java 25.0.4-1: CVE-2026-114938, HIGH"
 from_image=$(grep -E '^(RED|note)' <<<"$out" || true)
 cp build/sbom/test-programs.cdx.json "$work/test-programs.cdx.json"
 scan "the real scanner finds them in the parts list" 1 sbom "$work/test-programs.cdx.json"

@@ -385,14 +385,30 @@ rights() { # tag of vault-service
     LC_ALL=C sort -k 3
 }
 
+java_of() { # file with the rows of deploy/images.lock
+  awk '$1 == "temurin-jre" { sub(/-.*/, "", $2); sub(/_/, "+", $2); print $2 }' "$1"
+}
+
+# The scan for known faults takes the version of Java from this row.
+test_java() {
+  local real
+  real=$(in_image vault-service java --version | sed -nE 's/.*Temurin-([0-9.]+\+[0-9]+).*/\1/p' | sort -u)
+  same "vault-service: Java is the one of deploy/images.lock" "$(java_of deploy/images.lock)" "$real"
+  sed -E 's/^temurin-jre [0-9.]+/temurin-jre 25.0.4.1/' deploy/images.lock >"$work/planted.lock"
+  same "planted fault: an old version in the row is read" "25.0.4.1+2" "$(java_of "$work/planted.lock")"
+  [[ $(java_of "$work/planted.lock") != "$real" ]] || fail "a wrong version of Java looks right"
+}
+
 # The private keys below two public roots were stolen in October 2026 (CVE-2026-114820). The database of the
 # scanner cannot say if our Java still trusts them, because Temurin has its own list. So this looks.
 test_public_roots() {
-  local roots
+  local roots bad='CN="?(emSign ECC Root CA - G3|AAA Certificate Services)'
+  same "the search finds both roots when they are there" 2 \
+    "$(grep -cE "$bad" <<<$'CN=emSign ECC Root CA - G3, OU=TEST\nCN=TEST, OU=TEST\nCN=AAA Certificate Services, O=TEST')"
   roots=$(in_image vault-service keytool -list -v -cacerts -storepass changeit | sed -n 's/^Owner: //p')
   [[ $(wc -l <<<"$roots") -gt 50 ]] || fail "cannot read the public roots of Java"
   same "Java does not trust the two roots of the stolen keys" "" \
-    "$(grep -E 'CN="?(emSign ECC Root CA - G3|AAA Certificate Services)' <<<"$roots" || true)"
+    "$(grep -E "$bad" <<<"$roots" || true)"
 }
 
 # COPY --link with an owner as a number works on another base. The closed folder stands for a machine
@@ -457,6 +473,7 @@ test_content
 test_start
 test_ops_tools
 test_docproc
+test_java
 test_public_roots
 test_new_base
 test_no_network
