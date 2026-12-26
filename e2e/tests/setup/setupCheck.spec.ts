@@ -75,6 +75,8 @@ test(
     await press(page, "Show my vault code");
     await vaultCode.readFrom(newCodeField(page));
     await press(page, "I have saved the code");
+    // Until then, the sheet with the code has the same name as the field.
+    await expect(stepHeading(page, ENTER)).toBeFocused();
     await vaultCode.enter(field(page), "password app");
 
     paths.refuseOnce({ code: "vault_locked", status: 409 });

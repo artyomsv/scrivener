@@ -1530,7 +1530,7 @@ msgstr "The next step is not ready yet."
 
 #. js-lingui-explicit-id
 msgid "setup.not_ready_text"
-msgstr "Your vault cannot be used until then. Your vault code is tested and stays."
+msgstr "Your vault code is tested and stays. Your vault cannot be used until then."
 
 #. js-lingui-explicit-id
 msgid "setup.step_missing"

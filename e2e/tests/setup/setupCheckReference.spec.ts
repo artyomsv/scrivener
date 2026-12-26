@@ -8,7 +8,9 @@ test(
   "T-REF-01 the test of the code beside the reference",
   { tag: ["@pr", "@NFR-65"] },
   async ({ page }) => {
-    await new VaultPaths("ENROLLED").start(page);
+    const paths = new VaultPaths();
+    paths.save();
+    await paths.start(page);
     await turnOnSetup(page);
     await page.goto("/setup");
     const field = page.getByLabel("Vault code", { exact: true });

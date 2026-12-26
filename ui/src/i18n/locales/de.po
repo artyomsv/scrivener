@@ -1530,7 +1530,7 @@ msgstr "Der nächste Schritt ist noch nicht fertig."
 
 #. js-lingui-explicit-id
 msgid "setup.not_ready_text"
-msgstr "Bis dahin können Sie Ihren Tresor nicht benutzen. Ihr Tresorcode ist geprüft und bleibt."
+msgstr "Ihr Tresorcode ist geprüft und bleibt. Bis dahin können Sie Ihren Tresor nicht benutzen."
 
 #. js-lingui-explicit-id
 msgid "setup.step_missing"

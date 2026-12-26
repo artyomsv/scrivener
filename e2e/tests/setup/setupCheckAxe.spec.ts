@@ -29,7 +29,9 @@ for (const language of ["en", "de"] as const) {
       { tag: ["@pr", "@NFR-65"] },
       async ({ page }) => {
         await page.clock.install();
-        await new VaultPaths("ENROLLED").start(page);
+        const paths = new VaultPaths();
+        paths.save();
+        await paths.start(page);
         await turnOnSetup(page);
         await page.goto("/setup");
         await expect(

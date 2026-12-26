@@ -353,7 +353,8 @@ it("makes a new code in a new vault for a code that was not saved", async () => 
   enter(OTHER_CODE);
   await screen.findByText("The code did not open the vault.");
   press("Make a new code");
-  expect(document.activeElement).toBe(await heading(SAVE));
+  const title = await heading(SAVE);
+  expect(document.activeElement).toBe(title);
   expect(calls[2]?.body).toEqual({ restart: true });
   answers[KEY] = { state: "USED" };
   press("Show my vault code");

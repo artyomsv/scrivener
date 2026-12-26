@@ -93,7 +93,7 @@ for (const language of ["en", "de"] as const) {
       `T-A11-01, T-A11-03 and T-A11-05 on the set-up without its code: ${language}`,
       { tag: ["@pr", "@NFR-65"] },
       async ({ page }) => {
-        await new VaultPaths("UNTESTED").start(page);
+        await new VaultPaths(true).start(page);
         await turnOnSetup(page);
         await page.goto("/setup");
         await expectNoFaults(page, words.gone);

@@ -76,10 +76,16 @@ export class VaultPaths {
   #fault: Fault | undefined;
   #hold: Promise<void> | undefined;
 
-  /** With a state of the code, the user comes back to the set-up. */
-  constructor(method?: "UNTESTED" | "ENROLLED") {
-    this.#state = method === undefined ? "NO_VAULT" : "SETUP";
-    this.#method = method;
+  /** With "isLeft", the user has left the page after the code was shown. */
+  constructor(isLeft = false) {
+    this.#state = isLeft ? "SETUP" : "NO_VAULT";
+    this.#method = isLeft ? "UNTESTED" : undefined;
+  }
+
+  /** The user has saved a code and comes back for its test. */
+  save(): void {
+    this.#state = "SETUP";
+    this.#method = "ENROLLED";
   }
 
   get method(): string | undefined {
