@@ -191,7 +191,7 @@ The endpoint tables name only the **special** codes. These are always possible:
 |---|---|---|
 | All with a login, except `/api/public-config` | L24: 20 per second per user, peak 60 | 429, `Retry-After: 1` |
 | `/api/public-config`, `/api/me` | 50 per second for all clients together (T), in `web`. Not per address: behind the ingress all clients can have the same address (part 09, section 9) | 429 without body, `Retry-After: 1` |
-| `PUT .../unlock-key` | L08: 10 failed in 10 min | 429, `Retry-After: 600` |
+| `POST /api/vault/checks`, `PUT .../unlock-key` | L08: 10 failed in 10 min | 429, `Retry-After: 600` |
 | `PUT /api/uploads/{uploadId}/content` | L14: 3 at the same time | 429, `Retry-After: 5` |
 | `POST /api/uploads` | L13: 100 announced and not finished | 422 `too_many_files` |
 | `GET /api/exports/{exportId}/parts/{part}` | 1 at the same time (T) | 429, `Retry-After: 30` |
@@ -321,18 +321,20 @@ interface NewMethod {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView` | `vault_locked` (the purpose needs an open vault), `state_conflict` (no method of this kind has the right state) |
+| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView`, state `STARTED` | `not_found` (`methodId` is no method of this vault, for each purpose), `vault_locked` (the purpose needs an open vault), `state_conflict` (no method of this kind has the right state) |
 | PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `vault_locked`, `unlock_failed`, `method_test_failed`, `key_change_running`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
-| POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `key_change_running`, `method_list_damaged`, `state_conflict` (`replaces` is missing or names a wrong method) |
+| POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `not_found` (`replaces` is no method of this vault), `key_change_running`, `method_list_damaged`, `vault_locked` (the call needs the open vault), `state_conflict` (`replaces` is missing or names a wrong method) |
 | PATCH `/api/vault/methods/{methodId}` | V | `{ label }` | `MethodView` | - |
 
 - The vault code and the recovery key never leave the browser. No type has a field for them, and an unknown field is refused. Only the unlock key travels, as the raw body of `unlock-key`.
 - Each check needs the unlock key, for both kinds and for each purpose. There is no weaker check for an action.
 - The body of `unlock-key` with another length is 400 `malformed_request`.
 - A check is bound to `sub`, login and purpose. It becomes `USED` in the same transaction as its action.
+- A `checkId` of another user or of another login gives the same answer as one that does not exist: 404 `not_found`. Only the login that started the check sees `check_expired` (its time is over) and `state_conflict` (it was used, or a newer check ended it).
 - A missing, unknown, used, old or foreign check in `X-Docvault-Check` always gives the same answer: 403 `fresh_check_required`.
 - `replaces` is required if the vault has a method of this kind, and it names the `ACTIVE` one. In `SETUP`, it can also name the unfinished recovery key. An unfinished vault code in `SETUP` is replaced with `restart` (POST `/api/vault`), because no other method could open the vault. `replaces` is missing only for the first method of a kind, and after a restore that left no `ACTIVE` method of this kind ([01, section 6.2](01-keys-and-sessions.md)).
 - The call first deletes an unfinished method of the same kind (`UNTESTED` or `ENROLLED`). If it was `ENROLLED`, this starts a key change `RELOCK`, because its code or paper could exist. So a kind never has more than 2 rows (L09).
+- In `SETUP` the call works also with a closed vault. Two things need the vault key, so they give `vault_locked` then: a `label`, and the end of an `ENROLLED` method.
 - The `ACTIVE` method works until the new one passes `TEST_METHOD`. If a key change still runs at that moment, the answer is `key_change_running`, the check stays unused, and the browser tries again later.
 - No path removes a method alone. One `ACTIVE` vault code and one `ACTIVE` recovery key must always stay (FR-04).
 

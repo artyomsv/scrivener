@@ -182,7 +182,7 @@ final class GuideBuilder {
                 own,
                 result.map(Result::steps).orElse(List.of()),
                 values,
-                stepCheck.sources(result),
+                stepCheck.sources(Optional.ofNullable(formulas.get(line.id())), result),
                 note(own.isPresent(), content, reasons, result),
                 input.text().flatMap(answers::text));
     }
@@ -220,7 +220,7 @@ final class GuideBuilder {
                 && (onlyRole
                         || !papers.values().isEmpty()
                         || papers.open()
-                        || input.hasPaper(facts)
+                        || input.hasPaper(facts, household)
                         || sources.stream()
                                 .anyMatch(field -> field.state() != GuideFieldState.EMPTY));
     }
@@ -257,9 +257,14 @@ final class GuideBuilder {
                             ? GuideNotes.OWN_ENTRY_USED
                             : GuideNotes.OWN_ENTRY_ONLY);
         }
-        return reasons.contains(Reason.ANSWER_MISSING)
+        Optional<String> doubt = result.flatMap(Result::doubt);
+        // No answer helps if the paper is of a person outside the return.
+        boolean missing =
+                reasons.contains(Reason.ANSWER_MISSING)
+                        && !doubt.equals(Optional.of(AssetTexts.OTHER_OWNER));
+        return missing
                 ? Optional.of(GuideNotes.ANSWER_MISSING)
-                : result.flatMap(found -> found.doubt().or(found::note));
+                : doubt.or(() -> result.flatMap(Result::note));
     }
 
     /** The fields of other lines. The state tax never uses an amount of the federal tax. */

@@ -1023,7 +1023,7 @@ GRANT EXECUTE ON FUNCTION vault.may_access(uuid) TO docvault_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON
   vault.app_user, vault.vault, vault.unlock_method, vault.data_key,
-  vault.stored_object, vault.upload, vault.page_set, vault.document, vault.value_set, vault.split_plan,
+  vault.upload, vault.page_set, vault.document, vault.value_set, vault.split_plan,
   vault.index_snapshot, vault.job, vault.job_attempt, vault.job_result, vault.consent, vault.ai_month,
   vault.agent_run, vault.proposal, vault.open_question, vault.deletion_task,
   session.vault_session, session.unlock_check
@@ -1033,6 +1033,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
 GRANT SELECT, INSERT, DELETE ON vault.period, vault.filing, vault.frozen_filing TO docvault_app;
 GRANT UPDATE (version, locked_content, updated_at) ON vault.period, vault.filing TO docvault_app;
 GRANT UPDATE (locked_content) ON vault.frozen_filing TO docvault_app;
+
+-- No file moves to another vault or record. A new name and format come only with a new encryption.
+GRANT SELECT, INSERT, DELETE ON vault.stored_object TO docvault_app;
+GRANT UPDATE (object_name, format_version, state, stored_at, delete_after) ON vault.stored_object TO docvault_app;
 
 -- Nobody changes an old key, and a key change goes only with its vault.
 GRANT SELECT, INSERT, DELETE ON vault.old_vault_key TO docvault_app;
@@ -1105,7 +1109,7 @@ CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
 | Table | SELECT | INSERT | UPDATE | DELETE | Used by |
 |---|---|---|---|---|---|
 | `vault.vault` | `id`, `owner_sub` | - | - | - | Storage size per user on the operator page |
-| `vault.stored_object` | all | all | `state`, `stored_at`, `delete_after`, `padded_bytes` | yes | Job outputs, `ObjectPurge` |
+| `vault.stored_object` | all | all | `state`, `stored_at`, `delete_after`, `padded_bytes` | yes | Job outputs, a failed write (12.2), `ObjectPurge` |
 | `vault.job` | all except `locked_content`, `locked_result_secret` | - | `state`, `attempt`, `tries`, `lease_owner`, `lease_until`, `failure_code`, `input_tokens`, `output_tokens`, `cost_micros`, `reserved_micros`, `due_at`, `started_at`, `hard_stop_at`, `finished_at` | yes | Heartbeat, end, `LeaseSweep`, `JobPurge` |
 | `vault.job_attempt` | all | - | `public_key`, `pod_id`, `key_given_at`, `ended_at`, `end_code`, `input_tokens`, `output_tokens` | - | `/internal`, `/job` |
 | `vault.job_result` | all | all | - | - | `/job/v1/result` |
@@ -1411,9 +1415,9 @@ static long paddedLength(long length) {              // length = 8 + n
 
 1. **Transaction A:** insert `stored_object` with `WRITING`, the new `object_name` and `padded_bytes`.
 2. **No transaction:** lock the stream and send it with one `PutObject`. The length is known before the start: padded size plus the fixed overhead of the stream format.
-3. **Transaction B:** set `STORED`, insert the data key, and write the owner record that names the object.
+3. **Transaction B:** set `STORED`, insert the data key, and write the owner record that names the object. It looks up the open vault again and locks the data key only here, so the data key has the epoch of this moment. If the vault or the session ended during step 2, it is refused. It is also refused when the row is not `WRITING` any more, because then `ObjectPurge` took it.
 
-If step 2 or 3 fails, the row goes to `DELETE_PENDING` with `delete_after = now()`. If the service dies, the row stays `WRITING` and `ObjectPurge` takes it after 1 hour (L18). An object without a data key is unreadable for ever, so a crash never leaves a readable copy.
+If step 2 or 3 fails, the row goes to `DELETE_PENDING` with `delete_after = now()`. The worker role does this, because the vault can be locked by then, and only for a row that is still `WRITING`: transaction B can have ended well without an answer. If the service dies, the row stays `WRITING` and `ObjectPurge` takes it after 1 hour (L18). An object without a data key is unreadable for ever, so a crash never leaves a readable copy.
 
 An upload that stays in `RECEIVING` is found by its planned deletion task (14.1), because its state is locked.
 

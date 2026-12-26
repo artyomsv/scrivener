@@ -84,7 +84,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-09 | All GET methods are in the list `arch/src/test/resources/get-methods.txt` with "no effect", "access log line" or "logout". No other entry kind exists, and only the logout has the last one |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
-| T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
+| T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write`. Also refused: `FileWriter`, `PrintWriter`, `PrintStream`, `FileChannel`, `RandomAccessFile`, `java.io.File`, `Files.copy`, `move` and `create...`, and `newOutputStream`, `newBufferedWriter` and `newByteChannel` |
 | T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes. The line `// holds content` before the record marks it. The rule cannot find a record without this line, so the second reader looks for it |
 | T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name`. An enum of states has a name that ends in `State`; the other enums are `JobType`, `FailureCode`, `NormalEnd`, `ErrorCode` and `AccessAction`. The constant of a limit stands below a comment that starts with its number (`// L31`). A key of `application.yml`, `@ConfigProperty` or `@ConfigMapping` is in README 13.2 or 14; the profile `%test` may use other values. A name that no code uses yet is no fault, but `ErrorCode` of `vault-service` has all codes of README 11.2 with their status, and `FieldCode` all field codes |
 | T-ARC-15 | The bake file, the image list and the chart name the same images. No Dockerfile runs Gradle or npm |
@@ -156,7 +156,7 @@ The test is in tier 2, in the tests of `vault-service`. A test of the running st
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
 3. A route without an entry fails. An entry without a route fails. An entry with the wrong class fails: by its state, its path, its body and its answer in the OpenAPI file, or by the answers of the service.
-4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them. The attacker without a vault has no own IDs and sends only IDs of A.
+4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them. The attacker without a vault has no own IDs and sends only IDs of A. It is a new user for each route, because `POST /api/vault` gives it a vault. Before each attack, the test looks if each attacker still has a vault or still has none.
 5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B. The test compares the rows of A around each request of another user, and the rows of the attacker around refused requests.
 6. For `V+F` routes, B sends a passed check of B; then a check of A.
 
@@ -679,7 +679,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | ID | Prio | Parts | Tests |
 |---|---|---|---|
 | FR-01 | M | 01, 03 | T-SES-11, T-ISO-01 |
-| FR-02 | M | 01, 08 | T-VCO-02, T-VCO-04, T-VCO-07, T-VCO-12, T-SES-11, T-MAN-01 |
+| FR-02 | M | 01, 08 | T-VCO-02, T-VCO-04, T-VCO-06, T-VCO-07, T-VCO-12, T-SES-11, T-MAN-01 |
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
 | FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
 | FR-05 | M | 08 | T-VCO-01 |
@@ -691,7 +691,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-11 | M | 01, 08 | T-VCO-01 |
 | FR-12 | M | 09 | T-ARC-19, T-SES-11 |
 | FR-13 | M | 08, 03 | T-UIX-07 |
-| FR-14 | M | 01, 08 | T-VCO-10, T-VCO-03 |
+| FR-14 | M | 01, 08 | T-VCO-10, T-VCO-03, T-VCO-06 |
 | FR-15 | M | 01, 08 | T-SES-09 |
 | FR-16 | M | 01, 05 | T-DOC-13 |
 | FR-17 | M | 01 | T-VCO-01, T-VCO-05, T-VCO-06 |
@@ -754,7 +754,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | ID | Parts | Tests |
 |---|---|---|
 | NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11, T-CRY-09 |
-| NFR-02 | 01 | T-CPY-02, T-SES-03 |
+| NFR-02 | 01 | T-CPY-02, T-SES-03, T-VCO-06 |
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05, T-CAN-04 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |

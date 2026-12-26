@@ -15,9 +15,17 @@ function goTo(place: number): void {
   if (main !== null) main.scrollTop = place;
 }
 
+/** True: the page has a field for its one task, for example the unlock page. */
+function goToField(): boolean {
+  const field = document.querySelector<HTMLElement>("main [data-page-start]");
+  field?.focus({ preventScroll: true });
+  return field !== null;
+}
+
 /**
  * At each change of the page the heading gets the focus, so a screen reader reads it, and the page starts
- * at the top. "Back" shows the old place (part 08, section 2.3).
+ * at the top. "Back" shows the old place (part 08, section 2.3). A field with "data-page-start" gets the
+ * focus in place of the heading, also on the first page.
  */
 export function usePageStart(entry: string, isFirst: boolean): void {
   const isBack = useNavigationType() === NavigationType.Pop;
@@ -36,7 +44,7 @@ export function usePageStart(entry: string, isFirst: boolean): void {
   }, [entry, isFirst, isBack]);
 
   useEffect(() => {
-    if (isFirst) return;
+    if (goToField() || isFirst) return;
     const heading = document.querySelector<HTMLElement>("main h1");
     if (heading === null) return;
     heading.tabIndex = -1;

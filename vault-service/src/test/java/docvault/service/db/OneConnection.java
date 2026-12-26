@@ -7,6 +7,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.sql.DataSource;
 
 /**
  * {@link Sql} over the shared database. Each pool has one connection, so a user always gets the
@@ -16,9 +18,12 @@ public final class OneConnection implements AutoCloseable {
 
     private record Login(String url, Path ca, Path passwordFile) implements PoolsConfig.Login {}
 
-    private final PoolSettings settings = new PoolSettings();
+    private final PoolSettings settings;
     private final AgroalDataSource app;
     private final AgroalDataSource worker;
+
+    /** Null when no commit shall fail. */
+    private final AtomicReference<String> commitFault = new AtomicReference<>();
 
     public OneConnection() {
         this(1);
@@ -26,7 +31,20 @@ public final class OneConnection implements AutoCloseable {
 
     /** For uses that run at the same time. */
     public OneConnection(int connections) {
-        Map<String, String> values = settings.start();
+        this(new PoolSettings(), connections);
+    }
+
+    private OneConnection(PoolSettings settings, int connections) {
+        this(settings, settings.start(), connections);
+    }
+
+    /** For a second process, with the values that {@link PoolSettings} gave to the first one. */
+    public OneConnection(Map<String, String> values, int connections) {
+        this(new PoolSettings(), values, connections);
+    }
+
+    private OneConnection(PoolSettings settings, Map<String, String> values, int connections) {
+        this.settings = settings;
         app = Pools.pool(login(values, "app"), "docvault_app", connections);
         worker = Pools.pool(login(values, "worker"), "docvault_worker", connections);
     }
@@ -41,7 +59,17 @@ public final class OneConnection implements AutoCloseable {
 
     /** For a request with this login. */
     public Sql of(SignedInUser user) {
-        return new Sql(() -> app, () -> worker, user);
+        return new Sql(this::nextApp, () -> worker, user);
+    }
+
+    /** The next transaction of the app does its work and then fails with this SQLSTATE. */
+    public void failNextCommit(String state) {
+        commitFault.set(state);
+    }
+
+    private DataSource nextApp() {
+        String state = commitFault.getAndSet(null);
+        return state == null ? app : FailingCommit.of(app, state);
     }
 
     public <T> T asUser(String sub, Work<T> work) {
