@@ -114,11 +114,20 @@ kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes: [{ role: control-plane }, { role: worker }]
 networking: { disableDefaultCNI: true, podSubnet: 192.168.0.0/16 }
+# The file of the node has version 2, so this is the old name of the part. containerd reads the folder at each load.
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"
 YAML
   # The nodes load the other images themselves, so they need the second source too.
-  local node
+  local node first="s|registry-1.docker.io|127.0.0.1:1|" second="s|mirror.gcr.io|127.0.0.1:2|"
+  must "planted fault: without an open source the worker loads nothing" \
+    loads_nothing "$cluster-worker" "$first; $second"
+  must "the worker loads from the second source when the first one is closed" \
+    loads "$cluster-worker" "$first"
   for node in control-plane worker; do
-    must "the $node knows both sources of images" second_source "$cluster-$node"
+    must "the $node knows both sources of images" name_sources "$cluster-$node" ""
   done
   calico >"$work/calico.yaml"
   must "the cluster takes Calico" "$kubectl" create --filename "$work/calico.yaml"
@@ -131,13 +140,23 @@ YAML
   sudo sysctl --quiet --write 'kernel.core_pattern=|/bin/false'
 }
 
-second_source() { # name of a node
-  "$root/ci/foreign-images.sh" --node |
-    docker exec --interactive "$1" sh -c 'mkdir -p "$0" && cat >"$0/hosts.toml"' /etc/containerd/certs.d/docker.io
-  local paths
-  paths=$(docker exec "$1" containerd config dump | grep config_path)
-  echo "$paths"
-  [[ $paths == *"/etc/containerd/certs.d"* ]]
+name_sources() { # name of a node, sed command that changes the rule for a test
+  "$root/ci/foreign-images.sh" --node | sed "$2" |
+    docker exec --interactive "$1" sh -c 'mkdir -p "$0" && cat >"$0/hosts.toml" && cat "$0/hosts.toml"' \
+      /etc/containerd/certs.d/docker.io
+}
+
+# The way of the kubelet, with a small image that the node does not have yet.
+loads() { # name of a node, sed command
+  name_sources "$@" || return 1
+  docker exec "$1" crictl pull "$(image alpine)"
+}
+
+loads_nothing() { # name of a node, sed command
+  local answer code=0
+  answer=$(loads "$@" 2>&1) || code=$?
+  echo "$answer"
+  [[ $code -ne 0 && $answer == *"connection refused"* ]]
 }
 
 core_pattern() { cat /proc/sys/kernel/core_pattern; }
