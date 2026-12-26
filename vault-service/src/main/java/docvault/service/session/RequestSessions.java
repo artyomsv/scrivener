@@ -34,6 +34,7 @@ public class RequestSessions {
     private final OpenVaults vaults;
     private final SessionLimits limits;
     private final SessionMismatch mismatch;
+    private final DormantSessions dormant;
 
     @Inject
     RequestSessions(
@@ -42,13 +43,15 @@ public class RequestSessions {
             VaultSessionDao sessions,
             OpenVaults vaults,
             SessionLimits limits,
-            SessionMismatch mismatch) {
+            SessionMismatch mismatch,
+            DormantSessions dormant) {
         this.current = current;
         this.sql = sql;
         this.sessions = sessions;
         this.vaults = vaults;
         this.limits = limits;
         this.mismatch = mismatch;
+        this.dormant = dormant;
     }
 
     /**
@@ -65,11 +68,25 @@ public class RequestSessions {
         if (name.isEmpty()) {
             return false;
         }
-        Optional<Boolean> isOpen = sql.asUser(tx -> use(tx, name.get(), idleEnd));
+        Optional<Boolean> isOpen = useOrOpen(context, login, name.get(), idleEnd);
         if (isOpen.isEmpty()) {
             mismatch.end(name.get(), login);
         }
         return isOpen.orElse(false);
+    }
+
+    /**
+     * The vault of a valid session can be missing in memory, for example after a restart. Then it
+     * opens again, and the second look decides: the session can end while its vault opens.
+     */
+    private Optional<Boolean> useOrOpen(
+            RoutingContext context, Login login, SessionName name, IdleEnd idleEnd) {
+        Optional<Boolean> isOpen = sql.asUser(tx -> use(tx, name, idleEnd));
+        if (isOpen.isEmpty() || isOpen.get()) {
+            return isOpen;
+        }
+        dormant.open(context, login, name);
+        return sql.asUser(tx -> use(tx, name, idleEnd));
     }
 
     /** Empty when this login has no such session, or when it has ended. */
@@ -85,20 +102,25 @@ public class RequestSessions {
     }
 
     /**
-     * When the session of this browser ends. Empty when its vault is not open. It only reads, so it
-     * is right for a request that the page repeats by itself.
+     * When the session of this browser ends. Empty without a session that can use the vault. After
+     * a restart the vault can still be missing in memory, and the next request that needs it opens
+     * it. This one only reads, so it is right for a request that the page repeats by itself.
      */
     public Optional<SessionEnds> ends(RoutingContext context, Login login) {
         return SessionName.sentBy(context, login)
                 .flatMap(name ->
                         sql.asUser(tx ->
                                 sessions.valid(tx, name.lookupId(), name.sid())
-                                        .filter(vaults::isOpen)
+                                        .filter(StoredSession::hasKeyOfItsVault)
                                         .map(StoredSession::ends)));
     }
 
-    /** The session of this browser for {@link OpenVaults#withVault}. Empty like {@link #ends}. */
+    /**
+     * The session of this browser for {@link OpenVaults#withVault}. Empty when the vault is not
+     * open. After a restart it opens the vault again. The caller is in no transaction.
+     */
     public Optional<SessionName> openSession(RoutingContext context, Login login) {
-        return ends(context, login).flatMap(ends -> SessionName.sentBy(context, login));
+        return SessionName.sentBy(context, login)
+                .filter(name -> useOrOpen(context, login, name, IdleEnd.STAYS).orElse(false));
     }
 }

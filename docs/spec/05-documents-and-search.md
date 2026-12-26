@@ -247,6 +247,8 @@ public interface DeleteList {
 - Each page image is bound to its page: the page set holds its object ID, size and SHA-256. After opening, the service compares the hash. So two locked images of one page set cannot change places without notice. A difference gives `internal_error` and `SECURITY_ALARM`.
 - Job outputs are locked with the key of the attempt. The intake opens each image, locks it with a new data key and stores it as a new object. One image at a time is in memory.
 - Faults have fixed names without the text of the server (`StoreFault`). All of them become `service_unavailable` for the browser. Exception: `source_broken` says that the stream of the caller broke or had another length, so the caller gives its own code (3.4). S3 never gets a complete request for such a stream, so no object is made.
+- `wrong_bucket` is no fault of S3: it answered, but the marker of the bucket is missing or is not ours. `put`, `deleteAllVersions` and each write or deletion of the delete list give this fault and send nothing (02, section 12.4).
+- The guard also closes for the fault of one lost answer of S3, for about 5 s until the next question. An upload in this time gets 503 `service_unavailable` with `Retry-After: 5` before its first byte is read. Its row stays `RECEIVING`, so the browser may send the bytes again.
 - Each request is sent once. Time limits: connect 5 s, each wait for an answer 10 s, a whole call 15 s, a whole `put` 30 min (T). The browser sends the bytes of a `put` at the same time, and L18 is longer.
 - Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
 - `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
@@ -730,16 +732,18 @@ If the first document is deleted, the mark goes away and the later document coun
 Class `ChecklistEngine` in the package `period`. It is a pure function. The content of the list is in 07.
 
 ```java
-public ChecklistView build(Pack pack, YearFacts current, Optional<YearFacts> previous,
-                           Set<String> notNeeded, int openDuplicates) { ... }
+static Checklist build(Pack pack, YearFacts current, Optional<YearFacts> previous,
+                       Set<String> notNeeded, int openDuplicates) { ... }
 ```
+
+`Checklist` holds `hasPreviousYear`, `items` and `openDuplicates`. The route adds the period ID and its version and makes the `ChecklistView` of 03, section 14.
 
 Steps:
 
 1. Year before = exactly `year - 1`. No document in that year: `Optional.empty()`, and the answer says `hasPreviousYear: false` (FR-30).
 2. Call `pack.checklist(current, previous)`.
-3. Check the answer: IDs start with the pack ID, no double ID, all document IDs are in the facts. An error is a fault of the pack: `internal_error`, and the technical log gets the pack ID and the rule number.
-4. Lower a too good state: `PRESENT` with at least one named document that is not `CHECKED` becomes `TO_CHECK`. `PRESENT` without a document becomes `MISSING`.
+3. Check the answer: IDs start with the pack ID, no double ID, all document IDs and person IDs are in the facts of this year, and no item with `MISSING` or `NOT_NEEDED` names a document. Else a mark of the user could hide a paper that is there. An error is a fault of the pack: `internal_error`, and the technical log gets the event `pack_answer_refused` with the pack ID and the rule number of README, section 16: 1 for an ID of another pack, 5 for the others. An exception of the pack, or a list with an empty place, is the same fault. Its line has `errorClass` and `errorAt` in place of the rule number.
+4. Lower a too good state: `PRESENT` with at least one named document that is not `CHECKED` becomes `TO_CHECK`. `PRESENT` without a document becomes `MISSING`. A document is `CHECKED` if it has a key value and all its key values are `CHECKED`. A key value is a value of a field with `keyAmount`; in a type without such a field, each value is one (07, section 8.1).
 5. Lay the marks of the user on top:
 
 | State of the pack | Mark "not needed" | Shown |

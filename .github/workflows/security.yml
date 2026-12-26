@@ -27,7 +27,8 @@ defaults:
 
 env:
   EVENT: ${{ github.event_name }}
-  BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+  # Not the base of the pull request: a changed base starts no workflow (part 11, section 3).
+  BASE: ${{ github.event_name == 'pull_request' && 'refs/remotes/origin/master' || github.event.before }}
   HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:

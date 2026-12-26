@@ -1,5 +1,11 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { StrictMode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -180,6 +186,115 @@ it("a recovery key in this field works too", async () => {
   });
 });
 
+function keyFields(): HTMLInputElement[] {
+  return within(
+    screen.getByRole("group", { name: "Recovery key" }),
+  ).getAllByRole<HTMLInputElement>("textbox");
+}
+
+async function openKeyFields(): Promise<void> {
+  fireEvent.click(screen.getByRole("button", { name: "Use the recovery key" }));
+  await screen.findByText("Type the recovery key from your paper.");
+  expect(document.activeElement).toBe(keyFields()[0]);
+}
+
+function enterKey(key: string): void {
+  fireEvent.paste(document.activeElement ?? document.body, {
+    clipboardData: { getData: () => key },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Unlock with the recovery key" }),
+  );
+}
+
+it.each([
+  ["RECOVERY_KEY", RECOVERY_KEY],
+  ["VAULT_CODE", VAULT_CODE],
+])("the 9 fields take a key of the kind %s", async (methodKind, key) => {
+  await open();
+  await openKeyFields();
+  enterKey(key);
+  await screen.findByText("Opening the vault...");
+  await screen.findByRole("heading", { name: "TEST home" });
+  expect(calls.map(({ name }) => name)).toEqual([START, KEY]);
+  expect(calls[0]?.body).toEqual({ purpose: "UNLOCK", methodKind });
+  expect(lines).toEqual([]);
+});
+
+it.each([
+  ["unlock_failed", "Is it an older paper? Use the newest one."],
+  ["check_expired", "Enter the key again."],
+])("%s of a recovery key: speaks of the key", async (code, sentence) => {
+  fault = { code };
+  await open();
+  await openKeyFields();
+  enterKey(RECOVERY_KEY);
+  await screen.findByText(sentence);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(keyFields()[0]);
+  });
+  expect(keyFields().every(({ value }) => value === "")).toBe(true);
+});
+
+it.each([
+  ["a vault code in the 9 fields", VAULT_CODE, "Is it an older code?"],
+  ["a recovery key in the 9 fields", RECOVERY_KEY, "Is it an older paper?"],
+])(
+  "a refusal speaks of the key and not of its field: %s",
+  async (_title, key, help) => {
+    fault = { code: "unlock_failed" };
+    await open();
+    await openKeyFields();
+    enterKey(key);
+    await screen.findByText(help, { exact: false });
+  },
+);
+
+it("a refused recovery key in the field of the code speaks of the paper", async () => {
+  await open();
+  fault = { code: "unlock_failed" };
+  enter(RECOVERY_KEY);
+  await screen.findByText("Is it an older paper? Use the newest one.");
+});
+
+it("goes back to the vault code without the last fault", async () => {
+  fault = { code: "unlock_failed" };
+  await open();
+  await openKeyFields();
+  enterKey(RECOVERY_KEY);
+  await screen.findByText("This key does not open your vault.");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Use the vault code" }),
+  );
+  expect(document.activeElement).toBe(field());
+  expect(screen.queryByText("This key does not open your vault.")).toBeNull();
+  expect(screen.queryByRole("group", { name: "Recovery key" })).toBeNull();
+});
+
+it.each([
+  ["Use the recovery key", () => Promise.resolve(), enter, VAULT_CODE],
+  ["Use the vault code", openKeyFields, enterKey, RECOVERY_KEY],
+] as const)(
+  "is not there while a check runs: %s",
+  async (name, start, send, key) => {
+    await open();
+    await start();
+    screen.getByRole("button", { name });
+    act(() => {
+      setLockedPage({ isLocked: true, call: { state: "RUNNING" } });
+    });
+    send(key);
+    // At once, and not only when the first request goes out.
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    await screen.findByText("Opening the vault...");
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    act(() => {
+      setLockedPage({ isLocked: true, call: { state: "DONE" } });
+    });
+    await screen.findByRole("heading", { name: "TEST home" });
+  },
+);
+
 it("a mistake in the code stops before the first request", async () => {
   await open();
   enter(FORM);
@@ -253,5 +368,15 @@ it("has all texts in German", async () => {
   keepLockReason("USER_LOCK");
   const container = await open("de");
   screen.getByRole("heading", { name: "Tresor entsperren" });
-  expect(container.textContent).not.toMatch(/(unlock|vault_code)\.[a-z]/);
+  const noKey = /(unlock|vault_code|recovery_key|fresh)\.[a-z]/;
+  expect(container.textContent).not.toMatch(noKey);
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Wiederherstellungsschlüssel verwenden",
+    }),
+  );
+  await screen.findByRole("button", {
+    name: "Mit diesem Schlüssel entsperren",
+  });
+  expect(container.textContent).not.toMatch(noKey);
 });

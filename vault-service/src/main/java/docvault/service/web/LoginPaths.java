@@ -23,7 +23,10 @@ class LoginPaths {
         Route route = Route.of(context.request().path());
         boolean permitted =
                 switch (route) {
-                    case AUTH_LOGIN -> isGet(context) && hasQuery(context, "prompt=login");
+                    case AUTH_LOGIN ->
+                            isGet(context)
+                                    && hasQuery(context, "prompt=login")
+                                    && (!hasAnyQuery(context) || isNotFromAnotherSite(context));
                     case AUTH_CALLBACK -> isGet(context);
                     case AUTH_LOGOUT ->
                             isGet(context)
@@ -72,14 +75,17 @@ class LoginPaths {
 
     /** Quarkus would give each value of "prompt" to Keycloak. */
     private static boolean hasQuery(RoutingContext context, String permitted) {
-        String query = context.request().query();
-        return query == null
-                || query.isEmpty()
-                || query.equals(permitted)
+        return !hasAnyQuery(context)
+                || context.request().query().equals(permitted)
                 || refuse(context, ErrorCode.MALFORMED_REQUEST);
     }
 
-    /** Else each web page could log a person out. */
+    private static boolean hasAnyQuery(RoutingContext context) {
+        String query = context.request().query();
+        return query != null && !query.isEmpty();
+    }
+
+    /** Else each web page could log a person out. A fresh login ends the old one too. */
     private static boolean isNotFromAnotherSite(RoutingContext context) {
         return !"cross-site".equals(context.request().getHeader("Sec-Fetch-Site"))
                 || refuse(context, ErrorCode.ORIGIN_REFUSED);
