@@ -1,7 +1,7 @@
 package docvault.pack.chzhtax.rules;
 
 import static docvault.pack.chzhtax.rules.ChecklistPapers.items;
-import static docvault.pack.chzhtax.rules.ChecklistPapers.of;
+import static docvault.pack.chzhtax.rules.ChecklistPapers.itemsOf;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.ofNobody;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.ofPartner;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.only;
@@ -55,7 +55,7 @@ class ChecklistBothYearsTest {
     }
 
     private static List<Optional<UUID>> again(TestYear year, TestYear before) {
-        return of(items(year, before), "salary_again").stream()
+        return itemsOf(items(year, before), "salary_again").stream()
                 .map(ChecklistItem::personId)
                 .toList();
     }
@@ -114,7 +114,7 @@ class ChecklistBothYearsTest {
         TestYear year = TestYear.single().document(own("new", type, ""));
 
         ChecklistItem missing =
-                of(items(year, before), row).stream()
+                itemsOf(items(year, before), row).stream()
                         .filter(item -> item.state() == ItemState.MISSING)
                         .findFirst()
                         .orElseThrow();
@@ -127,8 +127,8 @@ class ChecklistBothYearsTest {
     void aPaperOfTheLastYearWithoutAnIssuerIsNotAskedForByName(String type) {
         TestYear before = TestYear.single().document(own("old", type, ""));
 
-        assertEquals(List.of(), of(items(TestYear.single(), before), "salary_again"));
-        assertEquals(List.of(), of(items(TestYear.single(), before), "bank_again"));
+        assertEquals(List.of(), itemsOf(items(TestYear.single(), before), "salary_again"));
+        assertEquals(List.of(), itemsOf(items(TestYear.single(), before), "bank_again"));
     }
 
     @ParameterizedTest
@@ -225,7 +225,7 @@ class ChecklistBothYearsTest {
     }
 
     private static long missing(TestYear year, TestYear before, String row) {
-        return of(items(year, before), row).stream()
+        return itemsOf(items(year, before), row).stream()
                 .filter(item -> item.state() == ItemState.MISSING)
                 .count();
     }

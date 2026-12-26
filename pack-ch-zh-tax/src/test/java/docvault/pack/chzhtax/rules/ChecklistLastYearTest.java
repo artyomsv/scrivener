@@ -3,7 +3,7 @@ package docvault.pack.chzhtax.rules;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.PREFIX;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.eachRow;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.items;
-import static docvault.pack.chzhtax.rules.ChecklistPapers.of;
+import static docvault.pack.chzhtax.rules.ChecklistPapers.itemsOf;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.ofPartner;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.only;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.paper;
@@ -56,7 +56,7 @@ class ChecklistLastYearTest {
         TestYear year = TestYear.single().document(bank("new", name));
         TestYear before = TestYear.single().document(bank("old", "TEST Bank AG"));
 
-        assertEquals(List.of(), of(items(year, before), "bank_again"));
+        assertEquals(List.of(), itemsOf(items(year, before), "bank_again"));
     }
 
     @Test
@@ -97,7 +97,7 @@ class ChecklistLastYearTest {
         assertTrue(missing.seenInPreviousYear() && here.seenInPreviousYear());
         assertEquals(missing.id(), here.id());
         assertEquals(missing.issuer(), here.issuer());
-        assertEquals(List.of(), of(items(TestYear.single().facts()), row));
+        assertEquals(List.of(), itemsOf(items(TestYear.single().facts()), row));
     }
 
     @Test
@@ -172,9 +172,9 @@ class ChecklistLastYearTest {
         TestYear before = child(born).document(childcare(TestYear.CHILD));
         TestYear working = child(born).document(salary("job").build());
 
-        assertEquals(count, of(items(child(born), before), "childcare").size());
-        assertEquals(count, of(items(working.facts()), "childcare").size());
-        assertEquals(0, of(items(child(born).facts()), "childcare").size());
+        assertEquals(count, itemsOf(items(child(born), before), "childcare").size());
+        assertEquals(count, itemsOf(items(working.facts()), "childcare").size());
+        assertEquals(0, itemsOf(items(child(born).facts()), "childcare").size());
     }
 
     @Test
@@ -183,10 +183,10 @@ class ChecklistLastYearTest {
                 TestYear.couple()
                         .person(TestYear.CHILD, "CHILD", 2020)
                         .document(salary("job").build());
-        assertEquals(List.of(), of(items(year.facts()), "childcare"));
+        assertEquals(List.of(), itemsOf(items(year.facts()), "childcare"));
 
         year.document(ofPartner("other", "salary_certificate", "TEST Job"));
-        ChecklistItem care = of(items(year.facts()), "childcare").getFirst();
+        ChecklistItem care = itemsOf(items(year.facts()), "childcare").getFirst();
 
         assertEquals(ItemState.MISSING, care.state());
         assertEquals(Optional.of(TestYear.CHILD), care.personId());
