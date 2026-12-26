@@ -78,13 +78,13 @@ function LockWord(): ReactElement {
 
 function FaultNotice({
   fault,
-  way,
+  kind,
 }: {
   fault: unknown;
-  way: SecretKind;
+  kind: SecretKind;
 }): ReactElement {
   const { announce } = useAnnouncer();
-  const { tone, title, help } = noticeOf(useText(), fault, way);
+  const { tone, title, help } = noticeOf(useText(), fault, kind);
   // The bar reads only "danger" itself, and here each notice answers a press.
   const spoken = tone === "danger" ? "" : `${title} ${help}`;
   useEffect(() => {
@@ -122,7 +122,7 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
   const text = useText();
   const heading = useRef<HTMLHeadingElement>(null);
   const { isOpen, lastTry, start, opened, stopped } = useUnlock();
-  const { number, fault } = lastTry;
+  const { number, fault, kind } = lastTry;
   const form = useRef<HTMLDivElement>(null);
   /** Undefined: the person did not choose, and the page starts with the vault code. */
   const [chosen, setChosen] = useState<SecretKind>();
@@ -144,8 +144,8 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
       ?.focus();
   }, [chosen]);
   const endWait = useCallback(() => {
-    stopped(null);
-  }, [stopped]);
+    stopped(null, kind);
+  }, [stopped, kind]);
 
   // The guard takes the wanted page from there.
   if (isOpen) return <Navigate to={HOME} replace />;
@@ -158,7 +158,7 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
         </h1>
         {!isKey && <Reason />}
         {fault !== null && wait === undefined && (
-          <FaultNotice key={number} fault={fault} way={way} />
+          <FaultNotice key={number} fault={fault} kind={kind} />
         )}
         {wait !== undefined && <WaitToUnlock seconds={wait} onOver={endWait} />}
         {isOff && (

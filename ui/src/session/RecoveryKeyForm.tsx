@@ -26,6 +26,8 @@ export interface RecoveryKeyFormProps {
   formId?: string;
   /** Starts the check on the server. It gets the kind and never the key. */
   startCheck: CheckStarter;
+  /** The person sends the text. "onPassed" or "onStopped" is the end. */
+  onSubmit?: () => void;
   onPassed: () => void;
   onStopped: (problem: VaultCodeProblem) => void;
   /** The sentence for what a call threw. Null: the page shows it itself. */
@@ -99,6 +101,7 @@ export function RecoveryKeyForm({
   busyLabel,
   formId,
   startCheck,
+  onSubmit,
   onPassed,
   onStopped,
   faultText,
@@ -144,6 +147,7 @@ export function RecoveryKeyForm({
         if (isBusy || isBlocked) return;
         setBusy(true);
         setStop(null);
+        onSubmit?.();
         void check(fields.current?.read() ?? []);
       }}
     >

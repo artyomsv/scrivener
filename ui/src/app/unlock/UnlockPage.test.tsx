@@ -236,6 +236,27 @@ it.each([
   expect(keyFields().every(({ value }) => value === "")).toBe(true);
 });
 
+it.each([
+  ["a vault code in the 9 fields", VAULT_CODE, "Is it an older code?"],
+  ["a recovery key in the 9 fields", RECOVERY_KEY, "Is it an older paper?"],
+])(
+  "a refusal speaks of the key and not of its field: %s",
+  async (_title, key, help) => {
+    fault = { code: "unlock_failed" };
+    await open();
+    await openKeyFields();
+    enterKey(key);
+    await screen.findByText(help, { exact: false });
+  },
+);
+
+it("a refused recovery key in the field of the code speaks of the paper", async () => {
+  await open();
+  fault = { code: "unlock_failed" };
+  enter(RECOVERY_KEY);
+  await screen.findByText("Is it an older paper? Use the newest one.");
+});
+
 it("goes back to the vault code without the last fault", async () => {
   fault = { code: "unlock_failed" };
   await open();
@@ -250,23 +271,29 @@ it("goes back to the vault code without the last fault", async () => {
   expect(screen.queryByRole("group", { name: "Recovery key" })).toBeNull();
 });
 
-it("nobody can change to the other key while a check runs", async () => {
-  await open();
-  act(() => {
-    setLockedPage({ isLocked: true, call: { state: "RUNNING" } });
-  });
-  enter(VAULT_CODE);
-  await screen.findByText("Opening the vault...");
-  await waitFor(() => {
-    expect(
-      screen.queryByRole("button", { name: "Use the recovery key" }),
-    ).toBeNull();
-  });
-  act(() => {
-    setLockedPage({ isLocked: true, call: { state: "DONE" } });
-  });
-  await screen.findByRole("heading", { name: "TEST home" });
-});
+it.each([
+  ["Use the recovery key", () => Promise.resolve(), enter, VAULT_CODE],
+  ["Use the vault code", openKeyFields, enterKey, RECOVERY_KEY],
+] as const)(
+  "is not there while a check runs: %s",
+  async (name, start, send, key) => {
+    await open();
+    await start();
+    screen.getByRole("button", { name });
+    act(() => {
+      setLockedPage({ isLocked: true, call: { state: "RUNNING" } });
+    });
+    send(key);
+    // At once, and not only when the first request goes out.
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    await screen.findByText("Opening the vault...");
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    act(() => {
+      setLockedPage({ isLocked: true, call: { state: "DONE" } });
+    });
+    await screen.findByRole("heading", { name: "TEST home" });
+  },
+);
 
 it("a mistake in the code stops before the first request", async () => {
   await open();

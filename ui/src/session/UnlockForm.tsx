@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import { Button } from "../design/primitives/Button";
 import { useText } from "../i18n/useText";
 import { lockCallEnd } from "./lockedPage";
@@ -18,8 +18,11 @@ export interface UnlockFormProps {
   /** The code has the right form, and the first request goes out. */
   onStarted: () => void;
   onOpened: () => void;
-  /** What a call threw. Null: the browser found a mistake, and the form shows it. */
-  onStopped: (fault: unknown) => void;
+  /**
+   * What a call threw, and the kind of the key that it was about. Null: the browser found a mistake, and
+   * the form shows it.
+   */
+  onStopped: (fault: unknown, kind: SecretKind) => void;
 }
 
 /** Opens the vault with the vault code or the recovery key. */
@@ -34,12 +37,17 @@ export function UnlockForm({
 }: UnlockFormProps): ReactElement {
   const text = useText();
   const [isBusy, setBusy] = useState(false);
+  const kind = useRef(way);
   const isCode = way === "VAULT_CODE";
   const form = {
     use: "UNLOCK" as const,
     busyLabel: text("unlock.busy"),
-    startCheck: async (methodKind: SecretKind): Promise<StartedCheck> => {
+    onSubmit: () => {
+      kind.current = way;
       setBusy(true);
+    },
+    startCheck: async (methodKind: SecretKind): Promise<StartedCheck> => {
+      kind.current = methodKind;
       onStarted();
       await lockCallEnd();
       return startUnlockCheck({ purpose: "UNLOCK", methodKind });
@@ -52,7 +60,10 @@ export function UnlockForm({
     faultText: () => null,
     onStopped: (problem: VaultCodeProblem) => {
       setBusy(false);
-      onStopped(problem.mistake === "FAULT" ? problem.fault : null);
+      onStopped(
+        problem.mistake === "FAULT" ? problem.fault : null,
+        kind.current,
+      );
     },
   };
   // Else the check of one key could end while the person types the other one.

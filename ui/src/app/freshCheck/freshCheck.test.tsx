@@ -129,9 +129,30 @@ it.each([
   await screen.findByText("TEST done");
   expect(service.calls[0]?.body).toEqual({
     purpose: "EXPORT",
-    methodKind: "RECOVERY_KEY",
+    methodKind,
   });
 });
+
+it.each([
+  [RECOVERY_KEY, "Is it an older paper? Use the newest one."],
+  [VAULT_CODE, "Is it an older code? Use the newest one."],
+])(
+  "speaks of the key that was refused, and not of its field",
+  async (key, help) => {
+    await openDialog();
+    service.answers[PUT_KEY] = "unlock_failed";
+    await confirmWith(key);
+    await screen.findByText(`Nothing was done. ${help}`);
+    press("Use the recovery key");
+    await screen.findByRole("dialog", { name: "Type the recovery key" });
+    expect(screen.queryByText(`Nothing was done. ${help}`)).toBeNull();
+    const [first] = screen.getAllByRole("textbox");
+    if (first === undefined) throw new Error("No field");
+    fireEvent.paste(first, { clipboardData: { getData: () => key } });
+    press("Confirm");
+    await screen.findByText(`Nothing was done. ${help}`);
+  },
+);
 
 it("changes nothing after Escape and gives the focus back", async () => {
   await openDialog();

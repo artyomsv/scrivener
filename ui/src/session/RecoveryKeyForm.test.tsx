@@ -241,6 +241,15 @@ describe("T-VCO-04 a mistake stops before the check", () => {
   });
 });
 
+it("T-VCO-04 a typing error stops an unlock before the check too", async () => {
+  await show("en", "UNLOCK");
+  typeAll(RECOVERY_KEY.replace("E209", "E208"));
+  submit();
+  await screen.findByText(/^One of the groups has a typing error\./);
+  expect(startCheck).not.toHaveBeenCalled();
+  expect(onStopped).toHaveBeenCalledOnce();
+});
+
 it("T-VCO-04 an unlock goes on with a vault code, and it does not stay in the fields", async () => {
   await show("en", "UNLOCK");
   typeAll(VAULT_CODE);

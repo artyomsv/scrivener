@@ -40,12 +40,12 @@ const KEY_HELP: ReadonlyMap<string, string> = new Map([
 /**
  * The sentences of part 08, page P03.
  *
- * @param way the fields that the person used
+ * @param kind of the key that the person sent. The check group tells it, and not the field
  */
 export function noticeOf(
   text: TextFunction,
   fault: unknown,
-  way: SecretKind,
+  kind: SecretKind,
 ): FaultNotice {
   const facts = fault instanceof ApiFault ? fault : { code: "internal_error" };
   const own = OWN_TEXTS.get(facts.code);
@@ -53,7 +53,7 @@ export function noticeOf(
     return { tone: "danger", title: errorText(text, facts).sentence, help: "" };
   }
   const [tone, name] = own;
-  const keyHelp = way === "RECOVERY_KEY" ? KEY_HELP.get(name) : undefined;
+  const keyHelp = kind === "RECOVERY_KEY" ? KEY_HELP.get(name) : undefined;
   return {
     tone,
     title: text(`unlock.${name}`),
