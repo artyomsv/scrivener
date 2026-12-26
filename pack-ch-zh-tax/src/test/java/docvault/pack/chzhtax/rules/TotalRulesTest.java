@@ -52,9 +52,7 @@ class TotalRulesTest {
 
         assertReady(year, INCOME, "14");
         assertEquals("total_compare", year.noteOf(INCOME));
-        assertEquals(
-                List.of("round_to_francs", "round_to_francs", "add_amounts"),
-                operations(year, INCOME));
+        assertEquals(List.of("round", "round", "sum"), operations(year, INCOME));
         for (String ending : ENDINGS) {
             assertReady(year, "income_total.199" + ending, "14");
             assertReady(year, "income_total.310" + ending, "14");

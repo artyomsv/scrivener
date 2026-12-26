@@ -138,6 +138,23 @@ function normalize(entered: string): string[] {
   return Array.from(text, (character) => READ_AS[character] ?? character);
 }
 
+/**
+ * A pasted text in groups of 4 characters, as it is read. The last one takes all that is too much, so that
+ * the check finds it.
+ */
+export function groupsOf(entered: string, max: number): string[] {
+  const text = normalize(entered).join("");
+  const count = Math.min(max, Math.ceil(text.length / GROUP));
+  return Array.from({ length: count }, (_, index) => {
+    const end = index === max - 1 ? text.length : (index + 1) * GROUP;
+    return text.slice(index * GROUP, end);
+  });
+}
+
+export function hasWrongCharacter(entered: string): boolean {
+  return normalize(entered).some((each) => !ALPHABET.includes(each));
+}
+
 /** Reads a text that a person or a password app entered (part 01, section 7.2). */
 export async function readSecretText(
   entered: string,

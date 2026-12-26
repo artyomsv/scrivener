@@ -1,0 +1,161 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+
+#. js-lingui-explicit-id
+msgid "vault_code.user_name"
+msgstr "Benutzername"
+
+#. js-lingui-explicit-id
+msgid "vault_code.code"
+msgstr "Tresorcode"
+
+#. js-lingui-explicit-id
+msgid "vault_code.new_code"
+msgstr "Neuer Tresorcode"
+
+#. js-lingui-explicit-id
+msgid "vault_code.show"
+msgstr "Tresorcode anzeigen"
+
+#. js-lingui-explicit-id
+msgid "vault_code.hide"
+msgstr "Tresorcode verbergen"
+
+#. js-lingui-explicit-id
+msgid "vault_code.fill_help"
+msgstr "Lassen Sie Ihre Passwort-App den Code einsetzen. Wenn sie den Code nicht anbietet, prüfen Sie zuerst die Adresse dieser Seite."
+
+#. js-lingui-explicit-id
+msgid "vault_code.save_help"
+msgstr "Ihre Passwort-App kann anbieten, ihn zu speichern, wenn Sie weitergehen. Vielleicht fragt sie nicht von selbst. Legen Sie dann selbst einen neuen Eintrag an, mit diesem Benutzernamen und diesem Code."
+
+#. js-lingui-explicit-id
+msgid "vault_code.empty"
+msgstr "Geben Sie den Tresorcode ein."
+
+#. js-lingui-explicit-id
+msgid "vault_code.wrong_character"
+msgstr "Gruppe {group} hat ein falsches Zeichen."
+
+#. js-lingui-explicit-id
+msgid "vault_code.no_check_group"
+msgstr "Die Prüfgruppe fehlt: die letzten 4 Zeichen."
+
+#. js-lingui-explicit-id
+msgid "vault_code.too_short"
+msgstr "{count, plural, one {# Zeichen fehlt} other {# Zeichen fehlen}}. Der Code hat 36 Zeichen."
+
+#. js-lingui-explicit-id
+msgid "vault_code.too_long"
+msgstr "{count, plural, one {# Zeichen} other {# Zeichen}} zu viel. Der Code hat 36 Zeichen."
+
+#. js-lingui-explicit-id
+msgid "vault_code.mistake"
+msgstr "Der Code enthält einen Fehler. Vergleichen Sie ihn mit dem, den Sie gespeichert haben."
+
+#. js-lingui-explicit-id
+msgid "vault_code.is_recovery_key"
+msgstr "Das ist Ihr Wiederherstellungsschlüssel, nicht Ihr Tresorcode."
+
+#. js-lingui-explicit-id
+msgid "vault_code.sheet"
+msgstr "{app} Tresorcode"
+
+#. js-lingui-explicit-id
+msgid "vault_code.copy_code"
+msgstr "Code kopieren"
+
+#. js-lingui-explicit-id
+msgid "vault_code.copy_user_name"
+msgstr "Benutzernamen kopieren"
+
+#. js-lingui-explicit-id
+msgid "vault_code.code_copied"
+msgstr "Der Code ist in der Zwischenablage."
+
+#. js-lingui-explicit-id
+msgid "vault_code.user_name_copied"
+msgstr "Der Benutzername ist in der Zwischenablage."
+
+#. js-lingui-explicit-id
+msgid "vault_code.not_copied"
+msgstr "Der Browser hat nichts kopiert. Markieren Sie den Text und kopieren Sie ihn selbst."
+
+#. js-lingui-explicit-id
+msgid "vault_code.clipboard"
+msgstr "Andere Programme können die Zwischenablage lesen. Die App kann sie nicht sicher leeren."
+
+#. js-lingui-explicit-id
+msgid "unlock.title"
+msgstr "Tresor entsperren"
+
+#. js-lingui-explicit-id
+msgid "unlock.busy"
+msgstr "Tresor wird geöffnet..."
+
+#. js-lingui-explicit-id
+msgid "unlock.locked_idle"
+msgstr "Nach 15 Minuten ohne Aktivität gesperrt."
+
+#. js-lingui-explicit-id
+msgid "unlock.locked_by_user"
+msgstr "Sie haben Ihren Tresor gesperrt."
+
+#. js-lingui-explicit-id
+msgid "unlock.refused"
+msgstr "Dieser Schlüssel öffnet Ihren Tresor nicht."
+
+#. js-lingui-explicit-id
+msgid "unlock.refused_help"
+msgstr "Ist es ein älterer Code? Nehmen Sie den neuesten oder den Wiederherstellungsschlüssel."
+
+#. js-lingui-explicit-id
+msgid "unlock.expired"
+msgstr "Die Zeit war abgelaufen."
+
+#. js-lingui-explicit-id
+msgid "unlock.expired_help"
+msgstr "Geben Sie den Code noch einmal ein."
+
+#. js-lingui-explicit-id
+msgid "unlock.capacity"
+msgstr "Im Moment sind zu viele Tresore offen."
+
+#. js-lingui-explicit-id
+msgid "unlock.capacity_help"
+msgstr "Versuchen Sie es in ein paar Minuten erneut. Ihre Daten sind nicht betroffen."
+
+#. js-lingui-explicit-id
+msgid "unlock.damaged"
+msgstr "Die Liste Ihrer Schlüssel wurde auf falsche Weise geändert."
+
+#. js-lingui-explicit-id
+msgid "unlock.damaged_help"
+msgstr "Ihre Daten wurden nicht geändert. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "unlock.no_repair"
+msgstr "Keine Taste repariert das. Der Tresor bleibt geschlossen."
+
+#. js-lingui-explicit-id
+msgid "unlock.too_many"
+msgstr "Zu viele Versuche."
+
+#. js-lingui-explicit-id
+msgid "unlock.too_many_help"
+msgstr "{minutes, plural, one {Warten Sie # Minute.} other {Warten Sie # Minuten.}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.possible_again"
+msgstr "{minutes, plural, one {In # Minute wieder möglich.} other {In # Minuten wieder möglich.}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.idle_time"
+msgstr "Ein offener Tresor wird 15 Minuten nach Ihrer letzten Aktion gesperrt."
+
+#. js-lingui-explicit-id
+msgid "unlock.lost_all"
+msgstr "Ich habe alle meine Schlüssel verloren"

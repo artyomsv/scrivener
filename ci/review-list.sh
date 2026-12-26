@@ -4,10 +4,11 @@
 #
 #   ci/review-list.sh pull_request <base> <head>
 #   ci/review-list.sh push <before> <after>
+#   ci/review-list.sh schedule|workflow_dispatch <any> <commit>   nothing changed, so nothing to read
 set -euo pipefail
 
-if [[ $# -ne 3 || ($1 != pull_request && $1 != push) ]]; then
-  echo "usage: $0 pull_request|push <commit> <commit>" >&2
+if [[ $# -ne 3 || ! $1 =~ ^(pull_request|push|schedule|workflow_dispatch)$ ]]; then
+  echo "usage: $0 pull_request|push|schedule|workflow_dispatch <commit> <commit>" >&2
   exit 2
 fi
 head=$(git rev-parse --verify --quiet --end-of-options "$3^{commit}") || {
@@ -16,6 +17,10 @@ head=$(git rev-parse --verify --quiet --end-of-options "$3^{commit}") || {
 }
 
 printf '### Read first: changed files that decide about the checks\n\n'
+if [[ $1 == schedule || $1 == workflow_dispatch ]]; then
+  echo "None. This run tests the whole commit and not a change."
+  exit
+fi
 if ! base=$(git rev-parse --verify --quiet --end-of-options "$2^{commit}"); then
   echo "There is no commit to compare with. Read all of .github, ci, arch and quarantine.yaml."
   exit

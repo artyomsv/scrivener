@@ -23,18 +23,20 @@ record PremiumsPaid(String lineId, String premiums, String reduction) implements
         Money less = otherLines.getOrDefault(reduction, new Money(BigDecimal.ZERO, "CHF"));
         Money paid = otherLines.getOrDefault(premiums, new Money(BigDecimal.ZERO, "CHF"));
         if (!Steps.isUsable(Optional.of(paid)) || !Steps.isUsable(Optional.of(less))) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         if (less.amount().compareTo(paid.amount()) > 0) {
-            return new Result(List.of(), Optional.of(PremiumTexts.REDUCTION_HIGH));
+            return Result.unclear(PremiumTexts.REDUCTION_HIGH);
         }
         if (!otherLines.containsKey(premiums)) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         List<Operand> operands =
                 otherLines.containsKey(reduction)
-                        ? List.of(Steps.reference(premiums, paid), Steps.reference(reduction, less))
-                        : List.of(Steps.reference(premiums, paid));
+                        ? List.of(
+                                Operands.reference(premiums, paid),
+                                Operands.reference(reduction, less))
+                        : List.of(Operands.reference(premiums, paid));
         Steps steps = new Steps();
         steps.round(steps.add("subtract", operands, paid.amount().subtract(less.amount())));
         return new Result(steps.all(), Optional.empty());

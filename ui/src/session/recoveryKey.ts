@@ -1,6 +1,16 @@
 import { sendUnlockKey } from "./unlockKey";
-import { makeUnlockSecret, writeQrText, writeSecretText } from "./unlockSecret";
-import type { StartedCheck } from "./vaultCode";
+import {
+  hasWrongCharacter,
+  makeUnlockSecret,
+  writeQrText,
+  writeSecretText,
+} from "./unlockSecret";
+import {
+  type CheckStarter,
+  sendSecretText,
+  type StartedCheck,
+  type VaultCodeResult,
+} from "./vaultCode";
 
 /** What stands on the paper (part 01, section 7.1). */
 export interface PaperKey {
@@ -27,4 +37,27 @@ export async function makeRecoveryKey(
   } finally {
     secret.fill(0);
   }
+}
+
+/**
+ * Tests the key that a person typed from the paper, one text for each field. The number of a wrong group
+ * is the one of its field, also if a field before it is not full. Never throws.
+ */
+export async function sendRecoveryKey(
+  groups: readonly string[],
+  startCheck: CheckStarter,
+): Promise<VaultCodeResult> {
+  const wrong = groups.findIndex(hasWrongCharacter);
+  if (wrong >= 0) {
+    return { problem: { mistake: "WRONG_CHARACTER", group: wrong + 1 } };
+  }
+  const result = await sendSecretText(
+    groups.join(""),
+    ["RECOVERY_KEY"],
+    startCheck,
+  );
+  // 4 characters are missing, but in another field.
+  return result.problem?.mistake === "NO_CHECK_GROUP" && groups.at(-1) !== ""
+    ? { problem: { mistake: "TOO_SHORT", characters: 4 } }
+    : result;
 }

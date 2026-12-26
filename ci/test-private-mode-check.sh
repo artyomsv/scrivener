@@ -75,6 +75,13 @@ check "a script that does not exist" 1 "RED  ci gate: the job TEST-a starts ci/T
 write .github/workflows/ci.yml "$ci"
 git -C "$tree" update-index --chmod=-x ci/TEST-a.sh
 check "a script that cannot start" 1 "the job TEST-a starts ci/TEST-a.sh, which is no program in Git"
+write ci/TEST-a.mjs "#!/usr/bin/env node"
+write .github/workflows/ci.yml "${ci/.\/ci\/TEST-a.sh/node ci/TEST-a.mjs}"
+check "a program of Node that cannot start" 1 "the job TEST-a starts ci/TEST-a.mjs, which is no program in Git"
+git -C "$tree" update-index --chmod=+x ci/TEST-a.mjs
+check "a job with only a program of Node" 0 "ok   ci gate: each job has its script in ci/"
+write .github/workflows/ci.yml "${ci/.\/ci\/TEST-a.sh/node --test ci/TEST-a.test.mjs}"
+check "a self-test alone is no script" 1 "RED  ci gate: the job TEST-a runs no script in ci/"
 
 start
 write .github/actions/TEST-own/action.yml "$own"
@@ -134,6 +141,8 @@ plant() { # title of the case that must turn red, sed command for the rules
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "a job without a script in ci/" '/"runs no script in ci\/"/d'
   plant "a script that does not exist" '/which is no program in Git/d'
+  plant "a program of Node that cannot start" 's/(?:sh|mjs)/sh/'
+  plant "a job with only a program of Node" 's/(?:sh|mjs)/sh/'
   plant "a function of GitHub beside a script" 's/^def helpers: \[/&"github\/codeql-action\/analyze", /'
   plant "a function of GitHub inside an own action" 's/else .\[\].content.runs.steps\[\]? | foreign_actions end/else empty end/'
   plant "a job that calls another workflow" 's/select(.value.uses != null)/empty/'

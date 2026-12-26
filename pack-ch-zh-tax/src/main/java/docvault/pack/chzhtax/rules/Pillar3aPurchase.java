@@ -78,11 +78,11 @@ final class Pillar3aPurchase {
         String entry = OwnForms.LINE + who.code(262, 1);
         Optional<Money> own = data.answers().amount(entry);
         if (own.isPresent()) {
-            return List.of(Steps.reference(OwnForms.PREFIX + entry, own.get()));
+            return List.of(Operands.reference(OwnForms.PREFIX + entry, own.get()));
         }
         return data.values(who, CERTIFICATE, "paid_ordinary").stream()
                 .filter(value -> Steps.isUsable(value.money()))
-                .map(Steps::value)
+                .map(Operands::value)
                 .toList();
     }
 
