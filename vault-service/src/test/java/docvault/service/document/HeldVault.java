@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.service.account.TestUsers;
 import docvault.service.db.Binder;
 import docvault.service.db.RowLocks;
+import docvault.service.db.Tx;
 import docvault.service.db.Work;
 import java.io.IOException;
 import java.net.http.HttpResponse;
@@ -26,6 +27,12 @@ final class HeldVault {
     private static final String LOCK = "SELECT id::text FROM vault.vault FOR NO KEY UPDATE";
 
     private HeldVault() {}
+
+    /** What another instance does: a new epoch, and then each data key follows. */
+    static int changeTheKey(Tx tx) {
+        tx.update("UPDATE vault.vault SET epoch = epoch + 1", Binder.NONE);
+        return tx.update("UPDATE vault.data_key SET epoch = epoch + 1", Binder.NONE);
+    }
 
     /**
      * Holds the row of the vault on a second connection and does this work. It commits only when

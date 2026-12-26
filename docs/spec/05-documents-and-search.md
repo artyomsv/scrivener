@@ -155,8 +155,8 @@ Rules:
 
 After the last byte, one transaction:
 
-1. Check the session row, lock the upload row, check that the state is `RECEIVING`, and check L15 again.
-2. Cancel the planned deletion task. If it already runs, or if the upload is gone: `state_conflict`.
+1. Check the session row. Lock the row of the vault (`Vaults.holdRow`), and only then the row of the upload (rule R4). With a new key of the vault: `vault_locked`. Check that the state is `RECEIVING`, and check L15 again.
+2. Cancel the planned deletion task in this same transaction, so a finished upload is never deleted by its old task. If it already runs, or if the upload is gone: `state_conflict`.
 3. Store the data key of the file, mark the stored object as finished.
 4. Write the upload content with hash, true size and state.
 5. Insert one document over all pages (8.1).

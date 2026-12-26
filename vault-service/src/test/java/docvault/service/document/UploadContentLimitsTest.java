@@ -44,7 +44,7 @@ import org.junit.jupiter.api.Test;
 @Covers({"FR-20", "NFR-24", "NFR-57"})
 class UploadContentLimitsTest {
 
-    private static final String FULL = "v1, 0, PLANNED, DELETE_PENDING";
+    private static final String NOT_STORED = "v1, 0, PLANNED, DELETE_PENDING";
 
     /** Makes room again: only the raw row that filled the vault is so large. */
     private static final String FREE =
@@ -107,7 +107,22 @@ class UploadContentLimitsTest {
                         List.of(() -> browser.put(id, UploadRows.content())));
 
         assertRefused(422, "vault_full", answers.getFirst());
-        assertEquals(FULL, state(id));
+        assertEquals(NOT_STORED, state(id));
+    }
+
+    @Test
+    void aNewKeyOfTheVaultRefusesTheContentThatWaited() throws Exception {
+        String id = browser.announced(9);
+
+        List<HttpResponse<String>> answers =
+                HeldVault.send(
+                        users,
+                        sub,
+                        HeldVault::changeTheKey,
+                        List.of(() -> browser.put(id, UploadRows.content())));
+
+        assertRefused(423, "vault_locked", answers.getFirst());
+        assertEquals(NOT_STORED, state(id));
     }
 
     /** Both were announced, because each one alone fits. */
@@ -124,7 +139,7 @@ class UploadContentLimitsTest {
         answer(200, answers.get(1 - full));
         assertRefused(422, "vault_full", answers.get(full));
         assertEquals("v2, 1, CANCELLED, STORED", state(ids.get(1 - full)));
-        assertEquals(FULL, state(ids.get(full)));
+        assertEquals(NOT_STORED, state(ids.get(full)));
 
         // The user deletes something and sends the file again.
         users.asUser(sub, tx -> tx.update(FREE, Binder.NONE));
@@ -189,7 +204,7 @@ class UploadContentLimitsTest {
             assertTrue(Duration.between(start, Instant.now()).toSeconds() >= 25);
         }
 
-        assertEquals(FULL, state(id));
+        assertEquals(NOT_STORED, state(id));
     }
 
     private List<HttpResponse<String>> sendTogether(List<String> ids) throws Exception {

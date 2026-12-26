@@ -221,6 +221,16 @@ class UploadLimitsTest {
         assertEquals("1 1 100 1", counts());
     }
 
+    /** Its data key would be under the old key, and nobody could open the upload. */
+    @Test
+    void aNewKeyOfTheVaultRefusesTheAnnouncementThatWaited() throws Exception {
+        List<HttpResponse<String>> answers =
+                HeldVault.send(users, sub, HeldVault::changeTheKey, List.of(browser::announce));
+
+        assertRefused(423, "vault_locked", answers.getFirst());
+        assertEquals("0 0 0 0", counts());
+    }
+
     private String counts() {
         return FilledVault.counts(users, sub);
     }
