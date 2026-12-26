@@ -32,6 +32,8 @@ function keptBy(page: Page): Promise<Record<string, string[]>> {
       navigation: { entries: () => { url: string | null }[] };
     };
     const fields = [...document.forms].flatMap((form) => [...form.elements]);
+    const textOfField = (field: Element): string =>
+      field instanceof HTMLInputElement ? field.value : "";
     // Without the getters of the browser: some of them write a warning.
     const globals = Object.values(
       Object.getOwnPropertyDescriptors<object>(window),
@@ -47,9 +49,13 @@ function keptBy(page: Page): Promise<Record<string, string[]>> {
     return {
       address: [location.href],
       title: [document.title],
-      field: fields.map((field) =>
-        field instanceof HTMLInputElement ? field.value : "",
-      ),
+      // The recovery key is typed into 9 fields, so also look at all fields of a form together.
+      field: [
+        ...fields.map(textOfField),
+        ...[...document.forms].map((form) =>
+          [...form.elements].map(textOfField).join(""),
+        ),
+      ],
       history: [
         JSON.stringify(history.state),
         ...navigation.entries().map(({ url }) => url ?? ""),

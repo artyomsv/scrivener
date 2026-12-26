@@ -29,7 +29,7 @@ export function roomAboveBar(field: Locator): Promise<number> {
   });
 }
 
-export function stepHeading(page: Page, name: string) {
+export function stepHeading(page: Page, name: string | RegExp) {
   return page.getByRole("heading", { level: 2, name, exact: true });
 }
 
@@ -38,13 +38,30 @@ export async function press(page: Page, name: string): Promise<void> {
 }
 
 /** V10 of part 01, section 21.2. The secret counts from 0, so nobody can use it. */
-const TESTED_CODE = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-FVAM";
+export const TESTED_CODE = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-FVAM";
 
 /** Enters the tested code of a user who comes back. The fake service takes each valid one. */
 export async function openVault(page: Page): Promise<void> {
   const field = page.getByLabel(/^(?:Vault code|Tresorcode)$/);
   await field.fill(TESTED_CODE);
   await field.press("Enter");
+}
+
+/** The recovery key of the same secret (V12). */
+export const TESTED_KEY = TESTED_CODE.replace("FVAM", "PKBN");
+
+/** The 9 fields for the key from the paper. */
+export function keyFields(page: Page) {
+  return page
+    .getByRole("group", { name: "Recovery key", exact: true })
+    .getByRole("textbox");
+}
+
+/** From the button for the key to its test. */
+export async function openKeyCheck(page: Page): Promise<void> {
+  await press(page, "Show my recovery key");
+  await press(page, "I have the key on paper");
+  await expect(stepHeading(page, "Type the key from the paper")).toBeVisible();
 }
 
 export function keySheet(page: Page) {

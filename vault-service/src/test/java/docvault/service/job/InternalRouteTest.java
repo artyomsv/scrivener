@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.service.web.Route;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,15 @@ import org.junit.jupiter.api.Test;
 class InternalRouteTest {
 
     private static final UUID JOB = UUID.fromString("00000000-0000-4000-8000-000000000001");
+
+    /** Part 04, section 6. BodyStreamTest takes a shorter time. */
+    @Test
+    void theServiceWaitsThirtySecondsForASilentSender() {
+        InternalServer.Parts parts =
+                new InternalServer.Parts(null, null, null, TestServer.EACH_CALLER, Map.of());
+
+        assertEquals(Duration.ofSeconds(30), parts.maxSilence());
+    }
 
     /** Each template of the log that is not under /api belongs to one route here. */
     @Test

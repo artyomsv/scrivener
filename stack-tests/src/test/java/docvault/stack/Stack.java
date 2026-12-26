@@ -36,6 +36,16 @@ final class Stack {
         return Files.readString(FOLDER.resolve(name));
     }
 
+    /** "Name" or "Password" of the person in the file "login", the output of create-user.sh. */
+    static String ofLogin(String word) throws IOException {
+        for (String line : file("login").lines().toList()) {
+            if (line.startsWith(word + ":")) {
+                return line.substring(word.length() + 1).strip();
+            }
+        }
+        throw new IllegalStateException("the file login has no " + word);
+    }
+
     /** For ci/test-stack.sh, which reads the file after the tests. */
     static void write(String name, String content) throws IOException {
         Files.writeString(FOLDER.resolve(name), content);

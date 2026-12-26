@@ -6,7 +6,7 @@ import { ApiFault } from "../../api/apiError";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import { PanelBoundary } from "../../design/primitives/PanelBoundary";
 import { LanguageProvider } from "../../i18n/LanguageProvider";
-import { switchLanguage } from "../../i18n/switchLanguage";
+import { loadTexts, switchLanguage } from "../../i18n/switchLanguage";
 import { watchConsole } from "../../test/watchConsole";
 import { RootBoundary, RouteBoundary } from "./boundaries";
 import { lazyPage } from "./missingFile";
@@ -16,6 +16,11 @@ import {
   type SupportFacts,
   useSupportFacts,
 } from "./supportFacts";
+
+vi.mock(import("../../i18n/switchLanguage"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  loadTexts: vi.fn(() => Promise.resolve()),
+}));
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000000";
 const onLoadAgain = vi.fn();
@@ -225,6 +230,23 @@ describe("X5 a file of the app is missing", () => {
     press("Load again");
     expect(onLoadAgain).toHaveBeenCalledOnce();
     expect(lines).toEqual([]);
+  });
+
+  it("is shown when only the texts of the page are missing", async () => {
+    fault = null;
+    vi.mocked(loadTexts).mockRejectedValueOnce(new TypeError("CANARY-texts"));
+    const Page = lazyPage(() => Promise.resolve({ default: Part }), ["setup"]);
+    show(
+      routeOf(
+        <Suspense>
+          <Page />
+        </Suspense>,
+      ),
+    );
+    await screen.findByRole("heading", { name: "A new version is available." });
+    expect(loadTexts).toHaveBeenCalledWith(["setup"]);
+    expect(screen.queryByText("TEST part works")).toBeNull();
+    expect(traces()).not.toContain("CANARY");
   });
 
   it("a file that is there is shown", async () => {

@@ -44,7 +44,6 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; with the code field of the app, which has no `name` (the field of the first test had one); the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](spikes/spike-1-vault-code.md)) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
-| If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key |
 
 ### Part 02: Data model
 
@@ -169,7 +168,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | The finished pages are accessible in Firefox and Safari, and with a real screen reader. The shared check runs only in Chromium | Full run in Firefox and WebKit; T-A11-07 by hand |
 | Filling of the vault code by other password apps, in Firefox and on Android. No result yet ([record](spikes/spike-1-vault-code.md)) | Spike 1. Pasting and typing always work |
 | The set-up (P02) with the real service. All its tests have fake answers. Three points are open. (1) "Start again" and "Make a new code" need `restart: true` (artyomsv/scrivener#228). (2) The service cannot replace a saved recovery key: it answers `vault_locked`, also with an open vault, so the page would ask for the code again and again (artyomsv/scrivener#236). (3) A new paper has no key number after a reload, because the service gives none (artyomsv/scrivener#234) | The three issues, then a browser test with the real service. The flag `setup-steps` stays off until then |
-| "Start again" never deletes a tested vault code. The page reads the vault first, but between this read and `restart: true` another tab can still pass the test. Only the service can close this gap | artyomsv/scrivener#228 |
+| "Start again" in an old tab: the page reads the vault first and does not delete a tested code that it sees. Between this read and `restart: true` another tab can still pass the test. This is accepted: the person makes the code again, and no data is lost. Not seen with the real service yet | The browser test with the real service |
 | QR code: uqr 0.1.3 draws it and passes the CSP ([record](spikes/spike-1-vault-code.md)). Open: the library that reads it, and paper with a real camera | Slice 7 |
 | The privacy page (P31) names no contact of the operator and no countries, because nobody has given them. A lawyer has not read its text, so it is marked as a draft | The operator and a lawyer, before the first invited household (E31-24) |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
