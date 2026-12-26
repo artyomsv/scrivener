@@ -997,6 +997,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L72 | Backups are kept | 35 days | part 09 | backup job |
 | L73 | Delete list is kept | 40 days | `retention.delete-list` | `vault-service` |
 | L74 | Old S3 objects after "lost or stolen" | 35 days | `retention.old-objects` | `vault-service` |
+| L75 | Blocks of one page | 5,000 | fixed in the schema of the page set | `docproc`, `vault-service` |
 
 ---
 

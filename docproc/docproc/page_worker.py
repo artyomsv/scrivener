@@ -2,7 +2,7 @@
 
 python -m docproc.page_worker <file> <most bytes of memory> <page>...
 
-It prints one line of JSON for each page, in the order of its words: {"page": n, "text": null} when the
+It prints "ready", and then one line of JSON for each page, in the order of its words: {"page": n, "text": null} when the
 page needs OCR, or also with "turned", "words" and "blocks" in the form of the page set.
 """
 
@@ -13,16 +13,22 @@ import sys
 from pypdfium2 import PdfDocument, PdfiumError
 
 from docproc.pdf_page import read_page
+from docproc.worker_process import READY
 
 
 def main(path: str, max_memory: int, *pages: int) -> None:
     resource.setrlimit(resource.RLIMIT_AS, (max_memory, max_memory))
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+    _write(READY)
     document = PdfDocument(path)
     for page in pages:
         # Only ASCII: the locale of a worker is not set.
-        sys.stdout.write(json.dumps({"page": page, **_read(document, page)}) + "\n")
-        sys.stdout.flush()
+        _write(json.dumps({"page": page, **_read(document, page)}))
+
+
+def _write(line: str) -> None:
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
 
 
 def _read(document: PdfDocument, page: int) -> dict[str, object]:

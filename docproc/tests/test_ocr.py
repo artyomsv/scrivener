@@ -1,24 +1,29 @@
 """T-DOC-17: the OCR job. A page with a usable text layer skips OCR."""
 
 import json
+import os
+import time
 from collections.abc import Mapping, Sequence
 from contextlib import closing
 from pathlib import Path
 from typing import Any
 
 import pytest
+from pypdfium2 import PdfDocument
 
-from docproc import crypto, ocr
+from docproc import crypto, layout, ocr
 from docproc.channel import Channel
 from docproc.contract import Contract
 from docproc.job import Job, JobFailed
 from docproc.ocr import Engine, PageImage, PageText, are_words_of, ocr_with, text_layers
 from docproc.packet import Limits
+from docproc.page_text import MAX_BLOCKS
+from docproc.pdf_page import read_page
 from docproc.program import WORKERS
 from docproc.scan import MAX_MEMORY
 from docproc.worker_process import Worker
 from tests.fake_gateway import FakeGateway, Service
-from tests.pdfs import OWN, form, text
+from tests.pdfs import OWN, form, pdf, text
 from tests.samples import (
     JOB_ID,
     OUTPUT_KEY,
@@ -32,10 +37,11 @@ from tests.samples import (
     unwrap,
 )
 from tests.test_job import end_of, result_of
-from tests.test_scan import endless, three_pages
+from tests.test_scan import LINE, endless, three_pages
 
 LETTER = (ROOT / "testdata" / "made" / "TEST-letter.pdf").read_bytes()
 GOOD_WORDS = [[0, 4, 0.1, 0.1, 0.2, 0.2, 99], [5, 2, 0, 0, 1, 1, 0]]
+GOOD_BLOCK = {"kind": "TEXT", "start": 0, "length": 4, "box": [0, 0, 1, 1]}
 
 
 class Parts:
@@ -46,21 +52,34 @@ class Parts:
         self.reads = reads
         self.asked: list[int] = []
         self.turns: list[int | None] = []
+        self.blocks: list[dict[str, Any]] = [GOOD_BLOCK]
+        self.text = "TEST"
+        self.turned_by_image: int | None = None
+        self.seconds_to_read = 0.0
+        # What each part may use: its name, the page and the seconds.
+        self.limits: list[tuple[str, int, int]] = []
 
     def image(self, file: Path, page: int, turned: int | None, limits: Limits) -> PageImage:
-        del file, limits
+        del file
+        self.limits.append(("image", page, limits.page_timeout_seconds))
         self.turns.append(turned)
         path = self.folder / f"TEST-image-{page}"
         path.write_bytes(b"TEST-image %d" % page)
-        return PageImage(path, "image/png", 1, 1, 270 if turned is None else turned)
+        seen = self.turned_by_image
+        if seen is None:
+            seen = 270 if turned is None else turned
+        return PageImage(path, "image/png", 1, 1, seen)
 
     def read(
         self, file: Path, page: int, languages: Sequence[str], limits: Limits
     ) -> PageText | None:
-        del file, limits
+        del file
+        self.limits.append(("engine", page, limits.page_timeout_seconds))
+        time.sleep(self.seconds_to_read)
         assert list(languages) == ["deu", "eng"]
         self.asked.append(page)
-        return PageText(90, "TEST", [[0, 4, 0, 0, 1, 1, 50]], []) if self.reads else None
+        words = [[0, 4, 0, 0, 1, 1, 50]]
+        return PageText(90, self.text, words, self.blocks) if self.reads else None
 
 
 @pytest.fixture
@@ -109,6 +128,9 @@ def test_a_page_with_a_text_layer_skips_ocr(
     assert "TEST PAPER, NOT A REAL DOCUMENT" in " ".join(first["text"].split())
     start, length, *_ = first["words"][0]
     assert first["text"][start : start + length] == first["text"].split()[0]
+    second = " ".join(page_set["pages"][1]["text"].split())
+    assert "Diese Seite gehört zum selben Brief." in second
+    assert "CHF 0.00 und CHF 0.01." in second
     assert (first["image"]["output"], output(service, 3)) == (2, b"TEST-image 2")
 
 
@@ -125,16 +147,117 @@ def test_a_page_in_doubt_goes_to_the_engine(
     parts: Parts, unit: Certificate, tmp_path: Path
 ) -> None:
     """The list of the packet is only what SCAN found. The page decides."""
-    doubt = text(50, 700, "TEST line with more than fifty characters, so that it counts")
+    doubt = text(50, 700, LINE)
     doubt += b"".join(text(50 + 14 * at, 600, sign) for at, sign in enumerate("1234.50"))
-    file = three_pages(doubt, {})
-    # The second page has no font of its own in this file, so it gets the one of the others.
-    file = file.replace(b"/Resources << /XObject", b"/Resources << /Font << /F 3 0 R >> /XObject")
-    work = {"firstPage": 2, "lastPage": 2, "ocrPages": []}
+    file = pdf(doubt)
+    assert read_page(PdfDocument(file), 0).doubt == "a number in parts"
+    work = {"firstPage": 1, "lastPage": 1, "ocrPages": []}
 
     service = job(file, work, parts, unit, tmp_path)
 
-    assert (end_of(service), parts.asked) == ("ok", [2])
+    assert (end_of(service), parts.asked) == ("ok", [1])
+
+
+def test_a_page_with_too_many_blocks_is_in_doubt(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(layout, "MAX_BLOCKS", 4)
+
+    assert read_page(PdfDocument(LETTER), 1).doubt == "too many blocks"
+
+
+def test_picture_and_text_must_have_the_same_turn(
+    parts: Parts, unit: Certificate, tmp_path: Path
+) -> None:
+    parts.turned_by_image = 180
+
+    service = job(LETTER, {"firstPage": 1, "lastPage": 1, "ocrPages": []}, parts, unit, tmp_path)
+    assert end_of(service) == "internal_error"
+
+
+@pytest.mark.parametrize(
+    "blocks",
+    [
+        [GOOD_BLOCK | {"start": 1}],
+        [GOOD_BLOCK | {"box": [1, 0, 0, 1]}],
+        [GOOD_BLOCK | {"box": [0, 1, 1, 0]}],
+        [GOOD_BLOCK | {"kind": "TEST"}],
+        [GOOD_BLOCK] * (MAX_BLOCKS + 1),
+    ],
+)
+def test_nobody_trusts_the_blocks_of_the_engine(
+    parts: Parts, unit: Certificate, tmp_path: Path, blocks: list[dict[str, Any]]
+) -> None:
+    parts.blocks = blocks
+
+    service = job(LETTER, {"firstPage": 1, "lastPage": 1, "ocrPages": [1]}, parts, unit, tmp_path)
+    assert end_of(service) == "internal_error"
+
+
+def test_all_steps_of_a_page_share_its_time(
+    parts: Parts, unit: Certificate, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ocr, "TEXT_TIME", 3)
+    parts.seconds_to_read = 2
+    file = three_pages(b"/X10 Do", endless())
+
+    job(file, {"firstPage": 1, "lastPage": 3, "ocrPages": [3]}, parts, unit, tmp_path)
+
+    limits = {(name, page): seconds for name, page, seconds in parts.limits}
+    all_time = packet()["limits"]["pageTimeoutSeconds"]
+    assert limits["engine", 3] == all_time
+    assert limits["image", 1] >= all_time - 3
+    # The text layer of the second page took 3 seconds, and then the engine took 2.
+    assert all_time - 10 < limits["engine", 2] <= all_time - 3
+    assert limits["image", 2] <= limits["engine", 2] - 2
+
+
+def test_no_text_of_a_page_is_in_the_log(
+    parts: Parts,
+    unit: Certificate,
+    tmp_path: Path,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Also not when the job ends with a fault. The control shows that the search finds something."""
+    file = pdf(text(50, 700, f"CANARY-layer {LINE}"))
+    parts.text = "CANARY-engine"
+    work = {"firstPage": 1, "lastPage": 1}
+    good = job(file, {**work, "ocrPages": []}, parts, unit, _folder(tmp_path, "1"))
+    engine = job(file, {**work, "ocrPages": [1]}, parts, unit, _folder(tmp_path, "2"))
+    parts.blocks = [GOOD_BLOCK | {"start": 99}]
+    bad = job(file, {**work, "ocrPages": [1]}, parts, unit, _folder(tmp_path, "3"))
+
+    assert "CANARY-layer" in output(good, 1).decode()
+    assert "CANARY-engine" in output(engine, 1).decode()
+    assert end_of(bad) == "internal_error"
+    log = "".join(capfd.readouterr()) + caplog.text
+    assert "CANARY-" not in log
+    os.write(1, b"CANARY-control")
+    assert "CANARY-" in capfd.readouterr().out
+
+
+def _folder(parent: Path, name: str) -> Path:
+    folder = parent / f"TEST-{name}"
+    folder.mkdir()
+    return folder
+
+
+@pytest.mark.parametrize("languages", [[], ["eng"], [""]])
+def test_the_language_is_never_empty(
+    parts: Parts, unit: Certificate, tmp_path: Path, languages: list[str]
+) -> None:
+    work = {"firstPage": 1, "lastPage": 1, "ocrPages": [1], "languages": languages}
+
+    assert end_of(job(LETTER, work, parts, unit, tmp_path)) == "packet_invalid"
+    assert parts.asked == []
+
+
+def test_a_text_worker_that_does_not_start_is_our_fault(
+    parts: Parts, unit: Certificate, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ocr, "MAX_MEMORY", "TEST")  # no number, so the worker ends with a fault
+
+    service = job(LETTER, {"firstPage": 1, "lastPage": 1, "ocrPages": []}, parts, unit, tmp_path)
+    assert (end_of(service), parts.asked) == ("internal_error", [])
 
 
 def test_a_job_without_a_readable_page_fails(
@@ -179,7 +302,7 @@ def test_an_endless_page_costs_only_itself(contract: Contract, tmp_path: Path) -
     path = tmp_path / "TEST-file"
     path.write_bytes(three_pages(b"/X10 Do", endless()))
 
-    assert list(text_layers(path, [1, 2, 3], 3, contract)) == [1, 3]
+    assert list(text_layers(path, [1, 2, 3], 3, contract, {})) == [1, 3]
 
 
 def test_a_page_that_is_not_in_the_file_has_no_text(contract: Contract, tmp_path: Path) -> None:
@@ -187,6 +310,7 @@ def test_a_page_that_is_not_in_the_file_has_no_text(contract: Contract, tmp_path
     path.write_bytes(three_pages(b"", {OWN: form(b"0 0 9 9 re f", 6)}))
 
     with closing(Worker("docproc.page_worker", path, MAX_MEMORY, 4, 1, max_bytes=10**6)) as worker:
+        worker.wait_until_ready(20)
         assert worker.line(20) == b'{"page": 4, "text": null}'
         assert ocr._checked(worker.line(20) or b"", 1, contract)
 
@@ -213,6 +337,18 @@ def test_a_page_that_is_not_in_the_file_has_no_text(contract: Contract, tmp_path
 def test_nobody_trusts_the_answer_of_a_worker(answer: bytes, contract: Contract) -> None:
     with pytest.raises(JobFailed):
         ocr._checked(answer, 1, contract)
+
+
+def test_the_worker_of_a_text_layer_is_sure_and_has_a_limit_of_blocks(contract: Contract) -> None:
+    def answer(confidence: int, blocks: int) -> bytes:
+        words = [[0, 4, 0, 0, 1, 1, confidence]]
+        row = {"page": 1, "turned": 0, "text": "TEST", "words": words}
+        return json.dumps({**row, "blocks": [GOOD_BLOCK] * blocks}).encode()
+
+    assert ocr._checked(answer(100, MAX_BLOCKS), 1, contract)
+    for bad in (answer(99, 1), answer(100, MAX_BLOCKS + 1)):
+        with pytest.raises(JobFailed):
+            ocr._checked(bad, 1, contract)
 
 
 @pytest.mark.parametrize(

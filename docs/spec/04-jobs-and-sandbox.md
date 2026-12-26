@@ -1271,7 +1271,7 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 | Type | Steps |
 |---|---|
 | `SCAN` | Date of `daily.cvd` -> virus scan with a known marker in the same run -> real type from the first bytes -> password, damage, page count, page size -> text layer per page -> search for a bank statement. Order and checks: [05, section 5](05-documents-and-search.md) |
-| `OCR` | Check the type again -> per page: image (L19), text layer or OCR, layout -> text layout -> lock outputs one by one and send them at once, so that memory stays small |
+| `OCR` | Check the type again -> per page: image (L19), text layer or OCR, layout -> text layout. After the last page: lock the outputs one by one and send them. The page set is output 1 and holds the hash of each picture, so nothing can go out earlier. The pictures wait as files in `/work` |
 | `STATEMENT_IMPORT` | Read all segments -> none missing -> unpack with a size limit -> XML parser without DTD, entities and network -> official schema -> values |
 
 4. Send the result or a failure code. End.

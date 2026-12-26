@@ -6,6 +6,7 @@ the pictures of the pages (artyomsv/scrivener#398) and the engine (artyomsv/scri
 
 import hashlib
 import json
+import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass, field, replace
@@ -16,15 +17,15 @@ from docproc.contract import Contract
 from docproc.job import JobFailed, Result, Send
 from docproc.job import Worker as Work
 from docproc.packet import Limits, Packet
-from docproc.page_text import MAX_WORDS
-from docproc.scan import MAX_MEMORY, PROGRAM
+from docproc.page_text import MAX_BLOCKS, MAX_WORDS
+from docproc.scan import MAX_MEMORY, PROGRAM, START_TIME
 from docproc.worker_process import Worker, WorkerDied
 
 MAX_PAGES = 40  # L30
 # A page has at most 200,000 characters with max 6 bytes in JSON, and 50,000 words with max 70.
 # In memory, a false answer can need 21 times as much.
 MAX_PAGE_ANSWER = 8 * 1024 * 1024
-TEXT_TIME = 30  # seconds (T) for the text layer of a page. The engine has the rest of L46
+TEXT_TIME = 30  # seconds (T) for the text layer of a page. Engine and picture have the rest of L46
 
 
 @dataclass(frozen=True)
@@ -66,23 +67,27 @@ def ocr_with(contract: Contract, make_image: MakeImage, engine: Engine) -> Work:
     def ocr(packet: Packet, files: Mapping[int, Path], send: Send) -> Result:
         file, work = files[1], packet.work
         pages = _pages(work)
+        clock = _Clock(packet.limits)
         layers = text_layers(
             file,
             [page for page in pages if page not in work["ocrPages"]],
             min(TEXT_TIME, packet.limits.page_timeout_seconds),
             contract,
+            clock.used,
         )
         rows: list[dict[str, Any]] = []
         images: list[PageImage] = []
         for number, page in enumerate(pages, 2):
             source, found = "TEXT_LAYER", layers.get(page)
-            limits = packet.limits
-            if page not in work["ocrPages"]:
-                left = max(limits.page_timeout_seconds - TEXT_TIME, 1)
-                limits = replace(limits, page_timeout_seconds=left)
+            begin = time.monotonic()
             if found is None:
+                limits = clock.rest_of(page)
                 source, found = "OCR", engine.read(file, page, work["languages"], limits)
-            image = make_image(file, page, found.turned if found else None, limits)
+                clock.used[page] = clock.used.get(page, 0) + time.monotonic() - begin
+            turned = found.turned if found else None
+            image = make_image(file, page, turned, clock.rest_of(page))
+            if turned not in (None, image.turned):
+                raise JobFailed("internal_error")  # the words would stand at wrong places
             images.append(image)
             rows.append(_row(page, source, found, image))
             rows[-1]["image"] = _image_row(number, image)
@@ -95,18 +100,38 @@ def ocr_with(contract: Contract, make_image: MakeImage, engine: Engine) -> Work:
             "engine": {**named, "languages": list(work["languages"])},
         }
         page_set = {"format": 1, **body, "pages": rows}
-        # The words of each page are checked by "are_words_of".
-        frame = {**page_set, "pages": [{**row, "words": []} for row in rows]}
-        if contract.faults("page-set.schema.json#/$defs/fromSandbox", frame) or not all(
-            are_words_of(row["words"], len(row["text"])) for row in rows
-        ):
-            raise JobFailed("internal_error")
+        _check(contract, page_set)
         send("PAGE_TEXT", pages[0], _json(page_set))
         for page, image in zip(pages, images, strict=True):
             send("PAGE_IMAGE", page, image.file.read_bytes())
         return Result({"program": PROGRAM, "engine": named}, body)
 
     return ocr
+
+
+class _Clock:
+    """The time that each page has used. All its steps share the limit of the packet (L46)."""
+
+    def __init__(self, limits: Limits) -> None:
+        self.used: dict[int, float] = {}
+        self._limits = limits
+
+    def rest_of(self, page: int) -> Limits:
+        rest = self._limits.page_timeout_seconds - self.used.get(page, 0)
+        return replace(self._limits, page_timeout_seconds=max(int(rest), 1))
+
+
+def _check(contract: Contract, page_set: dict[str, Any]) -> None:
+    """The engine can be taken over too, so nobody trusts its answer either."""
+    rows = page_set["pages"]
+    if any(len(row["blocks"]) > MAX_BLOCKS for row in rows):
+        raise JobFailed("internal_error")
+    # The words of each page are checked by "are_words_of".
+    frame = {**page_set, "pages": [{**row, "words": []} for row in rows]}
+    if contract.faults("page-set.schema.json#/$defs/fromSandbox", frame) or not all(
+        _fits(row["text"], row["words"], row["blocks"]) for row in rows
+    ):
+        raise JobFailed("internal_error")
 
 
 def _json(value: object) -> bytes:
@@ -148,9 +173,16 @@ def _image_row(number: int, image: PageImage) -> dict[str, Any]:
 
 
 def text_layers(
-    file: Path, pages: Sequence[int], seconds: float, contract: Contract
+    file: Path,
+    pages: Sequence[int],
+    seconds: float,
+    contract: Contract,
+    used: dict[int, float],
 ) -> dict[int, PageText]:
-    """The pages with a usable text layer. A page that ends its worker is not there."""
+    """The pages with a usable text layer. A page that ends its worker is not there.
+
+    "used" gets the seconds of each page.
+    """
     found: dict[int, PageText] = {}
     waiting = list(pages)
     while waiting:
@@ -163,8 +195,16 @@ def text_layers(
         )
         with closing(worker):
             try:
+                worker.wait_until_ready(START_TIME)
+            except WorkerDied as error:
+                raise JobFailed("internal_error") from error
+            try:
                 while waiting:
-                    line = worker.line(seconds)
+                    begin = time.monotonic()
+                    try:
+                        line = worker.line(seconds)
+                    finally:
+                        used[waiting[0]] = time.monotonic() - begin
                     if line is None:
                         raise WorkerDied
                     page = waiting.pop(0)
@@ -185,13 +225,18 @@ def _checked(line: bytes, page: int, contract: Contract) -> PageText | None:
         return None
     if not isinstance(value, dict) or value.pop("page", None) != page:
         raise JobFailed("internal_error")
-    if set(value) != {"turned", "text", "words", "blocks"} or any(
+    if set(value) != {"turned", "text", "words", "blocks"} or (
+        isinstance(value["blocks"], list) and len(value["blocks"]) > MAX_BLOCKS
+    ):
+        raise JobFailed("internal_error")
+    if any(
         contract.faults(f"page-set.schema.json#/$defs/page/properties/{name}", value[name])
         for name in ("turned", "text", "blocks")
     ):
         raise JobFailed("internal_error")
-    if not are_words_of(value["words"], len(value["text"])) or not all(
-        _is_block_of(block, len(value["text"])) for block in value["blocks"]
+    # A text layer is sure, so each word has the confidence 100.
+    if not _fits(value["text"], value["words"], value["blocks"]) or any(
+        word[-1] != 100 for word in value["words"]
     ):
         raise JobFailed("internal_error")
     return PageText(**value)
@@ -199,6 +244,11 @@ def _checked(line: bytes, page: int, contract: Contract) -> PageText | None:
 
 def _refuse(number: str) -> object:
     raise ValueError(number)
+
+
+def _fits(text: str, words: object, blocks: Sequence[Mapping[str, Any]]) -> bool:
+    """What compares two values, so no schema can check it."""
+    return are_words_of(words, len(text)) and all(_is_block_of(one, len(text)) for one in blocks)
 
 
 def _is_block_of(block: Mapping[str, Any], length: int) -> bool:
