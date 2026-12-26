@@ -5,4 +5,14 @@
 #   where: vault-service            the name of the image
 #   reason: not reachable, the program is never started
 #   until: 1970-01-01
-[]
+
+# Two times the same mistake of the database: it writes the repaired version as 25.0.5-1115-0, in the way of
+# another maker (BellSoft). Our Temurin 25.0.5.1 looks older there. Sources: artyomsv/scrivener#1052
+- id: CVE-2026-114820@25.0.5-1
+  where: vault-service
+  reason: Repaired. Temurin took the two roots of the stolen keys out of its list, and ci/test-images.sh looks into the image
+  until: 2027-01-31
+- id: CVE-2026-91403@25.0.5-1
+  where: vault-service
+  reason: Repaired in OpenJDK 25.0.5.0.2 (JDK-8395142). The release notes of Temurin 25.0.5.1 name this repair
+  until: 2027-01-31
