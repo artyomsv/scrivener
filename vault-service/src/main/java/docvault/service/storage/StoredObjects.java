@@ -185,7 +185,7 @@ public final class StoredObjects {
                 vault,
                 session,
                 (tx, ref, open) -> {
-                    if (!rows.holdRow(tx, ref)) {
+                    if (rows == null) {
                         throw new Refusal(ErrorCode.VAULT_LOCKED);
                     }
                     if (!objects.setStored(tx, ref, id)) {
