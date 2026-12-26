@@ -18,7 +18,10 @@ public record CodeField(Name name, Enum<?> code) implements Field {
         MARKER("marker"),
 
         /** The role in the marker. It is another one when two buckets changed places. */
-        MARKER_BUCKET("markerBucket");
+        MARKER_BUCKET("markerBucket"),
+
+        /** The kind of a file that was written for another bucket. */
+        OTHER_FILES("otherFiles");
 
         private final String key;
 

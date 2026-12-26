@@ -11,6 +11,7 @@ import docvault.service.log.SafeLog;
 import docvault.service.storage.dao.InstallationDao;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -117,13 +118,17 @@ public final class MarkStorage {
         Installation own = memory.read();
         List<MarkedBucket> open = new ArrayList<>();
         boolean isPermitted = true;
+        boolean hasOtherFiles = false;
         for (MarkedBucket bucket : buckets) {
             FoundMarker found = bucket.marker();
             FoundMarker.Answer state = found.to(new BucketMarker(own.id(), bucket.role()));
-            show(own, bucket, found, state);
+            Optional<FileSign> other = Optional.empty();
             if (state != FoundMarker.Answer.OURS) {
                 open.add(bucket);
+                other = otherFiles(bucket);
             }
+            show(own, bucket, found, state, other);
+            hasOtherFiles |= other.isPresent();
             isPermitted &= isPermitted(bucket, found, state, wish);
         }
         if (!wish.isReal()) {
@@ -131,6 +136,9 @@ public final class MarkStorage {
         }
         if (!isPermitted) {
             return failed(StoreFault.WRONG_BUCKET);
+        }
+        if (hasOtherFiles) {
+            return failed(MarkFault.OTHER_FILES);
         }
         open.forEach(bucket -> bucket.write(new BucketMarker(own.id(), bucket.role())));
         memory.setMarked();
@@ -156,8 +164,23 @@ public final class MarkStorage {
         };
     }
 
+    /**
+     * Without a marker, only the files can say that two names changed places. No word permits them:
+     * a person corrects the names or takes the files away.
+     */
+    private static Optional<FileSign> otherFiles(MarkedBucket bucket) {
+        return Arrays.stream(FileSign.values())
+                .filter(sign -> !sign.belongsTo(bucket.role()))
+                .filter(bucket::holds)
+                .findFirst();
+    }
+
     private static void show(
-            Installation own, MarkedBucket bucket, FoundMarker found, FoundMarker.Answer state) {
+            Installation own,
+            MarkedBucket bucket,
+            FoundMarker found,
+            FoundMarker.Answer state,
+            Optional<FileSign> other) {
         List<Field> fields = new ArrayList<>();
         fields.add(new CodeField(CodeField.Name.BUCKET, bucket.role()));
         fields.add(new CodeField(CodeField.Name.MARKER, state));
@@ -167,6 +190,7 @@ public final class MarkStorage {
                     fields.add(new IdField(IdField.Name.MARKER_ID, marker.installation()));
                     fields.add(new CodeField(CodeField.Name.MARKER_BUCKET, marker.role()));
                 });
+        other.ifPresent(sign -> fields.add(new CodeField(CodeField.Name.OTHER_FILES, sign)));
         fields.add(new NumberField(NumberField.Name.COUNT, bucket.countFiles()));
         SafeLog.info(LogEvent.STORAGE_MARKER_SEEN, fields.toArray(Field[]::new));
     }

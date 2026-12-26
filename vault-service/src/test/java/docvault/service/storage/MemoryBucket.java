@@ -1,7 +1,9 @@
 package docvault.service.storage;
 
 import java.nio.charset.StandardCharsets;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** Stands for one bucket and its guard. */
@@ -15,6 +17,7 @@ final class MemoryBucket implements MarkedBucket {
     Optional<byte[]> text = Optional.empty();
 
     boolean isUnused = true;
+    final Set<FileSign> files = EnumSet.noneOf(FileSign.class);
     Optional<StoreFault> fault = Optional.empty();
     Optional<StoreFault> faultOfVersions = Optional.empty();
     Optional<StoreFault> faultOfWrites = Optional.empty();
@@ -82,6 +85,12 @@ final class MemoryBucket implements MarkedBucket {
     public void requireVersions() {
         questionsForVersions++;
         refuse(faultOfVersions);
+    }
+
+    @Override
+    public boolean holds(FileSign sign) {
+        refuse(fault);
+        return files.contains(sign);
     }
 
     @Override

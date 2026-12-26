@@ -46,6 +46,7 @@ class SafeLogTest {
                     "bucket",
                     "marker",
                     "markerBucket",
+                    "otherFiles",
                     "installationId",
                     "markerId");
 

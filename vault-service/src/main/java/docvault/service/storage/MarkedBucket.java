@@ -27,6 +27,9 @@ interface MarkedBucket {
     /** A deletion needs the list of versions, and the marker proves only the right to read. */
     void requireVersions();
 
+    /** True when at least one file has this sign. Old versions do not count. */
+    boolean holds(FileSign sign);
+
     /** The files that the service wrote there. */
     long countFiles();
 

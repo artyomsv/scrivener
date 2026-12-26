@@ -1060,7 +1060,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `event` | code from an enum | `job_ended` |
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `installationId`, `markerId` | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen` | |
-| `bucket`, `marker`, `markerBucket` | role of a bucket, never its name, the state of its marker, and the role in the marker, only with the event `storage_marker_seen` | `vault`, `ours`, `vault` |
+| `bucket`, `marker`, `markerBucket`, `otherFiles` | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen` | `vault`, `ours`, `vault`, `delete_list` |
 | `methodId` | UUID of an unlock method, only with the event `method_content_damaged` | |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
@@ -1315,24 +1315,47 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 | 2 | Make an empty database server. Run `db-init` (roles are not in a dump) |
 | 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
 | 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
-| 5 | Copy objects back, only those below `o/`: `current`, plus those from `removed/` that the restored rows name. The old marker stays away |
-| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. If the backup is from before `V15`, run `migrate` first: without the table `ops.installation` there is no ID. Then look at the names of the buckets and start `mark-storage`, first without `--real` (below) |
+| 5 | Make **new** buckets for `vault` and `control`, and write their names into the settings. Copy objects back into the new `vault`, only those below `o/`: from `current/vault/`, plus those from `removed/<date>/vault/` that the restored rows name. The key in the new bucket begins with `o/` again. The old marker stays away |
+| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. If the backup is from before `V15`, run `migrate` **before** this script (below): without the table `ops.installation` there is no ID. Then look at the names of the buckets and start `mark-storage`, first without `--real` (below) |
 | 7 | Take the newest delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told |
 | 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
 | 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. There is no tool for it yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
 | 10 | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
 | 11 | Open the public paths. Write date and duration into the status file (`restore_test`) |
 
-`mark-storage` of step 6 (rules: 02, section 12.4). `vault-service` must be off. In the local stack:
+**The commands of step 6** (rules: 02, section 12.4). PostgreSQL and S3 must run, and `vault-service` must be off. In the local stack:
 
 ```bash
+# only for a backup from before V15, and before after-restore.sql
+docker compose -f deploy/local/compose.yml run --rm --no-deps migrate
+# it only looks
 docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage
+# it writes the missing markers
 docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real
+# only as the table below says. Take the ID from "markerId"
+docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real --replace 00000000-0000-4000-8000-000000000000
+docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real --replace unreadable
 ```
 
-- In a cluster it is the same image with the settings and secrets of `vault-service` and `args: [mark-storage]`. The chart has no job for it yet; it comes with the restore script (artyomsv/scrivener#327).
-- The first line only looks. Go on only when `count` of `vault` is the number of objects that step 5 copied back. The number 0 for `vault` can mean that the two names changed places.
-- **Use `--replace <ID>` never on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row, so the weekly clean-up would delete them; only its brake (02, section 12.3) protects them. This brake is not built yet.
+In a cluster it is the same image with the settings and secrets of `vault-service` and `args: [mark-storage]`. The chart has no job for it yet; it comes with the restore script (artyomsv/scrivener#327).
+
+Always look first. **Before `--real`, compare `count`:**
+
+- `vault`: the number of objects that step 5 copied. Another number: stop and find the reason.
+- `control`: 0 in a new bucket, because the delete list comes in step 7.
+
+| What you see | What you do |
+|---|---|
+| `marker` is `ours` for both | Nothing. The buckets are marked |
+| `marker` is `missing`, and `count` is right | `--real` |
+| `marker` is `foreign`, and `markerBucket` is the same as `bucket` | The bucket belongs to another installation, often the old live one. Better: take a new bucket. Else first read the warning below, then `--real --replace <markerId>` |
+| `marker` is `foreign`, and `markerBucket` is **not** the same as `bucket` | The two names changed places. Correct the names in the settings and look again. Never mark: the command refuses it |
+| `marker` is `unreadable` | Find out whose bucket it is. Only when it is the right one: `--real --replace unreadable` |
+| `otherFiles` is there, or the code is `other_files` | The bucket holds files that were written for another one. Mostly a name is wrong: correct it. If the name is right, a wrong copy brought the files: a person takes them away. Then look again. No word permits it |
+| The two buckets need two different `--replace` | Take new buckets. Else delete one `installation.json` by hand, and look again |
+| The code is `unreachable`, `access_denied` or another fault of S3 | It is no answer about the marker. Repair the storage, the key or the name first |
+
+**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row, so the weekly clean-up would delete them; only its brake (02, section 12.3) protects them. This brake is not built yet.
 
 What `after-restore.sql` does, and why:
 

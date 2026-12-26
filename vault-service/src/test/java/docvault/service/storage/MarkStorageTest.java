@@ -10,9 +10,11 @@ import io.vertx.core.json.JsonObject;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** What the command shows, and when it writes. FirstStartTest starts it as a real command. */
@@ -63,8 +65,8 @@ class MarkStorageTest {
     void anotherInstallationNeedsItsId() {
         vault.hold(OTHER, BucketRole.VAULT);
 
-        assertRefused("--real");
-        assertRefused("--real", "--replace", UUID.randomUUID().toString());
+        assertRefused("wrong_bucket", "--real");
+        assertRefused("wrong_bucket", "--real", "--replace", UUID.randomUUID().toString());
 
         run("--real", "--replace", OTHER.toString());
         assertEquals(0, exitCode);
@@ -77,11 +79,60 @@ class MarkStorageTest {
         vault.hold(installation.id, BucketRole.CONTROL);
         control.hold(installation.id, BucketRole.VAULT);
 
-        assertRefused("--real");
-        List<JsonObject> lines = assertRefused("--real", "--replace", installation.id.toString());
+        assertRefused("wrong_bucket", "--real");
+        List<JsonObject> lines =
+                assertRefused("wrong_bucket", "--real", "--replace", installation.id.toString());
 
         assertEquals("control", lines.getFirst().getString("markerBucket"));
         assertEquals("vault", lines.get(1).getString("markerBucket"));
+    }
+
+    /** Two buckets without a marker changed places. Only their files show it. */
+    @ParameterizedTest
+    @CsvSource({
+        "VAULT, DELETE_LIST",
+        "VAULT, BACKUP_NOTE",
+        "CONTROL, LOCKED_FILE",
+        "VAULT, CORPUS_FILE",
+        "CONTROL, CORPUS_TEXT",
+        "VAULT, CORPUS_RELEASE",
+        "CONTROL, BACKUP_COPY",
+        "VAULT, BACKUP_DUMP",
+        "CONTROL, BACKUP_REMOVED"
+    })
+    void aFileOfAnotherBucketStopsBoth(BucketRole role, FileSign sign) {
+        (role == BucketRole.VAULT ? vault : control).files.add(sign);
+
+        int place = role == BucketRole.VAULT ? 0 : 1;
+        JsonObject line = assertRefused("other_files", "--real").get(place);
+        assertEquals(role.toString(), line.getString("bucket"));
+        assertEquals(sign.toString(), line.getString("otherFiles"));
+
+        assertEquals(sign.toString(), run().get(place).getString("otherFiles"));
+        assertEquals(0, exitCode, "without --real it only looks");
+    }
+
+    /** No word that permits a marker also permits the files. */
+    @Test
+    void aFileOfAnotherBucketStopsAlsoAReplacement() {
+        vault.files.add(FileSign.DELETE_LIST);
+
+        vault.hold(OTHER, BucketRole.VAULT);
+        assertRefused("other_files", "--real", "--replace", OTHER.toString());
+
+        vault.holdText("TEST-text");
+        assertRefused("other_files", "--real", "--replace", "unreadable");
+    }
+
+    @Test
+    void theOwnFilesOfABucketStopNothing() {
+        vault.files.add(FileSign.LOCKED_FILE);
+        control.files.addAll(Set.of(FileSign.DELETE_LIST, FileSign.BACKUP_NOTE));
+
+        run("--real");
+
+        assertEquals(0, exitCode);
+        assertTrue(installation.isMarked);
     }
 
     /** After a restore the ID is a new one, and the old live buckets can change places too. */
@@ -90,7 +141,7 @@ class MarkStorageTest {
         vault.hold(OTHER, BucketRole.CONTROL);
         control.hold(OTHER, BucketRole.VAULT);
 
-        assertRefused("--real", "--replace", OTHER.toString());
+        assertRefused("wrong_bucket", "--real", "--replace", OTHER.toString());
     }
 
     /** It can be the marker of a live bucket. */
@@ -98,8 +149,8 @@ class MarkStorageTest {
     void aMarkerThatNobodyCanReadNeedsItsWord() {
         control.holdText("TEST-text");
 
-        assertRefused("--real");
-        assertRefused("--real", "--replace", installation.id.toString());
+        assertRefused("wrong_bucket", "--real");
+        assertRefused("wrong_bucket", "--real", "--replace", installation.id.toString());
 
         run("--real", "--replace", "unreadable");
         assertEquals(0, exitCode);
@@ -111,8 +162,8 @@ class MarkStorageTest {
         vault.hold(OTHER, BucketRole.VAULT);
         control.hold(UUID.randomUUID(), BucketRole.CONTROL);
 
-        assertRefused("--real", "--replace", OTHER.toString());
-        assertRefused("--real", "--replace", "unreadable");
+        assertRefused("wrong_bucket", "--real", "--replace", OTHER.toString());
+        assertRefused("wrong_bucket", "--real", "--replace", "unreadable");
     }
 
     @Test
@@ -153,14 +204,14 @@ class MarkStorageTest {
         assertEquals("database_config_not_valid", lines.getLast().getString("failureCode"));
     }
 
-    private List<JsonObject> assertRefused(String... words) {
+    private List<JsonObject> assertRefused(String code, String... words) {
         int writes = vault.writes + control.writes;
 
         List<JsonObject> lines = run(words);
 
         assertEquals(1, exitCode);
         assertEquals("storage_mark_failed", lines.getLast().getString("event"));
-        assertEquals("wrong_bucket", lines.getLast().getString("failureCode"));
+        assertEquals(code, lines.getLast().getString("failureCode"));
         assertEquals(writes, vault.writes + control.writes);
         assertFalse(installation.isMarked);
         return lines;

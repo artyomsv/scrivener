@@ -137,6 +137,10 @@ class S3MarkedBucketTest {
             put(TestObjectStore.CONTROL, "deleted/TEST-entry");
             assertFalse(list.marked().isUnused());
             assertEquals(1, list.marked().countFiles());
+            for (FileSign sign : FileSign.values()) {
+                assertEquals(
+                        sign.belongsTo(BucketRole.CONTROL), list.marked().holds(sign), sign::name);
+            }
 
             put(TestObjectStore.FOR_LISTS, "ops/backup-status.json");
             assertFalse(files.marked().isUnused(), "the backup job writes no note into vault");

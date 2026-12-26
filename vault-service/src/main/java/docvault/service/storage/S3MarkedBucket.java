@@ -118,6 +118,15 @@ record S3MarkedBucket(S3Client client, String bucket, BucketRole role, BucketGua
     }
 
     @Override
+    public boolean holds(FileSign sign) {
+        return named(() ->
+                !client.listObjectsV2(
+                                request -> request.bucket(bucket).prefix(sign.prefix()).maxKeys(1))
+                        .contents()
+                        .isEmpty());
+    }
+
+    @Override
     public long countFiles() {
         return named(() -> {
             long count = 0;

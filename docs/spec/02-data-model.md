@@ -1444,6 +1444,7 @@ static long paddedLength(long length) {              // length = 8 + n
 | `vault`, `control` | `installation.json` | Marker of the bucket (12.4) | off |
 | `corpus` | `file/<uuid>`, `text/<uuid>`, `release/<uuid>` | Readable official data | off |
 | `control` | `deleted/<yyyy-mm-dd>/<uuid>.json` | Delete list | off |
+| `control` | `ops/backup-status.json`, `ops/backup-request.json` | State of the last backup, and the request for an extra one (part 09, section 20) | off |
 | `audit` | part 09, from the gate step | Daily copy of the access log | object lock |
 
 - `object_name` is random and is no record ID. No key, tag or metadata field holds a vault ID, a type or a size. The content type is always `application/octet-stream`.
@@ -1515,7 +1516,7 @@ The service is ready only when both guards are open. The marker proves only the 
 **Who writes the marker**
 
 1. **The first start:** the service itself, only while `marked_at` in `ops.installation` is empty. The ID is in the database before. `vault.stored_object` must have no row, so a database with files never takes an empty bucket by itself. Both buckets must be empty: no object, no old version and no delete mark. Two things do not count: our own marker with one version, and in `control` the keys below `ops/`, because the backup job can run before the first start. Each other key counts. The service writes each missing marker only if no file has this name (`If-None-Match: *`), reads it back, and then sets `marked_at`. So a stop between the two buckets heals at the next start, and two instances at the same time write the same ID.
-2. **Each other case:** a person, with the command `mark-storage`. When `marked_at` is set and a marker is missing, the service never writes it again.
+2. **Each other case:** a person, with the command `mark-storage`. When `marked_at` is set and a marker is missing, the service never writes it again. The same holds when `vault.stored_object` has a row before the first marking, for example in a database from before the marker, or in a restored one: the log says `wrong_bucket`, and a person looks and starts the command with `--real`.
 
 **The command `mark-storage`** of `vault-service` has the settings `docvault.storage.*` and the login of the worker role.
 
@@ -1523,8 +1524,16 @@ The service is ready only when both guards are open. The marker proves only the 
 - With `--real` it writes the markers that are missing, and sets `marked_at` if it is empty.
 - A marker with another ID stops it. Only `--real --replace <the other ID>` permits the change. A marker that nobody can read can be a damaged one of a live bucket, so it needs `--real --replace unreadable`. So nobody takes over the live bucket by mistake while they try a restore.
 - **A marker with the other role stops it always**, with our ID and with another one. Two names changed places then, and new markers would open both guards in front of the wrong buckets. A wrong name of a bucket needs a correction of the name and never this command.
+- **A file of another bucket stops it always.** Before the first write, the command looks into each bucket that has no marker of ours, for one file below each prefix of this table. No word permits it, and then neither bucket gets a marker. A person corrects the names, or takes the files away.
+
+| Bucket | Refused prefixes |
+|---|---|
+| `vault` | `deleted/`, `ops/` |
+| `control` | `o/` |
+| both | `file/`, `text/`, `release/` (corpus), and `current/`, `dumps/`, `removed/` (backup place) |
+
 - One run permits one replacement. When the two buckets need different words, a person looks at both, deletes one `installation.json` by hand, and starts the command for the other one.
-- It writes only lines of `SafeLog` (part 09, section 16): one `storage_marker_seen` for each bucket, with `bucket`, `marker` (`ours`, `missing`, `foreign`, `unreadable`), `installationId`, `markerId`, `markerBucket` (the role in the marker) and `count`. The end is `storage_marked` with the number of new markers, or `storage_mark_failed`. Its codes are those of `StoreFault`, and `command_not_valid`, `storage_config_not_valid`, `database_config_not_valid`, `database_refused`. The exit code is 0 or 1.
+- It writes only lines of `SafeLog` (part 09, section 16): one `storage_marker_seen` for each bucket, with `bucket`, `marker` (`ours`, `missing`, `foreign`, `unreadable`), `installationId`, `markerId`, `markerBucket` (the role in the marker), `otherFiles` and `count`. `otherFiles` is the kind of the first file of another bucket, and no name: `locked_file`, `delete_list`, `backup_note`, `corpus_file`, `corpus_text`, `corpus_release`, `backup_copy`, `backup_dump` or `backup_removed`. It is missing when there is none, and for a bucket with our marker. The end is `storage_marked` with the number of new markers, or `storage_mark_failed`. Its codes are those of `StoreFault`, and `other_files`, `command_not_valid`, `storage_config_not_valid`, `database_config_not_valid`, `database_refused`. The exit code is 0 or 1.
 
 **Restore.** `after-restore.sql` gives the database a new ID and sets `marked_at` if it is empty. So a restored copy never writes or deletes in the old live buckets, also when its settings still name them, and it never marks a bucket by itself. A person copies the objects back, only those below `o/`, looks at the names of the buckets, and starts `mark-storage` (part 09, section 21). `made_for` holds the number of the server and of the database for which the script made the ID. So a second run of the script changes nothing.
 
@@ -1533,7 +1542,9 @@ The service is ready only when both guards are open. The marker proves only the 
 - A copy of the database that starts without `after-restore.sql` has the ID of the original. The same holds for a copy of the disk of a database server on which the script ran once: `made_for` is the same there, so the script changes nothing. For such a copy, a person first sets `made_for` to empty.
 - The guard has the last answer. When somebody puts another bucket behind the same name while the service runs, the guard stays open until the next question: 10 s (T), and longer when S3 is slow.
 - Two instances at the first start need a storage that knows `If-None-Match`. A storage that ignores it takes the later marker. Both have the same ID, so this harms only two different installations that start at the same moment with the same empty buckets.
-- Two buckets **without** a marker whose names changed places are not found by `--real`. A person must compare the numbers of files that the command shows (part 09, section 21, step 6).
+- Two **empty** buckets without a marker whose names changed places are not found. No file is in them, so nothing is lost; from then on their markers hold the roles.
+- The copied delete list at its own backup place has the same keys as `control`. When its bucket stands as `control` in the settings, the command cannot see it. A person looks at the name.
+- Old versions and delete marks do not count as files of another bucket.
 
 ---
 
