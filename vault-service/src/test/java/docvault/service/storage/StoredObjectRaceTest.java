@@ -6,19 +6,31 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.service.db.Binder;
+import docvault.service.db.RowLocks;
 import docvault.service.db.SessionRows;
 import docvault.service.db.Tx;
 import docvault.service.session.TestMemory;
 import docvault.service.storage.TestFiles.Owner;
+import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.TestVaults;
+import docvault.service.vault.dao.VaultDao;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * What can happen while the content of a file is on its way (docs/spec/02, section 12.2). Each step
@@ -33,6 +45,8 @@ class StoredObjectRaceTest {
     private static final String TAKE =
             "UPDATE vault.stored_object SET state = 'DELETE_PENDING', delete_after = now()"
                     + " WHERE owner_id = ?";
+
+    private static final String HOLD_WEAKLY = "SELECT id::text FROM vault.vault FOR SHARE";
 
     private final TestFiles test = new TestFiles();
     private final TestMemory memory = test.memory;
@@ -160,6 +174,59 @@ class StoredObjectRaceTest {
 
     private static int take(Tx tx, Owner owner) {
         return tx.update(TAKE, statement -> statement.setObject(1, owner.record()));
+    }
+
+    /**
+     * All ends want the row of the vault at the same time. An end that has its data key first holds
+     * a weak lock on the row, and then two of them wait for each other. The database stops one with
+     * 40P01, and the service repeats it. So the test counts the transactions: two for each file.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3})
+    void endsAtTheSameTimeNeverWaitForEachOther(int files) throws InterruptedException {
+        Owner owner = test.owner();
+        Vaults vaults = new Vaults(new VaultDao());
+        OwnerWork counting = (tx, ref, open, file) -> assertTrue(vaults.holdRow(tx, ref));
+        int before = memory.tries();
+
+        int stored = 0;
+        try (ExecutorService threads = Executors.newFixedThreadPool(files)) {
+            for (Future<ObjectId> one : startWhileTheRowIsHeld(owner, files, counting, threads)) {
+                stored += isStored(one) ? 1 : 0;
+            }
+        }
+
+        assertEquals(
+                files + " stored, " + 2 * files + " transactions",
+                stored + " stored, " + (memory.tries() - before) + " transactions");
+        assertEquals(Collections.nCopies(files, "STORED key 1"), test.rows(owner));
+    }
+
+    /** The weak lock of another data key. It ends when each of the files waits for a lock. */
+    private List<Future<ObjectId>> startWhileTheRowIsHeld(
+            Owner owner, int files, OwnerWork work, ExecutorService threads) {
+        return memory.users.asUser(
+                memory.userOf(owner.vault()),
+                tx -> {
+                    tx.list(HOLD_WEAKLY, Binder.NONE, row -> row.getString(1));
+                    List<Future<ObjectId>> started = new ArrayList<>();
+                    for (int i = 0; i < files; i++) {
+                        started.add(
+                                threads.submit(
+                                        () -> test.write(owner, SIZE, new TestText(SIZE), work)));
+                    }
+                    RowLocks.untilSoManyWait(files);
+                    return started;
+                });
+    }
+
+    /** After a second deadlock the file is refused. */
+    private static boolean isStored(Future<ObjectId> file) throws InterruptedException {
+        try {
+            return file.get() != null;
+        } catch (ExecutionException e) {
+            return false;
+        }
     }
 
     /** Both have an own file and an own name. The record decides, and here the first end wins. */

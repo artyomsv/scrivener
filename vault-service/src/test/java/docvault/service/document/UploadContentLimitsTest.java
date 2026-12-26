@@ -93,7 +93,11 @@ class UploadContentLimitsTest {
         assertEquals("v1, 0, PLANNED", state(id));
     }
 
-    /** The other file is not committed yet when this one ends, so it counts only after a wait. */
+    /**
+     * The other file is not committed yet when this one ends, so it counts only after a wait. The
+     * data key alone waits here too. That an end holds the vault while it counts is proved by
+     * {@link #ofTwoFilesThatDoNotFitTogetherOneIsStored}.
+     */
     @Test
     void theLastSpaceThatGoesAtTheSameTimeIsSeen() throws Exception {
         users.asUser(sub, Limit.L15::fill);
