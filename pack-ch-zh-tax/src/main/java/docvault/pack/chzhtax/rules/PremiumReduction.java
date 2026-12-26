@@ -8,7 +8,6 @@ import docvault.pack.api.YearFacts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -39,10 +38,10 @@ record PremiumReduction(String lineId) implements Formula {
                             : included.isEmpty()
                                     && amounts.stream().noneMatch(ReturnFacts::isMoreThanZero);
             if (!clear || !ReturnFacts.areUsable(amounts)) {
-                return new Result(List.of(), Optional.of(PremiumTexts.REDUCTION));
+                return Result.unclear(PremiumTexts.REDUCTION);
             }
             if (!amounts.isEmpty() && !persons.areOfTheReturn(paper)) {
-                return new Result(List.of(), Optional.of(PremiumTexts.PERSON));
+                return Result.unclear(PremiumTexts.PERSON);
             }
             if (!amounts.isEmpty()) {
                 papers.add(paper);
