@@ -266,7 +266,16 @@ test_parts() {
   done
   all_ten 3
   [[ $(runs_of TEST-red-part) -eq 9 ]] || fail "repeat: the red run is not in exactly one part"
+  : >"$work/all-parts"
+  for part in 1 2 3 4 5; do
+    expect "repeat: part $part of 5" 0 repeat_part "$part/5" HEAD~3 "$ca"
+    finds "Part $part of 5: each test runs 2 of 10 times"
+    cat "$work/log" >>"$work/all-parts"
+  done
+  all_ten 5
   expect "repeat: a part that does not exist" 2 repeat_part 4/3 HEAD~3 "$ca"
+  expect "repeat: more parts than permitted" 2 repeat_part 1/6 HEAD~3 "$ca"
+  names "there is no part 1 of 6"
 
   change ci/repeat-browser-tests.sh 's/^\[\[ .part -gt .*/true/'
   expect "repeat: a planted fault loses one run" 0 repeat_part 1/3 HEAD~3 "$ca"
@@ -281,7 +290,13 @@ test_parts() {
   for name in {1..9}; do echo "test(\"TEST-$name\", () => {});"; done >"$copy/e2e/tests/TEST-many.spec.ts"
   commit_copy
   [[ $(parts_of HEAD~1) == 3 ]] || fail "repeat: nine tests in one file need three parts"
-  [[ $(parts_of HEAD~4) == 3 ]] || fail "repeat: more than three parts"
+  [[ $(parts_of HEAD~4) == 4 ]] || fail "repeat: four files need four parts"
+  for name in {10..17}; do echo "test(\"TEST-$name\", () => {});"; done >>"$copy/e2e/tests/TEST-many.spec.ts"
+  commit_copy
+  [[ $(parts_of HEAD~1) == 5 ]] || fail "repeat: 17 tests in one file need five parts"
+  for name in {18..40}; do echo "test(\"TEST-$name\", () => {});"; done >>"$copy/e2e/tests/TEST-many.spec.ts"
+  commit_copy
+  [[ $(parts_of HEAD~1) == 5 ]] || fail "repeat: more than five parts"
   echo 'const check = test; check("TEST-hidden", () => {});' >"$copy/e2e/tests/TEST-hidden.spec.ts"
   commit_copy
   [[ $(parts_of HEAD~1) == 1 ]] || fail "repeat: a file whose tests the count does not see needs one part"

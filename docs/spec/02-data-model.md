@@ -247,6 +247,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
 | `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `page`. No other |
+| `InstallationDao` | `ops.installation` | worker |
 | `RunnerStateDao`, `OpsReadDao` | `ops.runner_state`, sums for the operator page | worker |
 
 ---
@@ -757,6 +758,16 @@ CREATE TABLE ops.runner_state (
   CONSTRAINT runner_state_version_ck CHECK (version ~ '^[0-9A-Za-z.+-]{1,60}$'),
   CONSTRAINT runner_state_units_ck   CHECK (units >= 0)
 );
+
+-- V15__storage_installation.sql
+CREATE TABLE ops.installation (
+  only_one   BOOLEAN PRIMARY KEY DEFAULT true,
+  id         UUID NOT NULL DEFAULT gen_random_uuid(),
+  marked_at  TIMESTAMPTZ,                         -- when both buckets had their marker (12.4)
+  made_for   TEXT,                                -- set by after-restore.sql: server and database of this ID
+  CONSTRAINT installation_only_one_ck CHECK (only_one)
+);
+INSERT INTO ops.installation DEFAULT VALUES;
 ```
 
 - The result itself is an S3 object (`RESULT`), not a column. A result can arrive after the lock. Then only the worker role can store it, and this role never touches a `locked_` column.
@@ -1148,6 +1159,7 @@ CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
 | `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep` (only finds the users), back-channel logout, vault cookie with the login of another user (01, section 10.4) |
 | `session.unlock_check` | `id`, `sub`, `state`, `expires_at` | - | - | yes | `SessionSweep` |
 | `ops.runner_state` | all | all | all | yes | Runner heartbeat |
+| `ops.installation` | `id`, `marked_at` | - | `marked_at` | - | Marker of the buckets (12.4). The application role has no right |
 | `ops.flyway_schema_history` | `installed_rank`, `version`, `success` | - | - | - | Start check 5 (09, section 13) |
 
 Example of the form:
@@ -1432,8 +1444,10 @@ static long paddedLength(long length) {              // length = 8 + n
 | Bucket | Object key | Content | Versioning |
 |---|---|---|---|
 | `vault` | `o/<object_name>` | One locked stream. First byte: format version | off |
+| `vault`, `control` | `installation.json` | Marker of the bucket (12.4) | off |
 | `corpus` | `file/<uuid>`, `text/<uuid>`, `release/<uuid>` | Readable official data | off |
 | `control` | `deleted/<yyyy-mm-dd>/<uuid>.json` | Delete list | off |
+| `control` | `ops/backup-status.json`, `ops/backup-request.json` | State of the last backup, and the request for an extra one (part 09, section 20) | off |
 | `audit` | part 09, from the gate step | Daily copy of the access log | object lock |
 
 - `object_name` is random and is no record ID. No key, tag or metadata field holds a vault ID, a type or a size. The content type is always `application/octet-stream`.
@@ -1469,6 +1483,81 @@ Brake for the last case: if more than 1% of all objects, and more than 20 (T), h
 "Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references.
 
 If a provider forces versioning, the client deletes each version by its version ID. Part 09 tests this per provider.
+
+### 12.4 Marker of a bucket
+
+**Why.** The proof of a deletion is an empty list of versions. A bucket that exists but is the wrong one also gives an empty list. Then the row would go, and the locked file would stay for ever in the right bucket. A new file in the wrong bucket would be lost as soon as somebody corrects the name.
+
+The table `ops.installation` has one row with a random ID. The migration makes it, so all instances have the same one. It says which installation this is, and nothing about a user. The buckets `vault` and `control` each hold the file `installation.json`. Its key is outside of `o/` and `deleted/`, so no list and no purge finds it:
+
+```json
+{"installationId":"00000000-0000-4000-8000-000000000000","bucket":"vault"}
+```
+
+`bucket` is the role of the bucket and not its real name. So two names that changed places are found too.
+
+**The guard.** Each bucket has its own one. `vault-service` reads both markers at the start and then again and again (part 09, section 14.3). A guard is closed until the first good answer, and the last answer counts. It stands inside of the calls that write or delete in S3, so uploads, `DeletionRun`, `ObjectPurge` and the delete list all pass it.
+
+| Answer | Guard of this bucket | Code |
+|---|---|---|
+| The marker has the ID of the database and the right role | Open | - |
+| S3 answered: no marker, another ID, another role, or a text that nobody can read | Closed: nothing is written or deleted in this bucket | `wrong_bucket` |
+| No answer, or a fault of S3 | Closed | the fault of S3 (05, section 4) |
+
+The service is ready only when both guards are open. The marker proves only the right to read, and a deletion needs the list of versions. So with the first good marker after each start the service also asks each bucket for one version. A right that is lost later shows only as `deletion_run_failed` with `access_denied`.
+
+**A due deletion while a guard is closed.** The order stays: keys, rows, files, delete list (05, section 19).
+
+| Closed | What goes | What waits |
+|---|---|---|
+| `vault` | Data keys and rows. Nobody can open the file any more | The file, its row in `stored_object`, the entry in the delete list. The task stays in `ROWS` |
+| `control` | Data keys, rows and the file | The entry in the delete list. The task stays in `OBJECTS` |
+
+- The task is not `DONE` before its entry is written. So no entry and no page says "deleted" for a file that is still there.
+- **A gap stays:** a restore of an older backup brings the record back while its entry is missing. The same holds today while S3 is away. The entry cannot come first: it would say "deleted" before that is true. The service is not ready in this time, so somebody looks. Before a restore, a person writes down the open tasks of the old database if it still answers, and deletes these records again before anybody can log in (part 09, section 21, steps 1 and 9).
+
+**Who writes the marker**
+
+1. **The first start:** the service itself, only while `marked_at` in `ops.installation` is empty. The ID is in the database before. `vault.stored_object` must have no row, so a database with files never takes an empty bucket by itself. Both buckets must be empty: no object, no old version and no delete mark. Two things do not count: our own marker with one version, and in `control` the keys below `ops/`, because the backup job can run before the first start. Each other key counts. The service writes each missing marker only if no file has this name (`If-None-Match: *`), reads it back, and then sets `marked_at`. So a stop between the two buckets heals at the next start, and two instances at the same time write the same ID.
+2. **Each other case:** a person, with the command `mark-storage`. When `marked_at` is set and a marker is missing, the service never writes it again. The same holds when `vault.stored_object` has a row before the first marking, for example in a database from before the marker, or in a restored one: the log says `wrong_bucket`, and a person looks and starts the command with `--real`.
+
+**The command `mark-storage`** of `vault-service` has the settings `docvault.storage.*` and the login of the worker role.
+
+- Without `--real` it only looks. It shows the ID of the database, and for each bucket its role, its marker and the number of files below `o/` or `deleted/`.
+- With `--real` it writes the markers that are missing, and sets `marked_at` if it is empty.
+- A marker with another ID stops it. Only `--real --replace <the other ID>` permits the change. A marker that nobody can read can be a damaged one of a live bucket, so it needs `--real --replace unreadable`. So nobody takes over the live bucket by mistake while they try a restore.
+- **A marker with the other role stops it always**, with our ID and with another one. Two names changed places then, and new markers would open both guards in front of the wrong buckets. A wrong name of a bucket needs a correction of the name and never this command.
+- **A file of another bucket stops it always.** Before the first write, the command looks into each bucket that has no marker of ours, for one file below each prefix of this table. No word permits it, and then neither bucket gets a marker. A person corrects the names, or takes the files away.
+
+| Bucket | Refused prefixes |
+|---|---|
+| `vault` | `deleted/`, `ops/` |
+| `control` | `o/` |
+| both | `file/`, `text/`, `release/` (corpus), and `current/`, `dumps/`, `removed/` (backup place) |
+
+- One run permits one replacement. When the two buckets need different words, a person looks at both, deletes one `installation.json` by hand, and starts the command for the other one.
+- It writes only lines of `SafeLog` (part 09, section 16): one `storage_marker_seen` for each bucket, with `bucket`, `marker` (`ours`, `missing`, `foreign`, `unreadable`), `installationId`, `markerId`, `markerBucket` (the role in the marker), `otherFiles` and `count`. `otherFiles` is the kind of the first file of another bucket, and no name: `locked_file`, `delete_list`, `backup_note`, `corpus_file`, `corpus_text`, `corpus_release`, `backup_copy`, `backup_dump` or `backup_removed`. It is missing when there is none, and for a bucket with our marker. The end is `storage_marked` with the number of new markers, or `storage_mark_failed`. Its codes are those of `StoreFault`, and `other_files`, `command_not_valid`, `storage_config_not_valid`, `database_config_not_valid`, `database_refused`. The exit code is 0 or 1.
+
+**Restore.** `after-restore.sql` gives the database a new ID and sets `marked_at` if it is empty. So a restored copy never writes or deletes in the old live buckets, also when its settings still name them, and it never marks a bucket by itself. A person copies the objects back, only those below `o/`, looks at the names of the buckets, and starts `mark-storage` (part 09, section 21). `made_for` holds the number of the server and of the database for which the script made the ID. So a second run of the script changes nothing.
+
+What happens after each kind of restore:
+
+| Restored | Database and marker | Service |
+|---|---|---|
+| Only the database | The database has a new ID. The markers in the old buckets have the old one: `foreign` | Both guards stay closed, and it is not ready. Nothing is written or deleted in the old buckets. A person takes new buckets, or replaces the markers by name |
+| Only a bucket, into a new one | The database keeps its ID, and the new bucket has no marker: `missing`. `marked_at` is set, so the service writes none | The guard of this bucket stays closed until a person starts `mark-storage --real`. If the copy brought our own marker with the right role, the guard opens: the database and the bucket belong together. The old bucket, if it still exists, keeps files that nobody deletes any more, so a person deletes it |
+| Both | A new ID, and no marker in the new buckets: `missing`. A copied old marker is `foreign` | As in the first row: closed until a person decides |
+
+The first and the last row need `after-restore.sql`. Without it the restored database has the old ID, and its old deletion tasks run in the old buckets. This is the first limit below.
+
+**Limits**
+
+- A copy of the database that starts without `after-restore.sql` has the ID of the original. The same holds for a copy of the disk of a database server on which the script ran once: `made_for` is the same there, so the script changes nothing. For such a copy, a person first sets `made_for` to empty.
+- The guard has the last answer. When somebody puts another bucket behind the same name while the service runs, the guard stays open until the next question: 10 s (T), and longer when S3 is slow.
+- Two instances at the first start need a storage that knows `If-None-Match`. A storage that ignores it takes the later marker. Both have the same ID, so this harms only two different installations that start at the same moment with the same empty buckets.
+- Two **empty** buckets without a marker whose names changed places are not found. No file is in them, so nothing is lost; from then on their markers hold the roles.
+- The copied delete list at its own backup place has the same keys as `control`. When its bucket stands as `control` in the settings, the command cannot see it. A person looks at the name.
+- Old versions and delete marks do not count as files of another bucket.
 
 ---
 
@@ -1602,7 +1691,7 @@ The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of
 - After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
 - An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
 - A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
-- A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list. When the fault is one of the whole storage, the round ends.
+- A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list. The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
 
 | Target | Special rule |

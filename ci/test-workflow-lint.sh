@@ -117,6 +117,39 @@ test_triggers_and_runners() {
   runner "a runner that an expression decides" '${{ github.ref_name }}'
 }
 
+base_fault() { # title, value of BASE, more texts...
+  local title=$1 value=$2
+  shift 2
+  steps "$title" $'      - run: echo "$BASE"\n        env:\n          BASE: '"$value" \
+    "$planted: compares with the base of the pull request, use refs/remotes/origin/master: " "$@"
+}
+
+test_base() {
+  local short="$planted: short name of a branch, use refs/remotes/origin/: "
+  local step=$'        env:\n          BASE_NAME: ${{ github.event.pull_request.base.ref }}\n        run: '
+  base_fault "the base of the pull request" '${{ github.event.pull_request.base.sha }}'
+  base_fault "the base in brackets" "\${{ github.event.pull_request.base['sha'] }}"
+  base_fault "the base with all names in brackets" "\${{ github['event']['pull_request']['base']['sha'] }}"
+  base_fault "the base with other letters" '${{ github.event.pull_request.Base.SHA }}'
+  base_fault "the name of the base" '${{ github.event.pull_request.base.ref }}'
+  base_fault "the name of the base from github" 'origin/${{ github.base_ref }}' "$short"
+  base_fault "the full name of the base from github" 'refs/remotes/origin/${{ github.BASE_REF }}'
+  steps "the name of the base from the machine" '      - run: git diff "refs/remotes/origin/$GITHUB_BASE_REF"' \
+    "$planted: compares with the base of the pull request, use refs/remotes/origin/master: "
+  steps "master by its short name" $'      - run: echo "$BASE"\n        env:\n          BASE: origin/master' "$short"
+  steps "the name of the base for another script" $'      - name: TEST\n'"$step"'ci/changes.sh "$BASE_NAME"' \
+    "$planted: compares with the base of the pull request, use refs/remotes/origin/master: "
+  steps "the name of the base in another variable" \
+    $'      - name: TEST\n'"${step/BASE_NAME:/TEST_NAME:}"'ci/base-check.sh "$BASE_NAME" HEAD "$HEAD"' \
+    "$planted: compares with the base of the pull request, use refs/remotes/origin/master: "
+  workflow push ubuntu-24.04 $'      - name: TEST\n'"$step"$'ci/base-check.sh "$BASE_NAME" HEAD "$HEAD"
+      - run: echo "$TEST_TEXT $BASE"
+        env:
+          TEST_TEXT: database.sha256 and base.reference
+          BASE: refs/remotes/origin/master' | plant "$planted"
+  expect "the check of the base, the full name of master and harmless text" 0
+}
+
 test_run() {
   steps "a title inside run" '      - run: echo "${{ github.event.pull_request.title }}"' \
     "$planted: expression inside run, use env: " "template-injection" "RED  actionlint"
@@ -198,6 +231,7 @@ test_not_run() {
 test_clean
 test_actions
 test_triggers_and_runners
+test_base
 test_run
 test_logins
 test_tools

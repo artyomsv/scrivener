@@ -35,6 +35,10 @@ export const de: Record<string, string> = {
     "Rente, Liegenschaft, Unterhalt, Selbständigkeit, Erbschaft",
   "ch-zh-tax.type.other": "Andere",
   "ch-zh-tax.check.salary": "Lohnausweis",
+  "ch-zh-tax.check.salary_again":
+    "Lohnausweis eines Arbeitgebers vom letzten Jahr",
+  "ch-zh-tax.check.bank_again":
+    "Steuerauszug oder Zins- und Kapitalausweis einer Bank vom letzten Jahr",
   "ch-zh-tax.check.bank": "Steuerauszug oder Zins- und Kapitalausweis der Bank",
   "ch-zh-tax.check.premiums": "Prämienbescheinigung der Krankenkasse",
   "ch-zh-tax.check.health_costs": "Belege für Krankheits- und Unfallkosten",
@@ -48,6 +52,9 @@ export const de: Record<string, string> = {
   "ch-zh-tax.check.donations": "Spendenbescheinigungen",
   "ch-zh-tax.check.education": "Rechnungen für Aus- und Weiterbildung",
   "ch-zh-tax.check.transport": "Abonnement für den Arbeitsweg",
+  "ch-zh-tax.check.last_return": "Steuererklärung des letzten Jahres",
+  "ch-zh-tax.check.last_decision":
+    "Einschätzungsentscheid oder Veranlagungsverfügung des letzten Jahres",
   "ch-zh-tax.field.period_from": "Lohnperiode von",
   "ch-zh-tax.field.period_to": "Lohnperiode bis",
   "ch-zh-tax.field.free_transport":

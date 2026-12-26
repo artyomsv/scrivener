@@ -6,7 +6,7 @@
 #   ci/repeat-browser-tests.sh --list <base> <head>
 #   ci/repeat-browser-tests.sh --parts <base> <head>
 #
-# With more tests, 2 or 3 machines share the 10 runs. Each part runs all listed tests, for example 4, 3
+# With more tests, 2 to 5 machines share the 10 runs. Each part runs all listed tests, for example 4, 3
 # and 3 times. So the parts have nearly equal work, and no test gets lost between them. --parts prints how many
 # parts are needed, and 0 when there is no such test.
 # It compares with the point where the branch started. The stack must run already.
@@ -16,8 +16,9 @@ set -euo pipefail
 
 max_seconds=180
 repeats=10
-max_parts=3
+max_parts=5
 # 10 runs of one test with the real service need up to 40 s with two workers: 4 tests fill one machine.
+# On 26.12.2026, 22 tests needed 39 to 48 s for one run of all. So 5 machines with 2 runs have room for about 40.
 tests_per_part=4
 
 fail() {
