@@ -68,7 +68,7 @@ This repository is public.
 
 - Once per clone: `git config core.hooksPath ci/hooks`. The hook runs the secret scan and the file guard on the staged files, and checks staged changelog fragments.
 - Each check is a script in `ci/` with an exit code. A workflow only calls it.
-- **Each guard has a self-test with a planted fault.** A search that finds nothing must first find a planted marker.
+- **Each guard has a self-test with a planted fault.** A search that finds nothing must first find a planted marker. The self-test is a step of one job `self-tests-...`, and each file that it reads has a row in `ci/changes.paths`; `ci/self-tests.mjs` checks both.
 - A new top-level folder or a new job needs a row in `ci/changes.paths`. A path without a row switches on every job.
 - Workflows: `contents: read`, foreign actions pinned to a full commit ID with the version in a comment, a time limit per job, no secret in a pull request, no `pull_request_target`.
 - Versions are fixed numbers in their one home: `gradle/libs.versions.toml`, `ui/package.json`, `e2e/package.json`, `docproc/requirements.txt`, `docproc/dev/requirements.txt`, `tools/test-files/requirements.txt`, `deploy/images.lock`, `ci/tools.lock`. Each download is checked with SHA-256.
