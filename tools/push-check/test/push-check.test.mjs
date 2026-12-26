@@ -1,0 +1,363 @@
+// Tests the parts of ci/push-check.sh without Docker. ci/test-push-check.sh tests it with real images.
+
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import zlib from "node:zlib";
+import { readTar, readZip } from "../archives.mjs";
+import { linesOf, readSearch, secretNames, settingsOf } from "../check.mjs";
+import { look, textOf } from "../content.mjs";
+import { missingFiles, packageFiles, readImage } from "../image.mjs";
+import { isKnown, isNamed, kindOf, readRows } from "../rows.mjs";
+import { save, tar, zip } from "./kit.mjs";
+
+/** The findings and the places of the texts of one file. */
+function lookAt(name, content, isTestDocument = () => false) {
+  const found = [];
+  const texts = {};
+  look(
+    { path: name, bytes: Buffer.from(content) },
+    {
+      found: (rule, place) => found.push(`${rule} ${place}`),
+      text: (text, place) => (texts[place] = text),
+      isTestDocument,
+    },
+  );
+  return { found, texts };
+}
+
+test("a file inside of a JAR inside of a tar is read", () => {
+  const jar = zip({ "a/TEXT.txt": "content of the file", "b.txt": "x" });
+  const { found, texts } = lookAt(
+    "app/x.tgz",
+    zlib.gzipSync(tar([{ path: "in/y.jar", content: jar }])),
+  );
+  assert.deepEqual(found, []);
+  assert.deepEqual(texts, {
+    "app/x.tgz!!in/y.jar!a/TEXT.txt": "content of the file",
+    "app/x.tgz!!in/y.jar!b.txt": "x",
+  });
+});
+
+test("the name of an archive does not decide", () => {
+  assert.deepEqual(
+    Object.keys(lookAt("app/x.txt", zip({ "a.txt": "x" })).texts),
+    ["app/x.txt!a.txt"],
+  );
+});
+
+for (const [title, name, content, rule] of [
+  ["a file with settings", "app/.env", "x", "secret-file app/.env"],
+  [
+    "a file with settings and an end",
+    "app/.env.local",
+    "x",
+    "secret-file app/.env.local",
+  ],
+  [
+    "a file with settings in an archive",
+    "a.jar",
+    zip({ ".env": "x" }),
+    "secret-file a.jar!.env",
+  ],
+  ["a key store", "app/a.p12", "x", "secret-file app/a.p12"],
+  [
+    "a file with a test name",
+    "app/TEST-a.txt",
+    "x",
+    "test-file app/TEST-a.txt",
+  ],
+  [
+    "a document with another name",
+    "app/a.txt",
+    "%PDF-1.7",
+    "document app/a.txt",
+  ],
+  ["a document by its name", "app/a.docx", "x", "document app/a.docx"],
+  [
+    "a document in an archive",
+    "a.jar",
+    zip({ "a.bin": "%PDF-1.7" }),
+    "document a.jar!a.bin",
+  ],
+  [
+    "a picture",
+    "app/a",
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    "picture app/a",
+  ],
+  [
+    "the home of a person",
+    "app/a.txt",
+    `x /ho${""}me/TEST-person/x`,
+    "developer-path app/a.txt",
+  ],
+  [
+    "a home on Windows",
+    "app/a.txt",
+    `C:\\\\Us${""}ers\\\\TEST-person\\\\x`,
+    "developer-path app/a.txt",
+  ],
+  [
+    "an archive that nothing opens",
+    "app/a",
+    Buffer.from("28b52ffd00", "hex"),
+    "closed-archive app/a",
+  ],
+  [
+    "a broken archive",
+    "app/a.zip",
+    Buffer.from("504b03040000", "hex"),
+    "closed-archive app/a.zip",
+  ],
+]) {
+  test(`planted fault: ${title}`, () => {
+    assert.deepEqual(lookAt(name, content).found, [rule]);
+  });
+}
+
+test("planted fault: a file of testdata/ with another name", () => {
+  const { found } = lookAt(
+    "app/a.json",
+    "{}",
+    (bytes) => bytes.toString() === "{}",
+  );
+  assert.deepEqual(found, ["test-document app/a.json"]);
+});
+
+test("planted fault: an archive in an archive without an end", () => {
+  let bytes = zip({ "a.txt": "x" });
+  for (let i = 0; i < 6; i++) bytes = zip({ a: bytes });
+  assert.deepEqual(lookAt("x", bytes).found, ["closed-archive x!a!a!a!a!a"]);
+});
+
+test("harmless names and texts are no findings", () => {
+  assert.deepEqual(
+    lookAt("app/environment.txt", "/home/runner/work/x /home/x C:\\Windows")
+      .found,
+    [],
+  );
+  assert.deepEqual(lookAt("app/LATEST-news.txt", "").found, []);
+});
+
+test("the text of a program is each longer row of signs", () => {
+  assert.equal(textOf(Buffer.from("\0\x01TEST-text\0short\0")), "TEST-text\n");
+  const inClass = Buffer.concat([
+    Buffer.from([0xca, 0xfe, 0xba, 0xbe, 1, 0, 0x41]),
+    Buffer.from("TEST-text-in-a-class"),
+  ]);
+  assert.equal(textOf(inClass), "TEST-text-in-a-class\n");
+  assert.equal(textOf(Buffer.from("\ufeffTEST", "utf16le")).slice(1), "TEST");
+});
+
+test("a tar file gives its files, links and long names", () => {
+  const long = `${"a/".repeat(80)}x`;
+  const record = `path=${long}\n`;
+  const pax = `${record.length + 4} ${record}`;
+  const entries = readTar(
+    tar([
+      { path: "pax", type: "x", content: pax },
+      { path: "short", content: "TEST" },
+      { path: "link", type: "2", link: "/TEST" },
+    ]),
+  );
+  assert.deepEqual(
+    entries.map((entry) => [
+      entry.path,
+      entry.type,
+      entry.link,
+      entry.bytes.toString(),
+    ]),
+    [
+      [long, "0", "", "TEST"],
+      ["link", "2", "/TEST", ""],
+    ],
+  );
+});
+
+test("a tar file that is not complete is refused", () => {
+  const bytes = tar([{ path: "a", content: "TEST" }]);
+  assert.throws(() => readTar(bytes.subarray(0, 1024)), /has no end/);
+  assert.throws(() => readTar(bytes.subarray(0, 514)), /no end|in the middle/);
+  bytes[0] = 0x62;
+  assert.throws(() => readTar(bytes), /check sum/);
+});
+
+test("a zip file with a password is refused", () => {
+  const bytes = zip({ a: "TEST" });
+  bytes[bytes.indexOf(Buffer.from("PK\x01\x02")) + 8] = 1;
+  assert.throws(() => readZip(bytes), /password/);
+});
+
+function image(t, layers, config) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "push-check-"));
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  save(folder, layers, config);
+  return folder;
+}
+
+const LIST = "lib/apk/db/installed";
+const sha1 = (text) => crypto.createHash("sha1").update(text).digest("base64");
+
+test("a file of a package is known only with its own content", (t) => {
+  const list = `P:TEST\nF:bin\nR:a\nZ:Q1${sha1("good")}\nF:\nR:b\nZ:Q1${sha1("good")}\n`;
+  assert.deepEqual([...packageFiles(list).keys()], ["bin/a", "b"]);
+  const { layers, isOfPackage } = readImage(
+    image(t, [
+      tar([
+        { path: LIST, content: list },
+        { path: "bin/a", content: "good" },
+        { path: "./b", content: "changed" },
+      ]),
+    ]),
+  );
+  assert.deepEqual(layers[0].map(isOfPackage), [false, true, false]);
+});
+
+test("planted fault: an image without a layer", (t) => {
+  assert.throws(() => readImage(image(t, [])), /has no layer/);
+});
+
+test("planted fault: a layer is missing or is another one", (t) => {
+  const folder = image(t, [tar([{ path: "a" }]), tar([{ path: "b" }])]);
+  fs.writeFileSync(path.join(folder, "layer-1"), tar([]));
+  assert.throws(() => readImage(folder), /is not the one of the image/);
+  fs.writeFileSync(
+    path.join(folder, "manifest.json"),
+    JSON.stringify([{ Config: "settings", Layers: ["layer-0"] }]),
+  );
+  assert.throws(() => readImage(folder), /a layer of the image is missing/);
+});
+
+test("planted fault: the finished image has a file that no layer has", (t) => {
+  const { layers } = readImage(
+    image(t, [tar([{ path: "a/", type: "5" }, { path: "a/b" }])]),
+  );
+  assert.deepEqual(
+    missingFiles(layers, "a/\na/b\n.dockerenv\netc/hosts\n"),
+    [],
+  );
+  assert.deepEqual(missingFiles(layers, "a/b\na/c\n"), ["a/c"]);
+  assert.throws(() => missingFiles(layers, "a/\n"), /has no file/);
+});
+
+const ROWS = [
+  "# TEST",
+  "own      one  app/our.*.jar",
+  "foreign  one  app/*.jar",
+  "own      *    data/**",
+  "known    TEST-rule  app/a-*.jar!**  TEST reason",
+].join("\n");
+
+test("the first row that fits decides about a file", () => {
+  const rows = readRows(ROWS);
+  assert.equal(kindOf(rows, "one", "app/our.a.jar"), "own");
+  assert.equal(kindOf(rows, "one", "app/a.jar"), "foreign");
+  assert.equal(kindOf(rows, "two", "app/a.jar"), undefined);
+  assert.equal(kindOf(rows, "two", "data/a/b"), "own");
+  assert.equal(kindOf(rows, "one", "app/b/a.jar"), undefined);
+});
+
+test("a file with a test name needs a row with exactly this path", () => {
+  const rows = readRows(
+    "own  one  TEST-file\nown  one  app/*\nown  *  TEST-other",
+  );
+  assert.equal(isNamed(rows, "one", "TEST-file"), true);
+  assert.equal(isNamed(rows, "two", "TEST-file"), false);
+  assert.equal(isNamed(rows, "one", "app/TEST-file"), false);
+  assert.equal(isNamed(rows, "one", "TEST-other"), false);
+});
+
+test("a known text helps only its rule and its foreign file", () => {
+  const rows = readRows(ROWS);
+  const finding = { rule: "TEST-rule", path: "app/a-1.jar!b/c", own: false };
+  assert.equal(isKnown(rows, finding), true);
+  assert.equal(isKnown(rows, { ...finding, own: true }), false);
+  assert.equal(isKnown(rows, { ...finding, rule: "TEST-other" }), false);
+  assert.equal(isKnown(rows, { ...finding, path: "app/b-1.jar!b/c" }), false);
+});
+
+test("wrong rows are refused", () => {
+  assert.throws(() => readRows("own  one\n"), /line 1/);
+  assert.throws(() => readRows(`${ROWS}\nknown  a  b\n`), /line 6/);
+  assert.throws(() => readRows(`${ROWS}\nTEST  a  b\n`), /line 6/);
+  assert.throws(() => readRows("# TEST\n"), /permit no file/);
+});
+
+test("a variable or a label can hold a secret by its name", () => {
+  const settings = {
+    config: {
+      Env: ["PATH=/bin", "TEST_TOKEN=x", "TEST_TOKEN_FILE=/x", "EMPTY_SECRET="],
+      Labels: { "test.password": "x", title: "x" },
+    },
+  };
+  assert.deepEqual(secretNames(settings), [
+    "(variables) TEST_TOKEN",
+    "(labels) test.password",
+  ]);
+  assert.deepEqual(secretNames({}), []);
+});
+
+const END =
+  "secret-scan: found a value in the staged changes. The value is not printed; look at the place\n";
+const PLANTED = 'FOUND docvault-ahv-number "planted.txt" line 1\n';
+
+test("a search gives each place of a text", () => {
+  const places = [[{ path: "a" }], [{ path: "b" }, { path: "c" }]];
+  assert.deepEqual(
+    readSearch(`${PLANTED}FOUND TEST-rule "1.txt" line 3\n${END}`, places),
+    [
+      { path: "b", rule: "TEST-rule", line: 3 },
+      { path: "c", rule: "TEST-rule", line: 3 },
+    ],
+  );
+});
+
+test("planted fault: a search that did not work", () => {
+  assert.throws(() => readSearch(END, []), /planted value/);
+  assert.throws(() => readSearch(PLANTED, []), /planted value/);
+  assert.throws(() => readSearch("", []), /planted value/);
+  assert.throws(
+    () => readSearch(`${PLANTED}FOUND x\n${END}`, []),
+    /cannot be read/,
+  );
+});
+
+test("the settings have a part for the variables, the labels and the history", () => {
+  const parts = settingsOf({
+    config: { Env: ["A=1"], Labels: { b: "2" }, User: "3" },
+    history: [{ created_by: "4" }],
+  });
+  assert.deepEqual(
+    parts.map(({ place, text }) => [place, text.replaceAll(/\D/g, "")]),
+    [
+      ["(variables)", "1"],
+      ["(labels)", "2"],
+      ["(history)", "4"],
+      ["(other settings)", "3"],
+    ],
+  );
+});
+
+test("a name that holds a secret is not printed", () => {
+  const names = { a: ["app/x", "app/secret.jar"], b: ["app/secret.jar"] };
+  const lines = linesOf(
+    [
+      { image: "a", rule: "TEST-rule", path: "(names)", layer: 0, line: 2 },
+      { image: "a", rule: "not-permitted", path: "app/secret.jar" },
+      { image: "a", rule: "document", path: "app/secret.jar!x" },
+      { image: "a", rule: "document", path: "app/x", layer: 3 },
+      { image: "a", rule: "document", path: "app/x", layer: 3 },
+    ],
+    names,
+  );
+  assert.deepEqual(lines, [
+    'RED  a: TEST-rule in "(names)"',
+    'RED  a: not-permitted in "(a name with a secret)"',
+    'RED  a: document in "(a name with a secret)"',
+    'RED  a: document in "/app/x", layer 3',
+  ]);
+});

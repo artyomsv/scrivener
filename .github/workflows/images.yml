@@ -146,7 +146,7 @@ jobs:
         id: changes
         run: |
           images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
-          for step in java node build component-page component-pictures; do
+          for step in java node build component-page component-pictures push-check; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
@@ -187,6 +187,13 @@ jobs:
           path: e2e/component-page/test-results/
           retention-days: 7
           if-no-files-found: error
+      # After the browser, because each of the two needs all cores.
+      - name: The images hold nothing that must stay private
+        id: push-check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          ci/timed.sh "The images hold nothing that must stay private" ci/push-check.sh
+          ci/timed.sh "The look into the images finds planted faults" ci/test-push-check.sh
       - name: Result of all steps
         if: always()
         env:

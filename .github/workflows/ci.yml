@@ -141,6 +141,9 @@ jobs:
       - name: The writer and the check of a release find planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/release/test/*.test.mjs
+      - name: The reader of images finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/push-check/test/*.test.mjs
       - name: The reader of Flyway files finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/migrations/test/*.test.mjs

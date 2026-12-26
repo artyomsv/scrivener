@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests ci/changes.sh, ci/gate.sh, ci/gate-needs.sh and ci/review-list.sh without GitHub. Needs bash,
+# Tests ci/changes.sh, ci/gate.sh, ci/gate-needs.sh, ci/review-list.sh and the limit of
+# ci/planted-faults.sh without GitHub. Needs bash,
 # git and jq. First the scripts must pass all cases. Then each planted fault in a copy of the scripts must
 # turn the named case red, so a case that tests nothing is found.
 # shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$name".
@@ -217,13 +218,37 @@ test_gate_needs() {
   same "needs: no jobs" "exit 2" "$(needs "")"
 }
 
+most_at_once() { # The most faults that ran at the same time on a machine with 2 cores
+  (
+    work=$(mktemp -d "$work/limit.XXXXXX")
+    # shellcheck source=ci/planted-faults.sh
+    . "$scripts/planted-faults.sh"
+    # A test may have a function with this name. It must not switch off the limit.
+    jobs() { :; }
+    nproc() { echo 2; }
+    same() { :; }
+    one() {
+      echo 1 >>"$work/log"
+      sleep 0.5
+      echo -1 >>"$work/log"
+    }
+    for _ in 1 2 3 4 5; do fault_later TEST one; done
+    fault_results
+    awk '{ now += $1; if (now > most) most = now } END { print most }' "$work/log"
+  )
+}
+
+test_fault_limit() {
+  same "faults: as many at the same time as cores, never more" 2 "$(most_at_once)"
+}
+
 plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, script, sed command
 
 find_fault() { # as for "plant"
   local copy out code=0
   copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$scripts/changes.sh" "$scripts/changes.paths" "$scripts/gate.sh" "$scripts/gate-needs.sh" \
-    "$scripts/review-list.sh" "$copy"
+    "$scripts/review-list.sh" "$scripts/planted-faults.sh" "$copy"
   sed "$3" "$copy/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
     echo "the sed command changed nothing in $2"
@@ -242,6 +267,7 @@ test_paths
 test_commits
 test_gate
 test_gate_needs
+test_fault_limit
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "an unknown path switches on everything" changes.sh 's/everything "unknown path.*/true/'
   plant "a lock file in an unknown folder is unknown" changes.sh 's/\[\[ .* == extra \]\] || known=yes/known=yes/'
@@ -276,6 +302,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "gate: a red step that may continue" gate.sh 's/.value.outcome/.value.conclusion/'
   plant "gate: a cancelled job" gate.sh 's/if $result == "success"/if ($result == "success" or $result == "cancelled")/'
   plant "gate: a skipped job that has work" gate.sh 's/ and $switch\[.key\] == "false"//'
+  plant "faults: as many at the same time as cores, never more" planted-faults.sh 's/builtin jobs/jobs/'
   fault_results
 fi
 

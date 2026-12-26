@@ -32,4 +32,5 @@ CMD ["nginx", "-g", "daemon off;"]
 # hadolint ignore=DL3006
 FROM ${FOREIGN_ALPINE} AS base-ops
 # hadolint ignore=DL3017,DL3018
-RUN apk --no-cache upgrade && apk --no-cache add age bash postgresql18-client rclone
+RUN apk --no-cache upgrade && apk --no-cache add age bash postgresql18-client rclone \
+  && rm -f /var/cache/apk/*

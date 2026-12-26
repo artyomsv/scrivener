@@ -1,0 +1,68 @@
+# The files that an image may have, and known texts in foreign files. Read by ci/push-check.sh (part 11,
+# section 9.6, rule 2). Two or more spaces stand between the columns. "*" is a part of a name, "**" also
+# goes over folders. The first row that fits decides.
+#
+#   own      <image>  <path>           our file: each finding in it is red
+#   foreign  <image>  <path>           a file of somebody else. "known" can permit a finding in it
+#   known    <rule>   <path>  <reason>
+#
+# The image "*" is each image. A file of an Alpine package needs no row when its content is the one of the
+# package. "!" stands before a file inside of an archive. A "known" row is only for a text that everybody
+# can read in the foreign program, and never for our files.
+
+own      *              licenses/LICENSE
+own      *              licenses/NOTICE
+own      *              licenses/libraries/*.txt
+foreign  *              etc/apk/arch
+foreign  *              etc/apk/repositories
+foreign  *              etc/apk/world
+foreign  *              etc/group
+foreign  *              etc/group-
+foreign  *              etc/passwd
+foreign  *              etc/passwd-
+foreign  *              etc/shadow
+foreign  *              etc/shadow-
+foreign  *              lib/apk/db/*
+foreign  *              var/log/apk.log
+
+own      vault-service  app/app/vault-service-*.jar
+own      vault-service  app/java.options
+own      vault-service  app/lib/main/docvault.*.jar
+own      vault-service  app/quarkus-run.jar
+own      vault-service  app/quarkus/*
+foreign  vault-service  app/lib/boot/*.jar
+foreign  vault-service  app/lib/main/*.jar
+foreign  vault-service  __cacert_entrypoint.sh
+foreign  vault-service  opt/java/openjdk/**
+foreign  vault-service  usr/share/fonts/dejavu/fonts.*
+foreign  vault-service  var/cache/fontconfig/*
+
+own      web            app/nginx.conf
+own      web            app/start.sh
+own      web            srv/ui/**
+foreign  web            docker-entrypoint.d/*
+foreign  web            docker-entrypoint.sh
+foreign  web            etc/apk/keys/nginx_signing.rsa.pub
+
+own      ops-tools      ops/*
+own      ops-tools      ops/keycloak/refused-passwords.txt
+own      ops-tools      ops/keycloak/start.sh
+
+own      test-push      TEST-file
+
+known  age-secret-key        usr/bin/age-keygen  The start of each key as a text of the program
+known  docvault-code-compact  usr/bin/rclone  A row of letters in the program
+known  docvault-code-groups  usr/bin/rclone  A row of letters in the program
+known  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/*.class  The pattern that reads such a key
+known  generic-api-key       app/lib/main/io.smallrye.smallrye-jwt-*.jar!**  Names of settings
+known  generic-api-key       app/lib/main/org.bitbucket.b_c.jose4j-*.jar!**  A text of a message
+known  generic-api-key       app/lib/main/software.amazon.awssdk.regions-*.jar!**  Names of services
+known  generic-api-key       opt/java/openjdk/conf/security/java.security  An example in a comment
+known  generic-api-key       sbin/apk  Names of functions
+known  generic-api-key       usr/bin/age  Names of functions
+known  generic-api-key       usr/bin/age-keygen  Names of functions
+known  generic-api-key       usr/bin/openssl  Names of options
+known  generic-api-key       usr/bin/rclone  Names of settings
+known  picture               app/lib/main/io.vertx.vertx-web-*.jar!META-INF/vertx/web/favicon.ico  The picture of the library
+known  private-key           app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/*.class  The pattern that reads such a key
+known  private-key           app/lib/main/io.smallrye.certs.smallrye-private-key-pem-parser-*.jar!**  The pattern that reads such a key
