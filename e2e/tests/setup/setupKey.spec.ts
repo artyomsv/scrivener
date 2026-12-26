@@ -74,7 +74,9 @@ test(
     ).toHaveCount(0);
 
     await press(page, DONE);
-    await expect(stepHeading(page, "Check the key")).toBeFocused();
+    await expect(
+      stepHeading(page, "Type the key from the paper"),
+    ).toBeFocused();
     expect(await vaultCode.isShown()).toBe(false);
     expect(await vaultCode.places()).toEqual([]);
     await expect(page).not.toHaveTitle("Recovery key");

@@ -2,7 +2,6 @@ import type { ReactElement, ReactNode } from "react";
 import { Navigate } from "react-router";
 import { Button } from "../../design/primitives/Button";
 import { ErrorPanel } from "../../design/primitives/ErrorPanel";
-import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { Skeleton } from "../../design/primitives/Skeleton";
 import { errorText } from "../../i18n/codeText";
 import { useText } from "../../i18n/useText";
@@ -12,16 +11,17 @@ import { HOME } from "../pages";
 import { ChangedNotice } from "./ChangedNotice";
 import { checkStep, factsOf, type Shown } from "./checkStep";
 import { PrivacyFacts } from "./PrivacyFacts";
+import { checkKeyStep, warningStep } from "./lastSteps";
 import { LOADING, SetupFrame } from "./SetupFrame";
 import { continueStep, hiddenKeyStep, shownKeyStep } from "./keySteps";
 import { ShowButton } from "./ShowButton";
 import { useSetup } from "./useSetup";
 
-/** P02. The last two steps come with E10-21. */
+/** P02, the first run. */
 export function SetupPage({ appName }: { appName: string }): ReactElement {
   const text = useText();
   const { part, newCode, codeCheck, newKey, continued, ...rest } = useSetup();
-  const { isOver, hasVault, vault, adminPath, toCode } = rest;
+  const { keyCheck, ending, isOver, hasVault, vault, adminPath, toCode } = rest;
 
   const apart = {
     title: text("setup.apart"),
@@ -136,19 +136,11 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
       case "KEY_HIDDEN":
         return hiddenKeyStep(text, newKey);
       case "KEY_SHOWN":
-        return shownKeyStep(text, appName, newKey, () => {
-          newCode.goTo("KEY_CHECK");
-        });
+        return shownKeyStep(text, appName, newKey);
       case "KEY_CHECK":
-        return {
-          step: 5,
-          title: text("setup.check_key"),
-          children: (
-            <NoticeBar tone="info" title={text("setup.not_ready")}>
-              {text("setup.not_ready_text")}
-            </NoticeBar>
-          ),
-        };
+        return checkKeyStep(text, keyCheck);
+      case "WARNING":
+        return warningStep(text, newKey.facts.keyNumber, ending);
     }
   }
 
@@ -166,7 +158,8 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
   if (isOver) return <Navigate to={HOME} replace />;
   const { children, ...shown } = shownNow();
   const hasChanged =
-    newCode.reason === "CHANGED" && ["HIDDEN", "CHECK"].includes(part);
+    newCode.reason === "CHANGED" &&
+    ["HIDDEN", "CHECK", "CONTINUE"].includes(part);
   return (
     <SetupFrame part={part} adminPath={adminPath} {...shown}>
       {hasChanged && <ChangedNotice />}
