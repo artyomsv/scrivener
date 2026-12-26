@@ -147,7 +147,7 @@ class ErrorMapperTest {
     void ourOwnFaultShowsNoTextInTheAnswerAndInTheLog(String path, String errorClass) {
         AtomicReference<HttpResponse<String>> answer = new AtomicReference<>();
 
-        List<JsonObject> lines = LogLines.of(() -> answer.set(getOrStop(path)));
+        List<JsonObject> lines = LogLines.ofRequests(() -> answer.set(getOrStop(path)));
 
         TestApi.assertRefused(ErrorCode.INTERNAL_ERROR, answer.get());
         assertFalse(lines.toString().contains("CANARY-"), lines::toString);

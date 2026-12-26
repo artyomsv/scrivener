@@ -21,6 +21,33 @@
   padding-block: 0.7rem;
 }
 
+/* All in one line on a phone. It can still wrap, for example at 320 px or with large letters. */
+@media (max-width: 39.99rem) {
+  .header,
+  .controls {
+    column-gap: var(--space-2);
+  }
+
+  .controls button {
+    padding-inline: 0.4rem;
+  }
+
+  /* The German words are longer. */
+  .controls:lang(de),
+  .controls:lang(de) button {
+    font-size: var(--text-xs);
+  }
+
+  .controls:lang(de) button {
+    padding-inline: 0.3rem;
+  }
+
+  /* Smaller letters, and still as high as a finger. */
+  .controls:lang(de) > a {
+    padding-block: 0.8rem;
+  }
+}
+
 @media (min-width: 64rem) {
   .header {
     padding-inline: var(--space-5);

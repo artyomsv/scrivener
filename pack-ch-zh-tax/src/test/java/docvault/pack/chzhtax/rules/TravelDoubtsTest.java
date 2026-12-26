@@ -214,9 +214,9 @@ class TravelDoubtsTest {
 
     @ParameterizedTest
     @CsvSource({
-        "TEST-1, TEST-1, 1970-01-01, 1970-01-01, true",
-        "TEST-1, TEST-2, 1970-01-01, 1970-01-01, false",
-        "'', '', 1970-01-01, 1970-01-02, false"
+        "TEST-1, TEST-1, 2026-01-01, 2026-01-01, true",
+        "TEST-1, TEST-2, 2026-01-01, 2026-01-01, false",
+        "'', '', 2026-01-01, 2026-01-02, false"
     })
     void twoPapersForOneTicketAreAQuestion(
             String number, String other, String from, String otherFrom, boolean twice) {

@@ -18,14 +18,14 @@ record PaidFormula(String lineId, Who who, String field) implements Formula {
         if (data.papers(Pillar3aPurchase.CERTIFICATE).stream()
                 .filter(paper -> !Paper.values(paper, field).isEmpty())
                 .anyMatch(paper -> !Household.isOfAdults(facts, paper))) {
-            return new Result(List.of(), Optional.of(AssetTexts.OTHER_OWNER));
+            return Result.unclear(AssetTexts.OTHER_OWNER);
         }
         List<ValueFact> paid = data.values(who, Pillar3aPurchase.CERTIFICATE, field);
         if (paid.isEmpty() || !ReturnFacts.areUsable(paid) || hasEmptyPaper(data)) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         Steps steps = new Steps();
-        steps.round(steps.sum(paid.stream().map(Steps::value).toList()));
+        steps.roundedSum(paid);
         List<DocumentFact> papers =
                 data.papers(Pillar3aPurchase.CERTIFICATE).stream()
                         .filter(document -> document.values().stream().anyMatch(paid::contains))

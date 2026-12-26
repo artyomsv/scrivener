@@ -40,16 +40,21 @@ class UnlockChecks {
         this.checks = checks;
     }
 
-    /** A new check. It ends the older one that waits for the same purpose in this login. */
-    CheckView start(CheckOwner owner, Request request) {
-        return sql.asUser(tx -> start(tx, owner, request));
+    /**
+     * A new check. It ends the older one that waits for the same purpose in this login.
+     *
+     * @param isOpen the vault is open in this browser. The work of the check asks again
+     */
+    CheckView start(CheckOwner owner, boolean isOpen, Request request) {
+        return sql.asUser(tx -> start(tx, owner, isOpen, request));
     }
 
-    private CheckView start(Tx tx, CheckOwner owner, Request request) {
+    private CheckView start(Tx tx, CheckOwner owner, boolean isOpen, Request request) {
         VaultRow vault = lockedVault(tx);
         List<UnlockMethod> all = methodsOf(tx, vault);
         Decision<UnlockCheck> decision =
-                CheckRules.start(caller(tx, owner, vault, all), request, all, checks.now(tx));
+                CheckRules.start(
+                        caller(tx, owner, isOpen, vault, all), request, all, checks.now(tx));
         UnlockCheck check =
                 switch (decision) {
                     case Permitted<UnlockCheck>(UnlockCheck started) -> started;
@@ -75,7 +80,8 @@ class UnlockChecks {
      * <p>UNLOCK_FAILED has made the check FAILED. So the caller ends the transaction, and only then
      * it throws the {@link #refusal}. Else the failure would not count.
      */
-    Decision<UnlockCheck> accept(Tx tx, CheckOwner owner, CheckId id, KeyBody body) {
+    Decision<UnlockCheck> accept(
+            Tx tx, CheckOwner owner, boolean isOpen, CheckId id, KeyBody body) {
         VaultRow vault = lockedVault(tx);
         List<UnlockMethod> all = methodsOf(tx, vault);
         Optional<UnlockCheck> found =
@@ -85,7 +91,7 @@ class UnlockChecks {
                         all.stream().filter(one -> one.id().equals(check.method())).findFirst());
         Decision<UnlockCheck> decision =
                 CheckRules.acceptKey(
-                        caller(tx, owner, vault, all), found, body, method, checks.now(tx));
+                        caller(tx, owner, isOpen, vault, all), found, body, method, checks.now(tx));
         if (decision instanceof Refused<UnlockCheck>(ErrorCode code)
                 && code == ErrorCode.UNLOCK_FAILED) {
             checks.fail(tx, id, owner.sid());
@@ -114,10 +120,11 @@ class UnlockChecks {
                 .toList();
     }
 
-    private Caller caller(Tx tx, CheckOwner owner, VaultRow vault, List<UnlockMethod> all) {
+    private Caller caller(
+            Tx tx, CheckOwner owner, boolean isOpen, VaultRow vault, List<UnlockMethod> all) {
         return new Caller(
                 owner,
-                VaultAccess.withoutSession(vault.state(), all),
+                VaultAccess.of(isOpen, vault.state(), all),
                 checks.failedAt(tx, FailureLimit.WINDOW));
     }
 }

@@ -37,7 +37,7 @@ class MedicalBillTest {
     void aBillWithoutTheReimbursedAmountIsAQuestion() {
         Map<String, GuideField> guide = guide(bill("false").francs("amount_total", "0.01"));
         assertOpen(guide, "health.308", "health.318", "health.320.state");
-        assertEquals(Optional.of(GuideNotes.ANSWER_MISSING), guide.get("health.308").noteKey());
+        assertEquals(Optional.of(HealthTexts.REFUND_MISSING), guide.get("health.308").noteKey());
 
         assertOpen(guide(bill("false").francs("amount_reimbursed", "0.01")), "health.302");
     }

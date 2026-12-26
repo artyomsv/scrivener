@@ -1,6 +1,8 @@
 package docvault.service.vault;
 
 import static docvault.service.vault.VaultCall.assertRefused;
+import static docvault.service.vault.VaultCall.made;
+import static docvault.service.vault.VaultCall.postBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.crypto.KeyBytes;
@@ -9,12 +11,13 @@ import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
+import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.Callable;
 
-/** Made-up users, each with an ACTIVE vault that its two unlock keys open. */
+/** Made-up users. Most have an ACTIVE vault that its two unlock keys open. */
 final class UnlockUsers implements AutoCloseable {
 
     private static final String LOG =
@@ -34,10 +37,8 @@ final class UnlockUsers implements AutoCloseable {
         final String sub = users.add();
         final UnlockCall browser;
 
-        private User() throws Exception {
+        private User() throws IOException, InterruptedException {
             browser = UnlockCall.logIn(sub, Instant.now());
-            users.addVault(sub, "ACTIVE");
-            putKeys(TestKeys.VAULT_KEY);
         }
 
         void putKeys(KeyBytes vaultKey) {
@@ -89,7 +90,17 @@ final class UnlockUsers implements AutoCloseable {
     }
 
     User add() throws Exception {
-        return new User();
+        User user = new User();
+        users.addVault(user.sub, "ACTIVE");
+        user.putKeys(TestKeys.VAULT_KEY);
+        return user;
+    }
+
+    /** A user at the start of the set-up, with a new vault that has no key. */
+    User addWithNewVault() throws Exception {
+        User user = new User();
+        made(postBy(user.browser.browser(), "{}"));
+        return user;
     }
 
     /** For a place that permits no checked exception. */

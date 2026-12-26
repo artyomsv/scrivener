@@ -3,6 +3,7 @@ package docvault.service.web;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import io.vertx.core.json.JsonObject;
 import java.io.ByteArrayOutputStream;
@@ -69,7 +70,8 @@ final class TestApi {
 
     HttpResponse<String> send(HttpRequest.Builder request)
             throws IOException, InterruptedException {
-        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        return LogLines.answered(
+                client.send(request.build(), HttpResponse.BodyHandlers.ofString()));
     }
 
     /** For a request that the client of Java cannot send. */

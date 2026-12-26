@@ -10,7 +10,7 @@ import java.util.Optional;
 public final class Texts {
 
     // L23
-    static final int LINE = 200;
+    public static final int LINE = 200;
     static final int NOTE = 4_000;
 
     private static final int LINE_FEED = '\n';

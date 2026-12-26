@@ -61,7 +61,7 @@ One request passes these steps. The first fault answers.
 | 14 | Version and state of the record | 409 |
 | 15 | Limits of the vault and of the month | 422, 429, 503 |
 
-Steps 5 to 8 are one filter. It reads the annotation `@Needs` of the REST method (section 16). It stands before the resources, which look at the content type first. A path that needs a login and has no such method is 404, a method that the path does not have is 405. Until the vault session exists, each path with state V answers `vault_locked` in step 8.
+Steps 5 to 9 are one filter. It reads the annotation `@Needs` of the REST method (section 16). It stands before the resources, which look at the content type first. A path that needs a login and has no such method is 404, a method that the path does not have is 405. Part [01](01-keys-and-sessions.md), section 10.4 has the details of step 8.
 
 Step 8 stands before step 11: a locked vault answers the same for each ID, real or not.
 
@@ -84,7 +84,7 @@ For each POST, PUT, PATCH and DELETE under `/api`, except `/api/auth/backchannel
 
 The rule does not depend on the login type. There is no other exception, also not in development.
 
-`X-Docvault-Activity: user` on any request, also GET, extends the idle time (statement 13.2 in [02](02-data-model.md)). The browser sets it only for a request that a click, key or touch started. The change feed, retries and automatic reloads never set it.
+`X-Docvault-Activity: user` on any request to a path with state V, also GET, extends the idle time (statement 13.2 in [02](02-data-model.md)). The browser sets it only for a request that a click, key or touch started. The change feed, retries and automatic reloads never set it.
 
 ---
 
@@ -268,6 +268,7 @@ interface MethodView {
   id: Uuid; kind: MethodKind; state: 'UNTESTED' | 'ENROLLED' | 'ACTIVE';
   createdAt: Instant; lastUsedAt?: Instant;
   label?: string; keyNumber?: number;                            // only if the vault is open; keyNumber: recovery key
+  contentDamaged?: true;                                         // only if the vault is open: label and number cannot be opened
 }
 interface KeyChangeView {
   kind: 'RELOCK' | 'REENCRYPT'; state: 'KEY_CHANGED' | 'RELOCKING' | 'REENCRYPTING' | 'DONE';
@@ -291,15 +292,15 @@ interface SessionView {
 | PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default | `AccountView` | - |
 | POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
-| POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code before its test | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
+| POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
 | GET `/api/vault` | S | - | `VaultView` | - |
 | PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `state_conflict` (a removed person is still used by a document) |
 | GET `/api/vault/key-change` | V | - | `KeyChangeView` of the newest change | `not_found` |
 | POST `/api/vault/key-change` | V, F `LOST_METHOD` | `{}`. The user replaces the lost method first; this call then gives all data new keys and removes no method | 202 `KeyChangeView`, `REENCRYPT`. All other vault sessions end | `key_change_running`, `method_list_damaged` |
 | POST `/api/vault/lock` | L | `{ scope: 'THIS' \| 'ALL' }` | 204, deletes the cookie. Also 204 if nothing is open | - |
 | POST `/api/vault/activity` | V | `{}` with `X-Docvault-Activity: user` | `Me` | - |
-| GET `/api/vault/sessions` | L | - | `Items<SessionView>` | - |
-| DELETE `/api/vault/sessions/{sessionId}` | L | - | 204 | - |
+| GET `/api/vault/sessions` | L | - | `Items<SessionView>`, the newest one first. Without the sessions that are over | - |
+| DELETE `/api/vault/sessions/{sessionId}` | L | - | 204. Also deletes the cookie, if it is the session of this browser. A second end of the same session is `not_found`, and the page treats it as "already ended" | `not_found` |
 
 ### 9.1 Unlock methods and checks
 
@@ -323,8 +324,8 @@ interface NewMethod {
 |---|---|---|---|---|
 | POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView`, state `STARTED` | `not_found` (`methodId` is no method of this vault, for each purpose), `vault_locked` (the purpose needs an open vault), `state_conflict` (no method of this kind has the right state) |
 | PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `vault_locked`, `unlock_failed`, `method_test_failed`, `key_change_running`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
-| POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `not_found` (`replaces` is no method of this vault), `key_change_running`, `method_list_damaged`, `vault_locked` (the call needs the open vault), `state_conflict` (`replaces` is missing or names a wrong method) |
-| PATCH `/api/vault/methods/{methodId}` | V | `{ label }` | `MethodView` | - |
+| POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; also in `SETUP` when the call removes an `ENROLLED` method; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `not_found` (`replaces` is no method of this vault), `key_change_running`, `method_list_damaged`, `vault_locked` (the call needs the open vault), `state_conflict` (`replaces` is missing or names a wrong method) |
+| PATCH `/api/vault/methods/{methodId}` | V | `{ label }`, 1 to 200 characters. No version: the last change wins | `MethodView` | `not_found` |
 
 - The vault code and the recovery key never leave the browser. No type has a field for them, and an unknown field is refused. Only the unlock key travels, as the raw body of `unlock-key`.
 - Each check needs the unlock key, for both kinds and for each purpose. There is no weaker check for an action.
@@ -334,7 +335,9 @@ interface NewMethod {
 - A missing, unknown, used, old or foreign check in `X-Docvault-Check` always gives the same answer: 403 `fresh_check_required`.
 - `replaces` is required if the vault has a method of this kind, and it names the `ACTIVE` one. In `SETUP`, it can also name the unfinished recovery key. An unfinished vault code in `SETUP` is replaced with `restart` (POST `/api/vault`), because no other method could open the vault. `replaces` is missing only for the first method of a kind, and after a restore that left no `ACTIVE` method of this kind ([01, section 6.2](01-keys-and-sessions.md)).
 - The call first deletes an unfinished method of the same kind (`UNTESTED` or `ENROLLED`). If it was `ENROLLED`, this starts a key change `RELOCK`, because its code or paper could exist. So a kind never has more than 2 rows (L09).
-- In `SETUP` the call works also with a closed vault. Two things need the vault key, so they give `vault_locked` then: a `label`, and the end of an `ENROLLED` method.
+- In `SETUP` the call works also with a closed vault. Three things need the vault key, so they give `vault_locked` then: a `label`, the end of an `ENROLLED` method, and the end of a recovery key with a stored number, which the new key takes over.
+- `keyNumber` is in the answer when the vault is open. If it is missing for a recovery key of an open vault, and `contentDamaged` is missing too, the number is 1.
+- A damaged content (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200, and this method has `contentDamaged: true` and no `label` and no `keyNumber`. All other methods are as usual. The technical log gets `method_content_damaged` with the method ID. PATCH writes the content again, and it works also when another one is damaged. A damaged recovery key can also be replaced (01, section 7.1).
 - The `ACTIVE` method works until the new one passes `TEST_METHOD`. If a key change still runs at that moment, the answer is `key_change_running`, the check stays unused, and the browser tries again later.
 - No path removes a method alone. One `ACTIVE` vault code and one `ACTIVE` recovery key must always stay (FR-04).
 
@@ -456,6 +459,7 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 
 Details:
 
+- **Announcement.** `name` in the answer is the cleaned name (part 05, section 3.3). `jobs` is missing until the first kind of job exists.
 - **Upload.** `POST` checks the announced data; `PUT` checks the first bytes (PDF, JPEG, PNG) before it writes anything to S3. If the stream breaks, the upload stays `RECEIVING` and the browser may send the whole content again within one hour (L18). There is no resume in the middle. `web` must pass this path without buffering to disk (part 09).
 - **Split.** `ranges` must cover each page of the upload exactly once, in order. Else 400 with `ranges` / `not_allowed`. `REJECTED` keeps one document over all pages. `APPROVED` without `ranges` takes the proposal. `version` is missing only when no plan was stored.
 - **Values.** `value` is required for `CORRECT` and refused for the other actions. `RESTORE` takes `DISMISS` back. A `fieldId` that the pack does not know is `not_allowed`. For type `MONEY`, `money` is required.
@@ -664,7 +668,7 @@ Content: part [07](07-tax-pack-zurich.md). `ChecklistItem`, `OverviewSection`, `
 ```ts
 interface PeriodView {
   id: Uuid; version: number; year: number; packId: string; support: 'FULL' | 'ARCHIVE_ONLY' | 'NOT_SUPPORTED';
-  counts: { documents: number; valuesToCheck: number; missingItems: number };
+  counts?: { documents: number; valuesToCheck: number; missingItems: number };
   filing?: { id: Uuid; state: 'DRAFT' | 'READY' | 'FROZEN' };
 }
 interface ChecklistView {
@@ -706,7 +710,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
 | GET `/api/periods` | V | - | `Items<PeriodView>`, newest year first | - |
-| POST `/api/periods` | V, **I** | `{ year, packId }` | 201 `PeriodView` | `state_conflict` (year is there) |
+| POST `/api/periods` | V, **I** | `{ year, packId }` | 201 `PeriodView` | `state_conflict` (year is there), `year_not_supported` |
 | GET `/api/periods/{periodId}` | V | - | `PeriodView` | - |
 | DELETE `/api/periods/{periodId}` | V | `?confirm=frozen` | 204 | `used_in_frozen_return` |
 | GET `/api/periods/{periodId}/checklist` | V | - | `ChecklistView` | - |
@@ -723,11 +727,14 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | DELETE `/api/frozen-filings/{frozenFilingId}` | V | - | 204 | - |
 | GET `/api/access-log` | L | `offset`, `limit` | `Page<AccessLogEntry>`, newest first | - |
 
+- **Years.** `counts` is missing until the service has the paths of the documents and the checklist (E21, artyomsv/scrivener#545). The page then shows a dash and never 0. `support` is the answer of the pack now; for a pack that is not enabled it is `NOT_SUPPORTED`. A new year with `NOT_SUPPORTED` is refused with `year_not_supported`, so also each year of a pack that is not enabled. A year is there once per vault, whatever its pack (part 02, rule R4).
 - The `null` in `CompareView` is the one exception of "a missing value is left out": a list needs its place.
 - `freeze` calculates the guide again on the server. If a value changed since the page was loaded, the `version` of the return may still be the same; so `freeze` also checks that all used values, also those of a list row, are checked at this moment.
 - All labels of the copy come from the server (README, section 16). The body of `freeze` has no field for a text.
 - `filedOn` must not be in the future.
 - **Own entries.** `set` adds an entry or replaces the one with the same `fieldId`. A `fieldId` that is not in `Pack.ownEntries(year)` for the year of the return is 400 `invalid_field` with `fieldId` / `not_allowed`. An entry of money needs `amount` (`required`) and refuses `text` (`not_allowed`); all others need `text` and refuse `amount`. `remove` takes each ID that the return holds, also one that the pack dropped; another ID is `remove` / `not_allowed`. One wrong entry refuses the whole request.
+- **Form of an own entry.** `text` is one line with max 200 characters, `note` is a note (section 8). `currency` must be the one of the pack, else `currency` / `not_allowed`: no rule counts another one. An ID that stands twice in `set`, or in `set` and in `remove`, is `set` / `not_allowed`. A request without `set` and `remove` is `set` / `required`. More than 200 entries in one of them is `too_large`. A replaced entry keeps its place, and a new one is the last.
+- **Changes of a return.** PATCH never changes `packVersion` and no frozen copy. A return of a pack that is not enabled can only lose entries, and no new return is made with it (`year_not_supported`).
 
 Operator (state OP). Only technical data. No path takes a vault ID.
 

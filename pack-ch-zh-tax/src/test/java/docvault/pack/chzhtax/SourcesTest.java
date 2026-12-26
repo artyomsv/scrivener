@@ -35,7 +35,7 @@ class SourcesTest {
     void theSourcesAreThoseOfTheSpecification() throws IOException {
         List<String> written = sourcesOf(SpecTable.read());
 
-        assertEquals(29, written.size());
+        assertEquals(30, written.size());
         assertEquals(written, Sources.ALL.stream().map(SourcesTest::line).toList());
     }
 

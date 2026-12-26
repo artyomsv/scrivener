@@ -43,20 +43,12 @@ class GuideStateTest {
                     "job_costs.204.federal",
                     "job_costs.210.state",
                     "job_costs.210.federal",
-                    "job_costs.213.state",
-                    "job_costs.213.federal",
-                    "job_costs.217.state",
-                    "job_costs.217.federal",
                     "job_costs.222.state",
                     "job_costs.222.federal",
                     "job_costs.224.state",
                     "job_costs.224.federal",
                     "job_costs.230.state",
                     "job_costs.230.federal",
-                    "job_costs.233.state",
-                    "job_costs.233.federal",
-                    "job_costs.237.state",
-                    "job_costs.237.federal",
                     "income_total.370.state",
                     "income_total.370.federal",
                     "income_total.365.federal",
@@ -155,8 +147,7 @@ class GuideStateTest {
     /** No result is not 0, so the line has no amount. */
     @Test
     void aFormulaWithoutAResultGivesAnEmptyLine() {
-        RuleSet rules =
-                new TestRules(Status.CONFIRMED, line -> new Result(List.of(), Optional.empty()));
+        RuleSet rules = new TestRules(Status.CONFIRMED, line -> Result.nothing());
         Map<String, GuideField> guide =
                 TestRules.guide(rules, COMPLETE.facts(), COMPLETE.entries());
 

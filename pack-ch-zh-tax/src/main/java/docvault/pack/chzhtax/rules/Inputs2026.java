@@ -95,11 +95,19 @@ final class Inputs2026 {
                         .build());
     }
 
+    private static LineInputs assetCosts() {
+        return line("deductions", 283)
+                .paper(BANK, "securities_value")
+                .paper(BANK, "expense_item")
+                .asks(AssetCosts.KIND)
+                .build();
+    }
+
     private static List<LineInputs> deductions() {
         return List.of(
                 line("deductions", 220).lines("job_costs", 220).build(),
                 line("deductions", 240).lines("job_costs", 240).build(),
-                line("deductions", 250).lines("debts", 3201).compared("income", 150).build(),
+                line("deductions", 250).lines("debts", 3201).compared("income", 150, 188).build(),
                 paid3a(Who.ONE),
                 paid3a(Who.TWO),
                 pillar3a(Who.ONE),
@@ -118,16 +126,14 @@ final class Inputs2026 {
                         .paper(SALARY, "pension_fund_purchase")
                         .build(),
                 line("deductions", 292).lines("education", 292).build(),
-                line("deductions", 283)
-                        .paper(BANK, "securities_value")
-                        .paper(BANK, "expense_item")
-                        .build(),
+                assetCosts(),
                 line("deductions", 284).paper("donation_receipt", "amount", PARTY).build(),
                 childcare(),
                 line("deductions", 290)
                         .role("PARTNER")
                         .entries("earned_income_other_p1", "earned_income_other_p2")
-                        .lines("income", 100, 101, 102, 103)
+                        .lines("income", 100, 101, 102, 103, 120, 121, 122, 123)
+                        .lines("income", 140, 141, 142, 143)
                         .compared("deductions", 220, 240, 260, 261, 264, 280)
                         .build(),
                 line("deductions", 299)
@@ -180,7 +186,10 @@ final class Inputs2026 {
         return List.of(
                 line(section, 199).lines("income", 199).build(),
                 line(section, 299).lines("deductions", 299).build(),
-                line(section, 310).lines(section, 199, 299).build(),
+                line(section, 310)
+                        .answers("complete_income", "complete_deductions", "full_year_zurich")
+                        .lines(section, 199, 299)
+                        .build(),
                 line(section, 320).lines("health", 320).build(),
                 line(section, 324)
                         .paper("donation_receipt", "amount", CHARITY)
@@ -190,7 +199,7 @@ final class Inputs2026 {
                 line(section, 370)
                         .role("CHILD")
                         .answers("shared_custody")
-                        .entries("adult_children_in_education")
+                        .entries("adult_children_in_education", ChildUpkeep.ENTRY)
                         .build(),
                 line(section, 365).role("PARTNER").build(),
                 line(section, 390).lines(section, 350, 370, 372, 374, 365).build());

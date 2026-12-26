@@ -87,7 +87,8 @@ rule_labels() {
   commit=$(git rev-parse HEAD)
   setting '.Labels // {}' | jq --raw-output --arg title "$name" --arg commit "$commit" '
     {"org.opencontainers.image.title": $title, "org.opencontainers.image.revision": $commit,
-      "org.opencontainers.image.licenses": "All rights reserved"} as $wanted
+      "org.opencontainers.image.licenses": "All rights reserved",
+      "org.opencontainers.image.source": "https://github.com/artyomsv/scrivener"} as $wanted
     | . as $found
     | ($wanted | to_entries[] | select($found[.key] != .value)
         | "\(.key) is \($found[.key] | tojson) and not \(.value | tojson)"),

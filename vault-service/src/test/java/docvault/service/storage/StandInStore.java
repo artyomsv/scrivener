@@ -110,6 +110,10 @@ final class StandInStore implements AutoCloseable {
         return S3ObjectStore.open(settings(ca), HostOfThisMachine.LOOKUP);
     }
 
+    S3DeleteList openList() {
+        return S3DeleteList.open(settings(ca), HostOfThisMachine.LOOKUP);
+    }
+
     StorageSettings settings(Path trusted) {
         return new StorageSettings(
                 address(), "us-east-1", TestObjectStore.VAULT, Optional.of(trusted), KEY);

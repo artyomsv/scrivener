@@ -19,21 +19,65 @@ checkUnlockKeySend:
   class: ID
   path: { checkId: "{check}" }
   raw: TEST-unlock-key-of-32-bytes-0001
+filingChange:
+  class: ID
+  path: { filingId: "{filing}" }
+  body:
+    version: 1
+    set:
+      - fieldId: TEST-read.own.amount
+        amount: { amount: "0.01", currency: CHF }
+filingCreate:
+  class: ID
+  path: { periodId: "{period}" }
+  body: {}
+filingGet:
+  class: ID
+  path: { filingId: "{filing}" }
 loginCallback:
   class: PUBLIC
 loginStart:
   class: PUBLIC
 meGet:
   class: SELF
+# A year is there only once, so the second request of the same user gets state_conflict.
+periodCreate:
+  class: SELF
+  body: { year: 1971, packId: TEST-read }
+periodGet:
+  class: ID
+  path: { periodId: "{period}" }
+periodList:
+  class: LIST
 publicConfigGet:
   class: PUBLIC
 # The vault of the "{newKey}" is in SETUP. In an ACTIVE vault nobody gets an answer without a fresh check.
 methodAdd:
   class: BODY_ID
   body: { kind: RECOVERY_KEY, replaces: "{newKey}" }
+methodChange:
+  class: ID
+  path: { methodId: "{method}" }
+  body: { label: TEST-label }
+sessionEnd:
+  class: ID
+  path: { sessionId: "{session}" }
+sessionKeepOpen:
+  class: SELF
+  body: {}
+sessionList:
+  class: LIST
+# UploadLimitsTest shows that the files of A do not count for B.
+uploadCreate:
+  class: SELF
+  body: { name: TEST-letter.pdf, sizeBytes: 1, mediaType: application/pdf }
 # A and B have a vault, so both get vault_exists. VaultCreateTest makes the vaults.
 vaultCreate:
   class: SELF
   body: { restart: true }
+# VaultLockTest shows that the sessions of A stay.
+vaultLock:
+  class: SELF
+  body: { scope: ALL }
 vaultGet:
   class: SELF

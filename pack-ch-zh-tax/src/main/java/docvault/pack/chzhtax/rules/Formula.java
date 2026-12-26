@@ -30,6 +30,19 @@ interface Formula {
         return Set.of();
     }
 
+    /** As above, if an own entry can take the place of a line. */
+    default Set<String> parts(YearFacts facts, List<OwnEntry> entries) {
+        return parts(facts);
+    }
+
+    /**
+     * The lines that the result leaves out while they need a check and have no amount. The amount
+     * of the others stays, and a note says that a line is missing.
+     */
+    default Set<String> leftOut() {
+        return Set.of();
+    }
+
     /**
      * The IDs of the official sources that hold the rule itself. The sources of the constants are
      * known without this.
@@ -56,6 +69,16 @@ interface Formula {
 
         Result(List<Step> steps, Optional<String> doubt) {
             this(steps, doubt, Optional.empty());
+        }
+
+        /** Nothing to write, which is not 0. */
+        static Result nothing() {
+            return new Result(List.of(), Optional.empty());
+        }
+
+        /** No amount, and a person must look. A number that can be wrong would look right. */
+        static Result unclear(String note) {
+            return new Result(List.of(), Optional.of(note));
         }
 
         @Override

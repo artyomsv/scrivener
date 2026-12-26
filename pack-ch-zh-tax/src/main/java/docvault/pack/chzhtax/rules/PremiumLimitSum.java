@@ -50,16 +50,16 @@ record PremiumLimitSum(String lineId, String couple, String single, Extra childr
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         String base = base(facts);
         if (!otherLines.containsKey(base)) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         if (children.isForgotten(otherLines)) {
-            return new Result(List.of(), Optional.of(PremiumTexts.CHILDREN));
+            return Result.unclear(PremiumTexts.CHILDREN);
         }
         if (supported.isForgotten(otherLines)) {
-            return new Result(List.of(), Optional.of(PremiumTexts.SUPPORTED));
+            return Result.unclear(PremiumTexts.SUPPORTED);
         }
         if (!LineSum.areUsable(amounts(facts), otherLines)) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         List<Operand> operands = LineSum.operands(amounts(facts), otherLines);
         Steps steps = new Steps();

@@ -274,10 +274,12 @@ check   = HMAC-SHA-256(key, message)
 - The list holds only methods in state `ENROLLED` or `ACTIVE`. An `UNTESTED` method has no key and opens nothing.
 - The times and the label are not in the list. The label is locked content with its own check data.
 - The value is written in the same transaction as each change of the list.
+- The new value comes from one read, and this read is checked. The service makes its change on this checked list in memory, and it makes the new value from it, never from a second read. The public key of a method that stays comes only from this list. If somebody changed the table in the meantime, the table does not fit the new value, and the next use of the list finds it. Before the first vault key there is no value to check: then the list holds only the method that is enrolled now.
 
 | When | If the value is wrong |
 |---|---|
 | At each unlock, and when a `DORMANT` vault opens again, after the vault key is open | The vault stays closed. No session, no new key. The user gets `method_list_damaged` |
+| Before `TEST_METHOD` answers that the vault has a working method of this kind already | Check `FAILED`, `method_list_damaged`. That method can be a planted row |
 | Before each new sealing and each key change | The transaction is rolled back, `method_list_damaged` |
 | Before a fresh check | The check becomes `FAILED`, `method_list_damaged`. A changed public key could belong to an attacker |
 
@@ -329,9 +331,9 @@ Both have the same form. The check group is different, so the browser sees which
 | Secret | 20 random bytes (160 bits), made in the browser | same |
 | Text | 32 characters Crockford Base32, highest bits first, 8 groups of 4, joined with `-`. Alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Then `-` and the check group: 36 characters without the `-` | same |
 | Check group | 4 characters = first 20 bits of SHA-256(ASCII `docvault vault code check v1` + the 20 bytes) | 4 characters = first 20 bits of SHA-256(ASCII `docvault recovery check v1` + the 20 bytes) |
-| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked label |
+| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked content when the key is made, also without a label. It stays when the label changes. No paper of an `UNTESTED` key exists, so the key that replaces it takes its stored number. A key that was `ENROLLED` counts also when it is gone, because its paper can exist. So the vault row keeps the highest number so far in `last_key_number`. This column says only how many recovery keys there were. It never goes down. A recovery key without a stored number, because the vault was closed when it was made, has number 1. If a damaged content is written again, the true number is not known. The newest key has the highest number so far, so the service takes `last_key_number`, or one less for an `ACTIVE` key with an unfinished one beside it. This is wrong only if a newer key was made and removed again. Then another paper can have the same number, and the creation day, printed and on the page, says which paper it is. A recovery key with a damaged content can be replaced without the repair: its number is not known, so the new key takes `last_key_number` + 1. A restore of the database also brings back an older `last_key_number`, so after it two papers can have the same number. So a closed vault can make only the first key, or replace an `UNTESTED` key without a stored number. Else it answers `vault_locked` |
 | Date | Not a part of the code. The creation day is readable in the method row | Creation day. Printed. The same day is readable in the method row |
-| QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. No URL |
+| QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. The last part is missing if the number is not known. No URL |
 | Kept by the user | In a password app, or on paper | On paper |
 
 Example with the test secret `00 01 02 ... 13` (never use it):
@@ -352,7 +354,7 @@ The same rules for text that a password app fills in, that is pasted, or that is
 
 1. Change to upper case. Remove spaces, line ends and `-`. Change `O` to `0`, and `I` and `L` to `1`.
 2. Refuse any character outside the alphabet (also `U`). Show the number of the wrong group, not its text.
-3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many.
+3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many. The recovery key has one field for each group: if the last field is not empty and 32 characters are there, a group before it is missing. Then the page says that 4 characters are missing, and does not ask for the check group.
 4. Compare:
 
 | Check group fits | Unlock page or fresh check | First run or replacement |
@@ -462,6 +464,7 @@ The log gets only the step number. For the right state in step 5: `ENROL_METHOD`
 | Length | Exactly 32 bytes. Else `malformed_request` |
 | Method | Fixed when the check starts: the `ACTIVE` method of the named kind, or the method named in the check for `ENROL_METHOD` and `TEST_METHOD` |
 | Order of the work for `UNLOCK` | Two transactions. The first one does the steps 1 to 8 and stores a wrong key. The second one writes the session: it does the steps 1 to 5 again, sets the check to `USED` and writes the access log. If it fails, the check stays `STARTED`. So one check gives one session, also when its key comes twice at the same time |
+| Order of the work for `ENROL_METHOD` | In an open vault: one transaction. For the first method of a vault: two transactions, as for `UNLOCK`. The second one makes the key pair, seals the new vault key and writes the check value together with the session. If the vault row has a check value but no method has a key, somebody removed a method: `method_list_damaged`, and the vault gets no new key |
 | Login older than `docvault.session.login-max` | `login_required`. The check stays `STARTED` |
 | Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
 | L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). The service locks the vault row at each start of a check and at each unlock key, so the requests of one user go one after the other: two tries at the same time cannot go over the limit, and a check takes only one key. This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
@@ -523,10 +526,10 @@ Order of the pages: part 08 (P02). Order of the calls:
 | 4, session still open | Vault code `ENROLLED` | Step 5. If the user did not save the code: start again (below), then step 3 |
 | 4, session ended | Vault code `ENROLLED`, vault closed | Start again (below), then step 3 |
 | 5 | Vault code `ACTIVE` | Unlock with the vault code, then step 6 |
-| 6 | Recovery key `ENROLLED`, but the 20 bytes are gone from the browser | Unlock with the vault code. The app makes a **new** recovery key with `replaces`. POST `/api/vault/methods` first removes the old one with a key change, because an old printout could exist. This ends at once, because the vault has no data |
+| 6 | Recovery key `ENROLLED`, but the 20 bytes are gone from the browser | Unlock with the vault code. The app makes a **new** recovery key with `replaces`. POST `/api/vault/methods` first removes the old one with a key change, because an old printout could exist. So the call needs the open vault and the check `REPLACE_RECOVERY_KEY` (16.1): the user enters the vault code once more. The change ends at once, because the vault has no data |
 | 7, lost answer | Both `ACTIVE` | `/api/me` says `LOCKED` or `OPEN` |
 
-**Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested vault code, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. Without the field, or in another state, the answer is `vault_exists`. The UI says that a code that was saved before is of no use now, and that the user can delete this entry in the password app. The user name text is the same (8.1), so many password apps offer to overwrite the old entry. Here this is right.
+**Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested vault code, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. All this is one transaction, and the vault leaves the memory after it. This also holds when the vault code is `ACTIVE` already, because the user can lose it before the recovery key is tested. A test that ends the set-up at the same moment wins or finds no vault. Without the field, or in another state, the answer is `vault_exists`. The UI says that a code that was saved before is of no use now, and that the user can delete this entry in the password app. The user name text is the same (8.1), so many password apps offer to overwrite the old entry. Here this is right.
 
 ---
 
@@ -569,7 +572,8 @@ valid         = now < idle_ends_at          (now = clock of the database)
 - `docvault.session.login-max` must be equal to the maximum session time of the Keycloak realm. So a vault session never lasts longer than the login. The login time is the claim `auth_time`.
 - `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
 - Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it for clicks, typing and page changes, max one request per 30 s (T) for this purpose. Polling, uploads in the background and `/api/me` never send it.
-- The update skips a gain of less than 15 s (T), to save writes. It never changes an ended row:
+- POST `/api/vault/activity` ("Stay open") has no statement of its own. The check of 10.4 moves the idle end, as for each path with state V, and the path answers with the ends that are true now. Without the header nothing moves. A session that is over gets `vault_locked`, and nothing wakes it up.
+- The update skips a gain of less than 15 s (T), to save writes. So `last_active_at`, and `lastActiveAt` in the list, stops in the last 15 minutes before the total end: the idle end is the total end then and cannot move. It never changes an ended row:
 
 ```sql
 UPDATE session.vault_session
@@ -582,12 +586,24 @@ UPDATE session.vault_session
 ### 10.4 Check at each request that needs state V
 
 1. Login is valid; take `sub` and `sid`. No `sub`: no access. No fallback to the user name.
-2. Cookie is missing or is not 43 base64url characters: `vault_locked`.
-3. Calculate the lookup ID and read the row. No row, or not valid: `vault_locked`.
-4. `sub` or `sid` is different: delete the row, end reason `LOGIN_CHANGED`, `vault_locked`.
-5. Vault state is `CLOSING`: `account_closing`. Vault state is `SETUP`: `vault_setup_incomplete`, but only for the paths of [03](03-api.md), sections 10 to 14. Methods, checks, activity and lock must work during the first run.
-6. The vault is not in memory: open it again (11.3).
-7. If the request has the activity header: move the idle end.
+2. The account or the vault is `CLOSING`: `account_closing`. This is step 6 of [03](03-api.md), section 2, so it comes before the cookie.
+3. Cookie is missing or is not 43 base64url characters: `vault_locked`.
+4. Calculate the lookup ID and read the row of this `sub` and `sid`. It is valid: go on with step 6.
+5. A valid row with this lookup ID has another `sub` or `sid`: delete it, alarm `session_mismatch`, `vault_locked`. No such row: `vault_locked`. An ended row is no alarm, because a new login in the same browser is normal then. It waits for the sweep.
+6. The vault is not in memory: open it again (11.3). Until this is built: `vault_locked`, and the row stays.
+7. Vault state is `SETUP`: `vault_setup_incomplete`, but only for the paths of [03](03-api.md), sections 10 to 14. These are all paths with state V that do not start with `/api/vault`. Methods, checks, activity and lock must work during the first run.
+8. If the request has the activity header: move the idle end.
+
+Class `RequestSessions` does this, and only `NeedsFilter` asks it. No step looks at an ID of the path or of the body, so a locked vault answers the same for a real and a random ID. The answer names no reason. A passed check is no key: each use of the vault asks again (11.2).
+
+Step 5 in detail. The rules of the rows show `docvault_app` only the rows of its own user, so there are two ways:
+
+| The row has | Deleted by | Access log |
+|---|---|---|
+| the same `sub`, another `sid` | `docvault_app`, as this user | In the same transaction `VAULT_LOCKED` with `LOGIN_CHANGED` and `SECURITY_ALARM`, both with the `VaultSessionId` |
+| another `sub` | `docvault_worker`, by lookup ID. It has this right already for the sweep and cannot read `locked_vault_key`. No role gets a new right | `SECURITY_ALARM` for the user who sent the cookie, without an ID. The other user gets no line, because nobody writes into the log of somebody else |
+
+The technical log gets only the kind. A vault without another session then leaves the memory at once. `GET /api/me` does none of this: it needs no state V, only reads, and shows `LOCKED`.
 
 ### 10.5 How a session ends
 
@@ -598,12 +614,18 @@ UPDATE session.vault_session
 | "Lock everywhere", `scope: ALL` | All of the user | `USER_LOCK_ALL` |
 | End one session in the list | That one | `USER_ENDED_SESSION` |
 | Logout, back-channel logout | All with this `sub` and `sid` | `LOGOUT` |
-| Another login with the same cookie | This one | `LOGIN_CHANGED` |
+| Another login with the same cookie | This one | `LOGIN_CHANGED`. In the access log only when it is the same user (10.4) |
 | Key change | All others | `METHOD_REMOVED` |
+| `restart: true` in `SETUP` (9.1) | All of the vault | `METHOD_REMOVED` |
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
+| A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
 
-Start of a session, `VaultSessions.start`: the end of the old row, the new row, the used check and their log lines are one transaction. The cookie is written last. If something fails after this transaction, the new row is deleted, and the answer has no cookie.
+An end from the list writes `USER_ENDED_SESSION` also for a session of an older login of the user. This is on purpose: the person chose it, and no other login sent its cookie.
+
+Each of these events writes `IDLE` or `TOTAL` for a row whose time was over before it came.
+
+Start of a session, `VaultSessions.start`: the end of the old row, the new row, the used check and their log lines are one transaction. The cookie is written last. If something fails after this transaction, the new row is deleted with its line `UNLOCK_FAILED`, the vault leaves the memory if no other session is left, and the answer has no cookie.
 
 Order of a lock:
 
@@ -612,7 +634,15 @@ Order of a lock:
 3. Jobs without a packet go to `WAITING_UNLOCK` (part 04).
 4. Answer 204 and delete the cookie. The browser clears all data and tells its other tabs.
 
-`POST /api/vault/lock` needs only the login. It answers 204 also if nothing was open. Step 1 must not wait for a running operation of the same vault.
+`POST /api/vault/lock` needs only the login. It answers 204 also if nothing was open. Step 1 must not wait for a running operation of the same vault. Step 2 runs in another thread. If step 1 fails, the cookie stays, so the browser can try again. `VaultLock` of the package `session` does this for all events of the table.
+
+`THIS` ends only a row of the user who asks. The cookie of another user is deleted, and the session of this other user stays.
+
+**The list of sessions** (class `SessionList`) needs only the login, so a person can end the session of a lost device without an unlock.
+
+- It holds the rows of the user that have not ended, the newest one first. It never holds the lookup ID, the `sid` or a user agent. `current` is true for the row with the cookie **and** the `sid` of the request. The list only reads: a cookie of another login ends nothing here.
+- The end of one session takes the order of a lock. If the row has the cookie of this browser, the answer also deletes this cookie. The vault key leaves the memory when no other session is left.
+- An ID that this user does not have is `not_found`, the same for the ID of another user and for a random one. A row whose time was over and that waits for the sweep is not in the list, but its end works and writes `IDLE` or `TOTAL`.
 
 What is still running at the lock:
 
@@ -687,7 +717,7 @@ Each use runs in one transaction that sets the user (`docvault.sub`, part 02). I
 
 The order of steps 2 and 4 does not matter, because a key change holds the write side. A use that has passed the check may end its transaction, also when the session ends in the meantime. The key is overwritten after it.
 
-A timer per open vault drops it when its last session ends. It measures the time left by the clock of the database and asks again at the end, because a session can last longer by then. Without an answer of the database it drops the vault: the rows stay, and the next request opens it again (11.3). `SessionSweep` (every 30 s) is the second line: it deletes ended rows and drops vaults without a valid row.
+A timer per open vault drops it when its last session ends. It measures the time left by the clock of the database and asks again at the end, because a session can last longer by then. Without an answer of the database it drops the vault: the rows stay, and the next request opens it again (11.3). `SessionSweep` (every 30 s) is the second line: it deletes ended rows, each with its line in the access log, and drops vaults without a valid row. The worker role finds the users. It cannot write into an access log, so each delete runs as the user of the row.
 
 ### 11.3 After a restart
 
@@ -732,7 +762,7 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 
 The address of the realm, the CA of Keycloak and the file with the secret of the client are in `docvault.login.*` and have no default. The secret has at least 32 characters, because Quarkus makes the key of the cookie from it; else the service does not start. If Keycloak does not answer at the start, the service starts and tries again at the next login. If it does not answer later, a login works until its token ends. Then each request that needs the login gets 503 `login_service_unavailable`. The login cookie stays, so the person is still logged in when Keycloak is back. Only a refusal of Keycloak ends the login.
 
-The login, its callback and the logout do not show this 503 as JSON to a person. Before the service sends a browser to Keycloak, it asks Keycloak with a limit of 2 seconds. All who come while this question is open share it. If GET `/api/auth/login` or GET `/api/auth/callback` gets no answer of Keycloak, the browser goes to `/welcome`. A script (`X-Requested-With: JavaScript`) still gets the 503. The address holds no reason, because a foreign link could set one. The service remembers the fault for all people: `GET /api/me` without a login then answers 503 `login_service_unavailable`, for 5 seconds without a question and after that until Keycloak answers again. So the welcome page (P01) shows the reason, and "Try again" is true.
+The login, its callback and the logout do not show this 503 as JSON to a person. Before the service sends a browser to Keycloak, it asks Keycloak with a limit of 2 seconds. When Quarkus itself connects to Keycloak, for example to change a code into tokens, the TLS handshake has a limit of 10 seconds (`quarkus.tls.login.handshake-timeout`, T). All who come while this question is open share it. If GET `/api/auth/login` or GET `/api/auth/callback` gets no answer of Keycloak, the browser goes to `/welcome`. A script (`X-Requested-With: JavaScript`) still gets the 503. The address holds no reason, because a foreign link could set one. The service remembers the fault for all people: `GET /api/me` without a login then answers 503 `login_service_unavailable`, for 5 seconds without a question and after that until Keycloak answers again. So the welcome page (P01) shows the reason, and "Try again" is true.
 
 The runner uses a separate bearer login on the internal port (part 04). Tokens stay in the encrypted login cookie of Quarkus. No table holds them.
 
@@ -742,7 +772,7 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 - GET `/api/auth/login` needs a login, so Quarkus sends the browser to Keycloak and back. Then it answers with a redirect to `/`. It takes no target address from the request: the query is empty or `prompt=login`, else 400.
 - GET `/api/auth/callback`: Quarkus changes the code into tokens and opens the same path again without a query. Then our code redirects to `/`. An old callback, or a code that Keycloak refuses, also ends with a redirect to `/`, without a login. If Keycloak does not answer: `/welcome` (section 12).
-- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: delete the vault cookie, end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. Without a login: redirect to `/`. If Keycloak does not answer, all this happens on our side too, and the browser goes to `/welcome` (section 12). The login at Keycloak can then stay open, and P01 says so. If the service has not reached Keycloak since its start, it cannot check the login cookie: it deletes the cookie, but knows no person, so it ends no vault session and writes no `LOGOUT`. A row of `session.vault_session` survives a restart, so it stays `DORMANT` (11.3) until its idle end. Nobody can open it: its cookie is deleted, and the key is no longer in memory.
+- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: delete the vault cookie, end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. The answer waits until the vault sessions have ended, max 5 seconds (L04). After a fault there the logout goes on, the log gets `session_end_failed`, and the rows stay until their idle end. Without a login: redirect to `/`. If Keycloak does not answer, all this happens on our side too, and the browser goes to `/welcome` (section 12). The login at Keycloak can then stay open, and P01 says so. If the service has not reached Keycloak since its start, it cannot check the login cookie: it deletes the cookie, but knows no person, so it ends no vault session and writes no `LOGOUT`. A row of `session.vault_session` survives a restart, so it stays `DORMANT` (11.3) until its idle end. Nobody can open it: its cookie is deleted, and the key is no longer in memory.
 - POST `/api/auth/backchannel-logout`: Quarkus checks the signature. Our observer of the event `OIDC_BACKCHANNEL_LOGOUT_INITIATED` ends the vault sessions. Quarkus itself clears the login cookie only at the next request of the browser, so we must not wait for the event `..._COMPLETED`. If the first event gives no `sid` (not verified), we end all vault sessions of the `sub`.
 - `GET /api/me` has no side effect on any session.
 
@@ -854,9 +884,9 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 
 **Step 1, one transaction.** The service holds the write side of the vault lock from before the transaction until after the change in memory.
 
-1. `SELECT ... FROM vault.vault WHERE id = :vaultId FOR UPDATE`. The epoch must be `e`.
+1. `SELECT ... FROM vault.vault WHERE id = :vaultId FOR NO KEY UPDATE`. The epoch must be `e`.
 2. Set the check to `USED`: `TEST_METHOD` at the end of a replacement, `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY` for an unfinished method.
-3. Verify the check value of the method list with `K(e)`. Wrong: `method_list_damaged`, roll back.
+3. Verify the check value of the method list with `K(e)`. Wrong: `method_list_damaged`, roll back. The line `SECURITY_ALARM` has its own transaction after that. Steps 4, 6 and 8 use only this checked list, and not a second read (6.2).
 4. In a replacement: delete the old method first, then set the new one to `ACTIVE`. After a restore: delete the methods on the delete list. In each case: delete all methods that are not `ACTIVE` now.
 5. Make `K(n)` and set `vault.epoch = n`. This comes before the next steps, because the trigger of part 02 refuses each other epoch.
 6. For each method that stays: seal `K(n)` to its public key, set its epoch to `n`.
@@ -867,7 +897,11 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 11. Write the access log. Commit.
 12. In memory: `vaultKey = K(n)`, `oldVaultKey = K(e)`. Release the lock.
 
+**Between the commit and step 12** the database has epoch `n` and the memory has `e`. The vault is open in this time: the check at the start of a request (10.4) reads the epoch of the session and of the vault in one statement, and it accepts `n` while the change runs, and `e` after it. So no request gets `vault_locked` for a session that is valid. This is no permission to use the key: each use waits for the lock and asks the database again (11.2).
+
 A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
+
+**In `SETUP`** the vault has only the data keys of a few labels. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label again.
 
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 
@@ -1157,11 +1191,10 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 
 | Point | How to close it | Before |
 |---|---|---|
-| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18 | Step 3a |
+| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). The product code is `docproc/docproc/crypto.py`. The job `docproc` tests it: T-CRY-02, T-CRY-03 and T-CRY-05 | Slice K18 | Step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
-| If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key | K10 |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 

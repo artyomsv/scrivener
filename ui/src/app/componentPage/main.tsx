@@ -6,15 +6,17 @@ import { LiveRegions } from "../../design/primitives/LiveRegions";
 import { Toasts } from "../../design/primitives/Toasts";
 import { chooseLanguage } from "../../i18n/language";
 import { LanguageProvider } from "../../i18n/LanguageProvider";
-import { switchLanguage } from "../../i18n/switchLanguage";
+import { loadTexts, switchLanguage } from "../../i18n/switchLanguage";
 import { openPeriod } from "../../session/openPeriod";
 import { ROOT_HANDLERS } from "../errors/supportFacts";
 import { readPreference } from "../preferences";
 import { ComponentPage } from "./ComponentPage";
+import { lockSample } from "./LockSample";
 import { screenSample } from "./ScreenSamples";
 import { shellSample } from "./ShellSamples";
 
 connectSession({ openPeriod });
+await loadTexts(["unlock", "setup"]);
 await switchLanguage(
   chooseLanguage({
     stored: readPreference("lang"),
@@ -29,7 +31,8 @@ if (container !== null) {
         <LiveRegions>
           <Toasts>
             {screenSample(window.location.hash) ??
-              shellSample(window.location.hash) ?? <ComponentPage />}
+              shellSample(window.location.hash) ??
+              lockSample(window.location.hash) ?? <ComponentPage />}
           </Toasts>
         </LiveRegions>
       </LanguageProvider>

@@ -46,8 +46,15 @@ final class PremiumCase {
     }
 
     PremiumCase child(int born) {
-        return person(TestYear.id("TEST-child-" + persons.size()), "CHILD", born)
-                .says("shared_custody", "NO");
+        UUID id = TestYear.id("TEST-child-" + persons.size());
+        String before =
+                Optional.ofNullable(entries.get(ChildUpkeep.ENTRY))
+                        .flatMap(OwnEntry::text)
+                        .map(text -> text + ",")
+                        .orElse("");
+        return person(id, "CHILD", born)
+                .says("shared_custody", "NO")
+                .says(ChildUpkeep.ENTRY, before + id + "=YES");
     }
 
     PremiumCase supported() {

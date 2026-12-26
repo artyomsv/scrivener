@@ -35,11 +35,13 @@ class LoginMechanism implements HttpAuthenticationMechanism {
 
     private final OidcAuthenticationMechanism quarkus;
     private final LoginService service;
+    private final Logout logout;
 
     @Inject
-    LoginMechanism(OidcAuthenticationMechanism quarkus, LoginService service) {
+    LoginMechanism(OidcAuthenticationMechanism quarkus, LoginService service, Logout logout) {
         this.quarkus = quarkus;
         this.service = service;
+        this.logout = logout;
     }
 
     @Override
@@ -50,8 +52,11 @@ class LoginMechanism implements HttpAuthenticationMechanism {
                 .recoverWithUni(failure -> explain(context, failure));
     }
 
+    /** Quarkus answers a logout with a failure too. */
     private Uni<SecurityIdentity> explain(RoutingContext context, Throwable failure) {
-        return isKeycloakAway(context, failure)
+        Uni<Void> before =
+                isLogout(context) ? logout.untilSessionsHaveEnded() : Uni.createFrom().voidItem();
+        return before.chain(() -> isKeycloakAway(context, failure))
                 .chain(away -> Uni.createFrom().failure(away ? withoutKeycloak(context) : failure));
     }
 

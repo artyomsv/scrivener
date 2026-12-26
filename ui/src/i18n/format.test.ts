@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatAiCost,
   formatDate,
+  formatDay,
   formatFileSize,
   formatClock,
   formatMoney,
@@ -64,6 +65,13 @@ it("formatDate turns the parts around and refuses other forms", () => {
 it("formatClock shows only the hours and minutes of the device", () => {
   expect(formatClock(new Date(1970, 0, 1, 4, 7).toISOString())).toBe("04:07");
   expect(() => formatClock("TEST")).toThrow(/^This is no time$/);
+});
+
+it("formatDay shows the day in the time zone of the device", () => {
+  expect(formatDay(new Date(1970, 0, 2, 0, 0).toISOString())).toBe(
+    "02.01.1970",
+  );
+  expect(() => formatDay("TEST")).toThrow(/^This is no time$/);
 });
 
 it("formatTime shows the time zone of the device with 24 hours", () => {

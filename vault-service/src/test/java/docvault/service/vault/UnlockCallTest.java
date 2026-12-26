@@ -216,7 +216,7 @@ class UnlockCallTest {
         String key = TestKeys.CODE_KEY;
 
         String log =
-                LogLines.of(
+                LogLines.ofRequests(
                                 () -> {
                                     answers.add(
                                             UnlockUsers.done(() ->

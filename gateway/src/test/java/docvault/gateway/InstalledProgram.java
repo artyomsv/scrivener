@@ -61,13 +61,18 @@ final class InstalledProgram implements AutoCloseable {
     }
 
     void waitUntilItListens() throws InterruptedException {
+        waitForLines(1, "gw listening");
+    }
+
+    /** The program writes the line of a request after its answer. */
+    void waitForLines(int count, String start) throws InterruptedException {
         for (int tries = 0; tries < 300 && program.isAlive(); tries++) {
-            if (output().lines().anyMatch("gw listening"::equals)) {
+            if (output().lines().filter(line -> line.startsWith(start)).count() >= count) {
                 return;
             }
             Thread.sleep(50);
         }
-        throw new AssertionError("The gateway does not listen: " + output() + errors());
+        throw new AssertionError("No line \"" + start + "\": " + output() + errors());
     }
 
     RawCall open() throws Exception {

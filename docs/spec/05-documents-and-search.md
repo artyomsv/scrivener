@@ -103,7 +103,13 @@ A photo is one upload with one page. The MVP cannot join several photos to one d
 | L16 pages per vault | intake of `SCAN` | job failure `vault_full` |
 | L18 unfinished upload | 1 hour after the announcement | deleted |
 
-L15 is the sum of `padded_bytes` of all original files of the vault. This is a readable number, so SQL can add it.
+L15 is the sum of `padded_bytes` of all original files of the vault that are `STORED`. This is a readable number, so SQL can add it. The announcement adds the padded size of the new file. The sizes of files that are announced and not stored are locked and do not count, so the end of the stream decides.
+
+**Several files that fit alone and not together:** all of them are announced and sent. The files that end first are stored. A file that would then go over L15 is refused after its last byte with `vault_full`. The page shows the text of this code next to this file; the other files go on, and what is stored stays. The bytes of the refused file are purged. The user can delete something and send the file again until L18; after that its upload is deleted.
+
+The upload state is locked. But an upload has a deletion task in `PLANNED` exactly as long as it is in `RECEIVING`, so the number of these tasks is the number for L13. For L16, the announcement counts the documents and these uploads together, because each of them becomes at least one document.
+
+Two requests at the same time must not both take the last place. So the transaction locks the row of the vault before it counts (`FOR NO KEY UPDATE`, `Vaults.holdRow`), and the end of the stream takes the same lock before it checks L15 again.
 
 ### 3.3 Step 1: announce
 
@@ -113,9 +119,9 @@ L15 is the sum of `padded_bytes` of all original files of the vault. This is a r
 { "name": "TEST-letter.pdf", "sizeBytes": 1, "mediaType": "application/pdf" }
 ```
 
-1. Check the vault state, the limits and the type. A size of 0 gives `invalid_field` with `sizeBytes: too_small`.
-2. Clean the name: Unicode NFC; remove control and direction characters; keep only the text after the last `/` or `\`; max L23. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
-3. In one transaction: insert the upload in state `RECEIVING`, and a deletion task `PLANNED` for this upload, due after L18.
+1. Check the vault state, the fields, the type and L11, in this order. A size of 0 gives `invalid_field` with `sizeBytes: too_small`. The type is one of the three texts of 3.1, letter by letter.
+2. Clean the name: Unicode NFC; remove control and direction characters, line ends and halves of a character; keep only the text after the last `/` or `\`; no space at the start and the end; cut after L23. A name is never refused. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
+3. In one transaction: lock the row of the vault, check L13, then L16 and L15, insert the upload in state `RECEIVING` with its data key, and a deletion task `PLANNED` for this upload, due after L18. A repeated request with the same key checks no limit again.
 
 Why a deletion task: the state of an upload is locked, so a background job cannot see which uploads are unfinished. The planned task is readable and holds the `sub` that the deletion needs.
 
@@ -138,6 +144,7 @@ request body
 Rules:
 
 - The code pulls the stream in one thread. A class `LockingInputStream` reads max 1 MiB, locks it and gives it on. There is no pipe and no full copy in memory. Memory per stream: max 8 MiB (T).
+- `UploadStream` does the steps up to S3. It reads the first bytes before it writes a row or sends a byte. If the body is already too short or too long there, the code is `size_mismatch` and not `file_type_refused`, because only the second one deletes the upload.
 - The length after the lock can be calculated from the padded size. S3 needs it before the first byte.
 - The S3 client does not repeat this PUT, because the stream cannot be read twice. A storage error gives `service_unavailable`; the browser sends the file again.
 - No multipart, no temporary file, no `Files.*` call. The proxy must not buffer the body on disk: `proxy_request_buffering off` for this path (09).
@@ -159,6 +166,7 @@ Then the service adds the document to the index and the change feed.
 | Event during the stream | Result |
 |---|---|
 | Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
+| The vault is full at the end (L15) | `vault_full`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once |
 | Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
 | Second PUT after success | `state_conflict` |
@@ -219,6 +227,11 @@ public interface ObjectStore {
     InputStream open(ObjectName name, long maxBytes);
     void deleteAllVersions(ObjectName name);
     List<ObjectName> list(Optional<ObjectName> after, int max);
+}
+
+/** The bucket "control". */
+public interface DeleteList {
+    void add(LocalDate day, UUID name, byte[] entry);
 }
 ```
 
@@ -296,6 +309,15 @@ A page skips OCR only if its text layer is usable. All tests must pass. Spike 2 
 | Text that is invisible, outside of the page or smaller than 2 points | max 5% |
 | Pictures cover more than 50% of the page, and the text layer has fewer than 300 characters | then use OCR |
 
+How the tests count (`docproc/docproc/text_layer.py`):
+
+- White space counts in no test, because a PDF reader adds some of it by itself.
+- Usual signs are the Unicode categories L, M, N, P and S: letters with their marks, digits, punctuation and symbols.
+- A character has no known value when the font names none, and also when its value is 0, U+FFFD, a private one or half of a pair. The same counts for a value whose NFC form is above U+FFFF: the page text cannot hold it, so OCR may read more. In the text it becomes U+FFFD, so it never looks like a good one.
+- A character counts once as hidden, also when two of the three reasons fit. Outside means: no part of it is on the page.
+- The part under pictures is counted on a grid of 100 x 100 cells. Two pictures on one place count once.
+- Hidden characters of a usable text layer are left out of the text. A person who compares the text with the picture could not see them.
+
 A page without text and without marks is a blank page. It is found **before** OCR, so it costs no OCR time. It gets an empty text and is not an error.
 
 A hostile or bad PDF can still show one number and hold another in the text layer. Two measures: the person checks against the picture (rule 2), and a second OCR of the amounts. It takes 0.57 s per page (spike 2, [record](../spikes/spike-2-ocr.md)). Not decided: if we add it.
@@ -351,12 +373,12 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 | Field | Rule |
 |---|---|
 | `source` | `TEXT_LAYER`, `OCR`, `STATEMENT`, `NONE` |
-| `turned` | 0, 90, 180 or 270: how far the original was turned to make it upright |
-| `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab |
+| `turned` | 0, 90, 180 or 270: how far the original was turned clockwise to make it upright |
+| `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab, and an empty cell keeps its tab. A block without a word is left out, but not a picture |
 | `words` | `[start, length, x0, y0, x1, y1, confidence]`. Places from 0 to 1 with 4 decimals. Confidence 0 to 100; for a text layer it is 100 |
 | `blocks` | `TITLE`, `TEXT`, `TABLE`, `LIST`, `HEADER`, `FOOTER`, `PICTURE`. `box` is `[x0, y0, x1, y1]`. `length` is 0 for a picture without text |
 
-**Characters.** The text is Unicode NFC. Control characters except `\n` and tab are removed, and soft hyphens too. Characters above U+FFFF are replaced by U+FFFD. Reason: Python counts code points, Java and JavaScript count UTF-16 units. Without these characters, `start` and `length` are equal in all three.
+**Characters.** The text is Unicode NFC. Control characters except `\n` and tab are removed, and soft hyphens too. Characters above U+FFFF and half characters are replaced by U+FFFD. The removing comes first, then NFC, then the replacing: a removed sign can stand between a letter and its mark. Reason: Python counts code points, Java and JavaScript count UTF-16 units. Without these characters, `start` and `length` are equal in all three.
 
 **What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the two limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
@@ -682,7 +704,7 @@ Each write to a document, a value set or a duplicate decision changes the facts 
 4. "Counts as checked" is calculated at reading time from the `Operand.valueId` list. It is not stored.
 5. The core calls the pack once per change. A result of a pack is never an input of the same call, so there is no loop.
 
-All writes of one vault that touch documents or values run one after the other (a lock in `OpenVault`). There is one instance, so this is enough. The versions in the database stay as the second wall.
+All writes of one vault that touch documents or values run one after the other: each transaction locks the idempotency key if the request has one, then the row of the vault, and then the rows of the records (part 02, rule R4). The versions in the database stay as the second wall.
 
 ---
 
@@ -1078,7 +1100,7 @@ Package `deletion`. The SQL is in 02. Order for all targets: **keys, rows, files
 ### 19.2 Steps for a document
 
 1. Check the version and the frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
-2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`; write `DOCUMENT_DELETED`.
+2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
 3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. Clear marks in other documents (11.3). Run 12.4 for the year.
 4. `DeletionRun`: delete the S3 objects with all versions. Write vault ID, record ID and time to the delete list. Then `DONE`.
 

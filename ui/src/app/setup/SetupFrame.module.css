@@ -2,6 +2,8 @@
 .setup {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* On a short page, only the step grows. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
 .way {
@@ -63,15 +65,21 @@
   line-height: 1.04;
 }
 
+.large > h2 {
+  max-width: 12ch;
+  margin-bottom: var(--space-3);
+  font-size: clamp(2.5rem, 1.2rem + 5.6vw, 5.5rem);
+  letter-spacing: -0.045em;
+  line-height: 0.96;
+}
+
 /* Only a script gives it the focus. A ring would look like a control. */
 .body > h2:focus {
   outline: 0;
 }
 
+/* It never lies over the step: on a low window it would hide the field that the button needs. */
 .footer {
-  position: sticky;
-  z-index: 1;
-  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   padding: var(--space-4);
@@ -96,11 +104,6 @@
   border-bottom: 1px solid var(--color-line-strong);
   font-size: var(--text-sm);
   line-height: 1.45;
-}
-
-/* The footer lies over the page. Without this, the focus could be behind it. */
-html:has(.setup) {
-  scroll-padding-bottom: 7rem;
 }
 
 @media (max-width: 39.99rem) {
@@ -149,6 +152,14 @@ html:has(.setup) {
     padding: var(--space-5) var(--space-6);
     border-top: 2px solid var(--color-ink);
     border-left: 2px solid var(--color-ink);
+  }
+}
+
+/* On a low window, the box for the large sentence must still be in view. */
+@media (min-width: 40rem) and (max-height: 56rem) {
+  .large > h2 {
+    max-width: 16ch;
+    font-size: var(--text-3xl);
   }
 }
 

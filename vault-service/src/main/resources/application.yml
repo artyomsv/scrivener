@@ -18,6 +18,8 @@ quarkus:
             key: ${docvault.tls.key}
     # Keycloak is trusted only through this CA.
     login:
+      # So long Quarkus waits for a Keycloak that says nothing. This is also its default.
+      handshake-timeout: 10S
       trust-store:
         pem:
           certs: ${docvault.login.ca}

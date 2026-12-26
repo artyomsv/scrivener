@@ -1,6 +1,7 @@
 package docvault.service.storage;
 
 import docvault.service.db.TestDatabase;
+import docvault.service.ops.BuiltService;
 import docvault.service.ops.TestCertificate;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -21,6 +22,7 @@ import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 // Copied from artyomsv/code-spire, commit 676e33affc514e5c303e7380003b6f3bcb5ab7af, and changed:
 // spire-object-store/src/testFixtures/java/dev/codespire/objectstore/S3TestServer.java, licence
@@ -30,14 +32,18 @@ import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
  * itself and no port of this machine, because the client refuses a loopback address. This works
  * where Docker runs on the same Linux machine, as in CI.
  */
-final class TestObjectStore implements AutoCloseable {
+public final class TestObjectStore implements AutoCloseable {
 
-    static final String VAULT = "vault";
-    static final String WITH_VERSIONS = "with-versions";
+    public static final String VAULT = "vault";
+    public static final String CONTROL = "control";
+    public static final String WITH_VERSIONS = "with-versions";
     static final String FOR_LISTS = "for-lists";
 
     /** Exists, but the key of the app has no right for it. */
-    static final String FORBIDDEN = "forbidden";
+    public static final String FORBIDDEN = "forbidden";
+
+    /** The key of the app has the rights for it, but it does not exist. */
+    public static final String MISSING = "missing";
 
     /** The certificate of the tests holds only this name. */
     static final String ADDRESS = "https://localhost:8333";
@@ -82,7 +88,7 @@ final class TestObjectStore implements AutoCloseable {
         makeBuckets();
     }
 
-    static TestObjectStore start() {
+    public static TestObjectStore start() {
         try {
             return new TestObjectStore();
         } catch (IOException | GeneralSecurityException e) {
@@ -94,8 +100,17 @@ final class TestObjectStore implements AutoCloseable {
     }
 
     /** The client of the product with the rights of the app. */
-    S3ObjectStore open(String bucket) {
+    public S3ObjectStore open(String bucket) {
         return open(bucket, appKey);
+    }
+
+    /** The delete list with the rights of the app. */
+    public S3DeleteList openList() {
+        return openList(CONTROL);
+    }
+
+    public S3DeleteList openList(String bucket) {
+        return S3DeleteList.open(settings(bucket, appKey), lookup());
     }
 
     S3ObjectStore open(String bucket, StorageKey key) {
@@ -103,7 +118,7 @@ final class TestObjectStore implements AutoCloseable {
     }
 
     /** For planted objects, and to look at what the server really holds. */
-    S3Client admin() {
+    public S3Client admin() {
         return admin;
     }
 
@@ -113,6 +128,46 @@ final class TestObjectStore implements AutoCloseable {
 
     Path ca() {
         return ca;
+    }
+
+    /** What the built service needs to use this storage with the rights of the app. */
+    public Map<String, String> environment() throws IOException {
+        Path secretFile = Files.writeString(ca.resolveSibling("app-secret"), appKey.secret());
+        return Map.of(
+                BuiltService.STORAGE_ADDRESS,
+                host(),
+                "DOCVAULT_STORAGE_ENDPOINT",
+                "https://" + TestCertificate.STORAGE_HOST + ":" + PORT,
+                "DOCVAULT_STORAGE_CA",
+                ca.toString(),
+                "DOCVAULT_STORAGE_KEY_ID",
+                appKey.name(),
+                "DOCVAULT_STORAGE_SECRET_FILE",
+                secretFile.toString());
+    }
+
+    /** The secret half of the key of the app. No log may hold it. */
+    public String secret() {
+        return appKey.secret();
+    }
+
+    /** From now on the storage takes a connection and gives no answer. */
+    public void pause() {
+        container.getDockerClient().pauseContainerCmd(container.getContainerId()).exec();
+    }
+
+    public void resume() {
+        container.getDockerClient().unpauseContainerCmd(container.getContainerId()).exec();
+    }
+
+    /** The keys in the bucket that begin with this text. */
+    public List<String> names(String bucket, String prefix) {
+        return admin
+                .listObjectsV2(request -> request.bucket(bucket).prefix(prefix))
+                .contents()
+                .stream()
+                .map(S3Object::key)
+                .toList();
     }
 
     /** The address of the container in the network of Docker. */
@@ -151,7 +206,7 @@ final class TestObjectStore implements AutoCloseable {
     /** The port is open before the storage takes a file, so the first write waits for it. */
     private void makeBuckets() throws InterruptedException {
         untilItWorks(admin::listBuckets);
-        for (String bucket : List.of(VAULT, WITH_VERSIONS, FOR_LISTS, FORBIDDEN)) {
+        for (String bucket : List.of(VAULT, CONTROL, WITH_VERSIONS, FOR_LISTS, FORBIDDEN)) {
             admin.createBucket(request -> request.bucket(bucket));
         }
         admin.putBucketVersioning(request ->
@@ -185,7 +240,7 @@ final class TestObjectStore implements AutoCloseable {
 
     private String rights() {
         String actions =
-                List.of(VAULT, WITH_VERSIONS, FOR_LISTS).stream()
+                List.of(VAULT, CONTROL, WITH_VERSIONS, FOR_LISTS, MISSING).stream()
                         .map("\"Read:%1$s\", \"Write:%1$s\", \"List:%1$s\""::formatted)
                         .reduce((one, two) -> one + ", " + two)
                         .orElseThrow();

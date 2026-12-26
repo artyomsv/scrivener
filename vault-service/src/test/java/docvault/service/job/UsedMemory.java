@@ -8,18 +8,18 @@ import java.lang.management.ManagementFactory;
  * How much more memory this process holds than at the start: the heap after a clean-up, and the
  * memory outside of the heap that Netty takes for the network.
  */
-final class UsedMemory {
+public final class UsedMemory {
 
     private final long start = now();
     private long most;
 
     /** Slow, so a test calls it only a few times. */
-    void look() {
+    public void look() {
         most = Math.max(most, now() - start);
     }
 
     /** The largest growth that a look found. */
-    long most() {
+    public long most() {
         return most;
     }
 

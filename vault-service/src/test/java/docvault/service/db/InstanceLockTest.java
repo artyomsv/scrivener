@@ -10,6 +10,7 @@ import docvault.service.db.PoolsTest.TestConfig;
 import docvault.service.db.PoolsTest.TestLogin;
 import docvault.service.ops.BuiltService;
 import docvault.service.ops.TestCertificate;
+import docvault.service.storage.TestObjectStore;
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.nio.file.Files;
@@ -93,14 +94,16 @@ class InstanceLockTest {
         Map<String, String> one = environment();
         Map<String, String> two = environment();
 
-        try (BuiltService first = BuiltService.start(one)) {
+        try (TestObjectStore storage = TestObjectStore.start();
+                BuiltService first = BuiltService.start(with(storage, one))) {
             first.waitFor(client, health(one, "ready"), 200);
-            try (BuiltService second = BuiltService.start(two)) {
+            try (BuiltService second = BuiltService.start(with(storage, two))) {
                 second.waitFor(client, health(two, "live"), 200);
                 second.waitFor(client, health(two, "ready"), 503);
                 String waits =
                         "\"event\":\"instance_lock_waits\",\"failureCode\":\"second_instance\"";
                 assertTrue(second.output().contains(waits), second.allOutput());
+                assertTrue(first.output().contains("\"event\":\"service_started\""));
                 assertFalse(first.output().contains("instance_lock_"), first.allOutput());
 
                 first.askToStop();
@@ -142,6 +145,13 @@ class InstanceLockTest {
         Map<String, String> environment =
                 new HashMap<>(BuiltService.environment(certificate, pools));
         environment.put("QUARKUS_MANAGEMENT_PORT", Integer.toString(BuiltService.freePort()));
+        return environment;
+    }
+
+    /** Without a storage no instance is ready. */
+    private static Map<String, String> with(
+            TestObjectStore storage, Map<String, String> environment) throws IOException {
+        environment.putAll(storage.environment());
         return environment;
     }
 

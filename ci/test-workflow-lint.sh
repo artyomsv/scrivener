@@ -73,6 +73,10 @@ test_clean() {
       matrix:
         TEST-os: [ubuntu-24.04, windows-2025]' '      - run: echo TEST' | plant "$planted"
   expect "a matrix with machines of GitHub" 0
+  workflow $'push\nconcurrency:\n  group: TEST\n  queue: max' ubuntu-24.04 '      - run: echo TEST' | plant "$planted"
+  expect "a group with a queue" 0
+  workflow $'push\nconcurrency:\n  group: TEST\n  TEST-word: max' ubuntu-24.04 '      - run: echo TEST' | plant "$planted"
+  expect "another unknown word in a group" 1 'unexpected key "TEST-word"'
 }
 
 test_actions() {

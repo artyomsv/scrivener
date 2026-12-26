@@ -5,6 +5,9 @@ public enum LockReason {
     IDLE,
     TOTAL,
     USER_LOCK,
+
+    /** The unlock had a fault after its transaction, so nobody has the cookie of this session. */
+    UNLOCK_FAILED,
     USER_LOCK_ALL,
     USER_ENDED_SESSION,
     LOGOUT,

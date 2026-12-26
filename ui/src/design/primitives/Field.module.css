@@ -81,6 +81,14 @@
   font-size: var(--text-sm);
 }
 
+/* One of the fields for the groups of a key. */
+.group {
+  font-size: inherit;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
 /* This field is none of React Aria, which sets "data-hovered". */
 .secret:hover,
 .input[data-hovered] {

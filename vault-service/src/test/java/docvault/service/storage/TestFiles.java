@@ -14,18 +14,21 @@ import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.function.Executable;
 
 /** {@link StoredObjects} over the shared database and a storage in memory, with made-up users. */
-final class TestFiles implements AutoCloseable {
+public final class TestFiles implements AutoCloseable {
 
     /** A user with an open vault and a session, and the record that shall name the file. */
-    record Owner(VaultRef vault, SessionName session, UUID record) {}
+    public record Owner(VaultRef vault, SessionName session, UUID record) {}
 
     static final OwnerWork NOTHING = (tx, ref, vault, file) -> {};
 
@@ -41,9 +44,9 @@ final class TestFiles implements AutoCloseable {
     private static final String COMPLETE =
             "SELECT count(*) FROM vault.stored_object WHERE owner_id = ? AND state = 'STORED'";
 
-    final TestMemory memory = new TestMemory(8);
-    final MemoryStore store = new MemoryStore();
-    final StoredObjects files = files(memory, memory.sql(), store);
+    public final TestMemory memory = new TestMemory(8);
+    public final MemoryStore store = new MemoryStore();
+    public final StoredObjects files = files(memory, memory.sql(), store);
 
     /**
      * The service itself.
@@ -60,7 +63,7 @@ final class TestFiles implements AutoCloseable {
                 new ObjectPurgeDao());
     }
 
-    Owner owner() {
+    public Owner owner() {
         VaultRef vault = memory.open();
         SessionName session = memory.addSession(memory.userOf(vault), TestMemory.IDLE);
         return new Owner(vault, session, UUID.randomUUID());
@@ -82,14 +85,14 @@ final class TestFiles implements AutoCloseable {
         return files.open(owner.vault().id(), owner.session(), id);
     }
 
-    byte[] read(Owner owner, ObjectId id) throws IOException {
+    public byte[] read(Owner owner, ObjectId id) throws IOException {
         try (InputStream content = open(owner, id)) {
             return content.readAllBytes();
         }
     }
 
     /** What the database says about each file of this record, the oldest one first. */
-    List<String> rows(Owner owner) {
+    public List<String> rows(Owner owner) {
         return memory.users.asUser(
                 memory.userOf(owner.vault()),
                 tx ->
@@ -108,15 +111,27 @@ final class TestFiles implements AutoCloseable {
                 .orElseThrow();
     }
 
-    static Refusal assertRefused(ErrorCode code, Executable call) {
+    public static Refusal assertRefused(ErrorCode code, Executable call) {
         Refusal refusal = assertThrows(Refusal.class, call);
         assertEquals(code, refusal.code());
         return refusal;
     }
 
+    /** A content of this size that begins like a PDF. */
+    public static InputStream pdf(long size) {
+        byte[] head = "%PDF-TEST\n".getBytes(StandardCharsets.US_ASCII);
+        return new SequenceInputStream(
+                new ByteArrayInputStream(head), new TestText(size - head.length));
+    }
+
     /** The content, and a step while it is on its way: after its first bytes, before its end. */
     static InputStream during(long size, Runnable step) {
-        return new FilterInputStream(new TestText(size)) {
+        return during(new TestText(size), step);
+    }
+
+    /** The same for another content. */
+    public static InputStream during(InputStream content, Runnable step) {
+        return new FilterInputStream(content) {
 
             private boolean isDone;
 

@@ -1,4 +1,5 @@
 import { type ReactElement, type ReactNode, useEffect, useRef } from "react";
+import { classes } from "../../design/classes";
 import { Link } from "../../design/primitives/Link";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { Stepper } from "../../design/primitives/Stepper";
@@ -26,6 +27,8 @@ export interface SetupFrameProps {
   part: string;
   /** The heading of the step. It gets the focus at each change. */
   title: string;
+  /** The heading is one large sentence that nobody can miss. */
+  isLarge?: boolean;
   children?: ReactNode;
   /** The button of the step. */
   footer?: ReactNode;
@@ -45,6 +48,7 @@ export function SetupFrame({
   step,
   part,
   title,
+  isLarge = false,
   children,
   footer,
   form,
@@ -62,11 +66,16 @@ export function SetupFrame({
     const before = shown.current;
     if (before.part === part) return;
     shown.current = { step, part };
-    // The end of the loading is no step of the person.
-    if (before.part === LOADING) return;
+    if (before.part === LOADING) {
+      // At the start of the page, the end of the loading is no step of the person.
+      if (document.activeElement !== heading.current) return;
+      // The heading has the focus already, so nobody would hear its new words.
+      announce(`${spoken}. ${title}`);
+      return;
+    }
     heading.current?.focus();
     if (before.step !== step) announce(spoken);
-  }, [step, part, spoken, announce]);
+  }, [step, part, spoken, title, announce]);
 
   return (
     <div className={styles["setup"]}>
@@ -81,7 +90,7 @@ export function SetupFrame({
         </div>
       </div>
       <section className={styles["step"]} aria-label={count}>
-        <div className={styles["body"]}>
+        <div className={classes(styles["body"], isLarge && styles["large"])}>
           <h2 ref={heading} tabIndex={-1}>
             {title}
           </h2>

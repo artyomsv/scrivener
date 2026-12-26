@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** The rule C20 of docs/spec/07, section 11: form 367 and the line 16.2 of form 300. */
@@ -54,7 +55,7 @@ final class EducationRules2026 {
     }
 
     private static Result noAmount(String noteKey) {
-        return new Result(List.of(), Optional.of(noteKey));
+        return Result.unclear(noteKey);
     }
 
     /** The costs less what somebody else paid. */
@@ -74,7 +75,7 @@ final class EducationRules2026 {
                 return noAmount(IncomeTexts.PAID_BY_OTHERS);
             }
             List<Operand> operands =
-                    List.of(Steps.reference(costs, all), Steps.reference(others, less));
+                    List.of(Operands.reference(costs, all), Operands.reference(others, less));
             Steps steps = new Steps();
             steps.round(steps.add("subtract", operands, rest));
             return new Result(steps.all(), Optional.empty());
@@ -91,13 +92,14 @@ final class EducationRules2026 {
             Money amount = otherLines.get(paid);
             OwnAnswers answers = new OwnAnswers(entries, Household.adults(facts));
             if (amount == null || !answers.says(who.own("education_allowed"), "YES")) {
-                return new Result(List.of(), Optional.empty());
+                return Result.nothing();
             }
             if (!Steps.isUsable(Optional.of(amount))) {
                 return noAmount(IncomeTexts.AMOUNT_UNUSABLE);
             }
             Steps steps = new Steps();
-            steps.round(steps.min(List.of(Steps.reference(paid, amount), Steps.constant(limit))));
+            steps.round(
+                    steps.min(List.of(Operands.reference(paid, amount), Operands.constant(limit))));
             return new Result(steps.all(), Optional.empty());
         }
     }
@@ -105,16 +107,22 @@ final class EducationRules2026 {
     /** The sum of the lines that have an amount. */
     private record Total(String lineId, List<String> lines) implements Formula {
 
+        /** One person can have an amount while that of the other one is open. */
+        @Override
+        public Set<String> leftOut() {
+            return Set.copyOf(lines);
+        }
+
         @Override
         public Result result(
                 YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
             List<Operand> amounts =
                     lines.stream()
                             .filter(otherLines::containsKey)
-                            .map(line -> Steps.reference(line, otherLines.get(line)))
+                            .map(line -> Operands.reference(line, otherLines.get(line)))
                             .toList();
             if (amounts.isEmpty()) {
-                return new Result(List.of(), Optional.empty());
+                return Result.nothing();
             }
             Steps steps = new Steps();
             steps.round(steps.sum(amounts));

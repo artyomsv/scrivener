@@ -40,7 +40,11 @@ class SessionCheck {
 
     boolean isValid(Tx tx, VaultRef vault, SessionName session) {
         return sessions.valid(tx, session.lookupId(), session.sid())
-                .filter(row -> row.vault().equals(vault.id()) && row.epoch() == vault.epoch())
+                .filter(row -> fits(row, vault))
                 .isPresent();
+    }
+
+    private static boolean fits(StoredSession session, VaultRef vault) {
+        return session.vault().equals(vault.id()) && session.epoch() == vault.epoch();
     }
 }

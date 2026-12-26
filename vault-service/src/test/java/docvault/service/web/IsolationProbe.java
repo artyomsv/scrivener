@@ -1,6 +1,7 @@
 package docvault.service.web;
 
 import docvault.service.account.CurrentUser;
+import docvault.service.db.StoredRow;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.Consumes;
@@ -64,10 +65,14 @@ public class IsolationProbe implements IsolationUsers.Records {
     }
 
     @Override
-    public String rowsOf(String sub) {
-        return recordsOf(sub).stream().filter(touched::containsKey).toList()
-                + " "
-                + made.getOrDefault(sub, 0);
+    public List<StoredRow> rowsOf(String sub) {
+        return List.of(
+                row("touched", recordsOf(sub).stream().filter(touched::containsKey).toList()),
+                row("made", made.getOrDefault(sub, 0)));
+    }
+
+    private static StoredRow row(String table, Object value) {
+        return new StoredRow(table, "", Map.of("value", value.toString()));
     }
 
     Map<UUID, String> owners() {

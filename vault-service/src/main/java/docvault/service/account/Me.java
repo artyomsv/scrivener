@@ -2,12 +2,14 @@ package docvault.service.account;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import docvault.service.web.Language;
+import java.time.Instant;
 import java.util.List;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * The answer of GET /api/me (docs/spec/03, section 9). A field without a value is not in the JSON.
- * The end times come with the vault session.
+ *
+ * @param idleEndsAt only with a vault session of this browser, as the next one
  */
 // holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -18,10 +20,12 @@ public record Me(
         Language language,
         String name,
         String email,
+        Instant idleEndsAt,
+        Instant totalEndsAt,
         String version) {
 
     static Me anonymous(String version) {
-        return new Me(AppState.ANONYMOUS, List.of(), null, null, null, version);
+        return new Me(AppState.ANONYMOUS, List.of(), null, null, null, null, null, version);
     }
 
     @Override

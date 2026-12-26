@@ -63,8 +63,7 @@ class WithholdingClaimTest {
     void theClaimIsRoundedToFiveRappen(String exact, String rounded) {
         Step step =
                 AmountSteps.toFiveRappen(
-                        AmountSteps.result(
-                                AmountSteps.step("test", List.of(), new BigDecimal(exact))));
+                        Operands.result(Steps.step("test", List.of(), new BigDecimal(exact))));
 
         assertEquals(rounded, step.result().amount().toPlainString());
         assertEquals(exact, number(step.operands().getFirst()));

@@ -2,7 +2,6 @@ package docvault.service.account;
 
 import docvault.service.ops.ReleaseVersion;
 import docvault.service.web.ErrorCode;
-import docvault.service.web.Language;
 import docvault.service.web.Needs;
 import docvault.service.web.Refusal;
 import docvault.service.web.State;
@@ -22,14 +21,14 @@ public class MeResource {
     private static final Duration LIMIT = Duration.ofSeconds(10);
 
     private final CurrentUser user;
-    private final Users users;
+    private final MyState state;
     private final ReleaseVersion release;
     private final LoginService service;
 
     @Inject
-    MeResource(CurrentUser user, Users users, ReleaseVersion release, LoginService service) {
+    MeResource(CurrentUser user, MyState state, ReleaseVersion release, LoginService service) {
         this.user = user;
-        this.users = users;
+        this.state = state;
         this.release = release;
         this.service = service;
     }
@@ -39,7 +38,7 @@ public class MeResource {
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(operationId = "meGet")
     public Me me() {
-        return user.login().map(this::known).orElseGet(this::nobody);
+        return user.login().map(state::of).orElseGet(this::nobody);
     }
 
     /** After a login without an answer of Keycloak, the welcome page finds the reason here. */
@@ -48,16 +47,5 @@ public class MeResource {
             throw new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE);
         }
         return Me.anonymous(release.current());
-    }
-
-    private Me known(Login login) {
-        Users.Stored stored = users.readOrCreate();
-        return new Me(
-                stored.appState(),
-                user.roles(),
-                Language.of(stored.language()),
-                login.name(),
-                login.email(),
-                release.current());
     }
 }

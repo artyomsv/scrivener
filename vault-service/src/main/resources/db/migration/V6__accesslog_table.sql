@@ -10,7 +10,7 @@ CREATE TABLE audit.access_log (
   CONSTRAINT access_log_action_ck CHECK (action ~ '^[A-Z][A-Z_]{2,39}$'),
   CONSTRAINT access_log_reason_ck CHECK (reason IS NULL OR (action = 'VAULT_LOCKED' AND reason IN
     ('IDLE', 'TOTAL', 'USER_LOCK', 'USER_LOCK_ALL', 'USER_ENDED_SESSION', 'LOGOUT', 'LOGIN_CHANGED',
-     'METHOD_REMOVED', 'ACCOUNT_CLOSING')))
+     'METHOD_REMOVED', 'ACCOUNT_CLOSING', 'UNLOCK_FAILED')))
 );
 CREATE INDEX access_log_user_ix ON audit.access_log (log_user_id, id DESC);
 CREATE INDEX access_log_at_ix   ON audit.access_log (at);

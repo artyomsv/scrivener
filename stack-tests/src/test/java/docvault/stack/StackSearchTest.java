@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -34,6 +35,23 @@ class StackSearchTest {
 
     /** A client of the realm. Its name is no secret, and Keycloak keeps it in the database. */
     private static final Marker KNOWN = new Marker("known", "docvault-accounts");
+
+    /** The log lines of the request with the key. Without them, an empty log would look clean. */
+    private static final Marker SERVICE_LINE =
+            new Marker("service-line", "\"route\":\"/api/vault/checks/{checkId}/unlock-key\"");
+
+    private static final Marker WEB_LINE =
+            new Marker("web-line", "\"route\":\"api\",\"method\":\"PUT\"");
+
+    /**
+     * Folders in the memory of a running container. The key goes through the first two containers.
+     * Not here: the folders of Keycloak and of the storage, and /dev/shm of the database.
+     */
+    private static final Map<String, List<String>> MEMORY =
+            Map.of(
+                    "vault-service", List.of("/tmp", "/dev/shm"),
+                    "web", List.of("/tmp", "/dev/shm"),
+                    "postgres", List.of("/tmp", "/run/postgresql"));
 
     private static final Map<Kind, Marker> CONTROLS = oneForEachKind("control");
 
@@ -103,39 +121,84 @@ class StackSearchTest {
                 report.toString());
     }
 
+    /**
+     * The two unlock keys and the old vault cookies are in no log, own file, volume or setting, and
+     * in no folder of MEMORY. The search does not see a file that was deleted before it, the other
+     * folders in memory, and the memory of a process.
+     */
     @Test
-    void theStackKeepsNothingThatAStrangerSends() throws Exception {
-        List<Marker> sent = Stranger.sendMarkers();
+    void theStackKeepsNoUnlockKeyAndNothingThatAStrangerSends() throws Exception {
+        List<Marker> sent = new ArrayList<>(Stranger.sendMarkers());
+        List<Marker> secrets = Person.useAVault(oneOf("postgres"));
+        sent.addAll(secrets);
+        assertNoSecretIsInTheTemporaryFiles(secrets);
+        assertAKeyIsFoundWhereItIs(secrets.getFirst());
         Docker.stop(stack);
         List<String> containers = new ArrayList<>(stack);
         containers.add(control);
 
         List<Marker> searched = new ArrayList<>(sent);
-        searched.add(KNOWN);
+        searched.addAll(List.of(KNOWN, SERVICE_LINE, WEB_LINE));
         Report report = search(containers, searched);
 
         // The search looks at the real data and not only at the helper.
         String database = Docker.nameOf(oneOf("postgres")) + ":/var/lib/postgresql";
-        assertTrue(
-                report.hits()
-                        .contains(
-                                new Hit(
-                                        Kind.VOLUME,
-                                        database,
-                                        KNOWN.name(),
-                                        "UTF-8, plain, as written, NFC")),
-                "the database has no known text: " + report.hits());
+        assertHas(report, plain(Kind.VOLUME, database, KNOWN));
+        assertHas(report, plain(Kind.LOG, Docker.nameOf(oneOf("vault-service")), SERVICE_LINE));
+        assertHas(report, plain(Kind.LOG, Docker.nameOf(oneOf("web")), WEB_LINE));
+        Set<String> known = Set.of(KNOWN.name(), SERVICE_LINE.name(), WEB_LINE.name());
         assertEquals(
                 Set.of(),
                 report.hits().stream()
-                        .filter(hit -> !hit.marker().equals(KNOWN.name()))
+                        .filter(hit -> !known.contains(hit.marker()))
                         .collect(Collectors.toSet()));
         assertEquals(Set.of(), report.faults());
+    }
+
+    private static void assertHas(Report report, Hit known) {
+        assertTrue(report.hits().contains(known), known + " is not in " + report.hits());
+    }
+
+    private static void assertNoSecretIsInTheTemporaryFiles(List<Marker> secrets)
+            throws IOException {
+        Marker planted = Marker.fresh("memory");
+        List<Place> places = new ArrayList<>(Docker.places(List.of(control)));
+        Set<Hit> expected = new HashSet<>();
+        for (Map.Entry<String, List<String>> memory : MEMORY.entrySet()) {
+            String container = oneOf(memory.getKey());
+            for (String folder : memory.getValue()) {
+                Docker.writeToMemory(container, folder, planted);
+                Place place = Docker.memoryOf(container, folder);
+                places.add(place);
+                expected.add(plain(Kind.LAYER, place.name(), planted));
+            }
+        }
+        List<Marker> searched = new ArrayList<>(secrets);
+        searched.add(planted);
+
+        Report report = new MarkerSearch(CONTROLS).search(places, searched);
+
+        assertEquals(new Report(expected, Set.of()), report);
+    }
+
+    private static void assertAKeyIsFoundWhereItIs(Marker key) throws IOException {
+        Map<Kind, Marker> keys = new EnumMap<>(Kind.class);
+        Docker.KINDS.forEach(kind -> keys.put(kind, key));
+        String helper = helper(Docker.imageOf(oneOf("postgres")), keys);
+
+        Report report = search(List.of(helper, control), List.of(key));
+
+        assertEquals(
+                Docker.KINDS, report.hits().stream().map(Hit::kind).collect(Collectors.toSet()));
     }
 
     private static Report search(List<String> containers, Collection<Marker> markers)
             throws IOException {
         return new MarkerSearch(CONTROLS).search(Docker.places(containers), markers);
+    }
+
+    private static Hit plain(Kind kind, String place, Marker marker) {
+        return new Hit(kind, place, marker.name(), "UTF-8, plain, as written, NFC");
     }
 
     private static Hit hit(Kind kind, String place, String writing) {

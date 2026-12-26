@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
 @Covers("NFR-09")
 class OldEpochTest {
 
+    private static final String EPOCH_OF_A_SESSION = "UPDATE session.vault_session SET epoch = ";
+
     private static final Duration LIMIT = Duration.ofSeconds(4);
 
     private static final String USER = actAs("TEST-epoch");
@@ -71,8 +73,8 @@ class OldEpochTest {
         assertEquals("0", ask(Role.APP, USER + "SELECT count(*) FROM session.vault_session"));
 
         assertEquals(GOOD, faultOf(addSession(2)));
-        assertEquals(OLD_EPOCH, faultOf("UPDATE session.vault_session SET epoch = 1"));
-        assertEquals(GOOD, faultOf("UPDATE session.vault_session SET epoch = 2"));
+        assertEquals(OLD_EPOCH, faultOf(EPOCH_OF_A_SESSION + 1));
+        assertEquals(GOOD, faultOf(EPOCH_OF_A_SESSION + 2));
     }
 
     /** The writer read the epoch before the key change, and writes while the change runs. */

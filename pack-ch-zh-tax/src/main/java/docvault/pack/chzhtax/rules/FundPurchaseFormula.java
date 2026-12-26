@@ -20,19 +20,19 @@ record FundPurchaseFormula(String lineId) implements Formula {
         List<DocumentFact> papers = data.papers(PURCHASE);
         if (papers.isEmpty()) {
             // A purchase in the salary certificate is not here: the net salary is already lower.
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         if (!papers.stream().allMatch(paper -> Household.isOfAdults(facts, paper))) {
-            return new Result(List.of(), Optional.of(AssetTexts.OTHER_OWNER));
+            return Result.unclear(AssetTexts.OTHER_OWNER);
         }
         List<ValueFact> paid = data.values(Who.ANY, PURCHASE, "amount");
         boolean missing =
                 papers.stream().anyMatch(paper -> Paper.values(paper, "amount").isEmpty());
         if (missing || !ReturnFacts.areUsable(paid)) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         Steps steps = new Steps();
-        steps.round(steps.sum(paid.stream().map(Steps::value).toList()));
+        steps.roundedSum(paid);
         return new Result(steps.all(), twice(data, papers), Optional.of(PensionTexts.WITHDRAWAL));
     }
 

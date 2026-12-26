@@ -16,7 +16,8 @@ import org.junit.jupiter.api.Test;
 /**
  * T-ARC-08: each REST method names its least state with Needs, and it is the one of README, section
  * 8. So nobody can forget the check of a new path, and nobody can weaken one in the code alone. It
- * also has an entry in the isolation list, so T-ISO-01 attacks it.
+ * also has an entry in the isolation list, so T-ISO-01 attacks it. A path with a fresh check must
+ * wait until a filter reads the annotation FreshCheck, or it would answer without the check.
  */
 @Covers("NFR-14")
 class NeededStateTest extends ArchitectureTest {
@@ -32,6 +33,8 @@ class NeededStateTest extends ArchitectureTest {
 
     /** "V+F" is V with a fresh check, and that one has its own annotation. */
     private static final Pattern STATE = Pattern.compile("(CE|OP|[ALSV])\\b.*");
+
+    private static final String FRESH = "V+F";
 
     @Override
     Rule rule() {
@@ -50,6 +53,7 @@ class NeededStateTest extends ArchitectureTest {
                         fault(
                                 "@GET @Needs(State.L) @Operation(operationId = \"testGet\")"
                                         + " public void a() {}"),
+                        new PlantedFault(FILE, exports("meGet")),
                         new PlantedFault(
                                 FILE, "@Path(A.B) class A { @GET @Needs(State.L) void a() {} }\n")),
                 List.of());
@@ -57,6 +61,24 @@ class NeededStateTest extends ArchitectureTest {
 
     private static PlantedFault fault(String method) {
         return new PlantedFault(FILE, "@Path(\"/api/jobs\")\nclass A { " + method + " }\n");
+    }
+
+    private static String exports(String operationId) {
+        return "@Path(\"/api/exports\") class A { @POST @Needs(State.V) @FreshCheck(EXPORT)"
+                + " @Operation(operationId = \"%s\") void a() {} }\n".formatted(operationId);
+    }
+
+    @Test
+    void aPathWithAFreshCheckIsAFault() {
+        Repository repository =
+                Repository.empty()
+                        .with(NameLists.README, Repository.ofThisBuild().text(NameLists.README))
+                        .with(ISOLATION, "a:\n")
+                        .with(FILE, exports("a"));
+
+        assertEquals(
+                List.of("POST /api/exports needs a fresh check, and no filter reads it yet"),
+                check(repository).stream().map(Finding::text).toList());
     }
 
     @Test
@@ -79,7 +101,7 @@ class NeededStateTest extends ArchitectureTest {
                                     @Operation(operationId = "c") void c() {}
                                     public void d() {}
                                 }
-                                @Path("/api/exports")
+                                @Path("/api/uploads")
                                 class B {
                                     @POST @Needs(State.V) @Operation(operationId = "e")
                                     void a() {}
@@ -113,6 +135,8 @@ class NeededStateTest extends ArchitectureTest {
                 text = name + " has no state in @Needs";
             } else if (!permitted.containsKey(name)) {
                 text = name + " is not in README, section 8";
+            } else if (permitted.get(name).equals(FRESH)) {
+                text = name + " needs a fresh check, and no filter reads it yet";
             } else if (!permitted.get(name).equals(method.state())) {
                 text = name + " needs " + permitted.get(name) + " in README, section 8";
             } else if (!attacked.contains(method.id())) {
@@ -134,7 +158,8 @@ class NeededStateTest extends ArchitectureTest {
                 if (!state.matches()) {
                     throw new IllegalStateException("README has no state for " + path.group(2));
                 }
-                states.put(path.group(1) + " " + path.group(2), state.group(1));
+                String needed = state.group().equals(FRESH) ? FRESH : state.group(1);
+                states.put(path.group(1) + " " + path.group(2), needed);
             }
         }
         if (states.isEmpty()) {

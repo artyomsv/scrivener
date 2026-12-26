@@ -26,12 +26,14 @@ export function callsOf(requests: readonly string[]): readonly string[] {
 }
 
 /** What the page keeps, by the name of the place. */
-function keptBy(page: Page): Promise<Record<string, string[]>> {
+export function keptBy(page: Page): Promise<Record<string, string[]>> {
   return page.evaluate(async () => {
     const { navigation } = window as unknown as {
       navigation: { entries: () => { url: string | null }[] };
     };
     const fields = [...document.forms].flatMap((form) => [...form.elements]);
+    const textOfField = (field: Element): string =>
+      field instanceof HTMLInputElement ? field.value : "";
     // Without the getters of the browser: some of them write a warning.
     const globals = Object.values(
       Object.getOwnPropertyDescriptors<object>(window),
@@ -47,9 +49,13 @@ function keptBy(page: Page): Promise<Record<string, string[]>> {
     return {
       address: [location.href],
       title: [document.title],
-      field: fields.map((field) =>
-        field instanceof HTMLInputElement ? field.value : "",
-      ),
+      // The recovery key is typed into 9 fields, so also look at all fields of a form together.
+      field: [
+        ...fields.map(textOfField),
+        ...[...document.forms].map((form) =>
+          [...form.elements].map(textOfField).join(""),
+        ),
+      ],
       history: [
         JSON.stringify(history.state),
         ...navigation.entries().map(({ url }) => url ?? ""),
@@ -62,6 +68,18 @@ function keptBy(page: Page): Promise<Record<string, string[]>> {
       cache: (await caches.keys()).map(() => "ANY"),
     };
   });
+}
+
+/** Pages with a sheet write a code in parts, so nobody finds the whole text in the HTML. */
+async function textOf(page: Page): Promise<string> {
+  const text = await page.evaluate(() => document.body.textContent);
+  return text.replaceAll(/[\s-]/g, "");
+}
+
+/** True as long as the page shows the parts of the code. The last group can stand apart. */
+export async function isShown(page: Page, code: string): Promise<boolean> {
+  const groups = code.split("-").slice(0, -1).join("");
+  return (await textOf(page)).includes(groups);
 }
 
 /** The places that hold the code or its 20 bytes, in any usual form. */

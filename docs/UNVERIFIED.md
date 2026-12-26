@@ -41,11 +41,9 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 
 | Point | Closed by |
 |---|---|
-| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18, step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; with the code field of the app, which has no `name` (the field of the first test had one); the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](spikes/spike-1-vault-code.md)) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
-| If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key |
 
 ### Part 02: Data model
 
@@ -54,9 +52,9 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 | Point | Closed by |
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
-| Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | Size assumptions of section 17. Page images and text are measured with 40 scanned pages ([record](spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
+| A deletion goes on after the process is killed in the middle of a step (section 14.1). The tests throw an error at six places and start again, on a real PostgreSQL with a storage in memory (`DeletionStopTest`). Open: a real process that is killed | A test of the running stack |
 
 ### Part 03: API
 
@@ -139,7 +137,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
 | Constants of the rule set 2026 (07, section 12). They were compared only with the specification, not with the official guide for 2026, which is not in the repository. All of them stay `PRELIMINARY` | A person compares each one with the official guide and forms, before it is `CONFIRMED` |
 | Two names of one bank or insurer that are not alike count as two issuers (07, section 11) | Owner |
-| Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
+| Year of a medical bill: bill date or payment date | Tax office. ZStB 32.1 and federal circular 11 do not say it (read on 26.12.2026) |
 | Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (part 07, 10.5) | Demo of ZHprivateTax; else tax office |
 | Line 490 with more debts than assets: 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
 | German names of papers and fields with `-` in "Named in" (07, sections 5 and 6): no official paper names them. Also open: how banks, insurers and day nurseries really name them | Samples of real papers that the owner sees; reading instructions |
@@ -151,7 +149,8 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Pairs of a guide line with eCH-0278 and eCH-0119 (07, section 17) were compared by name only. Also open: the element for the lines 284, 390, 404, 406, 412, 416, 460 and 540 | Text of both standards, before the export is built |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | Meals and shift work share one limit of the year, and no day counts twice (07, section 11, C09). Until then the pack asks | Tax office or tax expert |
-| A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
+| By how much part-time work or a part of a year reduces the flat job costs (07, section 11, C10). The federal order, [SR 642.118.1](https://www.fedlex.admin.ch/eli/cc/1993/1363_1363_1363/de), art. 7, paragraph 2, says "appropriately" and no number. The order of the canton for 2026, LS 631.33, does not have the rule. Until then the pack reduces nothing: it asks about part-time work, and the line needs a check with part-time work, without an answer and for a part of a year | Tax office or tax expert |
+| Two-earner deduction (07, section 11, C24): a 3a purchase, daily allowances for the state tax, family allowances, and work together in one business. Until then the line needs a check if it would change | Tax office or tax expert |
 | Names and order of the fields in ZHprivateTax 2026, accepted file types and sizes, accepted number format for "Copy" | Demo, when the 2026 version is online |
 | Rules C01 to C35 are correct | Tax expert, if the owner decides so (D8). Until then the owner checks them |
 | eCH-0196 versions 2.0 and 2.1 use the same namespace (section 13) | Official schema files, before the reader is built |
@@ -169,6 +168,8 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | The Tab key reaches a radio group in which nothing is chosen. The shared check of the pages (10, section 14.2) does not ask for it | A test of the first page with such a group |
 | The finished pages are accessible in Firefox and Safari, and with a real screen reader. The shared check runs only in Chromium | Full run in Firefox and WebKit; T-A11-07 by hand |
 | Filling of the vault code by other password apps, in Firefox and on Android. No result yet ([record](spikes/spike-1-vault-code.md)) | Spike 1. Pasting and typing always work |
+| The set-up (P02) with the real service. `e2e/tests/setup/setupUnlock.spec.ts` does all 6 steps with a wrong code, two locks, and an unlock with each key and with a wrong code. A second test starts again with a new code, and replaces a saved recovery key after a fresh check; the old code and the old paper open nothing. The flags are on only in the browser of the test. The secrets of these tests are random and new in each run, so the search of the stack does not look for its keys: the person in `stack-tests` is the proof for the containers. All other tests have fake answers, also of all other faults. Open: a real password app saves the code and fills it in | The first use by the owner on the local stack, after the flags `setup-steps` and `unlock-page` are gone |
+| "Start again" in an old tab: the page reads the vault first and does not delete a tested code that it sees. Between this read and `restart: true` another tab can still pass the test. This is accepted: the person makes the code again, and no data is lost. Not seen with the real service yet | The browser test with the real service |
 | QR code: uqr 0.1.3 draws it and passes the CSP ([record](spikes/spike-1-vault-code.md)). Open: the library that reads it, and paper with a real camera | Slice 7 |
 | The privacy page (P31) names no contact of the operator and no countries, because nobody has given them. A lawyer has not read its text, so it is marked as a draft | The operator and a lawyer, before the first invited household (E31-24) |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
@@ -223,9 +224,10 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Point | Closed by |
 |---|---|
 | All tools of section 13 in this repository | CD01 |
-| Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So the limit is at least 19, and a job can also wait below it. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
+| Limit of jobs at the same time and cache limit for this account. GitHub documents 40 jobs for the Pro plan, which the account has since 24.12.2026, and 20 for the Free plan. Counted once after the change: 34. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So a job can also wait below the limit. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
 | The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
-| The workflow token can create and link each package without a step by hand | CD17 |
+| The workflow token can create and link each package without a step by hand. Two pages of GitHub do not agree if a new package of a workflow is public at once or private at first (part 11, section 4.12). We count on public at once | The first push (CD17) |
+| Each foreign part of the images may be public. **Not yet:** `ci/licences/system` has parts with copyleft that need their source code from us, two with "public domain", and the packages of Alpine come without their licence texts | A decision how we give source code and texts, and a lawyer |
 | Dependabot updates npm: its run of 24.12.2026 stopped at the time limit of 55 minutes. The last command, `npm install typescript@7.0.2 --force`, wrote nothing more after some seconds. The cause is not known ([run](https://github.com/artyomsv/scrivener/actions/runs/51644916537)) | Next run on a Wednesday |
 | Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
 | The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |
@@ -234,7 +236,9 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | `images gate` needs less than 7:30 minutes in half of the runs (section 4.3). **Not reached:** the middle of the first 10 runs with a full cache was 7:56 on 25.12.2026. With the own job `browser-repeat` it was 8:06 on 26.12.2026, and 3 of 10 were below 7:30 | A decision of the owner about the budget |
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
-| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
+| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Open: a real image with a finding | CD22 |
+| `release.yml` with a real candidate, a real full run with digests, public images and a tag. The dry run works, 26.12.2026 (same run). GitHub accepts `queue: max`; that three tags in a row wait for each other was not seen | First candidate, first release |
+| `ci/release-pr.sh` and `ci/release-tag.sh` with GitHub, and a dry release by a person with only the runbook. The self-test uses a folder and small programs instead of GitHub, and a small program instead of the hook. So the real secret scan and file guard have not seen a release commit | First dry run by the owner after the merge, first release |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | Local CA in the test browsers. Works in the headless shell of Chromium on a CI machine with a certificate store in the home folder, and another CA is refused, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51560346827)). Node finds `*.localhost` there and accepts the CA with `NODE_EXTRA_CA_CERTS`. `ci/test-browser-frame.sh` tests both in each run of the job `ui`. The full Chromium accepts the CA too, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51835194628)). Firefox and WebKit accept it too and refuse another one, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51846353867)). Open: this step inside `nightly.yml`, which GitHub starts only from `master` | First full run |
 | One-time code only once, and making a second factor through the admin API of Keycloak. Both work with Keycloak 26.7.0, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51787928948)): the request that makes a user can hold a known key, and a second request takes away the task to set one up. A second login with the same code is refused in the browser. The login tests passed 20 times in a row. `ci/browser-set.sh` runs them for each image input. Open: a user without a role is refused, because no path needs a role yet | First path that needs a role |
@@ -243,6 +247,8 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
+| `ci/push-check.sh` before a real push. It runs on pull requests; `build` and `bases.yml` do not exist yet. It does not see a secret that is packed in another way than its list of archives, or that is a picture. It also does not see a new file of somebody else in a folder that a wide row permits: `usr/local/bin/*`, `usr/local/lib/python3.*/**` and `opt/java/openjdk/**` in `ci/push-check.rows`. The content of such a file is searched | First push, E35-06 and CD19 |
+| `ci.yml` and `images.yml` start at night and by hand with all jobs, and `watch.yml` reports a red night. The self-tests use a small program instead of GitHub, and a workflow can start by hand only when its trigger is on `master` | First night, and the first start by hand |
 | All times and sizes with (T) | First 20 runs, section 14 |
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |

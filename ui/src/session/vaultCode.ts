@@ -11,7 +11,10 @@ import {
 // key travels. JavaScript cannot overwrite a text, so the texts here stay in memory until the browser
 // removes them. The bytes are overwritten.
 
-/** SAVE: a new code. TEST: the check of a new code. UNLOCK: an unlock or a fresh check. */
+/**
+ * SAVE: a new code. TEST: only the vault code fits, for the check of a new code and for the way back into
+ * the set-up. UNLOCK: an unlock or a fresh check.
+ */
 export type VaultCodeUse = "SAVE" | "TEST" | "UNLOCK";
 
 interface UseRules {
@@ -84,14 +87,14 @@ export async function makeVaultCode(): Promise<string> {
 
 async function checkText(
   entered: string,
-  use: VaultCodeUse,
+  kinds: readonly SecretKind[],
   startCheck: CheckStarter,
 ): Promise<VaultCodeResult> {
   const read = await readSecretText(entered);
   if (read.mistake !== null) return { problem: read };
   const { secret, kind } = read;
   try {
-    if (kind !== "VAULT_CODE" && !VAULT_CODE_USES[use].isEitherKind) {
+    if (!kinds.includes(kind)) {
       return { problem: { mistake: "OTHER_KIND" } };
     }
     const { checkId, vaultId } = await startCheck(kind);
@@ -103,14 +106,27 @@ async function checkText(
 }
 
 /** Reads the text, starts the check and sends the unlock key. Never throws. */
-export async function sendVaultCode(
+export async function sendSecretText(
+  entered: string,
+  kinds: readonly SecretKind[],
+  startCheck: CheckStarter,
+): Promise<VaultCodeResult> {
+  try {
+    return await checkText(entered, kinds, startCheck);
+  } catch (fault) {
+    return { problem: { mistake: "FAULT", fault } };
+  }
+}
+
+export function sendVaultCode(
   entered: string,
   use: VaultCodeUse,
   startCheck: CheckStarter,
 ): Promise<VaultCodeResult> {
-  try {
-    return await checkText(entered, use, startCheck);
-  } catch (fault) {
-    return { problem: { mistake: "FAULT", fault } };
-  }
+  const { isEitherKind } = VAULT_CODE_USES[use];
+  return sendSecretText(
+    entered,
+    isEitherKind ? ["VAULT_CODE", "RECOVERY_KEY"] : ["VAULT_CODE"],
+    startCheck,
+  );
 }

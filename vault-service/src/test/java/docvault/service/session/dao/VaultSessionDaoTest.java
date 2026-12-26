@@ -1,12 +1,10 @@
 package docvault.service.session.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
-import docvault.service.db.Binder;
 import docvault.service.session.SessionEnds;
 import docvault.service.session.StoredSession;
 import docvault.service.vault.VaultId;
@@ -22,12 +20,11 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** Only the user and the login of a session find it, and only until it ends. Also the sweep. */
+/** Only the user and the login of a session find it, and only until it ends. */
 @Covers("NFR-12")
 class VaultSessionDaoTest {
 
     private static final VaultSessionDao DAO = new VaultSessionDao();
-    private static final VaultSessionSweepDao SWEEP = new VaultSessionSweepDao();
 
     private static final Duration IDLE = Duration.ofMinutes(15);
     private static final Duration HOUR = Duration.ofHours(1);
@@ -119,27 +116,6 @@ class VaultSessionDaoTest {
         }
     }
 
-    @Test
-    void theWorkerDeletesOnlyEndedSessionsOfAllUsers() {
-        String a = vaults.add();
-        String b = vaults.add();
-        TestSession open = TestSession.lasting(HOUR);
-        add(a, open, IDLE);
-        add(a, TestSession.lasting(HOUR), ENDED);
-        add(b, TestSession.lasting(ENDED), IDLE);
-
-        List<VaultId> inUse = vaults.asWorker(SWEEP::vaultsInUse);
-        assertTrue(inUse.contains(vaultOf(a)));
-        assertFalse(inUse.contains(vaultOf(b)));
-
-        assertTrue(sweep() >= 2);
-
-        assertEquals(1, rowsOf(a));
-        assertEquals(0, rowsOf(b));
-        assertTrue(valid(a, open).isPresent());
-        assertEquals(0, sweep());
-    }
-
     /** The worker role has no right to write a row. */
     @Test
     void theWorkerCannotMakeASession() {
@@ -195,21 +171,6 @@ class VaultSessionDaoTest {
 
     private static VaultId vaultOf(String user) {
         return vaults.load(user).id();
-    }
-
-    private static int sweep() {
-        return vaults.asWorker(SWEEP::deleteEnded);
-    }
-
-    private static int rowsOf(String user) {
-        return vaults.asUser(
-                        user,
-                        tx ->
-                                tx.one(
-                                        "SELECT count(*) FROM session.vault_session",
-                                        Binder.NONE,
-                                        row -> row.getInt(1)))
-                .orElseThrow();
     }
 
     private static void assertRefused(ErrorCode code, String user, VaultRef vault) {

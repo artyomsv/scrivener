@@ -21,6 +21,10 @@ import java.util.stream.Stream;
 /** Looks at each number of a calculation. So a formula cannot make a line ready by itself. */
 final class StepCheck {
 
+    /** A line to import has checked amounts too, and they go into the totals. */
+    private static final Set<GuideFieldState> HAS_AMOUNT =
+            Set.of(GuideFieldState.READY, GuideFieldState.IMPORT_IN_FORM);
+
     private final Map<UUID, ValueFact> values;
     private final Map<String, RuleConstant> constants;
     private final OwnAnswers answers;
@@ -76,7 +80,7 @@ final class StepCheck {
                     : Optional.of(Reason.ANSWER_MISSING);
         }
         GuideField line = lines.get(refId);
-        return line != null && line.state() == GuideFieldState.READY
+        return line != null && HAS_AMOUNT.contains(line.state())
                 ? Optional.empty()
                 : Optional.of(Reason.LINE_NOT_READY);
     }

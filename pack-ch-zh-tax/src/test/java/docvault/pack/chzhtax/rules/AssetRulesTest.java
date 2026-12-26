@@ -118,7 +118,7 @@ class AssetRulesTest {
         assertReady(year, "assets.421", "0.50");
         assertReady(year, "assets.460", "2");
         assertEquals(
-                List.of("round_to_francs", "round_to_francs", "add_amounts"),
+                List.of("round", "round", "sum"),
                 year.guide().get("assets.460").steps().stream().map(Step::operation).toList());
 
         AssetYear debts = AssetYear.couple().amount("line_421", "2.00").amount("line_470", "0.50");

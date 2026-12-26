@@ -74,6 +74,12 @@ public final class TestService {
             String target = exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath();
             switch (target) {
                 case "PUT /api/uploads/TEST/content" -> send(exchange, 200, digestOfBody(exchange));
+                case "PUT /api/vault/checks/TEST/unlock-key" -> {
+                    String digest = digestOfBody(exchange);
+                    // A file that web makes for this body stays open until the answer.
+                    pause();
+                    send(exchange, 200, digest);
+                }
                 case "GET /api/uploads/TEST/content" -> sendBody(exchange);
                 case "GET /api/TEST-missing" -> exchange.sendResponseHeaders(404, -1);
                 case "GET /api/TEST-own-headers" -> {
@@ -110,6 +116,15 @@ public final class TestService {
         exchange.sendResponseHeaders(status, bytes.length);
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(bytes);
+        }
+    }
+
+    private static void pause() throws IOException {
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
         }
     }
 

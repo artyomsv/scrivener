@@ -2,5 +2,7 @@
 export default {
   sourceLocale: "en",
   locales: ["en", "de"],
-  catalogs: [{ path: "<rootDir>/src/i18n/locales/{locale}", include: [] }],
+  catalogs: ["{locale}", "{locale}/unlockTexts", "{locale}/setupTexts"].map(
+    (file) => ({ path: `<rootDir>/src/i18n/locales/${file}`, include: [] }),
+  ),
 };

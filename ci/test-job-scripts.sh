@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests ci/changes.sh, ci/gate.sh, ci/gate-needs.sh and ci/review-list.sh without GitHub. Needs bash,
+# Tests ci/changes.sh, ci/gate.sh, ci/gate-needs.sh, ci/review-list.sh and the limit of
+# ci/planted-faults.sh without GitHub. Needs bash,
 # git and jq. First the scripts must pass all cases. Then each planted fault in a copy of the scripts must
 # turn the named case red, so a case that tests nothing is found.
 # shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$name".
@@ -58,7 +59,7 @@ gate() { # JSON
   echo "exit $code"
 }
 
-everything="java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install semgrep dependency-scan licence-check private-mode-check scan-tests"
+everything="java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release semgrep dependency-scan licence-check private-mode-check scan-tests"
 
 test_paths() {
   same "each name is printed once" "$(wc -w <<<"$everything" | tr -d ' ')" \
@@ -75,7 +76,8 @@ test_paths() {
   same "the promises and the list of readable fields also test the UI and the database" "java-fast java-services ui" "$(files pull_request docs/architecture.md)"
   same "the decisions about a restore also test the database" "java-fast java-services" "$(files pull_request docs/spec/09-build-deploy-operate.md)"
   same "the texts of the user interface also test the UI" "java-fast ui images" "$(files pull_request docs/spec/08-user-interface.md)"
-  same "the test values of the keys also test the UI" "java-fast java-services ui images semgrep" "$(files pull_request vault-crypto/src/test/vectors/suite-1.json)"
+  same "the test values of the keys also test the UI" "java-fast java-services ui docproc images semgrep" "$(files pull_request vault-crypto/src/test/vectors/suite-1.json)"
+  same "the crypto of Java also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request vault-crypto/src/TEST.java)"
   same "the tokens of the brand also test the UI" "java-fast ui" "$(files pull_request design/brand/tokens.css)"
   same "the list of releases gives no work" "" "$(files pull_request releases.json)"
   same "a page of the design is a document" "java-fast" "$(files pull_request design/reference/TEST/a.html)"
@@ -85,7 +87,7 @@ test_paths() {
   same "a Markdown file inside a module is an image input" "java-fast java-services images semgrep" "$(files pull_request agent/TEST.md)"
   same "the build file of a module" "java-fast java-services dependency-files images semgrep" "$(files pull_request vault-service/build.gradle.kts)"
   same "a Java lock file" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request agent/gradle.lockfile)"
-  same "the hashes of the Java libraries" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
+  same "the hashes of the Java libraries" "java-fast java-services dependency-files docproc images semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
   same "the lock file of the plugins in the settings" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request settings-gradle.lockfile)"
   same "the job contract also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request job-contract/TEST.json)"
   same "a sandbox module needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request sandbox-k8s/TEST.java)"
@@ -94,14 +96,18 @@ test_paths() {
   same "a lock file adds two scans" "java-fast ui images semgrep dependency-scan licence-check" "$(files pull_request ui/package-lock.json)"
   same "the chart" "java-fast images cluster chart-install semgrep" "$(files pull_request deploy/helm/docvault/values.yaml)"
   same "a schema for the chart starts no cluster" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/schemas/TEST.json)"
-  same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
-  same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install semgrep scan-tests" "$(files pull_request deploy/images.lock)"
+  same "the gateway needs the cluster and tests docproc" "java-fast java-services docproc images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
+  same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install self-tests-release semgrep scan-tests" "$(files pull_request deploy/images.lock)"
   same "a new tool for the cluster runs its tests again" \
-    "java-fast java-services dependency-files ui docproc made-files images cluster chart-install semgrep dependency-scan licence-check private-mode-check scan-tests" \
+    "java-fast java-services dependency-files ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/tools.lock)"
+  same "a script with a self-test starts it" \
+    "java-fast java-services dependency-files ui docproc images self-tests-runs semgrep dependency-scan licence-check private-mode-check scan-tests" \
+    "$(files pull_request ci/watch.sh)"
+  same "a tool with a self-test starts it" "java-fast images self-tests-release semgrep" "$(files pull_request tools/changelog/TEST.mjs)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
   same "the realm of Keycloak" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/keycloak/TEST.json)"
-  same "a migration of the database" "java-fast java-services local-init images semgrep" \
+  same "a migration of the database" "java-fast java-services local-init images self-tests-release semgrep" \
     "$(files pull_request vault-service/src/main/resources/db/migration/TEST.sql)"
   same "the scripts of ops-tools" "java-fast local-init images semgrep" "$(files pull_request deploy/ops/TEST.sh)"
   same "the SQL after a restore" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/ops/TEST.sql)"
@@ -115,11 +121,12 @@ test_paths() {
   same "the gate tests everything" "$everything" "$(files pull_request ci/gate.sh)"
   same "a push with an image input runs every scan" "java-fast ui images semgrep dependency-scan licence-check private-mode-check" "$(files push ui/src/TEST.ts)"
   same "a push with only documents runs no scan" "java-fast" "$(files push docs/TEST.md)"
-  same "the rules of the secret scan start the tests of the scans" "java-fast scan-tests" "$(files pull_request .gitleaks.toml)"
+  same "the rules of the secret scan start the tests of the scans" "java-fast images self-tests-release scan-tests" "$(files pull_request .gitleaks.toml)"
   same "a script in ci starts the tests of the scans" \
     "java-fast java-services dependency-files ui docproc images semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/TEST.sh)"
   same "a schedule switches on everything" "$everything" "$(on schedule "" TEST)"
+  same "a start by hand switches on everything" "$everything" "$(on workflow_dispatch "" TEST)"
   same "an unknown event is refused" "exit 2" "$(files TEST-event docs/a.md)"
   same "no arguments are refused" "exit 2" "$(on)"
   same "a complete row is accepted" "exit 0" "$(row "place TEST-new/ java-fast")"
@@ -168,6 +175,8 @@ test_commits() {
   same "review: no such file" "None." "$(review pull_request "$start" "$branch")"
   same "review: no commit before" \
     "There is no commit to compare with. Read all of .github, ci, arch and quarantine.yaml." "$(review push "$zero" "$checks")"
+  same "review: a run by the clock" "None. This run tests the whole commit and not a change." "$(review schedule "" "$checks")"
+  same "review: a start by hand" "None. This run tests the whole commit and not a change." "$(review workflow_dispatch "" "$checks")"
   popd >/dev/null
 }
 
@@ -217,13 +226,38 @@ test_gate_needs() {
   same "needs: no jobs" "exit 2" "$(needs "")"
 }
 
+most_at_once() { # The most faults that ran at the same time on a machine with 2 cores
+  (
+    work=$(mktemp -d "$work/limit.XXXXXX")
+    # shellcheck source=ci/planted-faults.sh
+    . "$scripts/planted-faults.sh"
+    # A test may have a function with this name. It must not switch off the limit.
+    jobs() { :; }
+    nproc() { echo 2; }
+    same() { :; }
+    # shellcheck disable=SC2329 # fault_later calls it.
+    one() {
+      echo 1 >>"$work/log"
+      sleep 0.5
+      echo -1 >>"$work/log"
+    }
+    for _ in 1 2 3 4 5; do fault_later TEST one; done
+    fault_results
+    awk '{ now += $1; if (now > most) most = now } END { print most }' "$work/log"
+  )
+}
+
+test_fault_limit() {
+  same "faults: as many at the same time as cores, never more" 2 "$(most_at_once)"
+}
+
 plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, script, sed command
 
 find_fault() { # as for "plant"
   local copy out code=0
   copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$scripts/changes.sh" "$scripts/changes.paths" "$scripts/gate.sh" "$scripts/gate-needs.sh" \
-    "$scripts/review-list.sh" "$copy"
+    "$scripts/review-list.sh" "$scripts/planted-faults.sh" "$copy"
   sed "$3" "$copy/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
     echo "the sed command changed nothing in $2"
@@ -242,6 +276,7 @@ test_paths
 test_commits
 test_gate
 test_gate_needs
+test_fault_limit
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "an unknown path switches on everything" changes.sh 's/everything "unknown path.*/true/'
   plant "a lock file in an unknown folder is unknown" changes.sh 's/\[\[ .* == extra \]\] || known=yes/known=yes/'
@@ -249,14 +284,19 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a moved file counts at its old place" changes.sh 's/ --no-renames//'
   plant "a pull request ignores later work on master" changes.sh 's/\$base\.\.\.\$head/$base..$head/'
   plant "a schedule switches on everything" changes.sh 's/everything "a run by the clock"/fail TEST/'
+  plant "a start by hand switches on everything" changes.sh '/^  workflow_dispatch/d'
+  plant "review: a run by the clock" review-list.sh 's/$1 == schedule || //'
   plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
   plant "the chart" changes.paths '/^extra deploy\/helm\/docvault/d'
   plant "a new tool for the cluster runs its tests again" changes.paths '/^extra ci\/tools.lock/s/ chart-install//'
-  plant "the gateway needs the cluster" changes.paths '/^place gateway/d'
+  plant "the gateway needs the cluster and tests docproc" changes.paths '/^place gateway/d'
   plant "the lock file of the plugins in the settings" changes.paths '/^extra .*settings-gradle.lockfile  dependency-scan/d'
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'
   plant "the test values of the keys also test the UI" changes.paths '/^extra vault-crypto/d'
+  plant "the crypto of Java also tests docproc" changes.paths '/^extra vault-crypto\/ /d'
+  plant "the gateway needs the cluster and tests docproc" changes.paths '/^extra gateway/d'
+  plant "the hashes of the Java libraries" changes.paths '/^extra gradle\/  *docproc/d'
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the realm of Keycloak" changes.paths '/^extra deploy\/keycloak/d'
   plant "the scripts of ops-tools" changes.paths '/^extra deploy\/ops/d'
@@ -264,6 +304,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the SQL after a restore" changes.paths '/^extra deploy\/ops\/\*/d'
   plant "the images of the local stack" changes.paths '/^extra deploy\/images\//d'
   plant "the first start of the local stack" changes.paths '/^extra deploy\/local/d'
+  plant "a script with a self-test starts it" changes.paths '/^extra ci\/watch.sh/d'
+  plant "a tool with a self-test starts it" changes.paths '/^extra tools\/changelog/d'
   plant "a made file" changes.paths '/^extra testdata\/made/d'
   plant "the gate tests everything" changes.paths '/^extra ci\/gate.sh/d'
   plant "a row without names is refused" changes.sh '/-n $rest/d'
@@ -276,6 +318,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "gate: a red step that may continue" gate.sh 's/.value.outcome/.value.conclusion/'
   plant "gate: a cancelled job" gate.sh 's/if $result == "success"/if ($result == "success" or $result == "cancelled")/'
   plant "gate: a skipped job that has work" gate.sh 's/ and $switch\[.key\] == "false"//'
+  plant "faults: as many at the same time as cores, never more" planted-faults.sh 's/builtin jobs/jobs/'
   fault_results
 fi
 

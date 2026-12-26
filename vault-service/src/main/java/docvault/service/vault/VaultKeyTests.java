@@ -88,7 +88,8 @@ final class VaultKeyTests {
                 .orElse(vault.state() == VaultState.SETUP);
     }
 
-    private static MethodList listOf(VaultRow vault, List<StoredMethod> methods) {
+    /** An UNTESTED method has no key, so it is not in the list. */
+    static MethodList listOf(VaultRow vault, List<StoredMethod> methods) {
         return new MethodList(
                 vault.ref().id().value(),
                 vault.ref().epoch(),

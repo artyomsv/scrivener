@@ -76,7 +76,10 @@ check "own rules" own_rules
 check "no settings file of a tool" no_settings_files
 # actionlint does not know "$/", the form of July 2026 for an action of the same repository.
 own_action='specifying action "\$/\.github/actions/[a-z-]+" in invalid format because ref is missing'
-check "actionlint" "$actionlint" -no-color -shellcheck "$shellcheck" -pyflakes "" -ignore "$own_action" "${workflows[@]}"
+# It also does not know "queue", which release.yml needs (part 11, section 4). GitHub accepts it.
+queue='unexpected key "queue" for "concurrency" section'
+check "actionlint" "$actionlint" -no-color -shellcheck "$shellcheck" -pyflakes "" -ignore "$own_action" \
+  -ignore "$queue" "${workflows[@]}"
 # --offline: the result depends only on the files. The folder also holds dependabot.yml.
 check "zizmor" "$zizmor" --offline --no-config --no-progress --color never --strict-collection .
 echo "workflow-lint: ${#files[@]} files checked"

@@ -35,9 +35,13 @@ export interface CodeToSave {
 interface CommonProps {
   /** "appName" of GET /api/public-config. */
   appName: string;
-  /** The words on the button, and the words while the check runs. */
-  submitLabel: string;
-  busyLabel: string;
+  /**
+   * The words on the button, and the words while the check runs. Without them the button stands outside of the
+   * form and names "formId", as in the footer of a dialog.
+   */
+  submitLabel?: string;
+  busyLabel?: string;
+  formId?: string;
   submitIcon?: IconName;
   /** Starts the check on the server. It gets the kind and never the code. */
   startCheck: CheckStarter;
@@ -46,10 +50,14 @@ interface CommonProps {
   faultText: (fault: unknown) => string | null;
   /** The field has the focus when the page starts (app/usePageStart). */
   isPageStart?: boolean;
+  /** The page does something else now that ends this code, so nobody can send it. */
+  isBlocked?: boolean;
   /** "step": the button stands in a bar below the content, as in the set-up. */
   look?: "plain" | "step";
   /** The code did not pass, and the field is empty. The form for saving needs its code again. */
   onStopped?: ((problem: VaultCodeProblem) => void) | undefined;
+  /** Stands below the field and above the button. */
+  below?: ReactNode;
   /** Stands beside the button. */
   children?: ReactNode;
 }
@@ -109,13 +117,16 @@ export function VaultCodeForm({
   appName,
   submitLabel,
   busyLabel,
+  formId,
   submitIcon,
   startCheck,
   onPassed,
   faultText,
   isPageStart = false,
+  isBlocked = false,
   look = "plain",
   onStopped,
+  below,
   children,
 }: VaultCodeFormProps): ReactElement {
   const text = useText();
@@ -169,11 +180,12 @@ export function VaultCodeForm({
   return (
     <form
       className={classes(styles["form"], look === "step" && styles["step"])}
+      {...(formId === undefined ? {} : { id: formId })}
       method="post"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (isBusy) return;
+        if (isBusy || isBlocked) return;
         setBusy(true);
         setProblem(null);
         void check(takeText());
@@ -198,7 +210,7 @@ export function VaultCodeForm({
           inputRef={field}
           autoComplete={rules.autoComplete}
           readOnly={use === "SAVE"}
-          disabled={isBusy}
+          disabled={isBusy || isBlocked}
           isPageStart={isPageStart}
           isShown={isShown}
           onShow={setShown}
@@ -208,18 +220,21 @@ export function VaultCodeForm({
             setProblem(null);
           }}
         />
+        {below}
       </div>
-      <div className={styles["actions"]}>
-        <Button
-          kind="primary"
-          type="submit"
-          busy={isBusy}
-          {...(submitIcon === undefined ? {} : { icon: submitIcon })}
-        >
-          {isBusy ? busyLabel : submitLabel}
-        </Button>
-        {children}
-      </div>
+      {submitLabel !== undefined && (
+        <div className={styles["actions"]}>
+          <Button
+            kind="primary"
+            type="submit"
+            busy={isBusy}
+            {...(submitIcon === undefined ? {} : { icon: submitIcon })}
+          >
+            {isBusy ? (busyLabel ?? submitLabel) : submitLabel}
+          </Button>
+          {children}
+        </div>
+      )}
     </form>
   );
 }

@@ -1,5 +1,6 @@
 package docvault.service.account;
 
+import docvault.service.db.Tx;
 import io.quarkus.security.identity.CurrentIdentityAssociation;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.control.ActivateRequestContext;
@@ -27,5 +28,10 @@ public class AccountStates {
     public AppState of(SecurityIdentity identity) {
         current.setIdentity(identity);
         return users.state();
+    }
+
+    /** True when the user of this transaction has a row. Without it, there is no access log. */
+    public boolean isKnown(Tx tx) {
+        return users.isKnown(tx);
     }
 }

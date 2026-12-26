@@ -20,17 +20,17 @@ record PremiumSupported(String lineId, String deduction, RuleConstant extra) imp
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         Money typed = otherLines.get(deduction);
         if (typed != null && typed.amount().signum() == 0) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         long persons =
                 facts.persons().stream().filter(person -> person.role().equals("OTHER")).count();
         if (persons != 1 || !Steps.isUsable(Optional.ofNullable(typed))) {
-            return new Result(List.of(), Optional.of(PremiumTexts.SUPPORTED));
+            return Result.unclear(PremiumTexts.SUPPORTED);
         }
         Steps steps = new Steps();
         steps.add(
                 "premium_supported",
-                List.of(Steps.reference(deduction, typed), Steps.constant(extra)),
+                List.of(Operands.reference(deduction, typed), Operands.constant(extra)),
                 extra.value());
         return new Result(steps.all(), Optional.empty());
     }

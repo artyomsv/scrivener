@@ -17,6 +17,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.Set;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -28,6 +29,9 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  */
 @Singleton
 public class OpenVaults {
+
+    /** The next look at a vault whose key is changing now. */
+    private static final Duration SOON = Duration.ofSeconds(1);
 
     private final Sql sql;
     private final SessionCheck sessions;
@@ -69,6 +73,15 @@ public class OpenVaults {
     }
 
     /**
+     * True when the vault of this session is in memory. It is no proof for a use, which asks the
+     * database again and waits for the end of a key change.
+     */
+    boolean isOpen(StoredSession session) {
+        return session.epoch() == session.vaultEpoch()
+                && places.isOpen(session.vault(), session.epoch());
+    }
+
+    /**
      * True when the key in memory for this epoch is not this one. Then somebody has changed the
      * database. A vault that is not in memory proves nothing, so the answer is false. It never
      * waits.
@@ -76,20 +89,8 @@ public class OpenVaults {
     public boolean hasOtherKey(VaultRef ref, KeyBytes vaultKey) {
         return places.find(ref.id())
                 .filter(vault -> vault.epoch() == ref.epoch())
-                .filter(vault -> hasOtherKey(vault, vaultKey))
+                .filter(vault -> places.hasOtherKey(vault, vaultKey))
                 .isPresent();
-    }
-
-    /** While this holds the use, nobody overwrites the key of a vault that is in the list. */
-    private boolean hasOtherKey(OpenVault vault, KeyBytes vaultKey) {
-        if (!vault.tryToStartUse()) {
-            return false;
-        }
-        try {
-            return places.holds(vault) && !vault.hasKey(vaultKey);
-        } finally {
-            vault.endUse();
-        }
     }
 
     /** Background work. Any valid session of the vault permits it. */
@@ -132,6 +133,7 @@ public class OpenVaults {
         // The end of this vault waits until all observers know that it is open.
         vault.startUse();
         try {
+            places.waitForKeyChange(vault.id());
             dropOlder(vault);
             placed = places.take(vault);
             startSession.run();
@@ -154,6 +156,10 @@ public class OpenVaults {
         }
     }
 
+    KeyExchange exchangeOf(VaultId id) {
+        return new KeyExchange(this, places, sessions, id);
+    }
+
     private void dropOlder(OpenVault vault) {
         places.find(vault.id()).filter(old -> old.epoch() < vault.epoch()).ifPresent(this::drop);
     }
@@ -167,7 +173,7 @@ public class OpenVaults {
         }
     }
 
-    private OpenVault listed(VaultId id) {
+    OpenVault listed(VaultId id) {
         return places.find(id).orElseThrow(OpenVaults::locked);
     }
 
@@ -178,13 +184,21 @@ public class OpenVaults {
     private <T> T use(OpenVault vault, VaultWork<T> work) {
         vault.startUse();
         try {
-            if (!places.holds(vault)) {
-                throw locked();
+            if (places.holds(vault)) {
+                return inUse(vault, work);
             }
-            return sql.asKnownUser(vault, tx -> work.in(tx, currentOrDrop(tx, vault), vault));
         } finally {
             vault.endUse();
         }
+        // After a key change the same vault is in the list as a new object.
+        return use(listed(vault.id()), work);
+    }
+
+    <T> T inUse(OpenVault vault, VaultWork<T> work) {
+        if (!places.holds(vault)) {
+            throw locked();
+        }
+        return sql.asKnownUser(vault, tx -> work.in(tx, currentOrDrop(tx, vault), vault));
     }
 
     private VaultRef currentOrDrop(Tx tx, OpenVault vault) {
@@ -213,17 +227,33 @@ public class OpenVaults {
         hooks.later().accept(left, () -> check(vault));
     }
 
+    void check(OpenVault vault) {
+        timeLeftOrDrop(vault).ifPresent(left -> checkLater(vault, left));
+    }
+
+    /** After the end of a session. The vault stays open for the other sessions of its user. */
+    void dropWithoutSession(VaultId id) {
+        places.find(id).ifPresent(this::timeLeftOrDrop);
+    }
+
     /** Without a clear answer the key goes too. The next request with a session opens it again. */
-    private void check(OpenVault vault) {
+    Optional<Duration> timeLeftOrDrop(OpenVault vault) {
+        // A lock must not wait behind another lock, which waits for the end of running work.
+        if (!vault.tryToStartUse()) {
+            // Either the vault has left the list, or a KeyExchange looks at it again at its end.
+            return places.holds(vault) ? Optional.of(SOON) : Optional.empty();
+        }
         try {
-            Duration left =
-                    use(
+            return Optional.of(
+                    inUse(
                             vault,
                             (tx, ref, open) ->
-                                    sessions.timeLeft(tx, ref).orElseThrow(OpenVaults::locked));
-            checkLater(vault, left);
+                                    sessions.timeLeft(tx, ref).orElseThrow(OpenVaults::locked)));
         } catch (RuntimeException e) {
             drop(vault);
+            return Optional.empty();
+        } finally {
+            vault.endUse();
         }
     }
 
@@ -231,7 +261,7 @@ public class OpenVaults {
      * No new use starts from now on. The rest is in another thread, because the caller can be in a
      * use of this vault, and a lock must not wait for running work. A second call does nothing.
      */
-    private void drop(OpenVault vault) {
+    void drop(OpenVault vault) {
         if (places.startClosing(vault)) {
             Thread.ofVirtual().name("vault-drop").start(() -> close(vault));
         }

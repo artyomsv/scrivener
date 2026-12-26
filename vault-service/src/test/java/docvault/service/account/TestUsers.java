@@ -6,6 +6,7 @@ import docvault.service.accesslog.dao.AccessLogDao;
 import docvault.service.account.dao.UserDao;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
+import docvault.service.db.Work;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -101,6 +102,11 @@ public final class TestUsers implements AutoCloseable {
                 });
     }
 
+    /** One transaction of this user. */
+    public <T> T asUser(String sub, Work<T> work) {
+        return connection.asUser(sub, work);
+    }
+
     /** The statement has a filter, because a test opens the wall of the database. */
     public boolean hasAVault(String sub) {
         String mine =
@@ -153,6 +159,9 @@ public final class TestUsers implements AutoCloseable {
         for (String sub : subs) {
             connection.asUser(
                     sub, tx -> tx.update("DELETE FROM vault.idempotency_key", Binder.NONE));
+            connection.asUser(sub, tx -> tx.update("DELETE FROM vault.deletion_task", Binder.NONE));
+            // The vault does not take these rows with it, because they name files in S3.
+            connection.asUser(sub, tx -> tx.update("DELETE FROM vault.stored_object", Binder.NONE));
             connection.asUser(sub, tx -> tx.update("DELETE FROM vault.vault", Binder.NONE));
             connection.asUser(sub, tx -> tx.update("DELETE FROM vault.app_user", Binder.NONE));
         }

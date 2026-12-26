@@ -1,11 +1,13 @@
 package docvault.service.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.account.AppState;
+import io.vertx.core.MultiMap;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -90,15 +92,42 @@ class NeededStatesTest {
                 NeedsFilter.faultOf(State.L, path + "/more", AppState.CLOSING));
     }
 
-    /** Until the vault session exists, a path with state V never answers. */
+    /** An account in deletion comes before the vault session. */
+    @Test
+    void anOpenVaultDoesNotHelpWhileTheAccountIsDeleted() {
+        assertEquals(
+                Optional.of(ErrorCode.ACCOUNT_CLOSING),
+                NeedsFilter.faultOf(State.V, "/api/vault/activity", AppState.CLOSING));
+        assertEquals(
+                Optional.empty(),
+                NeedsFilter.faultOf(State.V, "/api/vault/activity", AppState.LOCKED));
+    }
+
     @ParameterizedTest
     @CsvSource({
-        "NO_VAULT, VAULT_LOCKED",
-        "SETUP, VAULT_LOCKED",
-        "LOCKED, VAULT_LOCKED",
-        "CLOSING, ACCOUNT_CLOSING"
+        "/api/vault, ",
+        "/api/vault/activity, ",
+        "/api/vault/methods/TEST-1, ",
+        "/api/vaults, VAULT_SETUP_INCOMPLETE",
+        "/api/documents/TEST-1, VAULT_SETUP_INCOMPLETE",
+        "/api/TEST-records, VAULT_SETUP_INCOMPLETE"
     })
-    void noStateOpensAVault(AppState state, ErrorCode fault) {
-        assertEquals(Optional.of(fault), NeedsFilter.faultOf(State.V, "/api/TEST-records", state));
+    void duringTheSetupOnlyThePathsOfTheVaultWork(String path, ErrorCode fault) {
+        assertEquals(Optional.ofNullable(fault), NeedsFilter.setupFault(path, AppState.SETUP));
+        assertEquals(Optional.empty(), NeedsFilter.setupFault(path, AppState.LOCKED));
+    }
+
+    @Test
+    void onlyTheWholeHeaderIsAnActionOfTheUser() {
+        MultiMap headers = MultiMap.caseInsensitiveMultiMap();
+        assertFalse(NeedsFilter.isActionOfTheUser(headers));
+        for (String value : List.of("", "1", "User", "user, user")) {
+            headers.set("X-Docvault-Activity", value);
+            assertFalse(NeedsFilter.isActionOfTheUser(headers), value);
+        }
+        headers.set("X-Docvault-Activity", "user");
+        assertTrue(NeedsFilter.isActionOfTheUser(headers));
+        headers.add("X-Docvault-Activity", "user");
+        assertFalse(NeedsFilter.isActionOfTheUser(headers), "two values");
     }
 }

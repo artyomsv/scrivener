@@ -68,6 +68,20 @@ class OpenVaultDropTest {
         assertTrue(next.compareTo(longer.minusMinutes(1)) > 0);
     }
 
+    @Test
+    void theEndOfOneSessionDropsTheVaultOnlyWithoutAnotherOne() {
+        VaultRef vault = memory.open();
+        memory.alarm();
+
+        memory.vaults.dropWithoutSession(vault.id());
+        assertTrue(memory.isOpen(vault.id()));
+        memory.deleteSessions(vault);
+        memory.vaults.dropWithoutSession(vault.id());
+
+        assertFalse(memory.isOpen(vault.id()));
+        assertTrue(memory.alarms.isEmpty(), "no second timer");
+    }
+
     /** The first vault is gone. Its timer must not close the next one with the same ID. */
     @Test
     void anOldTimerDoesNotTouchTheVaultThatIsOpenAgain() {

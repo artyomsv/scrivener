@@ -45,12 +45,13 @@ record Pillar3aPurchaseFormula(String lineId, PensionConstants constants) implem
             if (doubt.isPresent()) {
                 return new Result(List.of(), doubt);
             }
-            Operand amount = Steps.reference(purchase.line(), paid.get());
+            Operand amount = Operands.reference(purchase.line(), paid.get());
             parts.add(
-                    Steps.amount(steps.min(List.of(amount, Steps.constant(constants.purchase())))));
+                    Operands.amount(
+                            steps.min(List.of(amount, Operands.constant(constants.purchase())))));
         }
         if (parts.isEmpty()) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         steps.round(steps.sum(parts));
         return new Result(steps.all(), Optional.empty(), Optional.of(PensionTexts.GAP_NOT_PROVEN));

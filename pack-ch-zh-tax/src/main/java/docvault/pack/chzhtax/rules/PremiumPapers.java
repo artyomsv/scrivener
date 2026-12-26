@@ -48,13 +48,13 @@ record PremiumPapers(LineInputs inputs) implements Formula {
     /** With a doubt about two papers the sum stays visible, so the user can compare it. */
     static Result sum(List<ValueFact> paid, boolean twice) {
         if (!ReturnFacts.areUsable(paid)) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         if (paid.isEmpty()) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         Steps steps = new Steps();
-        steps.round(steps.sum(paid.stream().map(Steps::value).toList()));
+        steps.roundedSum(paid);
         return new Result(
                 steps.all(), twice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty());
     }

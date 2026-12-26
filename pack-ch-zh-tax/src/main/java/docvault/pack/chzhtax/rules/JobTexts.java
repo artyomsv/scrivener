@@ -42,8 +42,7 @@ final class JobTexts {
                             "step.meal_and_shift",
                             "Verpflegung und Schichtarbeit zusammen, zum Vergleich"
                                     + " mit den Arbeitstagen und der Jahresgrenze"),
-                    text("step.year_limit", "Höchstens der Abzug für ein Jahr"),
-                    text("step.round_francs", "Auf ganze Franken gerundet"));
+                    text("step.year_limit", "Höchstens der Abzug für ein Jahr"));
 
     private JobTexts() {}
 

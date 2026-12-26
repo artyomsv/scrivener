@@ -3,6 +3,7 @@ package docvault.service.session;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.service.account.TestBrowser;
+import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -39,6 +40,11 @@ final class SessionCall {
     }
 
     HttpResponse<String> start() throws IOException, InterruptedException {
+        return startAs(AGENT);
+    }
+
+    /** With this user agent, from which the service takes the device type. */
+    HttpResponse<String> startAs(String agent) throws IOException, InterruptedException {
         return browser.send(
                 "POST",
                 SessionProbe.PATH,
@@ -48,7 +54,54 @@ final class SessionCall {
                 "Origin",
                 "https://localhost:8443",
                 "User-Agent",
-                AGENT);
+                agent);
+    }
+
+    /** Locks as the page does. A browser drops its cookie then, and this one still sends it. */
+    HttpResponse<String> lock(String scope) throws IOException, InterruptedException {
+        return send("/api/vault/lock", new JsonObject().put("scope", scope).encode());
+    }
+
+    /** The button "Stay open". */
+    HttpResponse<String> stayOpen() throws IOException, InterruptedException {
+        return browser.send(
+                "POST",
+                "/api/vault/activity",
+                "{}",
+                "X-Docvault-Request",
+                "1",
+                "Origin",
+                "https://localhost:8443",
+                "Content-Type",
+                "application/json",
+                "X-Docvault-Activity",
+                "user");
+    }
+
+    /** Ends one session of the list. */
+    HttpResponse<String> end(UUID session) throws IOException, InterruptedException {
+        return browser.send(
+                "DELETE",
+                "/api/vault/sessions/" + session,
+                "",
+                "X-Docvault-Request",
+                "1",
+                "Origin",
+                "https://localhost:8443");
+    }
+
+    /** A POST from our page. */
+    HttpResponse<String> send(String path, String body) throws IOException, InterruptedException {
+        return browser.send(
+                "POST",
+                path,
+                body,
+                "X-Docvault-Request",
+                "1",
+                "Origin",
+                "https://localhost:8443",
+                "Content-Type",
+                "application/json");
     }
 
     /** For a place that permits no checked exception. */
@@ -66,14 +119,34 @@ final class SessionCall {
     /** The value of the new cookie, which this browser sends from now on. */
     String startAndKeep() throws IOException, InterruptedException {
         String value = valueOf(started(start()));
-        browser.keep(NAME, value);
+        keep(value);
         return value;
+    }
+
+    /** The body of a good answer. */
+    static String okay(HttpResponse<String> answer) {
+        assertEquals(200, answer.statusCode(), answer::body);
+        return answer.body();
     }
 
     static HttpResponse<String> started(HttpResponse<String> answer) {
         assertEquals(200, answer.statusCode(), answer::body);
         assertEquals("TEST-started", answer.body());
         return answer;
+    }
+
+    /** Sends this value from now on, as a browser with the cookie of somebody else. */
+    void keep(String value) {
+        browser.keep(NAME, value);
+    }
+
+    HttpResponse<String> get(String path, String... headers)
+            throws IOException, InterruptedException {
+        return browser.get(path, headers);
+    }
+
+    JsonObject me() throws IOException, InterruptedException {
+        return browser.me();
     }
 
     /** The whole lines "Set-Cookie" for the vault. */

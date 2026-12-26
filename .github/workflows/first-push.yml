@@ -1,0 +1,57 @@
+# Part 11, section 4.12: one image with TEST- content shows that the public packages work. It is only
+# started by hand and pushes nothing before the owner has set the variable FIRST_PUSH_PERMITTED to "yes".
+# Expect the image to be public at the moment of the push, for ever. So this variable is the only gate.
+# E35-06 deletes this file.
+name: First public push
+
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: Empty to push. The digest of the image to read it without a login
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: first-push
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'artyomsv/scrivener' && github.ref == 'refs/heads/master'
+      && vars.FIRST_PUSH_PERMITTED == 'yes' && inputs.digest == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Push the image
+        env:
+          FIRST_PUSH_PERMITTED: ${{ vars.FIRST_PUSH_PERMITTED }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ci/first-push.sh push
+
+  read:
+    if: github.repository == 'artyomsv/scrivener' && inputs.digest != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Load the image without a login
+        env:
+          DIGEST: ${{ inputs.digest }}
+        run: ci/first-push.sh read "$DIGEST"

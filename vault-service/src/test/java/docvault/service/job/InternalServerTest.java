@@ -91,7 +91,7 @@ class InternalServerTest {
         CompletableFuture<HttpResponse<String>> forgotten = new CompletableFuture<>();
 
         List<JsonObject> lines =
-                LogLines.of(() -> {
+                LogLines.ofRequests(() -> {
                     failed.complete(server.sendAndWait(server.output(BodyPublishers.noBody())));
                     forgotten.complete(
                             server.sendAndWait(server.request("/job/v1/inputs/0").build()));

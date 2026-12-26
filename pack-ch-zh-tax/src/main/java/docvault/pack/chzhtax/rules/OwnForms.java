@@ -58,14 +58,17 @@ final class OwnForms {
         perPerson(all, "travel_reason", OwnKind.TRAVEL_REASON);
         perPerson(all, "meal_days", OwnKind.COUNT);
         perPerson(all, "shift_days", OwnKind.COUNT);
+        perPerson(all, "part_time", OwnKind.YES_NO);
         perPerson(all, "job_costs_actual", OwnKind.MONEY);
         perPerson(all, "side_job_costs_actual", OwnKind.MONEY);
         perPerson(all, "earned_income_other", OwnKind.MONEY);
         perPerson(all, "education_allowed", OwnKind.YES_NO);
         all.put("adult_children_in_education", OwnKind.COUNT);
+        all.put(ChildUpkeep.ENTRY, OwnKind.CHILD_UPKEEP);
         all.put("children_outside_household", OwnKind.COUNT);
         all.put("shared_custody", OwnKind.YES_NO);
         all.put("childcare_allowed", OwnKind.YES_NO);
+        all.put(AssetCosts.KIND, OwnKind.ASSET_COST_KIND);
         all.put("cash_and_metals", OwnKind.MONEY);
         all.put("vehicle_value", OwnKind.MONEY);
         all.put("other_assets", OwnKind.MONEY);

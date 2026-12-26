@@ -60,11 +60,15 @@ export function formatClock(time: string): string {
   return `${twoDigits(local.getHours())}:${twoDigits(local.getMinutes())}`;
 }
 
+/** The day of a UTC time as `31.12.2026` in the time zone of the device. */
+export function formatDay(time: string): string {
+  const local = localTime(time);
+  return `${twoDigits(local.getDate())}.${twoDigits(local.getMonth() + 1)}.${String(local.getFullYear())}`;
+}
+
 /** A UTC time as `31.12.2026, 14:05` in the time zone of the device. */
 export function formatTime(time: string): string {
-  const local = localTime(time);
-  const date = `${twoDigits(local.getDate())}.${twoDigits(local.getMonth() + 1)}.${String(local.getFullYear())}`;
-  return `${date}, ${formatClock(time)}`;
+  return `${formatDay(time)}, ${formatClock(time)}`;
 }
 
 /** `1234567` gives `1.2 MB`. Below 1 MB in whole kB, below 1 kB in bytes. */

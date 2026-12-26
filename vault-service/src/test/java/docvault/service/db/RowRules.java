@@ -98,7 +98,12 @@ final class RowRules {
             policies.add("worker_rows PERMISSIVE ALL {docvault_worker} USING true CHECK true");
         }
         if (vaultOnInsert) {
-            policies.add("own_vault RESTRICTIVE INSERT {docvault_app} USING - CHECK " + MAY_ACCESS);
+            // An account can end before it has a vault.
+            String own =
+                    table.equals("vault.deletion_task")
+                            ? "((vault_id IS NULL) OR " + MAY_ACCESS + ")"
+                            : MAY_ACCESS;
+            policies.add("own_vault RESTRICTIVE INSERT {docvault_app} USING - CHECK " + own);
         }
         return policies;
     }

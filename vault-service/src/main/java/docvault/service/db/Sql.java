@@ -42,7 +42,7 @@ public class Sql {
         return run(app, checked(signedIn.requireSub()), work);
     }
 
-    /** Work without a request: only for an open vault or a deletion task. */
+    /** Work without a request: only for an open vault, an ended session or a deletion task. */
     public <T> T asKnownUser(KnownUser user, Work<T> work) {
         return run(app, checked(user.sub()), work);
     }

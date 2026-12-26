@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # T-OPS-10: the headers of the image "web" on /api, also with 404, 413, 429 and 502. This is also the
 # first part of T-UPL-02: a body of 50 MB with a marker goes through web in both directions, slowly, and
-# web writes it to no file. The part of vault-service comes with its upload path.
+# web writes it to no file. The same for a body of 32 bytes, the size of an unlock key. The part of
+# vault-service comes with its upload path.
 # Also: limits, the forwarded headers and paths, the certificate of the service, its new address, and a
 # log without a path. Planted faults in web/nginx.conf must turn the named cases red.
 #
@@ -316,6 +317,19 @@ test_stream() {
     find / /dev/shm \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type f -exec grep -lF CANARY- {} + 2>/dev/null')"
 }
 
+send_key() {
+  ask /api/vault/checks/TEST/unlock-key app.localhost --request PUT --header "Content-Type: application/octet-stream" \
+    --data-binary "@$work/key"
+}
+
+# nginx treats a small body in another way: it fits into the buffer in memory.
+test_small_body() {
+  start_all
+  printf CANARY-small-body-of-32-bytes-ok >"$work/key"
+  watched "32 bytes to the service" send_key
+  same "32 bytes to the service arrive" "200 32 $(sha256sum <"$work/key" | cut -d ' ' -f 1)" "$status $(<"$work/body")"
+}
+
 # Runs all functions, so one log shows each fault.
 run() { # function...
   local cases red=0
@@ -330,6 +344,8 @@ run() { # function...
 test_planted_faults() {
   plant_early_end
   plant "50 MB to the service: no file while it runs" 's/proxy_request_buffering off/proxy_request_buffering on/' test_stream
+  plant "32 bytes to the service: no file while it runs" \
+    's/proxy_request_buffering off;/proxy_request_buffering on; client_body_in_file_only clean;/' test_small_body
   plant "50 MB from the service: no file while it runs" \
     's/proxy_buffering off/proxy_buffering on/; /proxy_max_temp_file_size/d' test_stream
   plant $'a service with another name\na service with a certificate of another CA' \
@@ -358,6 +374,6 @@ docker network create "$network" >/dev/null
 make_certificates
 read_specification
 make_service
-run test_long_file test_new_address all_cases test_certificate test_stream
+run test_long_file test_new_address all_cases test_certificate test_stream test_small_body
 test_planted_faults
 echo "All planted faults were found"

@@ -24,7 +24,7 @@ class CodeKeysTest {
 
         assertTrue(keys.contains("ch-zh-tax.note.answer_missing"));
         assertTrue(keys.contains("ch-zh-tax.step.own_entry"));
-        assertTrue(keys.contains("ch-zh-tax.step.round_to_francs"));
+        assertTrue(keys.contains("ch-zh-tax.step.round"));
         assertEquals(List.of(), CodeKeys.withoutText(keys, RuleSets.germanTexts().keySet()));
     }
 

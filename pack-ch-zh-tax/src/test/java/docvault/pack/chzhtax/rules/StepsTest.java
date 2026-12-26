@@ -25,8 +25,8 @@ class StepsTest {
     @Test
     void eachCallIsAStepWithItsNumbers() {
         Steps steps = new Steps();
-        BigDecimal sum = steps.sum(List.of(Steps.amount(CENT), Steps.amount(CENT)));
-        BigDecimal least = steps.min(List.of(Steps.amount(sum), Steps.amount(CENT)));
+        BigDecimal sum = steps.sum(List.of(Operands.amount(CENT), Operands.amount(CENT)));
+        BigDecimal least = steps.min(List.of(Operands.amount(sum), Operands.amount(CENT)));
         BigDecimal part = steps.percent(sum, constant("50", Unit.PERCENT));
 
         assertAmount("0.02", sum);
@@ -54,11 +54,14 @@ class StepsTest {
     /** A rate or a number of days is no money. */
     @Test
     void onlyAConstantInFrancsIsMoney() {
-        Operand limit = Steps.constant(constant("0.01", Unit.CHF));
+        Operand limit = Operands.constant(constant("0.01", Unit.CHF));
         assertEquals(Optional.of(new Money(CENT, "CHF")), limit.money());
         assertEquals(Optional.of(TestRules.CONSTANT), limit.constantId());
 
-        Operand rate = Steps.constant(constant("0.01", Unit.PERCENT));
+        Operand perKm = Operands.constant(constant("0.01", Unit.CHF_PER_KM));
+        assertEquals(Optional.of(new Money(CENT, "CHF")), perKm.money());
+
+        Operand rate = Operands.constant(constant("0.01", Unit.PERCENT));
         assertEquals(Optional.empty(), rate.money());
         assertEquals(Optional.of(CENT), rate.number());
     }

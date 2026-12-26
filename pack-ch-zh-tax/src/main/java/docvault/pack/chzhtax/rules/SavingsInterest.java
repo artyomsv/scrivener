@@ -9,7 +9,6 @@ import docvault.pack.api.YearFacts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -31,16 +30,16 @@ record SavingsInterest(String lineId) implements Formula {
                 continue;
             }
             if (!PaperPart.whole(paper).isOfTheReturn(facts)) {
-                return new Result(List.of(), Optional.of(AssetTexts.OTHER_OWNER));
+                return Result.unclear(AssetTexts.OTHER_OWNER);
             }
             if (known.isEmpty()) {
-                return new Result(List.of(), Optional.of(PremiumTexts.INTEREST));
+                return Result.unclear(PremiumTexts.INTEREST);
             }
             papers.add(paper);
             interest.addAll(known);
         }
         if (interest.isEmpty() && hasOwnIncome(entries)) {
-            return new Result(List.of(), Optional.of(PremiumTexts.INTEREST));
+            return Result.unclear(PremiumTexts.INTEREST);
         }
         boolean twice =
                 papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "savings_interest"));

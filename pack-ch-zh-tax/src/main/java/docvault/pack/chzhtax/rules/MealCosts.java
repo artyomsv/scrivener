@@ -30,10 +30,10 @@ record MealCosts(YearConstants constants) {
     private Result meals(JobFacts job, boolean reduced) {
         Optional<BigDecimal> days = job.number(MEALS);
         if (days.isEmpty()) {
-            return JobSteps.nothing(GuideNotes.ANSWER_MISSING);
+            return Result.unclear(GuideNotes.ANSWER_MISSING);
         }
         if (days.get().signum() == 0) {
-            return JobSteps.nothing();
+            return Result.nothing();
         }
         Box box = job.box(CANTEEN);
         if (box.mixed() || box.crossed() != reduced) {
@@ -45,10 +45,10 @@ record MealCosts(YearConstants constants) {
     Result shift(JobFacts job) {
         Optional<BigDecimal> days = job.number(SHIFTS);
         if (days.isEmpty()) {
-            return JobSteps.nothing(GuideNotes.ANSWER_MISSING);
+            return Result.unclear(GuideNotes.ANSWER_MISSING);
         }
         if (days.get().signum() == 0) {
-            return JobSteps.nothing();
+            return Result.nothing();
         }
         boolean unclear = !job.hasMainJob() || (isCount(job, MEALS) && !job.box(CANTEEN).sure());
         return daily(
@@ -70,7 +70,7 @@ record MealCosts(YearConstants constants) {
         JobSteps steps = new JobSteps();
         Optional<String> twice = compare(job, steps);
         List<Operand> operands =
-                List.of(JobSteps.answer(job.who().own(entry), days), JobSteps.constant(rate));
+                List.of(Operands.answer(job.who().own(entry), days), Operands.constant(rate));
         return steps.add(entry, days.multiply(rate.value()), operands)
                 .limit(limit)
                 .round(twice.or(() -> doubt));
@@ -109,18 +109,18 @@ record MealCosts(YearConstants constants) {
                         .add(shifts.multiply(shiftRate.value()).min(shiftLimit.value()));
         Operand most =
                 job.number(WORK_DAYS)
-                        .map(days -> JobSteps.answer(job.who().own(WORK_DAYS), days))
-                        .orElseGet(() -> JobSteps.constant(constants.of("travel_days_usual")));
+                        .map(days -> Operands.answer(job.who().own(WORK_DAYS), days))
+                        .orElseGet(() -> Operands.constant(constants.of("travel_days_usual")));
         steps.add(
                 "meal_and_shift",
                 sum,
                 List.of(
-                        JobSteps.answer(job.who().own(MEALS), meals),
-                        JobSteps.constant(mealRate(box)),
-                        JobSteps.constant(mealLimit(box)),
-                        JobSteps.answer(job.who().own(SHIFTS), shifts),
-                        JobSteps.constant(shiftRate),
-                        JobSteps.constant(shiftLimit),
+                        Operands.answer(job.who().own(MEALS), meals),
+                        Operands.constant(mealRate(box)),
+                        Operands.constant(mealLimit(box)),
+                        Operands.answer(job.who().own(SHIFTS), shifts),
+                        Operands.constant(shiftRate),
+                        Operands.constant(shiftLimit),
                         most));
         return sum;
     }

@@ -216,7 +216,7 @@ class CheckStartCallTest {
         MethodId code = addMethod(sub, MethodKind.VAULT_CODE, MethodState.ACTIVE);
 
         List<JsonObject> lines =
-                LogLines.of(() -> {
+                LogLines.ofRequests(() -> {
                     try {
                         made(post(browser, UNLOCK));
                         post(browser, named(CheckPurpose.EXPORT, code));

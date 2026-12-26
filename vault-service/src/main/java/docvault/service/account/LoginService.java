@@ -2,6 +2,7 @@ package docvault.service.account;
 
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import docvault.service.web.SteadyClock;
 import io.quarkus.tls.TlsConfigurationRegistry;
 import io.quarkus.tls.runtime.config.TlsConfigUtils;
 import io.smallrye.mutiny.Uni;
@@ -45,20 +46,24 @@ class LoginService {
     private static final int OKAY = 200;
 
     private final Vertx vertx;
+    private final SteadyClock clock;
     private final HttpClient client;
     private final RequestOptions request;
 
     /** Anybody can cause a question. If each had its own, many of them would look like a fault. */
     private final SharedQuestion<Boolean> question = new SharedQuestion<>(this::ask);
 
-    /**
-     * When Keycloak last gave no answer, by System.nanoTime(). Empty when it has answered since.
-     */
+    /** When Keycloak last gave no answer, by the clock. Empty when it has answered since. */
     private final AtomicReference<Optional<Long>> fault = new AtomicReference<>(Optional.empty());
 
     @Inject
-    LoginService(Vertx vertx, TlsConfigurationRegistry certificates, LoginConfig config) {
+    LoginService(
+            Vertx vertx,
+            SteadyClock clock,
+            TlsConfigurationRegistry certificates,
+            LoginConfig config) {
         this.vertx = vertx;
+        this.clock = clock;
         HttpClientOptions options = new HttpClientOptions();
         TlsConfigUtils.configure(options, certificates.get(TRUST).orElseThrow());
         // A kept connection could be closed at the other end, and that would look like a fault.
@@ -79,13 +84,13 @@ class LoginService {
     }
 
     Refusal gaveNoAnswer() {
-        fault.set(Optional.of(System.nanoTime()));
+        fault.set(Optional.of(clock.nanoTime()));
         return new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE);
     }
 
     /** For somebody who needs Keycloak now. It asks. */
     Uni<Boolean> isAway() {
-        if (fault.get().filter(LoginService::isFresh).isPresent()) {
+        if (fault.get().filter(this::isFresh).isPresent()) {
             return Uni.createFrom().item(true);
         }
         // The answer can come on the thread of another request, and each request keeps its own.
@@ -120,7 +125,7 @@ class LoginService {
         return !isThere;
     }
 
-    private static boolean isFresh(long since) {
-        return System.nanoTime() - since < PAUSE.toNanos();
+    private boolean isFresh(long since) {
+        return clock.nanoTime() - since < PAUSE.toNanos();
     }
 }

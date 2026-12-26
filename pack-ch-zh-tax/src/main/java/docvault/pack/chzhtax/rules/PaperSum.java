@@ -44,13 +44,13 @@ record PaperSum(LineInputs inputs, String field, String number, Question questio
         PaperValues papers = PaperValues.of(inputs, facts, Household.of(facts, entries));
         List<ValueFact> amounts = papers.of(field);
         if (papers.open() || amounts.isEmpty()) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         if (!amounts.stream().map(ValueFact::money).allMatch(Steps::isUsable)) {
-            return new Result(List.of(), Optional.of(IncomeTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(IncomeTexts.AMOUNT_UNUSABLE);
         }
         Steps steps = new Steps();
-        steps.round(steps.sum(amounts.stream().map(Steps::value).toList()));
+        steps.roundedSum(amounts);
         Optional<String> doubt = question.of(facts, papers).or(() -> twice(facts, amounts));
         return new Result(steps.all(), doubt);
     }

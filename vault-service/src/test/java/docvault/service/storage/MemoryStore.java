@@ -3,18 +3,26 @@ package docvault.service.storage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /** Stands for S3. It takes a file only as a whole, like the client of the product. */
-final class MemoryStore implements ObjectStore {
+public final class MemoryStore implements ObjectStore {
 
-    final Map<ObjectName, byte[]> files = new ConcurrentHashMap<>();
+    public final Map<ObjectName, byte[]> files = new ConcurrentHashMap<>();
 
     /** Each call has this fault. */
-    volatile Optional<StoreFault> fault = Optional.empty();
+    public volatile Optional<StoreFault> fault = Optional.empty();
+
+    /** The deletion of this file alone has a fault. */
+    public volatile Optional<ObjectName> broken = Optional.empty();
+
+    public volatile Consumer<ObjectName> beforeDelete = name -> {};
+    public volatile Consumer<ObjectName> afterDelete = name -> {};
 
     @Override
     public void put(ObjectName name, long length, InputStream locked) {
@@ -47,11 +55,23 @@ final class MemoryStore implements ObjectStore {
 
     @Override
     public void deleteAllVersions(ObjectName name) {
+        beforeDelete.accept(name);
+        requireNoFault();
+        if (broken.equals(Optional.of(name))) {
+            throw new ObjectStoreException(StoreFault.OTHER);
+        }
         files.remove(name);
+        afterDelete.accept(name);
     }
 
     @Override
     public List<ObjectName> list(Optional<ObjectName> after, int max) {
-        throw new UnsupportedOperationException();
+        requireNoFault();
+        return files.keySet().stream()
+                .filter(name ->
+                        after.isEmpty() || name.toString().compareTo(after.get().toString()) > 0)
+                .sorted(Comparator.comparing(ObjectName::toString))
+                .limit(max)
+                .toList();
     }
 }

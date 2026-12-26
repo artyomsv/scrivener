@@ -40,7 +40,7 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         if (couple != isCouple(facts)) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         ReturnFacts data = new ReturnFacts(facts, entries);
         List<Optional<String>> funds =
@@ -59,10 +59,10 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
             return limit(limits.withPension());
         }
         if (funds.contains(Optional.<String>empty())) {
-            return new Result(List.of(), Optional.of(GuideNotes.ANSWER_MISSING));
+            return Result.unclear(GuideNotes.ANSWER_MISSING);
         }
         if (isContributionPossible(data) || isOwnAmountUnclear(data, otherLines)) {
-            return new Result(List.of(), Optional.of(PremiumTexts.FUND_CONTRADICTS));
+            return Result.unclear(PremiumTexts.FUND_CONTRADICTS);
         }
         return limit(limits.withoutPension());
     }
@@ -73,7 +73,7 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
 
     private static Result limit(RuleConstant constant) {
         Steps steps = new Steps();
-        steps.add("premium_base", List.of(Steps.constant(constant)), constant.value());
+        steps.add("premium_base", List.of(Operands.constant(constant)), constant.value());
         return new Result(steps.all(), Optional.empty());
     }
 

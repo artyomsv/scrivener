@@ -2,6 +2,7 @@ package docvault.service.account;
 
 import io.quarkus.oidc.SecurityEvent;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Singleton;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -13,7 +14,7 @@ class LoginEvents {
     private final List<LoginEnded> ended = new CopyOnWriteArrayList<>();
     private final List<SecurityEvent.Type> types = new CopyOnWriteArrayList<>();
 
-    void observe(@Observes LoginEnded event) {
+    void observe(@ObservesAsync LoginEnded event) {
         ended.add(event);
     }
 
