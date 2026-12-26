@@ -33,9 +33,14 @@ final class VaultCall {
 
     static HttpResponse<String> postBy(TestBrowser from, String body, String key)
             throws IOException, InterruptedException {
+        return postTo(from, PATH, body, key);
+    }
+
+    static HttpResponse<String> postTo(TestBrowser from, String path, String body, String key)
+            throws IOException, InterruptedException {
         List<String> headers = new ArrayList<>(fromOurPage());
         headers.addAll(List.of("Idempotency-Key", key));
-        return from.send("POST", PATH, body, headers.toArray(String[]::new));
+        return from.send("POST", path, body, headers.toArray(String[]::new));
     }
 
     static List<String> fromOurPage() {
