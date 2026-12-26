@@ -20,7 +20,7 @@ CREATE TABLE vault.vault (
 );
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON vault.vault TO docvault_app;
-GRANT SELECT (id, owner_sub) ON vault.vault TO docvault_worker;
+GRANT SELECT (id, owner_sub, locked_content) ON vault.vault TO docvault_worker;
 
 -- The direct rule. With may_access the rule would call itself.
 ALTER TABLE vault.vault ENABLE ROW LEVEL SECURITY;

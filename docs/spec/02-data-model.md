@@ -220,6 +220,8 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - `FrozenFilingDao` gives a `LockedFrozenFiling`: the `LockedRecord` with the version 1, the ID of the return and the time of the freeze. A list has the newest copy first. Its only `UPDATE` takes a `RelockedCopy` (section 6.13).
 - `DataKeys` of `docvault.service.vault` deletes the data keys of a record for the other features, because they may not use `DataKeyDao`. It takes the names of the records (`RecordName`: type and ID) and deletes the keys of all their versions.
 - `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document and the ID of its upload. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
+- `UploadDao` gives a `LockedUpload`: the `LockedRecord` of the upload and the time of its announcement.
+- For the limits of an announcement (part 05, section 3.2), three services count for `document`: `Vaults.holdRow` locks the row of the vault, `Deletions.planned` counts the planned deletions, and `OriginalFiles` adds the sizes of the original files.
 - `UploadDao.update` and `DocumentDao.update` refuse with `version_conflict` or `not_found` themselves (statement 13.3). `IndexSnapshotDao` answers yes or no, because no user waits for a snapshot.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
@@ -1902,6 +1904,7 @@ What this means:
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | Size assumptions of section 17. Page images and text are measured with 40 scanned pages (spike 2, [record](../spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
+| A deletion goes on after the process is killed in the middle of a step (section 14.1). The tests throw an error at six places and start again, on a real PostgreSQL with a storage in memory (`DeletionStopTest`). Open: a real process that is killed | A test of the running stack kills `vault-service` in a deletion |
 
 ---
 

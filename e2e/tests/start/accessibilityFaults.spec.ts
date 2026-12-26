@@ -22,6 +22,9 @@ async function plant(page: Page) {
     tight.style.cssText =
       "width: max-content; white-space: nowrap; overflow: hidden";
     tight.style.width = `${String(Math.ceil(tight.getBoundingClientRect().width))}px`;
+    const long = "TESTLONG".repeat(8);
+    add("p", `${long} breaks`);
+    add("p", `${long} stays`).style.overflowWrap = "normal";
     add("p", "TEST motion").style.transition = "opacity 1s";
     add("button", "TEST no ring").style.outline = "none";
     const trap = add("button", "TEST trap");
@@ -53,6 +56,9 @@ test(
     ]) {
       expect(faults).toContainEqual(expect.stringMatching(fault));
     }
+    const cut = faults.filter((fault) => fault.includes("TESTLONG"));
+    // The words of a fault end after 60 characters, so count: only the planted one, in 3 checks.
+    expect(cut).toHaveLength(3);
     // It fits without the wider spacing.
     expect(faults).not.toContain('320 px: cut: "TEST words in a tight box"');
     await expect(pageFaults(page, "P01")).rejects.toThrow("is not P01");
