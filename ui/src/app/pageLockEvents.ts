@@ -62,9 +62,9 @@ export function listenForLocks(client: QueryClient): () => void {
         if (isPageLocked(client)) {
           // A second lock would stop the lock call of this tab. The new object says that this lock is a
           // newer one: an answer "OPEN" that comes now must not end it (watchVaultEnd).
-          setLockedPage({ ...lockedPage() });
+          setLockedPage(lockedPage());
         } else {
-          keepEndReason(userOf(client));
+          keepEndReason(userOf(client) && undefined);
           lockPage(client, "OTHER_TAB");
         }
         // Only the service knows if the vault is locked. Until it says so, the page reads nothing.

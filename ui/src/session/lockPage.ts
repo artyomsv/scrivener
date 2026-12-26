@@ -84,7 +84,7 @@ export function lockPage(
   clearPage(client, () => {
     setLockedPage({
       isLocked,
-      ...(isLocked && cause === "REFUSED" && { isSure: true }),
+      ...(isLocked && cause === "LOGOUT" && { isSure: true }),
       ...(call !== undefined && { call }),
     });
   });

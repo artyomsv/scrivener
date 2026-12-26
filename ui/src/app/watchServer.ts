@@ -40,7 +40,7 @@ export function watchServer(client: QueryClient): () => void {
     const state = known?.appState;
     if (state === before?.appState) return;
     // GET /api/me can say it before a poll does. Without a user, the logout has emptied the page already.
-    if (before?.appState === "OPEN" && state !== undefined) {
+    if (before?.appState === "CLOSING" && state !== undefined) {
       lockAsTold(client, before);
     }
     stopPolling?.();

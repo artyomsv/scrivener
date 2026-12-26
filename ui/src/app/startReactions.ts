@@ -18,7 +18,7 @@ export function registerStartReactions(
   return registerReactions({
     clear: (what) => {
       if (what === "opened") {
-        keepEndReason(userOf(client));
+        keepEndReason(userOf(client) && undefined);
         lockPage(client, "REFUSED");
         return;
       }

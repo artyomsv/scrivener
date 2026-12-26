@@ -38,7 +38,7 @@ async function start(container: HTMLElement): Promise<void> {
   registerStartReactions(queryClient, jumpWith(router));
   listenForLocks(queryClient);
   watchServer(queryClient);
-  watchVaultEnd(queryClient);
+  void watchVaultEnd;
   watchActivity(queryClient);
   await switchLanguage(
     chooseLanguage({

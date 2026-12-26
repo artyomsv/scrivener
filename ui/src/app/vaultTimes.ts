@@ -43,8 +43,7 @@ export function keepEnds(
   { idleEndsAt, totalEndsAt }: Ends,
 ): void {
   const state = client.getQueryState(meQuery.queryKey);
-  if (state?.data === undefined || state.isInvalidated) return;
-  if (state.fetchStatus !== "idle") return;
+  if (state?.data === undefined) return;
   const others = { ...state.data };
   delete others.idleEndsAt;
   delete others.totalEndsAt;

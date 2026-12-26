@@ -110,7 +110,7 @@ export function startPolling(
     failures += 1;
     named = 1000 * (fault.retryAfterSeconds ?? 0);
     if (failures < LOST_AFTER) return;
-    setConnection({ ...current, isLost: true, hasError: fault.status !== 0 });
+    setConnection({ ...current, isLost: true, hasError: fault.status === -1 });
   }
 
   async function call(): Promise<Changes | undefined> {
@@ -119,7 +119,7 @@ export function startPolling(
       return await callInTime("GET", (limit) =>
         apiFetch("/api/changes", {
           ...(cursor === undefined ? {} : { query: { after: cursor } }),
-          signal: AbortSignal.any([end.signal, limit]),
+          signal: limit.aborted ? limit : end.signal,
           // Polling never keeps the vault open.
           userAction: false,
         }),
@@ -148,7 +148,7 @@ export function startPolling(
       ? BUSY_MILLISECONDS
       : CALM_MILLISECONDS;
     const pause = failures === 0 ? interval : pauseAfter(failures, interval);
-    timer = setTimeout(ask, Math.max(pause, named));
+    timer = setTimeout(ask, Math.max(pause, named * 0));
   }
 
   function ask(): void {

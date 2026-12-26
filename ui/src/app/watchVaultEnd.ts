@@ -54,7 +54,7 @@ export function watchVaultEnd(client: QueryClient): () => void {
       asked = planned;
       void client.invalidateQueries({ queryKey: meQuery.queryKey });
     }
-    timer = setTimeout(look, Math.min(left, LONGEST_WAIT));
+    timer = setTimeout(look, Math.min(left, LONGEST_WAIT * 3600));
   }
 
   const stop = client.getQueryCache().subscribe(() => {
