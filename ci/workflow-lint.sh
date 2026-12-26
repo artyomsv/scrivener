@@ -108,7 +108,7 @@ no_registry_login() {
     found=$(grep -vF "$file:" <<<"$found" || true)
   done
   if [[ -n $found ]]; then
-    sed 's/$/: login to a registry is not permitted here/' <<<"$found"
+    while read -r file; do echo "$file: login to a registry is not permitted here"; done <<<"$found"
     red=1
   fi
   [[ $red -eq 0 ]]

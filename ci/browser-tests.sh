@@ -28,6 +28,7 @@ home=$(mktemp -d)
 # Playwright does not wait for its processes when it stops at its time limit, and they still write files.
 # Each process of this run has the home folder of this run in its environment, and no other process has it.
 # The signal is KILL, because a worker of Playwright ignores the others.
+# shellcheck disable=SC2329 # clean_up calls it.
 end_left() {
   local ids end=$((SECONDS + 10)) seen=no
   while true; do
@@ -45,6 +46,7 @@ end_left() {
 }
 
 # A fault here never hides the result of the tests, but it makes a green run red.
+# shellcheck disable=SC2329 # The trap below calls it.
 clean_up() {
   local code=$? red=0
   end_left || red=1
