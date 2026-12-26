@@ -70,7 +70,9 @@ jobs:
       - name: Build the outputs and the images
         id: build
         if: steps.changes.outputs.build != 'false'
-        run: ci/timed.sh "Build the outputs and the images" ci/build.sh
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       # A finding of the scan stops a candidate and not a merge (part 09, section 6), so here it is only
       # a warning. Everything else is red: no database, a scan that stops, a missing parts list, a bad
       # exception.
@@ -167,7 +169,9 @@ jobs:
       - name: Build the outputs and the images
         id: build
         if: steps.changes.outputs.build != 'false'
-        run: ci/timed.sh "Build the outputs and the images" ci/build.sh
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       - name: The component page works in a browser behind the real web server
         id: component-page
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -242,7 +246,9 @@ jobs:
       - name: Build the outputs and the images
         id: build
         if: steps.changes.outputs.build != 'false'
-        run: ci/timed.sh "Build the outputs and the images" ci/build.sh
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       - name: Start the stack
         id: stack
         if: steps.changes.outputs.stack != 'false'

@@ -165,6 +165,8 @@ extra ci/codeql-plan.sh            self-tests-checks
 extra ci/test-codeql-plan.sh       self-tests-checks
 extra ci/timed.sh                  self-tests-checks
 extra ci/test-timed.sh             self-tests-checks
+extra ci/foreign-images.sh         self-tests-checks local-init cluster chart-install
+extra ci/test-foreign-images.sh    self-tests-checks
 extra ci/code-in-log.*             self-tests-checks
 extra ci/report-guard.sh           self-tests-checks
 extra ci/test-report-guard.sh      self-tests-checks
