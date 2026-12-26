@@ -19,9 +19,9 @@ const FORCED = {
 };
 const ALL = [ISOLATED, STYLE_LINE, STYLE_EVENT];
 
-function known(browser: string, isPicture: boolean) {
+function known(browserName: string, isPicture: boolean) {
   return [FORCED, ...ALL].filter((line) =>
-    isKnownLine(line, { browser, isPicture }),
+    isKnownLine(line, { browserName, isPicture }),
   );
 }
 
@@ -38,7 +38,7 @@ it("knows no line of another browser", () => {
 });
 
 it("finds each planted other line", () => {
-  const moment = { browser: "webkit", isPicture: true };
+  const moment = { browserName: "webkit", isPicture: true };
   for (const line of [
     ...ALL.map((each) => ({ ...each, detail: `${each.detail} TEST` })),
     ...ALL.map((each) => ({ ...each, detail: each.detail.slice(0, -1) })),
@@ -55,6 +55,6 @@ it("finds each planted other line", () => {
     "https://app.localhost/assets/TEST.js",
   );
   expect(detail).not.toBe(FORCED.detail);
-  const inFirefox = { browser: "firefox", isPicture: false };
+  const inFirefox = { browserName: "firefox", isPicture: false };
   expect(isKnownLine({ ...FORCED, detail }, inFirefox)).toBe(false);
 });

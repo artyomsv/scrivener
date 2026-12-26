@@ -157,8 +157,7 @@ export const test = base.extend<{ pageListeners: undefined }>({
       const findings: string[] = [];
       const report: Report = (kind, page, detail) => {
         const isPicture = page !== null && isInPicture(page);
-        if (isKnownLine({ kind, detail }, { browser: browserName, isPicture }))
-          return;
+        if (isKnownLine({ kind, detail }, { browserName, isPicture })) return;
         // The detail can hold an address or a text of the page, so a stage does not show it.
         const shown =
           target.userSource === "local" ? hideCodes(detail).slice(0, 300) : "";
