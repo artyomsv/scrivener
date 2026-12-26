@@ -44,8 +44,7 @@ public record Login(
     }
 
     private static boolean isByPassword(JsonWebToken token) {
-        return text(token, Claims.nonce.name()) != null
-                && PASSWORD.equals(text(token, Claims.acr.name()));
+        return PASSWORD.equals(text(token, Claims.acr.name()));
     }
 
     private static String text(JsonWebToken token, String claim) {
