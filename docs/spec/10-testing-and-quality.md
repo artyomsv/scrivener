@@ -113,6 +113,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
 | T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
 | T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
+| T-ARC-41 | Only the classes in the list of the rule call `OpenVaults.withVault` without the session of a request. The list is empty until the job engine needs it, and a new name needs a security review (part 01, section 11.1) |
 
 ---
 
