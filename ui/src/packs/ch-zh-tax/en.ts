@@ -182,6 +182,8 @@ export const en: Record<string, string> = {
     "Circular 11a: costs of illness, accident and disability (Kreisschreiben)",
   "ch-zh-tax.src.estv_circular_18a":
     "Circular 18a: payments into and out of pillar 3a (Kreisschreiben)",
+  "ch-zh-tax.src.estv_circular_30":
+    "Circular 30: taxation of couples and families (Kreisschreiben)",
   "ch-zh-tax.src.estv_form_11":
     "Instructions for the salary certificate, form 11 (Lohnausweis)",
   "ch-zh-tax.src.ch_dbg": "Law on the federal tax (DBG, SR 642.11)",
@@ -333,6 +335,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.line.debts.3200": "Total private debts",
   "ch-zh-tax.line.debts.3201": "Total private interest paid on debts",
   "ch-zh-tax.line.debts.debt": "Debt on 31 December",
+  "ch-zh-tax.line.debts.interest": "Interest on debts",
   "ch-zh-tax.sec.health": "Form 370, list of illness and accident costs",
   "ch-zh-tax.line.health.300":
     "Own share by the statement of the health insurer and other insurers",
@@ -620,7 +623,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.bank_import":
     "Import this PDF in ZHprivateTax. Do not type the lines. Compare this amount after the import.",
   "ch-zh-tax.note.bank_imported_debt":
-    "After the import of the electronic tax statement (eSteuerauszug), check if ZHprivateTax already has the debt. Type it only if it is missing.",
+    "After the import of the electronic tax statement (eSteuerauszug), check if ZHprivateTax already has the debt and its interest. Type only what is missing.",
   "ch-zh-tax.note.bank_imported_costs":
     "Look after the import of the electronic tax statement (eSteuerauszug) if ZHprivateTax already has these costs. Type them only if they are missing.",
   "ch-zh-tax.note.bank_compare":
@@ -635,6 +638,18 @@ export const en: Record<string, string> = {
     "ZHprivateTax calculates this total itself. Use it only to compare.",
   "ch-zh-tax.note.deductions_above_income":
     "The deductions are higher than the income. Please check what the form asks for here.",
+  "ch-zh-tax.note.debt_interest_limit":
+    "The interest is higher than the limit. With real estate, the limit can be higher. Please check.",
+  "ch-zh-tax.note.debt_interest_private":
+    "Only private interest on debts. No deduction here for repayments, leasing rates and rent for building rights (Baurechtszins).",
+  "ch-zh-tax.note.two_earners_unclear":
+    "The lower earned income is not clear, and the deduction depends on it. Possible reasons: daily or family allowances, a purchase into pillar 3a, a purchase into the pension fund without a person, or self-employed work, also together. Please check.",
+  "ch-zh-tax.step.debt_interest_limit": "Limit: income from assets and the fixed amount",
+  "ch-zh-tax.step.two_earners_income": "Earned income of one person",
+  "ch-zh-tax.step.two_earners_costs": "Job costs and pension payments of this person",
+  "ch-zh-tax.step.two_earners_rest": "Remaining earned income",
+  "ch-zh-tax.step.two_earners_lower": "The lower one of the two, not below 0",
+  "ch-zh-tax.step.two_earners_share": "Share, at least the smallest and at most the largest amount",
   "ch-zh-tax.step.income_less_deductions": "Income less deductions",
   "ch-zh-tax.step.add_amounts": "Sum",
   "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",

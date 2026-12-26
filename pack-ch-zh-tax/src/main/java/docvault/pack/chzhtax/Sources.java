@@ -40,6 +40,7 @@ final class Sources {
                     between("estv_circular_11", ESTV, 2005, 2026),
                     since("estv_circular_11a", ESTV, 2027),
                     since("estv_circular_18a", ESTV, 2026),
+                    since("estv_circular_30", ESTV, 2011),
                     since("estv_form_11", "SSK, ESTV", 2026),
                     since("ch_dbg", "Bund", 1995),
                     since("ch_bvv3", "Bund", 1987),
