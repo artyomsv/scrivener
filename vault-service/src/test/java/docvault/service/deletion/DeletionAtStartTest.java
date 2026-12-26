@@ -13,6 +13,7 @@ import docvault.service.ops.TestCertificate;
 import docvault.service.storage.S3ObjectStore;
 import docvault.service.storage.TestObjectStore;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
@@ -83,7 +84,7 @@ class DeletionAtStartTest {
     }
 
     private Map<String, String> environment(
-            OwnDatabase database, TestObjectStore server, String port) {
+            OwnDatabase database, TestObjectStore server, String port) throws IOException {
         Map<String, String> environment =
                 BuiltService.environment(certificate.start(), database.pools());
         environment.putAll(server.environment());
