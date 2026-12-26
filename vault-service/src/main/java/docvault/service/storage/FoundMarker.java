@@ -33,6 +33,8 @@ record FoundMarker(boolean isThere, Optional<BucketMarker> marker) {
         if (marker.isEmpty()) {
             return Answer.UNREADABLE;
         }
-        return marker.get().equals(expected) ? Answer.OURS : Answer.FOREIGN;
+        return marker.get().installation().equals(expected.installation())
+                ? Answer.OURS
+                : Answer.FOREIGN;
     }
 }

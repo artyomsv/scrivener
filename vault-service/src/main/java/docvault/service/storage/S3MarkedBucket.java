@@ -84,7 +84,7 @@ record S3MarkedBucket(S3Client client, String bucket, BucketRole role, BucketGua
     @Override
     public void writeFirst(BucketMarker marker) {
         try {
-            put(marker, request -> request.ifNoneMatch("*"));
+            put(marker, request -> {});
         } catch (AwsServiceException e) {
             if (e.statusCode() != PRECONDITION_FAILED && e.statusCode() != CONFLICT) {
                 throw StoreFaults.named(e);
