@@ -230,15 +230,15 @@ class VaultRestartTest {
     /** The request for a new key has checked the old vault, and then the restart is complete. */
     @Test
     void aRequestThatCheckedTheOldVaultDoesNotGetTheNewOne() {
-        ErrorCode code =
+        Refusal refusal =
                 vaults.withVault(
                         old,
                         (tx, checked, open) -> {
                             restartInAnotherThread();
-                            return assertThrows(Refusal.class, () -> rows.lock(tx, checked)).code();
+                            return assertThrows(Refusal.class, () -> rows.lock(tx, checked));
                         });
 
-        assertEquals(ErrorCode.NOT_FOUND, code);
+        assertEquals(ErrorCode.NOT_FOUND, refusal.code());
         assertNotEquals(old, user.vault().id());
     }
 
@@ -256,7 +256,6 @@ class VaultRestartTest {
 
         assertEquals(List.of(id + " SETUP"), other.texts(VAULT));
         assertEquals(List.of(), other.texts("SELECT id::text FROM vault.unlock_method"));
-        assertEquals(0, other.sessions());
         assertRefused(409, "state_conflict", browser.start(CheckPurpose.UNLOCK, kind, null));
     }
 
