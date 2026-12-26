@@ -59,6 +59,10 @@ methodChange:
   class: ID
   path: { methodId: "{method}" }
   body: { label: TEST-label }
+# UploadLimitsTest shows that the files of A do not count for B.
+uploadCreate:
+  class: SELF
+  body: { name: TEST-letter.pdf, sizeBytes: 1, mediaType: application/pdf }
 # The new record is version 1 of the content of the vault, with only this person.
 vaultChange:
   class: BODY_ID

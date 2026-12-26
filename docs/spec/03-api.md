@@ -308,7 +308,7 @@ interface SessionView {
 - A person needs `name` and `role`. `birthYear` is a year (section 8). A `personId` that stands twice is `persons` / `not_allowed`. More than 20 persons are `persons` / `too_large`. A new person gets a random ID.
 - The PATCH works also in `SETUP` while the vault is open. The first content is then written before the set-up ends.
 - An open vault has `persons` in `VaultView`, also as an empty list.
-- A damaged content of the vault row (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200 with `contentDamaged: true` and without `name`, `jurisdiction` and `persons`. The technical log gets `vault_content_damaged`, without an ID. PATCH writes the content again, with only what the request sends. The old persons are lost, so each old `personId` gives `not_found`, and nobody can say whether a document uses one. Before the repair no new unlock works (01, section 8.3, step 7), so the open vault is the last chance.
+- A damaged content of the vault row (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200 with `contentDamaged: true` and without `name`, `jurisdiction` and `persons`. The technical log gets `vault_content_damaged`, without an ID. PATCH writes the content again, with only what the request sends. The old persons are lost, so each old `personId` gives `not_found`, and nobody can say whether a document uses one. Before the repair no new unlock works (01, section 6.2), so the open vault is the last chance.
 
 ### 9.1 Unlock methods and checks
 
@@ -467,6 +467,7 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 
 Details:
 
+- **Announcement.** `name` in the answer is the cleaned name (part 05, section 3.3). `jobs` is missing until the first kind of job exists.
 - **Upload.** `POST` checks the announced data; `PUT` checks the first bytes (PDF, JPEG, PNG) before it writes anything to S3. If the stream breaks, the upload stays `RECEIVING` and the browser may send the whole content again within one hour (L18). There is no resume in the middle. `web` must pass this path without buffering to disk (part 09).
 - **Split.** `ranges` must cover each page of the upload exactly once, in order. Else 400 with `ranges` / `not_allowed`. `REJECTED` keeps one document over all pages. `APPROVED` without `ranges` takes the proposal. `version` is missing only when no plan was stored.
 - **Values.** `value` is required for `CORRECT` and refused for the other actions. `RESTORE` takes `DISMISS` back. A `fieldId` that the pack does not know is `not_allowed`. For type `MONEY`, `money` is required.

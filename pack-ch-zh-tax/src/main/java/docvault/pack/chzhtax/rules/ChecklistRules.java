@@ -140,7 +140,33 @@ public final class ChecklistRules {
                 PREFIX + row.id(),
                 state(row, papers),
                 papers.stream().map(DocumentFact::documentId).toList(),
-                /* seenInPreviousYear= */ false);
+                /* seenInPreviousYear= */ false,
+                shownPerson(row, key, papers),
+                shownIssuer(row, papers));
+    }
+
+    /** The ID can hold the first person only because it needs one. The user must not read that. */
+    private Optional<UUID> shownPerson(
+            ChecklistRow row, ChecklistKey key, List<DocumentFact> papers) {
+        if (!row.hasPersons()) {
+            return Optional.empty();
+        }
+        return key.personId()
+                .filter(person ->
+                        expected(row).contains(key.personId())
+                                || papers.stream()
+                                        .flatMap(paper -> named(row, paper))
+                                        .anyMatch(person::equals));
+    }
+
+    /** As it stands on the first paper. The others have the same name in another form. */
+    private static Optional<String> shownIssuer(ChecklistRow row, List<DocumentFact> papers) {
+        return row.hasIssuers()
+                ? papers.stream()
+                        .flatMap(paper -> paper.issuer().stream())
+                        .filter(name -> !name.isBlank())
+                        .findFirst()
+                : Optional.empty();
     }
 
     private ItemState state(ChecklistRow row, List<DocumentFact> papers) {
