@@ -37,7 +37,7 @@ record ChecklistRow(String id, Per per, Set<String> expected, List<String> types
                     new ChecklistRow(
                             "premiums",
                             Per.PERSON,
-                            Set.of("PRIMARY", "PARTNER", "CHILD"),
+                            Set.of("PRIMARY", "PARTNER", "CHILD", "OTHER"),
                             List.of("health_premiums")),
                     onlyIfThere("health_costs", Per.YEAR, "health_costs_overview", "medical_bill"),
                     onlyIfThere("pillar3a", Per.PERSON_AND_ISSUER, "pillar3a_certificate"),
@@ -61,7 +61,7 @@ record ChecklistRow(String id, Per per, Set<String> expected, List<String> types
     /** Nobody has a paper of a year before the own birth. */
     boolean isExpectedOf(PersonFact person, int year) {
         return expected.contains(person.role())
-                && person.birthYear().filter(born -> born > year).isEmpty();
+                && person.birthYear().filter(born -> born > year + 1).isEmpty();
     }
 
     boolean hasPersons() {

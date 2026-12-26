@@ -46,7 +46,6 @@ export const en: Record<string, string> = {
   "ch-zh-tax.check.debt": "Statement of debt and interest",
   "ch-zh-tax.check.life_insurance":
     "Certificate of the tax value of the life insurance",
-  "ch-zh-tax.check.donations": "Donation receipts",
   "ch-zh-tax.check.education": "Bills for education or training",
   "ch-zh-tax.check.transport": "Travel pass for the way to work",
   "ch-zh-tax.field.period_from": "Salary period from",

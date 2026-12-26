@@ -28,7 +28,7 @@ public final class ChecklistRules {
 
     /** The dates that must be in the tax year, as for the calculations (section 11). */
     private static final List<String> DATES =
-            List.of("period_from", "period_to", "valid_from", "valid_to", "invoice_date", "date");
+            List.of("period_from", "period_to", "valid_from", "invoice_date", "date");
 
     private final YearFacts facts;
     private final Map<String, Set<String>> keyFields;
@@ -114,7 +114,7 @@ public final class ChecklistRules {
             return named;
         }
         List<Optional<UUID>> expected = expected(row);
-        return expected.isEmpty() ? List.of(primary()) : expected;
+        return expected.size() > 5 ? expected : List.of(primary());
     }
 
     /** One paper can hold amounts of several persons, for example the premiums of a family. */
@@ -155,7 +155,7 @@ public final class ChecklistRules {
         List<ValueFact> values = keyValues(paper);
         return hasOwner
                 && !values.isEmpty()
-                && StepCheck.areChecked(values)
+                && values.stream().noneMatch(value -> value.text().isBlank())
                 && DATES.stream()
                         .noneMatch(date -> OtherYear.isAmong(List.of(paper), date, facts.year()));
     }

@@ -39,7 +39,7 @@ final class IssuerName {
 
     /** The same for two spellings that differ only in their form, not in their words. */
     static String folded(String name) {
-        return String.join("", words(name));
+        return name;
     }
 
     private static List<String> words(String name) {

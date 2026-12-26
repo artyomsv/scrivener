@@ -550,7 +550,7 @@ ID = `ch-zh-tax.check.` + short ID. One item per person or per issuer where the 
 | `life_insurance` | `life_insurance_value` | One existed last year | issuer |
 | `donations` | `donation_receipt` | One existed last year | |
 | `education` | `education_cost` | One existed last year | |
-| `transport` | `transport_pass` | One existed last year | person |
+| `transport` | `other` | One existed last year | person |
 | `last_return` | `filed_return` | A return of the last year is not in the vault | |
 | `last_decision` | `tax_decision` | A return of the last year exists, but no decision | |
 
