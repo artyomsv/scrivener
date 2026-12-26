@@ -137,7 +137,7 @@ test_planted_fault() {
 # Part 11, section 7.8. Red tests with a code that no file knows, so its form is searched. "TEST ways"
 # plants each way in which a mask can miss a code: a colour or another sign inside it, a cut, a cause.
 test_code_reports() {
-  local copy=$work/copy code=0 results
+  local copy=$work/copy code=0 results red
   results=$copy/e2e/component-page/test-results
   mkdir "$copy"
   cp -R ci e2e "$copy/"
@@ -178,6 +178,29 @@ test("TEST ways", async ({ page, vaultCode }) => {
   soft(`${start}...`).toBe("TEST");
   throw new Error("TEST outer", { cause: new Error(`TEST cause ${code}`) });
 });
+// A key that the test has not read, in the form of RecoveryKeySheet. So the mask does not know it.
+test("TEST sheet", async ({ page, vaultCode }) => {
+  await showCode(page, vaultCode);
+  // With elements: the policy of the page refuses HTML as text.
+  await page.evaluate(() => {
+    const all = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    const signs = Array.from(crypto.getRandomValues(new Uint8Array(36)), (byte) => all.charAt(byte % 32)).join("");
+    const add = (parent: HTMLElement, name: string, text = "") => {
+      const element = document.createElement(name);
+      element.textContent = text;
+      parent.append(element);
+      return element;
+    };
+    document.body.replaceChildren();
+    const section = add(document.body, "section");
+    section.setAttribute("aria-label", "TEST sheet");
+    const groups = add(section, "p");
+    for (let start = 0; start < 32; start += 4) add(groups, "span", signs.slice(start, start + 4));
+    add(add(section, "p", "Check group: "), "span", signs.slice(32));
+  });
+  const sheet = page.getByRole("region", { name: "TEST sheet" });
+  await expect(sheet).toHaveText("TEST-nobody", { timeout: 1000 });
+});
 test("TEST request and console", async ({ page, vaultCode }) => {
   await showCode(page, vaultCode);
   await codeField(page).evaluate(async (field: HTMLInputElement) => {
@@ -200,7 +223,7 @@ TS
   "$copy/ci/browser-tests.sh" "$ca" --config component-page/playwright.config.ts --project=chromium \
     component-page/Test >"$work/log" 2>&1 || code=$?
   node ci/code-in-log.mjs "$work/log" || fail "the log of a red test holds a vault code"
-  if [[ $code -ne 1 ]] || ! grep -qF '4 failed' "$work/log" ||
+  if [[ $code -ne 1 ]] || ! grep -qF '5 failed' "$work/log" ||
     ! grep -qF 'TEST cause (a vault code)' "$work/log" ||
     ! grep -qF 'The vault code stayed in: request' "$work/log" ||
     ! grep -qF 'TEST line (a vault code)' "$work/log"; then
@@ -211,8 +234,10 @@ TS
 
   mv "$results"/TestTrace-* "$work/"
   # Else the test says nothing about the texts of the page.
-  grep -qF '(a vault code)' "$results"/TestPlanted-TEST-red*/error-context.md ||
-    fail "the red test had no code on its page"
+  for red in red sheet; do
+    grep -qF '(a vault code)' "$results"/TestPlanted-TEST-$red*/error-context.md ||
+      fail "the test TEST $red had no code on its page"
+  done
   ci/report-guard.sh "$results" "$stack/local/secrets" || fail "the reports of a red test hold a vault code"
   [[ -z $(find "$results" -name '*.zip' -o -name '*.png') ]] ||
     fail "a red test with a code has a trace or a picture"

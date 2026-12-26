@@ -18,6 +18,7 @@ const CHECK = "00000000-0000-4000-8000-000000000001";
 const SAVE = "Save the code that opens your vault";
 const GONE = "Your code cannot be shown again";
 const ENTER = "Enter the code that you saved";
+const KEY_FOR = "Your recovery key opens the vault if the code is lost";
 const KEY = `PUT /api/vault/checks/${CHECK}/unlock-key`;
 const CODE = /^(?:[0-9A-HJKMNP-TV-Z]{4}-){8}[0-9A-HJKMNP-TV-Z]{4}$/;
 
@@ -25,6 +26,8 @@ const CODE = /^(?:[0-9A-HJKMNP-TV-Z]{4}-){8}[0-9A-HJKMNP-TV-Z]{4}$/;
 const FORM = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK";
 const OTHER_CODE = `${FORM}-FVAM`;
 const RECOVERY_KEY = `${FORM}-PKBN`;
+
+const MADE = { id: METHOD, createdAt: "1970-01-01T12:00:00Z" };
 
 interface Call {
   /** Method and path. */
@@ -68,7 +71,7 @@ beforeEach(() => {
   answers = {
     "GET /api/vault": vaultWith(),
     "POST /api/vault": vaultWith(),
-    "POST /api/vault/methods": { id: METHOD },
+    "POST /api/vault/methods": MADE,
     "POST /api/vault/checks": { id: CHECK, vaultId: VAULT },
     [`PUT /api/vault/checks/${CHECK}/unlock-key`]: { state: "USED" },
   };
@@ -183,7 +186,7 @@ it("a second try makes no second vault and has the same key", async () => {
   press("Show my vault code");
   await screen.findByText("No code was made.");
   expect(screen.queryByLabelText("New vault code")).toBeNull();
-  answers["POST /api/vault/methods"] = { id: METHOD };
+  answers["POST /api/vault/methods"] = MADE;
   press("Show my vault code");
   await shownCode();
   expect(names()).toEqual([
@@ -288,8 +291,7 @@ it("T-VCO-05 tests the code from an empty field", async () => {
   expect(isHeldByReact(container, code)).toBe(false);
 
   enter(code);
-  await heading("Recovery key");
-  await screen.findByText("The next step is not ready yet.");
+  await heading(KEY_FOR);
   expect(names().slice(4)).toEqual(["POST /api/vault/checks", KEY]);
   expect(calls[4]?.body).toEqual({
     purpose: "TEST_METHOD",
@@ -311,7 +313,7 @@ it("another code does not pass, and the user tries again", async () => {
   expect(codeField().value).toBe("");
   answers[KEY] = { state: "USED" };
   enter(OTHER_CODE, "Try again");
-  await heading("Recovery key");
+  await heading(KEY_FOR);
   expect(calls[0]?.body).toMatchObject({ methodId: METHOD });
 });
 
@@ -342,7 +344,7 @@ function tested(): object {
 }
 
 const ENDED = "Your session ended for safety";
-const TESTED = /^Your vault code is tested and stays\./;
+const CONTINUE = "Continue with your set-up";
 
 it("the vault closed before the test, so the set-up starts again", async () => {
   await openCheck();
@@ -360,10 +362,9 @@ it("the vault closed after another tab tested the code, so the code stays", asyn
   answers["POST /api/vault/checks"] = "vault_locked";
   answers["GET /api/vault"] = tested();
   enter(OTHER_CODE);
-  const next = await heading("Recovery key");
-  screen.getByText(TESTED);
+  const next = await heading(CONTINUE);
+  screen.getByText("Your session ended for safety.");
   expect(document.activeElement).toBe(next);
-  expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
 });
 
 it("a closed vault that cannot be read shows the error, and no wrong end", async () => {
@@ -375,7 +376,7 @@ it("a closed vault that cannot be read shows the error, and no wrong end", async
   expect(screen.queryByRole("heading", { name: ENDED })).toBeNull();
   answers["GET /api/vault"] = tested();
   press("Try again");
-  await heading("Recovery key");
+  await heading(CONTINUE);
 });
 
 it("a change in another tab: says why the field is empty, until the next try", async () => {
@@ -401,8 +402,8 @@ it.each(["not_found", "state_conflict", "unlock_failed"])(
     answers[KEY] = code;
     answers["GET /api/vault"] = tested();
     enter(OTHER_CODE);
-    await heading("Recovery key");
-    screen.getByText(TESTED);
+    await heading(CONTINUE);
+    screen.getByText("Your vault code is tested and stays.");
   },
 );
 
@@ -427,7 +428,7 @@ it("an old tab does not delete a code that another tab has tested", async () => 
   await openCheck();
   answers["GET /api/vault"] = tested();
   press("Make a new code");
-  await heading("Recovery key");
+  await heading(CONTINUE);
   expect(calls).toEqual([]);
 });
 
@@ -457,7 +458,7 @@ it("offers no new code while a test runs", async () => {
   });
   expect(screen.queryByRole("button", { name: "Make a new code" })).toBeNull();
   answerNow();
-  await heading("Recovery key");
+  await heading(KEY_FOR);
 });
 
 it("puts the code back after a fault", async () => {

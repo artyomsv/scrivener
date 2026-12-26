@@ -49,7 +49,12 @@ test(
     await vaultCode.enter(field(page), "paste");
     expect(await vaultCode.places()).toEqual(["field"]);
     await press(page, "Check the code");
-    await expect(stepHeading(page, "Recovery key")).toBeFocused();
+    await expect(
+      stepHeading(
+        page,
+        "Your recovery key opens the vault if the code is lost",
+      ),
+    ).toBeFocused();
     expect(paths.method).toBe("ACTIVE");
     expect(await vaultCode.places()).toEqual([]);
     expect(paths.calls.slice(2)).toEqual([
@@ -108,10 +113,7 @@ test(
     paths.close();
     await field(page).fill(OTHER_CODE);
     await field(page).press("Enter");
-    await expect(stepHeading(page, "Recovery key")).toBeFocused();
-    await expect(page.getByRole("button", { name: "Start again" })).toHaveCount(
-      0,
-    );
+    await expect(stepHeading(page, "Continue with your set-up")).toBeFocused();
     expect(paths.method).toBe("ACTIVE");
   },
 );

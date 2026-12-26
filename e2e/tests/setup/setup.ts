@@ -37,6 +37,20 @@ export async function press(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name, exact: true }).click();
 }
 
+/** V10 of part 01, section 21.2. The secret counts from 0, so nobody can use it. */
+const TESTED_CODE = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-FVAM";
+
+/** Enters the tested code of a user who comes back. The fake service takes each valid one. */
+export async function openVault(page: Page): Promise<void> {
+  const field = page.getByLabel(/^(?:Vault code|Tresorcode)$/);
+  await field.fill(TESTED_CODE);
+  await field.press("Enter");
+}
+
+export function keySheet(page: Page) {
+  return page.getByRole("region", { name: "Recovery key", exact: true });
+}
+
 /** From the first step to the code. */
 export async function showCode(page: Page): Promise<void> {
   await press(page, "I have read this");
