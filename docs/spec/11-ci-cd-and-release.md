@@ -123,7 +123,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 
 | Workflow | More rights | Environment with secrets |
 |---|---|---|
-| `ci.yml` | `actions: read` in the job `gate` only, until `images gate` is a required check on GitHub (section 4.3) | none |
+| `ci.yml` | none | none |
 | `cluster.yml` | none | none |
 | `security.yml` | none | none |
 | `official-samples.yml`, until `ci.yml` takes over its checks | none | none |
@@ -164,7 +164,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 
 | Workflow | Trigger | Group (`concurrency`) | Cancel older | Job limit (T) | Budget (T) |
 |---|---|---|---|---|---|
-| `ci.yml` | Pull request, push to `master`, nightly 02:37 UTC, by hand | Pull request number; else the trigger and the commit | Pull request only | 15 min, the jobs `self-tests-...` 10 min, `java-services` and `local-init` 20 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) and `cluster gate` (4.5) | 10 min; on `master` 9 min |
+| `ci.yml` | Pull request, push to `master`, nightly 02:37 UTC, by hand | Pull request number; else the trigger and the commit | Pull request only | 15 min, the jobs `self-tests-...` 10 min, `java-services` and `local-init` 20 min, `ci gate` 5 min | 10 min; on `master` 9 min |
 | `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
 | `images.yml` | Pull request; push to `master`; nightly 02:41 UTC; by hand. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the trigger and the commit | Pull request only | 20 min | Pull request 9:00 min; `master` 10 min |
 | `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
@@ -198,7 +198,7 @@ A normal pull request starts at most 16 jobs: ten in `ci.yml`, four in `images.y
 | `build-test` | `ci/test-build.sh` runs the build of the outputs in a copy of the commit: a wrong JDK or Node, a changed file and a planted use of a document stop it, and a second run does no work again | The same paths as `images gate` (section 4.3) |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
 | `docproc` | `ci/docproc.sh`: installs `docproc/requirements.txt` and `docproc/dev/requirements.txt` with hashes, then Ruff, mypy and pytest. The tests also start Java: the code of `vault-crypto` and `job-contract` (T-CRY-03) and the installed gateway | `docproc/`, `job-contract/`, `vault-crypto/`, `gateway/`, `gradle/`, `build-logic/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
-| `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3), and in the same way for `cluster gate` (4.5) | always |
+| `ci gate` | Result of all jobs above. It does not wait for the other gates: GitHub asks for all four before a merge (section 5) | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
 
@@ -216,7 +216,7 @@ The exact list is `ci/changes.paths`. This table and that file change together.
 - `ci/local-parts.sh check` runs in `static`. It is red when a part has no job or a job no part, when a script or a file with cases has no row in `ci/changes.paths`, and when no script reads a file with cases. The gate needs `local-init`, and this is green only when each part is green.
 - When a part needs more than 9 minutes, a row moves to the other part. A third part on Linux needs a reason, because all jobs share one limit. Each part builds the images itself (about 2 minutes): one build for both would make them wait for one more job.
 
-**The night run is the second net.** The green run of a pull request is the proof of its tree. A push to `master` tests only the files since the push before it. When somebody stops that run, no later push tests its files again. So `ci.yml` and `images.yml` also start each night for the newest `master`, with all jobs and all steps, whatever changed. A push never cancels this run, because each trigger has its own group. A person starts the same by hand, for example before a release. `ci/watch.sh` reports a red or missing night run in the issue "Pipeline watch" (4.7). In these runs `ci gate` does not wait for `images gate`: `images.yml` has its own night run. The changelog gate and the repeat of new browser tests need a change, so they have no work.
+**The night run is the second net.** The green run of a pull request is the proof of its tree. A push to `master` tests only the files since the push before it. When somebody stops that run, no later push tests its files again. So `ci.yml` and `images.yml` also start each night for the newest `master`, with all jobs and all steps, whatever changed. A push never cancels this run, because each trigger has its own group. A person starts the same by hand, for example before a release. `ci/watch.sh` reports a red or missing night run in the issue "Pipeline watch" (4.7). The changelog gate and the repeat of new browser tests need a change, so they have no work.
 
 `security.yml` has the same gap for the scans that depend on the changed files. Its weekly run closes it, because there each scan runs. The secret scan reads the whole history in each run. `cluster.yml` runs only on a pull request.
 
@@ -264,7 +264,7 @@ Four jobs: `image-checks`, `component-page` and `browser-repeat` at the same tim
 - **Of `testStack` only the marker search is here**, the tests with the tag `search`. All others run with their own stack in `local-init` (4.1), also for changes that touch no image.
 - **From step 3b this budget needs the ready base images.** They are public, so each pull request can pull them. Without them it would build `docproc-base` again: 5 to 10 min more (T).
 - The scan stays here until the job `scan` on `master` exists (4.4).
-- **Until the owner makes `images gate` a required check on GitHub**, `ci gate` waits for it with `ci/merge-check.sh --only "images gate"` and is red when it is red. This needs the right `actions: read`. After the change of the settings, this step and its right go away. When only `images gate` runs again, `ci gate` must run again too.
+- **`images gate` is a required check on GitHub** since 26.12.2026. `ci gate` does not wait for it, so each one can run again alone. On `master` GitHub asks for nothing. There a release asks for it: `ci/merge-check.sh` reads each row with `master` in `ci/required-checks`. From E35-06 `images gate` runs only on a pull request, and its row gets `-`.
 - Until E35-06 the same jobs also run for each commit on `master`, as the job `images` of `ci.yml` did before. They push nothing there either.
 
 ### 4.4 `images.yml` on `master`
@@ -309,7 +309,7 @@ On a pull request: one job, `cluster gate`. It builds our images itself and push
 
 - **Calico:** `ci/tools.lock` has the hash of its file with objects, and `deploy/images.lock` its images by digest. The test writes these digests into the objects and stops when one image has none. Both files start the cluster again, so a new version really runs the tests.
 - `testKubernetes` comes with its first test (E17-27). From then the runner, the sandbox modules and the gateway also start the cluster.
-- **Until the owner makes `cluster gate` a required check on GitHub**, `ci gate` waits for it on a pull request, as for `images gate` (4.3).
+- **`cluster gate` is a required check on GitHub** since 26.12.2026. It does not run on `master`, so a release does not ask for it. Two merges that break the chart only together are not seen there, and today no night run has a cluster job either. The next pull request with a change of the chart sees it. From E17-28 `nightly.yml` has cluster jobs.
 - The other clusters (Cilium, and one that enforces no rules) run in `nightly.yml`.
 
 This is the slowest check: in the model project the cluster tests alone need 19 to 20 min, and the start of the cluster with its network plugin about 1 min (measured). The job builds its images itself, about 3 min (T).
@@ -881,7 +881,7 @@ The repository is public, so the images show nothing that the code does not show
 | 1 | Owner | `ci/release-pr.sh <version> --real` on the own machine: runs the changelog command, pushes `release/v<version>`, opens the pull request with the text of the section. It also starts `nightly.yml` for the newest candidate if this commit has no green full run. It stops if another `release/v*` branch is open, or if `master` has no candidate | 1 min |
 | 2 | CI | Checks of the pull request. No image job, because nothing changed there | 3 min |
 | 3 | Owner | Merges, and deletes the branch. This is the release commit | - |
-| 4 | Owner | `ci/release-tag.sh <version> --real`: finds the commit that added the version, waits for its two gates (max 30 min, T), then puts `v<version>` on it | 3 min |
+| 4 | Owner | `ci/release-tag.sh <version> --real`: finds the commit that added the version, waits for `ci gate`, `security gate` and, until E35-06, `images gate` of this commit (max 30 min, T), then puts `v<version>` on it | 3 min |
 | 5 | CI | Job `check` of `release.yml` | 60 s |
 | 6 | Owner | Approves the environment `release`. **This is the release button** | - |
 | 7 | CI | Job `publish` | 60 s |
@@ -902,7 +902,7 @@ If a pull request is merged while the release pull request is open, its change i
 
 1. The tag has the form `v<version>`. Its commit is on `master`, and it is **the commit that added this version to `releases.json`**: its parent does not have it. A later commit also has the right `CHANGELOG.md`, but may hold a change that the changelog does not name.
 2. `check-release <version>` passes for this commit.
-3. `ci.yml` and `security.yml` are green for exactly this commit, by rule 11 of section 3. If they still run, the job waits.
+3. `ci.yml`, `security.yml` and, until E35-06, `images.yml` are green for exactly this commit, by rule 11 of section 3. If they still run, the job waits.
 4. `ci/find-candidate.sh` finds the image commit of the tag and its candidate (section 9.3). If the build still runs (`build_runs`), the job waits. All waiting together: max 15 min.
 5. The image commit has a green full run, and `full-run.json` names the same commit and **the same digests** as `candidate.json`. If not: stop, with the command that starts one.
 6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images.
@@ -1265,7 +1265,6 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Nobody has started the dev mode of Quarkus since its web page (Dev UI) is left out of the libraries (`docvault.quarkus-service`). The build and the tests do not use it | First start of the dev mode by a person |
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
-| `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Since the scan knows Python and Java, `vault-service` has two findings ([run](https://github.com/artyomsv/scrivener/actions/runs/51954074446)). Open: a scan of its parts list that finds the same two | CD22 |
 | `release.yml` with a real candidate, a real full run with digests, public images and a tag. The dry run works, 26.12.2026 (same run). GitHub accepts `queue: max`; that three tags in a row wait for each other was not seen | First candidate, first release |
 | `ci/release-pr.sh` and `ci/release-tag.sh` with GitHub, and a dry release by a person with only the runbook. The self-test uses a folder and small programs instead of GitHub, and a small program instead of the hook. So the real secret scan and file guard have not seen a release commit | First dry run by the owner after the merge, first release |
