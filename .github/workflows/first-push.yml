@@ -1,6 +1,7 @@
 # Part 11, section 4.12: one image with TEST- content shows that the public packages work. It is only
 # started by hand and pushes nothing before the owner has set the variable FIRST_PUSH_PERMITTED to "yes".
-# A public package can never become private again. E35-06 deletes this file.
+# Expect the image to be public at the moment of the push, for ever. So this variable is the only gate.
+# E35-06 deletes this file.
 name: First public push
 
 on:

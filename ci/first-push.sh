@@ -7,7 +7,8 @@
 #                                    after the owner has set FIRST_PUSH_PERMITTED to "yes" on GitHub
 #   ci/first-push.sh read <digest>   loads it without a login
 #
-# A public package can never become private again, and other people can keep a copy.
+# Expect the image to be public at the moment of the push. It can never become private again, and other
+# people can keep a copy. So the word of the owner is the only gate.
 set -euo pipefail
 
 image=ghcr.io/artyomsv/docvault/test-push
