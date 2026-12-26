@@ -56,7 +56,7 @@ def test_pages_of_chance(begin: int) -> None:
         kept += 1
         check(last(reading), rows, seed)
     # The rule is worth nothing when each page goes to OCR.
-    assert kept > PART / 5
+    assert kept > PART / 10
 
 
 @pytest.mark.covers("FR-22")

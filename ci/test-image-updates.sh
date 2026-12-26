@@ -55,6 +55,7 @@ fi
 case "$url" in
   https://registry-1.docker.io/v2/test/same/manifests/1.9 | \
     https://registry-1.docker.io/v2/test/same/manifests/1.9-jre-alpine | \
+    https://registry-1.docker.io/v2/test/word/manifests/1.9_base-slim | \
     https://registry-1.docker.io/v2/test/newer/manifests/1.9)
     reply 200 "Docker-Content-Digest: $TEST_OLD" "" ;;
   https://registry-1.docker.io/v2/test/rebuilt/manifests/1.9 | \
@@ -66,6 +67,10 @@ case "$url" in
     reply 200 "Docker-Content-Digest: $TEST_NEW" "" ;;
   https://registry-1.docker.io/v2/test/java/tags/list\?n=1000)
     reply 200 "TEST: a" '{"tags":["1.0.5.1_2-jre","1.0.5_8-jre","1.0.4.1_9-jre","1.0.6_1-jdk","1.0.7-jre","2.0.1_1-jre"]}' ;;
+  https://registry-1.docker.io/v2/test/word/manifests/1.10_base-slim)
+    reply 200 "Docker-Content-Digest: $TEST_NEW" "" ;;
+  https://registry-1.docker.io/v2/test/word/tags/list\?n=1000)
+    reply 200 "TEST: a" '{"tags":["1.9_base-slim","1.10_base-slim","1.11_base","1.12","2.0_base-slim"]}' ;;
   https://registry-1.docker.io/v2/test/newer/tags/list\?n=1000)
     reply 200 'Link: </v2/test/newer/tags/list?last=TEST>; rel="next"' '{"tags":["1.8","1.9"]}' ;;
   https://registry-1.docker.io/v2/test/newer/tags/list\?last=TEST)
@@ -96,6 +101,9 @@ same "a newer version on the second page" \
   "$(updates "TEST-a 1.9 docker.io/test/newer@$old")"
 same "a version with two words behind the number" "ok   TEST-a 1.9-jre-alpine exit 0" \
   "$(updates "TEST-a 1.9-jre-alpine docker.io/test/same@$old")"
+same "a newer version with a word after the line below" \
+  "NEW  TEST-a 1.10_base-slim instead of 1.9_base-slim: docker.io/test/word@$new exit 0" \
+  "$(updates "TEST-a 1.9_base-slim docker.io/test/word@$old")"
 same "a newer version of Java" \
   "NEW  TEST-a 1.0.5.1_2-jre instead of 1.0.5_8-jre: docker.io/test/java@$new exit 0" \
   "$(updates "TEST-a 1.0.5_8-jre docker.io/test/java@$old")"
@@ -128,6 +136,7 @@ if [[ -z ${SCRIPT:-} ]]; then
   plant "the same version with a new digest" 's/if \[\[ $digest != "$known" \]\]/if false/'
   plant "a newer version on the second page" 's/ --version-sort//'
   plant "a version with two words behind the number" 's/(-\[a-z0-9.\]+)\*/(-[a-z0-9.]+)?/'
+  plant "a newer version with a word after the line below" 's/(_\[a-z0-9\]+)?/(_[0-9]+)?/'
   plant "a newer version of Java" 's/ | tr _ "~"//'
   plant "an unknown image is red and hides no other one" 's/ || red=1$/ || exit 1/'
   plant "the node of kind has its digest on another page" 's/== kind-node/== TEST/'

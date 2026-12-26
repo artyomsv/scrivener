@@ -81,7 +81,7 @@ in_e2e() { # command...
 in_longer_list() { # command...
   local system=/etc/ssl/certs/ca-certificates.crt keep
   keep=HOME,PLAYWRIGHT_BROWSERS_PATH,NODE_EXTRA_CA_CERTS,E2E_RUN,E2E_SECRETS_FOLDER
-  keep+=,E2E_BASE_URL,E2E_LOGIN_URL,E2E_USER_SOURCE
+  keep+=,E2E_BASE_URL,E2E_LOGIN_URL,E2E_USER_SOURCE,PLAYWRIGHT_JSON_OUTPUT_FILE
   cat "$system" "$ca" >"$home/ca-certificates.crt"
   # shellcheck disable=SC2016 # The inner shell reads them.
   in_e2e sudo --non-interactive --preserve-env="$keep" \

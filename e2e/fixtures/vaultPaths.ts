@@ -30,7 +30,7 @@ interface AskedCheck {
   methodId?: string;
 }
 
-/** An answer that turnOnPages makes into a fault. */
+/** An answer that makeFaults makes into a fault. */
 export interface Fault {
   code: string;
   status: number;
@@ -42,7 +42,7 @@ export interface Fault {
  * Chromium, so a fault comes as a good answer with the name "TEST-fault", and the browser makes the fault
  * of it.
  */
-export async function turnOnPages(page: Page): Promise<void> {
+export async function makeFaults(page: Page): Promise<void> {
   await page.context().addInitScript(() => {
     const real = window.fetch.bind(window);
     window.fetch = async (input, init) => {
@@ -63,6 +63,12 @@ export async function turnOnPages(page: Page): Promise<void> {
     };
   });
 }
+
+/**
+ * The old name: it turned on two pages that had a flag. A test that changes for another reason takes the
+ * new name. CI repeats each changed test file 10 times, so they do not all change at once.
+ */
+export const turnOnPages = makeFaults;
 
 /** The browser "makes" the secret that counts from 0, so the code is the one of the reference. */
 export async function useTestCode(page: Page): Promise<void> {
