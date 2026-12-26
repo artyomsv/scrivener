@@ -32,12 +32,13 @@ make_java() { # sets the places of the Java programs
 test_image() {
   local tree=$work/test part place parts=()
   local contract=job-contract/src/main/resources/contract samples=job-contract/src/test/resources
-  local vectors=vault-crypto/src/test/vectors
+  local vectors=vault-crypto/src/test/vectors made=testdata/made
   make_java
-  mkdir -p "$tree/docproc" "$tree/$contract" "$tree/$samples" "$tree/java" "$tree/$vectors"
+  mkdir -p "$tree/docproc" "$tree/$contract" "$tree/$samples" "$tree/java" "$tree/$vectors" "$tree/$made"
   cp -R docproc/tests docproc/pyproject.toml "$tree/docproc/"
   cp -R "$samples/samples" "$tree/$samples/"
   cp -R "$vectors/." "$tree/$vectors/"
+  cp -R "$made/." "$tree/$made/"
   cp -R "$gateway" "$tree/gateway"
   ln -s /app/docproc "$tree/docproc/docproc"
   ln -s /app/contract/v1 "$tree/$contract/v1"
