@@ -9,6 +9,7 @@ import ctypes
 import errno
 import json
 import os
+import sys
 from pathlib import Path
 
 _SEIZE = 0x4206  # of <sys/ptrace.h>: a hold that does not stop the other one
@@ -33,7 +34,7 @@ def main(program: int) -> None:
     found["process_vm_readv"] = "refused" if is_refused(read) else "open"
     held = kernel.ptrace(_SEIZE, program, None, None)
     found["ptrace"] = "refused" if is_refused(held) else "open"
-    print(json.dumps(found), flush=True)
+    sys.stdout.write(json.dumps(found) + "\n")
 
 
 def _opens(path: Path) -> str:

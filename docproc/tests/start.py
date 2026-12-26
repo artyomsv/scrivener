@@ -10,12 +10,11 @@ import subprocess
 import sys
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
 
 from docproc import program
 from docproc.channel import Channel
 from docproc.job import JobFailed, Result, Send
-from docproc.packet import Packet
+from docproc.packet import Answer, Packet
 from tests.samples import SCHEMAS
 
 # Of the kernel module Yama, which else refuses a child that wants to hold its parent.
@@ -41,12 +40,12 @@ def peeping(given: Packet, files: Mapping[int, Path], send: Send) -> Result:
     raise JobFailed("ocr_failed")
 
 
-def outputs_first(channel: Channel, public: bytes) -> Any:
+def outputs_first(channel: Channel, public_key: bytes) -> Answer:
     """Writes down the outputs at the time of the key. Nobody else can see them."""
     if len(sys.argv) > 2:
         found = [os.readlink(f"/proc/self/fd/{number}") for number in (0, 1, 2)]
         Path(sys.argv[2]).write_text(json.dumps(found), encoding="ascii")
-    return _ask_packet(channel, public)
+    return _ask_packet(channel, public_key)
 
 
 _ask_packet = Channel.ask_packet
