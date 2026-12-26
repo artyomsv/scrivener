@@ -544,6 +544,8 @@ Headers of all answers of `web` itself, also of error pages.
 | `Cross-Origin-Resource-Policy` | `same-origin` |
 | `Permissions-Policy` | `camera=(self), clipboard-write=(self), accelerometer=(), autoplay=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()` |
 
+`Cross-Origin-Embedder-Policy` is not sent, because it only switches on functions that the app does not use (`SharedArrayBuffer`, more exact clocks), and a later worker without it would not start.
+
 `camera` is for the QR scan, `clipboard-write` for the "Copy" buttons (part 08). All others in the list are off. A function that is not in the list keeps the default of the browser: Chromium writes a line to the console for a name that it does not know, for example for `bluetooth`. The app uses no such function.
 
 `form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. The form of the vault code never leaves the page: a script stops the sending and takes the code out of the field (part 08). Trusted Types works on the start page (`ci/browser-set.sh`); for the parts of React Aria see part 08, section 21. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
