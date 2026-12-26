@@ -1,6 +1,7 @@
 package docvault.service.vault.dao;
 
 import docvault.service.db.Binder;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.VaultState;
@@ -69,6 +70,7 @@ public class VaultDao {
             UPDATE vault.vault SET state = 'ACTIVE'
              WHERE id = ? AND epoch = ? AND state = 'SETUP'
                AND owner_sub = current_setting('docvault.sub')
+            RETURNING version
             """;
 
     private static final String NEXT_EPOCH =
@@ -96,7 +98,11 @@ public class VaultDao {
 
     /** Makes the vault. False when this user has one, and also when there is no user row. */
     public boolean create(Tx tx, VaultId id) {
-        return tx.update(CREATE, statement -> statement.setObject(1, id.value())) == 1;
+        boolean isNew = tx.update(CREATE, statement -> statement.setObject(1, id.value())) == 1;
+        if (isNew) {
+            tellNewState(tx, id, 1);
+        }
+        return isNew;
     }
 
     /** The vault of the user of this transaction. Empty when this user has none. */
@@ -184,13 +190,22 @@ public class VaultDao {
 
     /** SETUP to ACTIVE. */
     public boolean activate(Tx tx, VaultRef vault) {
-        return tx.update(
+        Optional<Integer> version =
+                tx.one(
                         ACTIVATE,
                         statement -> {
                             statement.setObject(1, vault.id().value());
                             statement.setInt(2, vault.epoch());
-                        })
-                == 1;
+                        },
+                        row -> row.getInt("version"));
+        version.ifPresent(now -> tellNewState(tx, vault.id(), now));
+        return version.isPresent();
+    }
+
+    /** The state of the vault is a part of what the account shows first. */
+    private static void tellNewState(Tx tx, VaultId id, int version) {
+        tx.changed(ChangeKind.VAULT, id.value(), version);
+        tx.changed(ChangeKind.ACCOUNT, id.value());
     }
 
     /** The state of the same vault. */

@@ -1,6 +1,7 @@
 package docvault.service.vault.dao;
 
 import docvault.service.db.Binder;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.vault.KeyChange;
 import docvault.service.vault.KeyChangeKind;
@@ -76,6 +77,7 @@ public class KeyChangeDao {
                     statement.setString(3, kind.name());
                     statement.setLong(4, totalRows);
                 });
+        tell(tx, vault);
     }
 
     /** Keeps the vault key of the epoch before, locked with the new one. */
@@ -112,14 +114,15 @@ public class KeyChangeDao {
 
     /** Adds the rows of one batch. False when no key change locks rows again now. */
     public boolean addDone(Tx tx, VaultRef vault, int rows) {
-        return tx.update(
-                        ADD_DONE,
-                        statement -> {
-                            statement.setInt(1, rows);
-                            statement.setObject(2, vault.id().value());
-                            statement.setInt(3, vault.epoch());
-                        })
-                == 1;
+        return changesOne(
+                tx,
+                vault,
+                ADD_DONE,
+                statement -> {
+                    statement.setInt(1, rows);
+                    statement.setObject(2, vault.id().value());
+                    statement.setInt(3, vault.epoch());
+                });
     }
 
     /** False when the old key is gone already, or when a data key still needs it. */
@@ -129,7 +132,20 @@ public class KeyChangeDao {
 
     /** Sets a RELOCK to DONE. False when none runs. */
     public boolean finishRelock(Tx tx, VaultRef vault) {
-        return tx.update(FINISH_RELOCK, change(vault)) == 1;
+        return changesOne(tx, vault, FINISH_RELOCK, change(vault));
+    }
+
+    private static boolean changesOne(Tx tx, VaultRef vault, String sql, Binder binder) {
+        boolean isChanged = tx.update(sql, binder) == 1;
+        if (isChanged) {
+            tell(tx, vault);
+        }
+        return isChanged;
+    }
+
+    /** A key change has no ID of its own, and a vault shows only the newest one. */
+    private static void tell(Tx tx, VaultRef vault) {
+        tx.changed(ChangeKind.KEY_CHANGE, vault.id().value());
     }
 
     private static Binder change(VaultRef vault) {

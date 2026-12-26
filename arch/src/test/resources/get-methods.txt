@@ -11,6 +11,7 @@
 /api/me              no effect
 /api/public-config   no effect
 /api/ai/providers    no effect
+/api/changes         no effect
 /api/vault           no effect
 /api/filings/{filingId}   no effect
 

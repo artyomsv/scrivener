@@ -2,6 +2,7 @@ package docvault.service.vault.dao;
 
 import docvault.crypto.ContentPart;
 import docvault.service.db.Binder;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.vault.DataKeyName;
 import docvault.service.vault.LockedDataKey;
@@ -104,6 +105,7 @@ public class UnlockMethodDao {
                     statement.setObject(2, vault.id().value());
                     statement.setString(3, kind.name());
                 });
+        tx.changed(ChangeKind.UNLOCK_METHOD, id.value());
     }
 
     /** UNTESTED to ENROLLED, with the vault key of the epoch of the vault. */
@@ -111,6 +113,7 @@ public class UnlockMethodDao {
             Tx tx, VaultRef vault, MethodId id, byte[] publicKey, byte[] sealedVaultKey) {
         return changesOne(
                 tx,
+                id,
                 ENROL,
                 statement -> {
                     statement.setBytes(1, publicKey);
@@ -123,13 +126,14 @@ public class UnlockMethodDao {
 
     /** ENROLLED to ACTIVE. The old method of this kind must be gone before. */
     public boolean activate(Tx tx, VaultRef vault, MethodId id) {
-        return changesOne(tx, ACTIVATE, method(vault, id));
+        return changesOne(tx, id, ACTIVATE, method(vault, id));
     }
 
     /** Gives a method that stays the vault key of the new epoch, during a key change. */
     public boolean sealAgain(Tx tx, VaultRef vault, MethodId id, byte[] sealedVaultKey) {
         return changesOne(
                 tx,
+                id,
                 SEAL_AGAIN,
                 statement -> {
                     statement.setBytes(1, sealedVaultKey);
@@ -143,6 +147,7 @@ public class UnlockMethodDao {
     public boolean saveContent(Tx tx, VaultRef vault, MethodId id, byte[] lockedContent) {
         return changesOne(
                 tx,
+                id,
                 SAVE_CONTENT,
                 statement -> {
                     statement.setBytes(1, lockedContent);
@@ -153,16 +158,20 @@ public class UnlockMethodDao {
 
     /** Writes the time of an unlock. Only an ACTIVE method can unlock. */
     public boolean used(Tx tx, VaultRef vault, MethodId id) {
-        return changesOne(tx, USED, method(vault, id));
+        return changesOne(tx, id, USED, method(vault, id));
     }
 
     /** Without the data key of its label, which {@link DataKeyDao} deletes. */
     public boolean delete(Tx tx, VaultRef vault, MethodId id) {
-        return changesOne(tx, DELETE, method(vault, id));
+        return changesOne(tx, id, DELETE, method(vault, id));
     }
 
-    private static boolean changesOne(Tx tx, String sql, Binder binder) {
-        return tx.update(sql, binder) == 1;
+    private static boolean changesOne(Tx tx, MethodId id, String sql, Binder binder) {
+        boolean isChanged = tx.update(sql, binder) == 1;
+        if (isChanged) {
+            tx.changed(ChangeKind.UNLOCK_METHOD, id.value());
+        }
+        return isChanged;
     }
 
     private static Binder method(VaultRef vault, MethodId id) {

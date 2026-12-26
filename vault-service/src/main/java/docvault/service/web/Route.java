@@ -14,6 +14,7 @@ public enum Route {
     ME("/api/me"),
     PUBLIC_CONFIG("/api/public-config"),
     AI_PROVIDERS("/api/ai/providers"),
+    CHANGES("/api/changes"),
     VAULT("/api/vault"),
     VAULT_LOCK("/api/vault/lock"),
     VAULT_CHECKS("/api/vault/checks"),

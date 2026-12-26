@@ -6,6 +6,7 @@ import docvault.service.accesslog.AccessLog;
 import docvault.service.accesslog.LockReason;
 import docvault.service.account.Login;
 import docvault.service.account.LoginEnded;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.log.LogEvent;
@@ -116,6 +117,7 @@ public class VaultLock {
 
     private List<EndedSession> logged(Tx tx, List<EndedSession> ended) {
         for (EndedSession session : ended) {
+            tx.changed(ChangeKind.VAULT_SESSION, session.id().value());
             log.add(
                     tx,
                     new AccessEvent(

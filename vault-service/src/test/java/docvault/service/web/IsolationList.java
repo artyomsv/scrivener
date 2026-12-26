@@ -82,6 +82,9 @@ final class IsolationList {
     /** "{document}" stands for the ID of a document. In JSON, a quote follows each open bracket. */
     static final Pattern PLACE = Pattern.compile("\\{([a-z][A-Za-z]*)}");
 
+    /** Its list holds nothing that the frame made, so ChangesCallTest attacks it. */
+    private static final String EMPTY_WITHOUT_A_CURSOR = "changesGet";
+
     private IsolationList() {}
 
     static Map<String, Entry> ofTheProduct() throws IOException {
@@ -145,7 +148,9 @@ final class IsolationList {
         operation
                 .idsInTheQuery()
                 .forEach(name -> problems.add("the query has the ID " + name + ", and none may"));
-        if (operation.givesAList() && given == AttackClass.SELF) {
+        if (operation.givesAList()
+                && given == AttackClass.SELF
+                && !operation.id().equals(EMPTY_WITHOUT_A_CURSOR)) {
             problems.add("the answer is a list, so it is LIST");
         }
         problems.addAll(wrongPlaces(operation, entry));

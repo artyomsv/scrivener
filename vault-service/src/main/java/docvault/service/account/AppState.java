@@ -23,7 +23,7 @@ public enum AppState {
     }
 
     /** The same person in a browser with a vault session. A vault in SETUP stays there. */
-    AppState withSession() {
+    public AppState withSession() {
         return this == LOCKED ? OPEN : this;
     }
 

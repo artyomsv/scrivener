@@ -1,5 +1,6 @@
 package docvault.service.period.dao;
 
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.period.FilingId;
 import docvault.service.period.LockedFiling;
@@ -54,15 +55,19 @@ public class FilingDao {
      * @return false when the period has a return already
      */
     public boolean add(Tx tx, VaultRef vault, FilingId id, PeriodId period, byte[] lockedContent) {
-        return tx.update(
+        int added =
+                tx.update(
                         ADD,
                         statement -> {
                             statement.setObject(1, id.value());
                             statement.setObject(2, vault.id().value());
                             statement.setObject(3, period.value());
                             statement.setBytes(4, lockedContent);
-                        })
-                == 1;
+                        });
+        if (added == 1) {
+            tx.changed(ChangeKind.FILING, id.value(), 1);
+        }
+        return added == 1;
     }
 
     public Optional<LockedFiling> one(Tx tx, VaultRef vault, FilingId id) {
@@ -81,15 +86,19 @@ public class FilingDao {
      * @return false when the vault has no such return, or when it has another version now
      */
     public boolean update(Tx tx, VaultRef vault, FilingId id, int version, byte[] lockedContent) {
-        return tx.update(
+        int written =
+                tx.update(
                         UPDATE,
                         statement -> {
                             statement.setBytes(1, lockedContent);
                             statement.setObject(2, vault.id().value());
                             statement.setObject(3, id.value());
                             statement.setInt(4, version);
-                        })
-                == 1;
+                        });
+        if (written == 1) {
+            tx.changed(ChangeKind.FILING, id.value(), version + 1);
+        }
+        return written == 1;
     }
 
     private static Optional<LockedFiling> find(Tx tx, String sql, VaultRef vault, UUID id) {

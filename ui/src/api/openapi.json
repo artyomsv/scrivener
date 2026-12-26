@@ -12,6 +12,80 @@
         ],
         "type": "string"
       },
+      "ChangeItem": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChangeKind"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "type": "object"
+      },
+      "ChangeKind": {
+        "enum": [
+          "vault",
+          "unlock_method",
+          "vault_session",
+          "key_change",
+          "upload",
+          "document",
+          "value_set",
+          "split_plan",
+          "job",
+          "agent_run",
+          "proposal",
+          "open_question",
+          "period",
+          "filing",
+          "frozen_filing",
+          "consent",
+          "ai_use",
+          "account"
+        ],
+        "type": "string"
+      },
+      "Changes": {
+        "properties": {
+          "appState": {
+            "$ref": "#/components/schemas/AppState"
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "idleEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeItem"
+            },
+            "type": "array"
+          },
+          "reset": {
+            "type": "boolean"
+          },
+          "totalEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          }
+        },
+        "required": [
+          "cursor",
+          "reset",
+          "appState",
+          "items"
+        ],
+        "type": "object"
+      },
       "CheckPurpose": {
         "enum": [
           "UNLOCK",
@@ -666,6 +740,33 @@
           }
         },
         "x-needs": "A"
+      }
+    },
+    "/api/changes": {
+      "get": {
+        "operationId": "changesGet",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changes"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "L"
       }
     },
     "/api/filings/{filingId}": {
