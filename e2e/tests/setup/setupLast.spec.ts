@@ -31,8 +31,8 @@ async function openKeyStep(page: Page): Promise<VaultPaths> {
 }
 
 test(
-  "T-VCO-01 the typed key ends the set-up, with the keyboard only",
-  { tag: [...TAGS, "@FR-05", "@FR-11"] },
+  "T-VCO-05 the typed key ends the set-up, with the keyboard only",
+  { tag: [...TAGS, "@FR-03"] },
   async ({ page, vaultCode }) => {
     const paths = await openKeyStep(page);
     await press(page, SHOW);
@@ -66,9 +66,9 @@ test(
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/:\d+\/$/);
     expect(paths.calls).toEqual(KEY_CALLS);
-    // "Back" does not lead into the set-up again.
-    await page.goBack();
-    await expect(page).not.toHaveURL(/\/setup$/);
+    // The set-up does not start again.
+    await page.goto("/setup");
+    await expect(page).toHaveURL(/:\d+\/$/);
   },
 );
 

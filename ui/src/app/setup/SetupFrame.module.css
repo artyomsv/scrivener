@@ -2,6 +2,8 @@
 .setup {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* On a short page, only the step grows. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
 .way {

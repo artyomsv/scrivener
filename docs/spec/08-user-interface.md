@@ -1585,7 +1585,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 
 | Item | Budget |
 |---|---|
-| `start` chunk with one language, compressed JavaScript | 200 kB |
+| `start` chunk with one language, compressed JavaScript | 200 kB. 187 kB on 26.12.2026, after the texts of `setup` and `unlock` left it (196 kB before) |
 | Each other chunk, compressed | 60 kB; `setup` 80 kB because of the QR code |
 | All CSS, compressed | 40 kB |
 | Fonts | max 3 files, 150 kB, from our origin: Archivo (Latin with the width axis, more Latin letters without it) and Martian Mono (Latin) |

@@ -1,5 +1,4 @@
 import {
-  type FormEvent,
   type ReactElement,
   type Ref,
   useId,
@@ -89,16 +88,13 @@ export function RecoveryKeyInput({
     all[Math.min(next, GROUPS - 1)]?.focus();
   }
 
-  function type(
-    field: number,
-    { currentTarget }: FormEvent<HTMLInputElement>,
-  ): void {
+  function type(field: number, input: HTMLInputElement): void {
     onEdit();
-    const { value } = currentTarget;
+    const { value } = input;
     const clean = value.replaceAll(/[\s-]/g, "");
-    if (clean !== value) currentTarget.value = clean;
+    if (clean !== value) input.value = clean;
     // Not after a change in the middle of the group.
-    const isAtEnd = currentTarget.selectionStart === GROUP_SIZE;
+    const isAtEnd = input.selectionStart === GROUP_SIZE;
     if (clean.length === GROUP_SIZE && isAtEnd)
       fieldsOf(box.current)[field + 1]?.focus();
   }
@@ -132,7 +128,7 @@ export function RecoveryKeyInput({
                 field === 0 || isWrong ? aria["aria-describedby"] : undefined
               }
               onInput={(event) => {
-                type(field, event);
+                type(field, event.currentTarget);
               }}
               onPaste={(event) => {
                 event.preventDefault();

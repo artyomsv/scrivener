@@ -1,6 +1,6 @@
 import type {
   ClipboardEvent,
-  FormEvent,
+  InputEventHandler,
   KeyboardEvent,
   ReactElement,
 } from "react";
@@ -18,7 +18,7 @@ export interface GroupFieldProps {
   disabled: boolean;
   /** The IDs of the error and the hint. */
   describedBy?: string | undefined;
-  onInput: (event: FormEvent<HTMLInputElement>) => void;
+  onInput: InputEventHandler<HTMLInputElement>;
   onPaste: (event: ClipboardEvent<HTMLInputElement>) => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 }
