@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { forgetOpened } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { lockedPage, setLockedPage } from "./lockedPage";
-import { endOpenPeriod } from "./openPeriod";
+
 import { keepLockReason } from "./returnPath";
 import { type TabMessage, tellTabs } from "./tabMessages";
 
@@ -43,7 +43,7 @@ export function clearPage(client: QueryClient, next: () => void): void {
   void client.cancelQueries(LOGIN);
   // Now, and not with the next picture of the browser.
   flushSync(next);
-  endOpenPeriod();
+
   forgetOpened(client);
   for (const { queryKey } of asked) {
     void client.refetchQueries({ queryKey, exact: true, type: "active" });
@@ -61,5 +61,5 @@ export function lockPage(client: QueryClient, cause: LockCause): void {
     setLockedPage({ isLocked });
   });
   const message = MESSAGES[cause];
-  if (message === "logged-out") tellTabs(message);
+  if (message !== null) tellTabs(message);
 }
