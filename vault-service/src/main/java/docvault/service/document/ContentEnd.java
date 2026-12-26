@@ -67,7 +67,9 @@ class ContentEnd {
     /** Another end or a deletion can have come first. Then the state is not the right one here. */
     void store(Tx tx, VaultRef ref, OpenVault open, UploadId id, StoredUpload file) {
         // The announcement takes the same lock before it counts.
-        vaults.lockMine(tx);
+        if (!vaults.holdRow(tx, ref)) {
+            throw new Refusal(ErrorCode.VAULT_LOCKED);
+        }
         rows.lock(tx, ref, id);
         LockedUpload upload =
                 uploads.one(tx, ref, id).orElseThrow(() -> new Refusal(ErrorCode.STATE_CONFLICT));
