@@ -35,6 +35,8 @@ const DOCUMENT = `/documents/${ID}`;
 
 /** What GET of each path answers. A missing path is a server without a connection. */
 let answers: Record<string, object>;
+/** The server gets a call of this path and never answers. */
+let silent = "";
 let calls: string[];
 let lines: unknown[][];
 const scrollTo = vi.fn();
@@ -49,6 +51,7 @@ beforeEach(() => {
   endPageLock();
   // P02 and P03 ask for the name of the app.
   answers = { "/api/public-config": { appName: "TEST app", features: [] } };
+  silent = "";
   calls = [];
   lines = watchConsole();
   scrollTo.mockReset();
@@ -59,6 +62,7 @@ beforeEach(() => {
   connectSession({ openPeriod: () => ({ number: 1, signal }) });
   vi.stubGlobal("fetch", (path: string) => {
     calls.push(path);
+    if (path === silent) return new Promise<Response>(() => undefined);
     const body = answers[path];
     return body === undefined
       ? Promise.reject(new TypeError("TEST"))
@@ -279,11 +283,8 @@ describe("the shell", () => {
     user("OPEN");
     await open(DOCUMENT);
     await heading("Document");
-    // Only the lock call waits. The page still reads its flag.
-    const answer = fetch;
-    vi.stubGlobal("fetch", (path: string) =>
-      path === "/api/vault/lock" ? new Promise(() => undefined) : answer(path),
-    );
+    // Only the lock call waits. The page still reads the name of the app.
+    silent = "/api/vault/lock";
     const [button] = screen.getAllByRole("button", { name: "Lock now" });
     if (button !== undefined) fireEvent.click(button);
     await heading(UNLOCK);

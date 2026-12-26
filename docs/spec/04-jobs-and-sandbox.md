@@ -1210,10 +1210,6 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
-Each answer leaves at once (`sun.net.httpserver.nodelay`). A refusal comes before the end of a large body, and then the gateway closes the connection. Measured with client and gateway on one machine, over localhost, with a body of 40 MB: without the setting 1,675 of 4,800 such answers were lost, and with it none of 4,800 ([run](https://github.com/artyomsv/scrivener/actions/runs/51942339814)). A lost refusal looks like a lost connection, so the sandbox sent the same file again and again.
-
-A client that announces a large body and sends nothing holds one of the 16 connections until the time to receive a request is over: up to 5 minutes. It can do this only in its own unit.
-
 Memory check: one AI request of 8 MiB is held up to two times (object and new bytes): it is read as a stream, and the new one is written in pieces. With one call at a time this fits into 192 MiB. T-GTW-02 checks it with the installed program, one processor and the heap of 72 MiB from [09, section 7.3](09-build-deploy-operate.md#73-java-start-options), also with a text that Java keeps with 2 bytes per letter. One call at a time comes with the budget (slice 15).
 
 ---
@@ -1250,16 +1246,6 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 
 - `main` never parses the file. A worker gets a path in `/work` and gives back JSON over a pipe. `main` checks this JSON with the schema.
 - Workers get no keys. `main` overwrites the packet and the data keys after the inputs are open, as well as Python permits. All processes have the same user, so this is a help, not a wall. The wall is the sandbox.
-- `main` makes itself not readable (`PR_SET_DUMPABLE` 0) before it asks for the packet and before it starts a worker. A worker that a file took over then gets a refusal for `/proc/<pid>/mem`, `/proc/<pid>/environ`, `ptrace` and `process_vm_readv`. If the setting does not work, the program ends with exit code 1. It does **not** stop these:
-  - A worker can send a signal to `main` and end it. The job then fails.
-  - A worker can read and change the files in `/work`, also those of the next worker.
-  - A worker can see the start words and the state of `main` in `/proc`.
-  - A worker can change limits of `main` with `prlimit`. It can only disturb the job with this.
-  - A worker can read and change the memory of another worker, because a new program is readable again. So two workers never run at the same time.
-  - A fault in the kernel, or a process with the right `CAP_SYS_PTRACE`. The container has no rights (15.2).
-  - A worker can try the network of the sandbox. Without a key it cannot open or lock anything.
-- A worker is always a new program and never a plain fork. A fork has a copy of the keys.
-- **No process of a worker stays.** A process can leave the group of its worker. So `main` takes each process whose parent has ended (`PR_SET_CHILD_SUBREAPER`). After the end of each worker and before the next one starts, it ends all its children and waits for them, for max 5 s (T). If one stays, the job ends with `internal_error`.
 - `main` closes standard output and error **before** it asks for the packet. Workers start with both on `/dev/null`. So no tool message with content can reach a container log.
 - The inputs are the files `/work/in/<number>`, with the numbers of the packet.
 - The scan and the OCR never run at the same time in one container. In the trial at the same time, one scan took up to 52.9 s ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)).
@@ -1267,7 +1253,7 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 
 ### 20.3 Steps
 
-1. Set the core dump limit 1 (15.2, 16.2), close the outputs, make the program not readable for others and let it take the processes without a parent (20.2), make the folders of `HOME` and `TMPDIR` and the folder `/work/clam`, check the clock and the folders, make a key pair, ask for the packet. A clock before 1.12.2026 or a `/work` that is not empty is a fault: the program ends with exit code 1 and asks for nothing.
+1. Set the core dump limit 1 (15.2, 16.2), close the outputs, make the folders of `HOME` and `TMPDIR` and the folder `/work/clam`, check the clock and the folders, make a key pair, ask for the packet. A clock before 1.12.2026 or a `/work` that is not empty is a fault: the program ends with exit code 1 and asks for nothing.
 2. Get the input, open the stream part by part into `/work/in`, cut the padding, compare the size.
 3. By type:
 
