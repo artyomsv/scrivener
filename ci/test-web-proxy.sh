@@ -3,7 +3,7 @@
 # first part of T-UPL-02: a body of 50 MB with a marker goes through web in both directions, slowly, and
 # web writes it to no file. The same for a body of 32 bytes, the size of an unlock key. The part of
 # vault-service comes with its upload path.
-# Also: limits, the forwarded headers and paths, the certificate of the service, its new address, and a
+# Also: a service that is stopped or hangs, limits, the forwarded headers and paths, the certificate of the service, its new address, and a
 # log without a path. Planted faults in web/nginx.conf must turn the named cases red.
 #
 #   ci/test-web-proxy.sh
@@ -269,6 +269,31 @@ test_new_address() {
   same "web finds the new address of the service" yes "$answers"
 }
 
+within_5_seconds() { # title. The status is 502 or 504, both show the same screen
+  local start=${EPOCHREALTIME/./} spent
+  ask /api/TEST app.localhost
+  spent=$(((${EPOCHREALTIME/./} - start) / 1000))
+  echo "time $1: $spent ms, status $status"
+  if [[ $status =~ ^50[24]$ && $spent -le 5000 ]]; then spent=yes; fi
+  same "$1: an error after at most 5 s" yes "$spent"
+}
+
+# The container without a CPU still takes the connection, but nobody answers. A stopped one has no address,
+# and web still knows the old one for some seconds.
+test_outage() {
+  start_all
+  docker pause "${services[-1]}" >/dev/null
+  within_5_seconds "a service that hangs"
+  docker unpause "${services[-1]}" >/dev/null
+  if service_answers 30; then ask /api/TEST app.localhost; fi
+  same "the service answers again after it hung" 200 "$status"
+  docker stop --time 1 "${services[-1]}" >/dev/null
+  within_5_seconds "a service that was stopped a moment ago"
+  sleep 11
+  within_5_seconds "a stopped service, and web forgot its address"
+  docker start "${services[-1]}" >/dev/null
+}
+
 # Reads each open file and each file in /tmp of the container, again and again. nginx deletes the name
 # of a temporary file at once, so a search by name is not enough. "-f" leaves out pipes and sockets.
 search='
@@ -353,6 +378,8 @@ test_planted_faults() {
   plant "a service with another name" 's/proxy_ssl_name \$proxy_host/proxy_ssl_name app.localhost/' test_certificate
   plant "a service with another name: no body" '/error_page 413/d' test_certificate
   plant "web finds the new address of the service" 's/ valid=10s//' test_new_address
+  plant "a service that hangs: an error after at most 5 s" '/proxy_connect_timeout/d' test_outage
+  plant "32 bytes to the service arrive" 's/proxy_connect_timeout 2s;/& proxy_read_timeout 2s;/' test_small_body
   plant $'one byte over the limit\none byte over the limit without a length' \
     's/client_max_body_size 50000000/client_max_body_size 50000001/' all_cases
   plant "a login cookie of 20,000 characters" '/large_client_header_buffers/d' all_cases
@@ -374,6 +401,6 @@ docker network create "$network" >/dev/null
 make_certificates
 read_specification
 make_service
-run test_long_file test_new_address all_cases test_certificate test_stream test_small_body
+run test_long_file test_new_address all_cases test_certificate test_outage test_stream test_small_body
 test_planted_faults
 echo "All planted faults were found"

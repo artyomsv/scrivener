@@ -12,6 +12,7 @@ import { type Flags, flagOf } from "./flags";
 import { PageContent } from "./PageContent";
 import { HOME, NOT_FOUND, type Page, PAGES } from "./pages";
 import { RequireState } from "./RequireState";
+import { StartWait } from "./StartWait";
 import { AppFrame, type ShellFacts } from "./shell/AppFrame";
 import { frameOf } from "./shell/frameOf";
 import { LOGOUT_PATH } from "./shell/navigation";
@@ -123,7 +124,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
                   open(HOME);
                 }}
               >
-                <Suspense fallback={null}>
+                <Suspense fallback={<StartWait />}>
                   <PageStart
                     page={permitted ?? NOT_FOUND}
                     entry={key}
