@@ -1,6 +1,5 @@
 package docvault.service.deletion;
 
-import docvault.service.db.Binder;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.deletion.dao.DeletionPickDao;
@@ -20,7 +19,7 @@ public final class DeletionRound {
             INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, target_id, step,
                                              state, created_at, due_at, finished_at)
             SELECT gen_random_uuid(), sub, vault_id, target_type, target_id, step, state,
-                   created_at, due_at - interval '%d minutes', finished_at
+                   created_at, due_at - make_interval(mins => ?), finished_at
               FROM old
             """;
 
@@ -28,7 +27,7 @@ public final class DeletionRound {
 
     /** For all tasks of the user of this transaction. */
     public static int letPass(Tx tx, int minutes) {
-        return tx.update(EARLIER.formatted(minutes), Binder.NONE);
+        return tx.update(EARLIER, statement -> statement.setInt(1, minutes));
     }
 
     /** The service does not start its rounds in a test of Quarkus. */
