@@ -21,9 +21,6 @@ record TotalSum(String lineId, Optional<String> note) implements Formula {
 
     private static final String LINE = "ch-zh-tax.line.";
 
-    /** The endings of a line with one column and of one with two (docs/spec/07, 10.1). */
-    private static final List<String> ENDINGS = List.of("", ".state", ".federal");
-
     static TotalSum of(String shortLine) {
         return new TotalSum(LINE + shortLine, Optional.empty());
     }
@@ -33,12 +30,18 @@ record TotalSum(String lineId, Optional<String> note) implements Formula {
         return new TotalSum(LINE + shortLine, Optional.of(TotalTexts.COMPARE));
     }
 
-    /** The guide gives only lines of the same column, so another ending does no harm here. */
+    /** All lines that the inputs name, in the column of this one. */
     @Override
     public Set<String> parts(YearFacts facts) {
-        String place = lineId.substring(LINE.length()).replaceFirst("\\.(state|federal)$", "");
-        return LineInputs.of(Inputs2026.ALL, place).lines().stream()
-                .flatMap(line -> ENDINGS.stream().map(ending -> LINE + line + ending))
+        List<FormLine> form =
+                Form2026.SECTIONS.stream().flatMap(section -> section.all().stream()).toList();
+        FormLine total =
+                form.stream().filter(line -> line.id().equals(lineId)).findFirst().orElseThrow();
+        List<String> places = LineInputs.of(Inputs2026.ALL, total.place()).lines();
+        return form.stream()
+                .filter(line -> places.contains(line.place()))
+                .filter(line -> line.column() == Column.BOTH || line.column() == total.column())
+                .map(FormLine::id)
                 .collect(Collectors.toUnmodifiableSet());
     }
 
