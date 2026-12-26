@@ -394,7 +394,8 @@ TS
   done
 }
 
-full_set() { "$copy/ci/full-browser-set.sh" "$ca" "$work/unstable"; }
+# This job has no Firefox and no WebKit. The full run has them.
+full_set() { "$copy/ci/full-browser-set.sh" "$ca" "$work/unstable" "${1:-chromium}"; }
 
 unstable() { # expected list
   [[ $(<"$work/unstable") == "$1" ]] || fail "the list of unstable tests is $(<"$work/unstable") and not $1"
@@ -413,6 +414,7 @@ test_full_set() {
   expect "full run: a set without a normal test" 1 full_set
   names "No tests found"
   plant_test TEST-normal '[]' 'expect(testInfo.retry).toBe(0);'
+  expect "full run: a browser that does not exist" 2 full_set TEST
   expect "full run: good tests" 0 full_set
   names "[full-chromium]"
   names "[serial]"
