@@ -3,7 +3,7 @@
 # it shows if the rights, the link to this repository and a read without a login work.
 #
 #   ci/first-push.sh build           builds it on this machine, pushes nothing
-#   ci/first-push.sh push            builds and pushes it. Only in first-push.yml on master, and only
+#   ci/first-push.sh push            builds it, looks into it with ci/push-check.sh, and pushes it. Only in first-push.yml on master, and only
 #                                    after the owner has set FIRST_PUSH_PERMITTED to "yes" on GitHub
 #   ci/first-push.sh read <digest>   loads it without a login
 #
@@ -53,6 +53,7 @@ case "${1:-}" in
       ${GITHUB_EVENT_NAME:-} == workflow_dispatch ]] || fail "only a run by hand on master may push"
     [[ -n ${GITHUB_TOKEN:-} ]] || fail "GITHUB_TOKEN is missing"
     build
+    "$(dirname "$0")/push-check.sh" test-push "$tag" || fail "the image is not good for everybody to see"
     docker login ghcr.io --username "${GITHUB_ACTOR:-}" --password-stdin <<<"$GITHUB_TOKEN"
     docker push "$tag"
     echo "first-push: pushed $(docker image inspect --format '{{index .RepoDigests 0}}' "$tag")"

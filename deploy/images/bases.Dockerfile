@@ -33,7 +33,8 @@ CMD ["nginx", "-g", "daemon off;"]
 # hadolint ignore=DL3006
 FROM ${FOREIGN_ALPINE} AS base-ops
 # hadolint ignore=DL3017,DL3018
-RUN apk --no-cache upgrade && apk --no-cache add age bash postgresql18-client rclone
+RUN apk --no-cache upgrade && apk --no-cache add age bash postgresql18-client rclone \
+  && rm -f /var/cache/apk/*
 
 # The packages of Python have their hashes, so they come from pypi.org as they were checked.
 # hadolint ignore=DL3006
@@ -41,7 +42,8 @@ FROM ${FOREIGN_PYTHON} AS docproc-packages
 COPY docproc/requirements.txt /build/
 RUN python -m venv --without-pip /opt/venv \
   && python -m pip --python /opt/venv/bin/python install --quiet --disable-pip-version-check --no-cache-dir \
-    --no-deps --only-binary :all: --require-hashes --requirement /build/requirements.txt
+    --no-compile --no-deps --only-binary :all: --require-hashes --requirement /build/requirements.txt \
+  && rm /opt/venv/bin/[Aa]ctivate*
 
 # apt checks the signature of each package, and Debian deletes old versions like Alpine. Nobody installs a
 # package later, so the installer of Python goes away.

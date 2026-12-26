@@ -71,6 +71,12 @@ public class VaultDao {
                AND owner_sub = current_setting('docvault.sub')
             """;
 
+    private static final String DELETE_SET_UP =
+            """
+            DELETE FROM vault.vault
+             WHERE id = ? AND state = 'SETUP' AND owner_sub = current_setting('docvault.sub')
+            """;
+
     private static final String NEXT_EPOCH =
             """
             UPDATE vault.vault SET epoch = epoch + 1
@@ -159,6 +165,14 @@ public class VaultDao {
                     statement.setInt(2, vault.epoch());
                 },
                 VaultDao::row);
+    }
+
+    /**
+     * With all its rows. False when it is not in SETUP. A stored object of the vault refuses it.
+     */
+    public boolean deleteSetUp(Tx tx, VaultRef vault) {
+        return tx.update(DELETE_SET_UP, statement -> statement.setObject(1, vault.id().value()))
+                == 1;
     }
 
     /**

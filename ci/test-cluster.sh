@@ -108,12 +108,18 @@ calico() {
 start_cluster() {
   sudo swapoff --all
   echo "this machine: core pattern '$(core_pattern)'"
+  "$root/ci/foreign-images.sh" kind-node
   "$kind" create cluster --name "$cluster" --image "$(image kind-node)" --config - <<'YAML'
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes: [{ role: control-plane }, { role: worker }]
 networking: { disableDefaultCNI: true, podSubnet: 192.168.0.0/16 }
 YAML
+  # The nodes load the other images themselves, so they need the second source too.
+  local node
+  for node in control-plane worker; do
+    must "the $node knows both sources of images" second_source "$cluster-$node"
+  done
   calico >"$work/calico.yaml"
   must "the cluster takes Calico" "$kubectl" create --filename "$work/calico.yaml"
   must "Calico runs on each node" "$kubectl" --namespace kube-system rollout status daemonset/calico-node --timeout 300s
@@ -123,6 +129,15 @@ YAML
   # The nodes share the kernel of this machine, and their start sets this value to "core". So it comes last.
   echo "with the nodes: core pattern '$(core_pattern)'"
   sudo sysctl --quiet --write 'kernel.core_pattern=|/bin/false'
+}
+
+second_source() { # name of a node
+  "$root/ci/foreign-images.sh" --node |
+    docker exec --interactive "$1" sh -c 'mkdir -p "$0" && cat >"$0/hosts.toml"' /etc/containerd/certs.d/docker.io
+  local paths
+  paths=$(docker exec "$1" containerd config dump | grep config_path)
+  echo "$paths"
+  [[ $paths == *"/etc/containerd/certs.d"* ]]
 }
 
 core_pattern() { cat /proc/sys/kernel/core_pattern; }

@@ -10,4 +10,10 @@ import docvault.service.vault.VaultId;
  *     would look like a session with an old key
  */
 public record StoredSession(
-        VaultSessionId id, VaultId vault, int epoch, int vaultEpoch, SessionEnds ends) {}
+        VaultSessionId id, VaultId vault, int epoch, int vaultEpoch, SessionEnds ends) {
+
+    /** False after a key change that this session has missed. */
+    boolean hasKeyOfItsVault() {
+        return epoch <= vaultEpoch;
+    }
+}

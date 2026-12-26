@@ -108,6 +108,15 @@ public final class TestBrowser {
                         .collect(Collectors.joining("; "));
     }
 
+    /** The value of a cookie that this browser sends. */
+    public String cookie(String name) {
+        return Arrays.stream(cookies.split("; ", -1))
+                .filter(cookie -> cookie.startsWith(name + "="))
+                .map(cookie -> cookie.substring(name.length() + 1))
+                .findFirst()
+                .orElseThrow();
+    }
+
     /** The answer of GET /api/me. */
     public JsonObject me() throws IOException, InterruptedException {
         return new JsonObject(okay(get("/api/me")));

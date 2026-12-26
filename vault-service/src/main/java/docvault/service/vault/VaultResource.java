@@ -46,7 +46,8 @@ public class VaultResource {
         if (Boolean.FALSE.equals(wanted.restart())) {
             throw Refusal.ofField("restart", FieldCode.NOT_ALLOWED);
         }
-        return Response.status(Response.Status.CREATED).entity(vault.create()).build();
+        VaultView view = wanted.restart() == null ? vault.create() : vault.startAgain();
+        return Response.status(Response.Status.CREATED).entity(view).build();
     }
 
     @GET
