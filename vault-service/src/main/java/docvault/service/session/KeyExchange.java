@@ -1,6 +1,7 @@
 package docvault.service.session;
 
 import docvault.crypto.KeyBytes;
+import docvault.service.vault.VaultId;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.util.Optional;
@@ -16,26 +17,26 @@ final class KeyExchange {
     private final OpenVaults vaults;
     private final VaultPlaces places;
     private final SessionCheck sessions;
-    private final OpenVault old;
+    private final VaultId id;
 
     /** From here on, a fault does not say whether the database has the new key. */
     private final AtomicBoolean mayBeCommitted = new AtomicBoolean();
 
-    KeyExchange(OpenVaults vaults, VaultPlaces places, SessionCheck sessions, OpenVault old) {
+    KeyExchange(OpenVaults vaults, VaultPlaces places, SessionCheck sessions, VaultId id) {
         this.vaults = vaults;
         this.places = places;
         this.sessions = sessions;
-        this.old = old;
+        this.id = id;
     }
 
     <T> T run(SessionName session, NewKeyWork<T> work) {
         Optional<OpenVault> placed = Optional.empty();
-        old.startChange();
+        OpenVault old = startChange();
         try (KeyBytes key = KeyBytes.random()) {
             OpenVault next = old.withNextKey(key);
             next.startUse();
             try {
-                NewKeyWork.Done<T> done = change(session, next, work);
+                NewKeyWork.Done<T> done = change(session, old, next, work);
                 if (done.vault().isPresent() && places.replace(old, next)) {
                     placed = Optional.of(next);
                     old.overwriteKey();
@@ -54,7 +55,20 @@ final class KeyExchange {
         }
     }
 
-    private <T> NewKeyWork.Done<T> change(SessionName session, OpenVault next, NewKeyWork<T> work) {
+    /** Another key change can end while this one waits. Then the vault is there as a new object. */
+    private OpenVault startChange() {
+        while (true) {
+            OpenVault vault = vaults.listed(id);
+            vault.startChange();
+            if (places.holds(vault)) {
+                return vault;
+            }
+            vault.endChange();
+        }
+    }
+
+    private <T> NewKeyWork.Done<T> change(
+            SessionName session, OpenVault old, OpenVault next, NewKeyWork<T> work) {
         try {
             return vaults.inUse(
                     old,
