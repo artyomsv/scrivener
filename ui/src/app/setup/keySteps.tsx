@@ -93,7 +93,7 @@ export function shownKeyStep(
 
 /** The sentence below the field. The unlock page also names the recovery key, and here none is tested. */
 function sentenceOf(text: TextFunction, fault: unknown): string {
-  const { title, help } = noticeOf(text, fault);
+  const { title, help } = noticeOf(text, fault, "VAULT_CODE");
   const isRefused = fault instanceof ApiFault && fault.code === "unlock_failed";
   return `${title} ${isRefused ? text("setup.newest_code") : help}`.trim();
 }

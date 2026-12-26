@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.pack.chzhtax.rules.ChecklistRules;
 import docvault.pack.chzhtax.rules.RuleSets;
 import docvault.pack.contract.PackContract;
 import java.io.IOException;
@@ -27,11 +28,16 @@ class UiTextsTest {
 
     private static final ZurichTaxPack PACK = new ZurichTaxPack();
 
-    /** With the lines that have no rule: the guide shows them only for some facts. */
+    /**
+     * With the lines that have no rule and the rows of the checklist: the pack shows them only for
+     * some facts.
+     */
     private static final Set<String> KEYS =
-            Stream.concat(
-                            PackContract.textKeys(PACK).stream(),
-                            RuleSets.germanTexts().keySet().stream())
+            Stream.of(
+                            PackContract.textKeys(PACK),
+                            RuleSets.germanTexts().keySet(),
+                            ChecklistRules.nameKeys())
+                    .flatMap(Set::stream)
                     .collect(Collectors.toUnmodifiableSet());
 
     /** Their keys never depend on the facts of a user, so a text without its key is a leftover. */

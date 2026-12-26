@@ -10,7 +10,11 @@ import {
   sendSecretText,
   type StartedCheck,
   type VaultCodeResult,
+  type VaultCodeUse,
 } from "./vaultCode";
+
+/** What the person does with a typed key, as for a vault code. */
+export type RecoveryKeyUse = Exclude<VaultCodeUse, "SAVE">;
 
 /** What stands on the paper (part 01, section 7.1). */
 export interface PaperKey {
@@ -42,9 +46,12 @@ export async function makeRecoveryKey(
 /**
  * Tests the key that a person typed from the paper, one text for each field. The number of a wrong group
  * is the one of its field, also if a field before it is not full. Never throws.
+ *
+ * @param use TEST: only a recovery key fits. UNLOCK: a vault code in these fields works too
  */
 export async function sendRecoveryKey(
   groups: readonly string[],
+  use: RecoveryKeyUse,
   startCheck: CheckStarter,
 ): Promise<VaultCodeResult> {
   const wrong = groups.findIndex(hasWrongCharacter);
@@ -53,7 +60,7 @@ export async function sendRecoveryKey(
   }
   const result = await sendSecretText(
     groups.join(""),
-    ["RECOVERY_KEY"],
+    use === "TEST" ? ["RECOVERY_KEY"] : ["RECOVERY_KEY", "VAULT_CODE"],
     startCheck,
   );
   // 4 characters are missing, but in another field.
