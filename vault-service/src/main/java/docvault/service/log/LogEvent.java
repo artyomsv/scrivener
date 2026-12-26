@@ -32,6 +32,9 @@ public enum LogEvent {
     /** Some deletions of a round did not get on. The next round tries them again. */
     DELETION_RUN_FAILED,
 
+    /** After a logout, or in SessionSweep. The rows stay, and a later round of it deletes them. */
+    SESSION_END_FAILED,
+
     /** The key is overwritten, but somebody who should know it had a fault. */
     VAULT_CLOSE_FAILED,
 
