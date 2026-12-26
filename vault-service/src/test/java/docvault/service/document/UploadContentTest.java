@@ -18,6 +18,7 @@ import docvault.service.storage.TestStorage;
 import docvault.service.vault.TestUnlock;
 import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultRef;
+import docvault.service.web.ChangesCall;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
@@ -110,6 +111,24 @@ class UploadContentTest {
                                         LOG,
                                         statement -> statement.setObject(1, UUID.fromString(id)),
                                         row -> row.getString(1))));
+    }
+
+    @Test
+    void theOtherBrowsersHearOfEachStep() throws Exception {
+        ChangesCall poll = ChangesCall.startedBy(browser.browser());
+        String id = browser.announced(9);
+        assertEquals(List.of("upload " + id + " 1"), poll.nextItems());
+
+        JsonObject stored = answer(200, browser.put(id, UploadRows.content()));
+        String document = stored.getJsonArray("documentIds").getString(0);
+        assertEquals(
+                List.of("document " + document + " 1", "upload " + id + " 2"),
+                poll.nextItems().stream().sorted().toList());
+
+        String refused = browser.announced(9);
+        assertEquals(List.of("upload " + refused + " 1"), poll.nextItems());
+        assertRefused(422, "file_type_refused", browser.put(refused, new byte[9]));
+        assertEquals(List.of("upload " + refused + " 1"), poll.nextItems());
     }
 
     /** Without a length, nobody knows the size of the file in S3 before its first byte. */

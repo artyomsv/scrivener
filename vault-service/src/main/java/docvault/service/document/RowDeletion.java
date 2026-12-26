@@ -79,6 +79,7 @@ public class RowDeletion {
         deleteKeys(tx, vault, "document", rows.documentsOf(tx, vault, upload));
         deleteKeys(tx, vault, "upload", List.of(upload.value()));
         deleteFiles(tx, vault, upload);
+        documents.deleteOfUpload(tx, vault, upload);
         uploads.delete(tx, vault, upload);
     }
 

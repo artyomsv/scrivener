@@ -25,6 +25,7 @@ public final class TestBrowser {
 
     private static final String CALLBACK = "/api/auth/callback";
     private static final Pattern STATE = Pattern.compile("[?&]state=([^&]+)");
+    private static final Pattern NONCE = Pattern.compile("[?&]nonce=([^&]+)");
 
     private final HttpClient client;
     private final String address;
@@ -56,21 +57,34 @@ public final class TestBrowser {
      */
     public TestBrowser logIn(String idToken, String roles)
             throws IOException, InterruptedException {
-        HttpResponse<String> toKeycloak = get("/api/auth/login");
+        return logInAt("/api/auth/login", idToken, roles);
+    }
+
+    /** The same from another start. Only the cookies of the login itself are there after it. */
+    public TestBrowser logInAt(String start, String idToken, String roles)
+            throws IOException, InterruptedException {
+        HttpResponse<String> toKeycloak = get(start);
         assertEquals(302, toKeycloak.statusCode());
-        Matcher state = STATE.matcher(location(toKeycloak));
-        assertTrue(state.find());
+        String state = wordOf(toKeycloak, STATE);
+        // As Keycloak does it: the first token of a login has the nonce of the request.
+        String nonce = ", \"nonce\": \"" + wordOf(toKeycloak, NONCE) + "\"";
         cookies = cookiesOf(toKeycloak);
 
         String accessToken = person("TEST-other", "TEST-other") + ", " + rolesOf(roles);
-        String code = TestTokenKey.code(idToken, accessToken);
-        HttpResponse<String> back = get(CALLBACK + "?code=" + code + "&state=" + state.group(1));
+        String code = TestTokenKey.code(idToken + nonce, accessToken);
+        HttpResponse<String> back = get(CALLBACK + "?code=" + code + "&state=" + state);
 
         // Quarkus took both tokens. After a refusal, the browser would be on the start page.
         assertEquals(302, back.statusCode());
         assertEquals(address + CALLBACK, location(back));
         cookies = cookiesOf(back);
         return this;
+    }
+
+    private static String wordOf(HttpResponse<String> toKeycloak, Pattern word) {
+        Matcher found = word.matcher(location(toKeycloak));
+        assertTrue(found.find());
+        return found.group(1);
     }
 
     private static String rolesOf(String roles) {
@@ -111,6 +125,15 @@ public final class TestBrowser {
     /** For a test that writes a request byte by byte. */
     public String cookies() {
         return cookies;
+    }
+
+    /** The value of a cookie that this browser sends. */
+    public String cookie(String name) {
+        return Arrays.stream(cookies.split("; ", -1))
+                .filter(cookie -> cookie.startsWith(name + "="))
+                .map(cookie -> cookie.substring(name.length() + 1))
+                .findFirst()
+                .orElseThrow();
     }
 
     /** The answer of GET /api/me. */

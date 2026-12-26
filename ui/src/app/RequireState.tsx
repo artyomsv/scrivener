@@ -13,14 +13,16 @@ import { hasStartScreen, StartErrorScreen } from "./errors/startScreens";
 import { type Decision, decide, isJump, type UserState } from "./guard";
 import { keepPathBefore } from "./jump";
 import { HOME, type Page, RETURN_PATHS } from "./pages";
+import { StartWait } from "./StartWait";
 import { meQuery, publicConfigQuery } from "./startQueries";
+import { useHold } from "./useHold";
 
 /** The state is not one that this version of the app knows. */
 class UnknownStateError extends Error {
   override readonly name = "UnknownStateError";
 }
 
-/** Shows nothing until the first answer is there. Without an answer, it shows X1, X2 or X3. */
+/** Says that the page loads until the first answer is there. Without an answer, it shows X1, X2 or X3. */
 function FirstAnswer<Data>({
   query: { data, error, refetch },
   children,
@@ -37,7 +39,7 @@ function FirstAnswer<Data>({
   }, [refetch]);
 
   if (data !== undefined) return children(data);
-  if (shown === null) return null;
+  if (shown === null) return <StartWait />;
   if (shown instanceof ApiFault && hasStartScreen(shown)) {
     return <StartErrorScreen error={shown} onTryAgain={tryAgain} />;
   }
@@ -92,10 +94,11 @@ function Guarded({
 
 function NeedsUser({ page, path, children }: GuardedProps): ReactNode {
   const me = useQuery(meQuery);
+  const hold = useHold();
   return (
     <FirstAnswer query={me}>
       {(user) => (
-        <Guarded key={path} page={page} path={path} user={user}>
+        <Guarded key={path} page={page} path={path} user={hold(user)}>
           {children}
         </Guarded>
       )}

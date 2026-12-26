@@ -36,6 +36,9 @@ class RealmTemplateTest extends ArchitectureTest {
     private static final String RIGHT =
             "docvault-accounts must have the right to manage users, and nobody more";
 
+    private static final String SCOPES =
+            "docvault-web: other scopes than acr, basic, profile and roles";
+
     /** A change of the template, and the words that the rule must find for it. */
     private record Fault(String from, String to, String finding) {}
 
@@ -65,6 +68,17 @@ class RealmTemplateTest extends ArchitectureTest {
                             "\"pkce.code.challenge.method\"",
                             "\"TEST\"",
                             "docvault-web: PKCE with S256 is not required"),
+                    new Fault(
+                            "\"optionalClientScopes\": []",
+                            "\"optionalClientScopes\": [\"offline_access\"]",
+                            SCOPES),
+                    new Fault("\"acr\", \"basic\"", "\"offline_access\", \"basic\"", SCOPES),
+                    new Fault("\"acr\", \"basic\"", "\"basic\"", SCOPES),
+                    new Fault(
+                            "\"defaultClientScopes\": [\"acr\", \"basic\", \"profile\", \"roles\"],"
+                                    + "\n      \"optionalClientScopes\": []",
+                            "\"TEST\": []",
+                            SCOPES),
                     new Fault(
                             "\"included.custom.audience\"",
                             "\"TEST\"",

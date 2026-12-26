@@ -89,6 +89,10 @@ msgid "vault_code.clipboard"
 msgstr "Other programs can read the clipboard. The app cannot empty it for sure."
 
 #. js-lingui-explicit-id
+msgid "unlock.again_now"
+msgstr "You can try again now."
+
+#. js-lingui-explicit-id
 msgid "unlock.title"
 msgstr "Unlock your vault"
 
@@ -99,6 +103,10 @@ msgstr "Opening the vault..."
 #. js-lingui-explicit-id
 msgid "unlock.locked_idle"
 msgstr "Locked after 15 minutes without activity."
+
+#. js-lingui-explicit-id
+msgid "unlock.locking"
+msgstr "The server is locking your vault."
 
 #. js-lingui-explicit-id
 msgid "unlock.locked_by_user"
