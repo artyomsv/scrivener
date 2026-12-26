@@ -109,6 +109,9 @@ jobs:
       - name: The search for a candidate finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-find-candidate.sh
+      - name: The check of a release finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-release-check.sh
       - name: The daily look at the workflows finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-watch.sh

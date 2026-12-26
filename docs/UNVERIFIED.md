@@ -54,7 +54,6 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 | Point | Closed by |
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
-| Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | Size assumptions of section 17. Page images and text are measured with 40 scanned pages ([record](spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
 
@@ -151,6 +150,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Pairs of a guide line with eCH-0278 and eCH-0119 (07, section 17) were compared by name only. Also open: the element for the lines 284, 390, 404, 406, 412, 416, 460 and 540 | Text of both standards, before the export is built |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | Meals and shift work share one limit of the year, and no day counts twice (07, section 11, C09). Until then the pack asks | Tax office or tax expert |
+| By how much part-time work or a part of a year reduces the flat job costs (07, section 11, C10). The federal order, [SR 642.118.1](https://www.fedlex.admin.ch/eli/cc/1993/1363_1363_1363/de), art. 7, paragraph 2, says "appropriately" and no number. The order of the canton for 2026, LS 631.33, does not have the rule. Until then the pack reduces nothing: it asks about part-time work, and the line needs a check with part-time work, without an answer and for a part of a year | Tax office or tax expert |
 | A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
 | Names and order of the fields in ZHprivateTax 2026, accepted file types and sizes, accepted number format for "Copy" | Demo, when the 2026 version is online |
 | Rules C01 to C35 are correct | Tax expert, if the owner decides so (D8). Until then the owner checks them |
@@ -234,7 +234,8 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | `images gate` needs less than 7:30 minutes in half of the runs (section 4.3). **Not reached:** the middle of the first 10 runs with a full cache was 7:56 on 25.12.2026, and 2 of 10 were below 7:30. These runs still had the repeat in `image-checks`. With its own job, about 7:45 is expected, so also above the aim. Open: 10 runs with the job `browser-repeat` | First 10 pull requests with an image input after the merge |
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
-| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
+| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Open: a real image with a finding | CD22 |
+| `release.yml` with a real candidate, a real full run with digests, public images and a tag. The dry run works, 26.12.2026 (same run). GitHub accepts `queue: max`; that three tags in a row wait for each other was not seen | First candidate, first release |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | Local CA in the test browsers. Works in the headless shell of Chromium on a CI machine with a certificate store in the home folder, and another CA is refused, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51560346827)). Node finds `*.localhost` there and accepts the CA with `NODE_EXTRA_CA_CERTS`. `ci/test-browser-frame.sh` tests both in each run of the job `ui`. The full Chromium accepts the CA too, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51835194628)). Firefox and WebKit accept it too and refuse another one, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51846353867)). Open: this step inside `nightly.yml`, which GitHub starts only from `master` | First full run |
 | One-time code only once, and making a second factor through the admin API of Keycloak. Both work with Keycloak 26.7.0, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51787928948)): the request that makes a user can hold a known key, and a second request takes away the task to set one up. A second login with the same code is refused in the browser. The login tests passed 20 times in a row. `ci/browser-set.sh` runs them for each image input. Open: a user without a role is refused, because no path needs a role yet | First path that needs a role |

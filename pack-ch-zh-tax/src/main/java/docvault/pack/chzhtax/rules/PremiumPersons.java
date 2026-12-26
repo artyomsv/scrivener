@@ -39,7 +39,10 @@ final class PremiumPersons {
 
     private boolean hasDeduction(PersonFact person) {
         return switch (person.role()) {
-            case "CHILD" -> PaperPart.isUnderAge(person, facts.year()) || areAdultsInEducation();
+            case "CHILD" ->
+                    !ChildUpkeep.of(answers).isNotPaid(person.personId())
+                            && (PaperPart.isUnderAge(person, facts.year())
+                                    || areAdultsInEducation());
             case "OTHER" -> isSupported();
             default -> Household.adults(facts).contains(person.personId());
         };
