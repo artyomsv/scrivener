@@ -71,7 +71,7 @@ test_refusals() {
     refused "fill: the address $host is refused" "is not a host" "$work/secrets" "$host" "$template"
   done
   # shellcheck disable=SC2016 # Keycloak would replace the last one, not this script.
-  for name in 'TEST"' 'TEST\' '<b>TEST</b>' 'TEST&amp;' '@OIDC_WEB@' '${TEST}' "$(printf 'TEST%.0s' {1..16})"; do
+  for name in 'TEST"' "TEST\\" '<b>TEST</b>' 'TEST&amp;' '@OIDC_WEB@' '${TEST}' "$(printf 'TEST%.0s' {1..16})"; do
     brand=$name refused "fill: the name $name is refused" "DOCVAULT_BRAND_NAME has" "$work/secrets" app.localhost "$template"
   done
   cp -R "$work/secrets" "$bad"
@@ -336,7 +336,10 @@ test_theme() {
   done
   # The theme cannot change this header, so a weaker one comes from the realm or from a new Keycloak.
   same "theme: the CSP is the one of Keycloak" "frame-src 'self'; frame-ancestors 'self'; object-src 'none';" \
-    "$(login_page "${pkce[@]}" -D "$work/head" >/dev/null; tr -d '\r' <"$work/head" | sed -nE 's/^content-security-policy: //Ip' | tail -n 1)"
+    "$(
+      login_page "${pkce[@]}" -D "$work/head" >/dev/null
+      tr -d '\r' <"$work/head" | sed -nE 's/^content-security-policy: //Ip' | tail -n 1
+    )"
 }
 
 theme_file() { # path below "resources". Prints the status. The page has the address of the folder

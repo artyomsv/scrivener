@@ -8,8 +8,8 @@ import java.util.regex.Pattern;
 
 /**
  * T-ARC-45: the theme of the login pages (part 09, section 11.3). It takes nothing from another
- * address, has no script and never switches off the escaping of Keycloak.
- * ci/test-keycloak-realm.sh loads it into a real server.
+ * address, has no script and never switches off the escaping of Keycloak. ci/test-keycloak-realm.sh
+ * loads it into a real server.
  */
 @Covers("NFR-65")
 class LoginThemeTest extends ArchitectureTest {
