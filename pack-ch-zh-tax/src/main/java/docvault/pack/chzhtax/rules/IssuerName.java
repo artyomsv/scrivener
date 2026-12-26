@@ -16,17 +16,30 @@ final class IssuerName {
 
     private static final Pattern NO_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
 
-    /**
-     * The same legal forms with dots or spaces, at each place of a name. A longer row of single
-     * letters is no legal form: it can be the initials of a person.
-     */
+    /** Not after one letter with a dot: a longer row of letters can be the initials of a person. */
+    private static final String NO_INITIAL_BEFORE =
+            "(?<![\\p{L}\\p{N}])(?<!(?<![\\p{L}\\p{N}])\\p{L}\\.\\p{Z}?)";
+
+    private static final String NO_INITIAL_AFTER =
+            "(?![\\p{L}\\p{N}])(?!\\.(?:\\p{L}(?![\\p{L}\\p{N}])|\\p{Z}\\p{L}(?:\\.|$)))";
+
+    /** With dots and no space, at each place of a name. */
     private static final Pattern DOTTED_FORM =
             Pattern.compile(
-                    "(?<![\\p{L}\\p{N}])(?<!\\p{L}\\.\\p{Z}?)"
-                            + "(?:s\\.?\\p{Z}?a\\.?\\p{Z}?r\\.\\p{Z}?l"
+                    NO_INITIAL_BEFORE
+                            + "(?:s\\.?a\\.?\\p{Z}?r\\.\\p{Z}?l|g\\.m\\.b\\.h|s\\.a|a\\.g)"
+                            + NO_INITIAL_AFTER);
+
+    /**
+     * With spaces only at the end. Before another word, "S. A." can be the initials of a person.
+     */
+    private static final Pattern SPACED_FORM =
+            Pattern.compile(
+                    "(?<=[\\p{L}\\p{N}][^\\p{L}\\p{N}]{1,4})"
+                            + NO_INITIAL_BEFORE
+                            + "(?:s\\.\\p{Z}?a\\.?\\p{Z}?r\\.\\p{Z}?l"
                             + "|g\\.\\p{Z}?m\\.\\p{Z}?b\\.\\p{Z}?h"
-                            + "|s\\.\\p{Z}?a|a\\.\\p{Z}?g)"
-                            + "(?![\\p{L}\\p{N}])(?!\\.\\p{Z}?\\p{L}(?:\\.|$))\\.?");
+                            + "|s\\.\\p{Z}?a|a\\.\\p{Z}?g)[^\\p{L}\\p{N}]*$");
 
     /** Shorter words must be equal. So "paper 1" and "paper 10" are two names. */
     private static final int COMMON_START = 3;
@@ -74,7 +87,8 @@ final class IssuerName {
                 Normalizer.normalize(name, Normalizer.Form.NFD)
                         .replaceAll("\\p{M}", "")
                         .toLowerCase(Locale.ROOT);
-        return NO_WORD.splitAsStream(DOTTED_FORM.matcher(plain).replaceAll(" "))
+        String dotted = DOTTED_FORM.matcher(plain).replaceAll(" ");
+        return NO_WORD.splitAsStream(SPACED_FORM.matcher(dotted).replaceAll(" "))
                 .filter(word -> !word.isEmpty() && !LEGAL_FORMS.contains(word))
                 .toList();
     }
