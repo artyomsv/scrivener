@@ -6,7 +6,14 @@ import { keepVaultCode, type OfTheVaultCode } from "./vaultCode.ts";
 // "test" from here.
 
 export const test = withLogin.extend<OfTheVaultCode>({
-  vaultCode: keepVaultCode,
+  vaultCode: async ({ page }, use, testInfo) => {
+    try {
+      await keepVaultCode({ page }, use, testInfo);
+    } finally {
+      // The service holds only 8 open vaults (L61), and the next test needs a place.
+      await page.goto("/api/auth/logout");
+    }
+  },
 });
 
 /** The user locks the vault in another place, and this page does not know it. */
