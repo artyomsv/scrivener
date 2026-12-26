@@ -68,6 +68,30 @@ public class OpenVaults {
         return places.ids();
     }
 
+    /**
+     * True when the key in memory for this epoch is not this one. Then somebody has changed the
+     * database. A vault that is not in memory proves nothing, so the answer is false. It never
+     * waits.
+     */
+    public boolean hasOtherKey(VaultRef ref, KeyBytes vaultKey) {
+        return places.find(ref.id())
+                .filter(vault -> vault.epoch() == ref.epoch())
+                .filter(vault -> hasOtherKey(vault, vaultKey))
+                .isPresent();
+    }
+
+    /** While this holds the use, nobody overwrites the key of a vault that is in the list. */
+    private boolean hasOtherKey(OpenVault vault, KeyBytes vaultKey) {
+        if (!vault.tryToStartUse()) {
+            return false;
+        }
+        try {
+            return places.holds(vault) && !vault.hasKey(vaultKey);
+        } finally {
+            vault.endUse();
+        }
+    }
+
     /** Background work. Any valid session of the vault permits it. */
     public <T> T withVault(VaultId id, VaultWork<T> work) {
         return use(
@@ -98,8 +122,8 @@ public class OpenVaults {
      *
      * @param sub the user of the vault
      * @param startSession writes the session row in an own transaction, or does nothing when there
-     *     is one. It runs only when there is a place. If this method fails after it, the row can
-     *     stay until its end. It opens nothing without its cookie
+     *     is one. It runs only when there is a place. If this method fails after it, the caller
+     *     deletes the row
      */
     void open(VaultRef ref, String sub, KeyBytes vaultKey, Runnable startSession) {
         OpenVault vault = new OpenVault(ref, sub, vaultKey);

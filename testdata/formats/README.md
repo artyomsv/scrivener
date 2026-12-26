@@ -10,8 +10,10 @@ A sample is never changed or deleted, because old records stay in the vaults.
 | `vault/v1.bin` | `VaultContentV1` with two persons, one without a year of birth |
 | `unlock_method/v1.bin` | `UnlockMethodContentV1` with a key number |
 | `period/v1.bin` | `PeriodContentV1` with two items that are not needed |
+| `filing/v1.bin` | `FilingContentV1` with two own entries, one with an amount and a note, one with a text |
+| `stored_object/v1.bin` | A file as in S3: the stream form, with the text `TEST-content of a stored file` and no class |
 
 - `TEST-data-key.hex` is the data key of all samples: the counting bytes `60` to `7f` of part 01, section 21.2. It must never lock anything else.
 - Check data: vault ID `00000000-0000-4000-8000-000000000001`, record ID `00000000-0000-4000-8000-000000000003`, part `content`, record version 1. The record type is the name of the folder.
-- The samples above do not come from our Java code. A script with `node:crypto` made the first three after it gave V6 and V7 of part 01, section 21.2. Another one made `period/v1.bin` after it gave the first three again, byte by byte. So they also test the padding and the lock.
-- The content is in `TestContents.java` of `vault-service`. A new sample needs an entry there, a row here and `upgrade: format` in its changelog fragment.
+- The samples above do not come from our Java code. A script with `node:crypto` made the first three after it gave V6 and V7 of part 01, section 21.2. Another one made `period/v1.bin` after it gave the first three again, byte by byte. In the same way, a third one made `filing/v1.bin` after the first four. A fourth one made `stored_object/v1.bin` after it gave the stream V11. So they also test the padding and the lock.
+- The content is in `TestContents.java` of `vault-service`, and that of the file in `FormatSamplesTest.java`. A new sample needs an entry there, a row here and `upgrade: format` in its changelog fragment.

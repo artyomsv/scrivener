@@ -6,7 +6,7 @@ import { isHeldByReact } from "../test/heldByReact";
 import { renderWithText } from "../test/renderWithText";
 import { watchConsole } from "../test/watchConsole";
 import { sendUnlockKey } from "./unlockKey";
-import type { StartCheck } from "./vaultCode";
+import type { CheckStarter } from "./vaultCode";
 import {
   type CodeToSave,
   VaultCodeForm,
@@ -20,7 +20,7 @@ const FORM = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK";
 const VAULT_CODE = `${FORM}-FVAM`;
 const RECOVERY_KEY = `${FORM}-PKBN`;
 
-const startCheck = vi.fn<StartCheck>();
+const startCheck = vi.fn<CheckStarter>();
 const onPassed = vi.fn();
 const onStopped = vi.fn();
 const COMMON = {

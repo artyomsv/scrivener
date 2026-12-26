@@ -27,6 +27,7 @@ final class IsolationAttack {
     private final State needs;
     private final AttackClass attackClass;
     private final String method;
+    private final String contentType;
 
     /** The path, a line end and the body, still with the places of the IDs. */
     private final String request;
@@ -41,6 +42,7 @@ final class IsolationAttack {
         this.needs = operation.needs();
         this.attackClass = entry.attackClass();
         this.method = operation.method();
+        this.contentType = entry.contentType();
         String path = operation.path();
         for (String name : operation.variables()) {
             String value = entry.path().getOrDefault(name, UUID.randomUUID().toString());
@@ -235,6 +237,9 @@ final class IsolationAttack {
 
     private HttpResponse<String> attack(Person person, List<String> ids)
             throws IOException, InterruptedException {
+        expect(
+                person.hasAVault() == users.hasAVaultNow(person),
+                "before the attack, " + person.name() + " has lost or got a vault");
         return attack(person.name(), person.browser(), ids);
     }
 
@@ -263,14 +268,14 @@ final class IsolationAttack {
     }
 
     /** Each request is a new action, so none is the repeat of another one. */
-    private static String[] fromOurPage() {
+    private String[] fromOurPage() {
         return new String[] {
             "X-Docvault-Request",
             "1",
             "Origin",
             "https://localhost:8443",
             "Content-Type",
-            "application/json",
+            contentType,
             "Idempotency-Key",
             UUID.randomUUID().toString()
         };

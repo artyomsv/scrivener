@@ -180,6 +180,8 @@ export const en: Record<string, string> = {
     "Circular 11: costs of illness, accident and disability (Kreisschreiben)",
   "ch-zh-tax.src.estv_circular_11a":
     "Circular 11a: costs of illness, accident and disability (Kreisschreiben)",
+  "ch-zh-tax.src.estv_circular_18a":
+    "Circular 18a: payments into and out of pillar 3a (Kreisschreiben)",
   "ch-zh-tax.src.estv_form_11":
     "Instructions for the salary certificate, form 11 (Lohnausweis)",
   "ch-zh-tax.src.ch_dbg": "Law on the federal tax (DBG, SR 642.11)",
