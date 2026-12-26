@@ -87,9 +87,18 @@ def pages(count: int, kids: int | None = None, page: str = "", more: str = "") -
     )
 
 
-def with_password(user: bytes, kids: int = 1) -> bytes:
-    """A page that is locked with RC4 and 40 bits, the oldest way. The owner has another password."""
-    number, rights = b"TEST-number-0001", (-4).to_bytes(4, "little", signed=True)
+def with_password(
+    user: bytes, kids: int = 1, inside: bytes = b"", words: str = "", *, numbered: bool = True
+) -> bytes:
+    """A page that is locked with RC4 and 40 bits, the oldest way. The owner has another password.
+
+    "inside" is the locked content of one more object with these words. Not "numbered": the file has no /ID. PDFium opens
+    it, but ClamAV does not unlock it.
+    """
+    number, rights = (
+        b"TEST-number-0001" if numbered else b"",
+        (-4).to_bytes(4, "little", signed=True),
+    )
     owner = _rc4(_md5(_padded(b"TEST-owner"))[:5], _padded(user))
     key = _md5(_padded(user) + owner + rights + number)[:5]
     lock = f"/Filter /Standard /V 1 /R 2 /P -4 /O <{owner.hex()}> /U <{_rc4(key, _PADDING).hex()}>"
@@ -100,8 +109,9 @@ def with_password(user: bytes, kids: int = 1) -> bytes:
             % (b"3 0 R " * kids),
             3: b"<< /Type /Page /Parent 2 0 R >>",
             4: f"<< {lock} >>".encode(),
+            5: stream(_rc4(_md5(key + b"\x05\0\0\0\0")[:10], inside), words),
         },
-        f"/Encrypt 4 0 R /ID [<{number.hex()}> <{number.hex()}>]",
+        "/Encrypt 4 0 R" + (f" /ID [<{number.hex()}> <{number.hex()}>]" if numbered else ""),
     )
 
 

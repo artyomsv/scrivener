@@ -1,12 +1,17 @@
-"""T-UPL-05: the real clamscan in the image, with small rules that nobody signed. ci/docproc.sh starts it.
+"""T-SBX-07: the real clamscan in the image, with small rules that nobody signed. ci/docproc.sh starts it.
 
 The rules and the list of their names are only for these tests: the shipped list permits only the
 official files.
 """
 
 import gzip
+import io
+import subprocess
+import sys
 import time
+import zipfile
 import zlib
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -15,13 +20,25 @@ from docproc import signature_set
 from docproc.contract import Contract
 from docproc.job import JobFailed
 from docproc.packet import Packet
-from docproc.scan import scan_with
-from docproc.virus_scan import ClamScan
-from tests.pdfs import pages, pdf, stream
+from docproc.scan import look_at, scan_with
+from docproc.virus_scan import MAX_MEMORY, ClamScan
+from docproc.virus_worker import PROGRAM
+from tests.pdfs import pages, pdf, stream, with_password
 from tests.samples import MEASURED, Certificate
-from tests.signatures import MARKER_RULE, PAGE_RULE, VIRUS_RULE, WORD, header
+from tests.signatures import (
+    MARKER_RULE,
+    PAGE_RULE,
+    SPLIT_RULE,
+    TEXT_RULE,
+    VIRUS_RULE,
+    WORD,
+    header,
+    official_names,
+)
 from tests.test_job import end_of, result_of
 from tests.test_scan import job
+
+type Make = Callable[[int], bytes]
 
 
 @pytest.fixture
@@ -89,6 +106,98 @@ def test_rules_that_do_not_work_are_never_clean(rules: Path, text: str) -> None:
     rules.write_text(text)
 
     assert code_of(rules, pages(1)) == "internal_error"
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_locked_file_that_clamscan_cannot_open_is_never_clean(
+    rules: Path, tmp_path: Path
+) -> None:
+    virus = WORD.encode()
+    hidden = with_password(b"", inside=virus, numbered=False)
+    (tmp_path / "TEST-hidden").write_bytes(hidden)
+
+    # Nobody needs a password for it: our own step after the virus scan opens it.
+    assert look_at(tmp_path / "TEST-hidden", 200, 100_000_000)["pageCount"] == 1
+    assert code_of(rules, hidden) == "file_has_password"
+    assert code_of(rules, with_password(b"TEST-word", inside=virus)) == "file_has_password"
+    # clamscan can unlock these two.
+    flate = "/Filter /FlateDecode"
+    assert (
+        code_of(rules, with_password(b"", inside=zlib.compress(virus), words=flate))
+        == "virus_found"
+    )
+    assert code_of(rules, with_password(b"", inside=zlib.compress(b"TEST"), words=flate)) == "clean"
+    # A known limit (part 04, section 20.4): it unlocks a content without a filter, but scans the locked
+    # bytes. When this line turns red, a new clamscan has repaired it.
+    assert code_of(rules, with_password(b"", inside=virus)) == "clean"
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_packed_file_with_a_password_inside_of_a_pdf_is_never_clean(rules: Path) -> None:
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as archive:
+        archive.writestr("TEST", b"TEST text")
+    good = packed.getvalue()
+    # The first bit of the flags says that the file is locked: in the list and at the file itself.
+    locked = bytearray(good)
+    locked[6] |= 1
+    locked[good.index(b"PK\x01\x02") + 8] |= 1
+
+    assert code_of(rules, packed_in_a_pdf(good)) == "clean"
+    assert code_of(rules, packed_in_a_pdf(bytes(locked))) == "file_has_password"
+
+
+def page_of(size: int) -> bytes:
+    """SPLIT_RULE fits only when clamscan takes the marks out of the page."""
+    text = f"<html><body><p>{WORD[:8]}<b></b>{WORD[8:]}</p>{{}}</body></html>"
+    return text.format("<p>TEST text</p>\n" * (size // 17)).encode()
+
+
+def text_of(size: int) -> bytes:
+    """The word is there only in small letters: clamscan changes the text before it looks at it."""
+    return (WORD + "\n" + "TEST text\n" * (size // 10)).encode()
+
+
+# Its own limits are 8 MB and 40 MB for a page and 20 MB for a text. Over them it says nothing.
+@pytest.mark.covers("NFR-24")
+@pytest.mark.parametrize(
+    ("make", "size"), [(page_of, 1), (page_of, 9), (page_of, 45), (text_of, 1), (text_of, 25)]
+)
+def test_a_large_text_is_scanned_like_a_small_one(rules: Path, make: Make, size: int) -> None:
+    rules.write_text(MARKER_RULE + SPLIT_RULE + TEXT_RULE)
+    content = make(size * 1024**2)
+
+    assert code_of(rules, content) == "virus_found"
+    assert code_of(rules, content.replace(WORD[:8].encode(), b"TESTTEST")) == "clean"
+
+
+def test_a_text_over_the_largest_size_is_never_clean(rules: Path) -> None:
+    rules.write_text(MARKER_RULE + SPLIT_RULE + TEXT_RULE)
+
+    assert code_of(rules, packed_in_a_pdf(page_of(101 * 1024**2))) == "file_damaged"
+
+
+@pytest.mark.covers("NFR-24")
+def test_files_that_only_look_official_are_refused(tmp_path: Path) -> None:
+    """The shipped list and options. Our own checks find nothing here, so clamscan itself must."""
+    folder = official_names(tmp_path / "official")
+    (tmp_path / "rules").mkdir()
+
+    assert code_of(folder / "TEST", pages(1)) == "internal_error"
+    said = subprocess.run(
+        [PROGRAM, f"--database={folder}/", "--no-summary", __file__], capture_output=True, text=True
+    )
+    assert (said.returncode, said.stdout) == (2, "")
+    assert "Can't verify database integrity" in said.stderr
+
+
+def test_a_message_of_a_fault_comes_with_the_answers() -> None:
+    """So it is a line that nobody knows, and the scan is red."""
+    words = "docproc.virus_worker", str(MAX_MEMORY), "--database=/TEST/", __file__
+    said = subprocess.run([sys.executable, "-m", *words], capture_output=True, text=True)
+
+    assert "ERROR: " in said.stdout
+    assert said.stderr == ""
 
 
 def test_a_missing_file_is_not_clean(rules: Path) -> None:

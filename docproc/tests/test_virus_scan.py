@@ -36,7 +36,22 @@ def code_of(*lines: str) -> str:
             (GOOD, f"{FILE}: Heuristics.Limits.Exceeded FOUND", f"{FILE}: TEST.Virus FOUND"),
             "virus_found",
         ),
-        ((GOOD, f"{FILE}: Heuristics.Encrypted.PDF FOUND"), "virus_found"),
+        ((GOOD, f"{FILE}: Heuristics.Encrypted.PDF FOUND"), "file_has_password"),
+        ((GOOD, f"{FILE}: Heuristics.Encrypted.Zip FOUND"), "file_has_password"),
+        (
+            (GOOD, f"{FILE}: Heuristics.Encrypted.PDF FOUND", f"{FILE}: TEST.Virus FOUND"),
+            "virus_found",
+        ),
+        (
+            (
+                GOOD,
+                f"{FILE}: Heuristics.Encrypted.PDF FOUND",
+                f"{FILE}: Heuristics.Limits.Exceeded FOUND",
+            ),
+            "file_damaged",
+        ),
+        ((f"{MARKER}: Heuristics.Encrypted.PDF FOUND", f"{FILE}: OK"), "internal_error"),
+        ((GOOD, "LibClamAV Error: TEST no memory", f"{FILE}: OK"), "internal_error"),
         ((), "internal_error"),
         ((GOOD,), "internal_error"),
         ((f"{FILE}: OK",), "internal_error"),
@@ -183,6 +198,22 @@ def test_a_set_without_a_date(place: Place, made: str) -> None:
     (official_names(place.set) / "daily.cvd").write_bytes(cvd("daily.info", made))
 
     assert place.code() == "internal_error"
+
+
+@pytest.mark.covers("NFR-24")
+@pytest.mark.parametrize("change", ["TEST.ign2", "main.cvd"])
+def test_a_set_that_changes_during_the_scan(place: Place, change: str) -> None:
+    official_names(place.set)
+    place.answer.write_text(CLEAN.replace("1", f"adds {change}", 1))
+
+    assert place.code() == "internal_error"
+
+
+def test_an_empty_file_is_no_fault_of_ours(place: Place) -> None:
+    official_names(place.set)
+    place.file.write_bytes(b"")
+
+    assert place.code() == "file_type_refused"
 
 
 def test_without_a_folder(place: Place) -> None:

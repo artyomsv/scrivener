@@ -339,7 +339,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-UPL-02 | **Nothing on disk.** A 50 MB file with a marker in each 4 KB, sent slowly. During and after: search `web`, `vault-service`, their volumes and layers. The same for a download | 3 |
 | T-UPL-03 | Broken stream, wrong size, two streams at once for one upload, S3 stops in the middle: no half object stays after L18 | 2 |
 | T-UPL-04 | File type by content: a renamed program, a PDF with a ZIP in it, an image with a wrong name, HEIC, PDF with a password | 2, 3 |
-| T-UPL-05 | EICAR text in a PDF: `virus_found`, state `BLOCKED`, only delete is possible. An empty signature folder, and a file that is missing at the scan, never count as clean. The same for a set that is not complete, has another file or a changed one, for a scan that hangs or crashes, and for a virus in another character set | 3 |
+| T-UPL-05 | EICAR text in a PDF: `virus_found`, state `BLOCKED`, only delete is possible. An empty signature folder, and a file that is missing at the scan, never count as clean | 3 |
 | T-DOC-01 | OCR gives text and places; a click on a value marks the right place. German language is set; an empty setting fails the start | 3, 4 |
 | T-DOC-02 | Year rule: paper dated 1970 *for* the year 1969 goes to 1969 | 1, 3 |
 | T-DOC-03 | Split: proposal, changed ranges, reject; the original has the same hash after it | 3, 4 |
@@ -390,7 +390,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SBX-04 | Job token: second public key gives `second_key_refused`, stops the job, raises the alarm. The same key again works. Used after 5 min, for another job, for an old attempt: refused |
 | T-SBX-05 | Runner killed in each phase; Docker restarted; node stopped: no unit lives longer than the lease time plus one start of a runner |
 | T-SBX-06 | Limits: memory, processes, full memory folder, endless loop. Each gives the right failure code, and the host stays healthy |
-| T-SBX-07 | Hostile files: ZIP bomb, PDF with 10,000 pages, very large page, XML with outer entities, endless references, script in a PDF, image with a wrong size. Failure code, no network try, time under 60 s (T) |
+| T-SBX-07 | Hostile files: ZIP bomb, PDF with 10,000 pages, very large page, XML with outer entities, endless references, script in a PDF, image with a wrong size. Failure code, no network try, time under 60 s (T). The virus scan is never clean with a set that is not complete, has another file or a changed one, when it hangs, crashes or reports a fault, and for a file that it cannot unlock or reads only in part |
 | T-SBX-08 | A cluster without network rules, a missing runtime class, Docker Engine older than 28: the runner refuses to start |
 | T-SBX-09 | Pod proof and admission policy: other image, command, variable, host alias, extra container, host path, service account or runtime class is refused; a pod with a wrong token gets `pod_proof_invalid`. Gate step |
 | T-SBX-10 | The whole contract test with gVisor on the k3s test system |

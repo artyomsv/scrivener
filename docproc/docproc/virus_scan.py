@@ -25,6 +25,7 @@ VERSION_SECONDS = 20
 
 _HEADER = 512
 _LIMIT = "Heuristics.Limits"  # so the file was not scanned completely
+_LOCKED = "Heuristics.Encrypted"  # a file, or a packed file inside of it, that clamscan cannot open
 _FOUND = " FOUND"
 _VIRUS_FOUND = 1  # the exit code of clamscan. The marker is a "virus" in each good run
 
@@ -45,8 +46,11 @@ class ClamScan:
     def __call__(self, packet: Packet, file: Path) -> Clean:
         """Raises JobFailed, or says that the file is clean."""
         del packet
+        if _is_empty(file):
+            raise JobFailed("file_type_refused")
         # The link can move at any time. So all steps use the folder that it names now.
         folder = _folder(self._folder)
+        before = _files_of(folder)
         made = _date_of(folder)
         work = file.parent.parent
         marker = work / "marker"
@@ -61,11 +65,23 @@ class ClamScan:
             "--max-recursion=17",
             "--max-scantime=300000",
             "--alert-exceeds-max=yes",
+            # Over these limits clamscan leaves out a step and says nothing. So no file may reach them
+            # before --max-filesize, which gives an alert.
+            "--max-htmlnormalize=100M",
+            "--max-htmlnotags=100M",
+            "--max-scriptnormalize=100M",
+            "--max-embeddedpe=100M",
+            # Without these two it scans the locked bytes and says OK.
+            "--alert-encrypted-doc=yes",
+            "--alert-encrypted-archive=yes",
             *signature_set.OPTIONS,
             marker,
             file,
         )
-        check(self._lines(*words, seconds=SECONDS, end_code=_VIRUS_FOUND), marker, file)
+        said = self._lines(*words, seconds=SECONDS, end_code=_VIRUS_FOUND)
+        if _files_of(folder) != before:
+            raise JobFailed("internal_error")
+        check(said, marker, file)
         marker.unlink()
         return Clean({"name": "ClamAV", "version": version}, _text_of(made))
 
@@ -103,18 +119,38 @@ def check(said: list[str], marker: Path, file: Path) -> None:
         return
     if not names[file] or not all(one.endswith(_FOUND) for one in names[file]):
         raise JobFailed("internal_error")
-    raise JobFailed("virus_found" if any(map(_is_virus, names[file])) else "file_damaged")
+    if any(map(_is_virus, names[file])):
+        raise JobFailed("virus_found")
+    locked = all(one.startswith(_LOCKED) for one in names[file])
+    raise JobFailed("file_has_password" if locked else "file_damaged")
 
 
 def _is_virus(text: str) -> bool:
-    return text.endswith(_FOUND) and not text.startswith(_LIMIT)
+    return text.endswith(_FOUND) and not text.startswith((_LIMIT, _LOCKED))
+
+
+def _is_empty(file: Path) -> bool:
+    try:
+        return file.stat().st_size == 0
+    except OSError as error:
+        raise JobFailed("internal_error") from error
 
 
 def _folder(link: Path) -> Path:
-    """The real folder of a complete set. Nothing else may be in it: no file, no link, no folder."""
     try:
-        folder = link.resolve(strict=True)
+        return link.resolve(strict=True)
+    except OSError as error:
+        raise JobFailed("internal_error") from error
+
+
+def _files_of(folder: Path) -> set[tuple[str, int, int, int]]:
+    """Name, number, size and time of each file of a complete set.
+
+    Nothing else may be in the folder: no file, no link, no folder.
+    """
+    try:
         files = list(folder.iterdir())
+        states = {file.name: file.lstat() for file in files}
     except OSError as error:
         raise JobFailed("internal_error") from error
     if sorted(one.name for one in files) != sorted(signature_set.NAMES):
@@ -123,7 +159,7 @@ def _folder(link: Path) -> Path:
         raise JobFailed("internal_error")
     if not all(map(_has_own_name, files)):
         raise JobFailed("internal_error")
-    return folder
+    return {(name, one.st_ino, one.st_size, one.st_mtime_ns) for name, one in states.items()}
 
 
 def _has_own_name(file: Path) -> bool:

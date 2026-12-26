@@ -1,4 +1,4 @@
-"""T-UPL-05: the virus scan with the official signatures. Only in the full run: ci/docproc.sh signatures."""
+"""T-SBX-07: the virus scan with the official signatures. Only in the full run: ci/docproc.sh signatures."""
 
 import resource
 import shutil
@@ -11,7 +11,7 @@ from docproc import virus_scan
 from docproc.job import JobFailed
 from docproc.packet import Packet
 from docproc.virus_scan import FOLDER, ClamScan
-from tests.pdfs import pages
+from tests.pdfs import pages, pdf, stream
 from tests.samples import MEASURED
 
 HEADER = 512
@@ -53,6 +53,7 @@ def test_the_shipped_program_with_the_official_set(tmp_path: Path) -> None:
 
     assert code_of(FOLDER, tmp_path, pages(3)) == "clean"
     assert code_of(FOLDER, tmp_path, virus) == "virus_found"
+    assert code_of(FOLDER, tmp_path, pdf(b"", objects={10: stream(virus)})) == "virus_found"
 
 
 def test_an_unchanged_copy_is_clean(signatures: Path, tmp_path: Path) -> None:

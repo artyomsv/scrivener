@@ -43,3 +43,7 @@ MARKER_RULE = rule("TEST.Marker", "".join(_MARKER))
 VIRUS_RULE = rule("TEST.Virus", WORD)
 # clamscan compares the text of such a page in small letters.
 PAGE_RULE = rule("TEST.Page", WORD.lower(), 3)
+# A page without its marks. clamscan writes a space for them.
+SPLIT_RULE = rule("TEST.Split", "test-vir us-marker", 3)
+# The same as PAGE_RULE for a plain text, which clamscan also changes before it looks at it.
+TEXT_RULE = rule("TEST.Text", WORD.lower(), 7)
