@@ -64,10 +64,10 @@ public class IsolationProbe implements IsolationUsers.Records {
     }
 
     @Override
-    public List<String> rowsOf(String sub) {
-        return List.of(
-                "touched " + recordsOf(sub).stream().filter(touched::containsKey).toList(),
-                "made " + made.getOrDefault(sub, 0));
+    public String rowsOf(String sub) {
+        return recordsOf(sub).stream().filter(touched::containsKey).toList()
+                + " "
+                + made.getOrDefault(sub, 0);
     }
 
     Map<UUID, String> owners() {
