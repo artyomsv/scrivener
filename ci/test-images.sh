@@ -317,6 +317,7 @@ run_docproc() { # certificate, word for docker run...
 make_signatures() {
   mkdir -m 755 "$work/signatures" "$work/signatures/set.TEST"
   ln -s set.TEST "$work/signatures/current"
+  # shellcheck disable=SC2016 # "$" is a part of the marker.
   python3 -c 'import sys, time
 word = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-" + b"ANTIVIRUS-TEST-FILE!$H+H*"
 folder = sys.argv[1]
