@@ -1,0 +1,261 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Language } from "../i18n/language";
+import { isHeldByReact } from "../test/heldByReact";
+import { renderWithText } from "../test/renderWithText";
+import { RecoveryKeyForm } from "./RecoveryKeyForm";
+import { sendUnlockKey } from "./unlockKey";
+import type { CheckStarter } from "./vaultCode";
+
+vi.mock("./unlockKey", () => ({ sendUnlockKey: vi.fn() }));
+
+// V10 and V12 of part 01, section 21.2. The secret counts from 0, so nobody can use it.
+const FORM = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK";
+const VAULT_CODE = `${FORM}-FVAM`;
+const RECOVERY_KEY = `${FORM}-PKBN`;
+const EMPTY = Array(9).fill("");
+
+const startCheck = vi.fn<CheckStarter>();
+const onPassed = vi.fn();
+const onStopped = vi.fn();
+
+beforeEach(() => {
+  startCheck
+    .mockReset()
+    .mockResolvedValue({ checkId: "TEST-check", vaultId: "TEST-vault" });
+  onPassed.mockReset();
+  onStopped.mockReset();
+  vi.mocked(sendUnlockKey).mockReset().mockResolvedValue("TEST answer");
+});
+
+function show(language: Language = "en") {
+  return renderWithText(
+    <RecoveryKeyForm
+      submitLabel="TEST go"
+      busyLabel="TEST busy"
+      startCheck={() => startCheck("RECOVERY_KEY")}
+      onPassed={onPassed}
+      onStopped={onStopped}
+      faultText={() => "TEST fault"}
+      isBlocked={false}
+    />,
+    language,
+  );
+}
+
+function fields(): HTMLInputElement[] {
+  return screen.getAllByRole("textbox");
+}
+
+/** Counted from 1, as on the page. */
+function field(number: number): HTMLInputElement {
+  const found = fields()[number - 1];
+  if (found === undefined) throw new Error("No field");
+  return found;
+}
+
+function values(): string[] {
+  return fields().map(({ value }) => value);
+}
+
+function invalid(): number[] {
+  return fields().flatMap((each, index) =>
+    each.getAttribute("aria-invalid") === "true" ? [index + 1] : [],
+  );
+}
+
+function type(number: number, value: string): void {
+  fireEvent.input(field(number), { target: { value } });
+}
+
+function paste(number: number, text: string): void {
+  fireEvent.paste(field(number), { clipboardData: { getData: () => text } });
+}
+
+function typeAll(key: string): void {
+  key.split("-").forEach((group, index) => {
+    type(index + 1, group);
+  });
+}
+
+function submit(): void {
+  fireEvent.click(screen.getByRole("button", { name: "TEST go" }));
+}
+
+describe("the fields", () => {
+  it("have a name each, and no password app knows them", async () => {
+    await show();
+    screen.getByRole("group", { name: "Recovery key" });
+    expect(fields()).toHaveLength(9);
+    screen.getByRole("textbox", { name: "Group 1 of 9" });
+    screen.getByRole("textbox", { name: "Check group, group 9 of 9" });
+    for (const each of fields()) {
+      expect(each.autocomplete).toBe("off");
+      expect(each.name).toBe("");
+    }
+  });
+
+  it("go on after 4 characters, and back with Backspace in an empty one", async () => {
+    await show();
+    field(1).focus();
+    type(1, "000");
+    expect(document.activeElement).toBe(field(1));
+    type(1, "000g");
+    expect(document.activeElement).toBe(field(2));
+    type(2, "4 -");
+    expect(field(2).value).toBe("4");
+
+    fireEvent.keyDown(field(2), { key: "Backspace" });
+    expect(document.activeElement).toBe(field(2));
+    type(2, "");
+    fireEvent.keyDown(field(2), { key: "Backspace" });
+    expect(document.activeElement).toBe(field(1));
+    expect(field(1).value).toBe("000g");
+    fireEvent.keyDown(field(1), { key: "Backspace" });
+    expect(document.activeElement).toBe(field(1));
+  });
+
+  it.each([RECOVERY_KEY, RECOVERY_KEY.toLowerCase().replaceAll("-", " ")])(
+    "take a full key in any field",
+    async (key) => {
+      await show();
+      paste(5, key);
+      expect(values().join("-") === RECOVERY_KEY).toBe(true);
+      expect(document.activeElement).toBe(field(9));
+    },
+  );
+
+  it("take a part of a key from the field on", async () => {
+    await show();
+    paste(3, "0M30 E2");
+    expect(values()).toEqual(["", "", "0M30", "E2", "", "", "", "", ""]);
+    expect(document.activeElement).toBe(field(4));
+  });
+});
+
+describe("T-VCO-04 a mistake stops before the check", () => {
+  const all = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  it.each<[string, (key: string) => string, string, number[]]>([
+    ["nothing", () => "", "Enter the recovery key.", all],
+    [
+      "a wrong character behind a short group",
+      (key) => key.replace("40R4", "40").replace("0M30", "0M3U"),
+      "Group 3 has a wrong character.",
+      [3],
+    ],
+    [
+      "a short group",
+      (key) => key.replace("40R4", "40R"),
+      "1 character is missing. The key has 36 characters.",
+      [2],
+    ],
+    [
+      "an empty group in the middle",
+      (key) => key.replace("40R4", ""),
+      "4 characters are missing. The key has 36 characters.",
+      [2],
+    ],
+    [
+      "no check group",
+      () => `${FORM}-`,
+      "The check group is missing: the last 4 characters.",
+      [9],
+    ],
+    [
+      "a typing error",
+      (key) => key.replace("E209", "E208"),
+      "One of the groups has a typing error. Compare each group with the paper.",
+      all,
+    ],
+    [
+      "the vault code",
+      () => VAULT_CODE,
+      "This is your vault code, not your recovery key.",
+      all,
+    ],
+  ])("%s", async (_title, change, sentence, wrong) => {
+    await show();
+    const typed = change(RECOVERY_KEY);
+    typeAll(typed);
+    submit();
+    await screen.findByText(sentence);
+    expect(invalid()).toEqual(wrong);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field(wrong[0] ?? 0));
+    });
+    // The person compares the groups with the paper.
+    expect(
+      values()
+        .filter((each) => each !== "")
+        .join("-"),
+    ).toBe(
+      typed
+        .split("-")
+        .filter((each) => each !== "")
+        .join("-"),
+    );
+    expect(startCheck).not.toHaveBeenCalled();
+    expect(onStopped).toHaveBeenCalledOnce();
+
+    type(1, "0");
+    expect(screen.queryByText(sentence)).toBeNull();
+    expect(invalid()).toEqual([]);
+  });
+
+  it("a pasted text that is too long", async () => {
+    await show();
+    paste(1, `${RECOVERY_KEY}00`);
+    submit();
+    await screen.findByText(
+      "2 characters too many. The key has 36 characters.",
+    );
+    expect(startCheck).not.toHaveBeenCalled();
+  });
+});
+
+it("empties the fields as soon as the check starts", async () => {
+  await show();
+  typeAll(RECOVERY_KEY);
+  submit();
+  await waitFor(() => {
+    expect(startCheck).toHaveBeenCalledOnce();
+  });
+  expect(values()).toEqual(EMPTY);
+  await waitFor(() => {
+    expect(onPassed).toHaveBeenCalledOnce();
+  });
+  expect(onStopped).not.toHaveBeenCalled();
+});
+
+it("starts one check for two submits, and shows the sentence of a fault", async () => {
+  startCheck.mockRejectedValueOnce(new Error("TEST"));
+  await show();
+  typeAll(RECOVERY_KEY);
+  submit();
+  const { form } = field(1);
+  if (form === null) throw new Error("No form");
+  fireEvent.submit(form);
+  await screen.findByText("TEST fault");
+  expect(startCheck).toHaveBeenCalledOnce();
+  expect(invalid()).toEqual([]);
+  expect(values()).toEqual(EMPTY);
+});
+
+it("T-VCO-12 React never has a group of the key", async () => {
+  const { container } = await show();
+  typeAll(RECOVERY_KEY.replace("E209", "E208"));
+  submit();
+  await screen.findByText(/^One of the groups/);
+  const page = new XMLSerializer().serializeToString(document);
+  for (const group of FORM.split("-").filter((each) => each !== "E209")) {
+    expect(isHeldByReact(container, group)).toBe(false);
+    expect(page.includes(group)).toBe(false);
+  }
+});
+
+it("has all texts in German", async () => {
+  const { container } = await show("de");
+  submit();
+  await screen.findByText("Geben Sie den Wiederherstellungsschlüssel ein.");
+  expect(container.textContent).not.toMatch(/(recovery_key|vault_code)\./);
+});

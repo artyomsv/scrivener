@@ -1,0 +1,160 @@
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { classes } from "../design/classes";
+import { Button } from "../design/primitives/Button";
+import { type TextFunction, useText } from "../i18n/useText";
+import { sendRecoveryKey } from "./recoveryKey";
+import {
+  GROUP_SIZE,
+  type KeyFields,
+  RecoveryKeyInput,
+} from "./RecoveryKeyInput";
+import type { StartedCheck, VaultCodeProblem } from "./vaultCode";
+import styles from "./VaultCodeForm.module.css";
+
+export interface RecoveryKeyFormProps {
+  /** The words on the button, and the words while the check runs. */
+  submitLabel: string;
+  busyLabel: string;
+  /** Starts the check on the server. It never gets the key. */
+  startCheck: () => Promise<StartedCheck>;
+  onPassed: () => void;
+  onStopped: (problem: VaultCodeProblem) => void;
+  /** The sentence for what a call threw. Null: the page shows it itself. */
+  faultText: (fault: unknown) => string | null;
+  /** The page does something else now, so nobody can send the key. */
+  isBlocked: boolean;
+  /** Stands beside the button. */
+  children?: ReactNode;
+}
+
+interface Stop {
+  problem: VaultCodeProblem;
+  /** The fields with a mistake. The first field is 0. */
+  wrongFields: readonly number[];
+}
+
+/** The sentences of part 08, section 5. None of them holds a part of the key. */
+function problemText(
+  text: TextFunction,
+  problem: VaultCodeProblem,
+  faultText: (fault: unknown) => string | null,
+): string | null {
+  switch (problem.mistake) {
+    case "EMPTY":
+      return text("recovery_key.empty");
+    case "WRONG_CHARACTER":
+      return text("vault_code.wrong_character", { group: problem.group });
+    case "NO_CHECK_GROUP":
+      return text("vault_code.no_check_group");
+    case "TOO_SHORT":
+      return text("recovery_key.too_short", { count: problem.characters });
+    case "TOO_LONG":
+      return text("recovery_key.too_long", { count: problem.characters });
+    case "WRONG_CHECK_GROUP":
+      return text("recovery_key.mistake");
+    case "OTHER_KIND":
+      return text("recovery_key.is_vault_code");
+    case "FAULT":
+      return faultText(problem.fault);
+  }
+}
+
+function wrongFieldsOf(
+  problem: VaultCodeProblem,
+  groups: readonly string[],
+): number[] {
+  const all = groups.map((_, field) => field);
+  switch (problem.mistake) {
+    case "WRONG_CHARACTER":
+      return [problem.group - 1];
+    case "NO_CHECK_GROUP":
+    case "TOO_SHORT":
+      return all.filter((field) => (groups[field] ?? "").length < GROUP_SIZE);
+    case "FAULT":
+      return [];
+    default:
+      return all;
+  }
+}
+
+/**
+ * Tests the key on the paper. After a mistake that the browser finds, the text stays: the person compares
+ * each group with the paper. It goes away as soon as the check starts.
+ */
+export function RecoveryKeyForm({
+  submitLabel,
+  busyLabel,
+  startCheck,
+  onPassed,
+  onStopped,
+  faultText,
+  isBlocked,
+  children,
+}: RecoveryKeyFormProps): ReactElement {
+  const text = useText();
+  const fields = useRef<KeyFields>(null);
+  const [isBusy, setBusy] = useState(false);
+  const [stop, setStop] = useState<Stop | null>(null);
+
+  // The fields were off during the check, so the browser took their focus away.
+  useEffect(() => {
+    if (stop !== null) fields.current?.focus(stop.wrongFields[0] ?? 0);
+  }, [stop]);
+
+  async function check(groups: string[]): Promise<void> {
+    const { problem } = await sendRecoveryKey(groups, () => {
+      fields.current?.empty();
+      return startCheck();
+    });
+    setBusy(false);
+    if (problem === null) {
+      onPassed();
+      return;
+    }
+    setStop({ problem, wrongFields: wrongFieldsOf(problem, groups) });
+    onStopped(problem);
+  }
+
+  return (
+    <form
+      className={classes(styles["form"], styles["step"])}
+      method="post"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (isBusy || isBlocked) return;
+        setBusy(true);
+        setStop(null);
+        void check(fields.current?.read() ?? []);
+      }}
+    >
+      <div className={styles["fields"]}>
+        <RecoveryKeyInput
+          ref={fields}
+          error={
+            stop === null
+              ? undefined
+              : (problemText(text, stop.problem, faultText) ?? undefined)
+          }
+          wrongFields={stop?.wrongFields ?? []}
+          disabled={isBusy || isBlocked}
+          onEdit={() => {
+            setStop(null);
+          }}
+        />
+      </div>
+      <div className={styles["actions"]}>
+        <Button kind="primary" type="submit" busy={isBusy}>
+          {isBusy ? busyLabel : submitLabel}
+        </Button>
+        {children}
+      </div>
+    </form>
+  );
+}

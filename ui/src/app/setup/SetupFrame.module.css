@@ -63,6 +63,14 @@
   line-height: 1.04;
 }
 
+.large > h2 {
+  max-width: 12ch;
+  margin-bottom: var(--space-3);
+  font-size: clamp(2.5rem, 1.2rem + 5.6vw, 5.5rem);
+  letter-spacing: -0.045em;
+  line-height: 0.96;
+}
+
 /* Only a script gives it the focus. A ring would look like a control. */
 .body > h2:focus {
   outline: 0;

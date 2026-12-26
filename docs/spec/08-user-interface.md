@@ -139,8 +139,9 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 
 | Chunk | Content |
 |---|---|
-| `start` | `app`, `session` without set-up, `api`, base primitives, P01, P03, P32, error screens, texts of one language |
-| `setup` | P02, QR code, print sheet |
+| `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the next two rows |
+| `unlock` | P03, the form for the vault code. Its texts have an own chunk for each language |
+| `setup` | P02, QR code, print sheet. Its texts have an own chunk for each language, and it also loads the texts of `unlock` |
 | `documents` | P05, upload panel |
 | `review` | P06, P07, `PageViewer` |
 | `search` | P08 |
@@ -329,14 +330,14 @@ Formats, labels and server checks: [01](01-keys-and-sessions.md). This section f
 | `unlockSecret.ts` | For both kinds: 160 bits from `crypto.getRandomValues`, text form, check group per kind, reading of entered text (01, section 7) |
 | `unlockKey.ts` | HKDF-SHA-256 with WebCrypto, sends the 32 bytes as raw body, overwrites the arrays |
 | `vaultCode.ts` | The three uses of the form (save, test, unlock) with their `autocomplete` and texts. Makes a new code. Goes from the entered text to the unlock key |
-| `recoveryKey.ts` | Makes a new recovery key. Gives its text only after the vault has taken the unlock key |
+| `recoveryKey.ts` | Makes a new recovery key. Gives its text only after the vault has taken the unlock key. Goes from the typed groups to the unlock key |
 | `qrSquares.ts` | The squares of the QR code from the text (uqr). `RecoveryKeySheet` draws them as one path |
-| `VaultCodeForm.tsx`, `VaultCodeSheet.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `QrScanner.tsx` | The only components that see a secret |
+| `VaultCodeForm.tsx`, `VaultCodeSheet.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `RecoveryKeyForm.tsx`, `QrScanner.tsx` | The only components that see a secret |
 
 Rules:
 
 1. The secret lives in a `Uint8Array` inside one function. It is overwritten in `finally`. The secret and its text are never in React state, a query, a store, an error, a URL, a log or a request body. Only the unlock key travels.
-2. The fields for the vault code and the recovery key are uncontrolled. The code reads them once at submit and then empties them, also after a mistake or a fault. They have no `value` for React: React would keep it, and write it into the attribute of the element. An entered text is a JavaScript string and cannot be overwritten; this limit is known.
+2. The fields for the vault code and the recovery key are uncontrolled. The code reads them once at submit and then empties them, also after a mistake or a fault. One exception: after a mistake that the browser finds, the 9 fields of the recovery key keep their text, because the person compares each group with the paper. They are emptied when the check starts, and when the page is left. The fields have no `value` for React: React would keep it, and write it into the attribute of the element. An entered text is a JavaScript string and cannot be overwritten; this limit is known.
 3. The browser finds mistakes before a request: a wrong character, a wrong length, a wrong check group, and in a test the other kind of key. A test with a known code searches all request bodies for its text and its bytes.
 4. The browser makes a secret only after the user pressed "Show my vault code" or "Show my recovery key". The text that is shown is written to the page through a DOM reference, not through state.
 5. The QR code of the recovery key holds only the key text, never a web address. Else a phone camera app would open the address and send the key to a server. The vault code has no QR code.
@@ -539,9 +540,9 @@ stateDiagram-v2
 | 1 Privacy | Short text: what is stored, in which country, what a thief of the database could see, what an AI provider would get and only after consent. Link to P31 | "I have read this". No server call. A browser without WebCrypto shows screen X6 in place of the page, before step 1 |
 | 2 Vault code | "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you." Button "Show my vault code", then the code in 9 groups of 4 (`VaultCodeSheet`) with "Copy the code" and "Copy the user name", and the form with the code to save. "The app shows this code only now. If you leave or reload this page, the code is gone." Beside it: "Do not keep the login password, the one-time codes and this vault code all in the same password app." "No password app? Write the code on paper." | "Show my vault code": `POST /api/vault`, `POST .../methods`; the browser makes the code. "I have saved the code": check `ENROL_METHOD` |
 | 3 Check the code | The code is hidden now, and the field is empty. "Enter the code that you saved." The app never fills the field itself; a password app may do it | "Check the code": check `TEST_METHOD`. "Make a new code": `POST /api/vault` with `restart: true`, then step 2 |
-| 4 Recovery key | Button "Show my recovery key", then the sheet (below) and "Print". "The app shows this key only now." "Do not take a photo and do not send it by email." | "Show my recovery key": `GET /api/vault`, `POST .../methods` with `replaces` if an older recovery key is there, the browser makes the key, check `ENROL_METHOD`. The page shows the key only after this check: so no paper exists with a key that the vault does not know. "Print": the print function of the browser. "I have the key on paper": step 5. If the new key replaces an older one, the page says it above the sheet, after the check: "An older paper with a recovery key does not work any more. Destroy it." |
-| 5 Check the key | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces` |
-| 6 Warning | The FR-05 sentence, large. "Where do you keep the paper?" (a hint, nothing is stored). Checkbox "I understand this" | "Open my vault" goes to `/` |
+| 4 Recovery key | Button "Show my recovery key", then the sheet (below) and "Print". "The app shows this key only now." "Do not take a photo and do not send it by email." | "Show my recovery key": `GET /api/vault`, `POST .../methods` with `replaces` if an older recovery key is there, the browser makes the key, check `ENROL_METHOD`. The page shows the key only after this check: so no paper exists with a key that the vault does not know. "Print": the print function of the browser. "I have the key on paper": `GET /api/vault`, then step 5. If another tab has made a newer key, the page does not ask for the paper of the old one (row "Another tab" below). If the new key replaces an older one, the page says it above the sheet, after the check: "An older paper with a recovery key does not work any more. Destroy it." |
+| 5 Check the key | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" (comes with `QrScanner`; until then there is no button) | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces` |
+| 6 Warning | The FR-05 sentence, large. "Where do you keep the paper?" (a hint, nothing is stored). Checkbox "I understand this" | "Open my vault" works only with the tick, else "Tick “I understand this” first." It asks `GET /api/me` again and goes to `/`. After a reload the vault is open, so the page goes to `/` at once |
 
 **Recovery key sheet** (`RecoveryKeySheet`, screen and print):
 
@@ -558,21 +559,21 @@ If you lose all keys, the data is gone. We cannot help.
 
 The print style shows only this sheet, black on white, also in the dark theme. If the page does not know the key number, for example after a reload, only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
 
-**Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces and hyphens are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper."
+**Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces and hyphens are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper." Missing characters: "0 characters are missing. The key has 36 characters." Nothing typed: "Enter the recovery key." The fields with the mistake are marked, and the first one gets the focus. A pasted text with 32 characters or more begins in the first field.
 
 | State | Display |
 |---|---|
 | Loading | Step frame with a skeleton |
 | Mistake in the code (step 3), code of the wrong kind (step 5) | The texts of section 5 below the field. No request |
 | The code was shown and is gone: the page was left, loaded again, kept by the browser for "Back", or opened in a second tab | "Your code cannot be shown again", with the text and the button of "Start again" below. The code is only in the page, so nothing can bring it back |
-| `method_test_failed` | "The code did not open the vault. It is not used. Is it an older code? Enter the newest one, or make a new code." The user can try again: the field is empty, and the button says "Try again". The same for the recovery key |
+| `method_test_failed` | "The code did not open the vault. It is not used. Is it an older code? Enter the newest one, or make a new code." The user can try again: the field is empty, and the button says "Try again". For the recovery key: "The key did not open the vault. It is not used. Is it an older paper? Type the newest key, or make a new key." |
 | Another tab has changed the vault, or an answer got lost (`not_found`, `state_conflict` or `unlock_failed` in step 3) | The page reads the vault again and goes on with its state. It says why: "The vault has changed. Another tab has changed it, or an answer got lost. This page shows the new state now." The focus goes to the heading, and the change is announced |
 | Continue later | Opening `/setup` again: a tested vault code stays, the user unlocks with it, and step 4 starts with a **new** recovery key. A code that was not tested opens nothing: "Start again" (next rows), then step 2 with a new code. A code that is saved and not tested: step 3 goes on. The page learns only from the answer of the check whether the session is still open (next row). All cases: 01, section 9.1 |
 | Vault session ended (`vault_locked` in step 3) | The service gives this code before it looks at the state of the vault code. So the page reads the vault again. Vault code `ENROLLED`: "Your session ended for safety", "Your code was not tested, so it does not open the vault.", then the text and the button of "Start again". Vault code `UNTESTED`: "Your code cannot be shown again". Vault code `ACTIVE`: it stays, and the page shows the next row. Vault `ACTIVE`: `/unlock`, or the home page if the vault is open. If the vault cannot be read: the common error with "Try again" |
 | "Make a new code" or "Start again" in an old tab | The page reads the vault first. If the vault code is `ACTIVE`, nothing is deleted, and the set-up goes on with it. While a new vault is made, the test of the old code cannot be sent |
 | Vault session ended after the test of the vault code (`vault_locked` in step 4 or 5) | "Continue with your set-up", "Your session ended for safety. Enter your new vault code to continue.", the form for the vault code, and below it "This code is lost" with "Start again" (next row) |
 | The recovery key was shown and is gone: the page was left, loaded again, or kept by the browser for "Back" | "Continue with your set-up", "Your vault code is tested and stays. Enter it. Then the app makes a new recovery key.", with the same form. A recovery key in this field: the text of section 5, and no request |
-| Another tab has changed the vault (`not_found` or `state_conflict` in step 4) | The page reads the vault again and goes on with its state |
+| Another tab has changed the vault (`not_found` or `state_conflict` in step 4 or 5, or a newer key) | The page reads the vault again and goes on with its state. For a newer key this is "Continue with your set-up" with "The vault has changed." above it: the old paper is of no use, and the app makes a new key. If the service has taken the key and only its answer got lost, step 6 comes |
 | The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. A code that you saved before is of no use now. Delete it where you saved it." |
 | Error | Common. The step stays. If no code or key was made: "No code was made." or "No key was made.", and the reason |
 | Without the flag `setup-steps` | "This page is not ready yet." The page is not P32, because the guard sends each user without a vault to it |
@@ -1353,6 +1354,7 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `IconButton` | | Name is required by type |
 | `Link`, `ExternalLink` | | |
 | `TextField`, `TextArea`, `SearchField` | error, hint, counter; only to read, off | Label always visible, never only a placeholder. A text over the limit stays in the field, and the counter shows it |
+| `GroupField` | error, off | One of the 9 fields for a recovery key. Uncontrolled like `SecretField` |
 | `SecretField` | shown, hidden; error, hint, off, only to read | For the vault code. Uncontrolled: its owner reads and empties it. Has the button "Show" |
 | `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
 | `DateField`, `YearField` | | Typed input first, calendar second |
@@ -1418,7 +1420,7 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 ## 17. Languages and formats
 
 - **Library:** Lingui 6, messages compiled at build time. It passes the CSP without `eval` (spike 1 and `ci/component-page.sh`). Second choice: i18next.
-- **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys; pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
+- **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys. The folders `en` and `de` beside them hold the texts that come with their page: `unlockTexts.po` and `setupTexts.po`. A page and its texts load together, and a change of the language loads them again. A test finds a key that is used without its texts. Pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
 - **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `list.*` (tables and lists), `unit.*`.
 - **CI fails** if a key is missing in one language, if a code of README 10.3, 11.1, 11.2 or 18 has no text, or if a component has a fixed text.
