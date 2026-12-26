@@ -43,7 +43,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * T-SES-04 with an empty memory, as after a restart: the session rows are still there, and the
  * cookie opens the vault again (docs/spec/01, section 11.3). The real restart and the crash of the
- * database are in the module stack-tests.
+ * database are in the module stack-tests, and a damaged vault is in DamagedAfterRestartTest.
  */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
@@ -133,29 +133,6 @@ class SessionAfterRestartTest {
         SessionRow after = sessions().getFirst();
         assertTrue(after.idleEndsAt().isAfter(before.idleEndsAt().plus(Duration.ofMinutes(13))));
         assertEquals(session.totalEndsAt(), after.totalEndsAt());
-    }
-
-    /** What a person can change who can only write to the database (docs/spec/01, 6.2). */
-    @ParameterizedTest
-    @ValueSource(
-            strings = {
-                "UPDATE vault.unlock_method SET public_key = decode(repeat('00', 32), 'hex')"
-                        + " WHERE kind = 'RECOVERY_KEY'",
-                "DELETE FROM vault.unlock_method WHERE kind = 'RECOVERY_KEY'",
-                "UPDATE vault.vault SET method_list_check = decode(repeat('00', 32), 'hex')",
-                "UPDATE vault.vault SET locked_content = set_byte(locked_content, 20,"
-                        + " get_byte(locked_content, 20) # 1)",
-                "DELETE FROM vault.data_key"
-            })
-    void aChangedVaultStaysClosed(String change) throws Exception {
-        change(change);
-        List<HttpResponse<String>> answers = new ArrayList<>();
-
-        List<JsonObject> lines = LogLines.ofRequests(() -> answers.add(getOrStop()));
-
-        assertRefused(409, "method_list_damaged", answers.getFirst());
-        assertEquals(List.of("method_list_damaged"), alarms(lines));
-        assertEnded("SECURITY_ALARM - " + session.id());
     }
 
     /** The key is bound to the ID, the total end and the epoch of its session. */
@@ -261,20 +238,18 @@ class SessionAfterRestartTest {
     }
 
     /** The row is gone, so the next request finds no session. */
-    private void assertEnded(String... more) throws Exception {
+    private void assertEnded() throws Exception {
         assertEquals(List.of(), sessions());
         assertEquals(0, opened.get());
         assertFalse(isInMemory());
         List<String> log = SessionLog.of(rows, user);
-        List<String> expected = new ArrayList<>();
-        expected.add("VAULT_LOCKED UNLOCK_FAILED " + session.id());
-        expected.addAll(List.of(more));
-        assertEquals(expected, log.subList(1, log.size()));
+        assertEquals(
+                List.of("VAULT_LOCKED UNLOCK_FAILED " + session.id()), log.subList(1, log.size()));
         assertRefused(423, "vault_locked", browser.get(OPEN));
         assertEquals("LOCKED", browser.me().getString("appState"));
     }
 
-    private static List<String> alarms(List<JsonObject> lines) {
+    static List<String> alarms(List<JsonObject> lines) {
         return lines.stream()
                 .filter(line -> "security_alarm".equals(line.getString("event")))
                 .map(line -> line.getString("failureCode"))
