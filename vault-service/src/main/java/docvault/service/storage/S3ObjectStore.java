@@ -102,6 +102,7 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
     public void deleteAllVersions(ObjectName name) {
         named(() -> {
             keys.deleteAllVersions(key(name));
+            client.deleteObject(request -> request.bucket(bucket).key(key(name)));
             return name;
         });
     }

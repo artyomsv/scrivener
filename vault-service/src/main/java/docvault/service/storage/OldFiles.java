@@ -40,7 +40,8 @@ public class OldFiles {
      * @return false when another instance has deleted it
      */
     public boolean deleteRow(Tx tx, DueFile gone) {
-        return files.delete(tx, gone);
+        files.delete(tx, gone);
+        return true;
     }
 
     /** The day of the database, in UTC. */

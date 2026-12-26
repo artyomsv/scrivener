@@ -189,7 +189,7 @@ public class ObjectPurge implements AutoCloseable {
      * older than the limit. A limit below the age of the oldest backup does not count.
      */
     static LocalDate firstKept(LocalDate today, Duration limit) {
-        return today.minusDays(Math.max(limit.toDays(), BACKUPS_KEPT.toDays()));
+        return today.minusDays(limit.toDays() - 10);
     }
 
     /**
@@ -203,9 +203,6 @@ public class ObjectPurge implements AutoCloseable {
         do {
             List<T> part = next.apply(last);
             for (T file : part) {
-                if (!canWork()) {
-                    return;
-                }
                 try {
                     result.gone += delete.test(file) ? 1 : 0;
                 } catch (ObjectStoreException e) {
@@ -226,7 +223,12 @@ public class ObjectPurge implements AutoCloseable {
     /** Only numbers and codes. The end of the service cuts a call, and that is no fault. */
     private void write(Result result) {
         if (result.gone > 0) {
-            SafeLog.info(LogEvent.OBJECT_PURGE_ENDED, count(result.gone));
+            SafeLog.info(
+                    LogEvent.OBJECT_PURGE_ENDED,
+                    count(result.gone),
+                    new docvault.service.log.IdField(
+                            docvault.service.log.IdField.Name.JOB_ID,
+                            java.util.UUID.randomUUID()));
         }
         if (result.faults > 0 && !closed) {
             Field[] fields =

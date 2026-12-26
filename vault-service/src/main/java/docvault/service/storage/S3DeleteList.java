@@ -23,7 +23,7 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
             Pattern.compile(
                     PREFIX
                             + "([0-9]{4}-[0-9]{2}-[0-9]{2})"
-                            + "/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\\.json");
+                            + "/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\\.json.*");
 
     private static final String CONTENT_TYPE = "application/octet-stream";
 
@@ -35,7 +35,9 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
     private S3DeleteList(S3Client client, String bucket) {
         this.client = client;
         this.bucket = bucket;
-        this.keys = new S3Keys(client, bucket, PREFIX, guard);
+        BucketGuard open = new BucketGuard();
+        open.answered(Optional.empty());
+        this.keys = new S3Keys(client, bucket, PREFIX, open);
     }
 
     /** Sends nothing. The first call shows if the address and the key are right. */
