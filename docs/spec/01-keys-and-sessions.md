@@ -590,7 +590,7 @@ UPDATE session.vault_session
 3. Cookie is missing or is not 43 base64url characters: `vault_locked`.
 4. Calculate the lookup ID and read the row of this `sub` and `sid`. It is valid: go on with step 6.
 5. A valid row with this lookup ID has another `sub` or `sid`: delete it, alarm `session_mismatch`, `vault_locked`. No such row: `vault_locked`. An ended row is no alarm, because a new login in the same browser is normal then. It waits for the sweep.
-6. The vault is not in memory: open it again (11.3). Until this is built: `vault_locked`, and the row stays.
+6. The vault is not in memory: open it again (11.3). Then read the row once more, because the session can end while its vault opens.
 7. Vault state is `SETUP`: `vault_setup_incomplete`, but only for the paths of [03](03-api.md), sections 10 to 14. These are all paths with state V that do not start with `/api/vault`. Methods, checks, activity and lock must work during the first run.
 8. If the request has the activity header: move the idle end.
 
@@ -603,7 +603,7 @@ Step 5 in detail. The rules of the rows show `docvault_app` only the rows of its
 | the same `sub`, another `sid` | `docvault_app`, as this user | In the same transaction `VAULT_LOCKED` with `LOGIN_CHANGED` and `SECURITY_ALARM`, both with the `VaultSessionId` |
 | another `sub` | `docvault_worker`, by lookup ID. It has this right already for the sweep and cannot read `locked_vault_key`. No role gets a new right | `SECURITY_ALARM` for the user who sent the cookie, without an ID. The other user gets no line, because nobody writes into the log of somebody else |
 
-The technical log gets only the kind. A vault without another session then leaves the memory at once. `GET /api/me` does none of this: it needs no state V, only reads, and shows `LOCKED`.
+The technical log gets only the kind. A vault without another session then leaves the memory at once. `GET /api/me` does none of this: it needs no state V and only reads. It shows `LOCKED` for a cookie of another login. It shows `OPEN` for a `DORMANT` session with the right epoch, else the page would ask for an unlock after each restart.
 
 ### 10.5 How a session ends
 
@@ -620,6 +620,7 @@ The technical log gets only the kind. A vault without another session then leave
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
+| A `DORMANT` vault fails a test when it opens again (11.3) | This one | `UNLOCK_FAILED` |
 
 An end from the list writes `USER_ENDED_SESSION` also for a session of an older login of the user. This is on purpose: the person chose it, and no other login sent its cookie.
 
@@ -693,7 +694,7 @@ public final class OpenVault {
 }
 ```
 
-An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
+An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. For `withVault` without a session, any valid session of the vault is enough, so it is only for background work and never for a path. A second architecture test (T-ARC-41) permits it only to the classes in its list. The list is empty now. A new name in it needs a security review first. The same rule permits the inner method `inUse`, which asks for no session, only to `KeyExchange`, which asks itself. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
 
 The search index is not in this object, because the package `session` knows no other feature. `docvault.service.search.VaultIndexes` holds one index per open vault, from `VaultOpened` to `VaultClosed` (part 05, section 14.1). It gives an index only for an `OpenVault` and only to a thread that uses it. The data keys that part 05, section 14.4 prepares for the save at the lock are with the index too.
 
@@ -721,13 +722,17 @@ A timer per open vault drops it when its last session ends. It measures the time
 
 ### 11.3 After a restart
 
-The memory is empty, and the rows stay: state `DORMANT`. At the next request with the cookie:
+The memory is empty, and the rows stay: state `DORMANT`. The next request with the cookie opens the vault again. This is a request with state V, or one that looks for an open vault without needing it, for example `GET /api/vault`:
 
 1. Do the checks of 10.4.
-2. Make the session lock key from the cookie and open `locked_vault_key`. If this fails, or the epoch is not the epoch of the vault: delete the row, `vault_locked`.
-3. Do both tests of 6.2.
+2. Lock the row of the vault, so that no change of the methods or of the key runs between the reads. Then make the session lock key from the cookie and open `locked_vault_key`. If the epoch is older than that of the vault: delete the row, `vault_locked`. A key change is a normal reason, so there is no alarm. If the row was read and its key does not open: delete the row, write `SECURITY_ALARM` (kind `session_row_damaged`), `vault_locked`. Then somebody changed the row. The answer names no reason. The row goes with its alarm, so there is one alarm for a row, and not for each request. A session that has ended, or that a lock deletes between two reads, gives no alarm. The vault ID and the epoch in the row must be those of the vault, and the key is bound to the values of the session row. So a changed vault ID or epoch gives the same alarm.
+3. Do both tests of 6.2. If one fails: delete the row, write `SECURITY_ALARM`, and this one answer is `method_list_damaged`. Only the person with the login and the cookie of this session gets it. The deleted row and the alarm are committed before the answer. The next request gets `vault_locked`, and the next unlock runs the same tests and gives `method_list_damaged` again (6.2).
 4. If a key change is not finished: open the old vault key.
-5. Put the vault into `OpenVaults` and load the index. Two requests at the same time do this once.
+5. Put the vault into `OpenVaults` and load the index. Two requests at the same time do this once. Both end times stay as they are in the row.
+
+Known limit of the alarms in steps 2 and 3: if the service stops between the commit and the answer, the log of the service has no line of the alarm. The access log always has it.
+
+Before both tests are passed, the key is used for nothing else. Without a place (L61) the answer is `vault_capacity_reached`, and without the lock of the instance (11.4) it is `service_unavailable`. The session is right in both cases, so its row stays for the next try. Class `DormantSessions` of the package `session` does all this.
 
 After a crash of PostgreSQL the `UNLOGGED` table is empty, and all users unlock again. A clean stop of `vault-service` drops the memory but not the rows.
 
@@ -745,6 +750,7 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 |---|---|---|
 | `application-type` | `web-app` for `/api` | The browser never sees a token |
 | `authentication.pkce-required` | `true` | |
+| `authentication.nonce-required` | `true` | Only the first token of a login has the nonce. The rule of 12.2 needs it |
 | `authentication.cookie-path` | `/api` | |
 | `authentication.redirect-path` | `/api/auth/callback` | Must be inside the cookie path |
 | `authentication.java-script-auto-redirect` | `false` | `fetch` gets 499 and not a redirect |
@@ -778,9 +784,19 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 ### 12.2 Fresh login
 
-Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. Else `fresh_login_required`.
+Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. The clock of Keycloak can be ahead, so an `auth_time` up to 1 minute in the future is fresh too, and a later one is not. The person must also have typed the password for exactly this token: the ID token has the claim `nonce`, so it comes from a login and not from a renewal, and `acr` is `1`, so the cookie of Keycloak was not enough. Else `fresh_login_required`. Class `FreshLogins` of the package `account` has this rule.
 
-The UI then opens GET `/api/auth/login?prompt=login`. If `auth_time` is older than L06, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). If the `sid` changes, the vault session ends with `LOGIN_CHANGED`, which is safe.
+The UI then opens GET `/api/auth/login?prompt=login`. If the login is not fresh by this rule, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. The browser comes back to the callback and not to this path, so there is no loop, also when Keycloak would give an old `auth_time` again. A login that is still fresh goes to `/` at once.
+
+Two rules protect the login. A request with `prompt=login` and `Sec-Fetch-Site: cross-site` is `origin_refused`, because it ends the local login as a logout does. If Keycloak does not answer, the local login stays and the browser goes to `/welcome` (section 12).
+
+Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). Keycloak keeps `auth_time` in its own session, and not per browser. If somebody has an older copy of the login cookie, a fresh login of the person gives this copy the new `auth_time` too, as soon as its token is renewed. So the time alone is not enough. Quarkus sends a new `nonce` with each login and compares it with the first ID token. Keycloak gives a renewed ID token no `nonce`, so the copy is never fresh (T-SES-11). A login of the person whose token was renewed is not fresh either, and the page asks for one more. In production this is rare, because a token lives as long as a login is fresh (5 minutes). Keycloak 26.7 keeps the `nonce` in a renewed ID token only for the scope `offline_access`. T-ARC-19 permits only the scopes `acr`, `basic`, `profile` and `roles` for `docvault-web`. The mapper "Nonce backwards compatible" changes nothing here: it also finds no `nonce` at a renewal.
+
+A copy of the cookie of **Keycloak itself** is a login at Keycloak. After the person has logged in again, its holder can start a normal login at the app without a password, and gets a first token with a `nonce` and the new `auth_time`. But Keycloak gives `acr` = `0` to a login that its own cookie permits, and `1` only after the password. So this login is not fresh (T-SES-11). The service cannot use `prompt` or `max_age` for this check, because they are in the address that the browser of the holder opens. If the person comes back to the app without a password, that login is not fresh either, and the page asks for one more.
+
+Known limit: Keycloak calculates `acr` and `auth_time` when it changes the code into tokens, from its session. So the holder of the cookie of Keycloak could get a code just before the person logs in again and use it just after. This comes from the sources of Keycloak and **is not tested**. The holder could then plan an account deletion. The deletion waits 7 days (L07). The person can cancel it, but only if they open the app within these 7 days. The copy never opens a vault, because that needs the vault cookie or an unlock. But a planned deletion also ends all vault sessions, and most paths answer `account_closing` until the person cancels. This is a question for the external review.
+
+With the same `sid` the vault session goes on. If the `sid` changes, the next request with the vault cookie ends it with `LOGIN_CHANGED` (10.4), which is safe.
 
 ---
 
@@ -797,7 +813,7 @@ One filter in the package `web`, before any body is read. It covers POST, PUT, P
 - There are no CORS headers. So another site cannot send the own header: its preflight request fails.
 - `Origin: null` is refused. A header that a step reads may come only once.
 - A refused request over HTTP/1.1 ends its connection. Else the service would read the rest of the body, only to drop it.
-- GET has no effect, except the logout, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
+- GET has no effect, except the logout, the fresh login of 12.2, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
 - The start check refuses to start if `docvault.public-origin` is not `https`, or if forwarded headers are trusted from an empty or a `/0` address range.
 
 ---
@@ -901,7 +917,7 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 
 A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
 
-**In `SETUP`** the vault has only the data keys of a few labels. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label again.
+**In `SETUP`** the vault has only the data keys of a few labels, and the one of the vault content when a name or a person was saved already. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code or of the vault content does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label or this content again.
 
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 
@@ -1091,6 +1107,7 @@ Browser: opened data only in memory. After a lock, the page drops the query cach
 | **Hacked node or cluster admin** | Read the memory of `vault-service` and sandboxes: each vault that is open there at that time, and its vault key. With this key and a database copy: all data of this vault | Open vaults that nobody opens during that time | Short sessions. Named in 4.2 |
 | **Stolen cookies**: vault cookie and login cookie together | Use the open vault until the idle or total end, max 60 minutes: read, change, delete single documents, ask the analyst within an existing consent | Replace a method, export, give a consent, delete the account at once, open the vault again after a lock | `HttpOnly`, `Secure`, section 14 |
 | Stolen vault cookie alone | Nothing. It needs the same `sub` and `sid` | - | 10.4 |
+| **Stolen cookie of Keycloak**, alone or with the login cookie | Log in at the app as the person without the password and the second factor, until a real logout or the end of the session at Keycloak (max 10 h) | Open the vault. Get a fresh login (12.2, with one known limit) | `HttpOnly`, `Secure`. The code or key for each unlock |
 | **False website** that looks like the app | Take a code that the user pastes or types there. If it also takes the login with the one-time code: open the vault | Get the code from a password app that fills only on the known host | Exact host, the text beside the field (8.1), second factor for the login. A passkey would stop this; the vault code does not (D21) |
 | **Password app or browser extension** that is bad or hacked; another app that reads the clipboard | Read the vault code, and use it until it is replaced | Open the vault without the Keycloak login | Second factor for the login. Advice: keep the one-time codes in another app (FR-11). The CSP does not stop an extension |
 | **Person who can open the password app** of the user, on a device or through its cloud account | Has the vault code. If the login password and the one-time codes are there too: open the vault | Open the vault with the code alone | Same advice. Section 17, case B |
@@ -1105,8 +1122,8 @@ Browser: opened data only in memory. After a lock, the page drops the query cach
 1. **Old rows.** Older complete rows open correctly. The app does not always see it. NFR-08 decides on a signed list of current versions.
 2. **False vault key.** HPKE base mode does not prove who sealed a value. This person can make an own vault key, seal it to the public keys of the methods and write a new check value with it. Then the unlock works, but the old data keys do not open. If the user stores new files now, this person can open them.
    - Sign: existing records and the index do not open. In the MVP, the unlock opens the locked content of the vault row as a test (6.2). If this fails, the vault stays closed.
-   - This does not help if the person also writes new vault content. The user would then see a vault without documents. A full protection needs a secret that only the methods know. This is a question for the external review.
-3. **Denial.** Deleted or broken rows make data unreadable. Backups help.
+   - This does not help if the person also writes new vault content. The user would then see a vault without documents. The state `SETUP` with no content is a second way to the same result, because a vault in `SETUP` is tested only with the check value (6.2). The page then shows the set-up, and the next `TEST_METHOD` writes new content with the false key. A full protection needs a secret that only the methods know. This is a question for the external review.
+3. **Denial.** Deleted or broken rows make data unreadable. Backups help. The state `SETUP` for a vault with the right key opens nothing, but all paths for data refuse it. If the user then starts the set-up again (9.1), its rows are deleted. A stored file stops this.
 
 These limits do not touch the goal of the owner, which is protection against theft (D1, D9).
 
@@ -1195,8 +1212,9 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
+| Fresh login (12.2): another person logs in on the page of Keycloak that asks for the password again. The rule of 10.4 must then end the vault session | Account deletion, E14-11 | Account deletion |
 
-Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
+Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); a code that the holder of the cookie of Keycloak gets just before the person logs in again and uses just after (12.2); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 
 Decisions of the owner that touch this part: D6 (host names, before real data), D14 (import after the lock), D15 (devices).
 

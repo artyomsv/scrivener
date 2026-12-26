@@ -64,6 +64,10 @@ list test-a TEST-free ""
 check "a package without a licence" 1 "RED  test-a: TEST-free 0, (none): no row"
 rows "${good[@]}" "TEST-free  (none)  unclear  TEST reason"
 check "a package without a licence that has a row" 1 "RED  test-a: TEST-free 0, (none): not clear. TEST reason"
+rows "${good[@]}" "TEST-free  GPL-2.0-only  source  Nobody has decided about: TEST"
+list test-a TEST-free GPL-2.0-only
+check "a package with its source code, and an open question" 1 \
+  "TEST-free 0, GPL-2.0-only: we must also give its source code. Nobody has decided about: TEST"
 rows "${good[@]}"
 list test-a TEST-free MIT
 

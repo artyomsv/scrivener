@@ -16,6 +16,10 @@ The licence texts are in ui/public/licences, so each installation has them too:
 The web app contains react-aria, Copyright Adobe, under the Apache License 2.0. Its file
 usePreventScroll.mjs is changed: ui/scripts/scrollStyle.ts takes out one style rule.
 
+The image docproc contains pypdfium2 with PDFium, unchanged. Its licence texts are in the image, in the
+folder of the package. PDFium contains software of The FreeType Project (www.freetype.org), and it is
+based in part on the work of the Independent JPEG Group.
+
 The files deploy/helm/schemas/*.json describe objects of Kubernetes, Copyright The Kubernetes Authors,
 under the Apache License 2.0. They are unchanged, from github.com/yannh/kubernetes-json-schema,
 commit d1c4696e4196b30341bd6831f1eaead0585ce936. Only a check in CI reads them.

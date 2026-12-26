@@ -24,8 +24,8 @@ import java.util.Optional;
 
 /**
  * The key change RELOCK for a vault in SETUP (docs/spec/01, section 16.1). Such a vault has only
- * the data keys of a few labels. So all steps are in one transaction, and the old vault key is
- * never stored: a stop leaves the old state or the new one.
+ * the data keys of a few labels, and the one of its name and persons. So all steps are in one
+ * transaction, and the old vault key is never stored: a stop leaves the old state or the new one.
  */
 @Singleton
 class SetUpRelock {

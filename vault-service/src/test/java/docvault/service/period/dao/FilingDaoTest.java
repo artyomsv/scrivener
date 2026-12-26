@@ -34,6 +34,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -171,10 +172,8 @@ class FilingDaoTest {
 
         assertEquals(Optional.empty(), one(b, id));
         assertEquals(Optional.empty(), ofPeriod(b, period));
-        assertEquals(
-                Optional.of(id), vaults.with(user, (tx, own) -> DAO.idOfPeriod(tx, own, period)));
-        assertEquals(
-                Optional.empty(), vaults.with(b, (tx, own) -> DAO.idOfPeriod(tx, own, period)));
+        assertEquals(Map.of(period, id), vaults.with(user, DAO::idsByPeriod));
+        assertEquals(Map.of(), vaults.with(b, DAO::idsByPeriod));
         assertFalse(update(b, id, 1, NEXT_CONTENT));
         assertRefused(b, tx -> DAO.add(tx, TestVaults.mine(tx), newId(), period, CONTENT));
 

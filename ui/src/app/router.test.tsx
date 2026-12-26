@@ -145,6 +145,34 @@ describe("the guard", () => {
     expect(screen.getByRole("main").textContent).toBe("");
   });
 
+  it.each([
+    ["/documents", "the user"],
+    ["/setup", "the flags"],
+  ])("%s says after 1 s that it waits for %s", async (path) => {
+    vi.useFakeTimers();
+    try {
+      user("NO_VAULT");
+      const known = answers["/api/me"];
+      vi.stubGlobal("fetch", (asked: string) =>
+        path === "/setup" && asked === "/api/me"
+          ? Promise.resolve(Response.json(known))
+          : new Promise(() => undefined),
+      );
+      await open(path);
+      const main = screen.getByRole("main");
+      await act(() => vi.advanceTimersByTimeAsync(700));
+      expect(main.textContent).toBe("");
+      await act(() => vi.advanceTimersByTimeAsync(400));
+      within(main).getByRole("heading", { name: "The page is loading." });
+      expect(document.title).toBe(`Loading - ${appName()}`);
+      expect(screen.queryByText("This takes longer than normal.")).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(9000));
+      within(main).getByText("This takes longer than normal.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("an unknown state opens no page", async () => {
     user("TEST_UNKNOWN");
     await open("/documents");
