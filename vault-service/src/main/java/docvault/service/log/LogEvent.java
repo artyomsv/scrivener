@@ -32,6 +32,10 @@ public enum LogEvent {
     DATABASE_FAULT,
     AI_PROVIDER_OFF,
     AI_PROVIDER_WARNED,
+
+    /** An answer of a pack broke a rule. This is a fault of the pack, not of the user. */
+    PACK_ANSWER_REFUSED,
+
     IDEMPOTENCY_PURGE_FAILED,
 
     /** Some deletions of a round did not get on. The next round tries them again. */
