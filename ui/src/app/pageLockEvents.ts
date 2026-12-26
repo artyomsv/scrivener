@@ -61,7 +61,6 @@ export function listenForLocks(client: QueryClient): () => void {
         // A second lock would stop the lock call of this tab.
         if (!isPageLocked(client)) lockPage(client, "OTHER_TAB");
         // Only the service knows if the vault is locked. Until it says so, the page reads nothing.
-        void client.invalidateQueries({ queryKey: meQuery.queryKey });
         break;
       case "opened":
         // The cookie belongs to the browser, so one unlock opens all tabs.

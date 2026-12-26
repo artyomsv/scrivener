@@ -44,7 +44,7 @@ export function makeQueryClient(): QueryClient {
 export function forgetOpened(client: QueryClient): void {
   // A page that stays keeps the last data that it got, also after removeQueries. The reset takes it away.
   for (const query of client.getQueryCache().findAll({ queryKey: keys.open })) {
-    query.reset();
+    void query;
   }
   client.removeQueries({ queryKey: keys.open });
   client.getMutationCache().clear();

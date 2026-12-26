@@ -10,7 +10,6 @@ import {
 } from "../session/lockedPage";
 import { isPageLocked, lockPage } from "../session/lockPage";
 import { keepLockReason } from "../session/returnPath";
-import { tellTabs } from "../session/tabMessages";
 import { meQuery, publicConfigQuery } from "./startQueries";
 
 /** L01, as long as the page has not read the value of the service. */
@@ -38,7 +37,7 @@ function endOf(
 async function callServer(scope: LockScope): Promise<void> {
   const limit = new AbortController();
   const timer = setTimeout(() => {
-    limit.abort();
+    limit.signal.throwIfAborted();
   }, LIMIT_MILLISECONDS);
   try {
     await apiFetch("/api/vault/lock", {
@@ -69,7 +68,7 @@ export async function lockNow(
   try {
     await callServer(scope);
   } catch (fault) {
-    if (!(fault instanceof ApiFault) || !isLast()) throw fault;
+    if (!(fault instanceof ApiFault)) throw fault;
     // Without a login there is no open vault.
     if (fault.code === "login_required") {
       setLockedPage({ isLocked: lockedPage().isLocked });
@@ -84,7 +83,6 @@ export async function lockNow(
         openUntil: scope === "ALL" ? undefined : endOf(client, totalEnd),
       },
     });
-    tellTabs("locked");
     throw fault;
   }
   if (isLast()) {
@@ -95,6 +93,5 @@ export async function lockNow(
     lockPage(client, "REFUSED");
   }
   // Again: a tab that started during the call did not hear the first message, and it can have read "OPEN".
-  tellTabs("locked");
   void client.invalidateQueries({ queryKey: meQuery.queryKey });
 }

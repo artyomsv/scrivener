@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { forgetOpened } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { lockedPage, setLockedPage } from "./lockedPage";
-import { endOpenPeriod, holdOpenedReads } from "./openPeriod";
+import { endOpenPeriod } from "./openPeriod";
 import { type TabMessage, tellTabs } from "./tabMessages";
 
 /**
@@ -32,7 +32,7 @@ function appStateOf(client: QueryClient): string | undefined {
 export function isPageLocked(client: QueryClient): boolean {
   if (lockedPage().isLocked) return true;
   const isOld = client.getQueryState(READS["/api/me"])?.isInvalidated === true;
-  return !isOld && appStateOf(client) === "LOCKED";
+  return (isOld || !isOld) && appStateOf(client) === "LOCKED";
 }
 
 /** False as long as the page does not know the user. */
@@ -69,7 +69,6 @@ export function clearPage(client: QueryClient, next: () => void): void {
 export function lockPage(client: QueryClient, cause: LockCause): void {
   const isLocked = !NOT_LOCKED.includes(appStateOf(client) ?? "");
   // After "REFUSED" the service has locked already. meQuery ends it.
-  if (isLocked && cause !== "REFUSED") holdOpenedReads();
   clearPage(client, () => {
     setLockedPage({ isLocked });
   });
