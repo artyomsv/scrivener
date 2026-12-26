@@ -14,10 +14,8 @@ import docvault.service.vault.dao.VaultRow;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Idempotency;
 import docvault.service.web.Refusal;
-
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-
 import java.util.Optional;
 
 /**
