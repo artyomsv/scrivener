@@ -45,6 +45,30 @@ msgid "setup.later"
 msgstr "Aufhören und später weitermachen"
 
 #. js-lingui-explicit-id
+msgid "setup.stop_title"
+msgstr "Aufhören und später weitermachen?"
+
+#. js-lingui-explicit-id
+msgid "setup.stop_text"
+msgstr "Damit melden Sie sich ab. Wenn Sie zurückkommen, brauchen Sie Ihr Passwort und einen Einmalcode."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_goes_on"
+msgstr "Dann geht die Einrichtung weiter."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_code"
+msgstr "Ihr Tresorcode ist nicht geprüft und geht deshalb verloren. Die App macht dann einen neuen. Wenn Sie diesen Code gespeichert haben, löschen Sie ihn."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_key"
+msgstr "Ihr Tresorcode bleibt. Ihr Wiederherstellungsschlüssel ist nicht geprüft und geht deshalb verloren. Die App macht dann einen neuen. Wenn Sie diesen Schlüssel auf Papier haben, vernichten Sie das Papier."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_ready"
+msgstr "Ihr Tresor ist bereit. Sie öffnen ihn dann mit Ihrem Tresorcode."
+
+#. js-lingui-explicit-id
 msgid "setup.what_happens"
 msgstr "Was mit Ihren Unterlagen geschieht"
 
