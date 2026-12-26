@@ -337,11 +337,11 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
   until: 1970-01-01
 ```
 
-`id` is the ID of the finding, for a library also its CVE. `where` is the folder of the lock file, `.` for the top level; for an image it is the name of the image. An entry after its date, or an entry that no scan uses, fails the check. All files in `ci/exceptions/` have this form, and `ci/check-exceptions.sh` reads them.
+`id` is the ID of the finding, for a library also its CVE. `where` is the folder of the lock file, `.` for the top level; for an image it is the name of the image. For an image, `<id>@<version>` is an exception for this version only: the next version is checked again. An entry after its date, or an entry that no scan uses, fails the check. All files in `ci/exceptions/` have this form, and `ci/check-exceptions.sh` reads them.
 
 **Licences.** `ci/licences/permitted` has two kinds of rows: `image` for a library that may be in an image, `build` for one that only builds or tests. A lawyer checks the rows for copyleft before the launch. A library is in an image when it is on the `runtimeClasspath` of a module, in `docproc/requirements.txt`, or in `ui/package-lock.json` and not only for development. `arch`, `stack-tests`, `fake-ai` and `build-logic` are in no image. When deps.dev cannot name a licence, a person reads it and adds a row with the address to `ci/licences/known`; a row that nothing needs fails. The script also writes one text for each Java and npm library of the images to `build/licences`, and a library without a text fails. It loads them from Maven Central, or from the mirror of Maven Central at Google when that is busy, and compares each with the hash in Git. Python packages bring their texts in their installed folder. `docproc.Dockerfile` adds the text of one that brings none, and `ci/test-images.sh` looks at each.
 
-**Lists for each build:** SBOM (CycloneDX) per image, which `ci/image-scan.sh` writes to `build/sbom/<image>.cdx.json`. `ci/image-scan.sh sbom <file>...` scans such lists with the database of today instead of the images. Also `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
+**Lists for each build:** SBOM (CycloneDX) per image, which `ci/image-scan.sh` writes to `build/sbom/<image>.cdx.json`. `ci/image-scan.sh sbom <file>...` scans such lists with the database of today instead of the images. A program that came into an image without a package, for example Python or Java, is invisible for the scanner. It is a row in `ci/image-programs`: the scan reads its version from `deploy/images.lock` and adds it to the parts list. An image with Java or Python without its row stops the scan. Also `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
 
 **Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`, `docproc/dev`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the repository. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests: of the same version when it was built again, and of the newest version with the same first number. It changes no file.
 
@@ -481,6 +481,9 @@ http {
   proxy_ssl_trusted_certificate  /run/tls/ca.crt;
   proxy_ssl_name                 $proxy_host;         # the name of DOCVAULT_UPSTREAM
   resolver ${DOCVAULT_RESOLVER} valid=10s;            # the name server of the container
+  resolver_timeout          2s;
+  proxy_connect_timeout     2s;           # only until the TLS connection is there
+  proxy_next_upstream_timeout 2s;         # then no try with a second address
   proxy_set_header Host              ${DOCVAULT_PUBLIC_HOST_PORT};
   proxy_set_header X-Forwarded-Host  ${DOCVAULT_PUBLIC_HOST_PORT};
   proxy_set_header X-Forwarded-Proto https;
@@ -519,6 +522,7 @@ http {
 - A request with another host name gets 421 from a second server block. The host is required, not optional.
 - No `proxy_set_header` inside a `location`: nginx then drops all outer ones.
 - **Address of the service:** the name is in a variable, so nginx looks for it at a request and not at the start. `web` starts without the service, and finds a new container after max 10 seconds. Without `valid=10s`, Docker lets it keep the old address for 10 minutes.
+- **A service that is away:** `web` gives 502 or 504 after at most 4 seconds (T): 2 for the name and 2 for the connection with its TLS part. So screen X2 comes after at most 5 seconds (T). This limit does not count for an upload or a long answer. `ci/test-web-proxy.sh` stops the service and also lets it hang.
 - `client_max_body_size` is the exact limit of L11. A larger body gives 413; the UI maps a 413 without a JSON body to `file_too_large`.
 - Errors of `web` itself on the way to the service (413, 429, 502, 504) have no body. A 429 has `Retry-After: 1`.
 - A service with a wrong name, or with a certificate of another CA, gives 502.
@@ -1060,6 +1064,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `event` | code from an enum | `job_ended` |
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `methodId` | UUID of an unlock method, only with the event `method_content_damaged` | |
+| `periodId` | UUID of a year, only with the event `period_content_damaged` | |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed` and `storage_away`, the fault of S3 (05, section 4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
@@ -1070,12 +1075,12 @@ One JSON object per line to standard output. **Only** these fields:
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
-Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID and a method ID are random and tell nothing without the database.
+Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID, a method ID and a period ID are random and tell nothing without the database.
 
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1198,6 +1203,7 @@ Made in `vault-service`. Counting per user happens in memory. The metric and the
 | `second_key_refused` | A job token was used with a second public key |
 | `isolation_not_proven` | A probe failed |
 | `session_mismatch` | Vault cookie with another `sub` or `sid` |
+| `session_row_damaged` | The right cookie does not open `locked_vault_key` of its session row, and the epoch is not old (01, section 11.3) |
 | `corpus_signature_wrong` | A release or source version does not match its signature |
 | `object_changed` | A page image does not match the hash in its page set (05, section 4) |
 | `old_record` | A record is older than its entry in the index (05, section 14.5) |

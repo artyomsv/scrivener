@@ -5,12 +5,15 @@
 #   no effect         changes no record and no session
 #   access log line   the same, but the access log gets a line
 #   logout            only the logout. It is refused when another site starts it
+#   fresh login       only the login. With ?prompt=login it ends an old login at the app, and the person logs
+#                     in again. It is refused when another site starts it
 
 # The first call after the first login makes the user row. This is a part of the login (docs/spec/03,
 # section 2).
 /api/me              no effect
 /api/public-config   no effect
 /api/ai/providers    no effect
+/api/changes         no effect
 /api/vault           no effect
 /api/vault/sessions  no effect
 /api/periods         no effect
@@ -19,5 +22,5 @@
 
 # Quarkus answers these requests or leads them to Keycloak.
 /api/auth/callback   no effect
-/api/auth/login      no effect
+/api/auth/login      fresh login
 /api/auth/logout     logout

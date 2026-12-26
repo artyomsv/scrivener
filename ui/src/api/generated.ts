@@ -50,6 +50,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["changesGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/filings/{filingId}": {
         parameters: {
             query?: never;
@@ -312,6 +328,22 @@ export interface components {
     schemas: {
         /** @enum {string} */
         AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN" | "CLOSING";
+        ChangeItem: {
+            id: components["schemas"]["UUID"];
+            kind: components["schemas"]["ChangeKind"];
+            /** Format: int32 */
+            version?: number;
+        };
+        /** @enum {string} */
+        ChangeKind: "vault" | "unlock_method" | "vault_session" | "key_change" | "upload" | "document" | "value_set" | "split_plan" | "job" | "agent_run" | "proposal" | "open_question" | "period" | "filing" | "frozen_filing" | "consent" | "ai_use" | "account";
+        Changes: {
+            appState: components["schemas"]["AppState"];
+            cursor: string;
+            idleEndsAt?: components["schemas"]["Instant"];
+            items: components["schemas"]["ChangeItem"][];
+            reset: boolean;
+            totalEndsAt?: components["schemas"]["Instant"];
+        };
         /** @enum {string} */
         CheckPurpose: "UNLOCK" | "ENROL_METHOD" | "TEST_METHOD" | "REPLACE_VAULT_CODE" | "REPLACE_RECOVERY_KEY" | "LOST_METHOD" | "EXPORT" | "GIVE_CONSENT" | "DELETE_ACCOUNT" | "INVITE_MEMBER";
         /** @enum {string} */
@@ -456,14 +488,15 @@ export interface components {
             state: components["schemas"]["FilingState"];
         };
         PeriodView: {
+            contentDamaged?: boolean;
             filing?: components["schemas"]["PeriodFiling"];
             id: components["schemas"]["UUID"];
-            packId: string;
-            support: components["schemas"]["YearSupport"];
+            packId?: string;
+            support?: components["schemas"]["YearSupport"];
             /** Format: int32 */
             version: number;
             /** Format: int32 */
-            year: number;
+            year?: number;
         };
         ProviderView: {
             country: string;
@@ -557,6 +590,9 @@ export interface components {
     pathItems: never;
 }
 export type AppState = components['schemas']['AppState'];
+export type ChangeItem = components['schemas']['ChangeItem'];
+export type ChangeKind = components['schemas']['ChangeKind'];
+export type Changes = components['schemas']['Changes'];
 export type CheckPurpose = components['schemas']['CheckPurpose'];
 export type CheckState = components['schemas']['CheckState'];
 export type CheckView = components['schemas']['CheckView'];
@@ -660,6 +696,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    changesGet: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changes"];
+                };
             };
         };
     };

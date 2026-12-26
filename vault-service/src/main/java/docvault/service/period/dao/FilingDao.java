@@ -1,5 +1,6 @@
 package docvault.service.period.dao;
 
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.period.FilingId;
 import docvault.service.period.LockedFiling;
@@ -9,8 +10,10 @@ import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Singleton;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * The table vault.filing (docs/spec/02, sections 5 and 6.13). It moves closed bytes and opens
@@ -41,8 +44,7 @@ public class FilingDao {
 
     private static final String OF_PERIOD = SELECT + " AND f.period_id = ?";
 
-    private static final String ID_OF_PERIOD =
-            "SELECT id FROM vault.filing WHERE vault_id = ? AND period_id = ?";
+    private static final String IDS = "SELECT id, period_id FROM vault.filing WHERE vault_id = ?";
 
     private static final String UPDATE =
             """
@@ -57,15 +59,19 @@ public class FilingDao {
      * @return false when the period has a return already
      */
     public boolean add(Tx tx, VaultRef vault, FilingId id, PeriodId period, byte[] lockedContent) {
-        return tx.update(
+        int added =
+                tx.update(
                         ADD,
                         statement -> {
                             statement.setObject(1, id.value());
                             statement.setObject(2, vault.id().value());
                             statement.setObject(3, period.value());
                             statement.setBytes(4, lockedContent);
-                        })
-                == 1;
+                        });
+        if (added == 1) {
+            tx.changed(ChangeKind.FILING, id.value(), 1);
+        }
+        return added == 1;
     }
 
     public Optional<LockedFiling> one(Tx tx, VaultRef vault, FilingId id) {
@@ -77,15 +83,18 @@ public class FilingDao {
         return find(tx, OF_PERIOD, vault, period.value());
     }
 
-    /** Only its ID, for a list that opens no return. */
-    public Optional<FilingId> idOfPeriod(Tx tx, VaultRef vault, PeriodId period) {
-        return tx.one(
-                ID_OF_PERIOD,
-                statement -> {
-                    statement.setObject(1, vault.id().value());
-                    statement.setObject(2, period.value());
-                },
-                row -> new FilingId(row.getObject("id", UUID.class)));
+    /** The return of each period that has one. This opens nothing. */
+    public Map<PeriodId, FilingId> idsByPeriod(Tx tx, VaultRef vault) {
+        return tx
+                .list(
+                        IDS,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row ->
+                                Map.entry(
+                                        new PeriodId(row.getObject("period_id", UUID.class)),
+                                        new FilingId(row.getObject("id", UUID.class))))
+                .stream()
+                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     /**
@@ -95,15 +104,19 @@ public class FilingDao {
      * @return false when the vault has no such return, or when it has another version now
      */
     public boolean update(Tx tx, VaultRef vault, FilingId id, int version, byte[] lockedContent) {
-        return tx.update(
+        int written =
+                tx.update(
                         UPDATE,
                         statement -> {
                             statement.setBytes(1, lockedContent);
                             statement.setObject(2, vault.id().value());
                             statement.setObject(3, id.value());
                             statement.setInt(4, version);
-                        })
-                == 1;
+                        });
+        if (written == 1) {
+            tx.changed(ChangeKind.FILING, id.value(), version + 1);
+        }
+        return written == 1;
     }
 
     private static Optional<LockedFiling> find(Tx tx, String sql, VaultRef vault, UUID id) {

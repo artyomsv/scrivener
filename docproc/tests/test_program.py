@@ -1,10 +1,12 @@
 """T-SBX-12: the program as its own process: core limit, closed outputs, folders and exit code."""
 
+import json
 import os
 import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -25,9 +27,9 @@ def environment(work: Path, url: str, unit: Certificate) -> dict[str, str]:
     }
 
 
-def start(given: dict[str, str]) -> subprocess.CompletedProcess[str]:
+def start(given: dict[str, str], *words: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-B", "-m", "tests.start"],
+        [sys.executable, "-B", "-m", "tests.start", *(words or ("print",))],
         cwd=ROOT / "docproc",
         env=given,
         capture_output=True,
@@ -42,7 +44,6 @@ class Watching(Service):
 
     def __init__(self) -> None:
         super().__init__(packet(file=FILE), {1: locked_file(FILE)})
-        self.outputs_at_the_key: list[str] = []
         self.core_limit = ""
 
     def __call__(self, call: Call) -> Reply | None:
@@ -52,7 +53,6 @@ class Watching(Service):
                 for one in Path("/proc").glob("[0-9]*")
                 if one.name != str(os.getpid()) and b"tests.start" in _read(one / "cmdline")
             ]
-            self.outputs_at_the_key = [os.readlink(process / "fd" / str(n)) for n in (0, 1, 2)]
             limits = _read(process / "limits").decode().splitlines()
             self.core_limit = next(line for line in limits if line.startswith("Max core file size"))
         return super().__call__(call)
@@ -66,19 +66,80 @@ def _read(file: Path) -> bytes:
 
 
 @pytest.mark.covers("NFR-21")
-def test_nothing_is_printed_and_no_core_dump_is_made(tmp_path: Path, unit: Certificate) -> None:
-    service = Watching()
+def test_nothing_is_printed_and_no_core_dump_is_made(
+    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, unit: Certificate
+) -> None:
+    service, outputs = Watching(), tmp_path_factory.mktemp("TEST-outputs") / "TEST-outputs"
     with FakeGateway(unit.file, unit.key, service) as gateway:
-        ended = start(environment(tmp_path, gateway.url, unit))
+        ended = start(environment(tmp_path, gateway.url, unit), "print", str(outputs))
 
     assert (ended.returncode, ended.stdout, ended.stderr) == (0, "", "")
     assert service.end is not None
     assert service.end.headers["X-Docvault-End"] == "ocr_failed"
-    assert service.outputs_at_the_key == ["/dev/null"] * 3
+    assert json.loads(outputs.read_bytes()) == {"outputs": ["/dev/null"] * 3, "readable": 0}
     assert service.core_limit.split()[4:6] == ["1", "1"]
     assert sorted(one.name for one in tmp_path.iterdir()) == ["clam", "home", "in", "tmp"]
     assert (tmp_path / "in" / "1").read_bytes() == FILE
     assert {one.stat().st_mode & 0o777 for one in tmp_path.iterdir()} == {0o700}
+
+
+@pytest.mark.covers("NFR-21")
+@pytest.mark.parametrize(("kind", "result"), [("peep", "refused"), ("peep-open", "open")])
+def test_a_parser_cannot_look_into_the_program(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    unit: Certificate,
+    kind: str,
+    result: str,
+) -> None:
+    """The second case is the control: without the setting each way is open."""
+    found = tmp_path_factory.mktemp("TEST-found") / "TEST-found"
+    service = Service(packet(file=FILE), {1: locked_file(FILE)})
+    with FakeGateway(unit.file, unit.key, service) as gateway:
+        ended = start(environment(tmp_path, gateway.url, unit), kind, str(found))
+
+    assert ended.returncode == 0
+    ways = ("environ", "mem", "maps", "process_vm_readv", "ptrace")
+    assert json.loads(found.read_bytes()) == dict.fromkeys(ways, result)
+
+
+def test_a_program_that_cannot_hide_its_memory_asks_for_no_packet(
+    tmp_path: Path, unit: Certificate
+) -> None:
+    with FakeGateway(unit.file, unit.key, Service(packet(), {})) as gateway:
+        ended = start(environment(tmp_path, gateway.url, unit), "cannot-hide")
+
+    assert ended.returncode == 1
+    assert gateway.calls == []
+
+
+@pytest.mark.covers("NFR-21")
+@pytest.mark.parametrize(
+    ("kind", "found", "code"),
+    [
+        ("leave", [[True, True], [False, False]], "ocr_failed"),
+        ("leave-stay", None, "internal_error"),
+    ],
+)
+def test_no_process_of_a_worker_stays(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    unit: Certificate,
+    kind: str,
+    found: Any,
+    code: str,
+) -> None:
+    """A process and its child, each in its own session. If one stays, the job ends."""
+    file = tmp_path_factory.mktemp("TEST-found") / "TEST-found"
+    service = Service(packet(file=FILE), {1: locked_file(FILE)})
+    with FakeGateway(unit.file, unit.key, service) as gateway:
+        ended = start(environment(tmp_path, gateway.url, unit), kind, str(file))
+
+    assert ended.returncode == 0
+    assert service.end is not None
+    assert service.end.headers["X-Docvault-End"] == code
+    if found is not None:
+        assert json.loads(file.read_bytes()) == found
 
 
 def test_a_wrong_gateway_gives_another_exit_code(

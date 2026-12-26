@@ -13,6 +13,7 @@ import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -34,6 +35,9 @@ public class LockedRecords {
 
     /** A record that does not open is a fault of the storage, and no answer says more. */
     public <T> T open(OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        if (record.lockedKey() == null) {
+            throw new Refusal(ErrorCode.INTERNAL_ERROR);
+        }
         DataKeyName name = name(format, record.id(), record.version());
         LockedDataKey row =
                 new LockedDataKey(record.id(), name, record.keyEpoch(), record.lockedKey());
@@ -45,6 +49,35 @@ public class LockedRecords {
             Refusal refusal = new Refusal(ErrorCode.INTERNAL_ERROR);
             refusal.initCause(e);
             throw refusal;
+        }
+    }
+
+    /**
+     * For a list in which one damaged record must not hide the others.
+     *
+     * <p>It knows only the current vault key. A data key of an older epoch does not open and looks
+     * damaged, so a key change in batches must add the old key here first.
+     *
+     * @return empty when the content or its data key is damaged or lost
+     */
+    public <T> Optional<T> openIfWhole(
+            OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        if (record.lockedKey() == null) {
+            return Optional.empty();
+        }
+        // The vault got a new key after this transaction looked at it. Nothing is damaged.
+        if (record.keyEpoch() > vault.epoch()) {
+            throw new Refusal(ErrorCode.VAULT_LOCKED);
+        }
+        try {
+            return Optional.of(open(vault, format, record));
+        } catch (Refusal e) {
+            // An older build does not know a newer format. Such a record is whole.
+            if (e.getCause() instanceof NotOpened fault
+                    && fault.reason() == NotOpened.Reason.NOT_OPENED) {
+                return Optional.empty();
+            }
+            throw e;
         }
     }
 
