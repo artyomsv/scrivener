@@ -453,7 +453,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 | State | What the user sees | Rule |
 |---|---|---|
-| **Start** | App name and a small progress sign | Until `/api/me` answers. After 10 s (T): "This takes longer than normal." |
+| **Start** | The frame with the name of the app. After 1 s (T): "The page is loading." with grey shapes and the progress sign (`Skeleton` with a title) | Until `/api/me` or the file of the page is there. A shorter wait shows nothing. After 10 s (T): "This takes longer than normal." |
 | **Loading** | Grey shapes in the form of the content (`Skeleton`), after 200 ms (T). `aria-busy` on the region, one announcement "Loading" | Old data stays while new data loads. No full-page spinner |
 | **Empty** | One sentence why it is empty and one button for the next step (`EmptyState`) | "No data" and "no match for the filter" are two different texts |
 | **Error** | `ErrorPanel`: text by code, "Try again", request ID under "Details" | Only the part that failed. Typed input stays |

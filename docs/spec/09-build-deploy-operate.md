@@ -481,6 +481,9 @@ http {
   proxy_ssl_trusted_certificate  /run/tls/ca.crt;
   proxy_ssl_name                 $proxy_host;         # the name of DOCVAULT_UPSTREAM
   resolver ${DOCVAULT_RESOLVER} valid=10s;            # the name server of the container
+  resolver_timeout          2s;
+  proxy_connect_timeout     2s;           # only until the TLS connection is there
+  proxy_next_upstream_timeout 2s;         # then no try with a second address
   proxy_set_header Host              ${DOCVAULT_PUBLIC_HOST_PORT};
   proxy_set_header X-Forwarded-Host  ${DOCVAULT_PUBLIC_HOST_PORT};
   proxy_set_header X-Forwarded-Proto https;
@@ -519,6 +522,7 @@ http {
 - A request with another host name gets 421 from a second server block. The host is required, not optional.
 - No `proxy_set_header` inside a `location`: nginx then drops all outer ones.
 - **Address of the service:** the name is in a variable, so nginx looks for it at a request and not at the start. `web` starts without the service, and finds a new container after max 10 seconds. Without `valid=10s`, Docker lets it keep the old address for 10 minutes.
+- **A service that is away:** `web` gives 502 or 504 after at most 4 seconds (T): 2 for the name and 2 for the connection with its TLS part. So screen X2 comes after at most 5 seconds (T). This limit does not count for an upload or a long answer. `ci/test-web-proxy.sh` stops the service and also lets it hang.
 - `client_max_body_size` is the exact limit of L11. A larger body gives 413; the UI maps a 413 without a JSON body to `file_too_large`.
 - Errors of `web` itself on the way to the service (413, 429, 502, 504) have no body. A 429 has `Retry-After: 1`.
 - A service with a wrong name, or with a certificate of another CA, gives 502.
