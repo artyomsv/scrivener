@@ -70,7 +70,7 @@ public final class TestDatabase implements AutoCloseable {
             chown postgres server.key
             exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/tls/server.crt \
               -c ssl_key_file=/run/tls/server.key -c hba_file=/run/tls/pg_hba.conf \
-              -c log_statement=all
+              -c log_statement=all -c autovacuum=off
             """;
 
     private final Map<Role, String> passwords = new EnumMap<>(Role.class);

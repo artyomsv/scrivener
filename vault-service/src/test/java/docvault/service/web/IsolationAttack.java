@@ -34,6 +34,8 @@ final class IsolationAttack {
     private final String request;
 
     private final List<String> problems = new ArrayList<>();
+    private final java.util.Set<String> planted = new java.util.HashSet<>();
+    private static int looks;
 
     private IsolationAttack(IsolationUsers users, ApiOperation operation, Entry entry) {
         this.users = users;
@@ -256,6 +258,26 @@ final class IsolationAttack {
             throws IOException, InterruptedException {
         List<StoredRow> before = users.rowsOf(a);
         HttpResponse<String> answer = send(browser, ids);
+        // PLANTED
+        try (docvault.service.db.OneConnection connection =
+                new docvault.service.db.OneConnection()) {
+            if (operation.equals("checkUnlockKeySend")
+                    && name.equals("B")
+                    && planted.add("analyze")) {
+                problems.add(
+                        "PLANTED "
+                                + docvault.service.db.Planted.analyze(
+                                        connection, a.sub(), b.sub()));
+            }
+            if (operation.equals("checkStart") && name.equals("B") && planted.add("change")) {
+                docvault.service.db.Planted.superuser(
+                        "UPDATE session.unlock_check SET state = 'EXPIRED', ended_at = now()"
+                                + " WHERE ctid = (SELECT min(ctid) FROM session.unlock_check"
+                                + " WHERE state = 'STARTED' AND sub = '"
+                                + a.sub()
+                                + "')");
+            }
+        }
         expectNoChange(before, users.rowsOf(a), name + " changed a record of A");
         return answer;
     }
@@ -270,9 +292,25 @@ final class IsolationAttack {
                         .replaceAll(place ->
                                 next.hasNext() ? next.next() : UUID.randomUUID().toString());
         String[] parts = filled.split("\n", 2);
-        return method.equals("GET")
-                ? browser.get(parts[0])
-                : browser.send(method, parts[0], parts[1], fromOurPage());
+        HttpResponse<String> answer =
+                method.equals("GET")
+                        ? browser.get(parts[0])
+                        : browser.send(method, parts[0], parts[1], fromOurPage());
+        if (operation.startsWith("test")) {
+            return answer;
+        }
+        // PLANTED: does something still write for A or B after the answer?
+        List<StoredRow> ofA = users.rowsOf(a);
+        List<StoredRow> ofB = users.rowsOf(b);
+        if (operation.equals("meGet") && planted.add("late")) {
+            docvault.service.db.Planted.changeLate(a.sub());
+        }
+        java.util.concurrent.locks.LockSupport.parkNanos(500_000_000);
+        expectNoChange(ofA, users.rowsOf(a), "LATE write for A");
+        expectNoChange(ofB, users.rowsOf(b), "LATE write for B");
+        looks++;
+        System.err.println("LOOKS " + looks + " " + operation + " " + answer.statusCode());
+        return answer;
     }
 
     /** Each request is a new action, so none is the repeat of another one. */
