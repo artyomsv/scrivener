@@ -98,7 +98,7 @@ class NewMethods {
     private MethodView addWithContent(
             Tx tx, VaultRef vault, OpenVault open, MethodId id, NewMethod wanted) {
         // The number depends on the methods of before, so nobody else may add one now.
-        rows.lock(tx, vault);
+        rows.lock(tx);
         Optional<Integer> number =
                 labels.nextNumber(tx, vault, open, wanted.kind(), methods.all(tx, vault));
         StoredMethod method = add(tx, id, wanted);

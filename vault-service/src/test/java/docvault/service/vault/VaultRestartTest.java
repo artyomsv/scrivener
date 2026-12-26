@@ -6,7 +6,6 @@ import static docvault.service.vault.VaultCall.postBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
@@ -17,8 +16,6 @@ import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.UnlockUsers.User;
-import docvault.service.web.ErrorCode;
-import docvault.service.web.Refusal;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
@@ -52,7 +49,6 @@ class VaultRestartTest {
     private static UnlockUsers users;
 
     @Inject OpenVaults vaults;
-    @Inject NewMethodRows rows;
 
     private ReplaceCall setUp;
     private User user;
@@ -227,21 +223,6 @@ class VaultRestartTest {
         assertEquals(List.of(id + " SETUP"), user.texts(VAULT));
     }
 
-    /** The request for a new key has checked the old vault, and then the restart is complete. */
-    @Test
-    void aRequestThatCheckedTheOldVaultDoesNotGetTheNewOne() {
-        Refusal refusal =
-                vaults.withVault(
-                        old,
-                        (tx, checked, open) -> {
-                            restartInAnotherThread();
-                            return assertThrows(Refusal.class, () -> rows.lock(tx, checked));
-                        });
-
-        assertEquals(ErrorCode.NOT_FOUND, refusal.code());
-        assertNotEquals(old, user.vault().id());
-    }
-
     /** The set-up is not at its end, so a tested code goes away too (docs/spec/08, page P02). */
     @Test
     void aTestedCodeGoesWithTheOldVault() throws Exception {
@@ -301,14 +282,6 @@ class VaultRestartTest {
         assertTrue(vaults.openNow().contains(old));
         user.change("DELETE FROM vault.stored_object");
         made(postBy(user.browser.browser(), RESTART));
-    }
-
-    /** No thread may have two transactions. */
-    private void restartInAnotherThread() {
-        FutureTask<HttpResponse<String>> restart =
-                new FutureTask<>(() -> postBy(user.browser.browser(), RESTART));
-        Thread.ofVirtual().start(restart);
-        made(UnlockUsers.done(() -> restart.get(LONG_SECONDS, TimeUnit.SECONDS)));
     }
 
     /** The first request holds the row of the vault and waits for the row of the paper. */

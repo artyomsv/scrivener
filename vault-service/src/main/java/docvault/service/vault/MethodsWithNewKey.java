@@ -103,7 +103,7 @@ class MethodsWithNewKey {
             OpenVault next,
             AtomicReference<VaultRef> changed) {
         // The number depends on the methods of before, so nobody else may add one now.
-        rows.lock(tx, ref);
+        rows.lock(tx);
         Optional<Integer> number = labels.nextNumber(tx, ref, old, wanted.kind(), rows.all(tx));
         StoredMethod method =
                 rows.add(
