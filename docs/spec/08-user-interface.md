@@ -453,7 +453,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 | State | What the user sees | Rule |
 |---|---|---|
-| **Start** | App name and a small progress sign | Until `/api/me` answers. After 10 s (T): "This takes longer than normal." |
+| **Start** | The frame with the name of the app. After 1 s (T): "The page is loading." with grey shapes and the progress sign (`Skeleton` with a title) | Until `/api/me` or the file of the page is there. A shorter wait shows nothing. After 10 s (T): "This takes longer than normal." |
 | **Loading** | Grey shapes in the form of the content (`Skeleton`), after 200 ms (T). `aria-busy` on the region, one announcement "Loading" | Old data stays while new data loads. No full-page spinner |
 | **Empty** | One sentence why it is empty and one button for the next step (`EmptyState`) | "No data" and "no match for the filter" are two different texts |
 | **Error** | `ErrorPanel`: text by code, "Try again", request ID under "Details" | Only the part that failed. Typed input stays |
@@ -582,6 +582,7 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 | Vault session ended after the test of the vault code (`vault_locked` in step 4 or 5) | "Continue with your set-up", "Your session ended for safety. Enter your new vault code to continue.", the form for the vault code, and below it "This code is lost" with "Start again" (next row) |
 | The recovery key was shown and is gone: the page was left, loaded again, or kept by the browser for "Back" | "Continue with your set-up", "Your vault code is tested and stays. Enter it. Then the app makes a new recovery key.", with the same form. A recovery key in this field: the text of section 5, and no request |
 | Another tab has changed the vault (`not_found` or `state_conflict` in step 4 or 5, `unlock_failed` in step 5, or a newer key) | The page reads the vault again and goes on with its state. For a newer key this is "Continue with your set-up" with "The vault has changed." above it: the old paper is of no use, and the app makes a new key. If the service has taken the key and only its answer got lost, step 6 comes. While the page looks, the button says "Checking the key..." and no error is shown |
+| `too_many_requests` in step 3, in step 5 or in "Continue with your set-up" | As on P03: "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down, and the field comes back by itself. The focus goes to the heading. At the end the page says "You can try again now.", and the focus goes to the field if it was on a button that is gone. The service counts the tries of the person, so all steps have the same wait. A wait that ends while another step is open is not announced. Exception: a new vault has no failed tries (01, section 8.4), so "Make a new code" and "Start again" end the wait as soon as `POST /api/vault` has worked. "Make a new code", "Make a new key" and "This code is lost" stay. An answer without `Retry-After`: the field stays, with "Too many tries. Wait some minutes." below it |
 | The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. A code that you saved before is of no use now. Delete it where you saved it." |
 | Error | Common. The step stays. If no code or key was made: "No code was made." or "No key was made.", and the reason |
 
@@ -887,6 +888,7 @@ Content and rules of the pack: [07](07-tax-pack-zurich.md). The core draws it fr
 | State | Display |
 |---|---|
 | Empty | "No year yet. A year is added when you confirm the year of a document, or you add it here." |
+| `contentDamaged` | In place of the year: "This year cannot be read." The row has no numbers and no link, and it is the last one. Below the table: "The other years are not affected. Contact the operator." |
 | `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." There is no "Add as archive": a year with `ARCHIVE_ONLY` is added directly with "Add" |
 | Others | Common |
 
@@ -922,7 +924,7 @@ A year appears only after a person confirmed the year of a document or added it 
 
 ### P11 Checklist, `/years/:periodId/checklist` (FR-30)
 
-**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. The same line stands on P10 and P12.
+**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. `salary_again` stands under `salary` of the same person, and `bank_again` under `bank`, as one entry with the name of the employer or the bank, so one missing paper is not shown and counted as two. Its text says that no paper with this name was found, not that the paper is surely missing: a paper without an issuer can be the one. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. The same line stands on P10 and P12.
 
 **Calls:** `GET .../checklist`, `PATCH .../checklist`.
 
@@ -1152,6 +1154,8 @@ States: empty "Nothing yet" per tab / waiting "0 tasks wait for unlock" with "Un
 | Theme | System, light, dark. Saved in this browser only | - |
 | Household (needs V) | Vault name; persons with name, role ("Person 1", "Partner", "Child", "Other person" for `PRIMARY`, `PARTNER`, `CHILD`, `OTHER`) and birth year if the pack needs it; add, change, remove | `GET /api/vault`, `PATCH /api/vault` |
 
+If the vault has `contentDamaged`, the household block shows empty fields and above them: "The name and the persons of your vault cannot be read. Enter them again. When you save, the old ones are lost for ever." (de: "Der Name und die Personen Ihres Tresors sind nicht lesbar. Geben Sie sie neu ein. Wenn Sie speichern, sind die alten für immer verloren.") Documents and returns stay, but they can name an old person. Then the person must be chosen again.
+
 If the vault is locked, the household block shows "Unlock to see this." with a button. If `/api/me` has no name or email, the block shows only the link to the login account.
 
 ### P23 Keys, `/settings/keys` (FR-03 to FR-05, FR-14, FR-17, FR-18, needs S)
@@ -1329,6 +1333,8 @@ Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and 
 | One document of a split scan | "The original scan stays until its last document is deleted." |
 | Text was sent to an AI provider | "The provider can keep the text for (time)." |
 | Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |
+| Year with `contentDamaged` | "This year cannot be opened. Only the entry of the year and its return are deleted. All documents stay." No year to type, because nobody knows it. The frozen copies as above |
+| Year that is in the list twice | "This year is in the list twice. Only this entry and its return are deleted. All documents stay." Type the year to confirm. The frozen copies as above |
 
 ### 14.7 Error screens
 

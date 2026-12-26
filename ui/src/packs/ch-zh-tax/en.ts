@@ -34,6 +34,10 @@ export const en: Record<string, string> = {
     "Pension, real estate, alimony, self-employment or inheritance",
   "ch-zh-tax.type.other": "Other",
   "ch-zh-tax.check.salary": "Salary certificate",
+  "ch-zh-tax.check.salary_again":
+    "Salary certificate of an employer of last year",
+  "ch-zh-tax.check.bank_again":
+    "Tax statement or statement of interest and capital of a bank of last year",
   "ch-zh-tax.check.bank":
     "Tax statement or statement of interest and capital of the bank",
   "ch-zh-tax.check.premiums": "Health insurance premiums",
@@ -49,6 +53,8 @@ export const en: Record<string, string> = {
   "ch-zh-tax.check.donations": "Donation receipts",
   "ch-zh-tax.check.education": "Bills for education or training",
   "ch-zh-tax.check.transport": "Travel pass for the way to work",
+  "ch-zh-tax.check.last_return": "Tax return of last year",
+  "ch-zh-tax.check.last_decision": "Tax decision of last year",
   "ch-zh-tax.field.period_from": "Salary period from",
   "ch-zh-tax.field.period_to": "Salary period to",
   "ch-zh-tax.field.free_transport": "Free transport to work",

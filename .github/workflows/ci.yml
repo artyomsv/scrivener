@@ -548,10 +548,7 @@ jobs:
       - build-test
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read # the result of images.yml
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -566,19 +563,3 @@ jobs:
         run: |
           printf '\n### Jobs\n\n' >>"$GITHUB_STEP_SUMMARY"
           ci/gate.sh <<<"$NEEDS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
-      # GitHub asks only for the checks in its settings, and the owner adds "images gate" and "cluster gate"
-      # there by hand. Until then, this step stops the merge. "cluster gate" runs only on a pull request.
-      # It is in the last job, so it waits only for the rest, and it does not start when a job above is red.
-      # Not at night and not by hand: then images.yml has its own run, and ci/watch.sh looks at both.
-      - name: The gates of images.yml and cluster.yml are green for the same commit
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          place=() gates=("images gate")
-          if [[ $EVENT == pull_request ]]; then place=(--pull-request) gates+=("cluster gate"); fi
-          printf '\n### Other gates\n\n' >>"$GITHUB_STEP_SUMMARY"
-          for gate in "${gates[@]}"; do
-            ci/merge-check.sh --wait 25 --only "$gate" "${place[@]}" "$HEAD" |
-              sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
-          done

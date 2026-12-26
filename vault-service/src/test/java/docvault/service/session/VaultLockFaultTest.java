@@ -53,7 +53,7 @@ class VaultLockFaultTest {
     void afterAFaultTheBrowserKeepsItsCookie() {
         VaultRef vault = memory.open();
         String user = memory.userOf(vault);
-        Login login = new Login(user, "TEST-login", Instant.EPOCH, "TEST", "TEST");
+        Login login = new Login(user, "TEST-login", Instant.EPOCH, true, "TEST", "TEST");
         SentCookie sent = new SentCookie();
         SessionName name = SessionName.sentBy(sent.context(), login).orElseThrow();
         memory.addSession(user, name, TestMemory.IDLE);
