@@ -11,7 +11,10 @@ import {
 // key travels. JavaScript cannot overwrite a text, so the texts here stay in memory until the browser
 // removes them. The bytes are overwritten.
 
-/** SAVE: a new code. TEST: the check of a new code. UNLOCK: an unlock or a fresh check. */
+/**
+ * SAVE: a new code. TEST: only the vault code fits, for the check of a new code and for the way back into
+ * the set-up. UNLOCK: an unlock or a fresh check.
+ */
 export type VaultCodeUse = "SAVE" | "TEST" | "UNLOCK";
 
 interface UseRules {

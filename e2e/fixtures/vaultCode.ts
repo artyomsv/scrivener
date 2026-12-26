@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { placesOfCode, watchRequests } from "./codeSearch.ts";
+import { isShown, placesOfCode, watchRequests } from "./codeSearch.ts";
 import { hideCodes, isCode } from "./codeText.ts";
 import { expect, test as base } from "./listeners.ts";
 
@@ -9,6 +9,11 @@ import { expect, test as base } from "./listeners.ts";
 /** At once like a password app, from the clipboard, or key by key. */
 export const WAYS = ["password app", "paste", "typing"] as const;
 export type Way = (typeof WAYS)[number];
+
+/** One group of a code on a sheet. */
+const GROUP = /(?<![0-9A-Z])[0-9A-HJKMNP-TV-Z]{4}(?![0-9A-Z])/g;
+
+const GROUPS = 9;
 
 /** Not "fill": its line in a log shows the value. */
 async function put(field: Locator, text: string): Promise<void> {
@@ -65,6 +70,29 @@ export class VaultCode {
     if (!(await this.places()).includes("field")) {
       throw new Error("The search does not find the vault code in its field.");
     }
+  }
+
+  /** Takes a new recovery key from its sheet. No field ever holds it. */
+  async readSheet(sheet: Locator): Promise<void> {
+    let text = "";
+    await expect
+      .poll(async () => {
+        const groups = (await sheet.allInnerTexts()).join(" ");
+        // The name of the app and the year stand before the 9 groups.
+        text = (groups.match(GROUP) ?? []).slice(-GROUPS).join("-");
+        return isCode(text) && !this.#codes.has(text);
+      })
+      .toBe(true);
+    this.#code = text;
+    this.#codes.add(text);
+    if (!(await this.isShown())) {
+      throw new Error("The search does not find the key on its sheet.");
+    }
+  }
+
+  /** True if the page still has the newest code or key as a text. */
+  async isShown(): Promise<boolean> {
+    return this.#code !== undefined && isShown(this.#page, this.#code);
   }
 
   async enter(field: Locator, way: Way): Promise<void> {
@@ -124,9 +152,10 @@ export const test = base.extend<OfTheTest>({
     await use(vaultCode);
     for (const error of testInfo.errors) hideInError(error, vaultCode);
     const places = await vaultCode.places();
+    // After a red test, Playwright writes the texts of the page into a file. The page can also show a code
+    // that this test has not read yet, or in a moment.
+    if (!page.isClosed()) await page.goto("about:blank");
     if (places.length === 0) return;
-    // After a red test, Playwright writes the texts of the page into a file.
-    await page.goto("about:blank");
     throw new Error(`The vault code stayed in: ${places.join(", ")}`);
   },
 });
