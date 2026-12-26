@@ -25,7 +25,7 @@ const TAGS = { tag: ["@pr", "@no-repeat", "@FR-03", "@NFR-67"] };
  */
 function filmCode(code: Locator): Promise<JSHandle<MediaStreamTrack>> {
   return code.evaluateHandle((image) => {
-    const shape = image.querySelector("path")?.getAttribute("d") ?? "";
+    const shape = image.firstElementChild?.getAttribute("d") ?? "";
     const canvas = document.createElement("canvas");
     canvas.width = 640;
     canvas.height = 480;

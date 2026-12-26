@@ -1,9 +1,9 @@
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
 
 // jsdom has no camera, no video and no canvas.
 
 export interface FakeCamera {
-  getUserMedia: ReturnType<typeof vi.fn>;
+  getUserMedia: Mock<() => Promise<unknown>>;
   stopTrack: ReturnType<typeof vi.fn>;
   /** The camera was pulled out. */
   pullOut: () => void;
@@ -22,7 +22,9 @@ export function startFakeCamera(): FakeCamera {
   const stream = {
     getTracks: () => [Object.assign(track, { stop: stopTrack })],
   };
-  const getUserMedia = vi.fn().mockResolvedValue(stream);
+  const getUserMedia = vi
+    .fn<() => Promise<unknown>>()
+    .mockResolvedValue(stream);
   const pictures: Uint8ClampedArray[] = [];
   // Not a new "navigator": the other functions of jsdom work only on the real one.
   Object.defineProperty(navigator, "mediaDevices", {

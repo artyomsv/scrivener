@@ -66,7 +66,7 @@ describe("the camera goes off", () => {
 
   it("at a stop while the browser asks for the permission", async () => {
     const answer = Promise.withResolvers<unknown>();
-    const stream: unknown = await camera.getUserMedia();
+    const stream = await camera.getUserMedia();
     camera.getUserMedia.mockReturnValue(answer.promise);
     const end = watch();
     off.abort();

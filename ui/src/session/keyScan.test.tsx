@@ -59,6 +59,12 @@ function values(): string[] {
     .map(({ value }) => value);
 }
 
+function firstField(): HTMLElement {
+  const [field] = screen.getAllByRole("textbox");
+  if (field === undefined) throw new Error("No field");
+  return field;
+}
+
 function button(name: string): HTMLElement {
   return screen.getByRole("button", { name });
 }
@@ -93,7 +99,7 @@ it("asks for no camera before the press", async () => {
 describe("a result", () => {
   it("is only text in the fields, and nothing is sent", async () => {
     await show();
-    fireEvent.input(screen.getAllByRole("textbox")[0] as HTMLElement, {
+    fireEvent.input(firstField(), {
       target: { value: "TEST" },
     });
     vi.mocked(decodeQR).mockReturnValue(CODE);
@@ -147,7 +153,8 @@ it("never shows the text of another code, and goes on", async () => {
   vi.mocked(decodeQR).mockReturnValue("https://example.org/CANARY-address");
   await scan();
   await screen.findByText(/^This is another code\./);
-  expect(document.body.innerHTML).not.toContain("CANARY");
+  expect(document.body.textContent).not.toContain("CANARY");
+  expect(screen.queryByRole("link")).toBeNull();
   expect(values()).toEqual(EMPTY);
   expect(camera.stopTrack).not.toHaveBeenCalled();
   vi.mocked(decodeQR).mockReturnValue(CODE);
@@ -205,7 +212,7 @@ describe("the camera goes off", () => {
   it("when the person sends a typed key", async () => {
     await show();
     await scan();
-    fireEvent.paste(screen.getAllByRole("textbox")[0] as HTMLElement, {
+    fireEvent.paste(firstField(), {
       clipboardData: { getData: () => GROUPS.join("-") },
     });
     press("TEST go");
@@ -224,7 +231,7 @@ it("a refused camera leaves the fields as they are", async () => {
     Object.assign(new Error("TEST"), { name: "NotAllowedError" }),
   );
   await show();
-  fireEvent.input(screen.getAllByRole("textbox")[0] as HTMLElement, {
+  fireEvent.input(firstField(), {
     target: { value: "TEST" },
   });
   press("Scan the code");
