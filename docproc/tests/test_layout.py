@@ -228,6 +228,15 @@ def test_an_amount_with_a_space_is_one_cell(amounts: tuple[str, str]) -> None:
     assert text.split("\n")[0] == f"a\t{first} {second}\t0.01"
 
 
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("gap", [4, 6])
+def test_a_quantity_beside_a_price_is_a_cell_of_its_own(gap: int) -> None:
+    rows = table(*[[(50, "a"), (200, "1"), (205 + gap, "000.01")]] * 2)
+    ((_, text),) = found(*rows)
+
+    assert text.split("\n")[0] == "a\t1\t000.01"
+
+
 def test_a_small_line_under_a_large_amount_is_another_line() -> None:
     assert found(line(50, 100, "0.01", 18), line(50, 119, "0.02", 6)) == [
         ("TITLE", "0.01"),

@@ -11,7 +11,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
 from docproc.page_text import SMALL_SIGN, Block, Kind, Line, Word, lines_of
-from docproc.places import Box, around, quarter
+from docproc.places import FOOT, Box, around, quarter
 from docproc.text_layer import Character, Layer
 
 # In heights of the text.
@@ -33,7 +33,6 @@ EDGE = 0.06  # of the page height: header and footer
 MIN_PICTURE = 0.01  # of the page
 MAX_PICTURES = 100
 
-_FOOT = 0.2  # the part of the height that is under the line
 _SHORT = 3  # letters beside a number, like a currency
 # 1 000.00 is one number. A font with a fixed width has a wide gap in it.
 _BEGIN, _NEXT = re.compile(r"\D?\d{1,3}"), re.compile(r"\d{3}(\D.*)?")
@@ -56,7 +55,7 @@ class _Piece:
     @property
     def base(self) -> float:
         """The height of the line on which the words stand."""
-        return self.box[3] - self.height * _FOOT
+        return self.box[3] - self.height * FOOT
 
     @property
     def is_running_text(self) -> bool:
@@ -143,8 +142,9 @@ def _joined(row: _Row) -> _Row:
     end = 0.0
     for piece in row:
         height = min(piece.height, groups[-1][1][-1][3] - groups[-1][1][-1][1]) if groups else 0
-        numbers = groups and _are_two_numbers(groups[-1][0][-1].text, piece.words[0].text)
-        if groups and piece.box[0] - end <= (SAME_NUMBER if numbers else SAME_CELL) * height:
+        gap = piece.box[0] - end
+        numbers = groups and _are_two_numbers(groups[-1][0][-1].text, piece, gap)
+        if groups and gap <= (SAME_NUMBER if numbers else SAME_CELL) * height:
             groups[-1][0].extend(piece.words)
             groups[-1][1].append(piece.box)
             end = max(end, piece.box[2])
@@ -154,10 +154,14 @@ def _joined(row: _Row) -> _Row:
     return [_Piece(words, around(boxes)) for words, boxes in groups]
 
 
-def _are_two_numbers(one: str, other: str) -> bool:
-    return all(
+def _are_two_numbers(one: str, piece: _Piece, gap: float) -> bool:
+    """Not when the gap is one letter wide, as in a font with a fixed width, and they fit together."""
+    other = piece.words[0].text
+    letter = (piece.box[2] - piece.box[0]) / (sum(len(word.text) + 1 for word in piece.words) - 1)
+    is_one = _BEGIN.fullmatch(one) and _NEXT.fullmatch(other) and abs(gap - letter) < letter / 20
+    return not is_one and all(
         any(map(str.isdigit, word)) and not any(map(str.isalpha, word)) for word in (one, other)
-    ) and not (_BEGIN.fullmatch(one) and _NEXT.fullmatch(other))
+    )
 
 
 def _usual_height(pieces: Sequence[_Piece]) -> float:

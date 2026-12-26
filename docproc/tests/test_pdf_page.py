@@ -183,12 +183,22 @@ def test_a_hidden_sign_does_not_join_two_numbers() -> None:
     ],
 )
 def test_the_sign_of_a_note_is_no_digit_of_an_amount(turn: str, x: int, y: int) -> None:
-    page = (
-        text(x, y, LINE, turn=turn)
-        + f"BT /F 10 Tf {turn} 300 400 Tm (100) Tj /F 6 Tf 4 Ts (2) Tj ET\n".encode()
-    )
+    for rise in (4, -1.5):
+        behind = f"(100) Tj /F 6 Tf {rise} Ts (2) Tj"
+        before = f"/F 6 Tf {rise} Ts (2) Tj /F 10 Tf 0 Ts (100) Tj"
+        for signs, result in ((behind, "100 2"), (before, "2 100")):
+            page = (
+                text(x, y, LINE, turn=turn) + f"BT /F 10 Tf {turn} 300 400 Tm {signs} ET".encode()
+            )
 
-    assert "100 2" in [words for _, words in blocks(read(pdf(page)))]
+            assert result in [words for _, words in blocks(read(pdf(page)))]
+
+
+@pytest.mark.parametrize("small", [5, 8, 9.9])
+def test_small_decimals_on_the_same_line_belong_to_the_amount(small: float) -> None:
+    page = text(50, 700, LINE) + f"BT /F 10 Tf 50 600 Td (0.) Tj /F {small} Tf (01) Tj ET".encode()
+
+    assert blocks(read(pdf(page)))[1] == ("TEXT", "0.01")
 
 
 @pytest.mark.covers("FR-22")

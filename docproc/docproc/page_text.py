@@ -9,7 +9,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from docproc.places import Box, Sheet, around, quarter
+from docproc.places import FOOT, Box, Sheet, around, quarter
 from docproc.text_layer import UNKNOWN, Character
 
 MAX_CHARACTERS = 200_000
@@ -126,9 +126,12 @@ def _is_raised(one: Character, other: Character) -> bool:
 
 
 def _foot(one: Character) -> float:
-    """The lower edge as a reader of the line sees it. A larger number is higher."""
+    """The height of the line as its reader sees it. A larger number is higher."""
     x0, y0, x1, y1 = around([one.box])
-    return {90: -x1, 180: -y1, 270: x0}.get(quarter(one.angle) or 0, y0)
+    lower, upper = {90: (-x1, -x0), 180: (-y1, -y0), 270: (x0, x1)}.get(
+        quarter(one.angle) or 0, (y0, y1)
+    )
+    return lower + (upper - lower) * FOOT
 
 
 def build(blocks: Iterable[Block]) -> PageText:

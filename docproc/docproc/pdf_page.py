@@ -14,17 +14,13 @@ from pypdfium2 import PdfDocument, PdfiumError, PdfMatrix, PdfPage
 
 from docproc.layout import blocks_of
 from docproc.page_text import MAX_CHARACTERS, PageText, TooMuchText, build
-from docproc.places import Box, Sheet, quarter
+from docproc.places import ABOVE, BELOW, Box, Sheet, quarter
 from docproc.text_layer import Character, Choice, Layer, choose
 from docproc.turn import turn_of
 
 # Pieces of text, lines, areas, pictures and forms, and then notes. Above it nobody looks at each one.
 MAX_PARTS = 200_000
 MAX_NOTES = 10_000
-
-# How far the letters go above and below their line, in sizes of the text. The font also has such
-# numbers, but a bad one makes one line as high as three, and the letters of one line differ.
-_ABOVE, _BELOW = 0.95, 0.25
 
 # PDFium gives this for a hyphen at the end of a line, and then no line end.
 _HYPHEN_AND_LINE_END = 2
@@ -127,7 +123,7 @@ def _even(box: Box, origin: tuple[float, float], up: tuple[float, float], turn: 
     if turn is None:
         return box
     side = 1 if turn % 180 == 0 else 0
-    first, last = sorted((origin[side] - up[side] * _BELOW, origin[side] + up[side] * _ABOVE))
+    first, last = sorted((origin[side] - up[side] * BELOW, origin[side] + up[side] * ABOVE))
     return (box[0], first, box[2], last) if side else (first, box[1], last, box[3])
 
 
