@@ -10,11 +10,13 @@ import docvault.service.db.Tx;
 import docvault.service.period.dao.FilingDao;
 import docvault.service.period.dao.PeriodDao;
 import docvault.service.vault.DataKeyName;
+import docvault.service.vault.RecordName;
 import docvault.service.vault.TestDataKeys;
 import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.TwoTransactions;
 import docvault.service.vault.dao.VaultRef;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -117,6 +119,59 @@ class PeriodDeletionTest {
         assertEquals("0 0 0 0", counts(user));
     }
 
+    /** The key of the new version is not there yet when the deletion starts. */
+    @Test
+    void aVersionThatComesAtTheSameTimeLeavesNoKey() throws Exception {
+        String user = vaults.add();
+        PeriodId id = vaults.with(user, PeriodDeletionTest::addPeriod);
+        FilingId filing = vaults.with(user, (tx, vault) -> addReturn(tx, vault, id));
+
+        assertTrue(
+                two.secondWaits(
+                        user,
+                        (tx, vault) -> {
+                            assertTrue(FILINGS.update(tx, vault, filing, 1, BYTES));
+                            return addKey(tx, vault, "filing", filing.value(), 2);
+                        },
+                        (tx, vault) -> DELETION.delete(tx, vault, id)));
+
+        assertEquals("0 0 0 0", counts(user));
+    }
+
+    @Test
+    void aFrozenCopyThatComesAtTheSameTimeLeavesNoKey() throws Exception {
+        String user = vaults.add();
+        PeriodId id = vaults.with(user, PeriodDeletionTest::addPeriod);
+        FilingId filing = vaults.with(user, (tx, vault) -> addReturn(tx, vault, id));
+
+        assertTrue(
+                two.secondWaits(
+                        user,
+                        (tx, vault) -> addCopy(tx, vault, filing),
+                        (tx, vault) -> DELETION.delete(tx, vault, id)));
+
+        assertEquals("0 0 0 0", counts(user));
+    }
+
+    /** The planted fault: a deletion that takes no lock before it deletes the keys. */
+    @Test
+    void withoutTheLocksTheKeysStay() throws Exception {
+        String user = vaults.add();
+        PeriodId id = vaults.with(user, PeriodDeletionTest::addPeriod);
+        List<RecordName> seen = List.of(new RecordName("period", id.value()));
+
+        assertTrue(
+                two.secondWaits(
+                        user,
+                        (tx, vault) -> addReturn(tx, vault, id),
+                        (tx, vault) -> {
+                            KEYS.deleteAll(tx, vault, seen);
+                            return PERIODS.delete(tx, vault, id);
+                        }));
+
+        assertEquals("0 0 0 3", counts(user));
+    }
+
     private static boolean delete(String user, PeriodId id) {
         return vaults.holds(user, (tx, vault) -> DELETION.delete(tx, vault, id));
     }
@@ -139,18 +194,21 @@ class PeriodDeletionTest {
         FilingId id = new FilingId(UUID.randomUUID());
         assertTrue(FILINGS.add(tx, vault, id, period, BYTES));
         addKey(tx, vault, "filing", id.value(), 1);
-        for (int copy = 0; copy < 2; copy++) {
-            UUID frozen = UUID.randomUUID();
-            tx.update(
-                    ADD_FROZEN,
-                    statement -> {
-                        statement.setObject(1, frozen);
-                        statement.setObject(2, vault.id().value());
-                        statement.setObject(3, id.value());
-                    });
-            addKey(tx, vault, "frozen_filing", frozen, 1);
-        }
+        addCopy(tx, vault, id);
+        addCopy(tx, vault, id);
         return id;
+    }
+
+    private static UUID addCopy(Tx tx, VaultRef vault, FilingId filing) {
+        UUID id = UUID.randomUUID();
+        tx.update(
+                ADD_FROZEN,
+                statement -> {
+                    statement.setObject(1, id);
+                    statement.setObject(2, vault.id().value());
+                    statement.setObject(3, filing.value());
+                });
+        return addKey(tx, vault, "frozen_filing", id, 1);
     }
 
     private static UUID addKey(Tx tx, VaultRef vault, String type, UUID record, int version) {
