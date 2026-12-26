@@ -41,7 +41,7 @@ context_files() { # folder
 
 test_context() {
   local app=vault-service/build/quarkus-app file folder=$work/context
-  local good=(LICENSE NOTICE deploy/images/java.options "build/licences/Maven~TEST~1.txt"
+  local good=(LICENSE NOTICE deploy/images/java.options deploy/images/docproc-root.py "build/licences/Maven~TEST~1.txt"
     ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
     "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
     deploy/keycloak/realm-docvault.json deploy/keycloak/refused-passwords.txt deploy/keycloak/start.sh

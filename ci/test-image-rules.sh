@@ -85,7 +85,7 @@ LABEL org.opencontainers.image.title=docproc
 USER 10001:10001"
 good "vault-service keeps its rules" vault-service "$service"
 good "a gateway without a shell keeps its rules" gateway test-rules:gateway
-good "a docproc without network tools keeps its rules" docproc test-rules:docproc
+good "a docproc without a shell keeps its rules" docproc test-rules:docproc
 
 make root "FROM $service
 USER 0"
@@ -143,6 +143,16 @@ COPY java-with-warning /usr/bin/curl
 COPY java-with-warning /usr/local/bin/x86_64-linux-gnu-gcc-14"
 finds "a network tool and a compiler in docproc" docproc network no_network_tools \
   "there is /usr/bin/curl" "there is /usr/local/bin/x86_64-linux-gnu-gcc-14"
+
+make docproc-shell "FROM test-rules:docproc
+COPY java-with-warning /usr/bin/dash"
+finds "a shell in docproc" docproc docproc-shell no_shell "there is /usr/bin/dash"
+make installer "FROM test-rules:docproc
+COPY java-with-warning /usr/bin/apt-get
+COPY java-with-warning /usr/bin/dpkg
+COPY java-with-warning /opt/venv/bin/pip3.13"
+finds "the package managers in docproc" docproc installer no_package_manager \
+  "there is /usr/bin/apt-get" "there is /usr/bin/dpkg" "there is /opt/venv/bin/pip3.13"
 
 options() { # name of the image, command that changes /app/java.options
   make "$1" "FROM $service

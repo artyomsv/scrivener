@@ -86,12 +86,15 @@ jobs:
           "The web server forwards /api and writes no body to a file" ci/test-web-proxy.sh --
           "The rules of the images find planted faults" ci/test-image-rules.sh --
           "Scan the images and write their parts lists" ci/image-scan.sh warn
-      # Reads the parts lists of the step above. A part that may not be public stops the push and not a
-      # merge, so here it is only a warning.
-      - name: Each part of the images may be public
+      # They read the parts lists of the step above. A library that these lists cannot see is red. A part
+      # that may not be public stops the push and not a merge, so here it is only a warning.
+      - name: The parts lists see each library, and each part may be public
         id: licences
         if: ${{ !cancelled() && steps.checks.outcome == 'success' }}
-        run: ci/image-licences.sh warn
+        run: |
+          ci/image-parts.sh
+          ci/test-image-parts.sh
+          ci/image-licences.sh warn
       # After all others, because the stack still runs at the end and needs the ports of the steps above.
       - name: The browser tests are green in the real stack and find planted faults
         id: browser-set

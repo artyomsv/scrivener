@@ -45,21 +45,24 @@ RUN python -m venv --without-pip /opt/venv \
     --no-compile --no-deps --only-binary :all: --require-hashes --requirement /build/requirements.txt \
   && rm /opt/venv/bin/[Aa]ctivate*
 
-# apt checks the signature of each package, and Debian deletes old versions like Alpine. Nobody installs a
-# package later, so the installer of Python goes away.
+# apt checks the signature of each package, and Debian deletes old versions like Alpine. This is only the
+# source of the files: docproc-root.py takes what docproc needs.
 # hadolint ignore=DL3006
-FROM ${FOREIGN_PYTHON} AS docproc-base
-# hadolint ignore=DL3005,DL3008
+FROM ${FOREIGN_PYTHON} AS docproc-system
+# hadolint ignore=DL3005,DL3008,DL3009
 RUN apt-get update \
   && apt-get upgrade --yes \
   && apt-get install --yes --no-install-recommends locales \
   && echo "de_DE.UTF-8 UTF-8" >/etc/locale.gen \
   && locale-gen \
-  && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb /var/log/apt /var/log/dpkg.log \
-  && python -m pip uninstall --yes --quiet --root-user-action ignore pip \
-  && rm -r /usr/local/lib/python3.13/ensurepip \
   && groupadd --gid 10001 docproc \
-  && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /work/home --shell /usr/sbin/nologin docproc \
-  && mkdir /work
+  && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /work/home --shell /usr/sbin/nologin docproc
 COPY --from=docproc-packages /opt/venv /opt/venv
-ENV PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin LANG=de_DE.UTF-8
+COPY deploy/images/docproc-root.py /build/
+RUN mkdir /system /packages && python /build/docproc-root.py /system /packages
+
+# Without a shell and without apt. A new version of a Python package changes only the second layer.
+FROM scratch AS docproc-base
+COPY --from=docproc-system /system/ /
+COPY --from=docproc-system /packages/ /
+ENV PATH=/opt/venv/bin:/usr/local/bin LANG=de_DE.UTF-8

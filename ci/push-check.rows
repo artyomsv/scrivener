@@ -72,83 +72,19 @@ own      ops-tools      ops/keycloak/start.sh  Our programs and settings for wor
 
 own      docproc        app/contract/v1/*.json  Our schemas of the job contract
 own      docproc        app/docproc/*.py  Our program
-foreign  docproc        etc/.pwd.lock  The empty lock of the list of users
-foreign  docproc        etc/apt/apt.conf.d/docker-*  The settings of Debian for images
-foreign  docproc        etc/apt/sources.list.d/debian.sources  The addresses of the packages of Debian
-foreign  docproc        etc/ca-certificates.conf  The install of ca-certificates writes its list
-foreign  docproc        etc/dpkg/dpkg.cfg.d/docker  The settings of Debian for images
-foreign  docproc        etc/dpkg/dpkg.cfg.d/docker-apt-speedup  The settings of Debian for images
-foreign  docproc        etc/environment  A setting that the install of Debian writes
-foreign  docproc        etc/fstab  A setting that the install of Debian writes
-foreign  docproc        etc/gshadow  The list of users. Each install or new user changes it
-foreign  docproc        etc/gshadow-  The list of users. Each install or new user changes it
-foreign  docproc        etc/hostname  A setting that the install of Debian writes
-foreign  docproc        etc/inputrc  A setting that the install of Debian writes
 foreign  docproc        etc/ld.so.cache  ldconfig writes the list of the libraries
-own      docproc        etc/locale.conf  The German locale of our build, and its settings
-own      docproc        etc/locale.gen  The German locale of our build, and its settings
-foreign  docproc        etc/motd  A setting that the install of Debian writes
-foreign  docproc        etc/networks  A setting that the install of Debian writes
 foreign  docproc        etc/nsswitch.conf  A setting that the install of Debian writes
-foreign  docproc        etc/pam.d/common-*  The install of PAM writes it
-foreign  docproc        etc/profile  A setting that the install of Debian writes
-foreign  docproc        etc/resolv.conf  A setting that the install of Debian writes
-foreign  docproc        etc/security/opasswd  The install of PAM writes it
-foreign  docproc        etc/shells  The install of the shells writes it
 foreign  docproc        etc/ssl/certs/ca-certificates.crt  The public certificates in one file
-foreign  docproc        etc/subgid  The list of users. Each install or new user changes it
-foreign  docproc        etc/subgid-  The list of users. Each install or new user changes it
-foreign  docproc        etc/subuid  The list of users. Each install or new user changes it
-foreign  docproc        etc/subuid-  The list of users. Each install or new user changes it
 own      docproc        opt/venv/.gitignore  The Python environment of our build. Python writes this file
 own      docproc        opt/venv/bin/*  The Python environment of our build
 own      docproc        opt/venv/pyvenv.cfg  The Python environment of our build
 foreign  docproc        opt/venv/lib/python3.*/site-packages/*.dist-info/RECORD  The list of the files of a Python package
-foreign  docproc        root/.bashrc  The standard settings of the shell of Debian
-foreign  docproc        root/.profile  The standard settings of the shell of Debian
-foreign  docproc        root/.python_history  The Python image leaves it
-foreign  docproc        root/.wget-hsts  The Python image leaves it. It names only python.org
 own      docproc        usr/lib/locale/locale-archive  The German locale of our build, and its settings
 foreign  docproc        usr/local/bin/*  Python, without a package of the system
-foreign  docproc        usr/local/include/python3.*/**  Python, without a package of the system
 foreign  docproc        usr/local/lib/libpython3*.so*  Python, without a package of the system
-foreign  docproc        usr/local/lib/pkgconfig/python*.pc  Python, without a package of the system
 foreign  docproc        usr/local/lib/python3.*/**  Python, without a package of the system
-foreign  docproc        usr/local/share/man/man1/python3.*.1  Python, without a package of the system
-foreign  docproc        usr/sbin/policy-rc.d  The settings of Debian for images
-foreign  docproc        var/cache/apt/archives/lock  apt writes its lists and locks
-foreign  docproc        var/cache/debconf/*  debconf writes the answers of the installs
-foreign  docproc        var/cache/ldconfig/aux-cache  ldconfig writes the list of the libraries
-foreign  docproc        var/lib/apt/extended_states  apt writes its lists and locks
-foreign  docproc        var/lib/apt/lists/deb.debian.org_debian*_InRelease  apt writes its lists and locks
-foreign  docproc        var/lib/apt/lists/lock  apt writes its lists and locks
-foreign  docproc        var/lib/dpkg/alternatives/*  dpkg writes its lists and locks
-foreign  docproc        var/lib/dpkg/arch-native  dpkg writes its lists and locks
-foreign  docproc        var/lib/dpkg/available  dpkg writes its lists and locks
-foreign  docproc        var/lib/dpkg/cmethopt  dpkg writes its lists and locks
-foreign  docproc        var/lib/dpkg/diversions*  dpkg writes its lists and locks
 foreign  docproc        var/lib/dpkg/info/*  dpkg writes its lists and locks
-foreign  docproc        var/lib/dpkg/lock*  dpkg writes its lists and locks
 foreign  docproc        var/lib/dpkg/status*  dpkg writes its lists and locks
-foreign  docproc        var/lib/dpkg/triggers/*  dpkg writes its lists and locks
-foreign  docproc        var/lib/pam/account  The install of PAM writes it
-foreign  docproc        var/lib/pam/auth  The install of PAM writes it
-foreign  docproc        var/lib/pam/password  The install of PAM writes it
-foreign  docproc        var/lib/pam/seen  The install of PAM writes it
-foreign  docproc        var/lib/pam/session  The install of PAM writes it
-foreign  docproc        var/lib/pam/session-noninteractive  The install of PAM writes it
-foreign  docproc        var/lib/shells.state  The state of the list of shells
-foreign  docproc        var/lib/systemd/deb-systemd-helper-enabled/*.timer.dsh-also  The names of the timers of Debian. No timer runs here
-foreign  docproc        var/lib/systemd/deb-systemd-helper-enabled/timers.target.wants/*.timer  The names of the timers of Debian. No timer runs here
-foreign  docproc        var/log/alternatives.log  A log of the installs in the Python image, or an empty log
-foreign  docproc        var/log/apt/eipp.log.xz  A log of the installs in the Python image, or an empty log
-foreign  docproc        var/log/apt/history.log  A log of the installs in the Python image, or an empty log
-foreign  docproc        var/log/apt/term.log  A log of the installs in the Python image, or an empty log
-foreign  docproc        var/log/btmp  A log of the installs in the Python image, or an empty log
-foreign  docproc        var/log/dpkg.log  A log of the installs in the Python image, or an empty log
-foreign  docproc        var/log/lastlog  A log of the installs in the Python image, or an empty log
-foreign  docproc        var/log/wtmp  A log of the installs in the Python image, or an empty log
-fingerprint  docproc  GPG_KEY  The key that signs Python, from the settings of its public image
 
 own      test-push      TEST-file  The only file of the first public image (section 4.12)
 
@@ -160,10 +96,6 @@ known  apk:openssl  generic-api-key  usr/bin/openssl  package  Names of options
 known  apk:rclone  docvault-code-compact  usr/bin/rclone  package  A row of letters in the program
 known  apk:rclone  docvault-code-groups  usr/bin/rclone  package  A row of letters in the program
 known  apk:rclone  generic-api-key  usr/bin/rclone  package  Names of settings
-known  deb:debconf  picture  usr/share/pixmaps/debian-logo.png  package  The picture of Debian
-known  deb:openssl  generic-api-key  usr/bin/openssl  package  Names of options
-known  deb:perl-base  docvault-code-compact  usr/lib/x86_64-linux-gnu/perl-base/Config_heavy.pl  package  A row of letters in Perl
-known  deb:perl-base  docvault-code-groups  usr/lib/x86_64-linux-gnu/perl-base/unicore/To/NFKCCF.pl  package  A table of characters
 known  image:java-jdk-25.0.5.1+2  generic-api-key  opt/java/openjdk/conf/security/java.security  458148af3f0c8499355e562b12e0b83ddc1fa487b4a452b9c485a47eeac99aaa  An example in a comment
 known  image:python-3.13.18  closed-archive  var/log/apt/eipp.log.xz  8fbdda7e0ebdf6dbe11f447631127e349815ff127f0fe52a2ffdc8dcaa44f3f5  A log of an install in the Python image. Our build deletes it
 known  image:python-3.13.18  closed-archive  var/log/apt/eipp.log.xz  04f1ac4abd38344495d08eb1a41eddb4e9055b1670617eb8c8efaed3e6dd7b8b  A log of an install in the Python image. Our build deletes it
