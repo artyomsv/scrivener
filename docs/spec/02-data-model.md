@@ -184,8 +184,8 @@ SQL errors:
 | `40001`, `40P01` | Serialisation fault, deadlock | Repeat the whole block once. Then `service_unavailable` |
 | none on `idempotency_key_pk` | Second request with the same key. The `INSERT` has `ON CONFLICT DO NOTHING`: it waits for the first transaction and then adds no row | Replay, see [03, section 5](03-api.md) |
 | none on `vault_owner_uq` | Two `POST /api/vault` of one user at the same time. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | `vault_exists` for the second one |
-| none on `index_snapshot_pkey` | Two first snapshots of one vault at the same time. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | None. The second save ends without a change |
 | none on `filing_period_uq` | A second return for one period. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | `state_conflict` for the second one |
+| none on `index_snapshot_pkey` | Two first snapshots of one vault at the same time. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | None. The second save ends without a change |
 | `23505` on `unlock_method_one_new_uq` | Two replacements of the same kind at the same time | `state_conflict` |
 | `23505` on `key_change_one_running_uq` | A second key change while one runs | `key_change_running` |
 | `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |
@@ -216,10 +216,10 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - Every DAO method of a V table takes a `VaultRef`. It is the one type of a `dao` package that the DAOs and services of other features may name (T-ARC-07). So a child row cannot be read before its vault (DAO principle).
 - "Not found" and "belongs to another user" give the same empty answer.
 - `LockedRecord` is in `docvault.service.vault`, so the DAO of each feature can give it. Row and key come from one statement, so the key always fits the version. A row without its key is a fault in our code, not "not found".
-- `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document and the ID of its upload. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
-- `UploadDao.update` and `DocumentDao.update` refuse with `version_conflict` or `not_found` themselves (statement 13.3). `IndexSnapshotDao` answers yes or no, because no user waits for a snapshot.
 - `FilingDao` gives a `LockedFiling`: the `LockedRecord` of the return and the ID of its period.
 - `DataKeys` of `docvault.service.vault` deletes the data keys of a record for the other features, because they may not use `DataKeyDao`. It takes the names of the records (`RecordName`: type and ID) and deletes the keys of all their versions.
+- `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document and the ID of its upload. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
+- `UploadDao.update` and `DocumentDao.update` refuse with `version_conflict` or `not_found` themselves (statement 13.3). `IndexSnapshotDao` answers yes or no, because no user waits for a snapshot.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
 - `AccessLogDao.add` finds the `LogUserId` of the transaction itself. If the user has no row, it fails: no action ends without its line.

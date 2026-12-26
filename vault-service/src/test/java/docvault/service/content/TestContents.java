@@ -101,6 +101,22 @@ final class TestContents {
                             new NotNeeded("TEST-pack.check.a", Instant.EPOCH),
                             new NotNeeded("TEST-pack.check.b", Instant.ofEpochMilli(1))));
 
+    static final FilingContentV1 FILING =
+            new FilingContentV1(
+                    "TEST-version",
+                    List.of(
+                            new OwnEntry(
+                                    "TEST-pack.own.a",
+                                    Optional.of(new Money(new BigDecimal("0.01"), "CHF")),
+                                    Optional.empty(),
+                                    Optional.of("TEST-note")),
+                            new OwnEntry(
+                                    "TEST-pack.own.b",
+                                    Optional.empty(),
+                                    Optional.of("TEST-text"),
+                                    Optional.empty())),
+                    Optional.of("00".repeat(32)));
+
     private static final Optional<Place> PLACE = Optional.of(place(1, "0.1", "0.2", "0.3", "0.25"));
 
     static final DocumentContentV1 DOCUMENT =
@@ -151,22 +167,6 @@ final class TestContents {
                             new IndexFile("TEST-segments_1", id(4), 0, "11".repeat(32))),
                     "22".repeat(32));
 
-    static final FilingContentV1 FILING =
-            new FilingContentV1(
-                    "TEST-version",
-                    List.of(
-                            new OwnEntry(
-                                    "TEST-pack.own.a",
-                                    Optional.of(new Money(new BigDecimal("0.01"), "CHF")),
-                                    Optional.empty(),
-                                    Optional.of("TEST-note")),
-                            new OwnEntry(
-                                    "TEST-pack.own.b",
-                                    Optional.empty(),
-                                    Optional.of("TEST-text"),
-                                    Optional.empty())),
-                    Optional.of("00".repeat(32)));
-
     private TestContents() {}
 
     static List<Case<?>> all() {
@@ -175,9 +175,9 @@ final class TestContents {
                 new Case<>(new VaultFormat(), VAULT),
                 new Case<>(new UnlockMethodFormat(), UNLOCK_METHOD),
                 new Case<>(new PeriodFormat(), PERIOD),
+                new Case<>(new FilingFormat(), FILING),
                 new Case<>(new DocumentFormat(), DOCUMENT),
-                new Case<>(new IndexSnapshotFormat(), INDEX_SNAPSHOT),
-                new Case<>(new FilingFormat(), FILING));
+                new Case<>(new IndexSnapshotFormat(), INDEX_SNAPSHOT));
     }
 
     private static <T> Attribute<T> found(T value) {
