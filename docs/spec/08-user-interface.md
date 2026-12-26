@@ -122,15 +122,15 @@ flowchart TD
   S -- enough --> P
 ```
 
-- In `CLOSING`, the pages P21, P22, P24, P25, P27 and P31 stay open. All others go to P27.
+- In `CLOSING`, the pages P21, P22, P24, P25, P27 and P31 stay open. All others go to P27. P24 shows only the notice about the closing account and no list: all vault sessions have ended with the account, and its paths answer `account_closing` ([03](03-api.md), section 2).
 - An unknown state of a newer service opens no page: screen X4.
 - The guard only shows the page that helps. It replaces no check of the service.
 - A user with a role but no vault can use the admin pages. P02 shows a link to them.
 - When the vault is ready, the set-up never starts again: P02 opens P03 in `LOCKED` and the home page in `OPEN`.
 - A missing role shows "Page not found", not "Forbidden".
-- **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
+- **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. A logout deletes the path. When a login ends by itself, the path stays in this tab, also when the next login is one of another person: then it can hold the ID of a record of the person before. The service answers 404 for it. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
 - **Reason for the welcome page.** The same file stores why the user comes to P01, because a logout is a page load by way of Keycloak: `LOGIN_ENDED`, `LOGGED_OUT` or `ACCOUNT_DELETED` (key `docvault.reason`). P01 reads it once and deletes it. Any other text is ignored. The reason is never in the address: else a foreign link could say "Your account is deleted."
-- **Reason for the unlock page.** "Lock now" loads the app again, so the same file stores why the vault is locked: `USER_LOCK` or `IDLE` (key `docvault.lock`). P03 reads it once and deletes it. Any other text is ignored.
+- **Reason for the unlock page.** The button "Lock now" of the error screen X4 loads the app again, so the same file stores why the vault is locked: `USER_LOCK` or `IDLE` (key `docvault.lock`). P03 reads it once and deletes it. Any other text is ignored.
 - **Focus.** At a change of the page, the heading gets the focus. On P03 the field for the vault code gets it, also on the first page, because it is the one task of the page.
 
 ### 2.4 Code splitting
@@ -258,7 +258,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 
 | Code | Reaction before the page sees the error |
 |---|---|
-| `login_required` | Clear all (section 4), go to `/welcome` with the message "Your login ended". No automatic redirect to Keycloak, so there is no loop |
+| `login_required` | Clear all (section 4), send `logged-out` to the other tabs, go to `/welcome` with the message "Your login ended". No automatic redirect to Keycloak, so there is no loop |
 | `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault |
 | `vault_setup_incomplete` | Go to `/setup` |
 | `account_closing` | Go to `/settings/account` |
@@ -302,18 +302,26 @@ FR-06, FR-15, NFR-67.
 1. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`).
 2. Abort the signal of the open period and raise its number. Late answers are thrown away.
 3. Abort running uploads. The files that were not sent stay in `pendingFiles`, without a name on the screen.
-4. Remove all queries with the key `open`, and clear the mutation cache.
-5. Revoke all `blob:` URLs. Clear the memory store.
+4. Reset and remove all queries with the key `open` (without the reset, a page that stays keeps its last data), and clear the mutation cache.
+5. Revoke all `blob:` URLs. Clear the memory store, the toasts and the texts for a screen reader.
 6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`.
 7. If the page needs V: go to `/unlock` with `replace`. If the page needs only L or S (for example P21), it stays.
 
-For "Lock now", the page is cleared first. Then `POST /api/vault/lock` is sent. If this call fails, the unlock page shows: "This page is empty, but the server did not answer. The vault can stay open until 00:00." with "Try again".
+For "Lock now", the page is cleared first. Then `POST /api/vault/lock` is sent. Until the answer, the page says that the server is locking the vault. "You locked your vault." comes only after the 204. The call has a time limit of 10 seconds (T). If it fails, the unlock page shows: "This page is empty, but the server did not answer. The vault can stay open until 00:00." with "Try again". After an answer with an error, the first sentence is "This page is empty, but the server answered with an error." The word "Locked" stands nowhere then, in no tab (section 6.2): a tab that another tab has locked says "Not sure if locked" as long as `/api/me` says `OPEN`. If the tab that locks is closed before the answer, the other tabs say this until they ask `/api/me` the next time. The time is the nearer one of `totalEndsAt` and the idle time from now (L01, `idleSeconds` of `/api/public-config`), by the clock of the server (section 3.7). It is not `idleEndsAt`: the value in the page can be old, and then the text would name a time that is too early. If the page does not know `totalEndsAt`, the text says "until its time is over". For "Lock everywhere" the text names no time, because another device can stay open for longer: "Vaults can stay open, also on other devices."
+
+A page that stays (for example P23) reads no path with the key `open` until `/api/me` no longer says `OPEN` or until an unlock: before the lock call is over, the server would still give the names.
+
+The answer of the lock call deletes the vault cookie. So an unlock waits in this tab for the end of a running lock call. If another tab has unlocked in the meantime, the 204 locks the page again. This late answer can end the new session too, and that is safe. A fault says nothing then.
+
+After a lock, the page counts as locked until an unlock in this tab or the message `opened`, also when `/api/me` still says `OPEN`. A reload ends this: then only the answer of the server counts. In `SETUP` nothing is locked in the page: the data goes away, and the set-up goes on.
+
+**Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 2, 4 and 5. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
 
 **Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
 
 **What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet. They are files of the user's own device, and only their number is shown. A logout or a reload drops them. Nothing else stays.
 
-**Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
+**Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `locked`, a tab does the steps 1 to 7 without step 6; a tab that is locked already only asks `/api/me` again, as each tab does after `locked`. An answer from before an `opened` does not count as locked. "Lock now" sends `locked` before the call and again after its end: a tab that starts during the call does not hear the first message and can read `OPEN`. `logged-out` is sent at "Log out", at `login_required` and when `/api/me` says `ANONYMOUS`: a logout in a new tab (middle click) is seen only there. A tab that is `ANONYMOUS` itself ignores it, and so does a page that needs no login and knows no user. After `logged-out`, a tab clears all, deletes the return path and opens `/welcome` with "Your login ended."; a page that needs no login loads again. After `preferences`, a tab reads the theme and the language again. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
 
 **Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count.
 
@@ -418,8 +426,8 @@ Phone
 | Part | Content and behaviour |
 |---|---|
 | Skip link | First focus on each page. Goes to `main` |
-| Vault state button | `LockState`: icon and word "Open" with full minutes left until the nearer end time, or "Locked". Without the end times from the server it shows only the word. Not shown before the user has a vault. The menu has: "Stay open", "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
-| Lock now | Always visible when the vault is open. Shortcut `Ctrl+Shift+L` (T); it works on each page, also in an input |
+| Vault state button | `LockState`: icon and word "Open" with full minutes left until the nearer end time, or "Locked". From "Lock now" until the answer of the server it says "Locking the vault" (de: "Tresor wird gesperrt"), and after a failed call "Not sure if locked" (de: "Unklar, ob gesperrt"), both with the open lock. On a phone, the words are "Locking" and "Not sure" (de: "Wird gesperrt", "Unklar"). Without the end times from the server it shows only the word. Not shown before the user has a vault. The menu has: "Stay open", "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
+| Lock now | Always visible when the vault is open. A shortcut comes later with a key that no browser and no common password app uses |
 | Notice bar | One line, the most important one of: the vault was not locked; no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; a new vault code or recovery key is not finished; recovery key was used, make a new one |
 | Navigation | Real links in `nav`. The current page has `aria-current="page"`. Questions shows the number of open questions as text |
 | More (phone) | Search, Questions, Sources, Activity, Settings, Admin, Log out |
@@ -437,7 +445,7 @@ Phone
 
 "Lock everywhere" asks once: "All open vaults of your account are locked, also on other devices. Work that did not start waits for the next unlock."
 
-"Log out" goes to `/api/auth/logout` as a page load. Before this, `lockPage('LOGOUT')` runs and `logged-out` is sent to the other tabs.
+"Log out" goes to `/api/auth/logout` as a page load. Before this, `lockPage('LOGOUT')` runs, `logged-out` is sent to the other tabs in place of `locked`, and `docvault.return` is deleted: the next user of this tab must not get the path of the user before.
 
 ### 6.3 Common states
 
@@ -445,7 +453,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 | State | What the user sees | Rule |
 |---|---|---|
-| **Start** | App name and a small progress sign | Until `/api/me` answers. After 10 s (T): "This takes longer than normal." |
+| **Start** | The frame with the name of the app. After 1 s (T): "The page is loading." with grey shapes and the progress sign (`Skeleton` with a title) | Until `/api/me` or the file of the page is there. A shorter wait shows nothing. After 10 s (T): "This takes longer than normal." |
 | **Loading** | Grey shapes in the form of the content (`Skeleton`), after 200 ms (T). `aria-busy` on the region, one announcement "Loading" | Old data stays while new data loads. No full-page spinner |
 | **Empty** | One sentence why it is empty and one button for the next step (`EmptyState`) | "No data" and "no match for the filter" are two different texts |
 | **Error** | `ErrorPanel`: text by code, "Try again", request ID under "Details" | Only the part that failed. Typed input stays |
@@ -533,7 +541,7 @@ stateDiagram-v2
   Warning --> [*]: Home
 ```
 
-**Frame:** heading "Set up your vault", step list "Step 1 of 6" (`Stepper`, with words, not only dots), content, "Continue", and "Stop and continue later". There is no Back after a code or key was made.
+**Frame:** heading "Set up your vault", step list "Step 1 of 6" (`Stepper`, with words, not only dots), content, "Continue", and "Stop and continue later". There is no Back after a code or key was made. The bar with the button stands after the content and never lies over it. On a low window the large sentence of step 6 is smaller, so its box is in view at 1280 x 720.
 
 | Step | Content | Actions and calls |
 |---|---|---|
@@ -576,7 +584,6 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 | Another tab has changed the vault (`not_found` or `state_conflict` in step 4 or 5, `unlock_failed` in step 5, or a newer key) | The page reads the vault again and goes on with its state. For a newer key this is "Continue with your set-up" with "The vault has changed." above it: the old paper is of no use, and the app makes a new key. If the service has taken the key and only its answer got lost, step 6 comes. While the page looks, the button says "Checking the key..." and no error is shown |
 | The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. A code that you saved before is of no use now. Delete it where you saved it." |
 | Error | Common. The step stays. If no code or key was made: "No code was made." or "No key was made.", and the reason |
-| Without the flag `setup-steps` | "This page is not ready yet." The page is not P32, because the guard sends each user without a vault to it |
 
 **Phone:** same steps, one column. The QR code is hidden on a phone screen under "Show QR code", but always printed. If the phone cannot print: "Write the key by hand. It has 36 characters." **Keyboard:** Enter continues; no timer; focus goes to the heading of each step. The step change is announced.
 
@@ -584,7 +591,7 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 
 **Purpose:** open the vault with the vault code or the recovery key.
 
-**Content:** lock icon with the word "Locked"; heading "Unlock your vault"; the reason of the last lock, if the page knows it ("Locked after 15 minutes without activity." or "You locked your vault.", de: "Sie haben Ihren Tresor gesperrt."); the form for the vault code (section 5) with the primary button "Unlock"; second link "Use the recovery key"; line "0 tasks wait for unlock", only if there are any; links "Log out", "I lost all my keys" (goes to P27).
+**Content:** lock icon with the word "Locked" (during a lock call "Locking", after a failed one "Not sure if locked", both with the open lock); heading "Unlock your vault"; the reason of the last lock, if the page knows it ("Locked after 15 minutes without activity." or "You locked your vault.", de: "Sie haben Ihren Tresor gesperrt."); the form for the vault code (section 5) with the primary button "Unlock"; second link "Use the recovery key"; line "0 tasks wait for unlock", only if there are any; links "Log out", "I lost all my keys" (goes to P27).
 
 ```mermaid
 sequenceDiagram
@@ -607,7 +614,6 @@ sequenceDiagram
 
 | State | Display |
 |---|---|
-| Without the flag `unlock-page` | "This page is not ready yet." The page is not P32, because a locked vault sends its user here |
 | Loading | Nothing to load. The field and the button work at once |
 | In work | The field is off, button text "Opening the vault..." (target 5 s, L63). A full vault shows a progress sign without a percentage |
 | The code has a mistake | "There is a mistake in the code. Compare it with the one that you saved." below the field, or the wrong group. No request |
@@ -881,6 +887,7 @@ Content and rules of the pack: [07](07-tax-pack-zurich.md). The core draws it fr
 | State | Display |
 |---|---|
 | Empty | "No year yet. A year is added when you confirm the year of a document, or you add it here." |
+| `contentDamaged` | In place of the year: "This year cannot be read." The row has no numbers and no link, and it is the last one. Below the table: "The other years are not affected. Contact the operator." |
 | `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." There is no "Add as archive": a year with `ARCHIVE_ONLY` is added directly with "Add" |
 | Others | Common |
 
@@ -1180,7 +1187,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 
 ### P24 Sessions, `/settings/sessions` (FR-15, needs L)
 
-**Content:** list of open vault sessions: device type, start, end time, mark "This browser". Actions: "End" per session, "Lock everywhere". Text: "End a session that you do not know, and then replace the lost key." with a link to P23. **Calls:** `GET /api/vault/sessions`, `DELETE .../{sessionId}`, `POST /api/vault/lock`. Empty: "No vault is open."
+**Content:** list of open vault sessions: device type, start, end time, mark "This browser". Actions: "End" per session, "Lock everywhere". Text: "End a session that you do not know, and then replace the lost key." with a link to P23. **Calls:** `GET /api/vault/sessions`, `DELETE .../{sessionId}`, `POST /api/vault/lock`. Empty: "No vault is open." An end that gets `not_found` counts as "already ended": the page loads the list again and shows no error. In `CLOSING`: only the notice (2.3).
 
 ### P25 AI, `/settings/ai` (FR-71, FR-92, NFR-31, NFR-32, needs L)
 
@@ -1323,6 +1330,8 @@ Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and 
 | One document of a split scan | "The original scan stays until its last document is deleted." |
 | Text was sent to an AI provider | "The provider can keep the text for (time)." |
 | Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |
+| Year with `contentDamaged` | "This year cannot be opened. Only the entry of the year and its return are deleted. All documents stay." No year to type, because nobody knows it. The frozen copies as above |
+| Year that is in the list twice | "This year is in the list twice. Only this entry and its return are deleted. All documents stay." Type the year to confirm. The frozen copies as above |
 
 ### 14.7 Error screens
 

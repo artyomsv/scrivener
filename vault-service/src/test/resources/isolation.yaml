@@ -11,6 +11,9 @@
 
 aiProviderList:
   class: PUBLIC
+# A list, but empty without a cursor. ChangesCallTest sends the cursors of A.
+changesGet:
+  class: SELF
 # The service takes the active method here. The method of another user must be refused also then.
 checkStart:
   class: BODY_ID
@@ -59,6 +62,14 @@ methodChange:
   class: ID
   path: { methodId: "{method}" }
   body: { label: TEST-label }
+sessionEnd:
+  class: ID
+  path: { sessionId: "{session}" }
+sessionKeepOpen:
+  class: SELF
+  body: {}
+sessionList:
+  class: LIST
 # UploadLimitsTest shows that the files of A do not count for B.
 uploadCreate:
   class: SELF
