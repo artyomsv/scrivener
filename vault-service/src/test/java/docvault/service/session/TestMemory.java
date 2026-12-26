@@ -110,7 +110,11 @@ public final class TestMemory implements AutoCloseable {
     }
 
     public SessionName addSession(String user, Duration idle) {
-        SessionName name = new SessionName(lookupId(), LOGIN);
+        return addSession(user, new SessionName(lookupId(), LOGIN), idle);
+    }
+
+    /** The session of a cookie that the test knows. */
+    SessionName addSession(String user, SessionName name, Duration idle) {
         users.with(
                 user,
                 (tx, vault) -> {
@@ -155,6 +159,11 @@ public final class TestMemory implements AutoCloseable {
     /** For work with the worker role. It has no user. */
     public Sql sql() {
         return connections.of(() -> "");
+    }
+
+    /** For the work of a request of this user. */
+    Sql sqlOf(String user) {
+        return connections.of(() -> user);
     }
 
     /** The next transaction of a user does its work and then fails with this SQLSTATE. */

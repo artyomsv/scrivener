@@ -615,8 +615,11 @@ The technical log gets only the kind. A vault without another session then leave
 | Key change | All others | `METHOD_REMOVED` |
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
+| A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
 
-Start of a session, `VaultSessions.start`: the end of the old row, the new row, the used check and their log lines are one transaction. The cookie is written last. If something fails after this transaction, the new row is deleted, and the answer has no cookie.
+Each of these events writes `IDLE` or `TOTAL` for a row whose time was over before it came.
+
+Start of a session, `VaultSessions.start`: the end of the old row, the new row, the used check and their log lines are one transaction. The cookie is written last. If something fails after this transaction, the new row is deleted with its line `UNLOCK_FAILED`, the vault leaves the memory if no other session is left, and the answer has no cookie.
 
 Order of a lock:
 
@@ -625,7 +628,9 @@ Order of a lock:
 3. Jobs without a packet go to `WAITING_UNLOCK` (part 04).
 4. Answer 204 and delete the cookie. The browser clears all data and tells its other tabs.
 
-`POST /api/vault/lock` needs only the login. It answers 204 also if nothing was open. Step 1 must not wait for a running operation of the same vault.
+`POST /api/vault/lock` needs only the login. It answers 204 also if nothing was open. Step 1 must not wait for a running operation of the same vault. Step 2 runs in another thread. If step 1 fails, the cookie stays, so the browser can try again. `VaultLock` of the package `session` does this for all events of the table.
+
+`THIS` ends only a row of the user who asks. The cookie of another user is deleted, and the session of this other user stays.
 
 What is still running at the lock:
 
@@ -700,7 +705,7 @@ Each use runs in one transaction that sets the user (`docvault.sub`, part 02). I
 
 The order of steps 2 and 4 does not matter, because a key change holds the write side. A use that has passed the check may end its transaction, also when the session ends in the meantime. The key is overwritten after it.
 
-A timer per open vault drops it when its last session ends. It measures the time left by the clock of the database and asks again at the end, because a session can last longer by then. Without an answer of the database it drops the vault: the rows stay, and the next request opens it again (11.3). `SessionSweep` (every 30 s) is the second line: it deletes ended rows and drops vaults without a valid row.
+A timer per open vault drops it when its last session ends. It measures the time left by the clock of the database and asks again at the end, because a session can last longer by then. Without an answer of the database it drops the vault: the rows stay, and the next request opens it again (11.3). `SessionSweep` (every 30 s) is the second line: it deletes ended rows, each with its line in the access log, and drops vaults without a valid row. The worker role finds the users. It cannot write into an access log, so each delete runs as the user of the row.
 
 ### 11.3 After a restart
 
@@ -755,7 +760,7 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 - GET `/api/auth/login` needs a login, so Quarkus sends the browser to Keycloak and back. Then it answers with a redirect to `/`. It takes no target address from the request: the query is empty or `prompt=login`, else 400.
 - GET `/api/auth/callback`: Quarkus changes the code into tokens and opens the same path again without a query. Then our code redirects to `/`. An old callback, or a code that Keycloak refuses, also ends with a redirect to `/`, without a login. If Keycloak does not answer: `/welcome` (section 12).
-- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: delete the vault cookie, end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. Without a login: redirect to `/`. If Keycloak does not answer, all this happens on our side too, and the browser goes to `/welcome` (section 12). The login at Keycloak can then stay open, and P01 says so. If the service has not reached Keycloak since its start, it cannot check the login cookie: it deletes the cookie, but knows no person, so it ends no vault session and writes no `LOGOUT`. A row of `session.vault_session` survives a restart, so it stays `DORMANT` (11.3) until its idle end. Nobody can open it: its cookie is deleted, and the key is no longer in memory.
+- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: delete the vault cookie, end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. The answer waits until the vault sessions have ended, max 5 seconds (L04). After a fault there the logout goes on, the log gets `session_end_failed`, and the rows stay until their idle end. Without a login: redirect to `/`. If Keycloak does not answer, all this happens on our side too, and the browser goes to `/welcome` (section 12). The login at Keycloak can then stay open, and P01 says so. If the service has not reached Keycloak since its start, it cannot check the login cookie: it deletes the cookie, but knows no person, so it ends no vault session and writes no `LOGOUT`. A row of `session.vault_session` survives a restart, so it stays `DORMANT` (11.3) until its idle end. Nobody can open it: its cookie is deleted, and the key is no longer in memory.
 - POST `/api/auth/backchannel-logout`: Quarkus checks the signature. Our observer of the event `OIDC_BACKCHANNEL_LOGOUT_INITIATED` ends the vault sessions. Quarkus itself clears the login cookie only at the next request of the browser, so we must not wait for the event `..._COMPLETED`. If the first event gives no `sid` (not verified), we end all vault sessions of the `sub`.
 - `GET /api/me` has no side effect on any session.
 
