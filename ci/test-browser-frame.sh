@@ -226,8 +226,10 @@ test_repeat() {
   commit_copy
   expect "repeat: no test" 0 repeat HEAD "$ca"
   finds "No new or changed browser test"
+  [[ -z $("$copy/ci/repeat-browser-tests.sh" --list HEAD HEAD) ]] || fail "repeat: a list without a test"
 
   plant_test TEST-good '[]' "$good"
+  [[ $("$copy/ci/repeat-browser-tests.sh" --list HEAD~1 HEAD) == e2e/tests/TEST-good.spec.ts ]] || fail "repeat: the list has not the new test"
   expect "repeat: a new test without a stack" 2 repeat HEAD~1 "$work/none.crt"
   names "need a running stack"
   expect "repeat: a good new test" 0 repeat HEAD~1 "$ca"

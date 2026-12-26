@@ -1,5 +1,7 @@
 package docvault.service.content;
 
+import docvault.pack.api.Money;
+import docvault.pack.api.OwnEntry;
 import docvault.pack.api.ValueState;
 import docvault.service.document.DocumentContentV1;
 import docvault.service.document.DocumentContentV1.Attribute;
@@ -13,6 +15,8 @@ import docvault.service.document.UploadContentV1.Page;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadContentV1.Statement;
 import docvault.service.document.UploadFormat;
+import docvault.service.period.FilingContentV1;
+import docvault.service.period.FilingFormat;
 import docvault.service.period.PeriodContentV1;
 import docvault.service.period.PeriodContentV1.NotNeeded;
 import docvault.service.period.PeriodFormat;
@@ -97,6 +101,22 @@ final class TestContents {
                             new NotNeeded("TEST-pack.check.a", Instant.EPOCH),
                             new NotNeeded("TEST-pack.check.b", Instant.ofEpochMilli(1))));
 
+    static final FilingContentV1 FILING =
+            new FilingContentV1(
+                    "TEST-version",
+                    List.of(
+                            new OwnEntry(
+                                    "TEST-pack.own.a",
+                                    Optional.of(new Money(new BigDecimal("0.01"), "CHF")),
+                                    Optional.empty(),
+                                    Optional.of("TEST-note")),
+                            new OwnEntry(
+                                    "TEST-pack.own.b",
+                                    Optional.empty(),
+                                    Optional.of("TEST-text"),
+                                    Optional.empty())),
+                    Optional.of("00".repeat(32)));
+
     private static final Optional<Place> PLACE = Optional.of(place(1, "0.1", "0.2", "0.3", "0.25"));
 
     static final DocumentContentV1 DOCUMENT =
@@ -155,6 +175,7 @@ final class TestContents {
                 new Case<>(new VaultFormat(), VAULT),
                 new Case<>(new UnlockMethodFormat(), UNLOCK_METHOD),
                 new Case<>(new PeriodFormat(), PERIOD),
+                new Case<>(new FilingFormat(), FILING),
                 new Case<>(new DocumentFormat(), DOCUMENT),
                 new Case<>(new IndexSnapshotFormat(), INDEX_SNAPSHOT));
     }

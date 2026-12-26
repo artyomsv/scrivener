@@ -33,6 +33,15 @@ public class UnlockCheckDao {
                     now() + make_interval(secs => ?))
             """;
 
+    private static final String END_STARTED =
+            """
+            UPDATE session.unlock_check SET state = 'EXPIRED', ended_at = now()
+             WHERE sub = current_setting('docvault.sub') AND sid = ? AND purpose = ?
+               AND state = 'STARTED'
+            """;
+
+    private static final String NOW = "SELECT now() AS now";
+
     private static final String MINE =
             """
             SELECT purpose, method_id, state, expires_at FROM session.unlock_check
@@ -89,6 +98,28 @@ public class UnlockCheckDao {
                     statement.setObject(5, method.value());
                     statement.setDouble(6, (double) life.toSeconds());
                 });
+    }
+
+    /**
+     * STARTED to EXPIRED for each check with this purpose in this login. A passed one stays,
+     * because its action can still come.
+     */
+    public int endStarted(Tx tx, String sid, CheckPurpose purpose) {
+        return tx.update(
+                END_STARTED,
+                statement -> {
+                    statement.setString(1, sid);
+                    statement.setString(2, purpose.name());
+                });
+    }
+
+    /** The start of this transaction, as all times of this table. */
+    public Instant now(Tx tx) {
+        return tx.one(
+                        NOW,
+                        Binder.NONE,
+                        row -> row.getObject("now", OffsetDateTime.class).toInstant())
+                .orElseThrow();
     }
 
     /** Empty also for a check of another user or of another login. */

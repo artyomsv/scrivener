@@ -87,6 +87,26 @@ class UnlockCheckDaoTest {
     }
 
     @Test
+    void onlyAStartedCheckOfTheUserIsEndedByANewerOne() {
+        String a = vaults.add();
+        String b = vaults.add();
+        CheckId started = add(a, LIFE);
+        CheckId passed = add(a, LIFE);
+        CheckId ofB = add(b, LIFE);
+        assertTrue(pass(a, passed, LIFE));
+
+        assertEquals(0, end(a, "TEST-other", CheckPurpose.EXPORT));
+        assertEquals(0, end(a, LOGIN, CheckPurpose.UNLOCK));
+        assertEquals(1, end(a, LOGIN, CheckPurpose.EXPORT));
+        assertEquals(0, end(a, LOGIN, CheckPurpose.EXPORT));
+
+        assertEquals(CheckState.EXPIRED, check(a, started).state());
+        assertEquals(CheckState.PASSED, check(a, passed).state());
+        assertEquals(CheckState.STARTED, check(b, ofB).state());
+        assertEquals(List.of(), failedAt(a));
+    }
+
+    @Test
     void anotherUserAndAnotherLoginDoNotFindACheck() {
         String a = vaults.add();
         String b = vaults.add();
@@ -174,6 +194,10 @@ class UnlockCheckDaoTest {
 
     private static StoredCheck check(String user, CheckId id) {
         return vaults.asUser(user, tx -> DAO.mine(tx, id, LOGIN)).orElseThrow();
+    }
+
+    private static int end(String user, String login, CheckPurpose purpose) {
+        return vaults.asUser(user, tx -> DAO.endStarted(tx, login, purpose));
     }
 
     private static boolean pass(String user, CheckId id, Duration life) {
