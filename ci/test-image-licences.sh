@@ -61,7 +61,10 @@ check "a new package at a merge" 0 "::warning title=Licences::1 parts" warn
 list test-a TEST-free GPL-3.0-only
 check "a changed licence" 1 "RED  test-a: TEST-free 0, GPL-3.0-only: no row"
 list test-a TEST-free ""
-check "a package without a licence" 1 "RED  test-a: TEST-free 0, : no row"
+check "a package without a licence" 1 "RED  test-a: TEST-free 0, (none): no row"
+rows "${good[@]}" "TEST-free  (none)  unclear  TEST reason"
+check "a package without a licence that has a row" 1 "RED  test-a: TEST-free 0, (none): not clear. TEST reason"
+rows "${good[@]}"
 list test-a TEST-free MIT
 
 kind=deb/debian

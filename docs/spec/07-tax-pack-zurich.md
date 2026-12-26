@@ -523,33 +523,53 @@ The 35% is the Swiss withholding tax rate on interest and dividends ([canton Zur
 | State | Rule |
 |---|---|
 | `PRESENT` | A document of the type exists for the year and person, and all its key values are checked |
-| `TO_CHECK` | The document exists, but a key value or its year or person is not checked |
+| `TO_CHECK` | The document exists, but a key value or its year or person is not checked. Also if it has no key value, if it names nobody in a row per person, or if one of its dates is outside the tax year (the dates of section 11) |
 | `MISSING` | The item is expected (8.2) and no document exists |
 | `NOT_NEEDED` | Set by the user only. The core stores the mark; the pack never returns it |
+
+A key value is a value of a field with `keyAmount` (section 6). A `medical_bill` has no such field, so all its values count. With several documents, the item is `PRESENT` only if each one is checked.
 
 An item that is not expected and has no document is not in the list. Its name is under "Other papers you may have".
 
 ### 8.2 Items
 
-ID = `ch-zh-tax.check.` + short ID. One item per person or per issuer where the table says so. The ID must stay the same when another paper comes in, because the mark "not needed" is stored by ID. So the ID ends in the first 12 hex characters of SHA-256 over person ID and folded issuer (T). For an item per issuer only, the person ID of `PRIMARY` is used. The issuer itself is not in the ID.
+ID = `ch-zh-tax.check.` + short ID. One item per person or per issuer where the table says so. The ID must stay the same when another paper comes in, because the mark "not needed" is stored by ID. So the ID ends in 12 hex characters of a hash over person ID and folded issuer (T): the first 12 of `UUID.nameUUIDFromBytes` over `<person ID>|<folded issuer>` in UTF-16BE. It is not SHA-256, because a pack may not use `java.security` (README, section 16, rule 14). The hash protects nothing: it only makes a short and stable ID without a name. For an item without a person, the person ID of `PRIMARY` is used; without an issuer, the text after the bar is empty. The issuer itself is not in the ID.
 
-| Item | Expected if | Per |
+| Item | Documents | Expected if | Per |
+|---|---|---|---|
+| `salary` | `salary_certificate` | Always for `PRIMARY` and `PARTNER` | person |
+| `salary_again` | `salary_certificate` | An employer of the last year has no certificate this year | person, issuer |
+| `bank` | `bank_tax_statement`, `bank_interest_statement` | Always at least one | |
+| `bank_again` | `bank_tax_statement`, `bank_interest_statement` | A bank of the last year has no statement this year | issuer |
+| `premiums` | `health_premiums` | Always for `PRIMARY`, `PARTNER` and `CHILD` | person |
+| `health_costs` | `health_costs_overview`, `medical_bill` | A paper exists, or one existed last year | |
+| `pillar3a` | `pillar3a_certificate` | One existed last year | person, issuer |
+| `childcare` | `childcare_statement` | A child is in the age range of the year, and one existed last year or both adults have a salary certificate | child |
+| `family_allowance` | `family_allowance` | One existed last year | |
+| `debt` | `debt_statement` | One existed last year | issuer |
+| `life_insurance` | `life_insurance_value` | One existed last year | issuer |
+| `donations` | `donation_receipt` | One existed last year | |
+| `education` | `education_cost` | One existed last year | |
+| `transport` | `transport_pass` | One existed last year | person |
+| `last_return` | `filed_return` | A return of the last year is not in the vault | |
+| `last_decision` | `tax_decision` | A return of the last year exists, but no decision | |
+
+**Why these papers are expected each year.** The guide is the [guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), read on 26.12.2026.
+
+| Item | Source | What the source does not say |
 |---|---|---|
-| `salary` | Always for `PRIMARY`; for `PARTNER` always | person |
-| `salary_again` | An employer of the last year has no certificate this year | person, issuer |
-| `bank` | Always at least one | |
-| `bank_again` | A bank of the last year has no statement this year | issuer |
-| `premiums` | Always | person |
-| `health_costs` | A paper exists, or one existed last year | |
-| `pillar3a` | One existed last year | person, issuer |
-| `childcare` | A child is in the age range of the year, and one existed last year or both adults have a salary certificate | child |
-| `family_allowance` | One existed last year | |
-| `debt` | One existed last year | issuer |
-| `life_insurance` | One existed last year | issuer |
-| `donations`, `education` | One existed last year | |
-| `transport` | One existed last year | person |
-| `last_return` | A return of the last year is not in the vault | |
-| `last_decision` | A return of the last year exists, but no decision | |
+| `salary` | Guide p. 9 and p. 31: an employee sends the salary certificates with the return | That each adult has a job. This is our assumption (T) |
+| `bank` | Guide p. 24: the return holds the assets of the taxpayer, the spouse and the children under age, and a bank gives a tax statement | That each household has an account. This is our assumption (T) |
+| `premiums` | [KVG, SR 832.10](https://www.fedlex.admin.ch/eli/cc/1995/1328_1328_1328/de), art. 3 para. 1, edition of 1.7.2026: each person who lives in Switzerland must have a health insurance, also a child from birth. The premiums go to line 270 (C16) | If an adult child has an own return. The item is expected also then, because a wrong "missing" costs one click and a forgotten paper costs a deduction |
+
+A wrong "missing" is marked `NOT_NEEDED` by the user. A person who is born after the tax year needs no paper. A supported person (`OTHER`) has an item only with a paper.
+
+**Papers and persons.**
+
+- A paper that is not expected but is there makes its item, so nothing that belongs to a row is hidden.
+- A paper counts for its person and for each person that one of its values names, for example a premium certificate of a family.
+- A paper that names nobody can be of each expected person. It stands in the item of each of them, with `TO_CHECK`. In a row that expects nobody, it stands in the item of `PRIMARY`. The same holds for a `childcare_statement` that names no child.
+- A document type without a row is not in the checklist: `pension_fund_purchase`, `insurance_premium`, `daily_allowance`, `tax_bill`, `filing_receipt`, `unsupported_tax_paper`, `other`. The list of documents shows it (section 23).
 
 If there is no earlier year, the checklist uses only the "always" and "child" rows. The response says `hasPreviousYear: false`, and the UI shows it (FR-30).
 
@@ -1309,6 +1329,8 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | The canton says that ZHprivateTax also imports costs of asset management, from version 2.2 of the eSteuerauszug and from 2023 ([page of the canton](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/wertschriften-verrechnungssteuer.html), read on 26.12.2026). Does it bring them into line 283, and also the flat amount (C21)? | Demo of ZHprivateTax. Until then `NEEDS_CHECK` with a note |
 | Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
+| The checklist has no row for some document types (8.2), for example `daily_allowance` and `insurance_premium`. Does the user miss them there? | Owner, before the page of the checklist is built |
+| `ChecklistItem` (README, section 16) names no person and no issuer. So a couple sees two equal rows "Salary certificate", and the page cannot show the "person if it matters" of [08](08-user-interface.md), P11. Proposal: add `Optional<UUID> personId` and `Optional<String> issuer` to the record | Coordinator, before the engine or the page of the checklist is built |
 | Liability for a wrong guide | Lawyer (NFR-37) |
 
 ---

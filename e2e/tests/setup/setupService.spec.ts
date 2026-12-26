@@ -19,7 +19,7 @@ test(
       "This page is not ready yet.",
     );
 
-    // The service has no path for the method yet (E10-09).
+    // Only the method is a fake, so the vault in the service stays without one.
     await new VaultPaths().start(page, true);
     await turnOnSetup(page);
     await useTestCode(page);
