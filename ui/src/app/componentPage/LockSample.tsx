@@ -38,13 +38,11 @@ function read(documentId: string, signal?: AbortSignal): Promise<unknown> {
 }
 
 /** It never takes its address back. A page can forget this, so the lock must do it. */
-function Picture(): ReactElement | null {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    const made = makeObjectUrl(new Blob([PICTURE], { type: "image/svg+xml" }));
-    setUrl(made);
-  }, []);
-  return url === undefined ? null : <img src={url} alt="TEST page" />;
+function Picture(): ReactElement {
+  const [url] = useState(() =>
+    makeObjectUrl(new Blob([PICTURE], { type: "image/svg+xml" })),
+  );
+  return <img src={url} alt="TEST page" />;
 }
 
 function OpenedRecord({ onLate }: { onLate: () => void }): ReactElement {
@@ -88,13 +86,19 @@ function OpenedRecord({ onLate }: { onLate: () => void }): ReactElement {
 function Shell(): ReactElement {
   const { data } = useQuery({ ...meQuery, enabled: false });
   const hold = useHold();
-  const { actions, lock, question } = useVaultActions(
+  const { lock, question } = useVaultActions(
     data !== undefined && hold(data).appState === "OPEN",
   );
   const notices = useShellNotices(lock);
   return (
     <main id="main" tabIndex={-1}>
-      <Button onPress={actions.lockNow}>Lock now</Button>
+      <Button
+        onPress={() => {
+          lock("THIS");
+        }}
+      >
+        Lock now
+      </Button>
       {notices.map(({ kind, title }) => (
         <p key={kind}>{title}</p>
       ))}
@@ -108,13 +112,18 @@ const client = makeQueryClient();
 
 /** As a page that writes an answer into the cache itself, for example after a change. */
 function readLate(): void {
-  read(LATE_ID).then(
-    (data) => {
-      client.setQueryData(keys.document(LATE_ID), data);
-    },
-    // The lock has stopped the call.
-    () => undefined,
-  );
+  read(LATE_ID)
+    .then(
+      (data) => {
+        client.setQueryData(keys.document(LATE_ID), data);
+      },
+      // The lock has stopped the call.
+      () => undefined,
+    )
+    .finally(() => {
+      // The test waits for it, because an answer that nobody takes changes nothing on the page.
+      Object.assign(window, { testIsLateOver: true });
+    });
 }
 
 function GuardedPage(): ReactElement {

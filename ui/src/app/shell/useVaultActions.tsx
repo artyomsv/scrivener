@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
+import type { LockScope } from "../../api/generated";
 import type { VaultActions } from "../../design/domain/LockState";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { useText } from "../../i18n/useText";
-import type { LockScope } from "../../session/lockedPage";
+
 import { lockNow } from "../lockNow";
 import { LockEverywhere } from "./LockEverywhere";
 

@@ -3,9 +3,13 @@ import { dropObjectUrl, makeObjectUrl } from "./objectUrls";
 import { makeQueryClient, forgetOpened } from "./queryClient";
 
 let living: Set<string>;
+const revoke = vi.fn((url: string) => {
+  living.delete(url);
+});
 
 beforeEach(() => {
   living = new Set();
+  revoke.mockClear();
   let made = 0;
   // jsdom has neither of them.
   URL.createObjectURL = vi.fn(() => {
@@ -13,9 +17,7 @@ beforeEach(() => {
     living.add(`blob:TEST-${String(made)}`);
     return `blob:TEST-${String(made)}`;
   });
-  URL.revokeObjectURL = vi.fn((url: string) => {
-    living.delete(url);
-  });
+  URL.revokeObjectURL = revoke;
 });
 
 it("a lock takes all addresses of files back", () => {
@@ -27,5 +29,5 @@ it("a lock takes all addresses of files back", () => {
   forgetOpened(makeQueryClient());
   expect(living.size).toBe(0);
   forgetOpened(makeQueryClient());
-  expect(URL.revokeObjectURL).toHaveBeenCalledTimes(3);
+  expect(revoke).toHaveBeenCalledTimes(3);
 });

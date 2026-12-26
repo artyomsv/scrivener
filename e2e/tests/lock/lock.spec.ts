@@ -37,7 +37,9 @@ test(
     // The locked page took the place of the open one, so "Back" cannot show it.
     await page.goBack();
     await expect(page).toHaveURL(/\/activity$/);
-    await expect(page.getByText("Document", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Activity",
+    );
   },
 );
 
@@ -56,6 +58,9 @@ test(
     await expect(main).toContainText(
       /The vault can stay open until \d\d:\d\d\./,
     );
+    // The page comes a moment after its frame, and it brings its title.
+    await expect(page.getByLabel("Vault code", { exact: true })).toBeVisible();
+    await expect(main).not.toContainText("You locked your vault.");
     expect(await pageFaults(page, "P03")).toEqual([]);
     // The reference has no state for it, so it stands beside the normal state.
     expect(
@@ -63,7 +68,8 @@ test(
     ).toHaveLength(3);
     vault.isLost = false;
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByText(NOT_LOCKED)).toHaveCount(0);
+    await expect(main).not.toContainText(NOT_LOCKED);
+    await expect(main).toContainText("You locked your vault.");
     expect(vault.locks).toEqual([{ scope: "THIS" }, { scope: "THIS" }]);
   },
 );

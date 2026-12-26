@@ -248,7 +248,9 @@ describe("the shell", () => {
     answers["/api/vault/lock"] = {};
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => {
-      expect(screen.queryByText(/the server did not answer/)).toBeNull();
+      expect(screen.getByRole("main").textContent).not.toContain(
+        "the server did not answer",
+      );
     });
     expect(calls.filter((path) => path === "/api/vault/lock")).toHaveLength(2);
   });
@@ -297,8 +299,8 @@ describe("the logout", () => {
     user("OPEN");
     await open(DOCUMENT);
     await heading("Document");
-    const [link] = screen.getAllByRole("link", { name: "Log out" });
-    if (link !== undefined) fireEvent.click(link);
+    fireEvent.click(screen.getByRole("button", { name: "Vault: Open" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Log out" }));
     expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
     expect(takeReturnPath([DOCUMENT])).toBeNull();
     expect(vi.mocked(openPath).mock.calls).toEqual([["/api/auth/logout"]]);
@@ -537,7 +539,9 @@ it.each(LANGUAGES)(
     const router = createMemoryRouter(makeRoutes(), { initialEntries: ["/"] });
     await renderWithText(
       <QueryClientProvider client={makeQueryClient()}>
-        <AppPages router={router} />
+        <LiveRegions>
+          <AppPages router={router} />
+        </LiveRegions>
       </QueryClientProvider>,
       language,
     );

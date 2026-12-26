@@ -1,10 +1,9 @@
 import { useSyncExternalStore } from "react";
+import type { LockScope } from "../api/generated";
 import { dropLockReason } from "./returnPath";
 
 // What this page knows about its own lock (part 08, section 4). It wins over an older answer of the
 // service: after a lock call that failed, GET /api/me still says "OPEN", and the page must stay empty.
-
-export type LockScope = "THIS" | "ALL";
 
 export interface FailedLock {
   scope: LockScope;

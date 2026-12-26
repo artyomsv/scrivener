@@ -1,11 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiFault } from "../api/apiError";
 import { apiFetch } from "../api/apiFetch";
-import {
-  lockedPage,
-  type LockScope,
-  setLockedPage,
-} from "../session/lockedPage";
+import type { LockScope } from "../api/generated";
+import { lockedPage, setLockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
 import { meQuery } from "./startQueries";
 

@@ -12,6 +12,7 @@ import { Link } from "../../design/primitives/Link";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { useText } from "../../i18n/useText";
+import { useLockedPage } from "../../session/lockedPage";
 import {
   dropLockReason,
   type LockReason,
@@ -39,7 +40,9 @@ function Reason(): ReactElement | null {
   useEffect(() => {
     dropLockReason();
   }, []);
-  if (reason === null) return null;
+  const { failed } = useLockedPage();
+  // "You locked your vault." is not true if the server did not answer. The shell says what happened.
+  if (reason === null || failed !== undefined) return null;
   return <p className={styles["reason"]}>{text(REASONS[reason])}</p>;
 }
 

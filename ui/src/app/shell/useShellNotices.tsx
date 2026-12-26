@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
+import type { LockScope } from "../../api/generated";
 import { Button } from "../../design/primitives/Button";
 import { formatClock } from "../../i18n/format";
 import { useText } from "../../i18n/useText";
-import { type LockScope, useLockedPage } from "../../session/lockedPage";
+import { useLockedPage } from "../../session/lockedPage";
 import type { ShellNotice } from "./shellNotice";
 
 function onChange(listener: () => void): () => void {

@@ -45,14 +45,26 @@ test(
     await page.getByRole("link", { name: "Log out", exact: true }).click();
     await expect(page).toHaveURL(/\/welcome$/);
     await expect(second).toHaveURL(/\/welcome$/);
-    await expect(second.getByText("Your login ended.")).toBeVisible();
+    await expect(
+      second.getByRole("paragraph").filter({ hasText: "Your login ended." }),
+    ).toBeVisible();
     for (const tab of [page, second]) {
       expect(
         await tab.evaluate(() => sessionStorage.getItem("docvault.return")),
       ).toBeNull();
     }
-    // Waits for the home page. With the old path, this user would come to the set-up.
+    await second.close();
+    // A new user has no vault and would come to the set-up from each page. With an open vault, the home
+    // page and the old path are two different pages.
+    await page.context().route("**/api/me", (route) =>
+      route.fulfill({
+        json: { appState: "OPEN", roles: [], version: "TEST-0.0.1" },
+      }),
+    );
     await signIn(page, await makeUser("is set up"));
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Home", exact: true }),
+    ).toBeVisible();
     await expect(page).toHaveURL((url) => url.pathname === "/");
   },
 );

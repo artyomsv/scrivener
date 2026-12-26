@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { keptBy } from "../fixtures/codeSearch.ts";
 import { expect, test } from "../fixtures/listeners.ts";
 import { PAGE } from "./page.ts";
@@ -15,6 +15,7 @@ const LATE_ID = "00000000-0000-4000-8000-000000000001";
 interface TestWindow {
   testCache: () => string;
   testFiles: Set<string>;
+  testIsLateOver?: true;
 }
 
 class Service {
@@ -82,9 +83,13 @@ async function placesOf(page: Page): Promise<string[]> {
     .sort();
 }
 
+function recordOf(page: Page): Locator {
+  return page.getByRole("paragraph").filter({ hasText: MARKER });
+}
+
 async function openRecord(page: Page): Promise<void> {
   await page.goto(`${PAGE}#lock`);
-  await expect(page.getByText(MARKER)).toBeVisible();
+  await expect(recordOf(page)).toBeVisible();
   await expect(page.getByRole("img", { name: "TEST page" })).toBeVisible();
 }
 
@@ -124,8 +129,14 @@ test(
 
     service.late.resolve(undefined);
     service.lockAnswer.resolve(undefined);
-    // Time for the late answer to arrive.
-    await page.waitForTimeout(500);
+    // The lock has stopped the late call. If not, this waits until its answer is there.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as TestWindow).testIsLateOver ?? false,
+        ),
+      )
+      .toBe(true);
     for (const tab of [page, second]) expect(await placesOf(tab)).toEqual([]);
   },
 );
@@ -143,7 +154,7 @@ test(
 
     service.appState = "OPEN";
     await page.reload();
-    await expect(page.getByText(MARKER)).toBeVisible();
+    await expect(recordOf(page)).toBeVisible();
     await page.getByRole("button", { name: "Open the record" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Control+Shift+L");

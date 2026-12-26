@@ -27,17 +27,23 @@ test(
       });
     });
     await page.goto(`${PAGE}#lock`);
-    await expect(page.getByText("CANARY-")).toBeVisible();
+    const record = page.getByRole("paragraph").filter({ hasText: "CANARY-" });
+    await expect(record).toBeVisible();
     await page.goto("/?TEST");
     appState = "LOCKED";
     await page.goBack();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "TEST locked",
     );
-    await expect(page.getByText("CANARY-")).toHaveCount(0);
+    await expect(record).toHaveCount(0);
+    const { back, reasons } = await page.evaluate(() => {
+      const [entry] = performance.getEntriesByType("navigation");
+      return {
+        back: sessionStorage.getItem("TEST-back"),
+        reasons: JSON.stringify(entry),
+      };
+    });
     // "empty" also proves that the browser had kept the page.
-    expect(await page.evaluate(() => sessionStorage.getItem("TEST-back"))).toBe(
-      "empty",
-    );
+    expect(back, reasons).toBe("empty");
   },
 );
