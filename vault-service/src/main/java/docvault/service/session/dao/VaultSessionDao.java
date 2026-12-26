@@ -3,6 +3,7 @@ package docvault.service.session.dao;
 import docvault.service.accesslog.LockReason;
 import docvault.service.db.Tx;
 import docvault.service.session.EndedSession;
+import docvault.service.session.MismatchedSession;
 import docvault.service.session.NewSession;
 import docvault.service.session.SessionEnds;
 import docvault.service.session.StoredSession;
@@ -55,6 +56,15 @@ public class VaultSessionDao {
                            WHEN idle_ends_at <= now() THEN 'IDLE'
                            WHEN sid <> ? THEN 'LOGIN_CHANGED'
                            ELSE 'USER_LOCK' END AS reason
+            """;
+
+    /** An ended row is no alarm. It waits for the sweep. */
+    private static final String DELETE_OF_ANOTHER_LOGIN =
+            """
+            DELETE FROM session.vault_session
+             WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid <> ?
+               AND now() < least(idle_ends_at, total_ends_at)
+            RETURNING id, vault_id
             """;
 
     private static final String VALID =
@@ -119,6 +129,17 @@ public class VaultSessionDao {
                         new EndedSession(
                                 new VaultSessionId(row.getObject("id", UUID.class)),
                                 LockReason.valueOf(row.getString("reason"))));
+    }
+
+    /** Ends the session of this cookie when it is of another login of the same user. */
+    public Optional<MismatchedSession> deleteOfAnotherLogin(Tx tx, byte[] lookupId, String sid) {
+        return tx.one(
+                DELETE_OF_ANOTHER_LOGIN,
+                statement -> {
+                    statement.setBytes(1, lookupId);
+                    statement.setString(2, sid);
+                },
+                VaultSessionDao::readMismatched);
     }
 
     /** The database refuses a session with a vault key of an old epoch. */
@@ -186,6 +207,12 @@ public class VaultSessionDao {
                 new VaultId(row.getObject("vault_id", UUID.class)),
                 row.getInt("epoch"),
                 readEnds(row));
+    }
+
+    static MismatchedSession readMismatched(ResultSet row) throws SQLException {
+        return new MismatchedSession(
+                new VaultSessionId(row.getObject("id", UUID.class)),
+                new VaultId(row.getObject("vault_id", UUID.class)));
     }
 
     private static SessionEnds readEnds(ResultSet row) throws SQLException {

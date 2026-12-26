@@ -59,18 +59,29 @@ final class IsolationAttack {
             return wrongEntry;
         }
         IsolationAttack attack = new IsolationAttack(users, operation, entry);
-        attack.askWithoutSub();
-        switch (entry.attackClass()) {
-            case ID, BODY_ID -> attack.sendTheIdsOfA();
-            case LIST -> attack.readTheList();
-            case SELF -> attack.readTheOwnUser();
-            case ROLE -> attack.askWithoutTheRole();
-            case PUBLIC -> attack.readPublicData();
+        if (operation.needs() == State.V) {
+            users.openTheVaults();
+        }
+        try {
+            attack.send();
+        } finally {
+            users.lockTheVaults();
         }
         return attack.problems.stream()
                 .distinct()
                 .map(text -> operation.id() + ": " + text)
                 .toList();
+    }
+
+    private void send() throws IOException, InterruptedException {
+        askWithoutSub();
+        switch (attackClass) {
+            case ID, BODY_ID -> sendTheIdsOfA();
+            case LIST -> readTheList();
+            case SELF -> readTheOwnUser();
+            case ROLE -> askWithoutTheRole();
+            case PUBLIC -> readPublicData();
+        }
     }
 
     private void expect(boolean good, String problem) {
@@ -126,7 +137,7 @@ final class IsolationAttack {
     private void compareWithUnknownIds(Person attacker, List<String> foreign, List<String> unknown)
             throws IOException, InterruptedException {
         HttpResponse<String> answer = attack(attacker, foreign);
-        // Only B will have an open vault, when there are vault sessions.
+        // Of the attackers, only B has an open vault.
         boolean isLocked =
                 needs == State.V
                         && !attacker.equals(b)
