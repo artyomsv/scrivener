@@ -27,6 +27,8 @@ const FORM = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK";
 const OTHER_CODE = `${FORM}-FVAM`;
 const RECOVERY_KEY = `${FORM}-PKBN`;
 
+const MADE = { id: METHOD, createdAt: "1970-01-01T12:00:00Z" };
+
 interface Call {
   /** Method and path. */
   name: string;
@@ -64,10 +66,7 @@ beforeEach(() => {
   answers = {
     "GET /api/vault": vaultWith(),
     "POST /api/vault": vaultWith(),
-    "POST /api/vault/methods": {
-      id: METHOD,
-      createdAt: "1970-01-01T12:00:00Z",
-    },
+    "POST /api/vault/methods": MADE,
     "POST /api/vault/checks": { id: CHECK, vaultId: VAULT },
     [`PUT /api/vault/checks/${CHECK}/unlock-key`]: { state: "USED" },
   };
@@ -173,7 +172,7 @@ it("a second try makes no second vault and has the same key", async () => {
   press("Show my vault code");
   await screen.findByText("No code was made.");
   expect(screen.queryByLabelText("New vault code")).toBeNull();
-  answers["POST /api/vault/methods"] = { id: METHOD };
+  answers["POST /api/vault/methods"] = MADE;
   press("Show my vault code");
   await shownCode();
   expect(names()).toEqual([

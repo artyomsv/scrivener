@@ -74,7 +74,7 @@ export function useSetup() {
     readAgain,
   });
   const newKey = useNewKey({
-    readVault: () => client.fetchQuery(vaultQuery),
+    readVault: () => client.query(vaultQuery),
     goTo: newCode.goTo,
     readAgain,
   });

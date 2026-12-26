@@ -34,7 +34,14 @@ function qrCode(page: Page) {
   return page.getByRole("img", { name: "QR code of the recovery key" });
 }
 
-/** True or false, because the message of a red "expect" would hold the key. */
+// True or false, because the message of a red "expect" would hold the key.
+function hasFacts(page: Page, facts: string): Promise<boolean> {
+  return keySheet(page).evaluate(
+    (sheet: HTMLElement, wanted) => sheet.innerText.includes(wanted),
+    facts,
+  );
+}
+
 function printsOnlySheet(page: Page): Promise<boolean> {
   return keySheet(page).evaluate(
     (sheet: HTMLElement) =>
@@ -60,7 +67,7 @@ test(
       ...KEY_CALLS,
     ]);
     expect(await vaultCode.places()).toEqual([]);
-    await expect(page.getByText("Key no. 1, 01.01.1970")).toBeVisible();
+    expect(await hasFacts(page, "Key no. 1, 01.01.1970")).toBe(true);
     await expect(page).toHaveTitle("Recovery key");
     await expect(
       page.getByRole("button", { name: /copy|download/i }),
@@ -114,7 +121,7 @@ test(
     await press(page, SHOW);
     await vaultCode.readSheet(keySheet(page));
     await expect(qrCode(page)).toHaveCount(0);
-    await page.getByText("Show code", { exact: true }).click();
+    await page.getByRole("main").getByRole("group").click();
     await expect(qrCode(page)).toBeInViewport();
     await press(page, DONE);
   },
@@ -134,7 +141,7 @@ test(
     await openVault(page);
     await press(page, SHOW);
     await vaultCode.readSheet(keySheet(page));
-    await expect(page.getByText("Key no. 2, 01.01.1970")).toBeVisible();
+    expect(await hasFacts(page, "Key no. 2, 01.01.1970")).toBe(true);
     await page.getByRole("link", { name: "Privacy", exact: true }).click();
     await expect(page).toHaveURL(/\/privacy$/);
     await page.goBack();
@@ -142,6 +149,7 @@ test(
     expect(await vaultCode.isShown()).toBe(false);
 
     await openVault(page);
+    await expect(stepHeading(page, KEY_FOR)).toBeFocused();
     paths.refuseOnce({ code: "vault_locked", status: 423 });
     await press(page, SHOW);
     await expect(stepHeading(page, CONTINUE)).toBeFocused();

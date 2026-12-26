@@ -21,6 +21,9 @@ describe("text of a vault code", () => {
     expect(hideCodes(`TEST "${CODE}", ${plain}.`)).toBe(
       'TEST "(a vault code)", (a vault code).',
     );
+    const mark = String.fromCharCode(27);
+    const coloured = `${CODE.slice(0, 7)}${mark}[7m${CODE.slice(7, 9)}${mark}[27m${CODE.slice(9)}`;
+    expect(hideCodes(coloured)).toBe("(a vault code)");
     const id = "00000000-0000-4000-8000-000000000001";
     expect(hideCodes(`TEST ${id}`)).toBe(`TEST ${id}`);
   });

@@ -16,7 +16,7 @@ import type { NewKey } from "./useNewKey";
 
 const STEP = 4;
 
-function paperIsBetter(text: TextFunction): Shown["aside"] {
+function paperIsBetter(text: TextFunction): NonNullable<Shown["aside"]> {
   return {
     title: text("setup.paper"),
     points: [

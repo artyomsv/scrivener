@@ -201,7 +201,7 @@ export class VaultPaths {
       if (this.#state === "LOCKED") this.#state = "OPEN";
     } else if (purpose === "ENROL_METHOD") {
       this.#methods.set(methodKind, { state: "ENROLLED", key });
-    } else if (method !== undefined && key === method.key) {
+    } else if (method?.key === key) {
       method.state = "ACTIVE";
     } else {
       return { "TEST-fault": { code: "method_test_failed", status: 422 } };
