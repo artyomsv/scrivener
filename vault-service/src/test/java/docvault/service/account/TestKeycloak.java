@@ -51,6 +51,9 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     /** Somebody takes the connection and then says nothing. */
     static final String SILENT = "silent";
 
+    /** This person has no second factor yet. */
+    static final String NEW_PERSON = "TEST-new";
+
     /** Each test has its own person, because Keycloak takes a one-time code only once. */
     private static final int PEOPLE = 21;
 
@@ -182,11 +185,12 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
                         .mapToObj(number -> person("TEST-user-" + number, ""))
                         .collect(Collectors.joining(","));
         String changed =
-                "\"accessTokenLifespan\": %d, \"users\": [%s, %s],"
+                "\"accessTokenLifespan\": %d, \"users\": [%s, %s, %s],"
                         .formatted(
                                 TOKEN_LIFE.toSeconds(),
                                 people,
-                                person("TEST-editor", "\"corpus-editor\""));
+                                person("TEST-editor", "\"corpus-editor\""),
+                                person(NEW_PERSON, "", ""));
         return template.replace(LIFE, changed)
                 .replace("@PUBLIC_HOST_PORT@", "localhost:8443")
                 .replace("@OIDC_WEB@", secret)
@@ -195,22 +199,28 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     }
 
     private String person(String name, String roles) {
+        String secondFactor =
+                """
+                , {
+                  "type": "otp",
+                  "secretData": "{\\"value\\": \\"%s\\"}",
+                  "credentialData":
+                    "{\\"subType\\": \\"totp\\", \\"digits\\": 6, \\"counter\\": 0, \\"period\\": 30, \\"algorithm\\": \\"HmacSHA1\\"}"
+                }
+                """
+                        .formatted(key);
+        return person(name, roles, secondFactor);
+    }
+
+    private String person(String name, String roles, String secondFactor) {
         return """
         {
           "username": "%s",
           "enabled": true,
           "realmRoles": [%s],
-          "credentials": [
-            { "type": "password", "value": "%s" },
-            {
-              "type": "otp",
-              "secretData": "{\\"value\\": \\"%s\\"}",
-              "credentialData":
-                "{\\"subType\\": \\"totp\\", \\"digits\\": 6, \\"counter\\": 0, \\"period\\": 30, \\"algorithm\\": \\"HmacSHA1\\"}"
-            }
-          ]
+          "credentials": [{ "type": "password", "value": "%s" }%s]
         }
         """
-                .formatted(name, roles, password, key);
+                .formatted(name, roles, password, secondFactor);
     }
 }

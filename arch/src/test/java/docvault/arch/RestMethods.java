@@ -3,8 +3,12 @@ package docvault.arch;
 import docvault.arch.JavaFile.Part;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * The REST methods of a Java file, read from their annotations.
@@ -12,9 +16,17 @@ import java.util.regex.Pattern;
  * @param method for example GET, or empty when only a path is there
  * @param path the whole template, or empty when it is no plain text
  * @param state the state in the annotation Needs, or empty
+ * @param freshChecks the purposes in the annotation FreshCheck, or empty
  * @param id the operation ID in the annotation Operation, or empty
  */
-record RestMethods(String file, int line, String method, String path, String state, String id) {
+record RestMethods(
+        String file,
+        int line,
+        String method,
+        String path,
+        String state,
+        Set<String> freshChecks,
+        String id) {
 
     private static final Pattern METHOD =
             Pattern.compile("@(?:[\\w.]+\\.)?(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\\b");
@@ -26,6 +38,11 @@ record RestMethods(String file, int line, String method, String path, String sta
 
     private static final Pattern NEEDS =
             Pattern.compile("@(?:[\\w.]+\\.)?Needs\\s*\\(\\s*(?:[\\w.]+\\.)?(\\w+)\\s*\\)");
+
+    private static final Pattern FRESH_CHECK =
+            Pattern.compile("@(?:[\\w.]+\\.)?FreshCheck\\s*\\(([^)]*)\\)");
+
+    private static final Pattern PURPOSE = Pattern.compile("\\b[A-Z_]{2,}\\b");
 
     private static final Pattern OPERATION =
             Pattern.compile(
@@ -58,10 +75,19 @@ record RestMethods(String file, int line, String method, String path, String sta
                                 verb,
                                 template(file, method, hasPath),
                                 first(NEEDS, head),
+                                purposes(first(FRESH_CHECK, head)),
                                 first(OPERATION, withTexts(file, method))));
             }
         }
         return found;
+    }
+
+    /** Each name of an enum value. The name of the enum has small letters. */
+    private static Set<String> purposes(String values) {
+        return PURPOSE.matcher(values)
+                .results()
+                .map(MatchResult::group)
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private static String annotations(JavaFile file, Part method) {

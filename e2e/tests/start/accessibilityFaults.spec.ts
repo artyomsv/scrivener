@@ -26,6 +26,8 @@ async function plant(page: Page) {
     add("p", `${long} breaks`);
     add("p", `${long} stays`).style.overflowWrap = "normal";
     add("p", "TEST motion").style.transition = "opacity 1s";
+    add("button", "TEST far away").style.cssText =
+      "position: fixed; left: -999px";
     add("button", "TEST no ring").style.outline = "none";
     const trap = add("button", "TEST trap");
     trap.addEventListener("keydown", (event) => {
@@ -49,6 +51,7 @@ test(
       /^320 px: the page is \d+ px too wide$/,
       /^reduced motion: p "TEST motion" moves$/,
       /^keyboard: no focus ring on "TEST no ring"$/,
+      /^keyboard: "TEST far away" has the focus unseen$/,
       /^keyboard: the focus stays on "TEST trap"$/,
       /^keyboard: Tab does not reach "TEST behind the trap"$/,
       /^text spacing: cut: "TEST words in a tight box"$/,
