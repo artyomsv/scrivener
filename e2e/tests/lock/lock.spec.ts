@@ -1,9 +1,12 @@
+import path from "node:path";
 import { pageFaults } from "../../fixtures/accessibility.ts";
 import { axeFaults } from "../../fixtures/axe.ts";
 import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
 import { compareWithReference } from "../../fixtures/reference.ts";
 import { expectNowhere, ID, openDocument, OpenVault } from "./lock.ts";
 
+/** Among the other pictures in the report of the run. */
+const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
 const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06", "@NFR-67"] };
 const IN_TIME = { timeout: 1_000 };
 const NOT_LOCKED = "This page is empty, but the server did not answer.";
@@ -133,6 +136,66 @@ test(
     await page.reload();
     await expect(banner).toContainText("Vault locked");
     await expectNowhere(page, "Not sure");
+  },
+);
+
+test(
+  "a movement of the mouse sends no activity call, and a key sends one",
+  TAGS,
+  async ({ page }) => {
+    const vault = new OpenVault();
+    await vault.start(page);
+    await openDocument(page);
+    await page.mouse.move(100, 100);
+    await page.mouse.move(300, 300, { steps: 5 });
+    await expect.poll(() => vault.polls.length).toBeGreaterThan(0);
+    expect(vault.activities).toBe(0);
+    await page.keyboard.press("Shift");
+    await expect.poll(() => vault.activities).toBe(1);
+    // No poll counts as an action of the user.
+    expect(vault.polls.filter((header) => header !== undefined)).toEqual([]);
+  },
+);
+
+test(
+  "T-UIX-03 a vault that ended elsewhere empties the page at the next poll",
+  TAGS,
+  async ({ page }) => {
+    const vault = new OpenVault();
+    await vault.start(page);
+    await openDocument(page);
+    await expect.poll(() => vault.polls.length).toBeGreaterThan(0);
+    vault.end();
+    // The pause between two polls is 15 seconds.
+    await expect(page).toHaveURL(/\/unlock$/, { timeout: 20_000 });
+    await expect(page.getByRole("banner")).toContainText("Vault locked");
+  },
+);
+
+test(
+  "T-REF-01 the other tab in German, also on a small phone, says that it is not sure",
+  TAGS,
+  async ({ page }) => {
+    const vault = new OpenVault();
+    expectRefusal(page, { path: /^\/api\/vault\/lock$/, status: 500 });
+    vault.isBroken = true;
+    await vault.start(page);
+    await page.addInitScript(() => {
+      localStorage.setItem("docvault.lang", "de");
+    });
+    const caller = await page.context().newPage();
+    await openDocument(caller);
+    await page.goto(`/documents/${ID}`);
+    await caller.getByRole("button", { name: "Lock now" }).first().click();
+    const banner = page.getByRole("banner");
+    await expect(banner).toContainText("Unklar, ob gesperrt");
+    await page.screenshot({ path: `${PICTURES}/not-sure-de-desktop.png` });
+    await page.setViewportSize({ width: 320, height: 700 });
+    expect(await pageFaults(page, "P03")).toEqual([]);
+    await page.screenshot({ path: `${PICTURES}/not-sure-de-320.png` });
+    vault.isBroken = false;
+    await page.getByRole("button", { name: "Erneut versuchen" }).click();
+    await expect(page.getByRole("main")).not.toContainText("Unklar");
   },
 );
 

@@ -7,15 +7,19 @@ import { endOpenPeriod, holdOpenedReads } from "./openPeriod";
 import { type TabMessage, tellTabs } from "./tabMessages";
 
 /**
- * "REFUSED": a call got vault_locked. "OTHER_TAB": a message came, so nobody else must hear it again.
+ * "REFUSED": the service said that the vault is locked. "OTHER_TAB": a message came, so nobody else must
+ * hear it again. "TIMED_OUT": the end that this tab knows is over. Another tab can know a later one, so
+ * each tab decides for itself.
  */
-export type LockCause = "USER_LOCK" | "LOGOUT" | "REFUSED" | "OTHER_TAB";
+export type LockCause =
+  "USER_LOCK" | "LOGOUT" | "REFUSED" | "OTHER_TAB" | "TIMED_OUT";
 
 const MESSAGES: Readonly<Record<LockCause, TabMessage | null>> = {
   USER_LOCK: "locked",
   LOGOUT: "logged-out",
   REFUSED: "locked",
   OTHER_TAB: null,
+  TIMED_OUT: null,
 };
 
 /** The set-up goes on after a lock, and the other two have no vault to lock. */

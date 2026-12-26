@@ -1,0 +1,204 @@
+import { type QueryClient, QueryObserver } from "@tanstack/react-query";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Me } from "../api/generated";
+import { makeQueryClient } from "../api/queryClient";
+import { keys } from "../api/queryKeys";
+import { noteServerTime } from "../api/serverClock";
+import { connectSession } from "../api/sessionPort";
+import { endPageLock, lockedPage } from "../session/lockedPage";
+import { openPeriod } from "../session/openPeriod";
+import { dropLockReason, readLockReason } from "../session/returnPath";
+import { listenForLocks } from "./pageLockEvents";
+import { meQuery } from "./startQueries";
+import { watchActivity } from "./watchActivity";
+import { watchServer } from "./watchServer";
+import { watchVaultEnd } from "./watchVaultEnd";
+
+const MINUTE = 60_000;
+/** The clock of the server starts here. The one of the device can say anything. */
+const START = Date.parse("1970-01-01T00:00:00Z");
+
+let client: QueryClient;
+/** Milliseconds from START. */
+let idleEnd: number;
+let totalEnd: number;
+let isAway: boolean;
+/** Overrides what the ends say. */
+let state: Me["appState"] | undefined;
+let asked: string[];
+let ends: (() => void)[];
+let begin: number;
+
+function serverTime(): number {
+  return START + performance.now() - begin;
+}
+
+function user(): Me {
+  const isOpen = serverTime() < Math.min(idleEnd, totalEnd);
+  const appState = state ?? (isOpen ? "OPEN" : "LOCKED");
+  return {
+    appState,
+    roles: [],
+    version: "TEST",
+    ...(appState === "OPEN" && {
+      idleEndsAt: new Date(START + idleEnd).toISOString(),
+      totalEndsAt: new Date(START + totalEnd).toISOString(),
+    }),
+  };
+}
+
+function answerOf(path: string): object {
+  if (path === "/api/me") return user();
+  if (path === "/api/vault/activity") {
+    idleEnd = serverTime() - START + 15 * MINUTE;
+    return user();
+  }
+  return { ...user(), cursor: "TEST-1", reset: false, items: [] };
+}
+
+function count(path: string): number {
+  return asked.filter((each) => each === path).length;
+}
+
+async function pass(milliseconds: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(milliseconds);
+}
+
+/** Opens the page. Its clock can be wrong by some hours. */
+async function open(clock = START): Promise<void> {
+  vi.useFakeTimers({ now: clock });
+  begin = performance.now();
+  const page = new QueryObserver(client, meQuery);
+  ends = [
+    page.subscribe(() => undefined),
+    watchServer(client),
+    watchVaultEnd(client),
+    watchActivity(client),
+    listenForLocks(client),
+  ];
+  await pass(0);
+  client.setQueryData(keys.document("TEST"), "CANARY-1");
+}
+
+beforeEach(() => {
+  connectSession({ openPeriod });
+  endPageLock();
+  dropLockReason();
+  client = makeQueryClient();
+  idleEnd = 15 * MINUTE;
+  totalEnd = 60 * MINUTE;
+  isAway = false;
+  state = undefined;
+  asked = [];
+  vi.stubGlobal("fetch", (address: string) => {
+    const path = address.split("?")[0] ?? "";
+    asked.push(path);
+    if (isAway) return Promise.reject(new TypeError("TEST"));
+    const headers = { Date: new Date(serverTime()).toUTCString() };
+    return Promise.resolve(Response.json(answerOf(path), { headers }));
+  });
+});
+
+afterEach(() => {
+  for (const end of ends) end();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  endPageLock();
+  noteServerTime(new Date().toUTCString());
+});
+
+it.each([
+  ["right", 0],
+  ["5 hours late", -5 * 60 * MINUTE],
+  ["5 hours early", 5 * 60 * MINUTE],
+])(
+  "T-SES-02 polling alone locks at the end of the idle time, with a clock that is %s",
+  async (_clock, wrong) => {
+    await open(START + wrong);
+    await pass(15 * MINUTE - 2_000);
+    expect(count("/api/changes")).toBeGreaterThan(50);
+    expect(lockedPage().isLocked).toBe(false);
+    expect(client.getQueryData(keys.document("TEST"))).toBe("CANARY-1");
+    await pass(4_000);
+    expect(lockedPage().isLocked).toBe(true);
+    expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
+    expect(client.getQueryData(meQuery.queryKey)?.appState).toBe("LOCKED");
+    expect(readLockReason()).toBe("IDLE");
+    expect(count("/api/vault/activity")).toBe(0);
+  },
+);
+
+it("the page locks at the end also when the server is away", async () => {
+  await open();
+  await pass(MINUTE);
+  isAway = true;
+  await pass(14 * MINUTE + 2_000);
+  expect(lockedPage().isLocked).toBe(true);
+  expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
+});
+
+it("a tab whose end was moved by another tab stays open", async () => {
+  await open();
+  vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  document.dispatchEvent(new Event("visibilitychange"));
+  await pass(10 * MINUTE);
+  idleEnd = 25 * MINUTE;
+  await pass(6 * MINUTE);
+  expect(lockedPage().isLocked).toBe(false);
+  expect(client.getQueryData(keys.document("TEST"))).toBe("CANARY-1");
+});
+
+it("a device that slept over the end locks when the tab is visible again", async () => {
+  await open();
+  isAway = true;
+  // The timers stood still, and the clock went on.
+  vi.setSystemTime(START + 16 * MINUTE);
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(lockedPage().isLocked).toBe(true);
+  expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
+  await pass(0);
+});
+
+it("a poll that says LOCKED empties the page and tells the other tabs", async () => {
+  await open();
+  const heard = vi.fn();
+  const otherTab = new BroadcastChannel("docvault");
+  otherTab.onmessage = ({ data }: MessageEvent<unknown>) => {
+    heard(data);
+  };
+  state = "LOCKED";
+  await pass(15_000);
+  expect(lockedPage().isLocked).toBe(true);
+  expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
+  vi.useRealTimers();
+  await vi.waitFor(() => {
+    expect(heard).toHaveBeenCalledWith({ type: "locked" });
+  });
+  otherTab.close();
+});
+
+it("one message locked, first OPEN and later LOCKED: the polling ends the doubt", async () => {
+  await open();
+  // From here on the timers are real, so the test says itself what the server answers.
+  state = "OPEN";
+  const otherTab = new BroadcastChannel("docvault");
+  otherTab.postMessage({ type: "locked" });
+  vi.useRealTimers();
+  await vi.waitFor(() => {
+    expect(lockedPage().isLocked).toBe(true);
+  });
+  expect(client.getQueryData(meQuery.queryKey)?.appState).toBe("OPEN");
+  state = "LOCKED";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await vi.waitFor(() => {
+    expect(client.getQueryData(meQuery.queryKey)?.appState).toBe("LOCKED");
+  });
+  otherTab.close();
+});
+
+it("without a user, nobody asks for changes", async () => {
+  state = "ANONYMOUS";
+  await open();
+  await pass(MINUTE);
+  expect(count("/api/changes")).toBe(0);
+});

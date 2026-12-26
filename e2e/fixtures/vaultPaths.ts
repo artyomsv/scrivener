@@ -168,6 +168,16 @@ export class VaultPaths {
           json: { appState: this.#state, roles: [], version: "TEST-0.0.1" },
         }),
       );
+      await context.route(/\/api\/changes(?:\?|$)/, (route) =>
+        route.fulfill({
+          json: {
+            cursor: "TEST-1",
+            reset: false,
+            appState: this.#state,
+            items: [],
+          },
+        }),
+      );
       await context.route("**/api/vault", (route) => this.#vault(route));
     }
     await context.route("**/api/vault/methods", (route) => {

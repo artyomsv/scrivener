@@ -63,6 +63,12 @@ test(
         json: { appState: "OPEN", roles: [], version: "TEST-0.0.1" },
       }),
     );
+    // The real service would say that this user has no vault.
+    await page.context().route(/\/api\/changes(?:\?|$)/, (route) =>
+      route.fulfill({
+        json: { cursor: "TEST-1", reset: false, appState: "OPEN", items: [] },
+      }),
+    );
     await signIn(page, await makeUser("is set up"));
     await expect(
       page.getByRole("heading", { level: 1, name: "Home", exact: true }),

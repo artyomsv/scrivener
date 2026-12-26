@@ -30,6 +30,12 @@ it.each<[string, LockedPage, string | undefined, string | undefined]>([
     "LOCKED",
     undefined,
   ],
+  [
+    "another tab has locked, and the only answer is from before the last unlock",
+    { isLocked: true },
+    undefined,
+    "not_sure",
+  ],
   ["locked before the page started", { isLocked: false }, "LOCKED", undefined],
 ])("%s", (_case, page, appState, doubt) => {
   expect(lockDoubtOf(page, appState)).toBe(doubt);

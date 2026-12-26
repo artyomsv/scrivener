@@ -20,8 +20,7 @@ import { useShellNotices } from "./shell/useShellNotices";
 import { useVaultActions } from "./shell/useVaultActions";
 import { WelcomeFooter } from "./shell/WelcomeFooter";
 import { meQuery, publicConfigQuery } from "./startQueries";
-import { useLockedPage } from "../session/lockedPage";
-import { lockDoubtOf } from "./lockDoubt";
+import { useLockDoubt } from "./lockDoubt";
 import { useHold } from "./useHold";
 import { usePageStart } from "./usePageStart";
 
@@ -77,8 +76,8 @@ function useShell(
   const { actions, lock, question } = useVaultActions(
     user?.appState === "OPEN",
   );
-  const notices = useShellNotices(lock);
-  const lockDoubt = lockDoubtOf(useLockedPage(), me?.appState);
+  const lockDoubt = useLockDoubt();
+  const notices = useShellNotices(lock, lockDoubt);
   if (user === undefined) return { facts: undefined, question };
   const features = config?.features ?? [];
   return {

@@ -1,0 +1,42 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { Me } from "../api/generated";
+import { meQuery } from "./startQueries";
+
+type Ends = Pick<Me, "idleEndsAt" | "totalEndsAt">;
+
+export function userOf(client: QueryClient): Me | undefined {
+  return client.getQueryData(meQuery.queryKey);
+}
+
+/** Milliseconds since 1970, by the clock of the server. Undefined without a session of the vault. */
+export function endOf({ idleEndsAt, totalEndsAt }: Ends): number | undefined {
+  const ends = [idleEndsAt, totalEndsAt].flatMap((end) =>
+    end === undefined ? [] : [Date.parse(end)],
+  );
+  return ends.length === 0 ? undefined : Math.min(...ends);
+}
+
+/**
+ * Puts newer end times into the answer of GET /api/me. An answer that is old already, or that comes just
+ * now, stays as it is: it must not look new again.
+ */
+export function keepEnds(
+  client: QueryClient,
+  { idleEndsAt, totalEndsAt }: Ends,
+): void {
+  const state = client.getQueryState(meQuery.queryKey);
+  if (state?.data === undefined || state.isInvalidated) return;
+  if (state.fetchStatus !== "idle") return;
+  const others = { ...state.data };
+  delete others.idleEndsAt;
+  delete others.totalEndsAt;
+  client.setQueryData(
+    meQuery.queryKey,
+    {
+      ...others,
+      ...(idleEndsAt === undefined ? {} : { idleEndsAt }),
+      ...(totalEndsAt === undefined ? {} : { totalEndsAt }),
+    },
+    { updatedAt: state.dataUpdatedAt },
+  );
+}
