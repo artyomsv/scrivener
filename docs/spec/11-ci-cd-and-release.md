@@ -176,7 +176,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 13 jobs: eight in `ci.yml`, three in `images.yml`, `security gate` and `cluster gate`. A merge starts at most 13: eight, one, and four in `images.yml`. Until E35-06, `images.yml` has its three jobs on `master` too. Three kinds of jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed and `made-files` when the made test files changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 14 jobs: eight in `ci.yml`, four in `images.yml`, `security gate` and `cluster gate`. A merge starts at most 13: eight, one, and four in `images.yml`. Until E35-06, `images.yml` has its four jobs of a pull request on `master` too. One of the 14, `browser-repeat`, ends in seconds when no browser test changed (4.3). Three kinds of jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed and `made-files` when the made test files changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -219,7 +219,7 @@ The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It h
 
 ### 4.3 `images.yml` on a pull request
 
-Three jobs: `image-checks` and `component-page` at the same time, then `images gate`. The last one is the required check. It is red when one of the two others is red, cancelled or skipped: both always start, and without work they skip only their steps. No push, no artifact with an image, no secret. It has work for each image input (section 9.3), `docs/spec/08-user-interface.md` (the CSP), `design/mocks/` and `design/reference/index.json`. For all other changes it ends in seconds.
+Four jobs: `image-checks`, `component-page` and `browser-repeat` at the same time, then `images gate`. The last one is the required check. It is red when one of the others is red, cancelled or skipped: all always start, and without work they skip only their steps. No push, no artifact with an image, no secret. It has work for each image input (section 9.3), `docs/spec/08-user-interface.md` (the CSP), `design/mocks/` and `design/reference/index.json`. For all other changes it ends in seconds.
 
 | Step | Work | Budget (T) |
 |---|---|---|
@@ -229,14 +229,15 @@ Three jobs: `image-checks` and `component-page` at the same time, then `images g
 | Component page, in its own job after its own build | `ci/component-page.sh` puts the component page into `web` in the place of the start page, opens it in the browser, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). It also makes the unlock key there (01, section 8.5) | 120 s |
 | Browser set | `ci/browser-set.sh` starts the whole stack and runs the browser tests `@pr` (section 7.1); their reports and pictures are a file of the run | 80 s |
 | Smoke test | `ci/test-smoke.sh` runs `deploy/smoke.sh` against the stack of the browser set, and plants a fault for each of its exit codes (section 11.5) | 30 s |
-| Repeat, only on a pull request | `ci/repeat-browser-tests.sh` runs new and changed browser tests 10 times (section 7.7) | 60 s, max 180 s |
+| Repeat, in its own job after its own build, only when a pull request has a new or changed browser test | `ci/browser-set.sh --start` starts the stack, and `ci/repeat-browser-tests.sh` runs these tests 10 times (section 7.7) | 60 s, max 180 s |
 | Marker search | `ci/search-stack.sh` sends markers to the stack, runs the backup job two times and searches the copy (part 10, section 7.2). Then it stops the stack and searches its logs and disks (part 10, section 8). It also tests the search program. Measured: 18 s, of these 7 s for the backup | 30 s |
 
 - `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7:30 minutes for half of the runs (decision of the owner, 25.12.2026; before, it was 7). Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
 - **A new check without a browser** is one more line in the workflow. It needs own ports, folders and names of containers, because all of them run at the same time. They also slow each other down. So a case waits for a sign, for example a line in a log, and never for a fixed time. Its longest wait is far above the normal time.
 - **`ci/test-build.sh` is not here.** It builds in its own copy of the commit and needs no image, but much of the machine. So it is the job `build-test` of `ci.yml` (4.1), next to this one.
 - **The component page has its own machine.** It has four browser tests at the same time, one for each core, so nothing can run next to it. With all steps on one machine, two runs of 25.12.2026 needed 7:57 and 8:31, and the component page 2:04 of it. The job `component-page` builds the images of the same commit again, with the same `ci/build.sh` and the same fixed versions, because no image may travel as an artifact (09, section 1, rule 4). The other checks of `web` run on the images of `image-checks`. The cost: about 1:20 more machine time per run. Measured in 5 runs of 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51837758877)): the slower job and `images gate` together needed 6:20, 6:52, 7:07, 7:10 and 8:09. So the middle is 7:07, without the wait for a machine. With this wait, from the first start to the end, it was 7:55 to 11:40.
-- **The browser steps run alone.** A new container gives the machine a new network card, and Chromium stops its loads then. The stack of the browser set is the last one, because it keeps running for the repeat and the marker search, which stops it.
+- **The repeat has its own machine**, the job `browser-repeat`. In 4 of 10 runs of 25.12.2026 it needed 2:07 to 2:18 more in `image-checks`. Without such a test the job ends in seconds, because `ci/repeat-browser-tests.sh --list` finds nothing.
+- **The browser steps run alone.** A new container gives the machine a new network card, and Chromium stops its loads then. The stack of the browser set is the last one, because it keeps running for the smoke test and the marker search, which stops it.
 - **Of `testStack` only the marker search is here**, the tests with the tag `search`. All others run with their own stack in `local-init` (4.1), also for changes that touch no image.
 - **From step 3b this budget needs the ready base images.** They are public, so each pull request can pull them. Without them it would build `docproc-base` again: 5 to 10 min more (T).
 - The scan stays here until the job `scan` on `master` exists (4.4).
@@ -572,7 +573,7 @@ Test data follows 10, section 3. Added here:
 
    All five keys in this order; a file without an entry holds `[]`. `title` is the full title of one test, as it stands in the file, and stands there only once. T-ARC-36 checks each value. `quarantine.ts` takes the tests out of each project. In a test file `skip`, `fixme` and `retries` are forbidden by ESLint, so there is no second way without an end date.
 4. **Tests of isolation, keys, lock and consent are never in quarantine.** An unstable one can be a real race in the product. They have the tag `@no-repeat`. T-ARC-36 reads whole files: a file with this tag has no entry in the quarantine, and a file that names a test of T-ISO, T-KEY, T-VCO, T-SES, T-UIX-03 or T-JOB-07 needs the tag. So keep these tests in own files. The full run starts tests with this tag without a repeat.
-5. A new or changed browser test runs 10 times in its pull request, max 3 minutes (T). `ci/repeat-browser-tests.sh` takes each new or changed file in `e2e/tests`, with all its tests. One red run, or a run over the time, is red. It needs the running stack, so it runs in `images gate`, after `ci/browser-set.sh`. A changed fixture starts no such runs.
+5. A new or changed browser test runs 10 times in its pull request, max 3 minutes (T). `ci/repeat-browser-tests.sh` takes each new or changed file in `e2e/tests`, with all its tests. One red run, or a run over the time, is red. It needs the running stack, so it runs in the job `browser-repeat` of `images.yml`, after `ci/browser-set.sh --start`. A changed fixture starts no such runs.
 6. A red full run blocks the release of this commit (section 10.2). It does not block merges.
 7. "Run again" on GitHub is also a repeat. The scripts read the number of the attempt; the report of section 14 counts it.
 8. Why this is strict: 40 browser tests that each fail once in 200 runs give a red job in 18 of 100 runs (calculated). Then nobody believes a red job.
@@ -1167,7 +1168,7 @@ GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it 
 | Merge to candidate, p50 and p90, with the queue | p50 over 12 min |
 | Tag to published release, without the approval | over 5 min |
 | Runs with an attempt above 1, per workflow | more than 5% in one workflow |
-| Runner minutes per pull request; number of jobs per commit of a pull request | p50 over 13 jobs |
+| Runner minutes per pull request; number of jobs per commit of a pull request | p50 over 14 jobs |
 | Time of each step in `images gate` | over its budget for two weeks |
 | Red runs without a change in the code: download, start of a container, unstable test | more than 5% |
 | Full runs red in a row; age of the newest green one | 3 in a row |
