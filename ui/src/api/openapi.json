@@ -647,6 +647,7 @@
         "x-errors": [
           "check_expired",
           "method_list_damaged",
+          "method_test_failed",
           "not_found",
           "state_conflict",
           "unlock_failed",

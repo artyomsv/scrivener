@@ -29,6 +29,9 @@ public enum LogEvent {
     AI_PROVIDER_WARNED,
     IDEMPOTENCY_PURGE_FAILED,
 
+    /** Some deletions of a round did not get on. The next round tries them again. */
+    DELETION_RUN_FAILED,
+
     /** The key is overwritten, but somebody who should know it had a fault. */
     VAULT_CLOSE_FAILED,
 
