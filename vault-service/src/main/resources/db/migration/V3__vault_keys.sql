@@ -7,12 +7,14 @@ CREATE TABLE vault.vault (
   epoch              INT  NOT NULL DEFAULT 1,
   method_list_check  BYTEA,                       -- NULL until the first vault key exists
   locked_content     BYTEA,                       -- NULL only in SETUP
+  last_key_number    INT  NOT NULL DEFAULT 0,     -- the highest number of a recovery key so far
   created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT vault_owner_uq   UNIQUE (owner_sub),
   CONSTRAINT vault_state_ck   CHECK (state IN ('SETUP', 'ACTIVE', 'CLOSING')),
   CONSTRAINT vault_version_ck CHECK (version >= 1),
   CONSTRAINT vault_epoch_ck   CHECK (epoch >= 1),
+  CONSTRAINT vault_number_ck  CHECK (last_key_number >= 0),
   CONSTRAINT vault_check_ck   CHECK (octet_length(method_list_check) = 32),
   CONSTRAINT vault_active_ck  CHECK (state <> 'ACTIVE' OR num_nulls(method_list_check, locked_content) = 0)
 );

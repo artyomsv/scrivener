@@ -523,33 +523,55 @@ The 35% is the Swiss withholding tax rate on interest and dividends ([canton Zur
 | State | Rule |
 |---|---|
 | `PRESENT` | A document of the type exists for the year and person, and all its key values are checked |
-| `TO_CHECK` | The document exists, but a key value or its year or person is not checked |
+| `TO_CHECK` | The document exists, but a key value or its year or person is not checked. Also if it has no key value, if it names nobody in a row per person, or if one of its dates is outside the tax year (the dates of section 11) |
 | `MISSING` | The item is expected (8.2) and no document exists |
 | `NOT_NEEDED` | Set by the user only. The core stores the mark; the pack never returns it |
+
+A key value is a value of a field with `keyAmount` (section 6). A `medical_bill` has no such field, so all its values count. With several documents, the item is `PRESENT` only if each one is checked.
 
 An item that is not expected and has no document is not in the list. Its name is under "Other papers you may have".
 
 ### 8.2 Items
 
-ID = `ch-zh-tax.check.` + short ID. One item per person or per issuer where the table says so. The ID must stay the same when another paper comes in, because the mark "not needed" is stored by ID. So the ID ends in the first 12 hex characters of SHA-256 over person ID and folded issuer (T). For an item per issuer only, the person ID of `PRIMARY` is used. The issuer itself is not in the ID.
+An item names its person in the rows per person or per child, and its issuer in the rows per issuer, as it stands on the first paper. An item for the whole year names nobody, also if its ID uses `PRIMARY`. If no paper says whose it is and nobody is expected, the item names nobody too. The issuer is content: it is in no log and not readable in the ID.
 
-| Item | Expected if | Per |
+ID = `ch-zh-tax.check.` + short ID. One item per person or per issuer where the table says so. The ID must stay the same when another paper comes in, because the mark "not needed" is stored by ID. So the ID ends in 12 hex characters of a hash over person ID and folded issuer (T): the first 12 of `UUID.nameUUIDFromBytes` over `<person ID>|<folded issuer>` in UTF-16BE. It is not SHA-256, because a pack may not use `java.security` (README, section 16, rule 14). The hash protects nothing: it only makes a short and stable ID without a name. For an item without a person, the person ID of `PRIMARY` is used; without an issuer, the text after the bar is empty. The issuer itself is not in the ID.
+
+| Item | Documents | Expected if | Per |
+|---|---|---|---|
+| `salary` | `salary_certificate` | Always for `PRIMARY` and `PARTNER` | person |
+| `salary_again` | `salary_certificate` | An employer of the last year has no certificate this year | person, issuer |
+| `bank` | `bank_tax_statement`, `bank_interest_statement` | Always at least one | |
+| `bank_again` | `bank_tax_statement`, `bank_interest_statement` | A bank of the last year has no statement this year | issuer |
+| `premiums` | `health_premiums` | Always for `PRIMARY`, `PARTNER` and `CHILD` | person |
+| `health_costs` | `health_costs_overview`, `medical_bill` | A paper exists, or one existed last year | |
+| `pillar3a` | `pillar3a_certificate` | One existed last year | person, issuer |
+| `childcare` | `childcare_statement` | A child is in the age range of the year, and one existed last year or both adults have a salary certificate | child |
+| `family_allowance` | `family_allowance` | One existed last year | |
+| `debt` | `debt_statement` | One existed last year | issuer |
+| `life_insurance` | `life_insurance_value` | One existed last year | issuer |
+| `donations` | `donation_receipt` | One existed last year | |
+| `education` | `education_cost` | One existed last year | |
+| `transport` | `transport_pass` | One existed last year | person |
+| `last_return` | `filed_return` | A return of the last year is not in the vault | |
+| `last_decision` | `tax_decision` | A return of the last year exists, but no decision | |
+
+**Why these papers are expected each year.** The guide is the [guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), read on 26.12.2026.
+
+| Item | Source | What the source does not say |
 |---|---|---|
-| `salary` | Always for `PRIMARY`; for `PARTNER` always | person |
-| `salary_again` | An employer of the last year has no certificate this year | person, issuer |
-| `bank` | Always at least one | |
-| `bank_again` | A bank of the last year has no statement this year | issuer |
-| `premiums` | Always | person |
-| `health_costs` | A paper exists, or one existed last year | |
-| `pillar3a` | One existed last year | person, issuer |
-| `childcare` | A child is in the age range of the year, and one existed last year or both adults have a salary certificate | child |
-| `family_allowance` | One existed last year | |
-| `debt` | One existed last year | issuer |
-| `life_insurance` | One existed last year | issuer |
-| `donations`, `education` | One existed last year | |
-| `transport` | One existed last year | person |
-| `last_return` | A return of the last year is not in the vault | |
-| `last_decision` | A return of the last year exists, but no decision | |
+| `salary` | Guide p. 9 and p. 31: an employee sends the salary certificates with the return | That each adult has a job. This is our assumption (T) |
+| `bank` | Guide p. 24: the return holds the assets of the taxpayer, the spouse and the children under age, and a bank gives a tax statement | That each household has an account. This is our assumption (T) |
+| `premiums` | [KVG, SR 832.10](https://www.fedlex.admin.ch/eli/cc/1995/1328_1328_1328/de), art. 3 para. 1, edition of 1.7.2026: each person who lives in Switzerland must have a health insurance, also a child from birth. The premiums go to line 270 (C16) | If an adult child has an own return. The item is expected also then, because a wrong "missing" costs one click and a forgotten paper costs a deduction |
+
+A wrong "missing" is marked `NOT_NEEDED` by the user. A person who is born after the tax year needs no paper. A supported person (`OTHER`) has an item only with a paper.
+
+**Papers and persons.**
+
+- A paper that is not expected but is there makes its item, so nothing that belongs to a row is hidden.
+- A paper counts for its person and for each person that one of its values names, for example a premium certificate of a family.
+- A paper that names nobody can be of each expected person. It stands in the item of each of them, with `TO_CHECK`. In a row that expects nobody, it stands in the item of `PRIMARY`. The same holds for a `childcare_statement` that names no child.
+- A document type without a row is not in the checklist: `pension_fund_purchase`, `insurance_premium`, `daily_allowance`, `tax_bill`, `filing_receipt`, `unsupported_tax_paper`, `other`. The list of documents shows it (section 23).
 
 If there is no earlier year, the checklist uses only the "always" and "child" rows. The response says `hasPreviousYear: false`, and the UI shows it (FR-30).
 
@@ -667,7 +689,7 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 | `NOT_SUPPORTED` | The pack has no rule. With an own entry `line_<code>` it becomes `READY` with the note "own entry, no calculation" (`ch-zh-tax.note.own_entry_only`) |
 
 - The class `LineInputs` says for each line which values, own entries and other lines it uses, by the rules of section 11. The state comes from there and from the operands of the steps. So a formula cannot forget a value that nobody checked.
-- An answer that is missing, or a text that the pack cannot read, gives the note `ch-zh-tax.note.answer_missing`. Two notes come before it, because they say more: a paper of a person outside the return, and `ch-zh-tax.note.health_refund_missing`. The same note stands at a line if a paper does not say what the pack must know: whose it is (`person1`, person of the paper), or one of the fields `side_job`, `paid_directly`, `in_insurer_overview` or of 6.6 that choose the line. Such a paper stands at each line that it can belong to.
+- An answer that is missing, or a text that the pack cannot read, gives the note `ch-zh-tax.note.answer_missing`. Three notes come before it, because they say more: a paper of a person outside the return, `ch-zh-tax.note.health_refund_missing`, and `ch-zh-tax.note.travel_free`: with a crossed box F the deduction is 0, whatever the answer is ([guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), page 12, number 1: no travel costs with a company car, read on 26.12.2026). The same note stands at a line if a paper does not say what the pack must know: whose it is (`person1`, person of the paper), or one of the fields `side_job`, `paid_directly`, `in_insurer_overview` or of 6.6 that choose the line. Such a paper stands at each line that it can belong to.
 - Each paper of these types must have these values: `net_salary` of a salary certificate, `amount` of an allowance, `amount` and `paid_by_others` of an education cost, `amount_total` and `amount_reimbursed` of a medical bill that the overview of the insurer does not have, `amount` of a donation receipt. If one is missing, its line is `NEEDS_CHECK` with the note of a missing answer and without an amount. Else the line would leave out the paper in silence.
 - A field that chooses the line does so only if it is checked. Else a wrong reading "not paid directly" would hide an amount.
 - A `CALCULATED` value counts as not checked: the pack does not see its inputs in `ValueFact`. This changes with the first calculated value of the pack.
@@ -763,7 +785,7 @@ Notes on hard cases:
 - **C17, children:** the guide gives the extra amount for each child with a child deduction, and half of it for half a deduction. So line 613 = (370 + 372) / `child_deduction` x `premium_child`, per column. An amount that is no multiple of half a deduction gives `NEEDS_CHECK` without an amount. An own amount is for both columns (4.2), so it fits only one of them.
 - **C17, supported persons:** the pack has no rule for the deduction in line 374. An own amount above 0 there says that the deduction exists, and gives the extra amount for one person; 0 gives none. Without it, or with more than one `OTHER`, the line is `NEEDS_CHECK` without an amount.
 - **C16 to C18, missing parts:** the lines 606, 607, 616 and 270 have no amount as long as a line in them needs a check and has none. A sum without it would look complete. The same holds for line 616 if a deduction in 370, 372 or 374 is open, because the extras depend on it. The line then shows the note of the missing one, or `ch-zh-tax.note.part_missing` if that one has no note.
-- **Missing parts in other lines:** the same rule holds for the totals 150, 400, 460, 470 and 490, for the lines 313 to 320 of form 370, for 324, 350 and 390, for the travel costs 205 and 225, and for pillar 3a in 260, 261 and 264.
+- **Missing parts in other lines:** the same rule holds for the totals 150, 400, 460, 470 and 490, for the lines 313 to 320 of form 370, for 324, 350 and 390, for the travel costs 205 and 225, and for pillar 3a in 260, 261 and 264. Line 292 is different: it keeps the amount of one person while that of the other one is open, is `NEEDS_CHECK`, and has the note `ch-zh-tax.note.part_missing`. Form 367 has one line for each person (guide 2026, page 15, number 16.2).
 - **C21, amounts:** [ZStB 30.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-30-1.html), part D (read on 25.12.2026): one choice for the whole tax period, never both. The flat amount is only for securities that others manage, without loans and bank balances. So `tax_value_total` is never its base. `NEEDS_CHECK` without an amount: a tax statement without `securities_value` if the choice is the flat amount; no `expense_item` at all if the choice is the actual costs; an amount below 0 or in another currency; two values of the securities on one statement; a statement of a person whose assets are not in the return. If the chosen kind gives 0 and the other one does not, the line is `NEEDS_CHECK` too.
 - **C22:** the pack does not see if the party has the conditions of the guide 2026, p. 16, number 16.5 (register, seat in a parliament or 3% of the votes). A note says so. A receipt without an amount, without a checked `receiver_kind` or of a person who is not an adult of the return gives no amount. A donation to a charity is in line 324, never here.
 - **C22, C28, date:** a receipt with a date outside the tax year is `NEEDS_CHECK` with `ch-zh-tax.note.health_other_year`. A receipt without a date is no doubt.
@@ -1296,8 +1318,6 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | One own entry `line_<code>` for both columns (4.2): is it enough for lines where state and federal tax differ? | Owner, before the page of the guide is built |
 | Lines of a topic without support (10.2) | Tax office or tax expert |
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |
-| Line 292 has the amount of one person and no note as long as the amount of the other person is missing. The state is right: `NEEDS_CHECK` | Clean-up after the last tax branch |
-| Line 205 with a crossed box F and a missing answer says that an answer is missing, and not that the travel is free. The state is right: `NEEDS_CHECK` | Clean-up after the last tax branch |
 | How the user says that a sum with a doubt is right: a source tax on a side job (C02), two papers that can show one amount. Until then the line stays `NEEDS_CHECK`, also with an own entry | Owner, before the state of the return is built |
 | Monthly papers of one issuer without a checked number (C07, C16, C20, C23) always need a check. How does the user confirm that all months are there and none twice? It belongs to the point above | Owner, before the state of the return is built. Until then `NEEDS_CHECK` |
 | Two names of one bank or insurer that are not alike, for example after a new brand or in another language, count as two issuers. The pack has no list of issuers. So it does not see that two such papers can show one amount | Owner. Until then two spellings and abbreviations give `NEEDS_CHECK` (section 11) |
@@ -1309,6 +1329,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | The canton says that ZHprivateTax also imports costs of asset management, from version 2.2 of the eSteuerauszug and from 2023 ([page of the canton](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/wertschriften-verrechnungssteuer.html), read on 26.12.2026). Does it bring them into line 283, and also the flat amount (C21)? | Demo of ZHprivateTax. Until then `NEEDS_CHECK` with a note |
 | Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
+| The checklist has no row for some document types (8.2), for example `daily_allowance` and `insurance_premium`. Does the user miss them there? | Owner, before the page of the checklist is built |
 | Liability for a wrong guide | Lawyer (NFR-37) |
 
 ---

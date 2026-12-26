@@ -82,6 +82,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["periodList"];
+        put?: never;
+        post: operations["periodCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/periods/{periodId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["periodGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/periods/{periodId}/filing": {
         parameters: {
             query?: never;
@@ -124,6 +156,22 @@ export interface paths {
         get: operations["vaultGet"];
         put?: never;
         post: operations["vaultCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sessionKeepOpen"];
         delete?: never;
         options?: never;
         head?: never;
@@ -194,6 +242,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/methods/{methodId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["methodChange"];
+        trace?: never;
+    };
+    "/api/vault/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sessionList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["sessionEnd"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -212,6 +308,8 @@ export interface components {
             state: components["schemas"]["CheckState"];
             vaultId: components["schemas"]["UUID"];
         };
+        /** @enum {string} */
+        DeviceType: "DESKTOP" | "PHONE" | "TABLET" | "OTHER";
         FilingChange: {
             remove?: string[];
             set?: components["schemas"]["OwnEntry"][];
@@ -240,8 +338,14 @@ export interface components {
          * @example 2022-03-10T16:15:50Z
          */
         Instant: string;
+        ItemsPeriodView: {
+            items: components["schemas"]["PeriodView"][];
+        };
         ItemsProviderView: {
             items: components["schemas"]["ProviderView"][];
+        };
+        ItemsSessionView: {
+            items: components["schemas"]["SessionView"][];
         };
         /** @enum {string} */
         KeyChangeKind: "RELOCK" | "REENCRYPT";
@@ -279,14 +383,21 @@ export interface components {
             totalEndsAt?: components["schemas"]["Instant"];
             version: string;
         };
+        MethodChange: {
+            label: string;
+        };
         /** @enum {string} */
         MethodKind: "VAULT_CODE" | "RECOVERY_KEY";
         /** @enum {string} */
         MethodState: "UNTESTED" | "ENROLLED" | "ACTIVE";
         MethodView: {
+            contentDamaged?: boolean;
             createdAt: components["schemas"]["Instant"];
             id: components["schemas"]["UUID"];
+            /** Format: int32 */
+            keyNumber?: number;
             kind: components["schemas"]["MethodKind"];
+            label?: string;
             lastUsedAt?: components["schemas"]["Instant"];
             state: components["schemas"]["MethodState"];
         };
@@ -304,6 +415,11 @@ export interface components {
             label?: string;
             replaces?: components["schemas"]["UUID"];
         };
+        NewPeriod: {
+            packId: string;
+            /** Format: int32 */
+            year: number;
+        };
         NewVault: {
             restart?: boolean;
         };
@@ -312,6 +428,20 @@ export interface components {
             fieldId: string;
             note?: string;
             text?: string;
+        };
+        PeriodFiling: {
+            id: components["schemas"]["UUID"];
+            state: components["schemas"]["FilingState"];
+        };
+        PeriodView: {
+            filing?: components["schemas"]["PeriodFiling"];
+            id: components["schemas"]["UUID"];
+            packId: string;
+            support: components["schemas"]["YearSupport"];
+            /** Format: int32 */
+            version: number;
+            /** Format: int32 */
+            year: number;
         };
         ProviderView: {
             country: string;
@@ -347,6 +477,15 @@ export interface components {
         };
         /** @enum {string} */
         Role: "corpus-editor" | "operator";
+        SessionView: {
+            current: boolean;
+            deviceType: components["schemas"]["DeviceType"];
+            id: components["schemas"]["UUID"];
+            idleEndsAt: components["schemas"]["Instant"];
+            lastActiveAt: components["schemas"]["Instant"];
+            startedAt: components["schemas"]["Instant"];
+            totalEndsAt: components["schemas"]["Instant"];
+        };
         StartCheck: {
             methodId?: components["schemas"]["UUID"];
             methodKind: components["schemas"]["MethodKind"];
@@ -354,6 +493,7 @@ export interface components {
         };
         /** Format: uuid */
         UUID: string;
+        UserActivity: Record<string, never>;
         /** @enum {string} */
         VaultState: "SETUP" | "ACTIVE" | "CLOSING";
         VaultView: {
@@ -364,6 +504,8 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        /** @enum {string} */
+        YearSupport: "FULL" | "ARCHIVE_ONLY" | "NOT_SUPPORTED";
     };
     responses: never;
     parameters: never;
@@ -375,12 +517,15 @@ export type AppState = components['schemas']['AppState'];
 export type CheckPurpose = components['schemas']['CheckPurpose'];
 export type CheckState = components['schemas']['CheckState'];
 export type CheckView = components['schemas']['CheckView'];
+export type DeviceType = components['schemas']['DeviceType'];
 export type FilingChange = components['schemas']['FilingChange'];
 export type FilingState = components['schemas']['FilingState'];
 export type FilingView = components['schemas']['FilingView'];
 export type FrozenCopy = components['schemas']['FrozenCopy'];
 export type Instant = components['schemas']['Instant'];
+export type ItemsPeriodView = components['schemas']['ItemsPeriodView'];
 export type ItemsProviderView = components['schemas']['ItemsProviderView'];
+export type ItemsSessionView = components['schemas']['ItemsSessionView'];
 export type KeyChangeKind = components['schemas']['KeyChangeKind'];
 export type KeyChangeState = components['schemas']['KeyChangeState'];
 export type KeyChangeView = components['schemas']['KeyChangeView'];
@@ -389,6 +534,7 @@ export type LocalDate = components['schemas']['LocalDate'];
 export type LockRequest = components['schemas']['LockRequest'];
 export type LockScope = components['schemas']['LockScope'];
 export type Me = components['schemas']['Me'];
+export type MethodChange = components['schemas']['MethodChange'];
 export type MethodKind = components['schemas']['MethodKind'];
 export type MethodState = components['schemas']['MethodState'];
 export type MethodView = components['schemas']['MethodView'];
@@ -396,16 +542,22 @@ export type ModelGroup = components['schemas']['ModelGroup'];
 export type Money = components['schemas']['Money'];
 export type NewFiling = components['schemas']['NewFiling'];
 export type NewMethod = components['schemas']['NewMethod'];
+export type NewPeriod = components['schemas']['NewPeriod'];
 export type NewVault = components['schemas']['NewVault'];
 export type OwnEntry = components['schemas']['OwnEntry'];
+export type PeriodFiling = components['schemas']['PeriodFiling'];
+export type PeriodView = components['schemas']['PeriodView'];
 export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
 export type Role = components['schemas']['Role'];
+export type SessionView = components['schemas']['SessionView'];
 export type StartCheck = components['schemas']['StartCheck'];
 export type UUID = components['schemas']['UUID'];
+export type UserActivity = components['schemas']['UserActivity'];
 export type VaultState = components['schemas']['VaultState'];
 export type VaultView = components['schemas']['VaultView'];
+export type YearSupport = components['schemas']['YearSupport'];
 export type $defs = Record<string, never>;
 export interface operations {
     aiProviderList: {
@@ -532,6 +684,72 @@ export interface operations {
             };
         };
     };
+    periodList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsPeriodView"];
+                };
+            };
+        };
+    };
+    periodCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPeriod"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodView"];
+                };
+            };
+        };
+    };
+    periodGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                periodId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodView"];
+                };
+            };
+        };
+    };
     filingCreate: {
         parameters: {
             query?: never;
@@ -622,6 +840,30 @@ export interface operations {
             };
         };
     };
+    sessionKeepOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserActivity"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
     checkStart: {
         parameters: {
             query?: never;
@@ -697,7 +939,10 @@ export interface operations {
     methodAdd: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A passed check. Needed when an enrolled method goes away */
+                "X-Docvault-Check"?: components["schemas"]["UUID"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -715,6 +960,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MethodView"];
                 };
+            };
+        };
+    };
+    methodChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                methodId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MethodChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MethodView"];
+                };
+            };
+        };
+    };
+    sessionList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsSessionView"];
+                };
+            };
+        };
+    };
+    sessionEnd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
