@@ -12,6 +12,8 @@ if __name__ == "__main__":
         sys.exit()
     folder = next(word for word in sys.argv if word.startswith("--database=")).partition("=")[2]
     assert folder.endswith("/")
+    # A link can move during the scan. Then it would take files of two sets.
+    assert Path(folder) == Path(folder).resolve()
     code, _, text = Path(folder).with_name("answer").read_text().partition("\n")
     marker, file = sys.argv[-2:]
     sys.stdout.write(text.format(marker=marker, file=file))

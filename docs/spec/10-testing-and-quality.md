@@ -116,6 +116,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-41 | Only the classes in the list of the rule call `OpenVaults.withVault` without the session of a request. The list is empty until the job engine needs it, and a new name needs a security review (part 01, section 11.1). Only `KeyExchange` calls the inner method `inUse`, and it checks the session itself |
 | T-ARC-42 | Each SQL text of `vault-service` that writes to a table with a `kind` of the change feed stands in a method that also gives the entry (part 03, section 12.1). The rule has a list of the writes without an entry, each with its reason, the class that gives the entry, or its issue. Each `kind` has a table. The rule does not see a wrong `kind` or rows that a foreign key deletes |
 | T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
+| T-ARC-46 | The list of the signature files is only the one in the image `docproc` (part 04, section 20.4). No Java code of the product and no file under `deploy/` names this file, a mount on `/app` or `PYTHONPATH`. The rule cannot see a path that is put together from parts |
 
 ---
 
@@ -786,7 +787,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-OPS-20 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-OPS-20, T-ARC-46 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |

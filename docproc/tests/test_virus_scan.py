@@ -96,7 +96,8 @@ def test_a_clean_file_has_the_engine_and_the_date_of_daily(place: Place) -> None
     assert not (place.work / "marker").exists()
 
 
-def test_the_folder_can_be_a_link(place: Place, tmp_path: Path) -> None:
+def test_a_link_is_opened_once_before_the_scan(place: Place, tmp_path: Path) -> None:
+    """The stand-in for clamscan refuses a folder that is a link."""
     official_names(place.set)
     (tmp_path / "current").symlink_to("set")
 
@@ -137,6 +138,14 @@ def test_half_a_set_is_never_clean(place: Place, name: str) -> None:
 def test_another_file_in_the_folder_ends_the_job(place: Place, name: str) -> None:
     official_names(place.set)
     (place.set / name).write_text("TEST.Virus\n")
+
+    assert place.code() == "internal_error"
+
+
+@pytest.mark.parametrize("name", ["daily.cld", "daily.cud"])
+def test_another_form_of_daily_in_its_place_ends_the_job(place: Place, name: str) -> None:
+    file = official_names(place.set) / "daily.cvd"
+    file.rename(place.set / name)
 
     assert place.code() == "internal_error"
 

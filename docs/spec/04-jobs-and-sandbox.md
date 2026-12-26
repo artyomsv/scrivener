@@ -1320,7 +1320,7 @@ The age option stays as a second check.
 1. It holds exactly `main.cvd`, `daily.cvd` and `bytecode.cvd`. Another name, a missing one, a link or a folder: `internal_error`.
 2. The makers sign the content of a file but not its name. So the first name in its packed content after the licence must fit, for example `daily` for `daily.cvd`. Else an old set could stand there under another name: `internal_error`.
 
-`clamscan` checks the signature of the makers itself. With one changed bit in any of the three files, or a changed date, the job ends with `internal_error`. `--official-db-only` is a second wall: with it, `clamscan` does not load rules that nobody signed. The three names and the two options stand in one file, `signature_set.py`. The tests with small rules lay another list over it, so a test of the image compares the shipped list.
+`clamscan` checks the signature of the makers itself. With one changed bit in any of the three files, or a changed date, the job ends with `internal_error`. `--official-db-only` is a second wall: with it, `clamscan` does not load rules that nobody signed. The three names and the two options stand in one file, `signature_set.py`. The tests with small rules lay another list over it, so a test of the image compares the shipped list. No word of the start, no variable and no field of a job changes the list. The product also never mounts anything over the program or gives it a `PYTHONPATH` (T-ARC-46).
 
 **The age option needs dated files.** Do not use `--fail-if-cvd-older-than` with a folder that has no dated `.cvd` or `.cld` file. Loose signature files have no date, so the option compares a value that was never set.
 

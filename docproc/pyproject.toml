@@ -29,6 +29,4 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = ["--strict-markers", "--strict-config", "-p", "no:cacheprovider"]
 filterwarnings = ["error"]
-# The files of a good test go at once. In the image they are in memory, and some have 50 MB.
-tmp_path_retention_policy = "failed"
 markers = ["covers(*requirements): the requirements that this test proves (part 10, section 1)"]
