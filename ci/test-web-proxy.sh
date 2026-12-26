@@ -272,7 +272,8 @@ test_new_address() {
 
 within_5_seconds() { # title. The status is 502 or 504, both show the same screen
   local start=${EPOCHREALTIME/./} spent
-  ask /api/TEST app.localhost
+  # Without the limit, curl gives up after 15 s. This is a red case and not the end of the script.
+  ask /api/TEST app.localhost || true
   spent=$(((${EPOCHREALTIME/./} - start) / 1000))
   echo "time $1: $spent ms, status $status"
   if [[ $status =~ ^50[24]$ && $spent -le 5000 ]]; then spent=yes; fi
