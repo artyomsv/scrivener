@@ -171,6 +171,7 @@ final class Inputs2026 {
                 .paper(paper, "costs_flat")
                 .paper(paper, "meals_part")
                 .paper(paper, "subsidy")
+                .always(paper)
                 .build();
     }
 

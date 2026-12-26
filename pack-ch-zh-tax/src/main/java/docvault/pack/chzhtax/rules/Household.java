@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Who is person 1 and person 2 of the form (docs/spec/07, section 4.1).
@@ -30,6 +31,14 @@ record Household(List<UUID> adults, Optional<UUID> person1) {
     static Household of(YearFacts facts, List<OwnEntry> entries) {
         List<UUID> adults = adults(facts);
         return new Household(adults, new OwnAnswers(entries, adults).person1());
+    }
+
+    /** Also true for a paper that names nobody: it can be of each adult. */
+    static boolean isOfAdults(YearFacts facts, DocumentFact paper) {
+        return Stream.concat(
+                        paper.personId().stream(),
+                        paper.values().stream().flatMap(value -> value.personId().stream()))
+                .allMatch(adults(facts)::contains);
     }
 
     Match owns(Who who, DocumentFact document) {

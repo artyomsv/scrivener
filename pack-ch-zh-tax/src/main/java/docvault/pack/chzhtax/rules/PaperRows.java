@@ -70,7 +70,9 @@ record PaperRows(
 
     private ListRow row(DocumentFact document, List<ValueFact> found, List<ValueFact> off) {
         List<ValueFact> dates = dates(document, found);
-        Optional<BigDecimal> total = found.isEmpty() ? Optional.empty() : sum(found);
+        // Without the part that others paid, the whole amount would look like the own cost.
+        boolean missing = found.isEmpty() || (!less.isEmpty() && off.isEmpty());
+        Optional<BigDecimal> total = missing ? Optional.empty() : sum(found);
         Optional<BigDecimal> amount = total.flatMap(sum -> sum(off).map(sum::subtract));
         List<ValueFact> values =
                 Stream.of(
