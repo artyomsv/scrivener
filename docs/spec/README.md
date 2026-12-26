@@ -48,7 +48,7 @@ Precedence: this file, then the owner part, then other parts, then `../architect
 | Session secret | 32 random bytes in the vault cookie | `sessionSecret` |
 | Login session | The Keycloak login of a browser (`sub`, `sid`) | - |
 | Vault session | One open period of the vault in one browser. A row in `vault_session` | `vaultSession` |
-| Open vault | The vault key and the index in the memory of `vault-service` | `OpenVault` |
+| Open vault | The vault key and the index in the memory of `vault-service` | `OpenVault`, `VaultIndex` |
 | Fresh check | Proof, max 2 minutes old, that the user has the vault code or the recovery key now, for one named action | `unlock_check` |
 | Lock (verb, data) | Encrypt with a symmetric key (AES-256-GCM or streaming AEAD). Column prefix `locked_` | `lock`, `open` |
 | Seal | Encrypt to a public key with HPKE. Column prefix `sealed_` | `seal`, `unseal` |

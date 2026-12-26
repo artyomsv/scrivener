@@ -131,7 +131,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
-| `nightly.yml` | none. From E35-07 `actions: read` in the job `commit`, which finds the candidate; from E33-08 `issues: write` in the job `alarm` only | none |
+| `nightly.yml` | none. From E35-07 `actions: read` in the job `commit`, which finds the candidate; `issues: write` in the job `alarm` only | none |
 | `watch.yml`, `pipeline-numbers.yml` | `issues: write`, `actions: read` | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
 | `release.yml` | `actions: read`; `contents: write` in the job `publish` only | `release` in the job `publish` only |
@@ -307,10 +307,12 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 | `size-and-speed` | Numbers of 10, section 15. Reports only | 3b |
 | `image-rescan` | Scan of the digests of the last release and the newest candidate | 2a |
 | `result` | `ci/full-run-result.sh` writes `full-run.json`: full commit ID, all digests, result per area, tests that passed only the second time. `ci/gate.sh` makes the run red when an area is not green | 2a |
-| `alarm` | `if: always()`. Opens or updates one issue "Full run is red" with the areas and the first red commit. After a green night it writes "green again"; a person closes the issue | 2a |
+| `alarm` | `if: always()`, only on `master`. `ci/full-run-alarm.sh` opens or updates one issue "Full run is red" with the areas and the first red commit. After a green night it writes "green again"; a person closes the issue | 2a |
 
 - One area is one job. A red area never hides another.
 - `ci/test-full-run.sh` tests the choice of the commit and the result in `static`. `ci/test-browser-frame.sh` tests the repeat.
+- **The issue "Full run is red".** At most one is open. Each later red run adds a comment and keeps the first red commit; the first green run after it adds one comment. Red after "green again" uses the open issue and has a new first red commit. A person can start a run for a typed commit: when it is red it counts, when it is green it changes nothing, because it says nothing about the newest commit. A typed text that gives no commit is no alarm. A run that is older than the newest one in a red issue changes nothing.
+- The text has only the names of our jobs, their results, the numbers of the run and our own commit ID. The script knows the names of the areas and refuses each other one, so a new area also goes into its list. `ci/test-full-run-alarm.sh` compares this list with `nightly.yml` and opens no real issue.
 
 `full-run.json` is a workflow artifact with the name `full-run` (90 days, T). A result is a word of GitHub: `success`, `failure`, `cancelled` or `skipped`. `unstable` is `null` when the browser tests did not end.
 

@@ -117,6 +117,8 @@ YAML
   must "the cluster takes Calico" "$kubectl" create --filename "$work/calico.yaml"
   must "Calico runs on each node" "$kubectl" --namespace kube-system rollout status daemonset/calico-node --timeout 300s
   must "the nodes are ready" "$kubectl" wait --for condition=Ready nodes --all --timeout 120s
+  # Its pods start only when a node is ready. Before that, no place finds a name.
+  must "the name server of the cluster runs" "$kubectl" --namespace kube-system rollout status deployment/coredns --timeout 120s
   # The nodes share the kernel of this machine, and their start sets this value to "core". So it comes last.
   echo "with the nodes: core pattern '$(core_pattern)'"
   sudo sysctl --quiet --write 'kernel.core_pattern=|/bin/false'

@@ -22,6 +22,10 @@ record UnlockCheck(
         return new UnlockCheck(owner, purpose, method, CheckState.STARTED, now.plus(LIFE));
     }
 
+    static UnlockCheck of(CheckOwner owner, StoredCheck row) {
+        return new UnlockCheck(owner, row.purpose(), row.method(), row.state(), row.expiresAt());
+    }
+
     boolean isTooOld(Instant now) {
         return !now.isBefore(expiresAt);
     }

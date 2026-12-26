@@ -98,8 +98,8 @@ public class OpenVaults {
      *
      * @param sub the user of the vault
      * @param startSession writes the session row in an own transaction, or does nothing when there
-     *     is one. It runs only when there is a place. If this method fails after it, the row can
-     *     stay until its end. It opens nothing without its cookie
+     *     is one. It runs only when there is a place. If this method fails after it, the caller
+     *     deletes the row
      */
     void open(VaultRef ref, String sub, KeyBytes vaultKey, Runnable startSession) {
         OpenVault vault = new OpenVault(ref, sub, vaultKey);

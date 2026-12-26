@@ -1,0 +1,30 @@
+package docvault.service.period;
+
+import docvault.pack.api.OwnEntry;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * The content of a return (part 02, section 9). The core does not know what the version of the pack
+ * and the field IDs mean.
+ *
+ * @param packVersion the version of the pack that the return was made with
+ * @param entries what the user typed in, because no paper says it
+ * @param frozenFingerprint the SHA-256 of the guide that was frozen last
+ */
+// holds content
+public record FilingContentV1(
+        String packVersion, List<OwnEntry> entries, Optional<String> frozenFingerprint) {
+
+    public FilingContentV1 {
+        Objects.requireNonNull(packVersion);
+        entries = List.copyOf(entries);
+        Objects.requireNonNull(frozenFingerprint);
+    }
+
+    @Override
+    public String toString() {
+        return "FilingContentV1[entries " + entries.size() + "]";
+    }
+}

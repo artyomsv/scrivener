@@ -18,11 +18,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
+import docvault.pack.api.SourceNeed;
 import docvault.pack.api.ValueFact;
+import docvault.pack.chzhtax.ZurichTaxPack;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -230,8 +234,38 @@ class Pillar3aTest {
             GuideField line = bought(ONE).preliminary(id);
             assertEquals(GuideFieldState.NEEDS_CHECK, line.state(), id);
             assertTrue(line.amount().isPresent(), id);
-            assertEquals(List.of("zh_guide_2026_part"), shortIds(line.sourceNeedIds()), id);
         }
+    }
+
+    /** docs/spec/07, section 2: the core never shows READY without an approved source for each. */
+    @Test
+    void theLinesNameTheSourcesOfTheirRule() {
+        assertEquals(
+                List.of("zh_guide_2026_part", "estv_circular_18a"),
+                shortIds(paid(SMALL).line("deductions.260.state").sourceNeedIds()));
+        assertEquals(
+                List.of("zh_guide_2026_part", "estv_circular_18a", "ch_bvv3"),
+                shortIds(bought(ONE).line("deductions.264.federal").sourceNeedIds()));
+        // Without a result there is nothing to prove.
+        assertEquals(
+                List.of(),
+                paid(SMALL).without("line_100").line("deductions.260.state").sourceNeedIds());
+    }
+
+    /** Else no source could be approved for it, and the line would never be ready. */
+    @Test
+    void eachSourceOfARuleIsInTheListOfItsYear() {
+        Set<String> needed =
+                new ZurichTaxPack()
+                        .sources(2026).stream().map(SourceNeed::id).collect(Collectors.toSet());
+        Set<String> named =
+                new Rules2026()
+                        .formulas().stream()
+                                .flatMap(formula -> formula.sources().stream())
+                                .collect(Collectors.toSet());
+
+        assertEquals(Set.of(PensionFormulas.CIRCULAR_18A, PensionFormulas.BVV_3), named);
+        assertTrue(needed.containsAll(named), "needed: " + needed);
     }
 
     private static List<String> shortIds(List<String> sources) {
