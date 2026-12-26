@@ -101,6 +101,25 @@ export async function signIn(page: Page, user: TestUser): Promise<void> {
   await expectSignedIn(page, user);
 }
 
+/**
+ * A second login of the same user. Keycloak takes each one-time code only once, and it takes the one of the
+ * next 30 seconds early. "path" is where the app then leads the user.
+ */
+export async function signInAgain(
+  page: Page,
+  user: TestUser,
+  path: `/${string}`,
+): Promise<void> {
+  if (user.key === undefined)
+    throw new Error("This user has no second factor.");
+  const code = oneTimeCode(user.key, Date.now() / 1000 + 30);
+  user.secrets.add(code);
+  await sendPassword(page, user);
+  await sendCode(page, code);
+  await expect.poll(() => placeOf(page)).toBe(`app ${path}`);
+  addCookies(user, await page.context().cookies());
+}
+
 /** What the picture on the page holds for the authenticator app. No text of the page shows it. */
 async function keyOfThePicture(send: Locator): Promise<string> {
   const key = await send.evaluate((button: HTMLInputElement) => {

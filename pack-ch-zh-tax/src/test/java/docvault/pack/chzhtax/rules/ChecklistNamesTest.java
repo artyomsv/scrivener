@@ -53,7 +53,7 @@ class ChecklistNamesTest {
     void theIssuerIsTheOneOnTheFirstPaper() {
         YearFacts facts =
                 TestYear.single()
-                        .document(paper("one", "debt_statement").issuer("TEST Bänk AG").build())
+                        .document(paper("one", "debt_statement").issuer("TEST Bánk AG").build())
                         .document(paper("two", "debt_statement").issuer("TEST Bank").build())
                         .facts();
 

@@ -546,7 +546,7 @@ ID = `ch-zh-tax.check.` + short ID. One item per person or per issuer where the 
 | `premiums` | `health_premiums` | Always for `PRIMARY`, `PARTNER` and `CHILD` | person |
 | `health_costs` | `health_costs_overview`, `medical_bill` | A paper exists, or one existed last year | |
 | `pillar3a` | `pillar3a_certificate` | One existed last year | person, issuer |
-| `childcare` | `childcare_statement` | A child is in the age range of the year, and one existed last year or both adults have a salary certificate | child |
+| `childcare` | `childcare_statement` | A child is in the age range of the year, and one existed last year or each adult has a salary certificate | child |
 | `family_allowance` | `family_allowance` | One existed last year | |
 | `debt` | `debt_statement` | One existed last year | issuer |
 | `life_insurance` | `life_insurance_value` | One existed last year | issuer |
@@ -573,9 +573,20 @@ A wrong "missing" is marked `NOT_NEEDED` by the user. A person who is born after
 - A paper that names nobody can be of each expected person. It stands in the item of each of them, with `TO_CHECK`. In a row that expects nobody, it stands in the item of `PRIMARY`. The same holds for a `childcare_statement` that names no child.
 - A document type without a row is not in the checklist: `pension_fund_purchase`, `insurance_premium`, `daily_allowance`, `tax_bill`, `filing_receipt`, `unsupported_tax_paper`, `other`. The list of documents shows it (section 23).
 
+**Papers of the year before.**
+
+- `seenInPreviousYear` is true if the year before has a paper of the same item: the same person in a row per person, and the same issuer in a row per issuer. It is also true for an item that is here. `last_return` and `last_decision` never have it, because they ask for a paper that nobody saw.
+- `salary_again`, `bank_again`, `last_return` and `last_decision` are only in the list while the paper is missing. `salary_again` names the person and the issuer of the paper of last year, `bank_again` only the issuer, and the other two name nothing. A `salary` or `bank` item can be missing beside them. The page shows the two as one entry (08, P11).
+- **A paper that names nobody can be of each person, in both years.** This year's paper stands in the item of each person who had a paper of the same issuer last year, with `TO_CHECK`. A paper of last year that names nobody counts there for the persons of the rule above, so in most rows for `PRIMARY`. So a certificate without a name answers `salary_again` for each person of this employer. A paper of last year that names nobody is answered by one of this year of the same issuer, whoever it names. If last year has one paper of the partner and one without a name, and this year only the one of the partner, nothing asks for the other: the paper without a name can be of the same person. In a row without issuers, the issuer does not count.
+- **A paper of this year without an issuer answers no name.** The item of last year's issuer stays `MISSING`, although the paper may be the wanted one. Nobody can know it, and a forgotten paper costs more than one click.
+- **A paper of last year without an issuer** gives no `salary_again` and no `bank_again`. In another row per issuer it asks for one paper. A paper of this year answers it if it has no issuer, or one that this person did not have last year. In a row per person it must also be of the same person, or one of the two papers names nobody.
+- The facts do not say if a person checked the issuer (`DocumentFact` holds no state for it). So a wrong issuer of last year can ask for a paper of a bank that does not exist. The user marks it `NOT_NEEDED`, or corrects the old paper.
+- A person of last year who is no longer in the household is not asked for a paper.
+- The age range for `childcare` is from the year of birth to the year in which the child reaches `childcare_age` (C23). A child without a year of birth, or a year without rules, gives no expected item. A paper of last year that names no child counts for each child in the range. One that names a child who is no longer in the household counts for no other child. A person whom neither year knows is not taken for a child, so such a paper counts as one that names no child: better one question too many than a missing one.
+
 If there is no earlier year, the checklist uses only the "always" and "child" rows. The response says `hasPreviousYear: false`, and the UI shows it (FR-30).
 
-"Issuer" is compared in a simple form: lower case, umlauts folded, legal forms (`AG`, `GmbH`, `SA`) removed (T). A wrong match gives a wrong "missing"; the user marks it `NOT_NEEDED`.
+"Issuer" is compared in a simple form (T): lower case, `ä`, `ö` and `ü` written as `ae`, `oe` and `ue`, no other accents, no space and no sign. Legal forms (`AG`, `SA`, `GmbH`, `Sàrl`, `Ltd`) are removed at each place of the name. The first four are also removed with dots and no space (`S.A.`, `(S.A.)`), at each place, and so is the usual form `S.à r.l.` with its one space. With dots and spaces (`S. A.`) they are removed only at the end of the name and only after another word: before a word they can be the initials of a person, so "S. A. TEST" and "TEST" stay two names. A name that is only `S. A.` stays, but `SA` or `S.A.` alone becomes empty and counts as no issuer. Known risk: "S.A. TEST" and "A.G. TEST" without a space both become "test". So a paper of a private lender with such initials can be hidden behind one of another lender with the same family name. A longer row of single letters with dots stays (`S.A.S.`), and so does `S A` without dots. A written `ue` is never changed to `u`: so "Zürcher" and "Zuercher" are one name, but "Bauer" and "Baur" or "Joe" and "Jo" stay two. "Zurcher" without the dots is another name then. This gives a wrong "missing", which the user can see and mark `NOT_NEEDED`. Two different names that became one would hide a paper, and nobody would see it. This form is in the ID of an item. A change of it loses marks.
 
 ---
 
@@ -1330,6 +1341,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | The checklist has no row for some document types (8.2), for example `daily_allowance` and `insurance_premium`. Does the user miss them there? | Owner, before the page of the checklist is built |
+| The checklist asks for the papers of last year's issuers, also if nobody checked the issuer. `DocumentFact` has no state for it (8.2). Is a new field needed? | First real year with a year before |
 | Liability for a wrong guide | Lawyer (NFR-37) |
 
 ---
