@@ -24,6 +24,5 @@ Maven  org.jdom:jdom2  LicenseRef-JDOM  https://github.com/hunterhacker/jdom/blo
 Maven  org.junit*  EPL-2.0  https://repo1.maven.org/maven2/org/junit/junit-bom/6.1.3/junit-bom-6.1.3.pom
 Maven  org.pcollections:pcollections  MIT  https://repo1.maven.org/maven2/org/pcollections/pcollections/5.0.0/pcollections-5.0.0.pom
 Maven  org.tukaani:xz  LicenseRef-Public-Domain  https://repo1.maven.org/maven2/org/tukaani/xz/1.9/xz-1.9.pom
-PyPI  bazel-runfiles  Apache-2.0  https://github.com/bazel-contrib/rules_python/blob/2.5.2/LICENSE
 PyPI  pypdfium2  BSD-3-Clause  https://github.com/pypdfium2-team/pypdfium2/blob/main/README.md
 PyPI  reportlab  BSD-3-Clause  https://pypi.org/project/reportlab/5.1.3/

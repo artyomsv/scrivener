@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, the
-# rights of the files, and that vault-service, its command migrate, the tools of ops-tools and docproc start
+# rights of the files, and that vault-service, its command migrate and the tools of ops-tools start
 # with a read-only root. vault-service gets a database, because its start checks want one (part 09,
 # section 13). It runs with the common block of deploy/local/compose.yml, and without one of these walls
 # it does not start (T-OPS-01). ci/test-web.sh starts web, and ci/image-rules.sh has the rules of each
@@ -10,10 +10,10 @@ cd "$(dirname "$0")/.."
 
 work=$(mktemp -d)
 containers=()
-networks=()
+network=
 clean_up() {
   if [[ ${#containers[@]} -gt 0 ]]; then docker rm --force --volumes "${containers[@]}" >/dev/null 2>&1 || true; fi
-  if [[ ${#networks[@]} -gt 0 ]]; then docker network rm "${networks[@]}" >/dev/null 2>&1 || true; fi
+  if [[ -n $network ]]; then docker network rm "$network" >/dev/null 2>&1 || true; fi
   rm -rf "$work"
 }
 trap clean_up EXIT
@@ -45,13 +45,9 @@ test_context() {
     ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
     "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
     deploy/keycloak/realm-docvault.json deploy/keycloak/refused-passwords.txt deploy/keycloak/start.sh
-    docproc/docproc/TEST.py docproc/docproc/TEST/TEST.py docproc/requirements.txt ci/licences/texts/Apache-2.0.txt
-    job-contract/src/main/resources/contract/v1/TEST.schema.json
     deploy/ops/TEST.sh deploy/ops/TEST.sql deploy/postgres/TEST.sh deploy/postgres/pg_hba.conf web/nginx.conf web/start.sh)
   local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
     deploy/keycloak/TEST-private.json deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt
-    docproc/.env docproc/docproc/TEST.pdf docproc/tests/TEST.py docproc/dev/requirements.txt ci/licences/known
-    job-contract/src/main/resources/contract/v1/TEST.json
     deploy/postgres/TEST-private.txt ui/.env ui/TEST.pdf vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
     "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui
     web/TEST-private.txt)
@@ -69,7 +65,7 @@ test_context() {
 
 test_platform() {
   local name
-  for name in vault-service web ops-tools docproc; do
+  for name in vault-service web ops-tools; do
     same "$name: linux/amd64" linux/amd64 "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$name:local")"
   done
 }
@@ -156,7 +152,6 @@ start_database() {
   echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/oidc_web"
   chmod 644 "$work/secrets/"*
   network=$(docker network create "test-images-$$")
-  networks+=("$network")
   database=$(docker run --detach --network "$network" --network-alias test-database \
     --volume "$work/tls:/tls:ro" --volume "$work/secrets:/run/secrets:ro" --volume "$PWD/deploy/postgres:/roles:ro" \
     --env POSTGRES_DB=docvault --env POSTGRES_PASSWORD_FILE=/run/secrets/db_superuser \
@@ -293,87 +288,6 @@ test_ops_tools() {
         echo TEST-text | age -e -i /tmp/TEST-key | age -d -i /tmp/TEST-key' 2>&1 | xargs)"
 }
 
-# The words of part 04, section 15.2 for the work container, without the read-only root. The settings of the
-# runner have their own tests. Sets "container" and "ended", the exit code.
-run_docproc() { # certificate, word for docker run...
-  local certificate=$1 name="docproc-$RANDOM"
-  shift
-  container=$(docker run --detach --name "$name" --network "$job_network" --cap-drop ALL \
-    --security-opt no-new-privileges --ulimit core=1 --memory 1g --memory-swap 1g --pids-limit 512 \
-    --tmpfs /work:size=64m,mode=0700,uid=10001,gid=10001,noexec,nosuid,nodev \
-    --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid,nodev \
-    --env DOCVAULT_GATEWAY_URL=https://gateway:8443 --env "DOCVAULT_GATEWAY_CERT=$(<"$certificate")" "$@" docproc:local)
-  containers+=("$container")
-  ended=$(timeout 120 docker wait "$container") || fail "docproc does not end"
-}
-
-# The fake gateway of docproc/tests, with the Python of the image. Sets "gateway".
-start_job_gateway() {
-  local samples=job-contract/src/test/resources/samples try
-  if [[ -n ${gateway:-} ]]; then docker rm --force "$gateway" >/dev/null; fi
-  gateway=$(docker run --detach --network "$job_network" --network-alias gateway --entrypoint python \
-    --env PYTHONPATH=/test:/app --volume "$PWD/docproc/tests:/test/tests:ro" --volume "$PWD/$samples:/$samples:ro" \
-    --volume "$work/unit:/unit:ro" docproc:local -m tests.image_gateway /unit)
-  containers+=("$gateway")
-  for ((try = 0; try < 60; try++)); do
-    if docker logs "$gateway" 2>&1 | grep -c '^listening$' >/dev/null; then return; fi
-    sleep 0.5
-  done
-  docker logs "$gateway"
-  fail "the gateway for docproc does not listen"
-}
-
-test_docproc() {
-  local name gateway="" ended job_network files='find . -name "*.py" -exec sha256sum {} + | LC_ALL=C sort -k 2'
-  local job=$'listening\nPOST /job/v1/key\nPOST /job/v1/result\ninternal_error'
-  same "docproc: its user can read each file of the program" "$(cd docproc/docproc && bash -c "$files")" \
-    "$(in_image docproc sh -c "cd /app/docproc && $files")"
-  same "docproc: the files belong to root" $'755 0:0\n644 0:0\n644 0:0\n644 0:0' \
-    "$(in_image docproc stat -c '%a %u:%g' /app/docproc /app/docproc/crypto.py /app/contract/v1/packet.schema.json /licenses/LICENSE)"
-  same "docproc: Python is the one of deploy/images.lock" \
-    "Python $(awk '$1 == "python" { sub(/-.*/, "", $2); print $2 }' deploy/images.lock)" "$(in_image docproc python --version)"
-  same "docproc: Python is the one of ci/tools.lock" \
-    "Python $(sed -nE 's/^python .*cpython-([0-9.]+)%2B.*/\1/p' ci/tools.lock)" "$(in_image docproc python --version)"
-  same "docproc: nobody can install a package" "/opt/venv/bin/python: No module named pip" "$(in_image docproc python -m pip)"
-  same "docproc: no installer of the base is left" "" "$(in_image docproc sh -c 'ls -d /usr/local/bin/pip* /usr/local/lib/python3*/site-packages/pip* 2>/dev/null')"
-  # Without this locale in the image, the answer has a warning and another name.
-  same "docproc: the locale is German" $'de_DE.UTF-8\nUTF-8' "$(in_image docproc sh -c 'echo "$LANG"; locale charmap')"
-  # The packages without a licence text in their folder. "docproc.Dockerfile" adds the text of each.
-  same "docproc: each package has its licence text" $'9 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
-    "$(in_image docproc sh -c 'cd /opt/venv/lib/python3*/site-packages && ls -d *.dist-info | wc -l | sed "s/$/ packages/"
-      for one in *.dist-info; do find "$one" -type f | grep -iE "/(licen[cs]e|copying)[^/]*$" >/dev/null || echo "${one%%-*}"; done
-      ls /licenses/libraries')"
-
-  job_network=$(docker network create --internal "test-docproc-$$")
-  networks+=("$job_network")
-  mkdir -m 755 "$work/unit"
-  for name in unit other; do
-    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj "/CN=gateway" \
-      -addext "subjectAltName=DNS:gateway" -keyout "$work/unit/$name.key" -out "$work/unit/$name.crt" 2>/dev/null
-  done
-  chmod 644 "$work/unit/"*
-
-  # With a root that it could change, so an attempt to write shows itself.
-  start_job_gateway
-  run_docproc "$work/unit/unit.crt"
-  same "docproc asks for its packet, and an unknown work ends with its code" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
-  same "docproc prints nothing" "" "$(docker logs "$container" 2>&1)"
-  same "docproc writes nothing outside of its memory folders" "" "$(docker diff "$container")"
-  start_job_gateway
-  run_docproc "$work/unit/unit.crt" --read-only
-  same "docproc works with a read-only root" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
-
-  start_job_gateway
-  run_docproc "$work/unit/other.crt" --read-only
-  same "docproc sends nothing to the gateway of another unit" "1 listening" "$ended $(docker logs "$gateway" 2>&1)"
-  same "docproc also prints nothing then" "" "$(docker logs "$container" 2>&1)"
-
-  container=$(docker run --detach --network none --user 0 --entrypoint sh docproc:local -c 'echo TEST; touch /TEST')
-  containers+=("$container")
-  docker wait "$container" >/dev/null
-  same "a planted text and a planted file are found" "TEST A /TEST" "$(docker logs "$container") $(docker diff "$container")"
-}
-
 # Rights, owner and name of each of our files and folders
 rights() { # tag of vault-service
   docker run --rm --network none --entrypoint find "vault-service:$1" /app /licenses -exec stat -c '%a %u:%g %n' {} + |
@@ -441,7 +355,6 @@ test_files
 test_content
 test_start
 test_ops_tools
-test_docproc
 test_new_base
 test_no_network
 show_times
