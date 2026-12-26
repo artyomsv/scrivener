@@ -33,7 +33,7 @@ public class Features {
                     new Feature(
                             "setup-steps",
                             "2026-12-25",
-                            "4 of 6 steps, and the service has no restart and no new key yet"),
+                            "The service has no restart and no new key yet"),
                     new Feature("unlock-page", "2026-12-26", "The service opens no vault yet"));
 
     private static final String PREFIX = "docvault.features.";

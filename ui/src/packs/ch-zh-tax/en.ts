@@ -33,6 +33,22 @@ export const en: Record<string, string> = {
   "ch-zh-tax.type.unsupported_tax_paper":
     "Pension, real estate, alimony, self-employment or inheritance",
   "ch-zh-tax.type.other": "Other",
+  "ch-zh-tax.check.salary": "Salary certificate",
+  "ch-zh-tax.check.bank":
+    "Tax statement or statement of interest and capital of the bank",
+  "ch-zh-tax.check.premiums": "Health insurance premiums",
+  "ch-zh-tax.check.health_costs":
+    "Papers for the costs of illness and accident",
+  "ch-zh-tax.check.pillar3a": "Pillar 3a certificate",
+  "ch-zh-tax.check.childcare": "Childcare cost statement for a child",
+  "ch-zh-tax.check.family_allowance":
+    "Certificate of family allowances (paid directly)",
+  "ch-zh-tax.check.debt": "Statement of debt and interest",
+  "ch-zh-tax.check.life_insurance":
+    "Certificate of the tax value of the life insurance",
+  "ch-zh-tax.check.donations": "Donation receipts",
+  "ch-zh-tax.check.education": "Bills for education or training",
+  "ch-zh-tax.check.transport": "Travel pass for the way to work",
   "ch-zh-tax.field.period_from": "Salary period from",
   "ch-zh-tax.field.period_to": "Salary period to",
   "ch-zh-tax.field.free_transport": "Free transport to work",
@@ -537,7 +553,6 @@ export const en: Record<string, string> = {
   "ch-zh-tax.step.meal_and_shift":
     "Meals and shift work together, to compare with the work days and the limit of the year",
   "ch-zh-tax.step.year_limit": "At most the deduction for one year",
-  "ch-zh-tax.step.round_francs": "Rounded to whole francs",
   "ch-zh-tax.note.job_costs_above_salary":
     "The flat amount or the costs are higher than the salary of this job, or the salary is missing. Please check.",
   "ch-zh-tax.note.job_costs_part_time":
@@ -677,8 +692,6 @@ export const en: Record<string, string> = {
   "ch-zh-tax.step.taxable_income":
     "Adjusted net income (line 23) less tax-free amounts, not below 0",
   "ch-zh-tax.step.income_less_deductions": "Income less deductions",
-  "ch-zh-tax.step.add_amounts": "Sum",
-  "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",
   "ch-zh-tax.step.round_to_five_rappen": "Rounded to 5 Rappen",
   "ch-zh-tax.step.share_of_income_a": "Share of gross income A",
   "ch-zh-tax.step.assets_less_debts": "Assets less debts",

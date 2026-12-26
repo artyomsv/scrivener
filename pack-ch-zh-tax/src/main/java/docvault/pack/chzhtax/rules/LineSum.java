@@ -21,11 +21,11 @@ record LineSum(String lineId, List<String> lines) implements Formula {
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         if (!areUsable(lines, otherLines)) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         List<Operand> operands = operands(lines, otherLines);
         if (operands.isEmpty()) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         Steps steps = new Steps();
         steps.round(steps.sum(operands));
@@ -42,7 +42,7 @@ record LineSum(String lineId, List<String> lines) implements Formula {
         return lines.stream()
                 .sorted()
                 .filter(amounts::containsKey)
-                .map(line -> Steps.reference(line, amounts.get(line)))
+                .map(line -> Operands.reference(line, amounts.get(line)))
                 .toList();
     }
 }

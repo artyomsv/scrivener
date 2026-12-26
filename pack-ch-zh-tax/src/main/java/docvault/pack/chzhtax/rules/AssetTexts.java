@@ -6,7 +6,7 @@ import java.util.Map;
 /** The keys and German texts of the rules C04, C05 and C33 to C35. */
 final class AssetTexts {
 
-    static final String STEP = "ch-zh-tax.step.";
+    private static final String STEP = "ch-zh-tax.step.";
 
     static final String VALUE_MISSING = "ch-zh-tax.note.list_value_missing";
     static final String NOT_FRANCS = "ch-zh-tax.note.list_not_francs";
@@ -47,8 +47,6 @@ final class AssetTexts {
                 DEBTS_ABOVE_ASSETS,
                 "Die Schulden sind höher als die Vermögenswerte. Bitte prüfen, was das Formular"
                         + " hier verlangt.");
-        texts.put(STEP + "add_amounts", "Summe");
-        texts.put(STEP + "round_to_francs", "Auf ganze Franken gerundet");
         texts.put(STEP + "round_to_five_rappen", "Auf 5 Rappen gerundet");
         texts.put(STEP + "share_of_income_a", "Anteil vom Bruttoertrag A");
         texts.put(STEP + "assets_less_debts", "Vermögenswerte abzüglich Schulden");

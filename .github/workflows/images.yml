@@ -13,13 +13,19 @@ on:
   push:
     branches: [master]
   pull_request:
+  # Each night all jobs for the newest master: a push tests only the files since the push before it, and
+  # that run can have been stopped. By hand for the same, for example before a release.
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# On master each commit has its own group, so a run there always ends.
+# On master each commit has its own group for a push, the night and a start by hand. So a run there always
+# ends, and none waits for another.
 concurrency:
-  group: images-${{ github.event.pull_request.number || github.sha }}
+  group: images-${{ github.event.pull_request.number || format('{0}-{1}', github.event_name, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # With "shell: bash" a red command before a "|" makes the step red.

@@ -29,8 +29,7 @@ final class TotalRules2026 {
                         income,
                         deductions,
                         Map.of(income, "complete_income", deductions, "complete_deductions"),
-                        (operands, rest) ->
-                                AmountSteps.step("income_less_deductions", operands, rest),
+                        (operands, rest) -> Steps.step("income_less_deductions", operands, rest),
                         TotalTexts.BELOW_ZERO));
     }
 }

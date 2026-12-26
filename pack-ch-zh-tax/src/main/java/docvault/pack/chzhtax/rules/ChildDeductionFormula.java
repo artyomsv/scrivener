@@ -25,19 +25,19 @@ record ChildDeductionFormula(String lineId, RuleConstant age, RuleConstant amoun
 
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
-        List<PersonFact> children = ChildSteps.children(facts);
+        List<PersonFact> children = Children.of(facts);
         if (children.stream().anyMatch(child -> child.birthYear().isEmpty())) {
-            return ChildSteps.doubt(ChildNotes.BIRTH_YEAR);
+            return Result.unclear(ChildNotes.BIRTH_YEAR);
         }
         List<PersonFact> adults = children.stream().filter(child -> isAdult(facts, child)).toList();
         OwnAnswers answers = new OwnAnswers(entries, List.of());
         Optional<Integer> inEducation = answers.text(ADULTS).map(Integer::valueOf);
         if (!adults.isEmpty() && inEducation.isEmpty()) {
-            return ChildSteps.doubt(GuideNotes.ANSWER_MISSING);
+            return Result.unclear(GuideNotes.ANSWER_MISSING);
         }
         int educated = inEducation.orElse(0);
         if (educated > adults.size()) {
-            return ChildSteps.doubt(ChildNotes.ADULT_CHILDREN);
+            return Result.unclear(ChildNotes.ADULT_CHILDREN);
         }
         List<PersonFact> minors = children.stream().filter(child -> isMinor(facts, child)).toList();
         ChildUpkeep upkeep = ChildUpkeep.of(answers);
@@ -46,25 +46,25 @@ record ChildDeductionFormula(String lineId, RuleConstant age, RuleConstant amoun
                 Stream.concat(minors.stream(), educated > 0 ? adults.stream() : Stream.empty())
                         .anyMatch(child -> !upkeep.isAnswered(child.personId()));
         if (open) {
-            return ChildSteps.doubt(GuideNotes.ANSWER_MISSING);
+            return Result.unclear(GuideNotes.ANSWER_MISSING);
         }
         int paidAdults = paid(adults, upkeep);
         int counted = Math.min(educated, paidAdults);
         if (counted > 0 && educated < adults.size() && paidAdults < adults.size()) {
-            return ChildSteps.doubt(UpkeepTexts.WHICH_ADULT);
+            return Result.unclear(UpkeepTexts.WHICH_ADULT);
         }
         return deduction(paid(minors, upkeep), counted);
     }
 
     /** A child that was born after the tax year can be in the household already. */
     private boolean isMinor(YearFacts facts, PersonFact child) {
-        return ChildSteps.age(facts, child)
+        return Children.age(facts, child)
                 .filter(years -> years >= 0 && years < age.value().intValueExact())
                 .isPresent();
     }
 
     private boolean isAdult(YearFacts facts, PersonFact child) {
-        return ChildSteps.age(facts, child)
+        return Children.age(facts, child)
                 .filter(years -> years >= age.value().intValueExact())
                 .isPresent();
     }
@@ -76,18 +76,18 @@ record ChildDeductionFormula(String lineId, RuleConstant age, RuleConstant amoun
 
     private Result deduction(int minors, int adults) {
         if (minors + adults == 0) {
-            return ChildSteps.nothing();
+            return Result.nothing();
         }
         List<Operand> operands = new ArrayList<>();
-        operands.add(ChildSteps.constant(age));
-        operands.add(ChildSteps.ownCount(ChildUpkeep.ENTRY, minors));
+        operands.add(Operands.constant(age));
+        operands.add(Operands.answer(ChildUpkeep.ENTRY, BigDecimal.valueOf(minors)));
         if (adults > 0) {
-            operands.add(ChildSteps.ownCount(ADULTS, adults));
+            operands.add(Operands.answer(ADULTS, BigDecimal.valueOf(adults)));
         }
-        operands.add(ChildSteps.constant(amount));
+        operands.add(Operands.constant(amount));
         BigDecimal result = amount.value().multiply(BigDecimal.valueOf(minors + adults));
         return new Result(
-                List.of(ChildSteps.step("child_deduction", operands, result)),
+                List.of(Steps.step("child_deduction", operands, result)),
                 Optional.empty(),
                 Optional.of(UpkeepTexts.ADULT_MEANS).filter(note -> adults > 0));
     }

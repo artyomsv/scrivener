@@ -15,11 +15,15 @@ export function factsOf(fault: unknown): ErrorFacts {
 }
 
 /** The sentence below the field. Null: a notice above the form says it. */
-function sentenceOf(text: TextFunction, fault: unknown): string | null {
+export function sentenceOf(
+  text: TextFunction,
+  fault: unknown,
+  expiredHelp = "unlock.expired_help",
+): string | null {
   if (isTestFailed(fault)) return null;
   const facts = factsOf(fault);
   return facts.code === "check_expired"
-    ? `${text("unlock.expired")} ${text("unlock.expired_help")}`
+    ? `${text("unlock.expired")} ${text(expiredHelp)}`
     : errorText(text, facts).sentence;
 }
 

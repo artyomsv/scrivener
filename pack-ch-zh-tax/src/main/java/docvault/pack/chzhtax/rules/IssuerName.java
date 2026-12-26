@@ -37,6 +37,11 @@ final class IssuerName {
                 || isShortFor(second, joined);
     }
 
+    /** The same for two spellings that differ only in their form, not in their words. */
+    static String folded(String name) {
+        return String.join("", words(name));
+    }
+
     private static List<String> words(String name) {
         String plain =
                 Normalizer.normalize(name, Normalizer.Form.NFD)
