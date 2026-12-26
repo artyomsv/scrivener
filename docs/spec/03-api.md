@@ -52,7 +52,7 @@ One request passes these steps. The first fault answers.
 | 5 | Role for CE and OP | 403 `role_missing` |
 | 6 | Account state. In `CLOSING` only these work: `/api/me`, `/api/public-config`, `/api/auth/*`, `/api/account`, `/api/account/deletion`, `/api/access-log`, `/api/changes` | 409 `account_closing` |
 | 7 | Vault state: S needs a vault | 404 `not_found` |
-| 8 | Vault session for V: cookie, `sub`, `sid`, both times | 423 `vault_locked` |
+| 8 | Vault session for V: cookie, `sub`, `sid`, both times | 423 `vault_locked`. When the vault opens again after a restart (part 01, section 11.3), also 409 `method_list_damaged` and 503 `vault_capacity_reached` |
 | 9 | Setup finished, for all paths of sections 10 to 14 with state V | 409 `vault_setup_incomplete` |
 | 10 | Content type, size, JSON, fields | 415, 413, 400 |
 | 11 | Record exists for this user | 404 `not_found` |
@@ -258,6 +258,7 @@ interface VaultView {
   id: Uuid; state: 'SETUP' | 'ACTIVE' | 'CLOSING'; version: number;
   methods: MethodView[]; keyChange?: KeyChangeView;
   name?: string; jurisdiction?: string; persons?: Person[];      // only if the vault is open
+  contentDamaged?: true;                                         // only if the vault is open: name and persons cannot be opened
 }
 interface Person {
   personId?: Uuid;                                                // missing = new person
@@ -284,7 +285,7 @@ interface SessionView {
 |---|---|---|---|---|
 | GET `/api/public-config` | A | - | `PublicConfig` | - |
 | GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | `login_service_unavailable`, also without a login, after a login that Keycloak did not answer |
-| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | - |
+| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | `origin_refused`, only with `prompt=login` from another site |
 | GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback. Without Keycloak to `/welcome` | - |
 | GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Without Keycloak directly to `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |
@@ -293,14 +294,24 @@ interface SessionView {
 | POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
 | POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
-| GET `/api/vault` | S | - | `VaultView` | - |
-| PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `state_conflict` (a removed person is still used by a document) |
+| GET `/api/vault` | S | - | `VaultView` | `method_list_damaged`, `vault_capacity_reached` (both only when it opens the vault again after a restart, step 8 of the checks) |
+| PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `not_found` (a `personId` is no person of this vault), `state_conflict` (a removed person is still used by a document, see below) |
 | GET `/api/vault/key-change` | V | - | `KeyChangeView` of the newest change | `not_found` |
 | POST `/api/vault/key-change` | V, F `LOST_METHOD` | `{}`. The user replaces the lost method first; this call then gives all data new keys and removes no method | 202 `KeyChangeView`, `REENCRYPT`. All other vault sessions end | `key_change_running`, `method_list_damaged` |
 | POST `/api/vault/lock` | L | `{ scope: 'THIS' \| 'ALL' }` | 204, deletes the cookie. Also 204 if nothing is open | - |
 | POST `/api/vault/activity` | V | `{}` with `X-Docvault-Activity: user` | `Me` | - |
 | GET `/api/vault/sessions` | L | - | `Items<SessionView>`, the newest one first. Without the sessions that are over | - |
 | DELETE `/api/vault/sessions/{sessionId}` | L | - | 204. Also deletes the cookie, if it is the session of this browser. A second end of the same session is `not_found`, and the page treats it as "already ended" | `not_found` |
+
+- **PATCH `/api/vault`.** `null` takes the stored value away (section 1). For `persons`, an empty list does the same. A request that changes none of the three is `name` / `required`.
+- `jurisdiction` has the form of the sources (02, section 6.12), for example `CH` or `CH-ZH`. The core does not know which packs exist, so it checks only the form.
+- A person needs `name` and `role`. `birthYear` is a year (section 8). A `personId` that stands twice is `persons` / `not_allowed`. More than 20 persons are `persons` / `too_large`. A new person gets a random ID.
+- The version is compared before the persons: an old `version` with an unknown `personId` gives `version_conflict`. If the vault got a new key while the request waited, the answer is `vault_locked` (02, rule R4).
+- A record that names a person stops the removal of this person (`state_conflict`). A feature with such records holds the row of the vault before it reads the persons and writes the record (02, rule R4). T-ARC-44 has the list of these records.
+- An own entry of a return can name a person too (07, section 4.2). It does not stop the removal, because it is only a text for the core. After the removal, the return asks for a check of this entry: the lines that use it are `NEEDS_CHECK`, and the return is `DRAFT`. For `child_upkeep` this is not built yet (07, section 4.2).
+- The PATCH works also in `SETUP` while the vault is open. The first content is then written before the set-up ends.
+- An open vault has `persons` in `VaultView`, also as an empty list.
+- A damaged content of the vault row (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200 with `contentDamaged: true` and without `name`, `jurisdiction` and `persons`. The technical log gets `vault_content_damaged`, without an ID. PATCH writes the content again, with only what the request sends. The old persons are lost, so each old `personId` gives `not_found`, and nobody can say whether a document uses one. Before the repair no new unlock works (01, section 6.2), so the open vault is the last chance. A content or a data key in the format of a newer build is **not** damaged (02, section 10): GET and PATCH give 500 `internal_error`, and nothing is written.
 
 ### 9.1 Unlock methods and checks
 
@@ -322,9 +333,9 @@ interface NewMethod {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView`, state `STARTED` | `not_found` (`methodId` is no method of this vault, for each purpose), `vault_locked` (the purpose needs an open vault), `state_conflict` (no method of this kind has the right state) |
+| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView`, state `STARTED` | `not_found` (`methodId` is no method of this vault, for each purpose), `vault_locked` (the purpose needs an open vault), `state_conflict` (no method of this kind has the right state), `method_list_damaged` and `vault_capacity_reached` (both only when it opens the vault again after a restart) |
 | PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `vault_locked`, `unlock_failed`, `method_test_failed`, `key_change_running`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
-| POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; also in `SETUP` when the call removes an `ENROLLED` method; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `not_found` (`replaces` is no method of this vault), `key_change_running`, `method_list_damaged`, `vault_locked` (the call needs the open vault), `state_conflict` (`replaces` is missing or names a wrong method) |
+| POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; also in `SETUP` when the call removes an `ENROLLED` method; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `not_found` (`replaces` is no method of this vault), `key_change_running`, `method_list_damaged`, `vault_locked` (the call needs the open vault), `state_conflict` (`replaces` is missing or names a wrong method), `vault_capacity_reached` (only when it opens the vault again after a restart) |
 | PATCH `/api/vault/methods/{methodId}` | V | `{ label }`, 1 to 200 characters. No version: the last change wins | `MethodView` | `not_found` |
 
 - The vault code and the recovery key never leave the browser. No type has a field for them, and an unknown field is refused. Only the unlock key travels, as the raw body of `unlock-key`.

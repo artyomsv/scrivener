@@ -112,7 +112,10 @@ it("takes the recovery key in the field of the code too", async () => {
   });
 });
 
-it("takes the recovery key from the paper", async () => {
+it.each([
+  ["RECOVERY_KEY", RECOVERY_KEY],
+  ["VAULT_CODE", VAULT_CODE],
+])("takes a key of the kind %s in the 9 fields", async (methodKind, key) => {
   await openDialog();
   press("Use the recovery key");
   await screen.findByRole("dialog", { name: "Type the recovery key" });
@@ -121,14 +124,35 @@ it("takes the recovery key from the paper", async () => {
   await waitFor(() => {
     expect(document.activeElement).toBe(first);
   });
-  fireEvent.paste(first, { clipboardData: { getData: () => RECOVERY_KEY } });
+  fireEvent.paste(first, { clipboardData: { getData: () => key } });
   press("Confirm");
   await screen.findByText("TEST done");
   expect(service.calls[0]?.body).toEqual({
     purpose: "EXPORT",
-    methodKind: "RECOVERY_KEY",
+    methodKind,
   });
 });
+
+it.each([
+  [RECOVERY_KEY, "Is it an older paper? Use the newest one."],
+  [VAULT_CODE, "Is it an older code? Use the newest one."],
+])(
+  "speaks of the key that was refused, and not of its field",
+  async (key, help) => {
+    await openDialog();
+    service.answers[PUT_KEY] = "unlock_failed";
+    await confirmWith(key);
+    await screen.findByText(`Nothing was done. ${help}`);
+    press("Use the recovery key");
+    await screen.findByRole("dialog", { name: "Type the recovery key" });
+    expect(screen.queryByText(`Nothing was done. ${help}`)).toBeNull();
+    const [first] = screen.getAllByRole("textbox");
+    if (first === undefined) throw new Error("No field");
+    fireEvent.paste(first, { clipboardData: { getData: () => key } });
+    press("Confirm");
+    await screen.findByText(`Nothing was done. ${help}`);
+  },
+);
 
 it("changes nothing after Escape and gives the focus back", async () => {
   await openDialog();

@@ -45,6 +45,8 @@ interface CommonProps {
   submitIcon?: IconName;
   /** Starts the check on the server. It gets the kind and never the code. */
   startCheck: CheckStarter;
+  /** The person sends the text. "onPassed" or "onStopped" is the end. */
+  onSubmit?: () => void;
   onPassed: (kind: SecretKind, answer: unknown) => void;
   /** The sentence for what a call threw, for example an ApiFault. Null: the page shows it itself. */
   faultText: (fault: unknown) => string | null;
@@ -120,6 +122,7 @@ export function VaultCodeForm({
   formId,
   submitIcon,
   startCheck,
+  onSubmit,
   onPassed,
   faultText,
   isPageStart = false,
@@ -188,6 +191,7 @@ export function VaultCodeForm({
         if (isBusy || isBlocked) return;
         setBusy(true);
         setProblem(null);
+        onSubmit?.();
         void check(takeText());
       }}
     >

@@ -8,6 +8,9 @@ set -euo pipefail
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 scripts=${SCRIPTS:-$(dirname "$self")}
+# A copy of the scripts for a planted fault also holds this workflow.
+workflow=$(dirname "$self")/../.github/workflows/ci.yml
+[[ -z ${SCRIPTS:-} ]] || workflow=$SCRIPTS/ci.yml
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cases=0
@@ -52,6 +55,11 @@ row() { # a row that is added to a copy of the table
 }
 review() { # event, base, head. The names of the files, or the one sentence
   "$scripts/review-list.sh" "$@" | tail -n +3 | paste -sd ' ' -
+}
+based() { # name of the base, tested commit, head
+  local code=0
+  "$scripts/base-check.sh" "$@" >/dev/null 2>&1 || code=$?
+  echo "exit $code"
 }
 gate() { # JSON
   local code=0
@@ -180,6 +188,43 @@ test_commits() {
   popd >/dev/null
 }
 
+# Pull request B has only documents. Its base is the branch of A, which has a file of the UI.
+test_stacked() {
+  local start lower upper repaired joined tested base
+  base=$(sed -nE "s/^  BASE: .*&& '([^']+)' .*/\1/p" "$workflow")
+  git init -q --object-format=sha256 "$work/stacked"
+  pushd "$work/stacked" >/dev/null
+  start=$(save docs/a.md)
+  git update-ref refs/remotes/origin/master "$start"
+  lower=$(save ui/TEST.ts)
+  upper=$(save docs/b.md)
+  same "stacked: the files of the lower branch are tested too" "java-fast ui images semgrep" "$(on pull_request "$base" "$upper")"
+  # Git takes a tag before a branch of "origin".
+  git tag origin/master "$lower"
+  same "stacked: a tag with the name origin/master hides no file" "java-fast ui images semgrep" "$(on pull_request "$base" "$upper")"
+  git tag -d origin/master >/dev/null
+  same "stacked: ci.yml checks the base right before the filter" \
+    "- name: A pull request on another branch holds the newest commit of that branch if: github.event_name == 'pull_request' env: BASE_NAME: \${{ github.event.pull_request.base.ref }} run: ci/base-check.sh \"\$BASE_NAME\" HEAD \"\$HEAD\" - name: Which jobs have work" \
+    "$(awk '/^  changes:$/ { on = 1; next } /^  [^ ]/ { on = 0 } on' "$workflow" | grep -B 4 -A 1 'run: ci/base-check.sh' | sed 's/^ *//' | paste -sd ' ' -)"
+  same "stacked: the branch holds its base" "exit 0" "$(based TEST-lower HEAD "$upper")"
+
+  git checkout -q --detach "$lower"
+  repaired=$(save ui/TEST-repair.ts)
+  git merge -q --no-ff -m TEST "$upper"
+  tested=$(git rev-parse HEAD)
+  same "stacked: the base has a repair that the branch does not have" "exit 1" "$(based TEST-lower "$tested" "$upper")"
+  same "stacked: the text says what to do" 1 \
+    "$("$scripts/base-check.sh" TEST-lower "$tested" "$upper" 2>&1 | grep -c '^Merge the base branch into this branch and push\.')"
+  same "stacked: an older commit of master is fine" "exit 0" "$(based master "$tested" "$upper")"
+  git checkout -q --detach "$upper"
+  git merge -q --no-ff -m TEST "$repaired"
+  joined=$(git rev-parse HEAD)
+  same "stacked: after the join it is fine" "exit 0" "$(based TEST-lower "$tested" "$joined")"
+  same "stacked: a missing commit is no answer" "exit 2" "$(based TEST-lower TEST-commit "$upper")"
+  same "stacked: no name of the base" "exit 2" "$(based "" "$tested" "$upper")"
+  popd >/dev/null
+}
+
 test_gate() {
   local off='"changes":{"result":"success","outputs":{"ui":"false","docproc":"true"}}'
   same "gate: all jobs are green" "exit 0" "$(gate '{"TEST-a":{"result":"success","outputs":{}},"TEST-b":{"result":"success"}}')"
@@ -226,6 +271,33 @@ test_gate_needs() {
   same "needs: no jobs" "exit 2" "$(needs "")"
 }
 
+# Each machine of the job browser-repeat must get its own part. With 3/3 on all three machines a test runs
+# only 9 times, and every machine is green.
+own_parts() { # workflow file
+  local line
+  while IFS= read -r line; do
+    [[ $(tr -d '\r' <"$1" | sed 's/^ *//' | grep -cF -- "$line") -eq 1 ]] || {
+      echo wrong
+      return
+    }
+  done <<'LINES'
+part: ${{ fromJSON(needs.changes.outputs.parts) }}
+PART: ${{ matrix.part }}/${{ strategy.job-total }}
+ci/repeat-browser-tests.sh --part "$PART"
+LINES
+  echo right
+}
+
+test_own_parts() {
+  local workflow fault
+  workflow=$(dirname "$self")/../.github/workflows/images.yml
+  same "repeat: each machine gets its own part" right "$(own_parts "$workflow")"
+  for fault in 's|PART: .*|PART: 3/3|' 's|{ matrix.part }|{ strategy.job-total }|' 's| --part "$PART"||' 's|part: .*fromJSON.*|part: [1, 2]|'; do
+    sed "$fault" "$workflow" >"$work/images.yml"
+    same "repeat: planted fault $fault" wrong "$(own_parts "$work/images.yml")"
+  done
+}
+
 most_at_once() { # The most faults that ran at the same time on a machine with 2 cores
   (
     work=$(mktemp -d "$work/limit.XXXXXX")
@@ -257,7 +329,7 @@ find_fault() { # as for "plant"
   local copy out code=0
   copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$scripts/changes.sh" "$scripts/changes.paths" "$scripts/gate.sh" "$scripts/gate-needs.sh" \
-    "$scripts/review-list.sh" "$scripts/planted-faults.sh" "$copy"
+    "$scripts/review-list.sh" "$scripts/base-check.sh" "$scripts/planted-faults.sh" "$workflow" "$copy"
   sed "$3" "$copy/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
     echo "the sed command changed nothing in $2"
@@ -274,8 +346,10 @@ find_fault() { # as for "plant"
 
 test_paths
 test_commits
+test_stacked
 test_gate
 test_gate_needs
+test_own_parts
 test_fault_limit
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "an unknown path switches on everything" changes.sh 's/everything "unknown path.*/true/'
@@ -285,6 +359,12 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a pull request ignores later work on master" changes.sh 's/\$base\.\.\.\$head/$base..$head/'
   plant "a schedule switches on everything" changes.sh 's/everything "a run by the clock"/fail TEST/'
   plant "a start by hand switches on everything" changes.sh '/^  workflow_dispatch/d'
+  plant "stacked: the files of the lower branch are tested too" changes.sh 's/\$base\.\.\.\$head/$head^...$head/'
+  plant "stacked: a tag with the name origin/master hides no file" ci.yml "s/'refs.remotes.origin/'origin/"
+  plant "stacked: ci.yml checks the base right before the filter" ci.yml '/run: ci.base-check.sh/d'
+  plant "stacked: ci.yml checks the base right before the filter" ci.yml '/name: A pull request on another branch/a\        continue-on-error: true'
+  plant "stacked: the base has a repair that the branch does not have" base-check.sh 's/^    exit 1$/    exit 0/'
+  plant "stacked: an older commit of master is fine" base-check.sh 's/^  exit$/  true/'
   plant "review: a run by the clock" review-list.sh 's/$1 == schedule || //'
   plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
