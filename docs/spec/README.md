@@ -326,6 +326,7 @@ Access column: **V** = row-level security by vault. **U** = row-level security b
 | `corpus.corpus_event` | `corpus` | P | Who uploaded, approved or withdrew, and when |
 | `audit.access_log` | `accesslog` | U by `LogUserId`, insert only | Access log |
 | `ops.runner_state` | `ops` | S | Last sign of life, version and signature age of each runner |
+| `ops.installation` | `storage` | S | The ID of this installation, for the marker of each bucket. One row, no user content, so no row-level security |
 | `ops.flyway_schema_history` | `db` | S | Flyway |
 
 Database roles:
@@ -346,9 +347,9 @@ S3 buckets (names from the configuration):
 
 | Bucket | Content |
 |---|---|
-| `vault` | Locked objects of all vaults |
+| `vault` | Locked objects of all vaults, and the marker `installation.json` |
 | `corpus` | Official files and their text. Readable |
-| `control` | Delete list and the state of the last backup (`ops/backup-status.json`), and the request for an extra backup (`ops/backup-request.json`). Not in the normal backup |
+| `control` | The marker `installation.json`, the delete list and the state of the last backup (`ops/backup-status.json`), and the request for an extra backup (`ops/backup-request.json`). Not in the normal backup |
 | `audit` | Daily copy of the access log, write-once. From the gate step |
 
 ---

@@ -7,7 +7,8 @@ import java.util.Optional;
 
 /**
  * The locked files in S3 (docs/spec/05, section 4). Each fault is an {@link ObjectStoreException}
- * with a fixed name. No call is repeated here.
+ * with a fixed name. No call is repeated here. A write or a deletion sends nothing while the bucket
+ * is not known as ours (docs/spec/02, section 12.4).
  */
 public interface ObjectStore {
 

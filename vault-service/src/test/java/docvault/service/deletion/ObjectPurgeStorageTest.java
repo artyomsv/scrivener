@@ -57,6 +57,39 @@ class ObjectPurgeStorageTest {
         }
     }
 
+    /**
+     * A wrong bucket does not hold the file, and "not there" counts as deleted. So only the guard
+     * keeps the row. It is closed until the marker of the bucket was right.
+     */
+    @Test
+    void inABucketThatIsNotOursNothingGoes() {
+        UUID entry = UUID.randomUUID();
+        String key = "deleted/" + LocalDate.EPOCH + "/" + entry + ".json";
+        try (TestPurge test = new TestPurge();
+                TestObjectStore server = TestObjectStore.start();
+                S3ObjectStore wrong = server.openWrong(TestObjectStore.VAULT);
+                S3DeleteList wrongList = server.openUnknownList(TestObjectStore.CONTROL);
+                S3ObjectStore store = server.open(TestObjectStore.VAULT);
+                S3DeleteList list = server.openList()) {
+            String user = test.users.add();
+            Rows marked = test.marked(user, 0);
+            Rows write = test.unfinished(user, 61);
+            list.add(LocalDate.EPOCH, entry, FILE);
+
+            assertEquals(
+                    ObjectPurge.PAUSE_AFTER_A_FAULT,
+                    test.purge(wrong, wrongList, () -> true).round());
+            assertEquals(List.of("DELETE_PENDING"), test.state(user, marked));
+            assertEquals(List.of("DELETE_PENDING"), test.state(user, write));
+            assertEquals(List.of(key), server.names(TestObjectStore.CONTROL, ""));
+
+            assertEquals(ObjectPurge.DAY, test.purge(store, list, () -> true).round());
+            assertEquals(List.of(), test.state(user, marked));
+            assertEquals(List.of(), test.state(user, write));
+            assertEquals(List.of(), server.names(TestObjectStore.CONTROL, ""));
+        }
+    }
+
     private static int versions(TestObjectStore server, ObjectName name) {
         ListObjectVersionsResponse all =
                 server.admin()

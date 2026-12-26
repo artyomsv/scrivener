@@ -17,7 +17,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 public final class S3DeleteList implements DeleteList, AutoCloseable {
 
     /** Of each key of the list (docs/spec/02, section 12.1). */
-    private static final String PREFIX = "deleted/";
+    private static final String PREFIX = BucketRole.CONTROL.prefix();
 
     private static final Pattern KEY =
             Pattern.compile(
@@ -29,12 +29,13 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
 
     private final S3Client client;
     private final String bucket;
+    private final BucketGuard guard = new BucketGuard();
     private final S3Keys keys;
 
     private S3DeleteList(S3Client client, String bucket) {
         this.client = client;
         this.bucket = bucket;
-        this.keys = new S3Keys(client, bucket, PREFIX);
+        this.keys = new S3Keys(client, bucket, PREFIX, guard);
     }
 
     /** Sends nothing. The first call shows if the address and the key are right. */
@@ -62,7 +63,7 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
                         .key(key(new DeleteListFile(day, name)))
                         .contentType(CONTENT_TYPE)
                         .build();
-        S3ObjectStore.named(() -> client.putObject(request, RequestBody.fromBytes(entry)));
+        S3ObjectStore.named(() -> keys.put(request, RequestBody.fromBytes(entry)));
     }
 
     @Override
@@ -100,13 +101,9 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
         }
     }
 
-    @Override
-    public void check() {
-        try {
-            client.listObjectsV2(request -> request.bucket(bucket).prefix(PREFIX).maxKeys(1));
-        } catch (RuntimeException e) {
-            throw StoreFaults.named(e);
-        }
+    /** Its answers open and close this list for writes. */
+    MarkedBucket marked() {
+        return new S3MarkedBucket(client, bucket, BucketRole.CONTROL, guard);
     }
 
     @Override

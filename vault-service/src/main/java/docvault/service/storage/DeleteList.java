@@ -14,7 +14,7 @@ public interface DeleteList {
     /**
      * Writes one small file. The same day and name again replace it.
      *
-     * @throws ObjectStoreException when S3 did not confirm the file
+     * @throws ObjectStoreException when S3 did not confirm the file, or the bucket is not ours
      */
     void add(LocalDate day, UUID name, byte[] entry);
 
@@ -24,13 +24,10 @@ public interface DeleteList {
      */
     List<DeleteListFile> before(LocalDate day, Optional<DeleteListFile> after, int max);
 
-    /** Returns when S3 confirmed that no version is left. A file that is not there is no fault. */
-    void delete(DeleteListFile file);
-
     /**
-     * Asks for one name. A good answer shows that the address, the key and the bucket are right.
+     * Returns when S3 confirmed that no version is left. A file that is not there is no fault.
      *
-     * @throws ObjectStoreException when the list cannot be used
+     * @throws ObjectStoreException when S3 did not confirm it, or the bucket is not ours
      */
-    void check();
+    void delete(DeleteListFile file);
 }

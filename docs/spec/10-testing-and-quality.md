@@ -113,6 +113,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
 | T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
 | T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
+| T-ARC-43 | Product code writes and deletes in S3 only in the classes in the list of the rule: `S3Keys`, which asks the guard of the bucket, and `S3MarkedBucket`, which writes the marker (part 02, section 12.4) |
 
 ---
 
@@ -801,7 +802,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-52 | 04, 05 | T-PER-03, T-PER-04, T-JOB-08 |
 | NFR-53 | 09 | T-OPS-05; the number is measured in operation |
 | NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-OPS-19, T-MAN-03, T-CPY-05 |
-| NFR-55 | 05, 09 | T-DOC-12, T-DOC-13, T-OPS-02 |
+| NFR-55 | 05, 09 | T-ARC-43, T-DOC-12, T-DOC-13, T-OPS-02 |
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |

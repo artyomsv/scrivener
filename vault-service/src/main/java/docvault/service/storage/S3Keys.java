@@ -5,16 +5,22 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteMarkerEntry;
 import software.amazon.awssdk.services.s3.model.ListObjectVersionsResponse;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 import software.amazon.awssdk.services.s3.model.ObjectVersion;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
 // Copied from artyomsv/code-spire, commit 676e33affc514e5c303e7380003b6f3bcb5ab7af, and changed:
 // spire-object-store/src/main/java/dev/codespire/objectstore/ObjectStore.java, licence Apache-2.0.
-/** The keys of one bucket that begin with the same text. The caller gives each fault its name. */
+/**
+ * The keys of one bucket that begin with the same text. Each change goes through here and asks the
+ * guard of the bucket, so no caller can forget it (T-ARC-43). The caller gives each fault its name.
+ */
 final class S3Keys {
 
     /** S3 gives not more names in one answer. */
@@ -28,11 +34,18 @@ final class S3Keys {
     private final S3Client client;
     private final String bucket;
     private final String prefix;
+    private final BucketGuard guard;
 
-    S3Keys(S3Client client, String bucket, String prefix) {
+    S3Keys(S3Client client, String bucket, String prefix, BucketGuard guard) {
         this.client = client;
         this.bucket = bucket;
         this.prefix = prefix;
+        this.guard = guard;
+    }
+
+    PutObjectResponse put(PutObjectRequest request, RequestBody content) {
+        guard.requireOpen();
+        return client.putObject(request, content);
     }
 
     /**
@@ -70,6 +83,7 @@ final class S3Keys {
 
     /** The last answer of the server is an empty list. So the deletion is confirmed. */
     void deleteAllVersions(String key) {
+        guard.requireOpen();
         for (int round = 0; round < MOST_ROUNDS; round++) {
             List<String> versions = versions(key);
             if (versions.isEmpty()) {

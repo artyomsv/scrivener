@@ -14,6 +14,7 @@ import docvault.service.ops.TestCertificate;
 import docvault.service.storage.S3DeleteList;
 import docvault.service.storage.S3ObjectStore;
 import docvault.service.storage.TestObjectStore;
+import docvault.service.storage.dao.InstallationDao;
 import java.io.ByteArrayInputStream;
 import java.time.Duration;
 import java.time.Instant;
@@ -56,6 +57,8 @@ class ObjectPurgeAtStartTest {
                 files.put(upload.name(), FILE.length, new ByteArrayInputStream(FILE));
             }
             list.add(LocalDate.EPOCH, UUID.randomUUID(), FILE);
+            // As after the first start. A bucket with a file and no marker needs a person.
+            server.mark(test.users.asWorker(tx -> new InstallationDao().read(tx)).id());
             Map<String, String> environment =
                     BuiltService.environment(certificate.start(), database.pools());
             environment.putAll(server.environment());
@@ -69,7 +72,7 @@ class ObjectPurgeAtStartTest {
                 assertEquals("2 0 2 1 0", test.counts(user));
                 assertEquals(
                         List.of("o/" + young.name()), server.names(TestObjectStore.VAULT, "o/"));
-                assertEquals(List.of(), server.names(TestObjectStore.CONTROL, ""));
+                assertEquals(List.of(), server.names(TestObjectStore.CONTROL, "deleted/"));
                 assertFalse(
                         service.outputNow().contains("object_purge_failed"), service.allOutput());
             }

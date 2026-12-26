@@ -12,7 +12,11 @@ public record IdField(Name name, UUID id) implements Field {
         RUNNER_ID("runnerId"),
 
         /** An unlock method. */
-        METHOD_ID("methodId");
+        METHOD_ID("methodId"),
+
+        /** The ID in our database, and the one in the marker of a bucket. */
+        INSTALLATION_ID("installationId"),
+        MARKER_ID("markerId");
 
         private final String key;
 

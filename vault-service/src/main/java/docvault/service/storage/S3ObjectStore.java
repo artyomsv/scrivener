@@ -21,7 +21,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 public final class S3ObjectStore implements ObjectStore, AutoCloseable {
 
     /** Of each key in the bucket (docs/spec/02, section 12.1). */
-    static final String PREFIX = "o/";
+    static final String PREFIX = BucketRole.VAULT.prefix();
 
     /** The same for each file, so it says nothing about the content. */
     private static final String CONTENT_TYPE = "application/octet-stream";
@@ -31,12 +31,13 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
 
     private final S3Client client;
     private final String bucket;
+    private final BucketGuard guard = new BucketGuard();
     private final S3Keys keys;
 
     private S3ObjectStore(S3Client client, String bucket) {
         this.client = client;
         this.bucket = bucket;
-        this.keys = new S3Keys(client, bucket, PREFIX);
+        this.keys = new S3Keys(client, bucket, PREFIX, guard);
     }
 
     /** Sends nothing. The first call shows if the address and the key are right. */
@@ -55,6 +56,11 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
         }
     }
 
+    /** Its answers open and close this store for writes and deletions. */
+    MarkedBucket marked() {
+        return new S3MarkedBucket(client, bucket, BucketRole.VAULT, guard);
+    }
+
     @Override
     public void put(ObjectName name, long length, InputStream locked) {
         if (length < 1) {
@@ -69,8 +75,7 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
                         .build();
         ContentStreamProvider content = once(new KnownLengthStream(locked, length));
         named(() ->
-                client.putObject(
-                        request, RequestBody.fromContentProvider(content, length, CONTENT_TYPE)));
+                keys.put(request, RequestBody.fromContentProvider(content, length, CONTENT_TYPE)));
     }
 
     /** A second request would send the rest of the stream as if it was the whole one. */
