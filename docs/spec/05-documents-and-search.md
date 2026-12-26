@@ -225,6 +225,8 @@ public interface ObjectStore {
 /** The bucket "control". */
 public interface DeleteList {
     void add(LocalDate day, UUID name, byte[] entry);
+    List<DeleteListFile> before(LocalDate day, Optional<DeleteListFile> after, int max);
+    void delete(DeleteListFile file);                        // all versions, confirmed by a list
 }
 ```
 

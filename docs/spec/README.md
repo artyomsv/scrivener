@@ -147,7 +147,7 @@ Each feature package holds its REST resource, service and records. Its SQL is in
 | `agent` | Runs, checker, proposals, open questions | 06 |
 | `corpus` | Sources, versions, releases, signature | 06 |
 | `period` | Periods, checklist, overview, returns, frozen returns | 07 |
-| `deletion` | Deletion tasks, delete list | 05 |
+| `deletion` | Deletion tasks, delete list, `ObjectPurge` | 05 |
 | `accesslog` | Access log | 02 |
 | `ops` | Operator data, runner state, start-up checks | 09 |
 
@@ -744,7 +744,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `KeyChangeRun` | while the vault is open | Relock or re-encrypt in batches |
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s | Next steps of deletion tasks |
-| `ObjectPurge` | daily | Delete old S3 objects |
+| `ObjectPurge` | at the start, then daily | Delete old S3 objects and old files of the delete list |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
 
