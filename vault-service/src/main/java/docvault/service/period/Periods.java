@@ -83,8 +83,8 @@ class Periods {
             throw new Refusal(ErrorCode.YEAR_NOT_SUPPORTED);
         }
         // Before the years are read: a second request waits here and then sees the new one.
-        if (!vaults.holdRow(tx, ref)) {
-            throw new Refusal(ErrorCode.VAULT_LOCKED);
+        if (!vaults.holdRow(tx)) {
+            throw new Refusal(ErrorCode.NOT_FOUND);
         }
         boolean isThere =
                 periods.all(tx, ref).stream()

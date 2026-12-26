@@ -68,8 +68,8 @@ class PeriodTogetherTest {
     }
 
     /**
-     * Both requests have their own connection, and both wait. Without the lock, no request waits
-     * here and this test is red. After it, one comes after the other.
+     * Both requests have their own connection, and both wait. Without the lock, both read the years
+     * first and wait only at their data key. Then two years are there, and this test is red.
      */
     @Test
     void twoRequestsAtTheSameTimeMakeOneYear() throws Exception {

@@ -3,7 +3,6 @@ package docvault.service.vault;
 import docvault.service.db.Tx;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
-import docvault.service.vault.dao.VaultRow;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Optional;
@@ -25,18 +24,15 @@ public class Vaults {
     }
 
     /**
-     * Holds the row of this vault until the transaction ends (docs/spec/02, rule R4). A feature
+     * Holds the row of the own vault until the transaction ends (docs/spec/02, rule R4). A feature
      * calls it before it reads the locked facts that must be there only once. Another caller waits
-     * here, but reading goes on.
+     * here, but reading goes on. The caller then writes with the {@link VaultRef} of before: if the
+     * vault got a new key while the caller waited, the database refuses that write.
      *
-     * @return false when the vault is gone or has a new key since this transaction loaded it. The
-     *     open vault of the caller is old then
+     * @return false when the vault is gone
      */
-    public boolean holdRow(Tx tx, VaultRef vault) {
-        return dao.lockMyRow(tx)
-                .map(VaultRow::ref)
-                .filter(now -> now.id().equals(vault.id()) && now.epoch() == vault.epoch())
-                .isPresent();
+    public boolean holdRow(Tx tx) {
+        return dao.lockMyRow(tx).isPresent();
     }
 
     /** The state of the vault of the user of this transaction. Empty when this user has none. */
