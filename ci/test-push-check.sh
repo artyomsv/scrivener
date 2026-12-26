@@ -36,7 +36,8 @@ finds() { # title, rule, place
 }
 
 # A seed gives another value for each place, so a finding belongs to one place.
-token() { printf 'ghp_%s' "$(printf 'TEST-%s' "$1" | sha256sum | cut -c 1-36)"; }
+# No vault code has the letter U, so only the rule for this kind of token finds it.
+token() { printf 'ghp_U%s' "$(printf 'TEST-%s' "$1" | sha256sum | cut -c 1-35)"; }
 
 files=$work/context
 mkdir -p "$files/app" "$files/jar"
