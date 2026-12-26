@@ -67,6 +67,13 @@ public final class ChecklistRules {
         return ChecklistRow.ALL.stream().flatMap(rules::items).toList();
     }
 
+    /** The text key of each row, also of one that shows only what is missing. */
+    public static Set<String> nameKeys() {
+        return ChecklistRow.ALL.stream()
+                .map(row -> PREFIX + row.id())
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
     private Stream<ChecklistItem> items(ChecklistRow row) {
         Map<ChecklistKey, List<DocumentFact>> papers = keys.papers(row);
         Map<ChecklistKey, List<DocumentFact>> before = keys.papersBefore(row);
