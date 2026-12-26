@@ -1429,6 +1429,7 @@ static long paddedLength(long length) {              // length = 8 + n
 | Bucket | Object key | Content | Versioning |
 |---|---|---|---|
 | `vault` | `o/<object_name>` | One locked stream. First byte: format version | off |
+| `vault`, `control` | `installation.json` | Marker of the bucket (12.4) | off |
 | `corpus` | `file/<uuid>`, `text/<uuid>`, `release/<uuid>` | Readable official data | off |
 | `control` | `deleted/<yyyy-mm-dd>/<uuid>.json` | Delete list | off |
 | `audit` | part 09, from the gate step | Daily copy of the access log | object lock |
@@ -1466,6 +1467,37 @@ Brake for the last case: if more than 1% of all objects, and more than 20 (T), h
 "Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references.
 
 If a provider forces versioning, the client deletes each version by its version ID. Part 09 tests this per provider.
+
+### 12.4 Marker of a bucket
+
+**Why.** The proof of a deletion is an empty list of versions. A bucket that exists but is the wrong one also gives an empty list. Then the row would go, and the locked file would stay for ever in the right bucket. A new file in the wrong bucket would be lost as soon as somebody corrects the name.
+
+The table `ops.installation` has one row with a random ID. It says which installation this is and nothing about a user. The buckets `vault` and `control` each hold the file `installation.json`:
+
+```json
+{"installationId":"00000000-0000-4000-8000-000000000000","bucket":"vault"}
+```
+
+`bucket` is the role of the bucket and not its real name. So two names that changed places are found too.
+
+**The check.** `vault-service` reads both markers at the start and then again and again (part 09, section 14.3). The last answer guards each call that writes or deletes in S3. There is one guard for all of them: uploads, `DeletionRun`, `ObjectPurge` and the delete list.
+
+| Answer | Effect |
+|---|---|
+| Both markers have the ID of the database and the right role | All work goes on |
+| No marker, another ID, another role, or a text that nobody can read | `wrong_bucket`: not ready, and nothing in S3 is written or deleted |
+| S3 gives no answer | The fault of S3, with the same effect |
+
+The keys and rows of a due deletion go also without a good answer, as while S3 is away (14.1). Then nobody can open the file any more. The file and its row in `stored_object` wait.
+
+**Who writes the marker.**
+
+1. **First start:** the service itself. It does so only when `marked_at` in `ops.installation` is empty and both buckets hold no object at all. It writes both markers and then sets `marked_at`. A stop between the two does no harm: the next start finds its own markers.
+2. **Each other case:** a person, with the command `mark-storage` of `vault-service`. It replaces both markers. A wrong name of a bucket needs a correction of the name and never this command.
+
+**Restore.** `after-restore.sql` gives the database a new ID and leaves `marked_at` as it is. So a restored copy cannot delete in the old live buckets, also when its configuration still names them. The person copies the objects back, looks at the names of the buckets, and starts `mark-storage` (part 09, section 21). The copy of the bucket `vault` holds the old marker. The command replaces it.
+
+**Limit.** Only `after-restore.sql` makes the new ID. A copy of the database that is started without it has the ID of the original.
 
 ---
 
