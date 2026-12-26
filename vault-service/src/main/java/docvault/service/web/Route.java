@@ -20,6 +20,8 @@ public enum Route {
     VAULT_METHODS("/api/vault/methods"),
     VAULT_UNLOCK_KEY("/api/vault/checks/{checkId}/unlock-key"),
 
+    PERIOD_FILING("/api/periods/{periodId}/filing"),
+    FILING("/api/filings/{filingId}"),
     INTERNAL_CLAIM("/internal/jobs/claim"),
     INTERNAL_HEARTBEAT("/internal/jobs/{jobId}/attempts/{attempt}/heartbeat"),
     INTERNAL_END("/internal/jobs/{jobId}/attempts/{attempt}/end"),

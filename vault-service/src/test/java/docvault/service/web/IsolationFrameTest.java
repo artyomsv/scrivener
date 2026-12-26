@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
+import docvault.service.session.OpenVaults;
+import docvault.service.session.TestPlaces;
 import docvault.service.web.IsolationList.AttackClass;
 import docvault.service.web.IsolationList.Entry;
 import io.quarkus.test.common.WithTestResource;
@@ -61,6 +63,7 @@ class IsolationFrameTest {
 
     @Inject IsolationProbe probe;
     @Inject TestClock clock;
+    @Inject OpenVaults vaults;
 
     private Map<String, ApiOperation> operations;
     private IsolationUsers users;
@@ -73,6 +76,7 @@ class IsolationFrameTest {
 
     @AfterEach
     void deleteTheUsers() {
+        TestPlaces.free(vaults);
         users.close();
     }
 
@@ -140,14 +144,16 @@ class IsolationFrameTest {
         assertEquals(List.of(), problems("testSelfGet", read));
     }
 
-    /** Until there are vault sessions, each vault is locked. That tells B nothing about A. */
+    /** The other attackers are refused with 423, and that tells them nothing about A. */
     @Test
-    void aLockedVaultIsNoFaultOfAnAttacker() throws Exception {
+    void aRouteWithTheStateVIsAttackedWithAnOpenVault() throws Exception {
+        assertEquals(List.of(), problems("testLockedRecordGet", GOOD.get("testRecordGet")));
         assertEquals(
                 List.of(
-                        "testLockedRecordGet: B sends the ID of A and gets 423",
-                        "testLockedRecordGet: the own request of a user gets 423"),
-                problems("testLockedRecordGet", GOOD.get("testRecordGet")));
+                        "testOpenLockedRecordGet: B sends the ID of A and gets 200",
+                        "testOpenLockedRecordGet: the answers for the ID of A and for an unknown ID"
+                                + " are different for B"),
+                problems("testOpenLockedRecordGet", GOOD.get("testRecordGet")));
     }
 
     /** Each ID that the entry leaves out would never be attacked. */
