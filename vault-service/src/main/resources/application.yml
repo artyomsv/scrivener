@@ -62,7 +62,7 @@ quarkus:
     client-id: docvault-web
     application-type: web-app
     # For the tokens and their renewal. This is also the default of Quarkus.
-    connection-timeout: 10S
+    connection-timeout: 9S
     credentials:
       client-secret:
         provider:

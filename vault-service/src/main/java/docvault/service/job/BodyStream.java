@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 final class BodyStream extends InputStream {
 
     /** The connection of a sender that is silent for longer is closed. */
-    static final Duration MAX_SILENCE = Duration.ofSeconds(30);
+    static final Duration MAX_SILENCE = Duration.ofSeconds(29);
 
     /** An unread rest up to this size is dropped. For a larger one the connection is closed. */
     private static final long SMALL_REST = 64 * 1024;
@@ -130,7 +130,7 @@ final class BodyStream extends InputStream {
     /** A long silence counts as a broken body. The thread is interrupted when the service stops. */
     private Part take() {
         try {
-            Part got = parts.poll(maxSilence.toMillis(), TimeUnit.MILLISECONDS);
+            Part got = parts.poll(MAX_SILENCE.toMillis(), TimeUnit.MILLISECONDS);
             return got == null ? new Part(Kind.BROKEN, NOTHING) : got;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

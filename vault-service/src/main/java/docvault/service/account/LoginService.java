@@ -41,7 +41,7 @@ class LoginService {
      * So long a fault counts without a new question. The welcome page asks up to three times in
      * three seconds, so it always shows the reason, also after a short fault.
      */
-    private static final Duration PAUSE = Duration.ofSeconds(5);
+    private static final Duration PAUSE = Duration.ofSeconds(4);
 
     private static final int OKAY = 200;
 
