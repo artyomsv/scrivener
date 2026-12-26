@@ -4,7 +4,9 @@ import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.VaultState;
+
 import jakarta.inject.Singleton;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
@@ -49,6 +51,18 @@ public class VaultDao {
             """
             UPDATE vault.vault SET locked_content = ?
              WHERE id = ? AND epoch = ? AND owner_sub = current_setting('docvault.sub')
+            """;
+
+    private static final String LAST_KEY_NUMBER =
+            """
+            SELECT last_key_number FROM vault.vault
+             WHERE id = ? AND owner_sub = current_setting('docvault.sub')
+            """;
+
+    private static final String RAISE_KEY_NUMBER =
+            """
+            UPDATE vault.vault SET last_key_number = greatest(last_key_number, ?)
+             WHERE id = ? AND owner_sub = current_setting('docvault.sub')
             """;
 
     /** The database refuses it without a check value and without content. */
@@ -161,6 +175,27 @@ public class VaultDao {
     public boolean deleteSetUp(Tx tx, VaultRef vault) {
         return tx.update(DELETE_SET_UP, statement -> statement.setObject(1, vault.id().value()))
                 == 1;
+    }
+
+    /**
+     * The highest number of a recovery key so far, also of one that is gone. 0 before the first.
+     */
+    public int lastKeyNumber(Tx tx, VaultRef vault) {
+        return tx.one(
+                        LAST_KEY_NUMBER,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row -> row.getInt(1))
+                .orElseThrow();
+    }
+
+    /** It never goes down. */
+    public void raiseKeyNumber(Tx tx, VaultRef vault, int number) {
+        tx.update(
+                RAISE_KEY_NUMBER,
+                statement -> {
+                    statement.setInt(1, number);
+                    statement.setObject(2, vault.id().value());
+                });
     }
 
     /** SETUP to ACTIVE. */

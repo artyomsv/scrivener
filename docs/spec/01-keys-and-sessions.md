@@ -274,6 +274,7 @@ check   = HMAC-SHA-256(key, message)
 - The list holds only methods in state `ENROLLED` or `ACTIVE`. An `UNTESTED` method has no key and opens nothing.
 - The times and the label are not in the list. The label is locked content with its own check data.
 - The value is written in the same transaction as each change of the list.
+- The table is read once, and this read is checked. The service makes its change on this checked list in memory, and it makes the new value from it, never from a second read. A public key for a new sealing also comes only from this list. If somebody changed the table in the meantime, the table does not fit the new value, and the next use of the list finds it. Before the first vault key there is no value to check: then the list holds only the method that is enrolled now.
 
 | When | If the value is wrong |
 |---|---|
@@ -329,9 +330,9 @@ Both have the same form. The check group is different, so the browser sees which
 | Secret | 20 random bytes (160 bits), made in the browser | same |
 | Text | 32 characters Crockford Base32, highest bits first, 8 groups of 4, joined with `-`. Alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Then `-` and the check group: 36 characters without the `-` | same |
 | Check group | 4 characters = first 20 bits of SHA-256(ASCII `docvault vault code check v1` + the 20 bytes) | 4 characters = first 20 bits of SHA-256(ASCII `docvault recovery check v1` + the 20 bytes) |
-| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked content when the key is made, also without a label. It stays when the label changes. No paper of an `UNTESTED` key exists, so the key that replaces it takes its number. A key that was `ENROLLED` and then replaced counts, because its paper can exist. A recovery key without a stored number, because the vault was closed when it was made or its content is damaged, has number 1 |
+| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked content when the key is made, also without a label. It stays when the label changes. No paper of an `UNTESTED` key exists, so the key that replaces it takes its stored number. A key that was `ENROLLED` counts also when it is gone, because its paper can exist. So the vault row keeps the highest number so far in `last_key_number`. This column says only how many recovery keys there were. It never goes down. A recovery key without a stored number, because the vault was closed when it was made or its content is damaged, has number 1. So a closed vault can make only the first key, or replace an `UNTESTED` key without a stored number. Else it answers `vault_locked` |
 | Date | Not a part of the code. The creation day is readable in the method row | Creation day. Printed. The same day is readable in the method row |
-| QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. No URL |
+| QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. The last part is missing if the number is not known. No URL |
 | Kept by the user | In a password app, or on paper | On paper |
 
 Example with the test secret `00 01 02 ... 13` (never use it):
@@ -875,7 +876,7 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 
 1. `SELECT ... FROM vault.vault WHERE id = :vaultId FOR UPDATE`. The epoch must be `e`.
 2. Set the check to `USED`: `TEST_METHOD` at the end of a replacement, `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY` for an unfinished method.
-3. Verify the check value of the method list with `K(e)`. Wrong: `method_list_damaged`, roll back.
+3. Verify the check value of the method list with `K(e)`. Wrong: `method_list_damaged`, roll back. The line `SECURITY_ALARM` has its own transaction after that. Steps 4, 6 and 8 use only this checked list, and not a second read (6.2).
 4. In a replacement: delete the old method first, then set the new one to `ACTIVE`. After a restore: delete the methods on the delete list. In each case: delete all methods that are not `ACTIVE` now.
 5. Make `K(n)` and set `vault.epoch = n`. This comes before the next steps, because the trigger of part 02 refuses each other epoch.
 6. For each method that stays: seal `K(n)` to its public key, set its epoch to `n`.
@@ -885,6 +886,8 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 10. Insert `vault.key_change`: `RELOCK`, `KEY_CHANGED`, `e`, `n`. Insert a deletion task that writes the method ID to the delete list (architecture.md, 4.13). If a task for this method exists already (after a restore, 6.2), use it and set it to `DONE` instead.
 11. Write the access log. Commit.
 12. In memory: `vaultKey = K(n)`, `oldVaultKey = K(e)`. Release the lock.
+
+**Between the commit and step 12** the database has epoch `n` and the memory has `e`. The vault is open in this time: the check at the start of a request (10.4) reads the epoch of the session and of the vault in one statement, and it accepts `n` while the change runs, and `e` after it. So no request gets `vault_locked` for a session that is valid. This is no permission to use the key: each use waits for the lock and asks the database again (11.2).
 
 A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
 
@@ -1178,7 +1181,7 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 
 | Point | How to close it | Before |
 |---|---|---|
-| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18 | Step 3a |
+| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). The product code is `docproc/docproc/crypto.py`. The job `docproc` tests it: T-CRY-02, T-CRY-03 and T-CRY-05 | Slice K18 | Step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |

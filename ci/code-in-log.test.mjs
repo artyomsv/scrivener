@@ -43,10 +43,30 @@ test("each way to stand in a log", () => {
   }
 });
 
+// The page writes the groups of a sheet without a sign between them.
+test("the sheets of a vault code and of a recovery key", () => {
+  const key = CODE.replace("FVAM", "PKBN");
+  const groups = key.slice(0, -5);
+  const plain = groups.replaceAll("-", "");
+  const sheets = {
+    "vault code": `vault code: ${CODE.replaceAll("-", "")}`,
+    "recovery key": `paragraph: ${plain}\n- paragraph: "Check group: PKBN"`,
+    "German recovery key": `${plain}Prüfgruppe: PKBN`,
+    "with spaces": `${groups.replaceAll("-", " ")} Check group: PKBN`,
+    "with line breaks": `${groups.replaceAll("-", "\n")}\nCheck group: PKBN`,
+  };
+  for (const [name, text] of Object.entries(sheets)) {
+    const finds = findCodes(`TEST ${text}`);
+    assert.equal(finds.length, 1, name);
+    assert.ok(!finds[0].line.includes("PKBN"), name);
+  }
+});
+
 test("other text is no code", () => {
   const texts = [
     "TEST-A11-03 TEST-nobody",
     "00000000-0000-4000-8000-000000000001",
+    "0123456789ABCDEFGHJKMNPQRSTVWXYZ",
     "0123456789".repeat(9),
     "a".repeat(64),
     "(a vault code)",

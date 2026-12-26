@@ -6,6 +6,7 @@ import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
 import docvault.service.db.Tx;
 import docvault.service.session.OpenVault;
+import docvault.service.vault.MethodLists.OurList;
 import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.KeyChangeDao;
 import docvault.service.vault.dao.UnlockMethodDao;
@@ -16,7 +17,9 @@ import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -67,31 +70,45 @@ class SetUpRelock {
                 .isPresent()) {
             throw new Refusal(ErrorCode.KEY_CHANGE_RUNNING);
         }
-        if (!lists.isOurs(tx, vault, old)) {
-            throw CheckEnds.refusal(ErrorCode.METHOD_LIST_DAMAGED);
-        }
+        OurList list =
+                lists.check(tx, vault, methods.all(tx, vault.ref()), old)
+                        .orElseThrow(() -> new Refusal(ErrorCode.METHOD_LIST_DAMAGED));
         add(tx, AccessAction.KEY_CHANGE_STARTED);
-        removeUnfinished(tx, vault.ref());
+        removeUnfinished(tx, list);
         VaultRow current =
                 vaults.nextEpoch(tx, vault.ref())
                         .orElseThrow(() -> new Refusal(ErrorCode.KEY_CHANGE_RUNNING));
         VaultRef ref = current.ref();
-        for (StoredMethod method : methods.all(tx, ref)) {
-            byte[] publicKey = method.sealedVaultKey().orElseThrow().publicKey();
-            methods.sealAgain(tx, ref, method.id(), next.sealTo(publicKey, method.id()));
-        }
+        OurList sealed = sealAgain(tx, list.onlyActive(), current, next);
         changes.start(tx, ref, KeyChangeKind.RELOCK, dataKeys.countOld(tx, ref));
         changes.addDone(tx, ref, lockDataKeys(tx, ref, old, next));
         if (!changes.finishRelock(tx, ref)) {
             throw new IllegalStateException("the key change did not end");
         }
-        lists.save(tx, current, next);
+        lists.save(tx, sealed, next);
         add(tx, AccessAction.KEY_CHANGE_DONE);
         return ref;
     }
 
-    private void removeUnfinished(Tx tx, VaultRef vault) {
-        for (StoredMethod method : methods.all(tx, vault)) {
+    /** The public keys come from the checked list, never from the table. */
+    private OurList sealAgain(Tx tx, OurList list, VaultRow current, OpenVault next) {
+        VaultRef vault = current.ref();
+        Map<MethodId, SealedVaultKey> keys = new HashMap<>();
+        for (StoredMethod method : list.methods()) {
+            byte[] publicKey = method.sealedVaultKey().orElseThrow().publicKey();
+            byte[] sealed = next.sealTo(publicKey, method.id());
+            if (!methods.sealAgain(tx, vault, method.id(), sealed)) {
+                // Somebody has removed it after the check.
+                throw new Refusal(ErrorCode.METHOD_LIST_DAMAGED);
+            }
+            keys.put(method.id(), new SealedVaultKey(publicKey, sealed, vault.epoch()));
+        }
+        return list.sealedAgain(current, keys);
+    }
+
+    private void removeUnfinished(Tx tx, OurList list) {
+        VaultRef vault = list.vault().ref();
+        for (StoredMethod method : list.methods()) {
             if (method.state() == MethodState.ACTIVE) {
                 continue;
             }

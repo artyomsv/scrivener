@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.crypto.KeyBytes;
 import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.vault.dao.VaultDao;
@@ -18,6 +19,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -112,17 +114,89 @@ class KeyExchangeTest {
         CompletableFuture<?>[] use = new CompletableFuture<?>[1];
 
         run((tx, ref, old, next) -> {
-            use[0] =
-                    CompletableFuture.supplyAsync(
-                            () ->
-                                    memory.vaults.withVault(
-                                            vault.id(), (same, now, open) -> open.epoch()),
-                            work -> Thread.ofVirtual().start(work));
+            use[0] = later(this::epochOfAUse);
             TestMemory.until(uses::hasQueuedThreads);
             return change(tx, ref, old, next);
         });
 
         assertEquals(vault.epoch() + 1, use[0].get(LONG_SECONDS, TimeUnit.SECONDS));
+    }
+
+    /**
+     * The database has the new key and the memory has the old one. This window is held here. A
+     * request that starts now, or that read the database before the commit, must not hear that its
+     * vault is closed.
+     */
+    @Test
+    void betweenTheCommitAndTheNewKeyInMemoryTheVaultIsOpen() throws Exception {
+        StoredSession before = memory.stored(vault, session);
+        ReentrantReadWriteLock uses = TestMemory.lockOf(memory.objectOf(vault));
+        CompletableFuture<?>[] use = new CompletableFuture<?>[1];
+        memory.afterNextCommit(() -> {
+            assertEquals(vault.epoch() + 1, memory.stored(vault, session).epoch());
+            assertTrue(memory.isOpenFor(vault, session));
+            assertTrue(memory.vaults.isOpen(before));
+            use[0] = later(this::epochOfAUse);
+            TestMemory.until(uses::hasQueuedThreads);
+            assertFalse(use[0].isDone());
+        });
+
+        run(KeyExchangeTest::change);
+
+        assertEquals(vault.epoch() + 1, use[0].get(LONG_SECONDS, TimeUnit.SECONDS));
+        assertTrue(memory.isOpenFor(vault, session));
+        assertTrue(memory.vaults.isOpen(before));
+    }
+
+    /** The use asks the database each time, whatever the check at the start of a request said. */
+    @Test
+    void aSessionThatEndsInThatWindowUsesNothing() {
+        memory.afterNextCommit(() -> {
+            assertTrue(memory.isOpenFor(vault, session));
+            memory.change(
+                    vault, "DELETE FROM session.vault_session WHERE sid = '" + session.sid() + "'");
+        });
+
+        run(KeyExchangeTest::change);
+
+        Refusal refusal = assertThrows(Refusal.class, this::epochOfAUse);
+        assertEquals(ErrorCode.VAULT_LOCKED, refusal.code());
+    }
+
+    /** It knows the new key from the database, and the memory still has the old one. */
+    @Test
+    void anUnlockInThatWindowDoesNotDropTheVault() throws Exception {
+        ReentrantReadWriteLock uses = TestMemory.lockOf(memory.objectOf(vault));
+        CompletableFuture<?>[] unlock = new CompletableFuture<?>[1];
+        KeyBytes[] key = new KeyBytes[1];
+        memory.afterNextCommit(() -> {
+            VaultRef now = memory.users.load(memory.userOf(vault));
+            unlock[0] =
+                    later(() -> {
+                        memory.vaults.open(now, memory.userOf(vault), key[0], () -> {});
+                        return "TEST-open";
+                    });
+            TestMemory.until(uses::hasQueuedThreads);
+        });
+
+        run((tx, ref, old, next) -> {
+            key[0] = KeyBytes.copyOf(TestMemory.keyArray(next));
+            return change(tx, ref, old, next);
+        });
+
+        unlock[0].get(LONG_SECONDS, TimeUnit.SECONDS);
+        assertEquals(vault.epoch() + 1, epochOfAUse());
+        assertTrue(memory.events.stream().noneMatch(TestMemory.closed(vault)::equals));
+    }
+
+    /** Somebody has raised only the epoch of the vault. No key change runs. */
+    @Test
+    void withoutAChangeASessionWithAnotherEpochIsClosed() {
+        memory.change(vault, "UPDATE vault.vault SET epoch = epoch + 1");
+        assertFalse(memory.isOpenFor(vault, session));
+
+        memory.change(vault, "UPDATE session.vault_session SET epoch = epoch + 1");
+        assertFalse(memory.isOpenFor(vault, session));
     }
 
     /** The lock does not wait for the change, so the change must look again at its end. */
@@ -145,6 +219,14 @@ class KeyExchangeTest {
 
         assertFalse(memory.isOpen(vault.id()));
         TestMemory.until(() -> isZero(old));
+    }
+
+    private int epochOfAUse() {
+        return memory.vaults.withVault(vault.id(), session, (tx, now, open) -> open.epoch());
+    }
+
+    private static <T> CompletableFuture<T> later(Supplier<T> work) {
+        return CompletableFuture.supplyAsync(work, run -> Thread.ofVirtual().start(run));
     }
 
     private <T> T run(NewKeyWork<T> work) {

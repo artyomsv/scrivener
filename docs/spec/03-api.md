@@ -291,7 +291,7 @@ interface SessionView {
 | PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default | `AccountView` | - |
 | POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
-| POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code before its test | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
+| POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
 | GET `/api/vault` | S | - | `VaultView` | - |
 | PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `state_conflict` (a removed person is still used by a document) |
 | GET `/api/vault/key-change` | V | - | `KeyChangeView` of the newest change | `not_found` |
@@ -730,6 +730,8 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 - All labels of the copy come from the server (README, section 16). The body of `freeze` has no field for a text.
 - `filedOn` must not be in the future.
 - **Own entries.** `set` adds an entry or replaces the one with the same `fieldId`. A `fieldId` that is not in `Pack.ownEntries(year)` for the year of the return is 400 `invalid_field` with `fieldId` / `not_allowed`. An entry of money needs `amount` (`required`) and refuses `text` (`not_allowed`); all others need `text` and refuse `amount`. `remove` takes each ID that the return holds, also one that the pack dropped; another ID is `remove` / `not_allowed`. One wrong entry refuses the whole request.
+- **Form of an own entry.** `text` is one line with max 200 characters, `note` is a note (section 8). `currency` must be the one of the pack, else `currency` / `not_allowed`: no rule counts another one. An ID that stands twice in `set`, or in `set` and in `remove`, is `set` / `not_allowed`. A request without `set` and `remove` is `set` / `required`. More than 200 entries in one of them is `too_large`. A replaced entry keeps its place, and a new one is the last.
+- **Changes of a return.** PATCH never changes `packVersion` and no frozen copy. A return of a pack that is not enabled can only lose entries, and no new return is made with it (`year_not_supported`).
 
 Operator (state OP). Only technical data. No path takes a vault ID.
 

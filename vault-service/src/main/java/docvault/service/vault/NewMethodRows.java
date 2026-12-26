@@ -46,9 +46,13 @@ class NewMethodRows {
                 && old.filter(NewMethodRules::needsNewKey).isPresent();
     }
 
+    VaultRow lock(Tx tx) {
+        return vaults.lockMyRow(tx).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+    }
+
     StoredMethod add(Tx tx, MethodId id, NewMethod wanted, Removal removal) {
         // Two requests at the same time must not both see the methods of before.
-        VaultRow vault = vaults.lockMyRow(tx).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+        VaultRow vault = lock(tx);
         if (vault.state() != VaultState.SETUP) {
             // The end of a replacement does not exist yet, so nobody starts one.
             throw new Refusal(ErrorCode.FRESH_CHECK_REQUIRED);
@@ -73,7 +77,7 @@ class NewMethodRows {
     void removeUntested(Tx tx, VaultRow vault, StoredMethod unfinished) {
         if (NewMethodRules.needsNewKey(unfinished)) {
             // Another request has enrolled it a moment ago.
-            throw new Refusal(ErrorCode.VAULT_LOCKED);
+            throw new Refusal(ErrorCode.FRESH_CHECK_REQUIRED);
         }
         methods.delete(tx, vault.ref(), unfinished.id());
         labels.deleteKey(tx, vault.ref(), unfinished.id());

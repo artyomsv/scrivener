@@ -72,9 +72,13 @@ public class OpenVaults {
         return places.ids();
     }
 
-    /** True when the key of this epoch is in memory. The database says if a session permits it. */
-    boolean isOpen(VaultRef ref) {
-        return places.find(ref.id()).filter(vault -> vault.epoch() == ref.epoch()).isPresent();
+    /**
+     * True when the vault of this session is in memory. It is no proof for a use, which asks the
+     * database again and waits for the end of a key change.
+     */
+    boolean isOpen(StoredSession session) {
+        return session.epoch() == session.vaultEpoch()
+                && places.isOpen(session.vault(), session.epoch());
     }
 
     /**
@@ -129,6 +133,7 @@ public class OpenVaults {
         // The end of this vault waits until all observers know that it is open.
         vault.startUse();
         try {
+            places.waitForKeyChange(vault.id());
             dropOlder(vault);
             placed = places.take(vault);
             startSession.run();

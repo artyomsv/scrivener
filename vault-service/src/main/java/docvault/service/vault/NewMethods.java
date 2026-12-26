@@ -8,11 +8,13 @@ import docvault.service.session.SessionName;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
+import docvault.service.vault.dao.VaultRow;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Idempotency;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -70,7 +72,9 @@ class NewMethods {
                 idempotency.once(
                         tx,
                         id -> {
-                            requireNoNumber(tx, wanted.kind());
+                            if (wanted.kind() == MethodKind.RECOVERY_KEY) {
+                                takeTheFirstNumber(tx);
+                            }
                             return MethodView.of(add(tx, new MethodId(id), wanted));
                         },
                         id -> rows.find(tx, new MethodId(id)).map(MethodView::of)));
@@ -104,18 +108,32 @@ class NewMethods {
                 method, labels.write(tx, vault, open, id, wanted.cleanLabel(), number));
     }
 
-    /** A closed vault cannot hand on the number of a recovery key to the next one. */
-    private void requireNoNumber(Tx tx, MethodKind kind) {
-        boolean hasNumber =
-                kind == MethodKind.RECOVERY_KEY
-                        && vaults.lockMyRow(tx).stream()
-                                .filter(vault -> vault.state() == VaultState.SETUP)
-                                .flatMap(vault -> methods.all(tx, vault.ref()).stream())
-                                .filter(method -> method.kind() == kind)
-                                .anyMatch(method -> method.lockedContent().isPresent());
-        if (hasNumber) {
+    /**
+     * A closed vault cannot store or read a number, and a key without one counts as the first. So
+     * it can make only the first key of the vault, or one in place of such a key.
+     */
+    private void takeTheFirstNumber(Tx tx) {
+        Optional<VaultRow> inSetUp =
+                vaults.lockMyRow(tx).filter(vault -> vault.state() == VaultState.SETUP);
+        if (inSetUp.isEmpty()) {
+            return;
+        }
+        VaultRef vault = inSetUp.get().ref();
+        List<StoredMethod> keys =
+                methods.all(tx, vault).stream()
+                        .filter(method -> method.kind() == MethodKind.RECOVERY_KEY)
+                        .toList();
+        boolean isFirst =
+                keys.isEmpty()
+                        ? vaults.lastKeyNumber(tx, vault) == 0
+                        : keys.stream()
+                                .allMatch(key ->
+                                        key.state() == MethodState.UNTESTED
+                                                && key.lockedContent().isEmpty());
+        if (!isFirst) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
+        vaults.raiseKeyNumber(tx, vault, MethodLabels.FIRST);
     }
 
     private StoredMethod add(Tx tx, MethodId id, NewMethod wanted) {

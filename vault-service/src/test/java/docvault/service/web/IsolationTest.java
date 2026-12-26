@@ -11,6 +11,7 @@ import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
 import docvault.service.db.StoredRow;
 import docvault.service.ops.TestCertificate;
+import docvault.service.period.TestPeriods;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.TestKeys;
@@ -48,7 +49,7 @@ class IsolationTest {
     private record Rows(OneConnection connection) implements Records {
         @Override
         public Set<String> kinds() {
-            return Set.of("method", "check", "newKey");
+            return Set.of("method", "check", "newKey", "period", "filing");
         }
 
         @Override
@@ -63,6 +64,8 @@ class IsolationTest {
                                 .toString();
                 case "newKey" ->
                         connection.asUser(sub, TestMethods::startTheSetUp).value().toString();
+                case "period" -> connection.asUser(sub, TestPeriods::add).value().toString();
+                case "filing" -> connection.asUser(sub, TestPeriods::addFiling).value().toString();
                 default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
             };
         }
@@ -153,26 +156,12 @@ class IsolationTest {
                 // Else B is refused after 60 requests, because it sends too many (L24).
                 clock.skip(Duration.ofSeconds(UserRates.PEAK_SECONDS));
                 users.renewTheUserWithoutAVault();
-                if (operation.needs() == State.V) {
-                    openTheVault(connection, users.a());
-                    openTheVault(connection, users.b());
-                }
                 problems.addAll(
                         IsolationAttack.problems(users, operation, entries.get(operation.id())));
-                TestPlaces.free(vaults);
             }
         }
 
         assertEquals(List.of(), problems);
-    }
-
-    /** Only for a route with the state V. The other attackers keep a closed vault. */
-    private static void openTheVault(OneConnection connection, IsolationUsers.Person person)
-            throws IOException, InterruptedException {
-        TestKeys.open(
-                person.browser(),
-                connection.asUser(
-                        person.sub(), tx -> TestKeys.startUnlock(tx, IsolationUsers.SID)));
     }
 
     /** Else a changed row of A would not be seen after the attacks. */

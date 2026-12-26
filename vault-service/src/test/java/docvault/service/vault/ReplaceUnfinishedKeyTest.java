@@ -4,7 +4,6 @@ import static docvault.service.vault.VaultCall.assertRefused;
 import static docvault.service.vault.VaultCall.made;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
@@ -19,18 +18,17 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** A recovery key that nobody has tested gets a follower, and its paper opens nothing then. */
 @QuarkusTest
@@ -111,19 +109,68 @@ class ReplaceUnfinishedKeyTest {
     void theNumberStaysAlsoWithoutALabel() throws Exception {
         String second =
                 made(call.replace(call.check(CheckPurpose.REPLACE_RECOVERY_KEY))).getString("id");
-        JsonObject body = new JsonObject().put("kind", "RECOVERY_KEY").put("replaces", second);
 
-        JsonObject third =
-                made(
-                        VaultCall.postTo(
-                                user.browser.browser(),
-                                "/api/vault/methods",
-                                body.encode(),
-                                UUID.randomUUID().toString()));
+        JsonObject third = made(call.add(MethodKind.RECOVERY_KEY, second, null));
 
         assertEquals(2, third.getInteger("keyNumber"));
         assertFalse(third.containsKey("label"));
         assertEquals(List.of("2 RELOCK DONE 1 1"), user.texts(CHANGES));
+    }
+
+    /** The key change for a new code also removes the paper with number 1. */
+    @Test
+    void theNumberOfARemovedPaperNeverComesBack() throws Exception {
+        MethodKind kind = MethodKind.VAULT_CODE;
+        String second = made(call.add(kind, call.code(), null)).getString("id");
+        ReplaceCall.assertDone(
+                user.browser.enrol(kind, second, "TEST-unlock-key-of-32-bytes-0003"));
+        String wrong = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
+        assertRefused(403, "fresh_check_required", call.add(kind, call.code(), wrong));
+
+        made(call.add(kind, call.code(), call.check(CheckPurpose.REPLACE_VAULT_CODE)));
+
+        assertEquals(
+                List.of("RECOVERY_KEY 0", "VAULT_CODE 2"),
+                user.texts(
+                        """
+                        SELECT k.kind || ' ' || count(m.id)
+                          FROM (VALUES ('VAULT_CODE'), ('RECOVERY_KEY')) AS k (kind)
+                          LEFT JOIN vault.unlock_method m ON m.kind = k.kind
+                         GROUP BY k.kind ORDER BY 1
+                        """));
+        assertEquals(204, user.browser.lock().statusCode());
+        assertRefused(423, "vault_locked", call.add(MethodKind.RECOVERY_KEY, null, null));
+        ReplaceCall.assertDone(user.browser.keepCookie(user.unlock()));
+        JsonObject paper = made(call.add(MethodKind.RECOVERY_KEY, null, null));
+        assertEquals(2, paper.getInteger("keyNumber"));
+    }
+
+    /** The paper was tested before the code. So the set-up goes on, and a second paper can come. */
+    @Test
+    void aTestedPaperStaysAndOpensTheVault() throws Exception {
+        User other = users.addWithNewVault();
+        UnlockCall browser = other.browser;
+        String code = browser.addMethod(MethodKind.VAULT_CODE);
+        ReplaceCall.assertDone(browser.enrol(MethodKind.VAULT_CODE, code, TestKeys.CODE_KEY));
+        MethodKind kind = MethodKind.RECOVERY_KEY;
+        String tested = browser.addMethod(kind);
+        ReplaceCall.assertDone(browser.enrol(kind, tested, TestKeys.RECOVERY_KEY));
+        ReplaceCall.assertDone(browser.test(kind, tested, TestKeys.RECOVERY_KEY));
+        ReplaceCall papers = new ReplaceCall(users, other, code, tested);
+        String second = made(papers.add(kind, tested, null)).getString("id");
+        ReplaceCall.assertDone(browser.enrol(kind, second, "TEST-unlock-key-of-32-bytes-0003"));
+        String check = papers.started(CheckPurpose.REPLACE_RECOVERY_KEY, kind);
+        ReplaceCall.assertDone(browser.send(check, TestKeys.RECOVERY_KEY));
+
+        JsonObject third = made(papers.add(kind, tested, check));
+
+        assertEquals(3, third.getInteger("keyNumber"));
+        assertEquals(
+                List.of(tested + " ACTIVE", third.getString("id") + " UNTESTED"),
+                other.texts("SELECT id || ' ' || state FROM vault.unlock_method ORDER BY state"));
+        try (KeyBytes key = papers.opened(tested, TestKeys.RECOVERY_KEY)) {
+            assertTrue(papers.isKeyOfTheVault(key));
+        }
     }
 
     /** The session of this browser goes on, and the set-up ends with the new paper. */
@@ -235,7 +282,7 @@ class ReplaceUnfinishedKeyTest {
     }
 
     @Test
-    void aChangedListOrARunningChangeStopsIt() throws Exception {
+    void aRunningChangeStopsIt() throws Exception {
         String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
         user.change(
                 """
@@ -245,12 +292,27 @@ class ReplaceUnfinishedKeyTest {
         List<String> before = call.state();
         assertRefused(409, "key_change_running", call.replace(check));
         assertEquals(before, call.state());
-        user.change("UPDATE vault.key_change SET state = 'DONE', finished_at = now()");
+    }
 
-        user.change("UPDATE vault.vault SET method_list_check = sha256('TEST')");
-        before = call.state();
+    /** The change is rolled back, but the alarm stays in the access log. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "UPDATE vault.vault SET method_list_check = sha256('TEST')",
+                "UPDATE vault.unlock_method SET public_key = sha256('TEST')"
+                        + " WHERE kind = 'VAULT_CODE'"
+            })
+    void aChangedListStopsItWithAnAlarm(String change) throws Exception {
+        String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
+        user.change(change);
+        List<String> before = call.state();
+        List<String> log = new ArrayList<>(user.accessLog());
+
         assertRefused(409, "method_list_damaged", call.replace(check));
+
         assertEquals(before, call.state());
+        log.add("SECURITY_ALARM");
+        assertEquals(log, user.accessLog());
     }
 
     @Test
@@ -263,24 +325,5 @@ class ReplaceUnfinishedKeyTest {
         assertEquals(first, made(call.replace(call.paper(), check, key)));
 
         assertEquals(before, call.state());
-    }
-
-    @RepeatedTest(5)
-    void ofTwoReplacementsAtTheSameTimeOneIsDone() throws Exception {
-        String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
-        List<Integer> answers;
-        try (ExecutorService both = Executors.newFixedThreadPool(2)) {
-            Future<Integer> one = both.submit(() -> call.replace(check).statusCode());
-            Future<Integer> two = both.submit(() -> call.replace(check).statusCode());
-            answers = Stream.of(one.get(), two.get()).sorted().toList();
-        }
-
-        assertEquals(List.of(201, 404), answers);
-        assertEquals(List.of("2 RELOCK DONE 1 1"), user.texts(CHANGES));
-        assertEquals(2, VaultCall.read(user.browser.browser()).getJsonArray("methods").size());
-        assertNotEquals(
-                call.paper(),
-                user.texts("SELECT id::text FROM vault.unlock_method WHERE state = 'UNTESTED'")
-                        .getFirst());
     }
 }

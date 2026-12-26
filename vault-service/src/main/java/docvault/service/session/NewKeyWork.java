@@ -13,7 +13,13 @@ public interface NewKeyWork<T> {
      *
      * @param vault the vault with its new epoch. Empty when the vault keeps its key
      */
-    record Done<T>(T value, Optional<VaultRef> vault) {}
+    // holds content
+    record Done<T>(T value, Optional<VaultRef> vault) {
+        @Override
+        public String toString() {
+            return "Done";
+        }
+    }
 
     /**
      * Seals and locks again what must open with the new key.

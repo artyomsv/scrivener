@@ -15,7 +15,7 @@ import java.util.UUID;
 @Singleton
 class FreshChecks {
 
-    private static final String HEADER = "X-Docvault-Check";
+    static final String HEADER = "X-Docvault-Check";
 
     private final CurrentVertxRequest request;
     private final CurrentUser user;

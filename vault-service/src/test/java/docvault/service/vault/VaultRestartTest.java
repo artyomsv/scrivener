@@ -11,26 +11,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.service.db.AllRows;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.RowLocks;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.UnlockUsers.User;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CyclicBarrier;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
 /** A person who lost the vault code during the set-up starts again with an empty vault. */
@@ -41,6 +41,8 @@ import org.junit.jupiter.api.Test;
 class VaultRestartTest {
 
     private static final String RESTART = "{\"restart\": true}";
+
+    private static final long LONG_SECONDS = 30;
 
     private static final String VAULT = "SELECT id || ' ' || state FROM vault.vault";
 
@@ -165,42 +167,125 @@ class VaultRestartTest {
         assertEquals(1, user.sessions());
     }
 
-    /** The last test makes the vault ACTIVE. Then it stays, or the test finds no vault. */
-    @RepeatedTest(5)
-    void theLastTestAndTheRestartAtTheSameTimeLeaveOneOfTheTwo() throws Exception {
+    /** The test holds the row of the vault. The restart waits, and then the vault is ACTIVE. */
+    @Test
+    void aRestartDuringTheLastTestLeavesTheActiveVault() throws Exception {
         UnlockCall browser = user.browser;
-        String check =
-                made(browser.start(
-                                CheckPurpose.TEST_METHOD, MethodKind.RECOVERY_KEY, setUp.paper()))
-                        .getString("id");
-        CyclicBarrier start = new CyclicBarrier(2);
-        int tested;
-        int restarted;
-        try (ExecutorService both = Executors.newFixedThreadPool(2)) {
-            Future<Integer> test =
-                    both.submit(() -> {
-                        start.await(30, TimeUnit.SECONDS);
-                        return browser.send(check, TestKeys.RECOVERY_KEY).statusCode();
-                    });
-            Future<Integer> restart =
-                    both.submit(() -> {
-                        start.await(30, TimeUnit.SECONDS);
-                        return postBy(browser.browser(), RESTART).statusCode();
-                    });
-            tested = test.get();
-            restarted = restart.get();
-        }
+        String check = startedTest();
+        FutureTask<HttpResponse<String>> restart =
+                new FutureTask<>(() -> postBy(browser.browser(), RESTART));
 
-        if (tested == 200) {
-            assertEquals(409, restarted);
-            assertEquals(List.of(old.value() + " ACTIVE"), user.texts(VAULT));
-            assertEquals("OPEN", browser.browser().me().getString("appState"));
-            return;
+        ReplaceCall.assertDone(
+                together(
+                        () -> browser.send(check, TestKeys.RECOVERY_KEY),
+                        () -> Thread.ofVirtual().start(restart)));
+
+        assertRefused(409, "vault_exists", restart.get(LONG_SECONDS, TimeUnit.SECONDS));
+        assertEquals(List.of(old.value() + " ACTIVE"), user.texts(VAULT));
+        assertEquals("OPEN", browser.browser().me().getString("appState"));
+    }
+
+    /** The restart holds the row, so the test finds no vault or no session after it. */
+    @Test
+    void aTestDuringTheRestartFindsNoVault() throws Exception {
+        UnlockCall browser = user.browser;
+        String check = startedTest();
+        FutureTask<HttpResponse<String>> test =
+                new FutureTask<>(() -> browser.send(check, TestKeys.RECOVERY_KEY));
+
+        String id =
+                made(together(
+                                () -> postBy(browser.browser(), RESTART),
+                                () -> Thread.ofVirtual().start(test)))
+                        .getString("id");
+
+        int status = test.get(LONG_SECONDS, TimeUnit.SECONDS).statusCode();
+        assertTrue(List.of(404, 423).contains(status), "the test found a vault: " + status);
+        assertEquals(List.of(id + " SETUP"), user.texts(VAULT));
+    }
+
+    @Test
+    void ofTwoRestartsAtTheSameTimeOneMakesTheVault() throws Exception {
+        UnlockCall browser = user.browser;
+        FutureTask<HttpResponse<String>> second =
+                new FutureTask<>(() -> postBy(browser.browser(), RESTART));
+
+        String id =
+                made(together(
+                                () -> postBy(browser.browser(), RESTART),
+                                () -> {
+                                    Thread.ofVirtual().start(second);
+                                    until(() -> RowLocks.waiting() > 1);
+                                }))
+                        .getString("id");
+
+        assertRefused(409, "vault_exists", second.get(LONG_SECONDS, TimeUnit.SECONDS));
+        assertEquals(List.of(id + " SETUP"), user.texts(VAULT));
+    }
+
+    /** Also a browser with a closed vault can start again. The open one hears of it. */
+    @Test
+    void theOtherBrowserOfTheUserLosesItsSession() throws Exception {
+        UnlockCall other = UnlockCall.logIn(user.sub, Instant.now());
+
+        String id = made(postBy(other.browser(), RESTART)).getString("id");
+
+        assertEquals(0, user.sessions());
+        assertFalse(vaults.openNow().contains(old));
+        JsonObject seen = VaultCall.read(user.browser.browser());
+        assertEquals(id, seen.getString("id"));
+        assertEquals(0, seen.getJsonArray("methods").size());
+        assertEquals("SETUP", user.browser.browser().me().getString("appState"));
+        assertRefused(
+                423,
+                "vault_locked",
+                user.browser.start(CheckPurpose.REPLACE_RECOVERY_KEY, MethodKind.VAULT_CODE, null));
+    }
+
+    /** No path makes such a row in SETUP. If one is there, its object in S3 must go first. */
+    @Test
+    void aStoredObjectStopsTheRestartAndAllStaysAsItWas() throws Exception {
+        user.change(
+                """
+                INSERT INTO vault.stored_object
+                       (id, vault_id, object_name, owner_type, owner_id, kind, padded_bytes)
+                SELECT gen_random_uuid(), id, gen_random_uuid(), 'upload', gen_random_uuid(),
+                       'UPLOAD_FILE', 1
+                  FROM vault.vault
+                """);
+        List<String> before = setUp.state();
+        List<String> log = user.accessLog();
+
+        HttpResponse<String> answer = postBy(user.browser.browser(), RESTART);
+
+        assertRefused(500, "internal_error", answer);
+        assertEquals(List.of(), UnlockCall.vaultCookies(answer));
+        assertEquals(before, setUp.state());
+        assertEquals(log, user.accessLog());
+        assertTrue(vaults.openNow().contains(old));
+        user.change("DELETE FROM vault.stored_object");
+        made(postBy(user.browser.browser(), RESTART));
+    }
+
+    /** The first request holds the row of the vault and waits for the row of the paper. */
+    private HttpResponse<String> together(
+            Callable<HttpResponse<String>> first, BetweenCheckAndWrite.Change second)
+            throws Exception {
+        return new BetweenCheckAndWrite(users, user).make(setUp.paper(), first, second);
+    }
+
+    private static void until(Callable<Boolean> done) throws Exception {
+        Instant end = Instant.now().plusSeconds(LONG_SECONDS);
+        while (!done.call()) {
+            assertTrue(Instant.now().isBefore(end), "the second request does not wait");
+            Thread.sleep(50);
         }
-        assertTrue(List.of(404, 423).contains(tested), "the test found no vault: " + tested);
-        assertEquals(201, restarted);
-        assertNotEquals(old, user.vault().id());
-        assertEquals(List.of(user.vault().id().value() + " SETUP"), user.texts(VAULT));
+    }
+
+    private String startedTest() throws Exception {
+        return made(user.browser.start(
+                        CheckPurpose.TEST_METHOD, MethodKind.RECOVERY_KEY, setUp.paper()))
+                .getString("id");
     }
 
     /** How a row of the vault looks in the text of all rows. */
