@@ -1,5 +1,9 @@
 // @vitest-environment node
-import { MutationObserver, type QueryClient } from "@tanstack/react-query";
+import {
+  MutationObserver,
+  type QueryClient,
+  QueryObserver,
+} from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Method } from "./apiError";
 import { apiFetch } from "./apiFetch";
@@ -103,4 +107,19 @@ it("a lock drops the opened data and the changes, and keeps the rest", () => {
   expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
   expect(client.getQueryData(keys.jobs())).toBe("TEST");
   expect(client.getMutationCache().getAll()).toEqual([]);
+});
+
+it("a lock takes the data away from a page that stays", async () => {
+  const queryKey = ["open", "TEST"];
+  client.setQueryData(queryKey, "CANARY-1");
+  const page = new QueryObserver(client, { queryKey, enabled: false });
+  const seen: unknown[] = [];
+  const end = page.subscribe(({ data }) => {
+    seen.push(data);
+  });
+  expect(page.getCurrentResult().data).toBe("CANARY-1");
+  forgetOpened(client);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(seen).toEqual([undefined]);
+  end();
 });

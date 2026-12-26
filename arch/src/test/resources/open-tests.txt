@@ -89,8 +89,9 @@ T-SES-07
 T-SRC-02
 T-SRC-03
 T-UIX-01
-T-UIX-03
-T-UIX-04
+# T-UIX-03 is written for the button, the other tab and "Back". The idle end and the sleep of a tab
+# come with the polling (E11-14). T-UIX-04 is written for a sample and for the paths of the app; each
+# page that shows a record needs it too.
 T-UIX-07
 T-UIX-08
 T-UPL-01
