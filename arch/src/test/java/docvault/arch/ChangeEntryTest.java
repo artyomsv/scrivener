@@ -82,7 +82,10 @@ class ChangeEntryTest extends ArchitectureTest {
         return List.of(
                 entry("period/dao/PeriodDao", "UPDATE", later + "540"),
                 entry("period/dao/PeriodDao", "DELETE", later + "541"),
-                entry("document/dao/UploadDao", "ADD", later + "266"),
+                entry(
+                        "document/dao/UploadDao",
+                        "ADD",
+                        "POST /api/uploads calls it. The entry comes with artyomsv/scrivener#268"),
                 entry("document/dao/UploadDao", "UPDATE", later + "268"),
                 entry("document/dao/UploadDao", "DELETE", later + "268"),
                 entry("document/dao/DocumentDao", "ADD", later + "268"),
