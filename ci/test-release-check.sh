@@ -173,7 +173,8 @@ test_tag() {
   same "a good release: release.json names the digests, the candidate and the full run" \
     "$version $release $image $(digest 1) 1 2" \
     "$(jq --raw-output '[.version, .commit, .imageCommit, .images[0].digest, .proof.candidateRun, .proof.fullRun] | join(" ")' "$work/release.json")"
-  same "a good release: each image has its list scanned" "$(sed 's/$/.cdx.json/' <<<"$names" | sort)" "$(sort "$answers/scanned")"
+  # shellcheck disable=SC2086 # one word for each image
+  same "a good release: each image has its list scanned" "$(printf '%s.cdx.json\n' $names | sort)" "$(sort "$answers/scanned")"
   same "a good release waits for the gates" "--wait 15 $release" "$(cat "$answers/merge-check.calls")"
   same "a tag outside master" "1 tag_not_on_master" "$(check "$side" "v$version")"
   same "a tag one commit after the release commit" "1 tag_not_release_commit" "$(check "$later" "v$version")"

@@ -15,7 +15,8 @@ class ReleaseBuildsNothingTest extends ArchitectureTest {
     private static final String SCRIPT = "ci/release-check.sh";
 
     private static final Pattern BUILD =
-            Pattern.compile("\\bgradlew?\\b|\\bnpm\\b|\\bdocker\\s+build\\b|\\bbuildx\\b|\\bbuild\\.sh\\b");
+            Pattern.compile(
+                    "\\bgradlew?\\b|\\bnpm\\b|\\bdocker\\s+build\\b|\\bbuildx\\b|\\bbuild\\.sh\\b");
 
     @Override
     Rule rule() {
