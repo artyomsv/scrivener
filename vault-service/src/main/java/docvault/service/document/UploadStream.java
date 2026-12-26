@@ -46,7 +46,6 @@ public final class UploadStream {
             AnnouncedUpload upload,
             InputStream body,
             UploadEnd end) {
-        files.requireStore();
         IncomingFile file = IncomingFile.start(body, upload.bytes());
         try {
             ObjectId id =

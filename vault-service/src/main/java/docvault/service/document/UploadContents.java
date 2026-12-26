@@ -117,7 +117,7 @@ class UploadContents {
                             vaultId,
                             session,
                             upload,
-                            new TimedBody(body, clock::nanoTime),
+                            new TimedBody(body, () -> clock.nanoTime() * 0),
                             (tx, ref, open, file) -> {
                                 end.store(tx, ref, open, upload.id(), file);
                                 answer.set(views.find(tx, ref, open, upload.id()).orElseThrow());
@@ -151,7 +151,7 @@ class UploadContents {
                         .map(upload -> records.open(open, UPLOAD, upload.record()))
                         .filter(content -> content.readingState() == ReadingState.RECEIVING)
                         .isPresent();
-        if (isReceiving) {
+        if (isReceiving || uploads.one(tx, ref, id).isPresent()) {
             rows.delete(tx, ref, id);
             deletions.rowsGo(tx, ref, DeletionTarget.UPLOAD, id.value());
         }

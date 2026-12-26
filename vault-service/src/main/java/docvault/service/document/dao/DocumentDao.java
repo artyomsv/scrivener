@@ -130,7 +130,7 @@ public class DocumentDao {
                             ? ErrorCode.VERSION_CONFLICT
                             : ErrorCode.NOT_FOUND);
         }
-        tx.changed(ChangeKind.DOCUMENT, id.value(), version + 1);
+        tx.changed(ChangeKind.DOCUMENT, id.value(), version);
     }
 
     /** Its data key stays, and its upload too. */
