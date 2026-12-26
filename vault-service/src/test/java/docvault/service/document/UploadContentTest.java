@@ -87,6 +87,7 @@ class UploadContentTest {
     void closeTheVaults() {
         storage.memory.afterPut = name -> {};
         storage.memory.fault = Optional.empty();
+        storage.memory.faultOfWrite = Optional.empty();
         TestPlaces.free(vaults);
     }
 
@@ -246,6 +247,20 @@ class UploadContentTest {
         storage.memory.fault = Optional.empty();
 
         answer(200, browser.put(id, UploadRows.content()));
+    }
+
+    /** The row of the file is there already, and no file. */
+    @Test
+    void aFaultOfS3DuringTheWriteLeavesTheUploadToo() throws Exception {
+        String id = browser.announced(9);
+        storage.memory.files.clear();
+        storage.memory.faultOfWrite = Optional.of(StoreFault.UNREACHABLE);
+        assertRefused(503, "service_unavailable", browser.put(id, UploadRows.content()));
+        assertEquals(WAITS_AGAIN, state(id));
+        assertEquals(0, storage.memory.files.size());
+        storage.memory.faultOfWrite = Optional.empty();
+        answer(200, browser.put(id, UploadRows.content()));
+        assertEquals("v2, 1, CANCELLED, DELETE_PENDING+STORED", state(id));
     }
 
     private HttpResponse<String> put(String id) {
