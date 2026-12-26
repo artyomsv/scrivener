@@ -7,6 +7,7 @@ import docvault.crypto.MethodList;
 import docvault.crypto.SealContext;
 import docvault.crypto.SealKeyPair;
 import docvault.crypto.Suite1;
+import docvault.service.content.RecordFormat;
 import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.vault.dao.DataKeyDao;
@@ -103,23 +104,44 @@ public final class TestKeys {
 
     private static byte[] lockContent(Tx tx, VaultRow vault, KeyBytes vaultKey) {
         UUID id = vault.ref().id().value();
-        DataKeyName name = new DataKeyName("vault", id, ContentPart.CONTENT, vault.version());
         VaultContentV1 content = new VaultContentV1(Optional.empty(), Optional.empty(), List.of());
+        DataKeyName name = new DataKeyName("vault", id, ContentPart.CONTENT, vault.version());
+        return lock(tx, vault.ref(), vaultKey, name, new VaultFormat().write(content));
+    }
+
+    /**
+     * Locks the content of a new record as the service does, and adds its data key. The vault of
+     * {@link #VAULT_KEY} opens it.
+     */
+    public static <T> byte[] lockNew(
+            Tx tx, VaultRef vault, RecordFormat<T> format, UUID id, T content) {
+        DataKeyName name = new DataKeyName(format.recordType(), id, ContentPart.CONTENT, 1);
+        return lock(tx, vault, VAULT_KEY, name, format.write(content));
+    }
+
+    private static byte[] lock(
+            Tx tx, VaultRef vault, KeyBytes vaultKey, DataKeyName name, byte[] content) {
+        UUID vaultId = vault.id().value();
         try (KeyBytes dataKey = KeyBytes.random()) {
             LockContext.DataKey ofKey =
                     new LockContext.DataKey(
-                            id,
-                            "vault",
-                            id,
-                            ContentPart.CONTENT,
-                            vault.version(),
-                            vault.ref().epoch());
+                            vaultId,
+                            name.recordType(),
+                            name.recordId(),
+                            name.part(),
+                            name.version(),
+                            vault.epoch());
             byte[] lockedKey = SUITE.lock(vaultKey, dataKey.copy(), ofKey);
-            new DataKeyDao().add(tx, vault.ref(), name, lockedKey);
+            new DataKeyDao().add(tx, vault, name, lockedKey);
             return SUITE.lock(
                     dataKey,
-                    new VaultFormat().write(content),
-                    new LockContext.Content(id, "vault", id, ContentPart.CONTENT, vault.version()));
+                    content,
+                    new LockContext.Content(
+                            vaultId,
+                            name.recordType(),
+                            name.recordId(),
+                            name.part(),
+                            name.version()));
         }
     }
 
@@ -134,5 +156,30 @@ public final class TestKeys {
         CheckId id = new CheckId(UUID.randomUUID());
         new UnlockCheckDao().add(tx, vault, id, sid, CheckPurpose.UNLOCK, code, UnlockCheck.LIFE);
         return id.value();
+    }
+
+    /**
+     * Opens the stored values as the unlock does. True when all give one vault key, and it is the
+     * key of the check value.
+     *
+     * @param unlockKeys one for each method, in the order of the list
+     */
+    static boolean openTheSameVault(Tx tx, String... unlockKeys) {
+        VaultRow vault = new VaultDao().myRow(tx).orElseThrow();
+        List<StoredMethod> methods = METHODS.all(tx, vault.ref());
+        List<KeyBytes> opened = new ArrayList<>();
+        for (int place = 0; place < unlockKeys.length; place++) {
+            byte[] key = unlockKeys[place].getBytes(StandardCharsets.US_ASCII);
+            VaultKeyTests.open(KeyBytes.copyOf(key), vault.ref(), methods.get(place))
+                    .ifPresent(opened::add);
+        }
+        return opened.size() == methods.size()
+                && opened.stream().allMatch(opened.getFirst()::isSameAs)
+                && VaultKeyTests.pass(
+                        opened.getFirst(),
+                        vault,
+                        methods,
+                        new VaultDao().proof(tx, vault.ref()),
+                        Optional.empty());
     }
 }

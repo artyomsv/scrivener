@@ -45,7 +45,10 @@ CREATE UNLOGGED TABLE session.unlock_check (
 );
 CREATE INDEX unlock_check_sub_ix ON session.unlock_check (sub, expires_at);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON session.vault_session, session.unlock_check TO docvault_app;
+GRANT SELECT, INSERT, DELETE ON session.vault_session, session.unlock_check TO docvault_app;
+-- No row moves to another vault, user or login, and no session gets a later total end.
+GRANT UPDATE (last_active_at, idle_ends_at) ON session.vault_session TO docvault_app;
+GRANT UPDATE (state, expires_at, ended_at) ON session.unlock_check TO docvault_app;
 -- The worker deletes ended rows. It never sees locked_vault_key, and it changes no row.
 GRANT SELECT (lookup_id, id, sub, sid, vault_id, epoch, device_type, created_at, last_active_at,
               idle_ends_at, total_ends_at),

@@ -3,6 +3,8 @@ package docvault.service.web;
 import docvault.service.account.Role;
 import docvault.service.account.TestBrowser;
 import docvault.service.account.TestUsers;
+import docvault.service.db.StoredRow;
+import docvault.service.vault.TestUnlock;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.time.Instant;
@@ -17,7 +19,7 @@ import java.util.stream.Collectors;
  * The users of T-ISO-01 and T-ISO-03 (docs/spec/10, section 6.1). A owns the records and has all
  * roles. B is the attacker, with an own vault and no role. The other attackers are a user without a
  * vault, and one user for each role. Each has a real "sub", and with a vault also one record of
- * each kind. No vault is open, because no vault session exists yet.
+ * each kind. The vaults of A and B are open only during the attack on a route with the state V.
  */
 final class IsolationUsers implements AutoCloseable {
 
@@ -29,8 +31,8 @@ final class IsolationUsers implements AutoCloseable {
         /** Makes a new record of this user and gives its ID. */
         String add(String kind, String sub);
 
-        /** All that is stored for this user. */
-        String rowsOf(String sub);
+        /** All that is stored for this user, in a fixed order. */
+        List<StoredRow> rowsOf(String sub);
     }
 
     /**
@@ -114,6 +116,24 @@ final class IsolationUsers implements AutoCloseable {
         return person;
     }
 
+    /**
+     * For a route with the state V. Else B would be refused before anybody looks at an ID, and that
+     * proves nothing. The vault key stays, and only the unlock methods are new. The data keys of
+     * all older records go, so these records do not open any more.
+     */
+    void openTheVaults() throws IOException, InterruptedException {
+        for (Person person : List.of(a, b)) {
+            TestUnlock.open(users, person.sub(), person.browser());
+        }
+    }
+
+    /** The other routes see browsers without a vault cookie. */
+    void lockTheVaults() {
+        for (Person person : List.of(a, b)) {
+            TestUnlock.forget(person.browser());
+        }
+    }
+
     private Person userWithoutAVault() throws IOException, InterruptedException {
         return person("no-vault", Set.of(), false);
     }
@@ -167,7 +187,7 @@ final class IsolationUsers implements AutoCloseable {
         return users.hasAVault(person.sub());
     }
 
-    String rowsOf(Person person) {
+    List<StoredRow> rowsOf(Person person) {
         return records.rowsOf(person.sub());
     }
 

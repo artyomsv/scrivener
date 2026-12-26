@@ -61,7 +61,7 @@ One request passes these steps. The first fault answers.
 | 14 | Version and state of the record | 409 |
 | 15 | Limits of the vault and of the month | 422, 429, 503 |
 
-Steps 5 to 8 are one filter. It reads the annotation `@Needs` of the REST method (section 16). It stands before the resources, which look at the content type first. A path that needs a login and has no such method is 404, a method that the path does not have is 405. Until the vault session exists, each path with state V answers `vault_locked` in step 8.
+Steps 5 to 9 are one filter. It reads the annotation `@Needs` of the REST method (section 16). It stands before the resources, which look at the content type first. A path that needs a login and has no such method is 404, a method that the path does not have is 405. Part [01](01-keys-and-sessions.md), section 10.4 has the details of step 8.
 
 Step 8 stands before step 11: a locked vault answers the same for each ID, real or not.
 
@@ -84,7 +84,7 @@ For each POST, PUT, PATCH and DELETE under `/api`, except `/api/auth/backchannel
 
 The rule does not depend on the login type. There is no other exception, also not in development.
 
-`X-Docvault-Activity: user` on any request, also GET, extends the idle time (statement 13.2 in [02](02-data-model.md)). The browser sets it only for a request that a click, key or touch started. The change feed, retries and automatic reloads never set it.
+`X-Docvault-Activity: user` on any request to a path with state V, also GET, extends the idle time (statement 13.2 in [02](02-data-model.md)). The browser sets it only for a request that a click, key or touch started. The change feed, retries and automatic reloads never set it.
 
 ---
 
@@ -728,6 +728,8 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 - All labels of the copy come from the server (README, section 16). The body of `freeze` has no field for a text.
 - `filedOn` must not be in the future.
 - **Own entries.** `set` adds an entry or replaces the one with the same `fieldId`. A `fieldId` that is not in `Pack.ownEntries(year)` for the year of the return is 400 `invalid_field` with `fieldId` / `not_allowed`. An entry of money needs `amount` (`required`) and refuses `text` (`not_allowed`); all others need `text` and refuse `amount`. `remove` takes each ID that the return holds, also one that the pack dropped; another ID is `remove` / `not_allowed`. One wrong entry refuses the whole request.
+- **Form of an own entry.** `text` is one line with max 200 characters, `note` is a note (section 8). `currency` must be the one of the pack, else `currency` / `not_allowed`: no rule counts another one. An ID that stands twice in `set`, or in `set` and in `remove`, is `set` / `not_allowed`. A request without `set` and `remove` is `set` / `required`. More than 200 entries in one of them is `too_large`. A replaced entry keeps its place, and a new one is the last.
+- **Changes of a return.** PATCH never changes `packVersion` and no frozen copy. A return of a pack that is not enabled can only lose entries, and no new return is made with it (`year_not_supported`).
 
 Operator (state OP). Only technical data. No path takes a vault ID.
 

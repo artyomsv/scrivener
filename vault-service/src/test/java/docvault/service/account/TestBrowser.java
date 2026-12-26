@@ -3,6 +3,7 @@ package docvault.service.account;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.ops.TestTokenKey;
 import io.vertx.core.json.JsonObject;
@@ -143,7 +144,8 @@ public final class TestBrowser {
         if (headers.length > 0) {
             request.headers(headers);
         }
-        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        return LogLines.answered(
+                client.send(request.build(), HttpResponse.BodyHandlers.ofString()));
     }
 
     private static String location(HttpResponse<String> response) {

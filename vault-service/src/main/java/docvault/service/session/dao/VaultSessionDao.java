@@ -1,8 +1,10 @@
 package docvault.service.session.dao;
 
 import docvault.service.accesslog.LockReason;
+import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.session.EndedSession;
+import docvault.service.session.MismatchedSession;
 import docvault.service.session.NewSession;
 import docvault.service.session.SessionEnds;
 import docvault.service.session.StoredSession;
@@ -16,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -50,11 +53,49 @@ public class VaultSessionDao {
             """
             DELETE FROM session.vault_session
              WHERE lookup_id = ? AND sub = current_setting('docvault.sub')
-            RETURNING id,
+            RETURNING id, vault_id,
                       CASE WHEN total_ends_at <= now() THEN 'TOTAL'
                            WHEN idle_ends_at <= now() THEN 'IDLE'
                            WHEN sid <> ? THEN 'LOGIN_CHANGED'
-                           ELSE 'USER_LOCK' END AS reason
+                           ELSE ? END AS reason
+            """;
+
+    private static final String DELETE_ALL =
+            """
+            DELETE FROM session.vault_session
+             WHERE sub = current_setting('docvault.sub')
+            RETURNING id, vault_id,
+                      CASE WHEN total_ends_at <= now() THEN 'TOTAL'
+                           WHEN idle_ends_at <= now() THEN 'IDLE'
+                           ELSE 'USER_LOCK_ALL' END AS reason
+            """;
+
+    private static final String DELETE_OF_LOGIN =
+            """
+            DELETE FROM session.vault_session
+             WHERE sub = current_setting('docvault.sub') AND sid = ?
+            RETURNING id, vault_id,
+                      CASE WHEN total_ends_at <= now() THEN 'TOTAL'
+                           WHEN idle_ends_at <= now() THEN 'IDLE'
+                           ELSE 'LOGOUT' END AS reason
+            """;
+
+    /** The idle end is never after the total end. */
+    private static final String DELETE_TIMED_OUT =
+            """
+            DELETE FROM session.vault_session
+             WHERE sub = current_setting('docvault.sub') AND idle_ends_at <= now()
+            RETURNING id, vault_id,
+                      CASE WHEN total_ends_at <= now() THEN 'TOTAL' ELSE 'IDLE' END AS reason
+            """;
+
+    /** An ended row is no alarm. It waits for the sweep. */
+    private static final String DELETE_OF_ANOTHER_LOGIN =
+            """
+            DELETE FROM session.vault_session
+             WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid <> ?
+               AND now() < least(idle_ends_at, total_ends_at)
+            RETURNING id, vault_id
             """;
 
     private static final String VALID =
@@ -104,21 +145,49 @@ public class VaultSessionDao {
     }
 
     /**
-     * Ends the session of this cookie, because its browser starts a new one.
+     * Ends the session of this cookie.
      *
-     * @param sid the login of the browser now. The old session can be of an older login
+     * @param sid the login of the browser now. The session can be of an older login
+     * @param reason for a session of this login that is still valid
      */
-    public Optional<EndedSession> delete(Tx tx, byte[] lookupId, String sid) {
+    public Optional<EndedSession> delete(Tx tx, byte[] lookupId, String sid, LockReason reason) {
         return tx.one(
                 DELETE,
                 statement -> {
                     statement.setBytes(1, lookupId);
                     statement.setString(2, sid);
+                    statement.setString(3, reason.name());
                 },
-                row ->
-                        new EndedSession(
-                                new VaultSessionId(row.getObject("id", UUID.class)),
-                                LockReason.valueOf(row.getString("reason"))));
+                VaultSessionDao::readEnded);
+    }
+
+    /** Ends all sessions of the user. */
+    public List<EndedSession> deleteAll(Tx tx) {
+        return tx.list(DELETE_ALL, Binder.NONE, VaultSessionDao::readEnded);
+    }
+
+    /** Ends the sessions of this login. Those of another login of the user stay. */
+    public List<EndedSession> deleteOfLogin(Tx tx, String sid) {
+        return tx.list(
+                DELETE_OF_LOGIN,
+                statement -> statement.setString(1, sid),
+                VaultSessionDao::readEnded);
+    }
+
+    /** Deletes the sessions of the user whose time is over. */
+    public List<EndedSession> deleteTimedOut(Tx tx) {
+        return tx.list(DELETE_TIMED_OUT, Binder.NONE, VaultSessionDao::readEnded);
+    }
+
+    /** Ends the session of this cookie when it is of another login of the same user. */
+    public Optional<MismatchedSession> deleteOfAnotherLogin(Tx tx, byte[] lookupId, String sid) {
+        return tx.one(
+                DELETE_OF_ANOTHER_LOGIN,
+                statement -> {
+                    statement.setBytes(1, lookupId);
+                    statement.setString(2, sid);
+                },
+                VaultSessionDao::readMismatched);
     }
 
     /** The database refuses a session with a vault key of an old epoch. */
@@ -180,12 +249,25 @@ public class VaultSessionDao {
                 VaultSessionDao::readEnds);
     }
 
+    private static EndedSession readEnded(ResultSet row) throws SQLException {
+        return new EndedSession(
+                new VaultSessionId(row.getObject("id", UUID.class)),
+                new VaultId(row.getObject("vault_id", UUID.class)),
+                LockReason.valueOf(row.getString("reason")));
+    }
+
     private static StoredSession read(ResultSet row) throws SQLException {
         return new StoredSession(
                 new VaultSessionId(row.getObject("id", UUID.class)),
                 new VaultId(row.getObject("vault_id", UUID.class)),
                 row.getInt("epoch"),
                 readEnds(row));
+    }
+
+    static MismatchedSession readMismatched(ResultSet row) throws SQLException {
+        return new MismatchedSession(
+                new VaultSessionId(row.getObject("id", UUID.class)),
+                new VaultId(row.getObject("vault_id", UUID.class)));
     }
 
     private static SessionEnds readEnds(ResultSet row) throws SQLException {

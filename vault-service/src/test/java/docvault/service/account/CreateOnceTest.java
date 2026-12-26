@@ -180,7 +180,7 @@ class CreateOnceTest {
         String digits = key.toString().replace("-", "");
 
         List<JsonObject> lines =
-                LogLines.of(() -> {
+                LogLines.ofRequests(() -> {
                     made(1, user.sendOrStop(key, BODY));
                     assertRefused(409, "idempotency_conflict", user.sendOrStop(key, "{}"));
                 });

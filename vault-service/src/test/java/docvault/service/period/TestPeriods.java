@@ -1,0 +1,60 @@
+package docvault.service.period;
+
+import docvault.service.content.TestFrozenFiling;
+import docvault.service.db.Tx;
+import docvault.service.pack.ReadingPack;
+import docvault.service.period.dao.FilingDao;
+import docvault.service.period.dao.FrozenFilingDao;
+import docvault.service.period.dao.PeriodDao;
+import docvault.service.vault.TestKeys;
+import docvault.service.vault.dao.TestVaults;
+import docvault.service.vault.dao.VaultRef;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Really locked records of the user of a transaction. A vault of TestUnlock opens them. */
+public final class TestPeriods {
+
+    private TestPeriods() {}
+
+    /** A period in a year that can have a return. */
+    public static PeriodId add(Tx tx) {
+        return add(tx, ReadingPack.RETURN_YEAR, ReadingPack.ID);
+    }
+
+    static PeriodId add(Tx tx, int year, String packId) {
+        VaultRef vault = TestVaults.mine(tx);
+        PeriodId id = new PeriodId(UUID.randomUUID());
+        PeriodContentV1 content = new PeriodContentV1(year, packId, List.of());
+        byte[] locked = TestKeys.lockNew(tx, vault, new PeriodFormat(), id.value(), content);
+        new PeriodDao().add(tx, vault, id, locked);
+        return id;
+    }
+
+    /** A return without entries in a new period. */
+    public static FilingId addFiling(Tx tx) {
+        return addFiling(tx, new FilingContentV1("TEST-1", List.of(), Optional.empty()));
+    }
+
+    static FilingId addFiling(Tx tx, FilingContentV1 content) {
+        VaultRef vault = TestVaults.mine(tx);
+        PeriodId period = add(tx);
+        FilingId id = new FilingId(UUID.randomUUID());
+        byte[] locked = TestKeys.lockNew(tx, vault, new FilingFormat(), id.value(), content);
+        if (!new FilingDao().add(tx, vault, id, period, locked)) {
+            throw new IllegalStateException("the new period has a return already");
+        }
+        return id;
+    }
+
+    static FrozenFilingId addFrozenCopy(Tx tx, FilingId filing) {
+        VaultRef vault = TestVaults.mine(tx);
+        FrozenFilingId id = new FrozenFilingId(UUID.randomUUID());
+        byte[] locked =
+                TestKeys.lockNew(
+                        tx, vault, new FrozenFilingFormat(), id.value(), TestFrozenFiling.CONTENT);
+        new FrozenFilingDao().add(tx, vault, id, filing, locked);
+        return id;
+    }
+}

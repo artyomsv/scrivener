@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * T-ARC-07: a feature uses only its own "dao", and a REST class uses none. Each DAO may take the
- * VaultRef, the proof of a loaded vault. Only OpenVault and DeletionTask are a KnownUser, so no
- * other code can choose for whom it works.
+ * VaultRef, the proof of a loaded vault. Only OpenVault, SessionOwner and DeletionTask are a
+ * KnownUser, so no other code can choose for whom it works.
  */
 @Covers("NFR-10")
 class DaoOfOneFeatureTest extends ArchitectureTest {
@@ -40,6 +40,7 @@ class DaoOfOneFeatureTest extends ArchitectureTest {
                     SERVICE + "db/KnownUser.java",
                     SERVICE + "db/Sql.java",
                     SERVICE + "session/OpenVault.java",
+                    SERVICE + "session/SessionOwner.java",
                     SERVICE + "deletion/DeletionTask.java");
 
     @Override

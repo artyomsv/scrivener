@@ -3,6 +3,7 @@ package docvault.service.web;
 import static docvault.service.web.IsolationUsers.withoutRequestId;
 
 import docvault.service.account.TestBrowser;
+import docvault.service.db.StoredRow;
 import docvault.service.web.IsolationList.AttackClass;
 import docvault.service.web.IsolationList.Entry;
 import docvault.service.web.IsolationUsers.Person;
@@ -59,13 +60,13 @@ final class IsolationAttack {
             return wrongEntry;
         }
         IsolationAttack attack = new IsolationAttack(users, operation, entry);
-        attack.askWithoutSub();
-        switch (entry.attackClass()) {
-            case ID, BODY_ID -> attack.sendTheIdsOfA();
-            case LIST -> attack.readTheList();
-            case SELF -> attack.readTheOwnUser();
-            case ROLE -> attack.askWithoutTheRole();
-            case PUBLIC -> attack.readPublicData();
+        if (operation.needs() == State.V) {
+            users.openTheVaults();
+        }
+        try {
+            attack.send();
+        } finally {
+            users.lockTheVaults();
         }
         return attack.problems.stream()
                 .distinct()
@@ -73,9 +74,26 @@ final class IsolationAttack {
                 .toList();
     }
 
+    private void send() throws IOException, InterruptedException {
+        askWithoutSub();
+        switch (attackClass) {
+            case ID, BODY_ID -> sendTheIdsOfA();
+            case LIST -> readTheList();
+            case SELF -> readTheOwnUser();
+            case ROLE -> askWithoutTheRole();
+            case PUBLIC -> readPublicData();
+        }
+    }
+
     private void expect(boolean good, String problem) {
         if (!good) {
             problems.add(problem);
+        }
+    }
+
+    private void expectNoChange(List<StoredRow> before, List<StoredRow> after, String problem) {
+        if (!before.equals(after)) {
+            problems.add(problem + ": " + StoredRow.changes(before, after));
         }
     }
 
@@ -108,7 +126,7 @@ final class IsolationAttack {
     private void sendTheIdsOfA(Person attacker) throws IOException, InterruptedException {
         List<String> ofA = newRecords(a);
         List<String> own = attacker.hasAVault() ? newRecords(attacker) : List.of();
-        String before = users.rowsOf(attacker);
+        List<StoredRow> before = users.rowsOf(attacker);
         if (own.isEmpty()) {
             compareWithUnknownIds(attacker, ofA, List.of());
         }
@@ -118,15 +136,16 @@ final class IsolationAttack {
                     with(own, place, ofA.get(place)),
                     with(own, place, UUID.randomUUID().toString()));
         }
-        expect(
-                before.equals(users.rowsOf(attacker)),
+        expectNoChange(
+                before,
+                users.rowsOf(attacker),
                 "a refused request changed a row of " + attacker.name());
     }
 
     private void compareWithUnknownIds(Person attacker, List<String> foreign, List<String> unknown)
             throws IOException, InterruptedException {
         HttpResponse<String> answer = attack(attacker, foreign);
-        // Only B will have an open vault, when there are vault sessions.
+        // Of the attackers, only B has an open vault.
         boolean isLocked =
                 needs == State.V
                         && !attacker.equals(b)
@@ -246,9 +265,9 @@ final class IsolationAttack {
     /** What somebody else sends changes no row of A, and writes no line into the log of A. */
     private HttpResponse<String> attack(String name, TestBrowser browser, List<String> ids)
             throws IOException, InterruptedException {
-        String before = users.rowsOf(a);
+        List<StoredRow> before = users.rowsOf(a);
         HttpResponse<String> answer = send(browser, ids);
-        expect(before.equals(users.rowsOf(a)), name + " changed a record of A");
+        expectNoChange(before, users.rowsOf(a), name + " changed a record of A");
         return answer;
     }
 

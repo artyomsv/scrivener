@@ -223,8 +223,8 @@ reuses_cache() { # Gradle arguments...
     grep -q 'Configuration cache entry reused' "$work/log"
 }
 
-# A class of vault-service that only the run with all tests starts
-has_all_tests() { [[ -s $1/TEST-docvault.service.ops.BuiltServiceTest.xml ]]; } # folder with results
+# A class of part 2 of java-services, where this check runs. Only the run with all tests starts it.
+has_all_tests() { [[ -s $1/TEST-docvault.service.account.KeycloakLoginTest.xml ]]; } # folder with results
 
 # The second run of one command takes the build of the Quarkus module from the configuration cache.
 # It starts one test class and deletes the results of the run with all tests. So their copy with the

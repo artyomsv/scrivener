@@ -9,7 +9,9 @@ import docvault.service.account.TestUsers;
 import docvault.service.db.AllRows;
 import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.StoredRow;
 import docvault.service.ops.TestCertificate;
+import docvault.service.period.TestPeriods;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.TestKeys;
@@ -47,7 +49,7 @@ class IsolationTest {
     private record Rows(OneConnection connection) implements Records {
         @Override
         public Set<String> kinds() {
-            return Set.of("method", "check", "newKey");
+            return Set.of("method", "check", "newKey", "period", "filing");
         }
 
         @Override
@@ -62,12 +64,14 @@ class IsolationTest {
                                 .toString();
                 case "newKey" ->
                         connection.asUser(sub, TestMethods::startTheSetUp).value().toString();
+                case "period" -> connection.asUser(sub, TestPeriods::add).value().toString();
+                case "filing" -> connection.asUser(sub, TestPeriods::addFiling).value().toString();
                 default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
             };
         }
 
         @Override
-        public String rowsOf(String sub) {
+        public List<StoredRow> rowsOf(String sub) {
             return AllRows.of(connection, sub);
         }
     }
@@ -168,16 +172,16 @@ class IsolationTest {
             Rows rows = new Rows(connection);
             String a = users.add();
             String b = users.add();
-            String nothing = rows.rowsOf(a);
+            List<StoredRow> nothing = rows.rowsOf(a);
 
             users.addRow(a);
-            String before = rows.rowsOf(a);
+            List<StoredRow> before = rows.rowsOf(a);
             users.addRow(b);
 
             assertNotEquals(nothing, before);
             assertEquals(before, rows.rowsOf(a));
             users.addVault(a, "SETUP");
-            String withVault = rows.rowsOf(a);
+            List<StoredRow> withVault = rows.rowsOf(a);
             assertNotEquals(before, withVault);
 
             users.addLogLine(b);
