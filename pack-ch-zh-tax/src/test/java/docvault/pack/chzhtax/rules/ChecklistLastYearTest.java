@@ -51,7 +51,7 @@ class ChecklistLastYearTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"TEST Bänk AG", "test bank gmbh", "TEST-Bank SA", "TEST Bank"})
+    @ValueSource(strings = {"TEST Bánk AG", "test bank gmbh", "TEST-Bank SA", "TEST Bank"})
     void anotherLegalFormIsTheSameBank(String name) {
         TestYear year = TestYear.single().document(bank("new", name));
         TestYear before = TestYear.single().document(bank("old", "TEST Bank AG"));
