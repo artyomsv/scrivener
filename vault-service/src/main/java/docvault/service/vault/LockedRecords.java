@@ -35,6 +35,9 @@ public class LockedRecords {
 
     /** A record that does not open is a fault of the storage, and no answer says more. */
     public <T> T open(OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        if (record.lockedKey() == null) {
+            throw new Refusal(ErrorCode.INTERNAL_ERROR);
+        }
         DataKeyName name = name(format, record.id(), record.version());
         LockedDataKey row =
                 new LockedDataKey(record.id(), name, record.keyEpoch(), record.lockedKey());

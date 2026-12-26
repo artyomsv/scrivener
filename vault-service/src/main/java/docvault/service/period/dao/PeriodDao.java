@@ -156,16 +156,16 @@ public class PeriodDao {
     }
 
     /** Nobody can open a period without its key again, so this is a fault and no empty answer. */
+    /**
+     * A lost data key is no fault here. The list still names this period (docs/spec/03, section
+     * 14).
+     */
     private static LockedRecord read(ResultSet row) throws SQLException {
-        byte[] lockedKey = row.getBytes("locked_key");
-        if (lockedKey == null) {
-            throw new IllegalStateException("a period has no data key");
-        }
         return new LockedRecord(
                 row.getObject("id", UUID.class),
                 row.getInt("version"),
                 row.getBytes("locked_content"),
-                lockedKey,
+                row.getBytes("locked_key"),
                 row.getInt("epoch"));
     }
 }
