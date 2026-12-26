@@ -556,7 +556,9 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.own_entry_only": "Your entry, without a calculation.",
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
   "ch-zh-tax.note.paper_twice":
-    "Check: two papers of the same issuer can show the same amount, for example for the year and for one month. It would then be counted twice.",
+    "Check: two papers of the same issuer, or two amounts on one paper, can show the same money, for example for the year and for one month. It would then be counted twice.",
+  "ch-zh-tax.note.part_missing":
+    "Another line that is needed here has no amount yet.",
   "ch-zh-tax.note.part_year":
     "Not supported: tax liability in Zurich for only a part of the year.",
   "ch-zh-tax.note.list_value_missing":
@@ -615,4 +617,29 @@ export const en: Record<string, string> = {
   "ch-zh-tax.step.percent": "Part in percent",
   "ch-zh-tax.step.pillar3a_full":
     "Ordinary contribution to pillar 3a, compared with its limit",
+  "ch-zh-tax.note.premium_reduction":
+    "The premium reduction is not clear: its amount is missing, or the paper does not say if it is already deducted.",
+  "ch-zh-tax.note.premium_reduction_high":
+    "The premium reduction is higher than the paid premiums.",
+  "ch-zh-tax.note.premium_fund_contradicts":
+    "To check: a paper or your entry shows contributions to the pension fund (2nd pillar) or pillar 3a, your answer is no.",
+  "ch-zh-tax.note.premium_kind":
+    "The kind of insurance is missing on a premium bill, or nobody checked it: accident or life.",
+  "ch-zh-tax.note.premium_amount":
+    "The amount of the premium is missing on a paper. Without it the sum would be too low.",
+  "ch-zh-tax.note.premium_person":
+    "To check: a paper names a person who is not in this tax return, or for whom there is no deduction.",
+  "ch-zh-tax.note.premium_interest":
+    "A bank paper or your own entry shows income, but not how much of it is interest from savings. Please check it and enter the amount yourself.",
+  "ch-zh-tax.note.premium_children":
+    "The child deduction fits no number of children. The maximum deduction depends on it.",
+  "ch-zh-tax.note.premium_supported":
+    "Not clear for how many people the deduction for supported people is. The maximum deduction depends on it.",
+  "ch-zh-tax.step.transfer": "Carried over from the form",
+  "ch-zh-tax.step.premium_base":
+    "Maximum deduction without children and supported people",
+  "ch-zh-tax.step.premium_child":
+    "Additional deduction in proportion to the child deduction",
+  "ch-zh-tax.step.premium_supported":
+    "Additional deduction for one supported person",
 };

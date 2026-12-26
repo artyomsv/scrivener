@@ -59,8 +59,8 @@ T-OPS-08
 T-OPS-12
 T-OPS-13
 T-PAC-02
-# T-PAC-04 is written only for the rules C01 to C05, C07 to C09, C14, C15, C19, C20, C23, C30, C31 and
-# C33 to C35 (docs/spec/07, section 11). The other rules are open, so this note stays until each has a case.
+# T-PAC-04 has no case for the rules C06, C10 to C13, C21, C22, C24 to C29 and C32 (docs/spec/07,
+# section 11). This note stays until each of them has one.
 T-PAC-05
 T-PAC-06
 T-PER-01
@@ -91,8 +91,8 @@ T-SES-05
 T-SES-06
 T-SES-07
 T-SES-09
-# T-SES-10 is written only for L61. The memory of the indexes (L60) comes with the index, so this
-# note stays until then.
+# T-SES-10 is written only for L61. The memory of the indexes (L60) needs the size of a stored index
+# (docs/spec/05, section 14.5, step 1), so this note stays until slice 14 there.
 T-SRC-02
 T-SRC-03
 T-UIX-01
