@@ -7,6 +7,7 @@ import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
 import io.quarkus.oidc.OidcSession;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
+import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -64,6 +65,7 @@ public class LoginResource {
     @GET
     @Needs(State.A)
     @Path("/login")
+    @Blocking
     @SpecialErrors(ErrorCode.ORIGIN_REFUSED)
     @Operation(operationId = "loginStart")
     @APIResponse(responseCode = "302", description = TO_ANOTHER_PAGE)
