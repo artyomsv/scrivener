@@ -168,6 +168,20 @@
         "format": "date-time",
         "type": "string"
       },
+      "ItemsPeriodView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ItemsProviderView": {
         "properties": {
           "items": {
@@ -411,6 +425,22 @@
         ],
         "type": "object"
       },
+      "NewPeriod": {
+        "properties": {
+          "packId": {
+            "type": "string"
+          },
+          "year": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "packId"
+        ],
+        "type": "object"
+      },
       "NewVault": {
         "properties": {
           "restart": {
@@ -436,6 +466,53 @@
         },
         "required": [
           "fieldId"
+        ],
+        "type": "object"
+      },
+      "PeriodFiling": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FilingState"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "PeriodView": {
+        "properties": {
+          "filing": {
+            "$ref": "#/components/schemas/PeriodFiling"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "packId": {
+            "type": "string"
+          },
+          "support": {
+            "$ref": "#/components/schemas/YearSupport"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "year": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "year",
+          "packId",
+          "support"
         ],
         "type": "object"
       },
@@ -619,6 +696,14 @@
           "methods"
         ],
         "type": "object"
+      },
+      "YearSupport": {
+        "enum": [
+          "FULL",
+          "ARCHIVE_ONLY",
+          "NOT_SUPPORTED"
+        ],
+        "type": "string"
       }
     }
   },
@@ -748,6 +833,83 @@
           }
         },
         "x-needs": "A"
+      }
+    },
+    "/api/periods": {
+      "get": {
+        "operationId": "periodList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsPeriodView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
+      },
+      "post": {
+        "operationId": "periodCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPeriod"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "state_conflict",
+          "year_not_supported"
+        ],
+        "x-idempotent": true,
+        "x-needs": "V"
+      }
+    },
+    "/api/periods/{periodId}": {
+      "get": {
+        "operationId": "periodGet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "periodId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
       }
     },
     "/api/periods/{periodId}/filing": {

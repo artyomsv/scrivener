@@ -10,7 +10,7 @@ import type { NewCode } from "./useNewCode";
 import { useWork } from "./useWork";
 
 interface Facts {
-  /** Null: this page does not know how many keys were before. */
+  /** Null: the service cannot read the number. */
   keyNumber: number | null;
   madeAt: string;
 }
@@ -43,25 +43,9 @@ export function methodOf(
   return methods.find(({ kind }) => kind === wanted);
 }
 
-/** The newest key that this page has made. */
-interface LastKey {
-  id: string;
-  number: number | null;
-  /** It can be on a paper. */
-  isShown: boolean;
-}
-
-/**
- * The service gives no number yet. So this page counts its own keys, and after a reload or a key from
- * another tab it does not know the number. Two papers with one number would be worse than none.
- */
-function nextNumber(
-  old: MethodView | undefined,
-  last: LastKey | undefined,
-): number | null {
-  if (old === undefined) return 1;
-  if (last?.id !== old.id || last.number === null) return null;
-  return last.isShown ? last.number + 1 : last.number;
+/** Part 03, section 9: without a number and without damage, it is the first key. */
+function numberOf({ keyNumber, contentDamaged }: MethodView): number | null {
+  return contentDamaged === true ? null : (keyNumber ?? 1);
 }
 
 /** Step 6 of part 01, section 9. No state here holds the key. */
@@ -72,7 +56,7 @@ export function useNewKey({
   const { isBusy, fault, run } = useWork();
   const [facts, setFacts] = useState<Facts>({ keyNumber: null, madeAt: "" });
   const sheet = useRef<PaperSheet>(null);
-  const last = useRef<LastKey>(undefined);
+  const lastId = useRef("");
 
   async function makeKey(): Promise<void> {
     // Each time new: another tab can have made a key, and an answer can get lost.
@@ -83,16 +67,16 @@ export function useNewKey({
       return;
     }
     const old = methodOf(vault, "RECOVERY_KEY");
-    const { id: methodId, createdAt } = await storeMethod(
+    const made = await storeMethod(
       {
         kind: "RECOVERY_KEY",
         ...(old === undefined ? {} : { replaces: old.id }),
       },
       crypto.randomUUID(),
     );
-    const keyNumber = nextNumber(old, last.current);
-    const made: LastKey = { id: methodId, number: keyNumber, isShown: false };
-    last.current = made;
+    const { id: methodId, createdAt } = made;
+    const keyNumber = numberOf(made);
+    lastId.current = methodId;
     const key = await makeRecoveryKey(keyNumber, () =>
       startUnlockCheck({
         purpose: "ENROL_METHOD",
@@ -100,7 +84,6 @@ export function useNewKey({
         methodId,
       }),
     );
-    made.isShown = true;
     // The sheet must be there before it can take the key.
     flushSync(() => {
       setFacts({ keyNumber, madeAt: createdAt });
@@ -113,7 +96,7 @@ export function useNewKey({
   async function isNewest(): Promise<boolean> {
     try {
       const vault = await readVault();
-      return methodOf(vault, "RECOVERY_KEY")?.id === last.current?.id;
+      return methodOf(vault, "RECOVERY_KEY")?.id === lastId.current;
     } catch {
       // The test of the key says what is wrong.
       return true;
@@ -126,7 +109,7 @@ export function useNewKey({
     sheet,
     facts,
     isReplaced: facts.keyNumber !== 1,
-    madeId: () => last.current?.id ?? "",
+    madeId: () => lastId.current,
     goOn: () =>
       run(async () => {
         if (await isNewest()) goTo("KEY_CHECK");

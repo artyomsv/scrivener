@@ -41,7 +41,8 @@ public final class TestKeys {
     /** An ACTIVE vault with a tested vault code and a tested recovery key. */
     static void put(Tx tx, KeyBytes vaultKey) {
         tx.update("DELETE FROM vault.unlock_method", Binder.NONE);
-        tx.update("DELETE FROM vault.data_key", Binder.NONE);
+        // The other records keep their keys. They open again when the vault key is the same.
+        tx.update("DELETE FROM vault.data_key WHERE record_type = 'vault'", Binder.NONE);
         VaultRow vault = new VaultDao().myRow(tx).orElseThrow();
         List<MethodList.Method> list = new ArrayList<>();
         list.add(addMethod(tx, vault.ref(), MethodKind.VAULT_CODE, vaultKey));

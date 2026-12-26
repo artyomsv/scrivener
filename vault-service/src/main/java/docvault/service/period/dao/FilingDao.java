@@ -41,6 +41,9 @@ public class FilingDao {
 
     private static final String OF_PERIOD = SELECT + " AND f.period_id = ?";
 
+    private static final String ID_OF_PERIOD =
+            "SELECT id FROM vault.filing WHERE vault_id = ? AND period_id = ?";
+
     private static final String UPDATE =
             """
             UPDATE vault.filing
@@ -72,6 +75,17 @@ public class FilingDao {
     /** The return of this period. A period has one at most. */
     public Optional<LockedFiling> ofPeriod(Tx tx, VaultRef vault, PeriodId period) {
         return find(tx, OF_PERIOD, vault, period.value());
+    }
+
+    /** Only its ID, for a list that opens no return. */
+    public Optional<FilingId> idOfPeriod(Tx tx, VaultRef vault, PeriodId period) {
+        return tx.one(
+                ID_OF_PERIOD,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setObject(2, period.value());
+                },
+                row -> new FilingId(row.getObject("id", UUID.class)));
     }
 
     /**
