@@ -114,6 +114,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault": {
         parameters: {
             query?: never;
@@ -304,6 +320,12 @@ export interface components {
             label?: string;
             replaces?: components["schemas"]["UUID"];
         };
+        NewUpload: {
+            mediaType: string;
+            name: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
         NewVault: {
             restart?: boolean;
         };
@@ -346,14 +368,35 @@ export interface components {
             warningSeconds: number;
         };
         /** @enum {string} */
+        ReadingState: "RECEIVING" | "STORED" | "READING" | "SPLIT_REVIEW" | "READ" | "FAILED" | "BLOCKED";
+        /** @enum {string} */
         Role: "corpus-editor" | "operator";
         StartCheck: {
             methodId?: components["schemas"]["UUID"];
             methodKind: components["schemas"]["MethodKind"];
             purpose: components["schemas"]["CheckPurpose"];
         };
+        /** @enum {string} */
+        Statement: "FOUND" | "IMPORTED" | "INVALID";
         /** Format: uuid */
         UUID: string;
+        UploadView: {
+            createdAt: components["schemas"]["Instant"];
+            documentIds: string[];
+            id: components["schemas"]["UUID"];
+            mediaType: string;
+            name: string;
+            /** Format: int32 */
+            pageCount?: number;
+            problem?: string;
+            readingState: components["schemas"]["ReadingState"];
+            /** Format: int64 */
+            sizeBytes: number;
+            statement?: components["schemas"]["Statement"];
+            unreadablePages?: number[];
+            /** Format: int32 */
+            version: number;
+        };
         /** @enum {string} */
         VaultState: "SETUP" | "ACTIVE" | "CLOSING";
         VaultView: {
@@ -396,14 +439,18 @@ export type ModelGroup = components['schemas']['ModelGroup'];
 export type Money = components['schemas']['Money'];
 export type NewFiling = components['schemas']['NewFiling'];
 export type NewMethod = components['schemas']['NewMethod'];
+export type NewUpload = components['schemas']['NewUpload'];
 export type NewVault = components['schemas']['NewVault'];
 export type OwnEntry = components['schemas']['OwnEntry'];
 export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
+export type ReadingState = components['schemas']['ReadingState'];
 export type Role = components['schemas']['Role'];
 export type StartCheck = components['schemas']['StartCheck'];
+export type Statement = components['schemas']['Statement'];
 export type UUID = components['schemas']['UUID'];
+export type UploadView = components['schemas']['UploadView'];
 export type VaultState = components['schemas']['VaultState'];
 export type VaultView = components['schemas']['VaultView'];
 export type $defs = Record<string, never>;
@@ -574,6 +621,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicConfig"];
+                };
+            };
+        };
+    };
+    uploadCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUpload"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadView"];
                 };
             };
         };

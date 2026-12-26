@@ -1,7 +1,8 @@
 package docvault.service.document;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonValue;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -34,12 +35,26 @@ public record UploadContentV1(
 
     /** The permitted kinds of a file. */
     public enum MediaType {
-        @JsonProperty("application/pdf")
-        PDF,
-        @JsonProperty("image/jpeg")
-        JPEG,
-        @JsonProperty("image/png")
-        PNG
+        PDF("application/pdf"),
+        JPEG("image/jpeg"),
+        PNG("image/png");
+
+        private final String text;
+
+        MediaType(String text) {
+            this.text = text;
+        }
+
+        /** The name of the type, also in the stored content. */
+        @JsonValue
+        public String text() {
+            return text;
+        }
+
+        /** Empty for a type that is not permitted. */
+        static Optional<MediaType> of(String text) {
+            return Arrays.stream(values()).filter(type -> type.text.equals(text)).findFirst();
+        }
     }
 
     /** README, section 9.5. */

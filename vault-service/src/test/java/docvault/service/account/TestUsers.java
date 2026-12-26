@@ -159,6 +159,9 @@ public final class TestUsers implements AutoCloseable {
         for (String sub : subs) {
             connection.asUser(
                     sub, tx -> tx.update("DELETE FROM vault.idempotency_key", Binder.NONE));
+            connection.asUser(sub, tx -> tx.update("DELETE FROM vault.deletion_task", Binder.NONE));
+            // The vault does not take these rows with it, because they name files in S3.
+            connection.asUser(sub, tx -> tx.update("DELETE FROM vault.stored_object", Binder.NONE));
             connection.asUser(sub, tx -> tx.update("DELETE FROM vault.vault", Binder.NONE));
             connection.asUser(sub, tx -> tx.update("DELETE FROM vault.app_user", Binder.NONE));
         }

@@ -390,6 +390,26 @@
         ],
         "type": "object"
       },
+      "NewUpload": {
+        "properties": {
+          "mediaType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "sizeBytes",
+          "mediaType"
+        ],
+        "type": "object"
+      },
       "NewVault": {
         "properties": {
           "restart": {
@@ -531,6 +551,18 @@
         ],
         "type": "object"
       },
+      "ReadingState": {
+        "enum": [
+          "RECEIVING",
+          "STORED",
+          "READING",
+          "SPLIT_REVIEW",
+          "READ",
+          "FAILED",
+          "BLOCKED"
+        ],
+        "type": "string"
+      },
       "Role": {
         "enum": [
           "corpus-editor",
@@ -556,10 +588,81 @@
         ],
         "type": "object"
       },
+      "Statement": {
+        "enum": [
+          "FOUND",
+          "IMPORTED",
+          "INVALID"
+        ],
+        "type": "string"
+      },
       "UUID": {
         "format": "uuid",
         "pattern": "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
         "type": "string"
+      },
+      "UploadView": {
+        "properties": {
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "documentIds": {
+            "items": {
+              "format": "uuid",
+              "pattern": "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pageCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "readingState": {
+            "$ref": "#/components/schemas/ReadingState"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "statement": {
+            "$ref": "#/components/schemas/Statement"
+          },
+          "unreadablePages": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "mediaType",
+          "sizeBytes",
+          "readingState",
+          "documentIds",
+          "createdAt"
+        ],
+        "type": "object"
       },
       "VaultState": {
         "enum": [
@@ -788,6 +891,41 @@
           }
         },
         "x-needs": "A"
+      }
+    },
+    "/api/uploads": {
+      "post": {
+        "operationId": "uploadCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "file_too_large",
+          "file_type_refused",
+          "too_many_files",
+          "vault_full"
+        ],
+        "x-idempotent": true,
+        "x-needs": "V"
       }
     },
     "/api/vault": {

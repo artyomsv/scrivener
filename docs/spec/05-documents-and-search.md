@@ -103,7 +103,11 @@ A photo is one upload with one page. The MVP cannot join several photos to one d
 | L16 pages per vault | intake of `SCAN` | job failure `vault_full` |
 | L18 unfinished upload | 1 hour after the announcement | deleted |
 
-L15 is the sum of `padded_bytes` of all original files of the vault. This is a readable number, so SQL can add it.
+L15 is the sum of `padded_bytes` of all original files of the vault that are `STORED`. This is a readable number, so SQL can add it. The announcement adds the padded size of the new file. The sizes of files that are announced and not stored are locked and do not count, so the end of the stream decides.
+
+The upload state is locked. But an upload has a deletion task in `PLANNED` exactly as long as it is in `RECEIVING`, so the number of these tasks is the number for L13. For L16, the announcement counts the documents and these uploads together, because each of them becomes at least one document.
+
+Two requests at the same time must not both take the last place. So the transaction locks the row of the vault before it counts (`FOR NO KEY UPDATE`, `Vaults.lockMine`), and the end of the stream takes the same lock before it checks L15 again.
 
 ### 3.3 Step 1: announce
 
@@ -113,9 +117,9 @@ L15 is the sum of `padded_bytes` of all original files of the vault. This is a r
 { "name": "TEST-letter.pdf", "sizeBytes": 1, "mediaType": "application/pdf" }
 ```
 
-1. Check the vault state, the limits and the type. A size of 0 gives `invalid_field` with `sizeBytes: too_small`.
-2. Clean the name: Unicode NFC; remove control and direction characters; keep only the text after the last `/` or `\`; max L23. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
-3. In one transaction: insert the upload in state `RECEIVING`, and a deletion task `PLANNED` for this upload, due after L18.
+1. Check the vault state, the fields, the type and L11, in this order. A size of 0 gives `invalid_field` with `sizeBytes: too_small`. The type is one of the three texts of 3.1, letter by letter.
+2. Clean the name: Unicode NFC; remove control and direction characters, line ends and halves of a character; keep only the text after the last `/` or `\`; no space at the start and the end; cut after L23. A name is never refused. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
+3. In one transaction: lock the row of the vault, check L13, then L16 and L15, insert the upload in state `RECEIVING` with its data key, and a deletion task `PLANNED` for this upload, due after L18. A repeated request with the same key checks no limit again.
 
 Why a deletion task: the state of an upload is locked, so a background job cannot see which uploads are unfinished. The planned task is readable and holds the `sub` that the deletion needs.
 

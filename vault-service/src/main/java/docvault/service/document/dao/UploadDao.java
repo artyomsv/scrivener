@@ -1,6 +1,7 @@
 package docvault.service.document.dao;
 
 import docvault.service.db.Tx;
+import docvault.service.document.LockedUpload;
 import docvault.service.document.UploadId;
 import docvault.service.vault.LockedRecord;
 import docvault.service.vault.dao.VaultRef;
@@ -9,6 +10,7 @@ import docvault.service.web.Refusal;
 import jakarta.inject.Singleton;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,7 +26,7 @@ public class UploadDao {
 
     private static final String ONE =
             """
-            SELECT u.id, u.version, u.locked_content, k.locked_key, k.epoch
+            SELECT u.id, u.version, u.created_at, u.locked_content, k.locked_key, k.epoch
               FROM vault.upload u
               LEFT JOIN vault.data_key k
                 ON k.vault_id = u.vault_id AND k.record_type = 'upload' AND k.record_id = u.id
@@ -52,7 +54,7 @@ public class UploadDao {
                 });
     }
 
-    public Optional<LockedRecord> one(Tx tx, VaultRef vault, UploadId id) {
+    public Optional<LockedUpload> one(Tx tx, VaultRef vault, UploadId id) {
         return tx.one(
                 ONE,
                 statement -> {
@@ -98,16 +100,18 @@ public class UploadDao {
     }
 
     /** Nobody can open an upload without its key again, so this is a fault and no empty answer. */
-    private static LockedRecord read(ResultSet row) throws SQLException {
+    private static LockedUpload read(ResultSet row) throws SQLException {
         byte[] lockedKey = row.getBytes("locked_key");
         if (lockedKey == null) {
             throw new IllegalStateException("an upload has no data key");
         }
-        return new LockedRecord(
-                row.getObject("id", UUID.class),
-                row.getInt("version"),
-                row.getBytes("locked_content"),
-                lockedKey,
-                row.getInt("epoch"));
+        return new LockedUpload(
+                row.getObject("created_at", OffsetDateTime.class).toInstant(),
+                new LockedRecord(
+                        row.getObject("id", UUID.class),
+                        row.getInt("version"),
+                        row.getBytes("locked_content"),
+                        lockedKey,
+                        row.getInt("epoch")));
     }
 }

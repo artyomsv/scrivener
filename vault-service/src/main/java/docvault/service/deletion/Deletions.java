@@ -25,6 +25,14 @@ public class Deletions {
     }
 
     /**
+     * How many records of this kind wait for their planned deletion. An upload has such a plan
+     * exactly as long as its content has not come, and only this says so outside of the lock.
+     */
+    public int planned(Tx tx, VaultRef vault, DeletionTarget target) {
+        return tasks.planned(tx, vault, target);
+    }
+
+    /**
      * The record stays. When this gives false, the deletion runs already or nothing was planned.
      * Then the caller must not go on as if the record stayed.
      */

@@ -46,6 +46,10 @@ publicConfigGet:
 methodAdd:
   class: BODY_ID
   body: { kind: RECOVERY_KEY, replaces: "{newKey}" }
+# UploadLimitsTest shows that the files of A do not count for B.
+uploadCreate:
+  class: SELF
+  body: { name: TEST-letter.pdf, sizeBytes: 1, mediaType: application/pdf }
 # A and B have a vault, so both get vault_exists. VaultCreateTest makes the vaults.
 vaultCreate:
   class: SELF
