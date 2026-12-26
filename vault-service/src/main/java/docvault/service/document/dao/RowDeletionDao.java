@@ -21,7 +21,11 @@ public class RowDeletionDao {
             "SELECT upload_id FROM vault.document WHERE vault_id = ? AND id = ?";
 
     private static final String DOCUMENTS_OF =
-            "SELECT id FROM vault.document WHERE vault_id = ? AND upload_id = ?";
+            "SELECT id FROM vault.document WHERE vault_id = ? AND upload_id = ? ORDER BY id"
+                    + " FOR UPDATE";
+
+    private static final String VALUE_SETS_OF =
+            "SELECT id FROM vault.value_set WHERE vault_id = ? AND document_id = ANY(?)";
 
     /** Until the end of the transaction nobody changes the upload or adds a document to it. */
     public void lockUpload(Tx tx, VaultRef vault, UploadId upload) {
@@ -36,9 +40,26 @@ public class RowDeletionDao {
                 row -> new UploadId(row.getObject(1, UUID.class)));
     }
 
+    /**
+     * Until the end of the transaction nobody adds values to one of them. Else the data key of the
+     * new values would stay.
+     */
     public List<UUID> documentsOf(Tx tx, VaultRef vault, UploadId upload) {
         return tx.list(
                 DOCUMENTS_OF, of(vault, upload.value()), row -> row.getObject(1, UUID.class));
+    }
+
+    /** All versions of the values of these documents. */
+    public List<UUID> valueSetsOf(Tx tx, VaultRef vault, List<UUID> documents) {
+        return tx.list(
+                VALUE_SETS_OF,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setArray(
+                            2,
+                            statement.getConnection().createArrayOf("uuid", documents.toArray()));
+                },
+                row -> row.getObject(1, UUID.class));
     }
 
     private static Binder of(VaultRef vault, UUID id) {

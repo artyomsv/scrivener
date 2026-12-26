@@ -105,6 +105,10 @@ final class WallRows {
                 "INSERT INTO vault.document (id, vault_id, upload_id, locked_content)"
                         + " VALUES ('{id}', '{vault}', '{id}', '\\x01')");
         inserts.put(
+                "vault.value_set",
+                "INSERT INTO vault.value_set (id, vault_id, document_id, version, locked_content)"
+                        + " VALUES ('{id}', '{vault}', '{id}', 1, '\\x01')");
+        inserts.put(
                 "vault.index_snapshot",
                 "INSERT INTO vault.index_snapshot (vault_id, padded_bytes, locked_content)"
                         + " VALUES ('{vault}', 0, '\\x01')");

@@ -1,6 +1,5 @@
 package docvault.service.vault;
 
-import docvault.crypto.ContentPart;
 import docvault.crypto.KeyBytes;
 import docvault.crypto.LockContext;
 import docvault.crypto.NotOpened;
@@ -101,8 +100,17 @@ public class LockedRecords {
     }
 
     /**
-     * The same after a damage. It takes away each data key of the record, because the one of the
-     * version before can be lost.
+     * Like {@link #write}, for a record type that keeps its old versions (docs/spec/02, rule K4).
+     * Each version is a row with its own ID, and no data key goes.
+     */
+    public <T> boolean writeBeside(
+            Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
+        return lock(tx, ref, vault, next, row);
+    }
+
+    /**
+     * Like {@link #write}, after a damage. It takes away each data key of the record, because the
+     * one of the version before can be lost.
      */
     <T> boolean writeAgain(
             Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
@@ -125,7 +133,7 @@ public class LockedRecords {
     }
 
     private static DataKeyName name(RecordFormat<?> format, UUID id, int version) {
-        return new DataKeyName(format.recordType(), id, ContentPart.CONTENT, version);
+        return new DataKeyName(format.recordType(), id, format.part(), version);
     }
 
     private static LockContext context(OpenVault vault, DataKeyName name) {
