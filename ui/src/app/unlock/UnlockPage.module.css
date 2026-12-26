@@ -62,9 +62,24 @@
   background: transparent;
 }
 
-.way form > :last-child button,
+/* The button to send. It has another type while it works. */
+.way form > :last-child > :first-child button,
 .off button {
   min-height: 3.5rem;
+}
+
+/* The 9 fields of the recovery key take the whole width. */
+.way.key,
+.key form {
+  max-width: none;
+}
+
+.key > p {
+  margin-bottom: var(--space-5);
+}
+
+.way.key form > :last-child > :first-child button {
+  min-height: 3rem;
 }
 
 .foot {
@@ -95,7 +110,7 @@
 }
 
 @media (max-width: 39.99rem) {
-  .way form > :last-child button {
+  .way form > :last-child > :first-child button {
     flex: 1 1 100%;
   }
 }
@@ -103,5 +118,12 @@
 @media (min-width: 64rem) {
   .page {
     padding: var(--space-6) var(--space-5) var(--space-5);
+  }
+}
+
+/* All 9 fields in one row, also when a scroll bar takes some of the width. */
+@media (min-width: 80rem) {
+  .way.key [role="group"] > :first-child {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
   }
 }

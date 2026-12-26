@@ -352,7 +352,7 @@ The check group finds typing mistakes. It is not sent and not stored by us. It t
 
 The same rules for text that a password app fills in, that is pasted, or that is typed:
 
-1. Change to upper case. Remove spaces, line ends and `-`. Change `O` to `0`, and `I` and `L` to `1`.
+1. Change to upper case. Remove spaces, line ends, `-` and each other dash: some programs make a long one of it at a paste. Change `O` to `0`, and `I` and `L` to `1`.
 2. Refuse any character outside the alphabet (also `U`). Show the number of the wrong group, not its text.
 3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many. The recovery key has one field for each group: if the last field is not empty and 32 characters are there, a group before it is missing. Then the page says that 4 characters are missing, and does not ask for the check group.
 4. Compare:
@@ -860,7 +860,7 @@ UPDATE session.unlock_check
    AND purpose = :purpose AND state = 'PASSED' AND now() < expires_at;
 ```
 
-3. Zero rows changed gives `fresh_check_required`, with no reason. If the action fails, the transaction is rolled back and the check can be used again until its end.
+3. Zero rows changed gives `fresh_check_required`, with no reason. If the action fails, the transaction is rolled back and the check can be used again until its end. The action calls `FreshChecks.use` itself, because only it knows its transaction. If a method with `@FreshCheck` and state V answers with success and did not use a check, the answer becomes `internal_error`. The action is done by then and is **not** undone, because its transaction is over. This only makes each test of an action with a forgotten check red. Two cases it does not find: the same request again with its `Idempotency-Key` (it only reads the record that the first one made, and answers with success), and an action with state S or L, where only some requests need the check. So each action has its own test without a check and with the check of another purpose.
 4. A start of a new check ends the older one of the same login with the same purpose, if it is still `STARTED`. A check of another login goes on: the user can unlock two devices at the same time.
 5. The page asks for the code again for each check. The browser never keeps the code or the unlock key for a later check.
 
@@ -917,7 +917,7 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 
 A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
 
-**In `SETUP`** the vault has only the data keys of a few labels. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label again.
+**In `SETUP`** the vault has only the data keys of a few labels, and the one of the vault content when a name or a person was saved already. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code or of the vault content does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label or this content again.
 
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 

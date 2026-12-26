@@ -62,7 +62,7 @@ test_clean() {
   mkdir "$tree"
   git ls-files -z -- .github ci | xargs -0 cp --parents -t "$tree"
   git -C "$tree" init -q -b TEST
-  expect "the workflows of this repository" 0 "ok   own rules" "ok   actionlint" "ok   zizmor"
+  expect "the workflows of this repository" 0 "ok   own rules" "ok   no login to a registry" "ok   actionlint" "ok   zizmor"
   workflow push ubuntu-24.04 "      - uses: $checkout
         with:
           persist-credentials: false
@@ -117,6 +117,39 @@ test_triggers_and_runners() {
   runner "a runner that an expression decides" '${{ github.ref_name }}'
 }
 
+base_fault() { # title, value of BASE, more texts...
+  local title=$1 value=$2
+  shift 2
+  steps "$title" $'      - run: echo "$BASE"\n        env:\n          BASE: '"$value" \
+    "$planted: compares with the base of the pull request, use refs/remotes/origin/master: " "$@"
+}
+
+test_base() {
+  local short="$planted: short name of a branch, use refs/remotes/origin/: "
+  local step=$'        env:\n          BASE_NAME: ${{ github.event.pull_request.base.ref }}\n        run: '
+  base_fault "the base of the pull request" '${{ github.event.pull_request.base.sha }}'
+  base_fault "the base in brackets" "\${{ github.event.pull_request.base['sha'] }}"
+  base_fault "the base with all names in brackets" "\${{ github['event']['pull_request']['base']['sha'] }}"
+  base_fault "the base with other letters" '${{ github.event.pull_request.Base.SHA }}'
+  base_fault "the name of the base" '${{ github.event.pull_request.base.ref }}'
+  base_fault "the name of the base from github" 'origin/${{ github.base_ref }}' "$short"
+  base_fault "the full name of the base from github" 'refs/remotes/origin/${{ github.BASE_REF }}'
+  steps "the name of the base from the machine" '      - run: git diff "refs/remotes/origin/$GITHUB_BASE_REF"' \
+    "$planted: compares with the base of the pull request, use refs/remotes/origin/master: "
+  steps "master by its short name" $'      - run: echo "$BASE"\n        env:\n          BASE: origin/master' "$short"
+  steps "the name of the base for another script" $'      - name: TEST\n'"$step"'ci/changes.sh "$BASE_NAME"' \
+    "$planted: compares with the base of the pull request, use refs/remotes/origin/master: "
+  steps "the name of the base in another variable" \
+    $'      - name: TEST\n'"${step/BASE_NAME:/TEST_NAME:}"'ci/base-check.sh "$BASE_NAME" HEAD "$HEAD"' \
+    "$planted: compares with the base of the pull request, use refs/remotes/origin/master: "
+  workflow push ubuntu-24.04 $'      - name: TEST\n'"$step"$'ci/base-check.sh "$BASE_NAME" HEAD "$HEAD"
+      - run: echo "$TEST_TEXT $BASE"
+        env:
+          TEST_TEXT: database.sha256 and base.reference
+          BASE: refs/remotes/origin/master' | plant "$planted"
+  expect "the check of the base, the full name of master and harmless text" 0
+}
+
 test_run() {
   steps "a title inside run" '      - run: echo "${{ github.event.pull_request.title }}"' \
     "$planted: expression inside run, use env: " "template-injection" "RED  actionlint"
@@ -135,6 +168,38 @@ runs:
       run: echo "${{ inputs.text }}"'
   expect "an input inside run of an own action" 1 "$action: expression inside run, use env: "
   rm "$tree/$action"
+}
+
+# "%" stands inside each planted word, so that the check does not find this file.
+login() { # title, text of a script
+  plant ci/TEST-planted.sh <<<"${2//%/}"
+  expect "$1" 1 "ci/TEST-planted.sh:" ": login to a registry is not permitted here" "RED  no login to a registry"
+  if grep -qF TEST-word "$work/log"; then fail "$1: the log holds the text of the line"; fi
+}
+
+test_logins() {
+  local harmless
+  login "a login of Docker" 'docker log%in ghcr.io --username TEST --password TEST-word'
+  login "a login over two lines" $'docker \\\n  --config TEST \\\n  log%in ghcr.io --password TEST-word'
+  login "a login of a program in a variable" '"$helm" registry log%in ghcr.io'
+  login "a login of crane" 'crane auth log%in ghcr.io'
+  login "a login of oras after another command" 'cd TEST && oras log%in ghcr.io'
+  login "a login of skopeo" 'skopeo log%in ghcr.io'
+  login "a login from JavaScript" 'spawnSync("docker", ["log%in", "ghcr.io"]);'
+  login "a login in the words of a copy" 'skopeo copy --dest-cr%eds=TEST:TEST-word TEST-a TEST-b'
+  login "a login in the settings of Docker" $'echo \'{"au%ths": {}}\' >TEST'
+  harmless=$'# docker log%in\ndocker run TEST | grep login\ndocker run TEST --set login.url=TEST tests/login/TEST'
+  plant ci/TEST-planted.sh <<<"${harmless//%/}"
+  rm -f "$tree/$planted"
+  expect "text that is no login" 0
+  rm "$tree/ci/TEST-planted.sh"
+  workflow push $'ubuntu-24.04\n    container:\n      image: TEST\n      credentials:\n        username: TEST\n        password: ${{ secrets.TEST }}' \
+    '      - run: echo TEST' | plant "$planted"
+  expect "a login for the container of a job" 1 "$planted: login to a registry is not permitted: credentials in job TEST-a"
+  rm "$tree/$planted"
+  sed -i '/docker log[i]n/d' "$tree/ci/first-push.sh"
+  expect "a file of the list without a login" 1 "ci/first-push.sh: has no login to a registry"
+  cp ci/first-push.sh "$tree/ci/first-push.sh"
 }
 
 test_tools() {
@@ -166,7 +231,9 @@ test_not_run() {
 test_clean
 test_actions
 test_triggers_and_runners
+test_base
 test_run
+test_logins
 test_tools
 test_not_run
 echo "All planted faults were found"

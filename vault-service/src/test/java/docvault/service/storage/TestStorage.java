@@ -6,7 +6,8 @@ import jakarta.inject.Singleton;
 
 /**
  * The storage of the tests of Quarkus. The values of the configuration are checked as in the
- * product, but the files stay in the memory. DeletionAtStartTest has the real storage.
+ * product, but the files stay in the memory. DeletionAtStartTest has the real storage, and
+ * TestOwnBuckets stands for the markers.
  */
 @Mock
 @Singleton
