@@ -784,7 +784,7 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 403 | `role_missing` | The role is missing |
 | 403 | `origin_refused` | CSRF header, Origin or Sec-Fetch-Site is wrong |
 | 403 | `fresh_check_required` | No passed, unused check for this action |
-| 403 | `fresh_login_required` | The Keycloak login is too old for this action |
+| 403 | `fresh_login_required` | The Keycloak login is too old for this action, or the person did not type the password for it |
 | 403 | `consent_required` | No active consent for this provider and purpose |
 | 404 | `not_found` | Does not exist, or belongs to another user |
 | 405 | `method_not_allowed` | |
@@ -1158,7 +1158,7 @@ Rules:
 2. The core knows the shapes above. It never tests for a special ID of a pack.
 3. Text for people is a key. The texts are in `ui/src/packs/<pack ID>/` in both languages. `originalName` is the official German name and is never translated.
 4. A pack never sets `CHECKED`. A guide field is `READY` only if all its values count as checked (9.6).
-5. The core checks each answer of a pack: known IDs only, money in the currency of the pack, and no `READY` field with an unchecked value.
+5. The core checks each answer of a pack: known IDs only, no document in a checklist item that says there is none, money in the currency of the pack, and no `READY` field with an unchecked value.
 6. Instructions and answer schemas travel in the job packet. `docproc` and `agent` hold no text of a pack.
 7. The version of the pack is stored in each value set, return and frozen return.
 8. Tax constants (limits, rates) are in the pack, each with a `SourceNeed` ID and a year. No constant comes from memory; the corpus must hold its source.

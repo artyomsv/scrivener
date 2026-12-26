@@ -12,9 +12,16 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
  *
  * @param at when the person typed the password. A token without this time counts as very old, so it
  *     is never a fresh login
+ * @param byPassword whether the person typed the password for exactly this token. Only the first
+ *     token of a login has a "nonce", and Quarkus has compared it. The "acr" is 0 when the cookie
+ *     of Keycloak was enough for this login
  */
 // holds content
-public record Login(String sub, String sid, Instant at, String name, String email) {
+public record Login(
+        String sub, String sid, Instant at, boolean byPassword, String name, String email) {
+
+    /** The level of a login with the password. Our login flow then wants the second factor too. */
+    private static final String PASSWORD = "1";
 
     /** Empty for a token without "sub" or "sid". Nothing stands in for them. */
     public static Optional<Login> of(SecurityIdentity identity) {
@@ -31,8 +38,14 @@ public record Login(String sub, String sid, Instant at, String name, String emai
                         sub,
                         sid,
                         time(token, Claims.auth_time.name()),
+                        isByPassword(token),
                         text(token, "name"),
                         text(token, Claims.email.name())));
+    }
+
+    private static boolean isByPassword(JsonWebToken token) {
+        return text(token, Claims.nonce.name()) != null
+                && PASSWORD.equals(text(token, Claims.acr.name()));
     }
 
     private static String text(JsonWebToken token, String claim) {
