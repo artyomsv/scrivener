@@ -27,9 +27,7 @@ class LoginPaths {
                     case AUTH_LOGIN -> isGet(context) && isPermittedLogin(context);
                     case AUTH_CALLBACK -> isGet(context);
                     case AUTH_LOGOUT ->
-                            isGet(context)
-                                    && hasNoQuery(context)
-                                    && isNotFromAnotherSite(context);
+                            isGet(context) && hasNoQuery(context) && isNotFromAnotherSite(context);
                     default -> true;
                 };
         if (!permitted) {
