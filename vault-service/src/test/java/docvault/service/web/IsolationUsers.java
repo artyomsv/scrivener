@@ -62,6 +62,7 @@ final class IsolationUsers implements AutoCloseable {
     }
 
     private static final Set<Role> ALL_ROLES = Set.of(Role.values());
+    private static final int PLACE_WITHOUT_A_VAULT = 1;
 
     private final TestUsers users = new TestUsers();
     private final Records records;
@@ -75,7 +76,7 @@ final class IsolationUsers implements AutoCloseable {
         this.a = person("A", ALL_ROLES, true);
         this.b = person("B", Set.of(), true);
         attackers.add(b);
-        attackers.add(person("no-vault", Set.of(), false));
+        attackers.add(PLACE_WITHOUT_A_VAULT, userWithoutAVault());
         for (Role role : Role.values()) {
             attackers.add(person(role.keycloakName(), Set.of(role), true));
         }
@@ -104,6 +105,15 @@ final class IsolationUsers implements AutoCloseable {
             addOneOfEachKind(person);
         }
         return person;
+    }
+
+    private Person userWithoutAVault() throws IOException, InterruptedException {
+        return person("no-vault", Set.of(), false);
+    }
+
+    /** Before each route, because the attack on POST /api/vault gives its user a vault. */
+    void renewTheUserWithoutAVault() throws IOException, InterruptedException {
+        attackers.set(PLACE_WITHOUT_A_VAULT, userWithoutAVault());
     }
 
     private static String inJson(Set<Role> roles) {
@@ -141,6 +151,13 @@ final class IsolationUsers implements AutoCloseable {
 
     void addOneOfEachKind(Person person) {
         records.kinds().forEach(kind -> addRecord(person, kind));
+    }
+
+    /**
+     * What the database says. A route that makes a vault can make "hasAVault" of a person wrong.
+     */
+    boolean hasAVaultNow(Person person) {
+        return users.hasAVault(person.sub());
     }
 
     String rowsOf(Person person) {

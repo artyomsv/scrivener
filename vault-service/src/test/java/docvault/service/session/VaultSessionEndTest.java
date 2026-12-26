@@ -224,7 +224,7 @@ class VaultSessionEndTest {
         return rows.getFirst();
     }
 
-    private void change(String values) throws Exception {
+    private void change(String values) {
         SessionRows.set(user, values);
     }
 

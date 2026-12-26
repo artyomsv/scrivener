@@ -60,7 +60,7 @@ export interface StartedCheck {
   vaultId: string;
 }
 
-export type StartCheck = (kind: SecretKind) => Promise<StartedCheck>;
+export type CheckStarter = (kind: SecretKind) => Promise<StartedCheck>;
 
 /** A mistake is found before any request. A fault is what a call threw. */
 export type VaultCodeProblem =
@@ -85,7 +85,7 @@ export async function makeVaultCode(): Promise<string> {
 async function checkText(
   entered: string,
   use: VaultCodeUse,
-  startCheck: StartCheck,
+  startCheck: CheckStarter,
 ): Promise<VaultCodeResult> {
   const read = await readSecretText(entered);
   if (read.mistake !== null) return { problem: read };
@@ -106,7 +106,7 @@ async function checkText(
 export async function sendVaultCode(
   entered: string,
   use: VaultCodeUse,
-  startCheck: StartCheck,
+  startCheck: CheckStarter,
 ): Promise<VaultCodeResult> {
   try {
     return await checkText(entered, use, startCheck);

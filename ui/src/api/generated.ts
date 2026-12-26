@@ -98,12 +98,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
         AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN" | "CLOSING";
+        /** @enum {string} */
+        CheckPurpose: "UNLOCK" | "ENROL_METHOD" | "TEST_METHOD" | "REPLACE_VAULT_CODE" | "REPLACE_RECOVERY_KEY" | "LOST_METHOD" | "EXPORT" | "GIVE_CONSENT" | "DELETE_ACCOUNT" | "INVITE_MEMBER";
+        /** @enum {string} */
+        CheckState: "STARTED" | "PASSED" | "USED" | "FAILED" | "EXPIRED";
+        CheckView: {
+            expiresAt: components["schemas"]["Instant"];
+            id: components["schemas"]["UUID"];
+            methodId: components["schemas"]["UUID"];
+            purpose: components["schemas"]["CheckPurpose"];
+            state: components["schemas"]["CheckState"];
+            vaultId: components["schemas"]["UUID"];
+        };
         /**
          * Format: date-time
          * @example 2022-03-10T16:15:50Z
@@ -190,6 +218,11 @@ export interface components {
         };
         /** @enum {string} */
         Role: "corpus-editor" | "operator";
+        StartCheck: {
+            methodId?: components["schemas"]["UUID"];
+            methodKind: components["schemas"]["MethodKind"];
+            purpose: components["schemas"]["CheckPurpose"];
+        };
         /** Format: uuid */
         UUID: string;
         /** @enum {string} */
@@ -210,6 +243,9 @@ export interface components {
     pathItems: never;
 }
 export type AppState = components['schemas']['AppState'];
+export type CheckPurpose = components['schemas']['CheckPurpose'];
+export type CheckState = components['schemas']['CheckState'];
+export type CheckView = components['schemas']['CheckView'];
 export type Instant = components['schemas']['Instant'];
 export type ItemsProviderView = components['schemas']['ItemsProviderView'];
 export type KeyChangeKind = components['schemas']['KeyChangeKind'];
@@ -226,6 +262,7 @@ export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
 export type Role = components['schemas']['Role'];
+export type StartCheck = components['schemas']['StartCheck'];
 export type UUID = components['schemas']['UUID'];
 export type VaultState = components['schemas']['VaultState'];
 export type VaultView = components['schemas']['VaultView'];
@@ -367,6 +404,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VaultView"];
+                };
+            };
+        };
+    };
+    checkStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartCheck"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckView"];
                 };
             };
         };
