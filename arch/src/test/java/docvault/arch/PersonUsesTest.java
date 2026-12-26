@@ -48,30 +48,34 @@ class PersonUsesTest extends ArchitectureTest {
                         new PlantedFault(
                                 SERVICE + "test/TestOuter.java",
                                 "class TestOuter { record Inner(PersonId person) {} }\n")),
-                List.of(
-                        new Allowed(
-                                SERVICE + "vault/VaultContentV1.java",
-                                TEXT,
-                                "It is the list of the persons itself"),
-                        new Allowed(
-                                SERVICE + "vault/PersonView.java",
-                                TEXT,
-                                "It is a person in a request and in an answer. Nothing stores it"),
-                        new Allowed(
-                                SERVICE + "document/DocumentContentV1.java",
-                                TEXT,
-                                "No code of the service writes it yet. The first one that does"
-                                        + " brings the bean and names it here"),
-                        new Allowed(
-                                SERVICE + "search/CatalogueEntry.java",
-                                TEXT,
-                                "It is a copy of the document in the search index, and the"
-                                        + " document says that the person is used"),
-                        new Allowed(
-                                SERVICE + "period/FrozenFilingContentV1.java",
-                                TEXT,
-                                "The frozen copy has the name of the person too, so it needs no"
-                                        + " person of today")));
+                permitted());
+    }
+
+    private static List<Allowed> permitted() {
+        return List.of(
+                new Allowed(
+                        SERVICE + "vault/VaultContentV1.java",
+                        TEXT,
+                        "It is the list of the persons itself"),
+                new Allowed(
+                        SERVICE + "vault/PersonView.java",
+                        TEXT,
+                        "It is a person in a request and in an answer. Nothing stores it"),
+                new Allowed(
+                        SERVICE + "document/DocumentContentV1.java",
+                        TEXT,
+                        "No code of the service writes it yet. The first one that does"
+                                + " brings the bean and names it here"),
+                new Allowed(
+                        SERVICE + "search/CatalogueEntry.java",
+                        TEXT,
+                        "It is a copy of the document in the search index, and the"
+                                + " document says that the person is used"),
+                new Allowed(
+                        SERVICE + "period/FrozenFilingContentV1.java",
+                        TEXT,
+                        "The frozen copy has the name of the person too, so it needs no"
+                                + " person of today"));
     }
 
     private static List<Finding> check(Repository repository) {
