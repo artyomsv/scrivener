@@ -31,6 +31,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -164,13 +165,33 @@ class RecordFormatTest {
                 "\"0.01\"|\"+0.01\"",
                 "\"0.01\"|\"CANARY\"",
                 "\"CHF\"|\"chf\"",
-                ",\"currency\":\"CHF\"|"
+                ",\"currency\":\"CHF\"|",
+                "\"TEST-version\"|\"TEST-version\",\"frozenFingerprint\":\"\"",
+                "}}]|}},{\"fieldId\":\"TEST-field\",\"text\":\"TEST-text\"}]"
             })
     void aFilingContentWithOneWrongFieldIsRefused(String change) {
         String json = changed(FILING, change);
 
         assertEquals("TEST-version", new FilingFormat().read(1, frame(FILING)).packVersion());
         assertEquals(Reason.DAMAGED, refusal(new FilingFormat(), 1, frame(json)));
+    }
+
+    /** The hash of the same guide has only one text. */
+    @Test
+    void aFingerprintIsLowerCaseHexWith64Characters() {
+        String good = "0a".repeat(32);
+        String noHex = "g" + good.substring(1);
+        String upperCase = good.toUpperCase(Locale.ROOT);
+
+        assertEquals(Optional.of(good), filing(good).frozenFingerprint());
+        for (String wrong : List.of(upperCase, noHex, good.substring(1), good + "0")) {
+            assertThrows(IllegalArgumentException.class, () -> filing(wrong));
+            String json =
+                    changed(
+                            FILING,
+                            "\"entries\"|\"frozenFingerprint\":\"" + wrong + "\",\"entries\"");
+            assertEquals(Reason.DAMAGED, refusal(new FilingFormat(), 1, frame(json)));
+        }
     }
 
     /** The code can count with an amount that Java would write as 1E+2. */
@@ -220,7 +241,7 @@ class RecordFormatTest {
                         new UnlockMethodContentV1("CANARY", Optional.of(1970)),
                         mark,
                         new PeriodContentV1(1970, "CANARY", List.of(mark)),
-                        filing(),
+                        filing("1970".repeat(16)),
                         new UploadContentV1(
                                 "CANARY",
                                 MediaType.PDF,
@@ -241,10 +262,10 @@ class RecordFormatTest {
         }
     }
 
-    private static FilingContentV1 filing() {
+    private static FilingContentV1 filing(String fingerprint) {
         Optional<String> text = Optional.of("CANARY");
         OwnEntry entry = new OwnEntry("CANARY", Optional.empty(), text, text);
-        return new FilingContentV1("CANARY", List.of(entry), text);
+        return new FilingContentV1("CANARY", List.of(entry), Optional.of(fingerprint));
     }
 
     /** The change is the old text, a line, and the new text. */

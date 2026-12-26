@@ -7,6 +7,7 @@
           "NO_VAULT",
           "SETUP",
           "LOCKED",
+          "OPEN",
           "CLOSING"
         ],
         "type": "string"
@@ -151,6 +152,9 @@
           "email": {
             "type": "string"
           },
+          "idleEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
           "language": {
             "$ref": "#/components/schemas/Language"
           },
@@ -162,6 +166,9 @@
               "$ref": "#/components/schemas/Role"
             },
             "type": "array"
+          },
+          "totalEndsAt": {
+            "$ref": "#/components/schemas/Instant"
           },
           "version": {
             "type": "string"
@@ -227,6 +234,23 @@
         "required": [
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "NewMethod": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MethodKind"
+          },
+          "label": {
+            "type": "string"
+          },
+          "replaces": {
+            "$ref": "#/components/schemas/UUID"
+          }
+        },
+        "required": [
+          "kind"
         ],
         "type": "object"
       },
@@ -629,6 +653,41 @@
           "vault_capacity_reached",
           "vault_locked"
         ],
+        "x-needs": "S"
+      }
+    },
+    "/api/vault/methods": {
+      "post": {
+        "operationId": "methodAdd",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMethod"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "fresh_check_required",
+          "not_found",
+          "state_conflict",
+          "vault_locked"
+        ],
+        "x-idempotent": true,
         "x-needs": "S"
       }
     }

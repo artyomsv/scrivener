@@ -75,7 +75,10 @@ public class DocumentDao {
                 DocumentDao::read);
     }
 
-    /** All documents of this upload, the first added one first. */
+    /**
+     * All documents of this upload, the first added one first. Those of one transaction have the
+     * same time, so their order says nothing: the pages are only in the locked content.
+     */
     public List<LockedDocument> ofUpload(Tx tx, VaultRef vault, UploadId upload) {
         return tx.list(
                 OF_UPLOAD,

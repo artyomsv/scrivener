@@ -38,7 +38,8 @@ public record DocumentContentV1(
     /**
      * A property with its state and its source.
      *
-     * @param value missing in the state CHECKED: a person said that there is none
+     * @param value missing in the state UNCLEAR: the reading found none (part 05, section 8.3).
+     *     Missing in the state CHECKED: a person said that there is none
      * @param state never CALCULATED, because no rule calculates a property
      * @param differs a newer reading that is not equal
      */

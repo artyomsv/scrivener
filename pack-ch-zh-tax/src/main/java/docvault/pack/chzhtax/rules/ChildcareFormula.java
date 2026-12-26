@@ -54,7 +54,14 @@ record ChildcareFormula(
                 amounts.add(deduction.result().amount());
             }
         }
-        return amounts.isEmpty() ? ChildSteps.nothing() : sum(steps, amounts);
+        return amounts.isEmpty() ? ChildSteps.nothing() : sum(steps, amounts, twice(facts));
+    }
+
+    /** A bill of one month and the statement of the year. The pack cannot see their months. */
+    private static Optional<String> twice(YearFacts facts) {
+        return SamePaper.isAmong(ChildcarePapers.documents(facts))
+                ? Optional.of(GuideNotes.PAPER_TWICE)
+                : Optional.empty();
     }
 
     /** Only the year of birth is known, so the year of the last birthday is a question. */
@@ -114,7 +121,7 @@ record ChildcareFormula(
         return ChildSteps.step("childcare_child", operands, total(amounts).min(limit.value()));
     }
 
-    private static Result sum(List<Step> steps, List<BigDecimal> amounts) {
+    private static Result sum(List<Step> steps, List<BigDecimal> amounts, Optional<String> doubt) {
         BigDecimal sum = total(amounts);
         List<Step> all = new ArrayList<>(steps);
         all.add(ChildSteps.step("childcare_sum", operands(amounts), sum));
@@ -123,7 +130,7 @@ record ChildcareFormula(
                         "childcare_rounded",
                         operands(List.of(sum)),
                         sum.setScale(0, RoundingMode.HALF_UP)));
-        return new Result(all, Optional.empty());
+        return new Result(all, doubt);
     }
 
     private static List<Operand> operands(List<BigDecimal> amounts) {

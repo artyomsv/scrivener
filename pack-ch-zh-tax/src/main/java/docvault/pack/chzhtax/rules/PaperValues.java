@@ -38,7 +38,7 @@ record PaperValues(List<ValueFact> values, boolean open) {
                     }
                 }
                 if (found.isEmpty()
-                        && paper.isNeeded()
+                        && paper.isNeeded(document)
                         && paper.match(document, household.owns(inputs.who(), document))
                                 != Match.NO) {
                     paper.choices().forEach(choice -> values.addAll(choice.values(document)));

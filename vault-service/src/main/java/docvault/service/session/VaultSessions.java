@@ -73,7 +73,7 @@ public class VaultSessions {
             VaultRef vault,
             KeyBytes vaultKey,
             Consumer<Tx> alsoWrite) {
-        Optional<byte[]> oldLookupId = lookupIdOfTheCookie(context);
+        Optional<SessionName> old = SessionName.sentBy(context, login);
         DeviceType device = DeviceType.of(context.request().getHeader("User-Agent"));
         try (KeyBytes sessionSecret = KeyBytes.random()) {
             byte[] lookupId = SUITE.sessionLookupId(sessionSecret);
@@ -84,7 +84,7 @@ public class VaultSessions {
                         mayHaveRow.set(true);
                         sql.asUser(tx -> {
                             alsoWrite.accept(tx);
-                            oldLookupId.ifPresent(old -> end(tx, old, login));
+                            old.ifPresent(name -> end(tx, name));
                             return add(tx, vault, login, device, sessionSecret, vaultKey);
                         });
                     };
@@ -100,17 +100,8 @@ public class VaultSessions {
         }
     }
 
-    private static Optional<byte[]> lookupIdOfTheCookie(RoutingContext context) {
-        return VaultCookie.read(context)
-                .map(sessionSecret -> {
-                    try (sessionSecret) {
-                        return SUITE.sessionLookupId(sessionSecret);
-                    }
-                });
-    }
-
-    private void end(Tx tx, byte[] lookupId, Login login) {
-        sessions.delete(tx, lookupId, login.sid())
+    private void end(Tx tx, SessionName name) {
+        sessions.delete(tx, name.lookupId(), name.sid())
                 .ifPresent(old ->
                         log.add(
                                 tx,

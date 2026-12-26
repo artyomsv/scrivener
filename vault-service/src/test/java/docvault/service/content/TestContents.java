@@ -17,6 +17,7 @@ import docvault.service.document.UploadContentV1.Statement;
 import docvault.service.document.UploadFormat;
 import docvault.service.period.FilingContentV1;
 import docvault.service.period.FilingFormat;
+import docvault.service.period.FrozenFilingFormat;
 import docvault.service.period.PeriodContentV1;
 import docvault.service.period.PeriodContentV1.NotNeeded;
 import docvault.service.period.PeriodFormat;
@@ -176,6 +177,7 @@ final class TestContents {
                 new Case<>(new UnlockMethodFormat(), UNLOCK_METHOD),
                 new Case<>(new PeriodFormat(), PERIOD),
                 new Case<>(new FilingFormat(), FILING),
+                new Case<>(new FrozenFilingFormat(), TestFrozenFiling.CONTENT),
                 new Case<>(new DocumentFormat(), DOCUMENT),
                 new Case<>(new IndexSnapshotFormat(), INDEX_SNAPSHOT));
     }

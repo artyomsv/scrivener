@@ -7,13 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.arch.Covers;
+import docvault.crypto.KeyBytes;
 import docvault.service.storage.TestFiles.Owner;
+import docvault.service.storage.dao.ObjectPurgeDao;
 import docvault.service.storage.dao.StoredObjectDao;
+import docvault.service.vault.DataKeys;
 import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -143,6 +148,55 @@ class StoredObjectReadTest {
 
             assertEquals(SIZE - 10, content.readAllBytes().length);
         }
+    }
+
+    /** Such a key would stay in memory until Java uses its place again. */
+    @Test
+    void theDataKeyIsClosedWhenTheTransactionFails() {
+        List<KeyBytes> keys = new ArrayList<>();
+        StoredObjects files = keeping(keys);
+
+        // A lost connection. Sql does not try again.
+        test.memory.failNextCommit("08006");
+        assertRefused(
+                ErrorCode.SERVICE_UNAVAILABLE,
+                () -> files.open(owner.vault().id(), owner.session(), file));
+
+        assertEquals(1, keys.size());
+        assertThrows(IllegalStateException.class, keys.getFirst()::copy);
+    }
+
+    /** Sql repeats the whole work after a collision, so there are two keys. */
+    @Test
+    void theDataKeysOfBothTriesAreClosed() throws IOException {
+        List<KeyBytes> keys = new ArrayList<>();
+        StoredObjects files = keeping(keys);
+
+        test.memory.failNextCommit("40001");
+        try (InputStream content = files.open(owner.vault().id(), owner.session(), file)) {
+            assertEquals(SIZE, content.readAllBytes().length);
+        }
+
+        assertEquals(2, keys.size());
+        for (KeyBytes key : keys) {
+            assertThrows(IllegalStateException.class, key::copy);
+        }
+    }
+
+    /** The service, and each data key that it opens. */
+    private StoredObjects keeping(List<KeyBytes> keys) {
+        return new StoredObjects(
+                test.memory.sql(),
+                test.memory.vaults,
+                test.store,
+                new DataKeys(new DataKeyDao()),
+                new StoredObjectDao(),
+                new ObjectPurgeDao(),
+                (vault, row) -> {
+                    KeyBytes key = vault.openDataKey(row);
+                    keys.add(key);
+                    return key;
+                });
     }
 
     private byte[] read() {
