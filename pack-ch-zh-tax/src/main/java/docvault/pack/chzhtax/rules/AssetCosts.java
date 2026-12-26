@@ -47,11 +47,13 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
         Steps steps = new Steps();
         BigDecimal other = flat ? actual(steps, costs) : flat(steps, securities);
         BigDecimal exact = flat ? flat(steps, securities) : actual(steps, costs);
-        boolean lost = steps.round(exact).signum() == 0 && other.signum() > 0;
+        boolean isZero = steps.round(exact).signum() == 0;
+        boolean lost = isZero && other.signum() > 0;
         return new Result(
                 steps.all(),
                 twice(papers, flat ? SECURITIES : COSTS)
-                        .or(() -> Optional.of(DeductionTexts.CHOSEN_ZERO).filter(note -> lost)),
+                        .or(() -> Optional.of(DeductionTexts.CHOSEN_ZERO).filter(note -> lost))
+                        .or(() -> BankPaper.costDoubt(papers).filter(note -> !isZero)),
                 Optional.of(flat ? DeductionTexts.FLAT : DeductionTexts.ACTUAL));
     }
 

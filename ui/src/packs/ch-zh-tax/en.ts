@@ -621,6 +621,8 @@ export const en: Record<string, string> = {
     "Import this PDF in ZHprivateTax. Do not type the lines. Compare this amount after the import.",
   "ch-zh-tax.note.bank_imported_debt":
     "After the import of the electronic tax statement (eSteuerauszug), check if ZHprivateTax already has the debt. Type it only if it is missing.",
+  "ch-zh-tax.note.bank_imported_costs":
+    "Look after the import of the electronic tax statement (eSteuerauszug) if ZHprivateTax already has these costs. Type them only if they are missing.",
   "ch-zh-tax.note.bank_compare":
     "An electronic tax statement (eSteuerauszug) is part of this total. Compare it after the import in ZHprivateTax.",
   "ch-zh-tax.note.bank_depot_total":

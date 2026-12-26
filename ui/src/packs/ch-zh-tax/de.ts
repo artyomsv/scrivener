@@ -641,6 +641,8 @@ export const de: Record<string, string> = {
     "Importieren Sie dieses PDF in ZHprivateTax. Tippen Sie nichts ab. Vergleichen Sie nach dem Import diesen Betrag.",
   "ch-zh-tax.note.bank_imported_debt":
     "Prüfen Sie nach dem Import des eSteuerauszugs, ob die Schuld schon in ZHprivateTax steht. Tippen Sie sie nur ein, wenn sie fehlt.",
+  "ch-zh-tax.note.bank_imported_costs":
+    "Prüfen Sie nach dem Import des eSteuerauszugs, ob diese Kosten schon in ZHprivateTax stehen. Tippen Sie sie nur ein, wenn sie fehlen.",
   "ch-zh-tax.note.bank_compare":
     "Darin ist ein eSteuerauszug. Vergleichen Sie dieses Total nach dem Import in ZHprivateTax.",
   "ch-zh-tax.note.bank_depot_total":

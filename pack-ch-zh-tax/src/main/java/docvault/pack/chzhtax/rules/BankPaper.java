@@ -52,6 +52,15 @@ enum BankPaper {
         };
     }
 
+    /** The import can bring the costs of asset management too. They must not count twice. */
+    static Optional<String> costDoubt(List<DocumentFact> statements) {
+        List<BankPaper> kinds = statements.stream().map(BankPaper::of).toList();
+        if (kinds.contains(UNCLEAR)) {
+            return Optional.of(BankTexts.UNCLEAR);
+        }
+        return kinds.contains(IMPORT) ? Optional.of(BankTexts.IMPORTED_COSTS) : Optional.empty();
+    }
+
     /** Only a line that would be ready is a line to import. The debts have no such state. */
     GuideFieldState state(ListColumn column, GuideFieldState typed) {
         Set<ListColumn> imported =

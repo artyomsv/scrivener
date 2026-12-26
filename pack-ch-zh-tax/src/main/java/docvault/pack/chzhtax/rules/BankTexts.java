@@ -7,6 +7,7 @@ final class BankTexts {
 
     static final String IMPORT = "ch-zh-tax.note.bank_import";
     static final String IMPORTED_DEBT = "ch-zh-tax.note.bank_imported_debt";
+    static final String IMPORTED_COSTS = "ch-zh-tax.note.bank_imported_costs";
     static final String COMPARE = "ch-zh-tax.note.bank_compare";
     static final String DEPOT_TOTAL = "ch-zh-tax.note.bank_depot_total";
     static final String ACCOUNT = "ch-zh-tax.note.bank_account";
@@ -20,6 +21,9 @@ final class BankTexts {
                     IMPORTED_DEBT,
                     "Prüfen Sie nach dem Import des eSteuerauszugs, ob die Schuld schon in"
                             + " ZHprivateTax steht. Tippen Sie sie nur ein, wenn sie fehlt.",
+                    IMPORTED_COSTS,
+                    "Prüfen Sie nach dem Import des eSteuerauszugs, ob diese Kosten schon in"
+                            + " ZHprivateTax stehen. Tippen Sie sie nur ein, wenn sie fehlen.",
                     COMPARE,
                     "Darin ist ein eSteuerauszug. Vergleichen Sie dieses Total nach dem Import in"
                             + " ZHprivateTax.",

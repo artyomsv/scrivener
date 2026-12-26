@@ -717,7 +717,7 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C18 | 270 | `min(C16, C17)` per column |
 | C19 | 280 | `pension_fund_purchase.amount` that is not in a salary certificate. A certificate with line 10.2 above 0 for the same person gives `NEEDS_CHECK` (double count) |
 | C20 | 292 | Per person: `min(costs - paid by others, limit)`. Only with `education_allowed` = yes; with no the line is `EMPTY`. Each paper needs `paid_by_others`, 0.00 if nobody paid a part. If it is larger than the costs: `NEEDS_CHECK` without an amount |
-| C21 | 283 | Flat: `min(3 per mille x managed securities, 6'000)`, from the sum of `securities_value`. Or actual: sum of `expense_item`. Never both. The user decides with `asset_cost_kind`, and the steps then show both. Without the answer: `NEEDS_CHECK` without an amount |
+| C21 | 283 | Flat: `min(3 per mille x managed securities, 6'000)`, from the sum of `securities_value`. Or actual: sum of `expense_item`. Never both. The user decides with `asset_cost_kind`, and the steps then show both. Without the answer: `NEEDS_CHECK` without an amount. An amount above 0 in a year with an eSteuerauszug: `NEEDS_CHECK`, because the import can bring the costs too (13.1) |
 | C22 | 284 | Party donations: `min(sum, limit)`, for the receipts with `receiver_kind` = `PARTY`. The limit is that of a couple or of a single person. Other content: own entry |
 | C23 | 376 | Per child: `min(allowed cost, limit)`. Allowed cost = `costs_total` - `meals_part` - `subsidy`. If `costs_flat` = yes, S: `costs_total` less `childcare_flat_part`; F: `NEEDS_CHECK`, no source yet (section 12). Child in its 14th year: `NEEDS_CHECK`, only costs before the birthday count. Older: its costs do not count. Only with `childcare_allowed` = yes |
 | C24 | 290 | Only with a `PARTNER` and two earned incomes. Rest income of a person = earned income - job costs - 3a - purchase 2nd pillar. `L` = the lower rest income. S: `min(L, 6'200)`. F: `L <= 0`: 0. `L < 8'600`: `L`. Else `clamp(50% x L, 8'600, 14'100)` |
@@ -873,6 +873,7 @@ Each entry of a bank paper has a note that says what to do. The entry names the 
 
 - A doubt about an amount comes first: such an entry is `NEEDS_CHECK` with the note of the doubt, also on an eSteuerauszug.
 - The entry `debts.debt` of an eSteuerauszug keeps the state `READY`, with the note `bank_imported_debt`: look after the import if the debt is there, and type it only if it is missing. If the kind of the statement is unclear, the debt is `NEEDS_CHECK` too.
+- Line 283 with an amount above 0 is `NEEDS_CHECK` with the note `bank_imported_costs`, if one statement of the year is an eSteuerauszug: look after the import if ZHprivateTax has these costs, and type them only if they are missing. If the kind of a statement is unclear, the note is `bank_unclear`.
 
 The offer of the original needs a rule: if the upload has more than one document, the original file holds other papers too. Then the button is off, and the note says: "Upload the bank file alone, or take the file from your online banking."
 
@@ -1260,7 +1261,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Interest on a bank paper without `savings_interest` (C16): the user types line 604 for each such return. Is `interest_gross` of an account always an interest of savings? | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Child deduction for an adult child (C30): is the answer of the user (`child_upkeep` = `YES`) enough for `READY`, or must the app ask for the income and assets of the child (ZStB 34.1, no. 12)? | Tax expert. Until then the answer is enough, and a note names the limits |
 | Does the import of an eSteuerauszug also bring the debts into form 355 (13.1)? | Demo of ZHprivateTax. Until then a note asks the user to look |
-| The canton says that ZHprivateTax also imports costs of asset management, from version 2.2 of the eSteuerauszug and from 2023 ([page of the canton](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/wertschriften-verrechnungssteuer.html), read on 26.12.2026). Must the user leave out line 283 then (C21)? | Demo of ZHprivateTax |
+| The canton says that ZHprivateTax also imports costs of asset management, from version 2.2 of the eSteuerauszug and from 2023 ([page of the canton](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/wertschriften-verrechnungssteuer.html), read on 26.12.2026). Does it bring them into line 283, and also the flat amount (C21)? | Demo of ZHprivateTax. Until then `NEEDS_CHECK` with a note |
 | Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | Liability for a wrong guide | Lawyer (NFR-37) |
