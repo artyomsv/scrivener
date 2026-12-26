@@ -7,6 +7,7 @@ import docvault.service.accesslog.AccessAction;
 import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
 import docvault.service.accesslog.LockReason;
+import docvault.service.account.AccountStates;
 import docvault.service.account.Login;
 import docvault.service.db.ChangeKind;
 import docvault.service.db.Sql;
@@ -42,6 +43,7 @@ public class VaultSessions {
     private final SessionLimits limits;
     private final AccessLog log;
     private final VaultLock lock;
+    private final AccountStates accounts;
 
     @Inject
     VaultSessions(
@@ -50,13 +52,15 @@ public class VaultSessions {
             VaultSessionDao sessions,
             SessionLimits limits,
             AccessLog log,
-            VaultLock lock) {
+            VaultLock lock,
+            AccountStates accounts) {
         this.sql = sql;
         this.vaults = vaults;
         this.sessions = sessions;
         this.limits = limits;
         this.log = log;
         this.lock = lock;
+        this.accounts = accounts;
     }
 
     /**
@@ -67,9 +71,10 @@ public class VaultSessions {
      *
      * @param login the login of this request
      * @param vault loaded for the same user
-     * @param alsoWrite what belongs to the unlock, for example the used check. It is in the
-     *     transaction of the session row. It can run twice, and it does not run when there is no
-     *     place for one more vault
+     * @param alsoWrite what belongs to the unlock, for example the used check. It locks the row of
+     *     the vault, so a deletion of the account comes before it or ends the new session. It is in
+     *     the transaction of the session row. It can run twice, and it does not run when there is
+     *     no place for one more vault
      */
     public void start(
             RoutingContext context,
@@ -88,6 +93,9 @@ public class VaultSessions {
                         mayHaveRow.set(true);
                         sql.asUser(tx -> {
                             alsoWrite.accept(tx);
+                            if (accounts.isClosing(tx)) {
+                                throw new Refusal(ErrorCode.ACCOUNT_CLOSING);
+                            }
                             old.ifPresent(name -> lock.end(tx, name, LockReason.USER_LOCK));
                             return add(tx, vault, login, device, sessionSecret, keys.current());
                         });

@@ -13,6 +13,7 @@ public enum Route {
     AUTH_LOGOUT("/api/auth/logout"),
     ME("/api/me"),
     ACCOUNT("/api/account"),
+    ACCOUNT_DELETION("/api/account/deletion"),
     PUBLIC_CONFIG("/api/public-config"),
     AI_PROVIDERS("/api/ai/providers"),
     CHANGES("/api/changes"),

@@ -24,19 +24,22 @@ import org.eclipse.microprofile.config.spi.ConfigSource;
 @Singleton
 public class Features {
 
-    /**
-     * The only list of flags. T-ARC-20 reads it as text and fails when an entry is 90 days old. The
-     * form of an entry is: new Feature("test-name", "1970-01-01", "What is not finished").
-     */
-    static final List<Feature> ALL =
-            List.of(
-                    new Feature(
-                            "key-change",
-                            "2026-12-27",
-                            "A key change starts, but nothing ends it"));
-
     /** A new vault key for an ACTIVE vault, when a method takes the place of another one. */
-    public static final Feature KEY_CHANGE = ALL.getFirst();
+    public static final Feature KEY_CHANGE =
+            new Feature("key-change", "2026-12-27", "A key change starts, but nothing ends it");
+
+    /** POST /api/account/deletion. */
+    public static final Feature ACCOUNT_DELETION =
+            new Feature(
+                    "account-deletion",
+                    "2026-12-26",
+                    "The steps that delete the account do not exist yet");
+
+    /**
+     * The only list of flags. T-ARC-20 reads this class as text and fails when an entry is 90 days
+     * old. The form of an entry is: new Feature("test-name", "1970-01-01", "What is not finished").
+     */
+    static final List<Feature> ALL = List.of(KEY_CHANGE, ACCOUNT_DELETION);
 
     private static final String PREFIX = "docvault.features.";
 

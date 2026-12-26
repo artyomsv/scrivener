@@ -6,6 +6,7 @@ import docvault.service.accesslog.AccessAction;
 import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
 import docvault.service.accesslog.LockReason;
+import docvault.service.account.AccountStates;
 import docvault.service.account.Login;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
@@ -47,7 +48,7 @@ class DormantSessions {
 
     private record Failed(VaultId vault, Optional<AlarmKind> alarm) implements Outcome {}
 
-    /** The session has ended, or another request has opened the vault. */
+    /** The session has ended, the account closes, or another request has opened the vault. */
     private record NothingToDo() implements Outcome {}
 
     private final Sql sql;
@@ -58,6 +59,7 @@ class DormantSessions {
     private final OpenVaults vaults;
     private final VaultLock lock;
     private final AccessLog log;
+    private final AccountStates accounts;
 
     @Inject
     DormantSessions(
@@ -68,7 +70,8 @@ class DormantSessions {
             SessionKeyDao keys,
             OpenVaults vaults,
             VaultLock lock,
-            AccessLog log) {
+            AccessLog log,
+            AccountStates accounts) {
         this.sql = sql;
         this.proofs = proofs;
         this.oldKeys = oldKeys;
@@ -77,6 +80,7 @@ class DormantSessions {
         this.vaults = vaults;
         this.lock = lock;
         this.log = log;
+        this.accounts = accounts;
     }
 
     /**
@@ -112,7 +116,10 @@ class DormantSessions {
             List<KeyBytes> vaultKeys) {
         Optional<VaultRef> vault = proofs.lockMine(tx);
         Optional<StoredSession> session = sessions.valid(tx, name.lookupId(), name.sid());
-        if (vault.isEmpty() || session.isEmpty() || vaults.isOpen(session.get())) {
+        if (vault.isEmpty()
+                || session.isEmpty()
+                || accounts.isClosing(tx)
+                || vaults.isOpen(session.get())) {
             return new NothingToDo();
         }
         VaultRef ref = vault.get();
