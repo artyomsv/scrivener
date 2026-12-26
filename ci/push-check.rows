@@ -195,7 +195,6 @@ known  python:pip-26.2.2  docvault-code-compact  usr/local/lib/python3.*/site-pa
 known  jar:org.bitbucket.b_c.jose4j-0.9.7  generic-api-key  app/lib/main/org.bitbucket.b_c.jose4j-*.jar!org/jose4j/keys/resolvers/JwksVerificationKeyResolver.class  99e85101b63b757f302d57ad64a15226c84da5fdc5a13ba481e65d4e254a4e2b  A text of a message
 known  jar:software.amazon.awssdk.regions-2.61.1  generic-api-key  app/lib/main/software.amazon.awssdk.regions-*.jar!software/amazon/awssdk/regions/servicemetadata/ApiTunnelingIotServiceMetadata.class  9174f957289e7b2db926d1c6fad38fd4ae079312e1db479c17f754f7120d1059  Names of services
 known  python:protobuf-7.37.1  generic-api-key  opt/venv/lib/python3.*/site-packages/google/protobuf/descriptor_pb2.py  package  Names of fields
-known  python:pypdfium2-5.15.2  generic-api-key  opt/venv/lib/python3.*/site-packages/pypdfium2/internal/consts.py  package  Names of parameters and texts of faults
 known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/_keyset_handle.py  package  Names of fields
 known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/_keyset_handle_test.py  package  A text in the public tests
 known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/_keyset_reader_test.py  package  A text in the public tests

@@ -5,12 +5,7 @@ from pathlib import Path
 import pytest
 
 from docproc.contract import Contract
-from tests.samples import MEASURED, SCHEMAS, Certificate, certificate
-
-
-def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
-    for line in MEASURED:
-        terminalreporter.write_line(f"measured: {line}")
+from tests.samples import SCHEMAS, Certificate, certificate
 
 
 @pytest.fixture(scope="session")
