@@ -17,6 +17,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -171,9 +172,15 @@ public final class TestMemory implements AutoCloseable {
         connections.failNextCommit(state);
     }
 
-    /** The thread of the next transaction of a user stops after its commit and does this. */
+    /**
+     * The thread of the next transaction of a user stops after its commit and waits for this work.
+     * The work has its own thread, because no thread may have two transactions.
+     */
     void afterNextCommit(Runnable work) {
-        connections.afterNextCommit(work);
+        connections.afterNextCommit(() ->
+                CompletableFuture.runAsync(work, run -> Thread.ofVirtual().start(run))
+                        .orTimeout(LONG.toSeconds(), TimeUnit.SECONDS)
+                        .join());
     }
 
     /** What the check at the start of a request says. */
