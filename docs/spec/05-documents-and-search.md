@@ -287,7 +287,9 @@ Steps 4 to 8 run in the pdf worker (04, section 20.2). It gives type, pages and 
 
 PDFium believes the number of pages in the file. A file with more pages than its number would lose a part of a paper, and nobody would know. So the worker also counts the pages itself, in a copy without the numbers. More pages than the number: `file_damaged`.
 
-**Known limit.** A page whose content cannot be unpacked looks blank to PDFium. It counts as blank, and nobody gets a warning. The picture of the page is empty too.
+PDFium gives 0 for about a million pages or more, and this is `file_damaged` too.
+
+**Known limit.** A page whose content cannot be unpacked looks blank to PDFium, or shows only its first part, and its text then counts as complete. Nobody gets a warning. The picture of the page misses the same part.
 
 Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
 

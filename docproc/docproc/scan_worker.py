@@ -88,8 +88,9 @@ def _sizes(document: PdfDocument, max_pages: int) -> list[tuple[float, float]]:
         raise Refused("file_damaged")
     if count > max_pages:
         raise Refused("too_many_pages")
-    if _pages_of_tree(document) > count:
-        raise Refused("file_damaged")  # else a part of a paper is lost, and nobody knows
+    # With more pages a part of a paper is lost, and nobody knows. PDFium gives 0 for a million pages.
+    if not 0 < _pages_of_tree(document) <= count:
+        raise Refused("file_damaged")
     try:
         sizes = [document.get_page_size(at) for at in range(count)]
     except PdfiumError as error:

@@ -1,6 +1,7 @@
 """Makes small PDF files by hand, also bad ones that no library would write."""
 
 import hashlib
+import zlib
 from collections.abc import Mapping, Sequence
 
 WIDTH, HEIGHT = 595, 842
@@ -86,7 +87,7 @@ def pages(count: int, kids: int | None = None, page: str = "", more: str = "") -
     )
 
 
-def with_password(user: bytes) -> bytes:
+def with_password(user: bytes, kids: int = 1) -> bytes:
     """A page that is locked with RC4 and 40 bits, the oldest way. The owner has another password."""
     number, rights = b"TEST-number-0001", (-4).to_bytes(4, "little", signed=True)
     owner = _rc4(_md5(_padded(b"TEST-owner"))[:5], _padded(user))
@@ -95,12 +96,41 @@ def with_password(user: bytes) -> bytes:
     return file(
         {
             1: b"<< /Type /Catalog /Pages 2 0 R >>",
-            2: b"<< /Type /Pages /Count 1 /Kids [3 0 R] /MediaBox [0 0 100 100] >>",
+            2: b"<< /Type /Pages /Count 1 /Kids [%s] /MediaBox [0 0 100 100] >>"
+            % (b"3 0 R " * kids),
             3: b"<< /Type /Page /Parent 2 0 R >>",
             4: f"<< {lock} >>".encode(),
         },
         f"/Encrypt 4 0 R /ID [<{number.hex()}> <{number.hex()}>]",
     )
+
+
+def with_packed_objects(kids: int, spaces: int = 0) -> bytes:
+    """A file whose list says one page. All its objects are packed in one stream, with spaces behind."""
+    objects = {
+        1: b"<< /Type /Catalog /Pages 2 0 R >>",
+        2: b"<< /Type /Pages /Count 1 /Kids [%s] /MediaBox [0 0 100 100] >>" % (b"3 0 R " * kids),
+        3: b"<< /Type /Page /Parent 2 0 R >>",
+    }
+    places, content = b"", b""
+    for number, part in objects.items():
+        places += b"%d %d " % (number, len(content))
+        content += part + b" "
+    packer = zlib.compressobj(9)
+    packed = packer.compress(places + content)
+    for _ in range(spaces // 10_000_000):
+        packed += packer.compress(b" " * 10_000_000)
+    packed += packer.flush()
+    words = f"/Type /ObjStm /N {len(objects)} /First {len(places)} /Filter /FlateDecode"
+    data = b"%PDF-1.7\n"
+    first = len(data)
+    data += b"4 0 obj\n%s\nendobj\n" % stream(packed, words)
+    second = len(data)
+    # Kind, then a place or the number of the stream, then the number in the stream.
+    rows = [(0, 0, 0), *((2, 4, at) for at in range(3)), (1, first, 0), (1, second, 0)]
+    table = b"".join(bytes([kind]) + at.to_bytes(4, "big") + bytes([no]) for kind, at, no in rows)
+    data += b"5 0 obj\n%s\nendobj\n" % stream(table, "/Type /XRef /Size 6 /W [1 4 1] /Root 1 0 R")
+    return data + b"startxref\n%d\n%%%%EOF\n" % second
 
 
 _PADDING = bytes.fromhex("28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a")

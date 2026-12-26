@@ -1,6 +1,7 @@
 """T-SBX-07, T-UPL-04: hostile files end in time with their code, and "main" always goes on."""
 
 import json
+import random
 import signal
 import subprocess
 import sys
@@ -21,7 +22,7 @@ from docproc.packet import Packet
 from docproc.scan import Clean, look_at, no_virus_scan, scan_with
 from docproc.worker_process import Worker, WorkerDied, lines
 from tests.fake_gateway import FakeGateway, Service
-from tests.pdfs import OWN, file, form, pages, stream, text, with_password
+from tests.pdfs import OWN, file, form, pages, stream, text, with_packed_objects, with_password
 from tests.pictures import jpeg, png, size_part
 from tests.samples import MEASURED, ROOT, Certificate, locked_file, packet
 from tests.test_job import end_of, result_of
@@ -113,6 +114,7 @@ def test_a_picture_is_one_page_without_a_text(look: Any, content: bytes, kind: s
         (pages(1, page=f"/MediaBox [0 0 {SIDE} 9]"), 1),
         (pages(1) + b"PK\x03\x04 TEST packed file behind the end", 1),
         (pages(1, more="/OpenAction << /S /JavaScript /JS (app.alert\\(1\\)) >>"), 1),
+        (with_packed_objects(1), 1),
         (with_password(b""), 1),  # only the owner has a password, and nobody needs it for reading
     ],
     ids=["most pages", "largest side", "packed file", "script", "password of the owner"],
@@ -136,6 +138,8 @@ REFUSED = [
     ("a PNG without a size", png(1, 1)[:20], "file_damaged"),
     ("a JPEG without a size", jpeg(), "file_damaged"),
     ("more pages than its number says", pages(1, kids=3), "file_damaged"),
+    ("more pages than its number says, packed", with_packed_objects(3), "file_damaged"),
+    ("more pages than its number says, locked", with_password(b"", 3), "file_damaged"),
     ("one page too many", pages(MAX_PAGES + 1), "too_many_pages"),
     ("10,000 pages", pages(10_000), "too_many_pages"),
     ("a wrong number of pages", pages(10_000, kids=1), "too_many_pages"),
@@ -200,10 +204,33 @@ def test_a_page_that_unpacks_to_very_much(look: Any) -> None:
     packed = b"".join(packer.compress(bytes(10_000_000)) for _ in range(200)) + packer.flush()
     bomb = stream(packed, "/Filter /FlateDecode")
     found = look(three_pages(b"", {43: bomb}), "a page of 2 GB")
-    MEASURED.append(f"the page of 2 GB has a text layer: {found['pages'][1]['textLayer']}")
 
-    assert found["pages"][0]["textLayer"]
-    assert found["pages"][2]["textLayer"]
+    assert [page["textLayer"] for page in found["pages"]] == [True, False, True]
+
+
+@pytest.mark.covers("NFR-24")
+def test_packed_objects_of_2_gb_are_a_damaged_file(look: Any) -> None:
+    with pytest.raises(JobFailed) as failed:
+        look(with_packed_objects(1, 2_000_000_000), "packed objects of 2 GB")
+    assert failed.value.code == "file_damaged"
+
+
+@pytest.mark.parametrize("first", [b"", b"/X10 Do"])
+def test_a_file_near_the_limit_of_its_size(look: Any, first: bytes) -> None:
+    """90 pictures with 49.5 MB (L11). Each worker makes its copy for the count again."""
+    noise = random.Random(1)
+    size = "/Type /XObject /Subtype /Image /Width 1000 /Height 550 /BitsPerComponent 8"
+    more = {
+        at: stream(noise.randbytes(550_000), f"{size} /ColorSpace /DeviceGray")
+        for at in range(100, 190)
+    }
+    # PDFium copies only what another object names.
+    names = " ".join(f"{at} 0 R" for at in more)
+    more[1] = f"<< /Type /Catalog /Pages 2 0 R /TEST [{names}] >>".encode()
+    name = "49.5 MB with an endless page" if first else "49.5 MB"
+    found = look(three_pages(first, {**endless(), **more}), name)
+
+    assert [page["textLayer"] for page in found["pages"]] == [True, not first, True]
 
 
 @pytest.mark.covers("NFR-24")

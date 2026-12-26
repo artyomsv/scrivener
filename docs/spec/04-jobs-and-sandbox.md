@@ -1244,7 +1244,7 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
  +- ocr worker       layout and OCR, one page after the other
 ```
 
-- `main` never parses the file. A worker gets a path in `/work` and gives back JSON over a pipe. `main` checks this JSON before it uses it, and the whole result with the schema.
+- `main` never parses the file. A worker gets a path in `/work` and gives back lines over a pipe: first the word `ready`, then JSON. `main` checks this JSON before it uses it, and the whole result with the schema.
 - A worker is a new program, not a copy of `main`. So its memory never had a key. It is given no variable of `main` and no open file. `main` ends the worker with all processes that it started.
 - Workers get no keys. `main` overwrites the packet and the data keys after the inputs are open, as well as Python permits. All processes have the same user, so this is a help, not a wall. The wall is the sandbox.
 - `main` makes itself not readable (`PR_SET_DUMPABLE` 0) before it asks for the packet and before it starts a worker. A worker that a file took over then gets a refusal for `/proc/<pid>/mem`, `/proc/<pid>/environ`, `ptrace` and `process_vm_readv`. If the setting does not work, the program ends with exit code 1. It does **not** stop these:

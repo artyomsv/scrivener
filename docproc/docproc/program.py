@@ -33,7 +33,7 @@ WORKERS: Mapping[str, Worker] = {"SCAN": scan_with(no_virus_scan)}
 
 
 def hide_memory() -> None:
-    """No other process of the same user can look into this one: a file can take over its parser.
+    """No other process of the same user can read the memory of this one: a file can take over its parser.
 
     A new program that this one starts does not have the setting. A plain fork would have a copy of
     the keys, so a worker is always a new program.
