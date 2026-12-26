@@ -784,7 +784,7 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 403 | `role_missing` | The role is missing |
 | 403 | `origin_refused` | CSRF header, Origin or Sec-Fetch-Site is wrong |
 | 403 | `fresh_check_required` | No passed, unused check for this action |
-| 403 | `fresh_login_required` | The Keycloak login is too old for this action |
+| 403 | `fresh_login_required` | The Keycloak login is too old for this action, or the person did not type the password for it |
 | 403 | `consent_required` | No active consent for this provider and purpose |
 | 404 | `not_found` | Does not exist, or belongs to another user |
 | 405 | `method_not_allowed` | |
