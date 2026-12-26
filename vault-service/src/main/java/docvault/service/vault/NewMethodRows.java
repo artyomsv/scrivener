@@ -1,6 +1,8 @@
 package docvault.service.vault;
 
 import docvault.service.db.Tx;
+import docvault.service.vault.Decision.Permitted;
+import docvault.service.vault.Decision.Refused;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRow;
