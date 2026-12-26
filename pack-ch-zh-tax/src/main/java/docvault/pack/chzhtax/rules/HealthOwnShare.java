@@ -26,10 +26,10 @@ record HealthOwnShare(String column, RuleConstant rate) implements Formula {
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         Optional<Money> net = Optional.ofNullable(otherLines.get(NetIncome.lineId(column)));
         if (net.isEmpty()) {
-            return AmountSteps.unclear(HealthTexts.NO_NET_INCOME);
+            return Result.unclear(HealthTexts.NO_NET_INCOME);
         }
         if (!AmountSteps.isFrancs(net.get())) {
-            return AmountSteps.unclear(AssetTexts.NOT_FRANCS);
+            return Result.unclear(AssetTexts.NOT_FRANCS);
         }
         BigDecimal share = NetIncome.share(net.get(), rate);
         Steps steps = new Steps();

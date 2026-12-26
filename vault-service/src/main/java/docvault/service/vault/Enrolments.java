@@ -10,6 +10,7 @@ import docvault.service.session.MethodSealer;
 import docvault.service.session.VaultKeySealer;
 import docvault.service.vault.Decision.Permitted;
 import docvault.service.vault.Decision.Refused;
+import docvault.service.vault.MethodLists.OurList;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
@@ -18,6 +19,7 @@ import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.Optional;
 
 /**
  * ENROL_METHOD (docs/spec/01, section 9): the vault key is sealed to the key pair that the unlock
@@ -71,11 +73,12 @@ class Enrolments {
 
     private Decision<CheckView> enrolNext(
             Tx tx, KeyRequest request, VaultRow vault, MethodId id, byte[] body, MethodSealer key) {
-        if (!lists.isOurs(tx, vault, key)) {
+        Optional<OurList> list = lists.check(tx, vault, methods.all(tx, vault.ref()), key);
+        if (list.isEmpty()) {
             return damaged(tx, request);
         }
         CheckView used = ends.use(tx, request);
-        write(tx, vault, id, body, key);
+        write(tx, list.get(), id, body, key);
         return new Permitted<>(used);
     }
 
@@ -91,7 +94,9 @@ class Enrolments {
                     tx -> {
                         CheckView used = ends.use(tx, request);
                         MethodId id = new MethodId(used.methodId());
-                        write(tx, vaults.myRow(tx).orElseThrow(), id, body, sealer);
+                        VaultRow row = vaults.myRow(tx).orElseThrow();
+                        OurList list = lists.withoutKeys(row, methods.all(tx, row.ref()));
+                        write(tx, list, id, body, sealer);
                         return used;
                     });
         }
@@ -113,12 +118,15 @@ class Enrolments {
         return ends.fail(tx, request, AccessAction.SECURITY_ALARM, ErrorCode.METHOD_LIST_DAMAGED);
     }
 
-    private void write(Tx tx, VaultRow vault, MethodId id, byte[] body, MethodSealer key) {
-        byte[] publicKey = publicKeyOf(vault.ref(), id, body);
-        if (!methods.enrol(tx, vault.ref(), id, publicKey, key.sealTo(publicKey, id))) {
+    private void write(Tx tx, OurList list, MethodId id, byte[] body, MethodSealer key) {
+        VaultRef vault = list.vault().ref();
+        byte[] publicKey = publicKeyOf(vault, id, body);
+        byte[] sealedKey = key.sealTo(publicKey, id);
+        if (!methods.enrol(tx, vault, id, publicKey, sealedKey)) {
             throw new Refusal(ErrorCode.STATE_CONFLICT);
         }
-        lists.save(tx, vault, key);
+        SealedVaultKey stored = new SealedVaultKey(publicKey, sealedKey, vault.epoch());
+        lists.save(tx, list.enrolled(id, stored), key);
     }
 
     private static byte[] publicKeyOf(VaultRef vault, MethodId id, byte[] body) {

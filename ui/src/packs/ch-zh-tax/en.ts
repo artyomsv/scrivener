@@ -537,7 +537,6 @@ export const en: Record<string, string> = {
   "ch-zh-tax.step.meal_and_shift":
     "Meals and shift work together, to compare with the work days and the limit of the year",
   "ch-zh-tax.step.year_limit": "At most the deduction for one year",
-  "ch-zh-tax.step.round_francs": "Rounded to whole francs",
   "ch-zh-tax.note.job_costs_above_salary":
     "The flat amount or the costs are higher than the salary of this job, or the salary is missing. Please check.",
   "ch-zh-tax.note.job_costs_part_time":
@@ -677,8 +676,6 @@ export const en: Record<string, string> = {
   "ch-zh-tax.step.taxable_income":
     "Adjusted net income (line 23) less tax-free amounts, not below 0",
   "ch-zh-tax.step.income_less_deductions": "Income less deductions",
-  "ch-zh-tax.step.add_amounts": "Sum",
-  "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",
   "ch-zh-tax.step.round_to_five_rappen": "Rounded to 5 Rappen",
   "ch-zh-tax.step.share_of_income_a": "Share of gross income A",
   "ch-zh-tax.step.assets_less_debts": "Assets less debts",

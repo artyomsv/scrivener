@@ -30,21 +30,21 @@ record CharityDonations(String column, RuleConstant min, RuleConstant rate) impl
         PaperValues found = PaperValues.of(inputs, facts, Household.of(facts, entries));
         List<ValueFact> amounts = found.of("amount");
         if (found.open() || amounts.isEmpty()) {
-            return AmountSteps.nothing();
+            return Result.nothing();
         }
         List<DocumentFact> papers =
                 facts.documents().stream()
                         .filter(paper -> amounts.stream().anyMatch(paper.values()::contains))
                         .toList();
         if (!papers.stream().allMatch(paper -> Household.isOfAdults(facts, paper))) {
-            return AmountSteps.unclear(AssetTexts.OTHER_OWNER);
+            return Result.unclear(AssetTexts.OTHER_OWNER);
         }
         Optional<Money> net = Optional.ofNullable(otherLines.get(NetIncome.lineId(column)));
         if (net.isEmpty()) {
-            return AmountSteps.unclear(HealthTexts.NO_NET_INCOME);
+            return Result.unclear(HealthTexts.NO_NET_INCOME);
         }
         if (!ReturnFacts.areUsable(amounts) || !AmountSteps.isFrancs(net.get())) {
-            return AmountSteps.unclear(IncomeTexts.AMOUNT_UNUSABLE);
+            return Result.unclear(IncomeTexts.AMOUNT_UNUSABLE);
         }
         return new Result(
                 steps(amounts, net.get()).all(),
@@ -54,11 +54,11 @@ record CharityDonations(String column, RuleConstant min, RuleConstant rate) impl
 
     private Steps steps(List<ValueFact> amounts, Money net) {
         Steps steps = new Steps();
-        BigDecimal given = steps.sum(amounts.stream().map(Steps::value).toList());
+        BigDecimal given = steps.sum(amounts.stream().map(Operands::value).toList());
         if (given.compareTo(min.value()) < 0) {
             steps.add(
                     "donation_below_min",
-                    List.of(Steps.amount(given), Steps.constant(min)),
+                    List.of(Operands.amount(given), Operands.constant(min)),
                     BigDecimal.ZERO);
             return steps;
         }
@@ -67,7 +67,7 @@ record CharityDonations(String column, RuleConstant min, RuleConstant rate) impl
                         "donation_limit",
                         NetIncome.operands(net, column, rate),
                         NetIncome.share(net, rate));
-        steps.round(steps.min(List.of(Steps.amount(given), Steps.amount(limit))));
+        steps.round(steps.min(List.of(Operands.amount(given), Operands.amount(limit))));
         return steps;
     }
 

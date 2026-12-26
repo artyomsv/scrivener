@@ -17,10 +17,10 @@ record ActualJobCosts(String lineId, JobFlat flat) implements Formula {
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         Optional<Money> actual = flat.actual(entries, facts);
         if (actual.isEmpty()) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         if (!Steps.isUsable(actual)) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         Money cost = actual.get();
         Optional<Money> salary =
@@ -30,7 +30,7 @@ record ActualJobCosts(String lineId, JobFlat flat) implements Formula {
         salary.ifPresent(known -> flat.write(steps, known));
         steps.add(
                 "job_costs_actual",
-                List.of(Steps.reference(OwnForms.PREFIX + flat.actual(), cost)),
+                List.of(Operands.reference(OwnForms.PREFIX + flat.actual(), cost)),
                 cost.amount());
         boolean nothing = steps.round(cost.amount()).signum() == 0;
         boolean covered =
