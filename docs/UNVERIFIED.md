@@ -159,6 +159,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | eCH-0196 versions 2.0 and 2.1 use the same namespace (section 13) | Official schema files, before the reader is built |
 | A private person can import an eCH-0119 file (section 17) | Tax office |
 | Liability for a wrong guide | Lawyer (NFR-37) |
+| An answer in `child_upkeep` for a child who is not in the household any more makes the line `NEEDS_CHECK` (section 4.2). It is **not built**: today the answer changes nothing, and `ChildUpkeepTest` expects this. No route shows the guide yet | artyomsv/scrivener#596, before the first route that shows the guide |
 
 ### Part 08: User interface
 
