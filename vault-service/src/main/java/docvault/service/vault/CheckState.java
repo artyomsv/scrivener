@@ -6,7 +6,7 @@ import java.util.Optional;
  * Where a check is (README, section 9.4). Only the right unlock key leads to PASSED, and only
  * PASSED leads to USED.
  */
-enum CheckState {
+public enum CheckState {
     STARTED,
     PASSED,
     USED,

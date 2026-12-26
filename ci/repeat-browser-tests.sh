@@ -3,8 +3,10 @@
 # run is enough for a red result. A test that needs more than 3 minutes for this is red too.
 #
 #   ci/repeat-browser-tests.sh <base> <head> [ca.crt of the running stack]
+#   ci/repeat-browser-tests.sh --list <base> <head>
 #
 # It compares with the point where the branch started. The stack must run already.
+# --list only prints the names of the files, and nothing when there is no such test.
 # Exit code 0: each run was green, or there is no such test. Else: a red run, or nothing could run.
 set -euo pipefail
 
@@ -15,7 +17,12 @@ fail() {
   exit 2
 }
 
-[[ $# -eq 2 || $# -eq 3 ]] || fail "usage: $0 <base> <head> [ca.crt]"
+only_list=no
+if [[ ${1:-} == --list ]]; then
+  only_list=yes
+  shift
+fi
+[[ $# -eq 2 || $# -eq 3 ]] || fail "usage: $0 [--list] <base> <head> [ca.crt]"
 ca=$(realpath -m -- "${3:-$(dirname "$0")/../deploy/local/secrets/tls/ca.crt}")
 cd "$(dirname "$0")/.."
 
@@ -25,6 +32,10 @@ git diff --name-only --no-renames --diff-filter=d -z --end-of-options "$1...$2" 
   ':(glob)e2e/tests/**/*.spec.ts' ':(glob)e2e/tests/**/*.test.ts' >"$list" ||
   fail "cannot compare '$1' with '$2'"
 mapfile -d '' -t files <"$list"
+if [[ $only_list == yes ]]; then
+  if [[ ${#files[@]} -gt 0 ]]; then printf '%q\n' "${files[@]}"; fi
+  exit
+fi
 if [[ ${#files[@]} -eq 0 ]]; then
   echo "No new or changed browser test"
   exit

@@ -6,6 +6,7 @@ import {
   useRouteError,
 } from "react-router";
 import type { ReactionPage } from "../api/reactions";
+import { keepStartReason } from "../session/returnPath";
 import { AppLayout } from "./AppLayout";
 import { ROOT_HANDLERS, setSupportFacts } from "./errors/supportFacts";
 import { FLAGS, type Flags } from "./flags";
@@ -65,6 +66,8 @@ export function jumpWith(router: AppRouter): (page: ReactionPage) => void {
     const { pathname } = router.state.location;
     if (pathname === page) return;
     keepPathBefore(page, pathname);
+    // Only the code login_required leads there.
+    if (page === "/welcome") keepStartReason("LOGIN_ENDED");
     void router.navigate(page, { replace: true });
   };
 }

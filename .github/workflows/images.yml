@@ -1,5 +1,6 @@
-# Part 11, section 4.3. One job builds the images and tests them. It pushes nothing: no image, no
-# database dump and no key leaves the machine.
+# Part 11, section 4.3. Three jobs build the images of the same commit with the same script and test them,
+# and the job "images gate" decides. They push nothing: no image, no database dump and no key leaves its
+# machine.
 #
 # A new check is one more line in "Checks without a browser". It needs own ports, folders and names of
 # containers there. Only the browser steps are alone: a new container gives this machine a new network
@@ -32,27 +33,25 @@ env:
   HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
-  # The required check. It has no "if", because GitHub counts a skipped check as passed.
-  images:
-    name: images gate
+  image-checks:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
+    outputs:
+      start: ${{ steps.changes.outputs.start }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # two steps compare two commits
+          fetch-depth: 0 # the first step compares two commits
           persist-credentials: false
-      # All steps have the same switch. New and changed browser tests exist only on a pull request.
+      # All steps have the same switch.
       - name: Is there work
         id: changes
         run: |
           echo "start=$(date +%s)" >>"$GITHUB_OUTPUT"
           images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
-          for step in java node build checks component-page component-pictures browser-set browser-reports; do
+          for step in java node build checks browser-set browser-reports smoke search-stack; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
-          if [[ $EVENT != pull_request ]]; then images=false; fi
-          echo "repeat=$images" | tee -a "$GITHUB_OUTPUT"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
         id: java
@@ -79,33 +78,7 @@ jobs:
           "The web server sends the right headers" ci/test-web.sh --
           "The web server forwards /api and writes no body to a file" ci/test-web-proxy.sh --
           "The rules of the images find planted faults" ci/test-image-rules.sh --
-          "Scan the images and write their parts lists" ci/image-scan.sh warn --
-          "The build finds planted faults" ci/test-build.sh
-      - name: The component page works in a browser behind the real web server
-        id: component-page
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: >-
-          ci/timed.sh "The component page works in a browser behind the real web server"
-          ci/component-page.sh "$RUNNER_TEMP/component-page"
-      # Part 10, section 14.3: a person compares the pictures with the reference. A finding stops only
-      # the upload (part 11, section 7.8).
-      - name: Check the pictures of the component page before the upload
-        id: component-pictures
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          if ci/report-guard.sh e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"; then
-            echo "upload=yes" >>"$GITHUB_OUTPUT"
-          else
-            echo "::warning title=Reports::The pictures of the component page are not uploaded"
-          fi
-      - name: Keep the pictures of the component page
-        if: ${{ !cancelled() && steps.component-pictures.outputs.upload == 'yes' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: component-pictures
-          path: e2e/component-page/test-results/
-          retention-days: 7
-          if-no-files-found: error
+          "Scan the images and write their parts lists" ci/image-scan.sh warn
       # After all others, because the stack still runs at the end and needs the ports of the steps above.
       - name: The browser tests are green in the real stack and find planted faults
         id: browser-set
@@ -131,18 +104,164 @@ jobs:
           path: e2e/test-results/
           retention-days: 7
           if-no-files-found: error
+      # The stack of the browser tests still runs.
+      - name: The smoke test is green in the real stack and finds planted faults
+        id: smoke
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          ci/timed.sh "The smoke test is green in the real stack and finds planted faults"
+          ci/test-smoke.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
+      # The last use of the stack: it stops the stack and reads its logs and disks.
+      - name: No marker is in the logs and on the disks of the stack
+        id: search-stack
+        if: ${{ !cancelled() && steps.browser-set.outcome == 'success' }}
+        run: >-
+          ci/timed.sh "No marker is in the logs and on the disks of the stack"
+          ci/search-stack.sh "$RUNNER_TEMP/browser-set"
+      - name: Result of all steps
+        if: always()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          printf '\n### Steps\n\n' >>"$GITHUB_STEP_SUMMARY"
+          ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # On its own machine, because its browser needs all cores for two minutes and nothing can run next to it.
+  # The images are built again here: none may travel as an artifact (part 09, section 1, rule 4).
+  component-page:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # two steps compare two commits
+          persist-credentials: false
+      - name: Is there work
+        id: changes
+        run: |
+          images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
+          for step in java node build component-page component-pictures; do
+            echo "$step=$images"
+          done | tee -a "$GITHUB_OUTPUT"
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+        id: java
+        if: steps.changes.outputs.java != 'false'
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+        id: node
+        if: steps.changes.outputs.node != 'false'
+      # Deletes docs/ and other paths of this folder, see ci/no-image-input.
+      - name: Build the outputs and the images
+        id: build
+        if: steps.changes.outputs.build != 'false'
+        run: ci/timed.sh "Build the outputs and the images" ci/build.sh
+      - name: The component page works in a browser behind the real web server
+        id: component-page
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          ci/timed.sh "The component page works in a browser behind the real web server"
+          ci/component-page.sh "$RUNNER_TEMP/component-page"
+      # Part 10, section 14.3: a person compares the pictures with the reference. A finding stops only
+      # the upload (part 11, section 7.8).
+      - name: Check the pictures of the component page before the upload
+        id: component-pictures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          if ci/report-guard.sh e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"; then
+            echo "upload=yes" >>"$GITHUB_OUTPUT"
+          else
+            echo "::warning title=Reports::The pictures of the component page are not uploaded"
+          fi
+      - name: Keep the pictures of the component page
+        if: ${{ !cancelled() && steps.component-pictures.outputs.upload == 'yes' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-pictures
+          path: e2e/component-page/test-results/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Result of all steps
+        if: always()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          printf '\n### Steps\n\n' >>"$GITHUB_STEP_SUMMARY"
+          ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # On its own machine with its own stack, because the 10 runs need two minutes. Without a new or changed
+  # browser test it ends in seconds. It always starts, so "images gate" can tell "no work" from "skipped".
+  browser-repeat:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # two steps compare two commits
+          persist-credentials: false
+      # New and changed browser tests exist only on a pull request.
+      - name: Is there work
+        id: changes
+        run: |
+          tests=""
+          if [[ $EVENT == pull_request ]]; then tests=$(ci/repeat-browser-tests.sh --list "$BASE" "$HEAD"); fi
+          echo "$tests"
+          work=true
+          if [[ -z $tests ]]; then work=false; fi
+          for step in java node build stack repeat; do
+            echo "$step=$work"
+          done | tee -a "$GITHUB_OUTPUT"
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+        id: java
+        if: steps.changes.outputs.java != 'false'
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+        id: node
+        if: steps.changes.outputs.node != 'false'
+      # Deletes docs/ and other paths of this folder, see ci/no-image-input.
+      - name: Build the outputs and the images
+        id: build
+        if: steps.changes.outputs.build != 'false'
+        run: ci/timed.sh "Build the outputs and the images" ci/build.sh
+      - name: Start the stack
+        id: stack
+        if: steps.changes.outputs.stack != 'false'
+        run: ci/timed.sh "Start the stack" ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
       - name: New and changed browser tests pass 10 times
         id: repeat
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.changes.outputs.repeat != 'false' }}
+        if: steps.changes.outputs.repeat != 'false'
         run: >-
           ci/timed.sh "New and changed browser tests pass 10 times"
           ci/repeat-browser-tests.sh "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
       - name: Result of all steps
         if: always()
         env:
-          START: ${{ steps.changes.outputs.start }}
           STEPS: ${{ toJSON(steps) }}
         run: |
-          ci/timed.sh --sum "$START" 9
           printf '\n### Steps\n\n' >>"$GITHUB_STEP_SUMMARY"
           ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The required check. It always runs, because GitHub counts a skipped check as passed. The jobs above
+  # always run too and skip only their steps, so here a skipped job is red.
+  gate:
+    name: images gate
+    needs:
+      - image-checks
+      - component-page
+      - browser-repeat
+    if: always()
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Result of all jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          START: ${{ needs.image-checks.outputs.start }}
+        run: |
+          printf '\n### Jobs\n\n' >>"$GITHUB_STEP_SUMMARY"
+          ci/gate.sh <<<"$NEEDS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+          ci/timed.sh --sum "$START" 9

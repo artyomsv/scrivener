@@ -5,8 +5,10 @@
 # planted fault in web/nginx.conf must be reported. It also makes pictures for a person, with the
 # mock-up beside the built components (part 10, section 14.3).
 #
-#   ci/component-page.sh <new folder>
+#   ci/component-page.sh <new folder> [firefox] [webkit]
 #
+# With the name of a browser, a new vault code is entered in this one, and nothing else is tested. The full
+# run does this (part 11, section 7.6).
 # The new folder keeps the secrets of the pages in local/secrets for ci/report-guard.sh. The pictures are in
 # e2e/component-page/test-results. ci/test-web.sh compares the headers with the specification. Needs the
 # image and the outputs of ci/build.sh, Linux with Docker, Node, curl, certutil, git, jq and openssl.
@@ -14,11 +16,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-[[ $# -eq 1 ]] || {
-  echo "usage: $0 <new folder>" >&2
+[[ $# -ge 1 ]] || {
+  echo "usage: $0 <new folder> [firefox] [webkit]" >&2
   exit 2
 }
 stack=$1
+shift
 ca=$stack/local/secrets/tls/ca.crt
 mock=e2e/component-page/mock
 container=docvault-component-page
@@ -98,7 +101,23 @@ start_web() { # word for docker run...
 }
 
 open_in_browser() { # word for Playwright...
-  ci/browser-tests.sh "$ca" --config component-page/playwright.config.ts "$@"
+  ci/browser-tests.sh "$ca" --config component-page/playwright.config.ts --project=chromium "$@"
+}
+
+in_other_browser() { # browser, CA
+  E2E_BROWSER=$1 ci/browser-tests.sh "$2" --config component-page/playwright.config.ts "--project=$1"
+}
+
+# The browser must trust our CA, and not each one.
+test_other_browser() { # browser
+  local code=0
+  in_other_browser "$1" "$work/other.crt" >"$work/log" 2>&1 || code=$?
+  if [[ $code -ne 1 ]] || ! grep -qiE 'page\.goto: .*(certificate|SEC_ERROR_UNKNOWN_ISSUER)' "$work/log"; then
+    cat "$work/log"
+    fail "$1 with another CA: exit code $code, or another reason"
+  fi
+  echo "ok   $1 refuses the page with another CA"
+  in_other_browser "$1" "$ca" || fail "$1 has a fault with the vault code"
 }
 
 # It comes first, because each run deletes the pictures of the one before.
@@ -115,13 +134,100 @@ test_planted_fault() {
   echo "ok   planted fault: the browser reports a script that the policy blocks"
 }
 
+# Part 11, section 7.8. Two red tests with a code that no file knows, so its form is searched.
+test_code_reports() {
+  local copy=$work/copy code=0 results
+  results=$copy/e2e/component-page/test-results
+  mkdir "$copy"
+  cp -R ci e2e "$copy/"
+  cat >"$copy/e2e/component-page/planted.ts" <<'TS'
+import type { Page } from "@playwright/test";
+import type { VaultCode } from "../fixtures/vaultCode.ts";
+import { open } from "./page.ts";
+import { answerCalls, codeField, press, SAVE, UNLOCK } from "./vaultCodePage.ts";
+export async function showCode(page: Page, vaultCode: VaultCode) {
+  await open(page, "light", "en");
+  await answerCalls(page);
+  await press(page, SAVE, "Put a new code");
+  await vaultCode.readFrom(codeField(page, SAVE));
+  await vaultCode.enter(codeField(page), "password app");
+  await press(page, UNLOCK, "Show the vault code");
+}
+TS
+  cat >"$copy/e2e/component-page/TestPlanted.spec.ts" <<'TS'
+import { expect, test } from "../fixtures/vaultCode.ts";
+import { showCode } from "./planted.ts";
+import { codeField } from "./vaultCodePage.ts";
+test("TEST red", async ({ page, vaultCode }) => {
+  await showCode(page, vaultCode);
+  await expect(codeField(page)).toHaveValue("TEST-nobody", { timeout: 1000 });
+});
+test("TEST request and console", async ({ page, vaultCode }) => {
+  await showCode(page, vaultCode);
+  await codeField(page).evaluate(async (field: HTMLInputElement) => {
+    const body = field.value;
+    for (const form of document.forms) form.reset();
+    console.log(`TEST line ${body}`);
+    await fetch("/api/TEST", { method: "POST", body });
+  });
+});
+TS
+  cat >"$copy/e2e/component-page/TestTrace.spec.ts" <<'TS'
+import { expect, test } from "../fixtures/vaultCode.ts";
+import { showCode } from "./planted.ts";
+test.use({ trace: "on" });
+test("TEST trace", async ({ page, vaultCode }) => {
+  await showCode(page, vaultCode);
+  expect(1).toBe(2);
+});
+TS
+  "$copy/ci/browser-tests.sh" "$ca" --config component-page/playwright.config.ts --project=chromium \
+    component-page/Test >"$work/log" 2>&1 || code=$?
+  if grep -qE '[0-9A-HJKMNP-TV-Z]{4}(-?[0-9A-HJKMNP-TV-Z]{4}){8}' "$work/log"; then
+    fail "the log of a red test holds a vault code"
+  fi
+  if [[ $code -ne 1 ]] || ! grep -qF '3 failed' "$work/log" ||
+    ! grep -qF 'The vault code stayed in: request' "$work/log" ||
+    ! grep -qF 'TEST line (a vault code)' "$work/log"; then
+    cat "$work/log"
+    fail "planted fault: a vault code in a request and in the console: exit code $code, or another reason"
+  fi
+  echo "ok   planted fault: a vault code in a request and in the console, and the log does not show it"
+
+  mv "$results"/TestTrace-* "$work/"
+  # Else the test says nothing about the texts of the page.
+  grep -qF '(a vault code)' "$results"/TestPlanted-TEST-red*/error-context.md ||
+    fail "the red test had no code on its page"
+  ci/report-guard.sh "$results" "$stack/local/secrets" || fail "the reports of a red test hold a vault code"
+  [[ -z $(find "$results" -name '*.zip' -o -name '*.png') ]] ||
+    fail "a red test with a code has a trace or a picture"
+  mkdir "$work/traces"
+  mv "$work"/TestTrace-* "$work/traces/"
+  code=0
+  ci/report-guard.sh "$work/traces" "$stack/local/secrets" >"$work/log" 2>&1 || code=$?
+  if [[ $code -ne 1 ]] || ! grep -q 'trace\.zip:.*\.trace: a vault code' "$work/log"; then
+    cat "$work/log"
+    fail "planted fault: a trace with a vault code: exit code $code, or another reason"
+  fi
+  echo "ok   planted fault: a trace with a vault code"
+}
+
 docker image inspect web:local >/dev/null 2>&1 || fail "run ci/build.sh first: there is no image web:local"
 [[ -d ui/build/components ]] || fail "run ci/build.sh first: there is no ui/build/components"
 [[ -d e2e/node_modules ]] || (cd e2e && npm ci --ignore-scripts --no-audit --no-fund)
 make_mocks
 make_pages
 make_certificates
+if [[ $# -gt 0 ]]; then
+  start_web
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj "/CN=TEST" \
+    -keyout "$work/other.key" -out "$work/other.crt" 2>/dev/null
+  for browser in "$@"; do test_other_browser "$browser"; done
+  echo "ok   a new vault code works in: $*"
+  exit
+fi
 test_planted_fault
 start_web
+test_code_reports
 open_in_browser || fail "the component page has a fault in the browser"
 echo "ok   the component page opens behind the image web without a finding"

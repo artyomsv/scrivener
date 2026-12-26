@@ -67,6 +67,18 @@ function dataAddress(type: string, picture: Buffer): string {
   return `data:image/${type};base64,${picture.toString("base64")}`;
 }
 
+/**
+ * A bar that sticks to the lower edge of the window lies over the content of a longer page. Only in a
+ * window as high as the page does it stand at its own place.
+ */
+export async function showWholePage(page: Page): Promise<void> {
+  const { width, height } = await page.evaluate(() => ({
+    width: window.innerWidth,
+    height: Math.max(window.innerHeight, document.documentElement.scrollHeight),
+  }));
+  await page.setViewportSize({ width, height });
+}
+
 /** A theme that the person chose wins over the one of the system. Then the picture would lie. */
 async function showIn(page: Page, { theme, width, height }: Picture) {
   await page.setViewportSize({ width, height });
@@ -98,16 +110,20 @@ async function saveSheet(page: Page, html: string, width: number, to: string) {
  * Shows the open page or dialog in each size and theme that the reference has for this state, and
  * makes one picture for each. The state of a dialog is "dialog". Gives the names of the files in
  * e2e/test-results/pictures. The page keeps the last size and theme.
+ *
+ * A state that the reference does not have stands beside the nearest one. "shown" is then its name.
  */
 export async function compareWithReference(
   page: Page,
   id: string,
   state: string,
+  shown = state,
 ): Promise<string[]> {
   const names: string[] = [];
   for (const picture of referencePictures(id, state)) {
     const { file, device, theme, width } = picture;
     await showIn(page, picture);
+    if (state !== DIALOG) await showWholePage(page);
     // The reference shows a dialog in one window, and a page in its full height.
     const built = await page.screenshot({
       fullPage: state !== DIALOG,
@@ -115,11 +131,11 @@ export async function compareWithReference(
       scale: "css",
     });
     const reference = readFileSync(path.join(ROOT, REFERENCE, file));
-    const name = `reference-${id}-${state}-${device}-${theme}.png`;
+    const name = `reference-${id}-${shown}-${device}-${theme}.png`;
     await saveSheet(
       page,
       sheetOf(
-        `${id}, ${state}, ${device}, ${theme}`,
+        `${id}, ${shown}, ${device}, ${theme}`,
         dataAddress("jpeg", reference),
         dataAddress("png", built),
       ),

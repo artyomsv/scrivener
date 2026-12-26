@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Raw SQL in the shared database as one of the five roles. Each call has its own connection. */
-final class TestSql {
+public final class TestSql {
 
     /** The state of a missing right, and of a row that a policy refuses. */
     static final String REFUSED = "42501";
@@ -23,7 +23,7 @@ final class TestSql {
         return "SET docvault.sub = '" + user + "'; ";
     }
 
-    static void run(Role role, String sql) throws SQLException {
+    public static void run(Role role, String sql) throws SQLException {
         try (Connection connection = TestDatabase.shared().connect(role);
                 Statement statement = connection.createStatement()) {
             statement.execute(sql);

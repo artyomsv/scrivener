@@ -809,6 +809,74 @@ msgid "screen.not_found_lead"
 msgstr "The address is wrong, or the thing was deleted. Your documents are not affected."
 
 #. js-lingui-explicit-id
+msgid "page.welcome.sentence"
+msgstr "Keep your documents locked with your own key, find them, and prepare your tax return."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.login_ended"
+msgstr "Your login ended."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.log_in_again"
+msgstr "Log in again."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.logged_out"
+msgstr "You are logged out."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.logged_out_here"
+msgstr "You are logged out of this app."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.login_still_open"
+msgstr "The login service did not answer, so your login there may still be open. Then the next login in this browser needs no password. To end it too, log in and log out again when the service is back."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.account_deleted"
+msgstr "Your account is deleted."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.documents_safe"
+msgstr "Your documents are not affected."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.account_note"
+msgstr "You need an account. Accounts are made by the operator."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_copies"
+msgstr "If someone copies our data"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_keys"
+msgstr "Your keys"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_session"
+msgstr "When your vault is open"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.version"
+msgstr "Version {version}"
+
+#. js-lingui-explicit-id
+msgid "field.theme"
+msgstr "Theme"
+
+#. js-lingui-explicit-id
+msgid "value.theme_light"
+msgstr "Light"
+
+#. js-lingui-explicit-id
+msgid "value.theme_dark"
+msgstr "Dark"
+
+#. js-lingui-explicit-id
+msgid "value.theme_system"
+msgstr "System"
+
+#. js-lingui-explicit-id
 msgid "nav.logo"
 msgstr "{name}, home"
 
@@ -879,3 +947,663 @@ msgstr "No connection."
 #. js-lingui-explicit-id
 msgid "notice.no_connection_help"
 msgstr "The page shows the last state that the app knows."
+
+#. js-lingui-explicit-id
+msgid "privacy.back"
+msgstr "Back"
+
+#. js-lingui-explicit-id
+msgid "privacy.version"
+msgstr "Draft {number} of {date}"
+
+#. js-lingui-explicit-id
+msgid "privacy.draft"
+msgstr "This text is a draft."
+
+#. js-lingui-explicit-id
+msgid "privacy.draft_help"
+msgstr "No lawyer has read it yet. The app is not finished: a sentence with the word \"Planned\" is a promise for later and does not work today."
+
+#. js-lingui-explicit-id
+msgid "privacy.contents"
+msgstr "On this page"
+
+#. js-lingui-explicit-id
+msgid "privacy.promises_intro"
+msgstr "The finished app keeps these promises. Today it cannot store a document or open a vault."
+
+#. js-lingui-explicit-id
+msgid "privacy.planned"
+msgstr "Planned"
+
+#. js-lingui-explicit-id
+msgid "privacy.now"
+msgstr "True today"
+
+#. js-lingui-explicit-id
+msgid "privacy.state"
+msgstr "State"
+
+#. js-lingui-explicit-id
+msgid "privacy.stores"
+msgstr "What the app stores"
+
+#. js-lingui-explicit-id
+msgid "privacy.reads"
+msgstr "Who can read what"
+
+#. js-lingui-explicit-id
+msgid "privacy.ai"
+msgstr "Text for the AI provider"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept"
+msgstr "How long data is kept"
+
+#. js-lingui-explicit-id
+msgid "privacy.log"
+msgstr "What the log holds"
+
+#. js-lingui-explicit-id
+msgid "privacy.rights"
+msgstr "What you can do"
+
+#. js-lingui-explicit-id
+msgid "privacy.contact"
+msgstr "Contact"
+
+#. js-lingui-explicit-id
+msgid "privacy.what"
+msgstr "What"
+
+#. js-lingui-explicit-id
+msgid "privacy.how"
+msgstr "How it is stored"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_login"
+msgstr "Your name and email"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_login_how"
+msgstr "Readable for the login service"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_account"
+msgstr "Your account in the app"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_account_how"
+msgstr "Readable: the ID of your login, a random ID, your language, the state and the times of the account"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_browser"
+msgstr "Your theme, your language and the page that you wanted to open"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_browser_how"
+msgstr "Readable, only in this browser"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_documents"
+msgstr "Your files, their text and their values"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_documents_how"
+msgstr "Locked with your key"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_questions"
+msgstr "Questions, answers and notes"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_questions_how"
+msgstr "Locked with your key"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_sizes"
+msgstr "Number, size and time of files"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_sizes_how"
+msgstr "Readable, because the app needs them to work"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_log"
+msgstr "Access log"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_log_how"
+msgstr "Readable, with a random ID and without your name"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_backups"
+msgstr "Backups"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_backups_how"
+msgstr "As above, for max 35 days"
+
+#. js-lingui-explicit-id
+msgid "privacy.no_countries"
+msgstr "The operator has not named the countries yet, so they are missing here."
+
+#. js-lingui-explicit-id
+msgid "privacy.reader_copy"
+msgstr "A person with a copy of our storage"
+
+#. js-lingui-explicit-id
+msgid "privacy.reader_server"
+msgstr "Our running server"
+
+#. js-lingui-explicit-id
+msgid "privacy.reader_ai"
+msgstr "An AI provider"
+
+#. js-lingui-explicit-id
+msgid "privacy.read_login"
+msgstr "Your name and email"
+
+#. js-lingui-explicit-id
+msgid "privacy.read_documents"
+msgstr "Your papers and values"
+
+#. js-lingui-explicit-id
+msgid "privacy.read_sizes"
+msgstr "Number and size of your files"
+
+#. js-lingui-explicit-id
+msgid "privacy.read_times"
+msgstr "When you used the app"
+
+#. js-lingui-explicit-id
+msgid "privacy.yes"
+msgstr "Yes"
+
+#. js-lingui-explicit-id
+msgid "privacy.no"
+msgstr "No"
+
+#. js-lingui-explicit-id
+msgid "privacy.while_open"
+msgstr "While your vault is open or a job runs"
+
+#. js-lingui-explicit-id
+msgid "privacy.only_approved"
+msgstr "Only what you approve"
+
+#. js-lingui-explicit-id
+msgid "privacy.reads_while"
+msgstr "The server and the AI provider read text while they work. A person who controls the running server or changes our web app can read each vault that is opened during that time."
+
+#. js-lingui-explicit-id
+msgid "privacy.no_ai"
+msgstr "Today the app has no AI provider and sends no text to one. Later its name, its country and its storage time stand here."
+
+#. js-lingui-explicit-id
+msgid "privacy.ai_consent"
+msgstr "No text goes to a provider before you agree. The app also works without AI."
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_documents"
+msgstr "Documents"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_documents_time"
+msgstr "Until you delete them"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_log"
+msgstr "Access log"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_log_time"
+msgstr "12 months, also after you delete your account, then without your name"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_jobs"
+msgstr "Finished jobs"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_jobs_time"
+msgstr "30 days. The cost stays as a sum for each month"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_backups"
+msgstr "Backups"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_backups_time"
+msgstr "Max 35 days"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_ai"
+msgstr "At the AI provider"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_ai_time"
+msgstr "By its own rules. You see them before you agree"
+
+#. js-lingui-explicit-id
+msgid "privacy.technical_log"
+msgstr "The technical log of the app holds the time and the kind of each request, its result, its duration and random IDs. It holds no content, no name and no address of a page."
+
+#. js-lingui-explicit-id
+msgid "privacy.access_log"
+msgstr "The access log holds the time, the action and the session, for example \"Document opened\". It never holds the name of a document, a search word or an amount. You can read your own log at any time."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_see"
+msgstr "See all that the app stores about you."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_correct"
+msgstr "Correct each value."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_export"
+msgstr "Take all of it with you."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_consent"
+msgstr "Take back a consent for AI."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_delete"
+msgstr "Delete one document, one year or your account."
+
+#. js-lingui-explicit-id
+msgid "privacy.no_contact"
+msgstr "The operator has not entered a contact for questions about your data yet, so it is missing here."
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_cookie"
+msgstr "Your login on this device"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_cookie_how"
+msgstr "In an encrypted cookie. The logout deletes it"
+
+#. js-lingui-explicit-id
+msgid "privacy.login_log"
+msgstr "The login service keeps a list of the logins, also of the failed ones: the login name, the time and the network address of the device."
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_password"
+msgstr "Your password and the key of your second factor"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_password_how"
+msgstr "In the login service: the password only as a check value (hash), the key readable"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_events"
+msgstr "Your logins"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_events_how"
+msgstr "Readable for the login service: login name, time and network address"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_account"
+msgstr "Your login and your account"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_account_time"
+msgstr "The app cannot delete them yet"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_events"
+msgstr "List of your logins"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_events_time"
+msgstr "30 days"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_technical"
+msgstr "Technical log"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_technical_time"
+msgstr "Max 14 days"
+
+#. js-lingui-explicit-id
+msgid "action.show"
+msgstr "Show"
+
+#. js-lingui-explicit-id
+msgid "action.hide"
+msgstr "Hide"
+
+#. js-lingui-explicit-id
+msgid "vault_code.user_name"
+msgstr "User name"
+
+#. js-lingui-explicit-id
+msgid "vault_code.code"
+msgstr "Vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.new_code"
+msgstr "New vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.show"
+msgstr "Show the vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.hide"
+msgstr "Hide the vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.fill_help"
+msgstr "Let your password app fill in the code. If it does not offer the code, check the address of this page first."
+
+#. js-lingui-explicit-id
+msgid "vault_code.save_help"
+msgstr "Your password app can offer to save it when you go on. It may not ask you. Then make a new entry by hand, with this user name and this code."
+
+#. js-lingui-explicit-id
+msgid "vault_code.empty"
+msgstr "Enter the vault code."
+
+#. js-lingui-explicit-id
+msgid "vault_code.wrong_character"
+msgstr "Group {group} has a wrong character."
+
+#. js-lingui-explicit-id
+msgid "vault_code.no_check_group"
+msgstr "The check group is missing: the last 4 characters."
+
+#. js-lingui-explicit-id
+msgid "vault_code.too_short"
+msgstr "{count, plural, one {# character is} other {# characters are}} missing. The code has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "vault_code.too_long"
+msgstr "{count, plural, one {# character} other {# characters}} too many. The code has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "vault_code.mistake"
+msgstr "There is a mistake in the code. Compare it with the one that you saved."
+
+#. js-lingui-explicit-id
+msgid "vault_code.is_recovery_key"
+msgstr "This is your recovery key, not your vault code."
+
+#. js-lingui-explicit-id
+msgid "stepper.count"
+msgstr "Step {number} of {count}"
+
+#. js-lingui-explicit-id
+msgid "stepper.steps"
+msgstr "Steps"
+
+#. js-lingui-explicit-id
+msgid "stepper.done"
+msgstr "done"
+
+#. js-lingui-explicit-id
+msgid "vault_code.sheet"
+msgstr "{app} vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.copy_code"
+msgstr "Copy the code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.copy_user_name"
+msgstr "Copy the user name"
+
+#. js-lingui-explicit-id
+msgid "vault_code.code_copied"
+msgstr "The code is in the clipboard."
+
+#. js-lingui-explicit-id
+msgid "vault_code.user_name_copied"
+msgstr "The user name is in the clipboard."
+
+#. js-lingui-explicit-id
+msgid "vault_code.not_copied"
+msgstr "The browser did not copy it. Mark the text and copy it yourself."
+
+#. js-lingui-explicit-id
+msgid "vault_code.clipboard"
+msgstr "Other programs can read the clipboard. The app cannot empty it for sure."
+
+#. js-lingui-explicit-id
+msgid "setup.privacy"
+msgstr "Privacy"
+
+#. js-lingui-explicit-id
+msgid "setup.code"
+msgstr "Vault code"
+
+#. js-lingui-explicit-id
+msgid "setup.check_code"
+msgstr "Check the code"
+
+#. js-lingui-explicit-id
+msgid "setup.recovery_key"
+msgstr "Recovery key"
+
+#. js-lingui-explicit-id
+msgid "setup.check_key"
+msgstr "Check the key"
+
+#. js-lingui-explicit-id
+msgid "setup.warning"
+msgstr "Warning"
+
+#. js-lingui-explicit-id
+msgid "setup.later"
+msgstr "Stop and continue later"
+
+#. js-lingui-explicit-id
+msgid "setup.what_happens"
+msgstr "What happens with your papers"
+
+#. js-lingui-explicit-id
+msgid "setup.stored"
+msgstr "What is stored"
+
+#. js-lingui-explicit-id
+msgid "setup.stored_text"
+msgstr "Your files, their text, the values and your questions. All of this is locked with your key."
+
+#. js-lingui-explicit-id
+msgid "setup.where"
+msgstr "Where"
+
+#. js-lingui-explicit-id
+msgid "setup.where_text"
+msgstr "The operator has not named the country yet."
+
+#. js-lingui-explicit-id
+msgid "setup.thief"
+msgstr "What a thief of the database sees"
+
+#. js-lingui-explicit-id
+msgid "setup.thief_text"
+msgstr "Your name and email, how many files you have, about how large they are, and when you used the app. Not what is in them."
+
+#. js-lingui-explicit-id
+msgid "setup.ai"
+msgstr "What an AI provider gets"
+
+#. js-lingui-explicit-id
+msgid "setup.ai_text"
+msgstr "Nothing before you agree. Then the text of the papers that you chose. The app shows the provider, its country and its storage rules first."
+
+#. js-lingui-explicit-id
+msgid "setup.full_privacy"
+msgstr "Read the full privacy page"
+
+#. js-lingui-explicit-id
+msgid "setup.have_read"
+msgstr "I have read this"
+
+#. js-lingui-explicit-id
+msgid "setup.you_need"
+msgstr "For this set-up you need"
+
+#. js-lingui-explicit-id
+msgid "setup.need_code"
+msgstr "A password app, or a pen and paper, for the vault code."
+
+#. js-lingui-explicit-id
+msgid "setup.need_key"
+msgstr "A printer, or a pen and paper, for the recovery key."
+
+#. js-lingui-explicit-id
+msgid "setup.save_code"
+msgstr "Save the code that opens your vault"
+
+#. js-lingui-explicit-id
+msgid "setup.code_about"
+msgstr "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you. The app does not store it. Be alone in front of the screen."
+
+#. js-lingui-explicit-id
+msgid "setup.code_not_made"
+msgstr "The code is not made yet."
+
+#. js-lingui-explicit-id
+msgid "setup.show_code"
+msgstr "Show my vault code"
+
+#. js-lingui-explicit-id
+msgid "setup.no_code_made"
+msgstr "No code was made."
+
+#. js-lingui-explicit-id
+msgid "setup.only_now"
+msgstr "The app shows this code only now."
+
+#. js-lingui-explicit-id
+msgid "setup.save_it"
+msgstr "Save it in a password app, or write it on paper. If you leave or reload this page, the code is gone."
+
+#. js-lingui-explicit-id
+msgid "setup.have_saved"
+msgstr "I have saved the code"
+
+#. js-lingui-explicit-id
+msgid "setup.saving"
+msgstr "Setting the code..."
+
+#. js-lingui-explicit-id
+msgid "setup.apart"
+msgstr "Keep your keys apart"
+
+#. js-lingui-explicit-id
+msgid "setup.apart_apps"
+msgstr "Do not keep the login password, the one-time codes and this vault code all in the same password app."
+
+#. js-lingui-explicit-id
+msgid "setup.apart_reader"
+msgstr "Who can open your password app has this code."
+
+#. js-lingui-explicit-id
+msgid "setup.apart_paper"
+msgstr "No password app? Write the code on paper. It has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "setup.code_gone"
+msgstr "Your code cannot be shown again"
+
+#. js-lingui-explicit-id
+msgid "setup.code_gone_text"
+msgstr "The app showed a vault code only once and did not keep it. Start again: this deletes the empty vault and makes a new one. No document is lost, because the vault is empty."
+
+#. js-lingui-explicit-id
+msgid "setup.old_code"
+msgstr "A code that you saved before is of no use now. Delete it where you saved it."
+
+#. js-lingui-explicit-id
+msgid "setup.start_again"
+msgstr "Start again"
+
+#. js-lingui-explicit-id
+msgid "setup.not_ready"
+msgstr "The next step is not ready yet."
+
+#. js-lingui-explicit-id
+msgid "setup.not_ready_text"
+msgstr "Your vault cannot be used until then. The next time, the set-up starts again with a new code."
+
+#. js-lingui-explicit-id
+msgid "setup.step_missing"
+msgstr "This step cannot be shown."
+
+#. js-lingui-explicit-id
+msgid "unlock.title"
+msgstr "Unlock your vault"
+
+#. js-lingui-explicit-id
+msgid "unlock.busy"
+msgstr "Opening the vault..."
+
+#. js-lingui-explicit-id
+msgid "unlock.locked_idle"
+msgstr "Locked after 15 minutes without activity."
+
+#. js-lingui-explicit-id
+msgid "unlock.locked_by_user"
+msgstr "You locked your vault."
+
+#. js-lingui-explicit-id
+msgid "unlock.refused"
+msgstr "This key does not open your vault."
+
+#. js-lingui-explicit-id
+msgid "unlock.refused_help"
+msgstr "Is it an older code? Use the newest one, or the recovery key."
+
+#. js-lingui-explicit-id
+msgid "unlock.expired"
+msgstr "The time was over."
+
+#. js-lingui-explicit-id
+msgid "unlock.expired_help"
+msgstr "Enter the code again."
+
+#. js-lingui-explicit-id
+msgid "unlock.capacity"
+msgstr "Too many vaults are open at the moment."
+
+#. js-lingui-explicit-id
+msgid "unlock.capacity_help"
+msgstr "Try again in a few minutes. Your data is not affected."
+
+#. js-lingui-explicit-id
+msgid "unlock.damaged"
+msgstr "The list of your keys was changed in a wrong way."
+
+#. js-lingui-explicit-id
+msgid "unlock.damaged_help"
+msgstr "Your data was not changed. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "unlock.no_repair"
+msgstr "No button repairs this. The vault stays closed."
+
+#. js-lingui-explicit-id
+msgid "unlock.too_many"
+msgstr "Too many tries."
+
+#. js-lingui-explicit-id
+msgid "unlock.too_many_help"
+msgstr "{minutes, plural, one {Wait # minute.} other {Wait # minutes.}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.possible_again"
+msgstr "{minutes, plural, one {Possible again in # minute.} other {Possible again in # minutes.}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.idle_time"
+msgstr "An open vault locks 15 minutes after your last action."
+
+#. js-lingui-explicit-id
+msgid "unlock.lost_all"
+msgstr "I lost all my keys"

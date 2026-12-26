@@ -1,0 +1,107 @@
+import { type ReactElement, type ReactNode, useEffect, useRef } from "react";
+import { Link } from "../../design/primitives/Link";
+import { useAnnouncer } from "../../design/primitives/LiveRegions";
+import { Stepper } from "../../design/primitives/Stepper";
+import { useText } from "../../i18n/useText";
+import { LOGOUT_PATH } from "../shell/navigation";
+import styles from "./SetupFrame.module.css";
+
+/** The six steps of part 08, page P02, in their order. */
+const STEPS = [
+  "setup.privacy",
+  "setup.code",
+  "setup.check_code",
+  "setup.recovery_key",
+  "setup.check_key",
+  "setup.warning",
+];
+
+/** The part that waits for the service. */
+export const LOADING = "LOADING";
+
+export interface SetupFrameProps {
+  /** The first step is 1. */
+  step: number;
+  /** Names what the step shows now. Each new part moves the focus to the heading. */
+  part: string;
+  /** The heading of the step. It gets the focus at each change. */
+  title: string;
+  children?: ReactNode;
+  /** The button of the step. */
+  footer?: ReactNode;
+  /** Goes on below the content. A form there has its own footer. */
+  form?: ReactNode;
+  /** The heading and the points beside the step. */
+  aside?: { title: string; points: readonly string[] };
+  /** The first page of the admin pages, for a user with a role. */
+  adminPath?: `/${string}` | undefined;
+}
+
+/**
+ * What stands around each step of the set-up. It must stay in the page from step to step: only then does
+ * it see the change. The button of the old part is gone, so the focus needs a new place.
+ */
+export function SetupFrame({
+  step,
+  part,
+  title,
+  children,
+  footer,
+  form,
+  aside,
+  adminPath,
+}: SetupFrameProps): ReactElement {
+  const text = useText();
+  const { announce } = useAnnouncer();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const count = text("stepper.count", { number: step, count: STEPS.length });
+  const spoken = `${count}: ${text(STEPS[step - 1] ?? "")}`;
+  const shown = useRef({ step, part });
+
+  useEffect(() => {
+    const before = shown.current;
+    if (before.part === part) return;
+    shown.current = { step, part };
+    // The end of the loading is no step of the person.
+    if (before.part === LOADING) return;
+    heading.current?.focus();
+    if (before.step !== step) announce(spoken);
+  }, [step, part, spoken, announce]);
+
+  return (
+    <div className={styles["setup"]}>
+      <div className={styles["way"]}>
+        <h1>{text("page.setup.title")}</h1>
+        <Stepper steps={STEPS.map((key) => text(key))} current={step} />
+        <div className={styles["leave"]}>
+          <Link href={LOGOUT_PATH}>{text("setup.later")}</Link>
+          {adminPath !== undefined && (
+            <Link href={adminPath}>{text("nav.admin")}</Link>
+          )}
+        </div>
+      </div>
+      <section className={styles["step"]} aria-label={count}>
+        <div className={styles["body"]}>
+          <h2 ref={heading} tabIndex={-1}>
+            {title}
+          </h2>
+          {children}
+        </div>
+        {form}
+        {footer !== undefined && (
+          <div className={styles["footer"]}>{footer}</div>
+        )}
+      </section>
+      {aside !== undefined && (
+        <aside className={styles["aside"]}>
+          <h2>{aside.title}</h2>
+          <ul>
+            {aside.points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        </aside>
+      )}
+    </div>
+  );
+}

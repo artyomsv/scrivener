@@ -1,0 +1,138 @@
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { Navigate } from "react-router";
+import { Button } from "../../design/primitives/Button";
+import { Icon } from "../../design/primitives/Icon";
+import { Link } from "../../design/primitives/Link";
+import { useAnnouncer } from "../../design/primitives/LiveRegions";
+import { NoticeBar } from "../../design/primitives/NoticeBar";
+import { useText } from "../../i18n/useText";
+import {
+  dropLockReason,
+  type LockReason,
+  readLockReason,
+} from "../../session/returnPath";
+import { UnlockForm } from "../../session/UnlockForm";
+import { HOME } from "../pages";
+import { LOGOUT_PATH } from "../shell/navigation";
+import { isDamaged, noticeOf, secondsToWait } from "./unlockFault";
+import styles from "./UnlockPage.module.css";
+import { useUnlock } from "./useUnlock";
+import { WaitToUnlock } from "./WaitToUnlock";
+
+const REASONS: Readonly<Record<LockReason, string>> = {
+  IDLE: "unlock.locked_idle",
+  USER_LOCK: "unlock.locked_by_user",
+};
+
+/** One square for each minute of the idle time. */
+const MINUTES = Array.from({ length: 15 }, (_, minute) => minute);
+
+function Reason(): ReactElement | null {
+  const text = useText();
+  const [reason] = useState(readLockReason);
+  useEffect(() => {
+    dropLockReason();
+  }, []);
+  if (reason === null) return null;
+  return <p className={styles["reason"]}>{text(REASONS[reason])}</p>;
+}
+
+function FaultNotice({ fault }: { fault: unknown }): ReactElement {
+  const { announce } = useAnnouncer();
+  const { tone, title, help } = noticeOf(useText(), fault);
+  // The bar reads only "danger" itself, and here each notice answers a press.
+  const spoken = tone === "danger" ? "" : `${title} ${help}`;
+  useEffect(() => {
+    if (spoken !== "") announce(spoken, "polite");
+  }, [announce, spoken]);
+  return (
+    <div className={styles["notice"]}>
+      <NoticeBar tone={tone} title={title}>
+        {help}
+      </NoticeBar>
+    </div>
+  );
+}
+
+function Foot(): ReactElement {
+  const text = useText();
+  return (
+    <footer className={styles["foot"]}>
+      <div className={styles["minutes"]} aria-hidden="true">
+        {MINUTES.map((minute) => (
+          <i key={minute} />
+        ))}
+      </div>
+      <p>{text("unlock.idle_time")}</p>
+      <p className={styles["links"]}>
+        <Link href="/settings/account">{text("unlock.lost_all")}</Link>
+        <Link href={LOGOUT_PATH}>{text("action.log_out")}</Link>
+      </p>
+    </footer>
+  );
+}
+
+/** P03. The recovery key has its own form with E11-11. */
+export function UnlockPage({ appName }: { appName: string }): ReactElement {
+  const text = useText();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { isOpen, lastTry, start, opened, stopped } = useUnlock();
+  const { number, fault } = lastTry;
+  const wait = secondsToWait(fault);
+  const isOff = isDamaged(fault);
+  const hasNoField = isOff || wait !== undefined;
+
+  // The field is gone, and the focus must not get lost.
+  useEffect(() => {
+    if (hasNoField) heading.current?.focus();
+  }, [hasNoField]);
+  const endWait = useCallback(() => {
+    stopped(null);
+  }, [stopped]);
+
+  // The guard takes the wanted page from there.
+  if (isOpen) return <Navigate to={HOME} replace />;
+  return (
+    <div className={styles["page"]} data-theme="dark">
+      <div className={styles["main"]}>
+        <p className={styles["word"]}>
+          <Icon name="lock" size="large" />
+          <span>{text("vault.locked_word")}</span>
+        </p>
+        <h1 ref={heading} tabIndex={-1}>
+          {text("unlock.title")}
+        </h1>
+        <Reason />
+        {fault !== null && wait === undefined && (
+          <FaultNotice key={number} fault={fault} />
+        )}
+        {wait !== undefined && <WaitToUnlock seconds={wait} onOver={endWait} />}
+        {isOff && (
+          <div className={styles["off"]}>
+            <Button kind="primary" offReason={text("unlock.no_repair")}>
+              {text("action.unlock")}
+            </Button>
+          </div>
+        )}
+        {!hasNoField && (
+          <div className={styles["way"]}>
+            <UnlockForm
+              appName={appName}
+              isPageStart={number === 0}
+              onStarted={start}
+              onOpened={opened}
+              onStopped={stopped}
+            />
+          </div>
+        )}
+      </div>
+      <Foot />
+    </div>
+  );
+}

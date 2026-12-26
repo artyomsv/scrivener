@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { VaultActions } from "../../design/domain/LockState";
+import { keepLockReason } from "../../session/returnPath";
 import { openPath } from "../browserPage";
 import { lockNow } from "../lockNow";
 import { UNLOCK_PATH } from "./navigation";
@@ -24,6 +25,7 @@ export function useVaultActions(): VaultWork {
     setFailed(false);
     lockNow(client).then(
       () => {
+        keepLockReason("USER_LOCK");
         openPath(UNLOCK_PATH);
       },
       () => {

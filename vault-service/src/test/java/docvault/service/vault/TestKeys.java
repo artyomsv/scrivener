@@ -1,0 +1,138 @@
+package docvault.service.vault;
+
+import docvault.crypto.ContentPart;
+import docvault.crypto.KeyBytes;
+import docvault.crypto.LockContext;
+import docvault.crypto.MethodList;
+import docvault.crypto.SealContext;
+import docvault.crypto.SealKeyPair;
+import docvault.crypto.Suite1;
+import docvault.service.db.Binder;
+import docvault.service.db.Tx;
+import docvault.service.vault.dao.DataKeyDao;
+import docvault.service.vault.dao.UnlockCheckDao;
+import docvault.service.vault.dao.UnlockMethodDao;
+import docvault.service.vault.dao.VaultDao;
+import docvault.service.vault.dao.VaultRef;
+import docvault.service.vault.dao.VaultRow;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Gives a made-up vault real keys, so that an unlock key opens it. */
+public final class TestKeys {
+
+    /** 32 letters, so a test can send them as a text and look for them. */
+    static final String CODE_KEY = "TEST-unlock-key-of-32-bytes-0001";
+
+    static final String RECOVERY_KEY = "TEST-unlock-key-of-32-bytes-0002";
+
+    /** The vault key of each vault that names no other one. */
+    static final KeyBytes VAULT_KEY = KeyBytes.random();
+
+    private static final Suite1 SUITE = new Suite1();
+    private static final UnlockMethodDao METHODS = new UnlockMethodDao();
+
+    private TestKeys() {}
+
+    /** An ACTIVE vault with a tested vault code and a tested recovery key. */
+    static void put(Tx tx, KeyBytes vaultKey) {
+        tx.update("DELETE FROM vault.unlock_method", Binder.NONE);
+        tx.update("DELETE FROM vault.data_key", Binder.NONE);
+        VaultRow vault = new VaultDao().myRow(tx).orElseThrow();
+        List<MethodList.Method> list = new ArrayList<>();
+        list.add(addMethod(tx, vault.ref(), MethodKind.VAULT_CODE, vaultKey));
+        list.add(addMethod(tx, vault.ref(), MethodKind.RECOVERY_KEY, vaultKey));
+        byte[] check =
+                SUITE.methodListCheck(
+                        vaultKey,
+                        new MethodList(vault.ref().id().value(), vault.ref().epoch(), list));
+        byte[] content = lockContent(tx, vault, vaultKey);
+        tx.update(
+                """
+                UPDATE vault.vault
+                   SET state = 'ACTIVE', method_list_check = ?, locked_content = ?
+                """,
+                statement -> {
+                    statement.setBytes(1, check);
+                    statement.setBytes(2, content);
+                });
+    }
+
+    private static MethodList.Method addMethod(
+            Tx tx, VaultRef vault, MethodKind kind, KeyBytes vaultKey) {
+        MethodId id = new MethodId(UUID.randomUUID());
+        METHODS.add(tx, vault, id, kind);
+        byte[] publicKey = publicKeyOf(vault, id, kind);
+        byte[] sealed = seal(vault, id, publicKey, vaultKey.copy());
+        if (!METHODS.enrol(tx, vault, id, publicKey, sealed) || !METHODS.activate(tx, vault, id)) {
+            throw new IllegalStateException("The method did not become ACTIVE");
+        }
+        return new MethodList.Method(
+                id.value(),
+                MethodList.Kind.valueOf(kind.name()),
+                MethodList.State.ACTIVE,
+                publicKey,
+                vault.epoch());
+    }
+
+    static MethodId codeOf(Tx tx, VaultRef vault) {
+        return METHODS.all(tx, vault).stream()
+                .filter(method -> method.kind() == MethodKind.VAULT_CODE)
+                .findFirst()
+                .orElseThrow()
+                .id();
+    }
+
+    static byte[] publicKeyOf(VaultRef vault, MethodId id, MethodKind kind) {
+        String text = kind == MethodKind.VAULT_CODE ? CODE_KEY : RECOVERY_KEY;
+        try (KeyBytes unlockKey = KeyBytes.copyOf(text.getBytes(StandardCharsets.US_ASCII));
+                SealKeyPair pair = SUITE.methodKeyPair(unlockKey, vault.id().value(), id.value())) {
+            return pair.publicKey();
+        }
+    }
+
+    static byte[] seal(VaultRef vault, MethodId id, byte[] publicKey, byte[] content) {
+        return SUITE.seal(
+                publicKey,
+                content,
+                new SealContext.Method(vault.id().value(), id.value(), vault.epoch()));
+    }
+
+    private static byte[] lockContent(Tx tx, VaultRow vault, KeyBytes vaultKey) {
+        UUID id = vault.ref().id().value();
+        DataKeyName name = new DataKeyName("vault", id, ContentPart.CONTENT, vault.version());
+        VaultContentV1 content = new VaultContentV1(Optional.empty(), Optional.empty(), List.of());
+        try (KeyBytes dataKey = KeyBytes.random()) {
+            LockContext.DataKey ofKey =
+                    new LockContext.DataKey(
+                            id,
+                            "vault",
+                            id,
+                            ContentPart.CONTENT,
+                            vault.version(),
+                            vault.ref().epoch());
+            byte[] lockedKey = SUITE.lock(vaultKey, dataKey.copy(), ofKey);
+            new DataKeyDao().add(tx, vault.ref(), name, lockedKey);
+            return SUITE.lock(
+                    dataKey,
+                    new VaultFormat().write(content),
+                    new LockContext.Content(id, "vault", id, ContentPart.CONTENT, vault.version()));
+        }
+    }
+
+    /**
+     * A vault that opens, with an unlock that waits for {@link #CODE_KEY}. The keys of the vault
+     * are new, so an older check of this user passes no more.
+     */
+    public static UUID startUnlock(Tx tx, String sid) {
+        put(tx, VAULT_KEY);
+        VaultRef vault = new VaultDao().mine(tx).orElseThrow();
+        MethodId code = codeOf(tx, vault);
+        CheckId id = new CheckId(UUID.randomUUID());
+        new UnlockCheckDao().add(tx, vault, id, sid, CheckPurpose.UNLOCK, code, UnlockCheck.LIFE);
+        return id.value();
+    }
+}
