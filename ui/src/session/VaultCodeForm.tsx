@@ -42,12 +42,14 @@ interface CommonProps {
   /** Starts the check on the server. It gets the kind and never the code. */
   startCheck: StartCheck;
   onPassed: (kind: SecretKind, answer: unknown) => void;
-  /** The sentence for what a call threw, for example an ApiFault. */
-  faultText: (fault: unknown) => string;
+  /** The sentence for what a call threw, for example an ApiFault. Null: the page shows it itself. */
+  faultText: (fault: unknown) => string | null;
+  /** The field has the focus when the page starts (app/usePageStart). */
+  isPageStart?: boolean;
   /** "step": the button stands in a bar below the content, as in the set-up. */
   look?: "plain" | "step";
   /** The code did not pass, and the field is empty. The form for saving needs its code again. */
-  onStopped?: (() => void) | undefined;
+  onStopped?: ((problem: VaultCodeProblem) => void) | undefined;
   /** Stands beside the button. */
   children?: ReactNode;
 }
@@ -75,8 +77,8 @@ const PUT_CODES = new WeakMap<HTMLInputElement, string>();
 function problemText(
   text: TextFunction,
   problem: VaultCodeProblem,
-  faultText: (fault: unknown) => string,
-): string {
+  faultText: (fault: unknown) => string | null,
+): string | null {
   switch (problem.mistake) {
     case "EMPTY":
       return text("vault_code.empty");
@@ -111,6 +113,7 @@ export function VaultCodeForm({
   startCheck,
   onPassed,
   faultText,
+  isPageStart = false,
   look = "plain",
   onStopped,
   children,
@@ -146,7 +149,7 @@ export function VaultCodeForm({
     setBusy(false);
     setProblem(result.problem);
     if (result.problem === null) onPassed(result.kind, result.answer);
-    else onStopped?.();
+    else onStopped?.(result.problem);
   }
 
   /** Gives the text to the caller only, and leaves an empty field that shows no text. */
@@ -188,12 +191,15 @@ export function VaultCodeForm({
           label={text(rules.label)}
           hint={text(rules.help)}
           error={
-            problem === null ? undefined : problemText(text, problem, faultText)
+            problem === null
+              ? undefined
+              : (problemText(text, problem, faultText) ?? undefined)
           }
           inputRef={field}
           autoComplete={rules.autoComplete}
           readOnly={use === "SAVE"}
           disabled={isBusy}
+          isPageStart={isPageStart}
           isShown={isShown}
           onShow={setShown}
           showLabel={text("vault_code.show")}

@@ -324,6 +324,31 @@ describe("the return path", () => {
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
+  it("is used after the unlock, and the field had the focus", async () => {
+    user("LOCKED");
+    answers["/api/public-config"] = {
+      appName: "TEST app",
+      features: ["unlock-page"],
+    };
+    const check = { id: ID, vaultId: ID };
+    answers["/api/vault/checks"] = check;
+    answers[`/api/vault/checks/${ID}/unlock-key`] = check;
+    const router = await open(DOCUMENT);
+    await heading("Unlock your vault");
+    const field = screen.getByLabelText("Vault code");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field);
+    });
+    user("OPEN");
+    // V12 of part 01, section 21.2. The secret counts from 0, so nobody can use it.
+    fireEvent.input(field, {
+      target: { value: "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-FVAM" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    await heading("Document");
+    expect(router.state.location.pathname).toBe(DOCUMENT);
+  });
+
   it("also from the welcome page, for a user who is logged in", async () => {
     user("OPEN");
     keepReturnPath(DOCUMENT, [DOCUMENT]);

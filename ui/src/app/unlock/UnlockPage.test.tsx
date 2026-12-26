@@ -1,0 +1,232 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { makeQueryClient } from "../../api/queryClient";
+import { connectSession } from "../../api/sessionPort";
+import { LiveRegions } from "../../design/primitives/LiveRegions";
+import type { Language } from "../../i18n/language";
+import { keepLockReason, readLockReason } from "../../session/returnPath";
+import { onTabMessage, tellTabs } from "../../session/tabMessages";
+import { isHeldByReact } from "../../test/heldByReact";
+import { renderWithText } from "../../test/renderWithText";
+import { watchConsole } from "../../test/watchConsole";
+import { UnlockPage } from "./UnlockPage";
+
+// V10 and V12 of part 01, section 21.2. The secret counts from 0, so nobody can use it.
+const FORM = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK";
+const VAULT_CODE = `${FORM}-FVAM`;
+const RECOVERY_KEY = `${FORM}-PKBN`;
+
+const VAULT = "00000000-0000-4000-8000-000000000003";
+const CHECK = "00000000-0000-4000-8000-000000000001";
+const START = "POST /api/vault/checks";
+const KEY = `PUT /api/vault/checks/${CHECK}/unlock-key`;
+
+interface Fault {
+  code: string;
+  retryAfter?: number;
+}
+
+let appState: string;
+let fault: Fault | undefined;
+let calls: { name: string; body: unknown }[];
+let lines: unknown[][];
+
+function answerOf(name: string): Response {
+  if (name === "GET /api/me") {
+    return Response.json({ appState, roles: [], version: "TEST-0.0.1" });
+  }
+  if (name === START) return Response.json({ id: CHECK, vaultId: VAULT });
+  if (fault === undefined) {
+    appState = "OPEN";
+    return Response.json({ id: CHECK, vaultId: VAULT, state: "USED" });
+  }
+  const { code, retryAfter } = fault;
+  const headers = new Headers({ "Content-Type": "application/problem+json" });
+  if (retryAfter !== undefined) headers.set("Retry-After", String(retryAfter));
+  return new Response(JSON.stringify({ code }), { status: 409, headers });
+}
+
+beforeEach(() => {
+  appState = "LOCKED";
+  fault = undefined;
+  calls = [];
+  lines = watchConsole();
+  sessionStorage.clear();
+  const { signal } = new AbortController();
+  connectSession({ openPeriod: () => ({ number: 1, signal }) });
+  vi.stubGlobal("fetch", (path: string, init: RequestInit) => {
+    const name = `${init.method ?? "GET"} ${path}`;
+    if (init.method !== "GET") {
+      const { body } = init;
+      calls.push({
+        name,
+        body: typeof body === "string" ? JSON.parse(body) : body,
+      });
+    }
+    return Promise.resolve(answerOf(name));
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function open(language: Language = "en"): Promise<HTMLElement> {
+  const client = makeQueryClient();
+  client.setQueryData(["login", "me"], { appState, roles: [] });
+  const router = createMemoryRouter(
+    [
+      { path: "/unlock", element: <UnlockPage appName="TEST app" /> },
+      { path: "/", element: <h1>TEST home</h1> },
+    ],
+    { initialEntries: ["/unlock"] },
+  );
+  const { container } = await renderWithText(
+    <StrictMode>
+      <QueryClientProvider client={client}>
+        <LiveRegions>
+          <RouterProvider router={router} />
+        </LiveRegions>
+      </QueryClientProvider>
+    </StrictMode>,
+    language,
+  );
+  return container;
+}
+
+function field(): HTMLInputElement {
+  return screen.getByLabelText("Vault code");
+}
+
+function enter(code: string): void {
+  fireEvent.input(field(), { target: { value: code } });
+  fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+}
+
+async function enterAndFail(next: Fault): Promise<void> {
+  fault = next;
+  await open();
+  enter(VAULT_CODE);
+}
+
+it("sends only the unlock key, tells the other tabs and goes to the home page", async () => {
+  const told = vi.fn();
+  const end = onTabMessage("opened", told);
+  const container = await open();
+  enter(VAULT_CODE);
+  expect(isHeldByReact(container, VAULT_CODE)).toBe(false);
+  await screen.findByText("Opening the vault...");
+  await screen.findByRole("heading", { name: "TEST home" });
+  expect(calls.map(({ name }) => name)).toEqual([START, KEY]);
+  expect(calls[0]?.body).toEqual({
+    purpose: "UNLOCK",
+    methodKind: "VAULT_CODE",
+  });
+  expect((calls[1]?.body as Uint8Array).length).toBe(32);
+  await waitFor(() => {
+    expect(told).toHaveBeenCalledOnce();
+  });
+  end();
+  expect(lines).toEqual([]);
+});
+
+it("a recovery key in this field works too", async () => {
+  await open();
+  enter(RECOVERY_KEY);
+  await screen.findByRole("heading", { name: "TEST home" });
+  expect(calls[0]?.body).toEqual({
+    purpose: "UNLOCK",
+    methodKind: "RECOVERY_KEY",
+  });
+});
+
+it("goes on when another tab has opened the vault", async () => {
+  await open();
+  appState = "OPEN";
+  tellTabs("opened");
+  await screen.findByRole("heading", { name: "TEST home" });
+  expect(calls).toEqual([]);
+});
+
+it("a mistake in the code stops before the first request", async () => {
+  await open();
+  enter(FORM);
+  await screen.findByText("The check group is missing: the last 4 characters.");
+  expect(calls).toEqual([]);
+});
+
+it.each([
+  ["unlock_failed", "This key does not open your vault."],
+  ["check_expired", "The time was over."],
+  ["vault_capacity_reached", "Too many vaults are open at the moment."],
+  ["too_many_requests", "Too many tries. Wait some minutes."],
+  ["TEST_unknown", "Something went wrong."],
+])("%s: says it and gives an empty field", async (code, sentence) => {
+  await enterAndFail({ code });
+  await screen.findByText(sentence, { exact: false, selector: "strong" });
+  await waitFor(() => {
+    expect(document.activeElement).toBe(field());
+  });
+  expect(field().value).toBe("");
+  expect(field().getAttribute("aria-invalid")).not.toBe("true");
+  fault = undefined;
+  enter(VAULT_CODE);
+  await screen.findByRole("heading", { name: "TEST home" });
+});
+
+it("too many tries: counts the minutes, and then the field comes back", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await enterAndFail({ code: "too_many_requests", retryAfter: 90 });
+  await screen.findByText("Too many tries.");
+  screen.getByText("Wait 2 minutes.");
+  screen.getByText("Possible again in 2 minutes.");
+  expect(screen.queryByLabelText("Vault code")).toBeNull();
+  const button = screen.getByRole("button", { name: "Unlock" });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { name: "Unlock your vault" }),
+  );
+  const { length } = calls;
+  fireEvent.click(button);
+  expect(calls).toHaveLength(length);
+
+  await act(() => vi.advanceTimersByTimeAsync(40_000));
+  screen.getByText("Possible again in 1 minute.");
+  await act(() => vi.advanceTimersByTimeAsync(52_000));
+  expect(field().value).toBe("");
+  expect(screen.queryByText("Too many tries.")).toBeNull();
+});
+
+it("a damaged list of keys leaves no way to go on", async () => {
+  await enterAndFail({ code: "method_list_damaged" });
+  await screen.findByText("The list of your keys was changed in a wrong way.");
+  screen.getByText("No button repairs this. The vault stays closed.");
+  expect(screen.queryByLabelText("Vault code")).toBeNull();
+});
+
+it.each([
+  ["IDLE", "Locked after 15 minutes without activity."],
+  ["USER_LOCK", "You locked your vault."],
+] as const)("says once why the vault is locked: %s", async (reason, text) => {
+  keepLockReason(reason);
+  await open();
+  screen.getByText(text);
+  expect(readLockReason()).toBeNull();
+});
+
+it("gives no reason for a foreign text", async () => {
+  sessionStorage.setItem("docvault.lock", "CANARY-reason");
+  const container = await open();
+  expect(container.textContent).not.toContain("CANARY");
+  expect(container.textContent).not.toContain("Locked after");
+});
+
+it("has all texts in German", async () => {
+  keepLockReason("USER_LOCK");
+  const container = await open("de");
+  screen.getByRole("heading", { name: "Tresor entsperren" });
+  expect(container.textContent).not.toMatch(/(unlock|vault_code)\.[a-z]/);
+});

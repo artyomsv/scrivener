@@ -1,0 +1,106 @@
+/* The sizes of design/reference, page p03. Black in both themes: the vault is closed. */
+.page {
+  --ground: var(--brand-slab-locked);
+
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--space-5) var(--space-4);
+  background: var(--brand-slab-locked);
+  color: var(--brand-on-slab-locked);
+  gap: var(--space-6);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.word {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--space-5);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  gap: var(--space-3);
+}
+
+.main h1 {
+  max-width: 9ch;
+  margin: auto 0 var(--space-5);
+  font-size: var(--text-4xl);
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+/* Only a script gives it the focus. A ring would look like a control. */
+.main h1:focus {
+  outline: 0;
+}
+
+.reason {
+  margin-bottom: var(--space-5);
+  font-size: var(--text-lg);
+  line-height: 1.4;
+}
+
+.notice {
+  max-width: 36rem;
+  margin-bottom: var(--space-5);
+}
+
+.way {
+  width: 100%;
+  max-width: 36rem;
+}
+
+.way input {
+  background: transparent;
+}
+
+.way form > :last-child button,
+.off button {
+  min-height: 3.5rem;
+}
+
+.foot {
+  display: grid;
+  font-size: var(--text-sm);
+  gap: var(--space-3);
+}
+
+.minutes {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+}
+
+.minutes i {
+  height: 1.25rem;
+  border: 2px solid var(--brand-slab-line);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+}
+
+.links a {
+  min-height: 2.75rem;
+}
+
+@media (max-width: 39.99rem) {
+  .way form > :last-child button {
+    flex: 1 1 100%;
+  }
+}
+
+@media (min-width: 64rem) {
+  .page {
+    padding: var(--space-6) var(--space-5) var(--space-5);
+  }
+}
