@@ -85,6 +85,40 @@ class SessionSweepTest {
         assertTrue(isInMemory(other));
     }
 
+    /** The younger one still counts for the limit of failed keys (L08). */
+    @Test
+    void onlyAnUnlockCheckThatNobodyCountsAnyMoreIsDeleted() {
+        for (int minutes : List.of(19, 21)) {
+            users.asUser(
+                    user,
+                    tx ->
+                            tx.update(
+                                    """
+                                    INSERT INTO session.unlock_check
+                                           (id, sub, sid, vault_id, purpose, expires_at)
+                                    SELECT gen_random_uuid(), owner_sub, 'TEST-' || ?, id, 'UNLOCK',
+                                           now() - make_interval(mins => ?)
+                                      FROM vault.vault
+                                    """,
+                                    statement -> {
+                                        statement.setString(1, Integer.toString(minutes));
+                                        statement.setInt(2, minutes);
+                                    }));
+        }
+
+        sweep.round();
+
+        assertEquals(
+                List.of("TEST-19"),
+                users.asUser(
+                        user,
+                        tx ->
+                                tx.list(
+                                        "SELECT sid FROM session.unlock_check",
+                                        Binder.NONE,
+                                        row -> row.getString(1))));
+    }
+
     /** For example after a restart of the database, which empties the table. */
     @Test
     void aVaultWithoutARowLeavesTheMemory() {
