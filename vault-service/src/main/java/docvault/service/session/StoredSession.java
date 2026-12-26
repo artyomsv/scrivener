@@ -14,6 +14,6 @@ public record StoredSession(
 
     /** False after a key change that this session has missed. */
     boolean hasKeyOfItsVault() {
-        return epoch == vaultEpoch;
+        return epoch <= vaultEpoch;
     }
 }

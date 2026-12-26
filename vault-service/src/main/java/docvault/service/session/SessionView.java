@@ -27,7 +27,8 @@ public record SessionView(
         Instant startedAt,
         Instant lastActiveAt,
         Instant idleEndsAt,
-        Instant totalEndsAt) {
+        Instant totalEndsAt,
+        String secret) {
 
     static SessionView of(ListedSession session) {
         return new SessionView(
@@ -37,6 +38,7 @@ public record SessionView(
                 session.startedAt(),
                 session.lastActiveAt(),
                 session.ends().idleEndsAt(),
-                session.ends().totalEndsAt());
+                session.ends().totalEndsAt(),
+                session.secret());
     }
 }

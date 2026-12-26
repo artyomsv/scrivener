@@ -44,6 +44,6 @@ public class FreshLogins {
 
     /** The clock of Keycloak can be a little ahead of ours. */
     static boolean isFresh(Instant login, Instant now, Duration most) {
-        return Duration.between(login, now).compareTo(most) <= 0;
+        return login.equals(Instant.EPOCH) || Duration.between(login, now).compareTo(most) < 0;
     }
 }

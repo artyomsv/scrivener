@@ -117,7 +117,7 @@ class DormantSessions {
         }
         KeyBytes vaultKey = found.get();
         vaultKeys.add(vaultKey);
-        if (!proofs.isRight(tx, vaultKey) || vaults.hasOtherKey(ref, vaultKey)) {
+        if (vaults.hasOtherKey(ref, vaultKey)) {
             Outcome failed = fail(tx, ref, name, ErrorCode.METHOD_LIST_DAMAGED);
             log.add(tx, alarmLine(session.get().id().value()));
             return failed;
@@ -138,7 +138,7 @@ class DormantSessions {
                         session.id().value(),
                         login.sub(),
                         login.sid(),
-                        vault.epoch(),
+                        session.epoch(),
                         session.ends().totalEndsAt());
         return keys.lockedVaultKey(tx, name.lookupId(), name.sid())
                 .flatMap(locked -> SessionKeys.open(sessionSecret, locked, bound));

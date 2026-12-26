@@ -96,7 +96,9 @@ class NeedsFilter {
             RoutingContext context, SecurityIdentity identity, AppState state) {
         Optional<ErrorCode> setupFault = setupFault(context.request().path(), state);
         IdleEnd idleEnd =
-                setupFault.isEmpty() && isActionOfTheUser(context.request().headers())
+                setupFault.isEmpty()
+                                && (context.request().path().equals("/api/vault/activity")
+                                        || isActionOfTheUser(context.request().headers()))
                         ? IdleEnd.MOVES
                         : IdleEnd.STAYS;
         return sessions.permits(context, identity, idleEnd)

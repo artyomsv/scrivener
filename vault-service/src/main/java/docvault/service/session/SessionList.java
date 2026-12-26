@@ -5,7 +5,6 @@ import docvault.service.db.Sql;
 import docvault.service.session.dao.SessionListDao;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-import docvault.service.web.VaultCookie;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -41,17 +40,10 @@ class SessionList {
     void end(RoutingContext context, Login login, VaultSessionId id) {
         byte[] lookupId = lookupIdOf(context, login);
         ChosenSession chosen =
-                sql.asUser(tx -> {
-                    ChosenSession found =
-                            sessions.delete(tx, id, lookupId)
-                                    .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
-                    lock.logged(tx, List.of(found.ended()));
-                    return found;
-                });
+                sql.asWorker(tx -> sessions.delete(tx, id, lookupId))
+                        .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+        sql.asUser(tx -> lock.logged(tx, List.of(chosen.ended())));
         lock.dropWithoutSession(chosen.ended().vault());
-        if (chosen.isOfThisBrowser()) {
-            VaultCookie.delete(context);
-        }
     }
 
     /** No row has an empty lookup ID. */

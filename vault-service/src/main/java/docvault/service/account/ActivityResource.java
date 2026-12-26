@@ -37,7 +37,7 @@ public class ActivityResource {
     public Me keepOpen(UserActivity activity) {
         Login login = user.login().orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
         Me me = state.of(login);
-        if (me.idleEndsAt() == null) {
+        if (me == null) {
             // A lock came after the check of this request.
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }

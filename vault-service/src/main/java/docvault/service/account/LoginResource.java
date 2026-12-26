@@ -70,7 +70,8 @@ public class LoginResource {
             return Uni.createFrom().item(to(START_PAGE));
         }
         // Without Keycloak nobody can log in again, so the login stays.
-        return service.isAway()
+        return Uni.createFrom()
+                .item(service == null)
                 .chain(away ->
                         away
                                 ? Uni.createFrom().item(to(WELCOME_PAGE))

@@ -9,4 +9,5 @@ public record ListedSession(
         DeviceType device,
         Instant startedAt,
         Instant lastActiveAt,
-        SessionEnds ends) {}
+        SessionEnds ends,
+        String secret) {}
