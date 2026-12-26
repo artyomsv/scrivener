@@ -9,7 +9,11 @@ enum VaultAccess {
     LOCKED,
     OPEN;
 
-    /** For a browser without a vault session. No vault session exists yet, so this is each one. */
+    static VaultAccess of(boolean isOpen, VaultState state, List<UnlockMethod> methods) {
+        return isOpen ? OPEN : withoutSession(state, methods);
+    }
+
+    /** For a browser without a vault session. */
     static VaultAccess withoutSession(VaultState state, List<UnlockMethod> methods) {
         boolean hasKey =
                 state != VaultState.SETUP
