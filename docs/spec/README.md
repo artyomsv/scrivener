@@ -1127,7 +1127,7 @@ public record Operand(Optional<UUID> valueId, Optional<String> constantId, Optio
                       Optional<Money> money, Optional<BigDecimal> number) { }
 
 public record ChecklistItem(String id, String nameKey, ItemState state, List<UUID> documentIds,
-                            boolean seenInPreviousYear) { }
+                            boolean seenInPreviousYear, Optional<UUID> personId, Optional<String> issuer) { }
 public record Overview(List<OverviewSection> sections, int uncheckedValues) { }
 public record OverviewSection(String id, String nameKey, Optional<Money> total, List<UUID> valueIds) { }
 public record Finding(String id, String kind, String textKey, List<UUID> valueIds, List<UUID> documentIds) { }

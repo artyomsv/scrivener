@@ -1,17 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, Suspense, useState } from "react";
 import { RouterProvider as LinkProvider } from "react-aria-components";
 import { useLocation, useMatches, useNavigate } from "react-router";
 import { useText } from "../i18n/useText";
 import { missingFunctions } from "../session/browserFunctions";
-import { isPathOf, keepStartReason } from "../session/returnPath";
+import { isPathOf } from "../session/returnPath";
 import { loadAgain, openPath } from "./browserPage";
 import { RouteBoundary } from "./errors/boundaries";
 import { OldBrowserScreen } from "./errors/startScreens";
 import { type Flags, flagOf } from "./flags";
+import { logOut } from "./logOut";
 import { PageContent } from "./PageContent";
 import { HOME, NOT_FOUND, type Page, PAGES } from "./pages";
 import { RequireState } from "./RequireState";
+import { StartWait } from "./StartWait";
 import { AppFrame, type ShellFacts } from "./shell/AppFrame";
 import { frameOf } from "./shell/frameOf";
 import { LOGOUT_PATH } from "./shell/navigation";
@@ -19,6 +21,9 @@ import { useShellNotices } from "./shell/useShellNotices";
 import { useVaultActions } from "./shell/useVaultActions";
 import { WelcomeFooter } from "./shell/WelcomeFooter";
 import { meQuery, publicConfigQuery } from "./startQueries";
+import { useLockedPage } from "../session/lockedPage";
+import { lockDoubtOf } from "./lockDoubt";
+import { useHold } from "./useHold";
 import { usePageStart } from "./usePageStart";
 
 const PRIVACY = "/privacy";
@@ -59,17 +64,28 @@ function PageStart({
  * What the shell needs. RequireState asks for the user. A page for everybody asks nothing, but it knows a
  * user who came from another page.
  */
-function useShell(page: Page, flags: Flags): ShellFacts | undefined {
-  const { data: user } = useQuery({ ...meQuery, enabled: false });
+function useShell(
+  page: Page,
+  flags: Flags,
+): { facts: ShellFacts | undefined; question: ReactElement } {
+  const { data: me } = useQuery({ ...meQuery, enabled: false });
+  const hold = useHold();
+  const user = me === undefined ? undefined : hold(me);
   const { data: config } = useQuery({
     ...publicConfigQuery,
     enabled: user !== undefined && Object.keys(flags).length > 0,
   });
-  const { actions, lock, hasFailed } = useVaultActions();
-  const notices = useShellNotices(hasFailed, lock);
-  if (user === undefined) return undefined;
+  const { actions, lock, question } = useVaultActions(
+    user?.appState === "OPEN",
+  );
+  const notices = useShellNotices(lock);
+  const lockDoubt = lockDoubtOf(useLockedPage(), me?.appState);
+  if (user === undefined) return { facts: undefined, question };
   const features = config?.features ?? [];
-  return { page, user, features, flags, actions, notices };
+  return {
+    facts: { page, user, features, flags, actions, notices, lockDoubt },
+    question,
+  };
 }
 
 function isServerPath(path: string): path is `/api/${string}` {
@@ -80,15 +96,16 @@ function isServerPath(path: string): path is `/api/${string}` {
 export function AppLayout({ flags }: { flags: Flags }): ReactElement {
   const { pathname, key } = useLocation();
   const navigate = useNavigate();
+  const client = useQueryClient();
   const page = useOpenPage();
   const isFirst = useIsFirst(key);
   const [missing] = useState(missingFunctions);
-  const shell = useShell(page, flags);
+  const { facts: shell, question } = useShell(page, flags);
 
   function open(path: string): void {
     // The login and the logout are pages of the service.
-    if (path === LOGOUT_PATH) keepStartReason("LOGGED_OUT");
-    if (isServerPath(path)) openPath(path);
+    if (path === LOGOUT_PATH) logOut(client);
+    else if (isServerPath(path)) openPath(path);
     else void navigate(path);
   }
 
@@ -123,7 +140,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
                   open(HOME);
                 }}
               >
-                <Suspense fallback={null}>
+                <Suspense fallback={<StartWait />}>
                   <PageStart
                     page={permitted ?? NOT_FOUND}
                     entry={key}
@@ -136,6 +153,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
           </RequireState>
         )}
       </AppFrame>
+      {question}
     </LinkProvider>
   );
 }

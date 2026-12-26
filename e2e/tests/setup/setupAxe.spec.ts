@@ -38,17 +38,15 @@ async function pressShow(page: Page, { show, field }: Words) {
   await page.clock.runFor("10");
 }
 
-/** On the smallest phone the help text has the most lines. Leaves a picture for a person. */
+/**
+ * On the smallest phone the help text has the most lines. At the start of the page, a bar that stays in
+ * the window would lie over the form. Leaves a picture for a person.
+ */
 async function expectRoomAboveBar(page: Page, { field }: Words, name: string) {
   const code = page.getByLabel(field, { exact: true });
   await page.setViewportSize({ width: 320, height: 568 });
-  // At the start of the page the bar lies over the form, so the test can see it.
   await page.evaluate(() => {
     window.scrollTo(0, 0);
-  });
-  expect(await roomAboveBar(code)).toBeLessThan(0);
-  await page.evaluate(() => {
-    window.scrollTo(0, document.documentElement.scrollHeight);
   });
   expect(await roomAboveBar(code)).toBeGreaterThanOrEqual(16);
   await showWholePage(page);
