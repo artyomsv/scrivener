@@ -19,7 +19,7 @@ from docproc.page_text import (
     clean,
     lines_of,
 )
-from docproc.places import Box, Sheet, around
+from docproc.places import Box, Sheet, around, turned_place
 from docproc.text_layer import Character
 
 BOX: Box = (0.1, 0.2, 0.3, 0.4)
@@ -45,6 +45,17 @@ def test_a_place_on_the_upright_page(turned: int, place: Box) -> None:
 
     # From the left 20 of 200 points, from the top 80 of 400 points.
     assert sheet.place((120, 1240, 150, 1320)) == place
+
+
+@pytest.mark.parametrize("turned", [0, 90, 180, 270])
+@pytest.mark.parametrize("other", [0, 90, 180, 270])
+def test_a_place_can_be_turned_later(turned: int, other: int) -> None:
+    box = (120, 1240, 150, 1320)
+    first = Sheet(100, 1000, 300, 1400, turned).place(box)
+
+    assert turned_place(first, (other - turned) % 360) == (
+        Sheet(100, 1000, 300, 1400, other).place(box)
+    )
 
 
 def test_a_place_has_four_decimals_and_stays_on_the_page() -> None:
@@ -175,8 +186,8 @@ def test_a_gap_or_another_line_ends_a_word(
         (0.51, 10, True, None),  # above 0.05 of the size it can be two numbers
         (0.26, 5, True, None),  # of the smaller one
         (1.49, 10, True, None),
-        (2.51, 10, True, ["1", "2"]),
-        (2.49, 10, True, None),  # each digit is a text of its own
+        (15.1, 10, True, ["1", "2"]),
+        (14.9, 10, True, None),  # two boxes of a form
         (0.51, 10, False, None),
         (-1.51, 10, True, None),
     ],
@@ -192,6 +203,12 @@ def test_a_number_with_two_readings_is_a_doubt(
             lines_of([first, second], SHEET)
     else:
         assert texts(lines_of([first, second], SHEET)) == [found]
+
+
+def test_a_mark_on_its_letter_is_in_the_same_word() -> None:
+    characters = written("Mu") + written("\u0308", 1) + written("ller", 2)
+
+    assert texts(lines_of(characters, SHEET)) == [["M\u00fcller"]]
 
 
 def test_a_slanted_text_has_only_white_space_to_go_by() -> None:

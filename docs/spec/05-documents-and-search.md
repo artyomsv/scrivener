@@ -323,11 +323,17 @@ How the tests count (`docproc/docproc/text_layer.py`):
 - A page with too much on it needs OCR, and nobody looks at each part: more than 200,000 characters or 50,000 words, or more than 200,000 parts (pieces of text, lines, areas, pictures and forms), or more than 10,000 fields, notes and links (T). With too many parts the page counts as covered by one picture, so 300 characters still save it from OCR.
 - **No number is guessed.** When a number has two readings, the page gives no text and goes to OCR. The reading says why. This is so in these cases:
   - Two digits of one text have a gap of more than 0.05 of the smaller size between them, and the other gaps of the number are smaller. For two texts any gap from 0.05 to 0.15 is enough.
-  - Digits that are each a text of their own have a gap below 0.25, or a number ends at its point and more digits come right behind it (`1'234.` and `50`).
+  - A number ends at its point and more digits come right behind it (`1'234.` and `50`).
+  - Two or more small digits stand higher, lower or on the line right behind a number, up to 1.0 of its size: they can be its cents (`100` and a raised `50`). One raised digit is the sign of a note.
+  - Digits of two sizes touch.
+  - Two digits that stand alone have a gap below 1.5, or three or more stand on one line with any gap. A form can have a box for each digit. A row of columns with one digit each goes to OCR too.
+  - A point, a comma or a sign for thousands stands alone between two numbers.
   - Two numbers stand on each other.
   - 1 to 3 digits and then 3 digits have a gap that is as wide as a letter, and the file has no space there. `1 000.00` and a quantity beside its price look the same then.
   - A number stands a little beside its line and fits to another line too, or it touches a text of another line. Or a large number stands beside two lines of small text.
   - A number is not straight. There are no gaps to measure.
+- **What stays in parts.** A minus can stand apart from its number: `- 100.00` and `100.00 -`. So can the begin of a number with a gap behind its sign for thousands: `1' 234.50` stays two words. A program that reads values must look at the word before and behind a number. When it is not sure, it asks the person.
+- Text in another direction than the page passes the same checks, as if the page is turned to it.
 - **Words come from the places of the letters.** White space in the file ends a word. So does a letter that stands more than 0.1 of the size of the text higher or lower, or more than 0.15 of it before the begin of the last letter. So `100` with a raised `2` of a note becomes `100 2` and not `1002`.
 - White space that PDFium adds by itself is only a hint. Some programs write each letter as a text of its own, and there PDFium adds line ends in the middle of an amount. A gap ends a word above these parts of the size: 0.05 with an added space, 0.15 with an added line end, a hidden character or the begin of a new text in the file, 1.0 with no hint (wide lettering inside one text). Text that is not straight has no gaps to measure, so there the added white space counts.
 - Letters that touch on one line are one word, in whatever order the file has them, but never across the white space between two words that follow each other in the file. Two numbers with less than 0.05 between them, and no white space in the file, become one: nobody sees such a gap. An "f" can also join the number behind it (`Tarif7`) if the file has no white space there: its ink goes into the gap. The number stays whole.
@@ -335,15 +341,16 @@ How the tests count (`docproc/docproc/text_layer.py`):
 
 **Upright** (`turn.py`). The direction of the most visible characters says how far the page is turned. With fewer than 50 of them, the turn in the file (`/Rotate`) counts. It also wins when it has the same number as another direction. A line that is more than 0.1 degrees off a full turn has no direction, like a mark across the page. A page with too much on it also takes the turn in the file. The turn of a scanned picture is not found here (6.2).
 
-**Time.** The 120 s of L46 are for the whole page. They need a process that can be killed: a signal of Python waits until PDFium comes back. Measured on a GitHub machine with one page in its own process ([run](https://github.com/artyomsv/scrivener/actions/runs/51938278634)):
+**Time.** The 120 s of L46 are for the whole page. They need a process that can be killed: a signal of Python waits until PDFium comes back. Measured on a GitHub machine with one page in its own process ([run](https://github.com/artyomsv/scrivener/actions/runs/51952832033)):
 
 | Page | Result | Time | Memory |
 |---|---|---|---|
-| 199,000 characters | text layer | 6.39 s | 145 MiB |
-| 179,000 letters that are each a text of their own | text layer | 4.14 s | 197 MiB |
-| Table with 900 rows and 40 columns | text layer | 6.22 s | 150 MiB |
-| One word of 180,000 letter marks | text layer | 4.32 s | 158 MiB |
-| 99,000 words | OCR | 4.35 s | 192 MiB |
+| 199,000 characters | text layer | 6.16 s | 145 MiB |
+| 179,000 letters that are each a text of their own | text layer | 4.26 s | 198 MiB |
+| Table with 900 rows and 40 columns | text layer | 5.31 s | 150 MiB |
+| One word of 180,000 letter marks | text layer | 4.35 s | 158 MiB |
+| 7 lines with 2,000 numbers each | text layer | 1.19 s | 57 MiB |
+| 99,000 words | OCR | 4.53 s | 192 MiB |
 | 1,000,000 characters | OCR | 0.25 s | 130 MiB |
 | 200,001 pictures, or 200,001 areas | OCR | max 0.13 s | 94 MiB |
 | 10 forms that each draw 10 forms, 14 times | no end; the process is killed | | |
@@ -426,7 +433,7 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 | `LIST` | It begins with a bullet, or its first line and at least one more begin with a sign, a number or a letter like `1.` and `b)` |
 | `PICTURE` | At least 1% of the page. Only the 100 largest |
 
-Blocks are in reading order: from above to below. A picture comes before the first block that begins below its upper edge. Text in another direction than the page comes last.
+Blocks are in reading order: from above to below. A picture comes before the first block that begins below its upper edge. Text in another direction than the page comes last, with its lines from above to below in its own direction.
 
 **What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the two limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 

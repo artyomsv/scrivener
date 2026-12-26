@@ -1,10 +1,12 @@
 """T-DOC-17: no number of a page changes, and none comes into another line. Else the page needs OCR."""
 
+import time
+
 import pytest
 from pypdfium2 import PdfDocument
 
 from docproc.pdf_page import Reading, read_page
-from tests.number_pages import LINE, page
+from tests.number_pages import LINE, Row, odd_page, page, wide_page
 from tests.pdfs import pdf, text
 
 PAGES, PART = 600, 50
@@ -31,6 +33,15 @@ def numbers(line: str) -> list[str]:
     return [word for word in line.split() if any(map(str.isdigit, word))]
 
 
+def check(text: str, rows: list[Row], seed: int) -> None:
+    """Each number is in its line, and there is no other one."""
+    lines = text.split("\n")
+    assert sorted(numbers(text)) == sorted(one for row in rows for one in row.numbers), seed
+    for row in rows:
+        (found,) = [numbers(line) for line in lines if row.label in line.split()]
+        assert found == row.numbers, seed
+
+
 @pytest.mark.covers("FR-22")
 @pytest.mark.parametrize("begin", range(0, PAGES, PART))
 def test_pages_of_chance(begin: int) -> None:
@@ -43,15 +54,36 @@ def test_pages_of_chance(begin: int) -> None:
             assert reading.doubt, seed
             continue
         kept += 1
-        lines = last(reading).split("\n")
-        assert sorted(numbers(" ".join(lines))) == sorted(
-            number for row in rows for number in row.numbers
-        ), seed
-        for row in rows:
-            ((*found,),) = [numbers(line) for line in lines if row.label in line.split()]
-            assert found == row.numbers, seed
+        check(last(reading), rows, seed)
     # The rule is worth nothing when each page goes to OCR.
-    assert kept > PART / 4
+    assert kept > PART / 5
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("kind", ["cents", "boxes", "side", "layers"])
+def test_odd_pages_of_chance(kind: str) -> None:
+    kept = 0
+    for seed in range(100):
+        data, rows = odd_page(kind, seed)
+        reading = read(data)
+        if reading.text:
+            kept += 1
+            check(last(reading), rows, seed)
+        else:
+            assert reading.doubt, seed
+    # Straight lines at the side can be read. The others never can.
+    assert (kept > 25) == (kind == "side")
+
+
+@pytest.mark.covers("FR-22")
+def test_wide_rows() -> None:
+    data, rows = wide_page(2000)
+    begin = time.monotonic()
+    reading = read(data)
+
+    assert time.monotonic() - begin < 8
+    assert reading.text
+    check(reading.text.text, rows, 0)
 
 
 @pytest.mark.covers("FR-22")
@@ -97,6 +129,38 @@ def test_a_large_amount_between_two_small_labels_is_a_doubt() -> None:
     labels = text(50, 600, "TEST-a", size=8), text(50, 591, "TEST-b", size=8)
 
     assert beside(*labels, text(300, 595.5, "0.03", size=22)).doubt
+
+
+@pytest.mark.covers("FR-22")
+def test_raised_cents_are_a_doubt_but_the_sign_of_a_note_is_not() -> None:
+    number, end = text(50, 600, "100"), 50 + 16.68
+
+    assert beside(number, text(end, 603.5, "50", size=6)).doubt
+    assert beside(text(end, 603.5, "50", size=6), number).doubt
+    assert last(beside(number, text(end, 603.5, "2", size=6))) == "100 2"
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("step", [8.5, 14, 20, 40])
+def test_one_digit_in_each_box_is_a_doubt(step: float) -> None:
+    signs = [text(50 + step * at, 600, sign) for at, sign in enumerate("1234.50")]
+
+    assert beside(*signs).doubt
+
+
+def test_a_point_that_stands_alone_in_a_number_is_a_doubt() -> None:
+    assert beside(*(text(x, 600, sign) for x, sign in ((50, "12"), (80, "."), (100, "50")))).doubt
+
+
+@pytest.mark.covers("FR-22")
+def test_numbers_at_the_side_pass_the_same_checks() -> None:
+    up = "0 1 -1 0"
+    behind, before = text(300, 200, "450", turn=up), text(300, 200 - 16.68, "123", turn=up)
+
+    # Nobody sees that these are two numbers, in whatever order the file has them.
+    assert last(beside(behind, before)) == last(beside(before, behind)) == "123450"
+    layers = (text(300, 200, words, turn=up) for words in ("123.00", "450.00"))
+    assert beside(*layers).doubt
 
 
 def test_a_number_that_is_not_straight_is_a_doubt() -> None:

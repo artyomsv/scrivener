@@ -24,7 +24,10 @@ OTHER_LINE = 0.1
 NUMBER_GAP = (
     0.05  # of the smaller text: between two digits, more than between the others of the number
 )
-TORN_GAP = 0.25  # below it, two digits that are texts of their own can be one number
+TORN_GAP = 0.25  # below it, a number that ends at its point can go on
+BOX_GAP = 1.5  # below it, two digits that stand alone can be one number in the boxes of a form
+RAISED = 0.75  # of the larger text: digits that are higher or lower by less can be cents
+OTHER_SIZE = 1.15  # above it, two texts differ in size
 
 _SOFT_HYPHEN = "\u00ad"
 _LINE_ENDS = "\r\n"
@@ -123,9 +126,8 @@ class _Words:
         self._parts: list[Character] = []
         self._end = -math.inf  # of the word, in the direction of reading
         self._gaps: list[float] = []  # between the digits of the number at the end of the word
-        self._before: tuple[str, float, bool] | None = (
-            None  # the word before, the gap, the same line
-        )
+        # The word before, the gap, the same line, and digits that can be the cents of it.
+        self._before: tuple[str, float, bool, bool] | None = None
 
     def add_space(self, one: Character) -> None:
         if one.added and self._parts and quarter(self._parts[-1].angle) is not None:
@@ -163,11 +165,18 @@ class _Words:
             text = self._end_word(closed=is_space)
             if any(sign in self.between for sign in _LINE_ENDS):
                 self.end_line()
-            self._before = text, gap, same_line
+            can_be_cents = (
+                is_other_size(one.size, before.size)
+                if same_line
+                else (abs(line - other_line) <= RAISED * large)
+            )
+            self._before = text, gap, same_line, can_be_cents and one.size <= before.size
         elif not are_of_number("".join(sign.text for sign in self._parts[-2:]), one.text):
             self._end_number()
         elif one.begins and gap < -WORD_GAP:
             raise Doubt("two numbers stand on each other")
+        elif before.text.isdigit() and one.text.isdigit() and is_other_size(before.size, one.size):
+            raise Doubt("a number in two sizes")
         else:
             gap *= large / max(min(before.size, one.size), 1e-9)
             if one.begins and gap > NUMBER_GAP:
@@ -185,8 +194,12 @@ class _Words:
         self._end_number()
         text = clean("".join(one.text for one in self._parts))
         if text:
-            if self._before and is_torn(self._before[0], text, *self._before[1:]):
-                raise Doubt("a number in parts")
+            if self._before:
+                before, gap, same_line, can_be_cents = self._before
+                if is_torn(before, text, gap, same_line) or (
+                    can_be_cents and are_cents(before, text, gap)
+                ):
+                    raise Doubt("a number in parts")
             box = self._sheet.place(around([one.box for one in self._parts]))
             self._count += 1
             after = self._count + 1 if closed else -1
@@ -213,15 +226,48 @@ def are_of_number(left: str, right: str) -> bool:
 
 def is_torn(left: str, right: str, gap: float, same_line: bool) -> bool:
     """Digits that are texts of their own, or a number that ends at its point: "1'234." and "50"."""
-    if not are_of_number(left, right) or not -WORD_GAP <= gap < TORN_GAP:
+    if not are_of_number(left, right) or gap < -WORD_GAP:
         return False
     if len(left) == len(right) == 1:
-        return same_line
+        return same_line and gap < BOX_GAP
+    if gap >= TORN_GAP:
+        return False
     at_point = (left[-1] in _POINTS and left[-2:-1].isdigit()) or (
         right[0] in _POINTS and right[1:2].isdigit()
     )
     # One raised digit behind a point is the sign of a note.
     return at_point and (same_line or len(right) > 1)
+
+
+def are_cents(left: str, right: str, gap: float) -> bool:
+    """Two digits behind a number, higher, lower or smaller. One digit is the sign of a note."""
+    is_number = left.rstrip("".join(_OF_NUMBER))[-1:].isdigit()
+    return is_number and right[:1].isdigit() and right[1:2].isdigit() and -WORD_GAP <= gap < SPACE
+
+
+def is_other_size(one: float, other: float) -> bool:
+    small, large = sorted((one, other))
+    return large > small * OTHER_SIZE
+
+
+def look_for_boxes(words: Iterable[str]) -> None:
+    """The words of one line. A form has a box for each digit, but a table also has cells with one."""
+    digits, before, point = 0, "", False
+    for text in words:
+        if text in _POINTS:
+            point = before[-1:].isdigit()
+        else:
+            if point and text[0].isdigit():
+                raise Doubt("a point that stands alone in a number")
+            point = False
+            digits = digits + text.isdigit() if len(text) == 1 and _is_part(text) else 0
+            if digits > 2:
+                raise Doubt("a number with one digit in each box")
+        before = text
+
+
+def _is_part(sign: str) -> bool:
+    return sign.isdigit() or sign in _OF_NUMBER
 
 
 def _on_line(one: Character) -> tuple[float, float, float]:

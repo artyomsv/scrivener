@@ -12,6 +12,7 @@ import pytest
 
 from docproc.page_text import MAX_CHARACTERS
 from docproc.pdf_page import MAX_NOTES, MAX_PARTS
+from tests.number_pages import wide_page
 from tests.pdfs import OWN, form, letters, pdf, text
 from tests.samples import MEASURED
 
@@ -71,6 +72,15 @@ def test_a_large_table_is_read(tmp_path: Path) -> None:
 
     assert found["choice"] == "TEXT_LAYER"
     assert (found["words"], found["blocks"]) == (36_000, ["TABLE"])
+
+
+def test_wide_lines_of_numbers_are_read(tmp_path: Path) -> None:
+    """The time must not grow with the square of the numbers on a line."""
+    data, rows = wide_page(2000)
+    found = read(tmp_path, "7 lines with 2,000 numbers", data)
+
+    assert (found["choice"], found["words"]) == ("TEXT_LAYER", 2001 * len(rows))
+    assert found["seconds"] < 8
 
 
 @pytest.mark.parametrize(

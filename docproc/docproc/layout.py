@@ -7,34 +7,40 @@ in points on the upright page, and y goes down.
 import heapq
 import math
 import re
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from docproc.page_text import (
     NUMBER_GAP,
     OTHER_LINE,
+    OTHER_SIZE,
+    SPACE,
     WORD_GAP,
     Block,
     Doubt,
     Kind,
     Line,
     Word,
+    are_cents,
     are_of_number,
     clean,
+    is_other_size,
     is_torn,
     lines_of,
+    look_for_boxes,
 )
-from docproc.places import ABOVE, BELOW, FOOT, Box, around, quarter
+from docproc.places import ABOVE, BELOW, FOOT, Box, Sheet, around, quarter, turned_place
 from docproc.text_layer import Character, Layer
 
 # In heights of the text.
 SAME_LINE = 0.35  # between the lines on which two words stand, of the lower one
+TOUCHED_LINE = 0.5  # raised cents can be so far above the line of their number
 NEAR_ROWS = 3  # above and below a number, to see if it fits to one of them
 SAME_CELL = 0.7  # between two words side by side
 SAME_NUMBER = 0.32  # between two numbers: they can be two amounts in two columns
 SAME_BLOCK = 0.7  # between two lines
 SAME_TABLE = 1.5  # between two rows
-OTHER_SIZE = 1.15
 TITLE_SIZE = 1.2
 
 RUNNING_TEXT = 30  # characters of a line that is no cell of a table
@@ -84,23 +90,39 @@ type _Row = list[_Piece]
 def blocks_of(layer: Layer) -> list[Block]:
     """The blocks in reading order. Text in another direction than the page comes last."""
     upright, others = _directions(layer)
-    words = [word for line in lines_of(upright, layer.sheet) for cell in line for word in cell]
-    size = _upright_size(layer)
-    pieces = [piece for row in _rows([_piece([word], size) for word in words]) for piece in row]
+    size = _upright_size(layer.sheet)
+    pieces = [piece for row in _lines(upright, layer.sheet) for piece in row]
     usual = _usual_height(pieces)
     blocks = [
         block
         for zone in _zones(pieces, size[0])
         for block in _blocks_of_zone(_rows(zone), usual, size[1])
     ]
-    for characters in others:
-        lines = lines_of(characters, layer.sheet)
+    for turn, characters in others.items():
+        lines = _aside(turn, characters, layer.sheet)
         if lines:
             blocks.append(_block("TEXT", lines))
     return _with_pictures(blocks, layer)
 
 
-def _directions(layer: Layer) -> tuple[list[Character], list[list[Character]]]:
+def _aside(turn: int | None, characters: list[Character], sheet: Sheet) -> list[Line]:
+    """Lines in another direction. They pass the same checks, as if the page is turned to them."""
+    if turn is None:
+        return lines_of(characters, sheet)  # without a digit
+    back = (sheet.turned - turn) % 360
+    return [
+        ([replace(word, box=turned_place(word.box, back)) for one in row for word in one.words],)
+        for row in _lines(characters, replace(sheet, turned=turn))
+    ]
+
+
+def _lines(characters: list[Character], sheet: Sheet) -> list[_Row]:
+    size = _upright_size(sheet)
+    words = [word for line in lines_of(characters, sheet) for cell in line for word in cell]
+    return _rows([_piece([word], size) for word in words])
+
+
+def _directions(layer: Layer) -> tuple[list[Character], dict[int | None, list[Character]]]:
     """The characters by their direction. White space has none, so it stays with the one before it."""
     groups: dict[int | None, list[Character]] = {layer.sheet.turned: []}
     now: int | None = layer.sheet.turned
@@ -111,12 +133,12 @@ def _directions(layer: Layer) -> tuple[list[Character], list[list[Character]]]:
                 # The next word in this direction is another one.
                 groups.setdefault(now, []).append(Character(ord("\n"), (0, 0, 0, 0), 0))
         groups[now].append(one)
-    return groups.pop(layer.sheet.turned), list(groups.values())
+    return groups.pop(layer.sheet.turned), groups
 
 
-def _upright_size(layer: Layer) -> tuple[float, float]:
-    width, height = layer.sheet.width, layer.sheet.height
-    return (height, width) if layer.sheet.turned % 180 else (width, height)
+def _upright_size(sheet: Sheet) -> tuple[float, float]:
+    width, height = sheet.width, sheet.height
+    return (height, width) if sheet.turned % 180 else (width, height)
 
 
 def _piece(words: list[Word], size: tuple[float, float]) -> _Piece:
@@ -161,11 +183,8 @@ def _with_small_text(rows: list[_Row]) -> list[_Row]:
         above: list[_Row] = []
         while results and _is_beside(_largest(results[-1]), large):
             above.append(results.pop())
-        own = [
-            one
-            for one in above
-            if any(_is_same_size(small, other) for small in one for other in row)
-        ]
+        heights = sorted(one.height for one in row)
+        own = [one for one in above if _has_height_of(one, heights)]
         small = [one for one in above if one not in own]
         near = [one[0] for one in small]
         if at + 1 < len(rows) and _is_beside(_largest(rows[at + 1]), large) and near:
@@ -181,32 +200,65 @@ def _look_for_doubt(rows: list[_Row]) -> None:
     """A number that stands a little beside its line must not fit to another line too."""
     for at, row in enumerate(rows):
         line = _largest(row)
-        for piece in row:
-            if not _has_digit([piece]):
-                continue
-            off = abs(piece.base - line.base) * (ABOVE + BELOW) > OTHER_LINE * piece.height
-            for other in rows[max(at - NEAR_ROWS, 0) : at] + rows[at + 1 : at + 1 + NEAR_ROWS]:
-                if (off or len(row) == 1) and _is_beside(piece, _largest(other)):
-                    raise Doubt("a number that fits to two lines")
-                if any(_is_beside(piece, one) and _is_near(piece, one) for one in other):
-                    raise Doubt("a number that touches another line")
+        numbers = [piece for piece in row if _has_digit([piece])]
+        off = [
+            one
+            for one in numbers
+            if len(row) == 1
+            or abs(one.base - line.base) * (ABOVE + BELOW) > OTHER_LINE * one.height
+        ]
+        edges = _Edges(numbers)
+        for other in rows[max(at - NEAR_ROWS, 0) : at] + rows[at + 1 : at + 1 + NEAR_ROWS]:
+            if any(_is_beside(one, _largest(other)) for one in off):
+                raise Doubt("a number that fits to two lines")
+            if numbers and any(map(edges.is_touched, other)):
+                raise Doubt("a number that touches another line")
 
 
-def _is_near(one: _Piece, other: _Piece) -> bool:
-    gap = max(one.box[0] - other.box[2], other.box[0] - one.box[2])
-    return abs(gap) <= WORD_GAP * other.height
+class _Edges:
+    """The numbers of a row by their begin and their end, so nobody compares each with each."""
+
+    def __init__(self, numbers: list[_Piece]) -> None:
+        self._sorted = [sorted(numbers, key=lambda one: one.box[side]) for side in (0, 2)]
+        self._places = [
+            [one.box[side] for one in row] for side, row in zip((0, 2), self._sorted, strict=True)
+        ]
+
+    def is_touched(self, large: _Piece) -> bool:
+        """A smaller number begins at the end of this piece, or ends at its begin."""
+        near = WORD_GAP * large.height
+        for edge, row, places in zip((2, 0), self._sorted, self._places, strict=True):
+            begin = bisect_left(places, large.box[edge] - near)
+            end = bisect_right(places, large.box[edge] + near)
+            if any(_is_beside(row[at], large, TOUCHED_LINE) for at in range(begin, end)):
+                return True
+        # Cents can stand a little behind their number.
+        begin = bisect_left(self._places[0], large.box[2])
+        end = bisect_right(self._places[0], large.box[2] + SPACE * large.height)
+        return any(
+            _is_beside(small, large, TOUCHED_LINE)
+            and are_cents(large.words[-1].text, small.words[0].text, 0)
+            for small in self._sorted[0][begin:end]
+        )
 
 
-def _is_beside(small: _Piece, large: _Piece) -> bool:
+def _is_beside(small: _Piece, large: _Piece, limit: float = SAME_LINE) -> bool:
     return (
         small.height < SMALL_SIGN * large.height
-        and abs(large.base - small.base) <= SAME_LINE * large.height
+        and abs(large.base - small.base) <= limit * large.height
     )
 
 
+def _has_height_of(row: _Row, heights: list[float]) -> bool:
+    for one in row:
+        at = bisect_left(heights, one.height / OTHER_SIZE)
+        if at < len(heights) and heights[at] <= one.height * OTHER_SIZE:
+            return True
+    return False
+
+
 def _is_same_size(one: _Piece, other: _Piece) -> bool:
-    small, large = sorted((one.height, other.height))
-    return large <= small * OTHER_SIZE
+    return not is_other_size(one.height, other.height)
 
 
 def _has_digit(row: _Row) -> bool:
@@ -216,7 +268,9 @@ def _has_digit(row: _Row) -> bool:
 def _joined(row: _Row) -> _Row:
     groups: list[tuple[list[Word], list[Box]]] = []
     end = 0.0
-    for piece in _whole_words(row):
+    whole = _whole_words(row)
+    look_for_boxes(word.text for piece in whole for word in piece.words)
+    for piece in whole:
         height = min(piece.height, groups[-1][1][-1][3] - groups[-1][1][-1][1]) if groups else 0
         gap = piece.box[0] - end
         numbers = groups and _are_two_numbers(groups[-1][0][-1], piece.words[0])
@@ -246,12 +300,18 @@ def _is_touched(left: _Piece, right: _Piece) -> bool:
     gap = (right.box[0] - left.box[2]) / size if size > 0 else 0
     if gap < -WORD_GAP and _has_digit([left]) and _has_digit([right]):
         raise Doubt("two numbers stand on each other")
+    same_line = abs(right.base - left.base) <= OTHER_LINE * size
+    other_size = is_other_size(left.height, right.height)
+    texts = left.words[-1].text, right.words[0].text
+    can_be_cents = are_cents(*texts, gap) and right.height <= left.height
+    if can_be_cents and not same_line:
+        raise Doubt("a number in parts")
     if left.words[-1].apart_from == right.words[0].number:
         return False
-    same_line = abs(right.base - left.base) <= OTHER_LINE * size
-    texts = left.words[-1].text, right.words[0].text
-    if is_torn(*texts, gap, same_line) and gap > WORD_GAP:
+    if is_torn(*texts, gap, same_line) and (gap > WORD_GAP or not same_line):
         raise Doubt("a number in parts")
+    if can_be_cents and other_size:
+        raise Doubt("a number in two sizes")
     if not same_line or abs(gap) > WORD_GAP:
         return False
     smaller = min(left.height, right.height) / (ABOVE + BELOW)

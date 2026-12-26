@@ -312,7 +312,7 @@ def test_one_line_with_a_gap_is_no_table() -> None:
 def test_a_line_with_too_many_cells_is_no_table() -> None:
     def rows(columns: int) -> list[list[Character]]:
         return [
-            [one for at in range(columns) for one in line(5 + 12 * at, top, "1", 4)]
+            [one for at in range(columns) for one in line(5 + 12 * at, top, "10", 4)]
             for top in (100, 105)
         ]
 
