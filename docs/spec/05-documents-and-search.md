@@ -220,6 +220,11 @@ public interface ObjectStore {
     void deleteAllVersions(ObjectName name);
     List<ObjectName> list(Optional<ObjectName> after, int max);
 }
+
+/** The bucket "control". */
+public interface DeleteList {
+    void add(LocalDate day, UUID name, byte[] entry);
+}
 ```
 
 | Kind of object | Owner record | Count |

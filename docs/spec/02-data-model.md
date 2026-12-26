@@ -228,13 +228,14 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `KeyChangeDao` | `key_change`, `old_vault_key` | app |
 | `DataKeyDao` | `data_key` | app |
 | `VaultSessionDao`, `UnlockCheckDao` | `session.*` | app; `VaultSessionSweepDao` worker |
-| `StoredObjectDao` | `stored_object` | app; `ObjectPurgeDao` worker |
+| `StoredObjectDao`, `FileDeletionDao` | `stored_object` | app; `ObjectPurgeDao` worker |
 | `UploadDao`, `PageSetDao`, `DocumentDao`, `ValueSetDao`, `SplitPlanDao` | same names | app |
 | `IndexSnapshotDao` | `index_snapshot` | app |
 | `JobDao` | `job`, `job_attempt`, `job_result` | app; `JobWorkDao` worker |
 | `ConsentDao`, `AiMonthDao` | `consent`, `ai_month` | app; `AiWorkDao` worker |
 | `AgentRunDao`, `ProposalDao`, `OpenQuestionDao` | same names | app |
 | `PeriodDao`, `FilingDao`, `FrozenFilingDao` | same names | app |
+| `RowDeletionDao` | `upload`, `document`, only for their deletion | app |
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
@@ -595,6 +596,7 @@ CREATE TABLE vault.deletion_task (
   CONSTRAINT deletion_task_type_ck   CHECK (target_type IN ('ACCOUNT', 'PERIOD', 'UPLOAD', 'DOCUMENT', 'AGENT_RUN',
     'FROZEN_FILING', 'UNLOCK_METHOD')),
   CONSTRAINT deletion_task_target_ck CHECK ((target_type = 'ACCOUNT') = (target_id IS NULL)),
+  CONSTRAINT deletion_task_vault_ck  CHECK (vault_id IS NOT NULL OR target_type = 'ACCOUNT'),
   CONSTRAINT deletion_task_step_ck   CHECK (step IN ('NEW', 'LOCKED_OUT', 'KEYS', 'OBJECTS', 'ROWS', 'LOGIN', 'LISTED')),
   CONSTRAINT deletion_task_state_ck  CHECK (state IN ('PLANNED', 'RUNNING', 'DONE', 'CANCELLED')),
   CONSTRAINT deletion_task_done_ck   CHECK ((state IN ('DONE', 'CANCELLED')) = (finished_at IS NOT NULL))
@@ -1022,7 +1024,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   vault.app_user, vault.vault, vault.unlock_method, vault.data_key,
   vault.page_set, vault.value_set, vault.split_plan,
   vault.job, vault.job_attempt, vault.job_result, vault.consent, vault.ai_month,
-  vault.agent_run, vault.proposal, vault.open_question, vault.deletion_task,
+  vault.agent_run, vault.proposal, vault.open_question,
   session.vault_session, session.unlock_check
   TO docvault_app;
 
@@ -1039,6 +1041,10 @@ GRANT UPDATE (locked_content) ON vault.frozen_filing TO docvault_app;
 -- No file moves to another vault or record. A new name and format come only with a new encryption.
 GRANT SELECT, INSERT, DELETE ON vault.stored_object TO docvault_app;
 GRANT UPDATE (object_name, format_version, state, stored_at, delete_after) ON vault.stored_object TO docvault_app;
+
+-- No deletion task gets another user, vault, target or time.
+GRANT SELECT, INSERT, DELETE ON vault.deletion_task TO docvault_app;
+GRANT UPDATE (step, state, finished_at) ON vault.deletion_task TO docvault_app;
 
 -- Nobody changes an old key, and a key change goes only with its vault.
 GRANT SELECT, INSERT, DELETE ON vault.old_vault_key TO docvault_app;
@@ -1094,6 +1100,10 @@ CREATE POLICY own_vault ON session.vault_session AS RESTRICTIVE FOR INSERT TO do
   WITH CHECK (vault.may_access(vault_id));
 CREATE POLICY own_vault ON session.unlock_check AS RESTRICTIVE FOR INSERT TO docvault_app
   WITH CHECK (vault.may_access(vault_id));
+
+-- the vault and the target of a deletion task go to the delete list, so they are never those of another user
+CREATE POLICY own_vault ON vault.deletion_task AS RESTRICTIVE FOR INSERT TO docvault_app
+  WITH CHECK (vault_id IS NULL OR vault.may_access(vault_id));
 
 -- access log: by the random log ID
 ALTER TABLE audit.access_log ENABLE ROW LEVEL SECURITY;
@@ -1566,6 +1576,15 @@ One transaction with the application role:
 
 After the commit: delete the S3 objects, write the delete list, set the task to `DONE`. A crash here is repaired by `DeletionRun`.
 
+The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of the user starts at `ROWS`. A planned one starts at `NEW`, and `DeletionRun` does steps 1 to 4 of the list above when it is due. Rules:
+
+- The transaction locks the upload first, then changes the task. The end of an upload has the same order (part 05, section 3.4). So either the planned task is cancelled and the upload stays, or the upload is gone.
+- After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
+- An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
+- A deletion that names a document deletes the upload too when no other document is left. The delete list then names only the document. After a restore the same rule gives the same result.
+- A fault of S3 leaves the task where it is. The next round tries it again. When the fault is one of the whole storage, the round ends.
+- A deletion by the clock writes no line to the access log: the user never had this upload as a document.
+
 | Target | Special rule |
 |---|---|
 | Document | If it is not the last document of its upload, only the document and its value sets go. The file and the page sets stay until the last document is deleted |
@@ -1608,6 +1627,9 @@ One small JSON file per deletion in the bucket `control`:
   "at": "1970-01-01T00:00:00Z"
 }
 ```
+
+- The name of the file is the ID of the task, and the day is the one of `at`. So a second try on the same day replaces the file. On the next day it adds one, which does no harm.
+- `at` is the time of the database after the rows were gone, with its parts of a second. A rounded time could lie before a backup that still has the rows.
 
 After a restore, and before the first login is possible, a command of `vault-service` reads all files whose time is after the backup:
 

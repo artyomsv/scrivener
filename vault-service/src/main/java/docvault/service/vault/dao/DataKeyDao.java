@@ -42,6 +42,12 @@ public class DataKeyDao {
 
     private static final String DELETE = "DELETE FROM vault.data_key" + BY_NAME;
 
+    /** Each version and each part. */
+    private static final String DELETE_ALL =
+            """
+            DELETE FROM vault.data_key WHERE vault_id = ? AND record_type = ? AND record_id = ?
+            """;
+
     private static final String LOCK_OLD =
             SELECT
                     + """
@@ -76,6 +82,18 @@ public class DataKeyDao {
     /** False when the vault has no such key. */
     public boolean delete(Tx tx, VaultRef vault, DataKeyName name) {
         return tx.update(DELETE, statement -> bindName(statement, 1, vault, name)) == 1;
+    }
+
+    /** Deletes all keys of these records. A record without a key is no fault. */
+    public void deleteAll(Tx tx, VaultRef vault, String recordType, List<UUID> recordIds) {
+        tx.batch(
+                DELETE_ALL,
+                recordIds,
+                (statement, id) -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setString(2, recordType);
+                    statement.setObject(3, id);
+                });
     }
 
     /** The next keys with an older epoch. Nobody else changes them until the transaction ends. */
