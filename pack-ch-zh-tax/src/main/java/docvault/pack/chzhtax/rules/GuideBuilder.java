@@ -28,6 +28,9 @@ final class GuideBuilder {
     private static final Set<GuideFieldState> SETTLED =
             Set.of(GuideFieldState.READY, GuideFieldState.EMPTY, GuideFieldState.IMPORT_IN_FORM);
 
+    private static final Set<String> PRECISE =
+            Set.of(AssetTexts.OTHER_OWNER, HealthTexts.REFUND_MISSING);
+
     private final RuleSet rules;
     private final YearFacts facts;
     private final List<OwnEntry> entries;
@@ -258,10 +261,10 @@ final class GuideBuilder {
                             : GuideNotes.OWN_ENTRY_ONLY);
         }
         Optional<String> doubt = result.flatMap(Result::doubt);
-        // No answer helps if the paper is of a person outside the return.
+        // These notes say more than that an answer is missing.
         boolean missing =
                 reasons.contains(Reason.ANSWER_MISSING)
-                        && !doubt.equals(Optional.of(AssetTexts.OTHER_OWNER));
+                        && doubt.filter(PRECISE::contains).isEmpty();
         return missing
                 ? Optional.of(GuideNotes.ANSWER_MISSING)
                 : doubt.or(() -> result.flatMap(Result::note));

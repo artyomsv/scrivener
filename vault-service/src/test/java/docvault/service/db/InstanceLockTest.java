@@ -101,6 +101,7 @@ class InstanceLockTest {
                 String waits =
                         "\"event\":\"instance_lock_waits\",\"failureCode\":\"second_instance\"";
                 assertTrue(second.output().contains(waits), second.allOutput());
+                assertTrue(first.output().contains("\"event\":\"service_started\""));
                 assertFalse(first.output().contains("instance_lock_"), first.allOutput());
 
                 first.askToStop();
