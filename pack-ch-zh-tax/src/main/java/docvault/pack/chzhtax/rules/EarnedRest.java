@@ -42,11 +42,11 @@ record EarnedRest(
         List<Operand> self = income(who, lines, SELF);
         List<Operand> other = other(who, data);
         List<Operand> replaced = income(who, lines, REPLACED);
-        boolean isFederal = column.equals(".federal");
+        boolean isFederal = column.equals(".federal") && !Fault.is("allowance");
         List<Operand> income = new ArrayList<>(income(who, lines, SALARY));
         income.addAll(self);
         // The own entry can be the same money as the lines of the work of its own.
-        income.addAll(self.isEmpty() ? other : List.of());
+        income.addAll(self.isEmpty() || Fault.is("beside") ? other : List.of());
         income.addAll(isFederal ? replaced : List.of());
         BigDecimal more =
                 sum(isFederal ? List.of() : replaced).add(sum(self.isEmpty() ? List.of() : other));
@@ -59,9 +59,12 @@ record EarnedRest(
         boolean hasFamily = !data.papers(who, "family_allowance").isEmpty();
         BigDecimal family = sum(income(who, lines, WITH_FAMILY));
         BigDecimal less =
-                sum(shared(who, data))
-                        .add(sum(deductions(column, lines, 264)))
-                        .add(isFederal && hasFamily ? family : BigDecimal.ZERO);
+                sum(Fault.is("shared") ? List.of() : shared(who, data))
+                        .add(sum(Fault.is("purchase") ? List.of() : deductions(column, lines, 264)))
+                        .add(
+                                isFederal && hasFamily && !Fault.is("family")
+                                        ? family
+                                        : BigDecimal.ZERO);
         return new EarnedRest(income, costs, rest.subtract(less), rest.add(more), isOwn);
     }
 
@@ -86,9 +89,9 @@ record EarnedRest(
             Who who, String column, ReturnFacts data, Map<String, Money> lines) {
         List<Operand> costs =
                 new ArrayList<>(deductions(column, lines, who.code(220, 20), who.code(260, 1)));
-        if (data.answers().amount(OWN_FUND).isEmpty()) {
+        if (data.answers().amount(OWN_FUND).isEmpty() && !Fault.is("fund")) {
             List<ValueFact> ofBoth = ofBoth(data);
-            data.values(who, FUND, "amount").stream()
+            data.values(Fault.is("owner") ? Who.ANY : who, FUND, "amount").stream()
                     .filter(value -> !ofBoth.contains(value))
                     .map(Steps::value)
                     .forEach(costs::add);

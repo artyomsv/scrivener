@@ -168,7 +168,7 @@ final class ListEntries {
             case TAX_VALUE, INCOME_A, INCOME_B ->
                     statement || PaperPart.isOf(paper, "bank_interest_statement");
             case DEBT -> hasDebt(paper, "debt_total");
-            case DEBT_INTEREST -> hasDebt(paper, "debt_interest");
+            case DEBT_INTEREST -> !Fault.is("twice") && hasDebt(paper, "debt_interest");
             case INSURANCE -> PaperPart.isOf(paper, "life_insurance_value");
         };
     }

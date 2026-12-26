@@ -25,7 +25,7 @@ record DebtInterest(String lineId, RuleConstant extra) implements Formula {
 
     @Override
     public Set<String> parts(YearFacts facts) {
-        return Set.of(PAID);
+        return Fault.is("interest_parts") ? Set.of() : Set.of(PAID);
     }
 
     @Override
@@ -34,11 +34,15 @@ record DebtInterest(String lineId, RuleConstant extra) implements Formula {
         if (paid.isEmpty()) {
             return AmountSteps.nothing();
         }
-        List<String> income = INCOME.stream().filter(otherLines::containsKey).toList();
+        List<String> income =
+                INCOME.stream()
+                        .limit(Fault.is("estate") ? 1 : 2)
+                        .filter(otherLines::containsKey)
+                        .toList();
         boolean isUsable =
                 Stream.concat(paid.stream(), income.stream().map(otherLines::get))
                         .allMatch(amount -> Steps.isUsable(Optional.of(amount)));
-        if (!isUsable) {
+        if (!isUsable && !Fault.is("interest_usable")) {
             return AmountSteps.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         List<Operand> parts = new ArrayList<>();
@@ -51,7 +55,7 @@ record DebtInterest(String lineId, RuleConstant extra) implements Formula {
         steps.round(steps.min(List.of(Steps.reference(PAID, paid.get()), Steps.amount(limit))));
         return new Result(
                 steps.all(),
-                interest.compareTo(limit) > 0
+                interest.compareTo(limit) > 0 && !Fault.is("limit")
                         ? Optional.of(EarnerTexts.INTEREST_LIMIT)
                         : Optional.empty(),
                 Optional.of(EarnerTexts.INTEREST_PRIVATE));

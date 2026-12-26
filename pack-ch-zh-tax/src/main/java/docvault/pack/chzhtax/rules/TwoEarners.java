@@ -36,11 +36,14 @@ record TwoEarners(
     /** Only the circular says what counts as earned income for the federal tax. */
     @Override
     public List<String> sources() {
-        return rate.isPresent() ? List.of(CIRCULAR_30) : List.of();
+        return rate.isPresent() && !Fault.is("source") ? List.of(CIRCULAR_30) : List.of();
     }
 
     @Override
     public Set<String> parts(YearFacts facts) {
+        if (Fault.is("parts")) {
+            return Set.of();
+        }
         LineInputs inputs = LineInputs.of(Inputs2026.ALL, "deductions.290");
         return Stream.concat(
                         inputs.lines().stream().map("ch-zh-tax.line."::concat),
@@ -50,15 +53,17 @@ record TwoEarners(
 
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
-        if (facts.persons().stream().noneMatch(person -> person.role().equals("PARTNER"))) {
+        if (!Fault.is("single")
+                && facts.persons().stream().noneMatch(person -> person.role().equals("PARTNER"))) {
             return AmountSteps.nothing();
         }
         ReturnFacts data = new ReturnFacts(facts, entries);
         Stream<Money> own =
                 Stream.of("earned_income_other_p1", "earned_income_other_p2", "line_280")
                         .flatMap(entry -> data.answers().amount(entry).stream());
-        if (!Stream.concat(otherLines.values().stream(), own)
-                .allMatch(amount -> Steps.isUsable(Optional.of(amount)))) {
+        if (!Fault.is("usable")
+                && !Stream.concat(otherLines.values().stream(), own)
+                        .allMatch(amount -> Steps.isUsable(Optional.of(amount)))) {
             return AmountSteps.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         EarnedRest one = EarnedRest.of(Who.ONE, column, data, otherLines);
@@ -79,7 +84,8 @@ record TwoEarners(
                 steps.add(
                         "two_earners_lower",
                         List.of(Steps.amount(first), Steps.amount(second)),
-                        first.min(second).max(BigDecimal.ZERO));
+                        (Fault.is("higher") ? first.max(second) : first.min(second))
+                                .max(BigDecimal.ZERO));
         steps.round(write(steps, lower));
         return new Result(steps.all(), doubt);
     }
@@ -90,7 +96,7 @@ record TwoEarners(
      */
     private BigDecimal highest(EarnedRest one, EarnedRest two) {
         BigDecimal lower = one.highest().min(two.highest());
-        if (!one.self() && !two.self()) {
+        if (Fault.is("together") || (!one.self() && !two.self())) {
             return lower;
         }
         BigDecimal both = one.highest().add(two.highest());
@@ -114,13 +120,13 @@ record TwoEarners(
     private BigDecimal deduction(BigDecimal lower) {
         BigDecimal income = lower.max(BigDecimal.ZERO);
         BigDecimal least = min.map(RuleConstant::value).orElse(income);
-        if (rate.isEmpty() || income.compareTo(least) < 0) {
+        if (rate.isEmpty() || (income.compareTo(least) < 0 && !Fault.is("below_min"))) {
             return income.min(max.value());
         }
         return income.multiply(rate.get().value())
                 .divide(HUNDRED, 10, RoundingMode.HALF_UP)
-                .max(least)
-                .min(max.value());
+                .max(Fault.is("min") ? BigDecimal.ZERO : least)
+                .min(Fault.is("max") ? income : max.value());
     }
 
     private static BigDecimal francs(BigDecimal amount) {
