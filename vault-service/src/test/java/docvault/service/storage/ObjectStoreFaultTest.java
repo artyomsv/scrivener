@@ -28,6 +28,13 @@ class ObjectStoreFaultTest {
 
     private static final ObjectName NAME = ObjectName.random();
 
+    private static final StandInStore.Answer ONE_VERSION =
+            StandInStore.text(
+                    200,
+                    "<ListVersionsResult><Version><Key>o/"
+                            + NAME
+                            + "</Key><VersionId>null</VersionId></Version></ListVersionsResult>");
+
     @ParameterizedTest
     @CsvSource({
         "403, AccessDenied, ACCESS_DENIED",
@@ -147,13 +154,28 @@ class ObjectStoreFaultTest {
 
     @Test
     void aVersionThatStaysIsNoDeletedFile() throws IOException, GeneralSecurityException {
-        String page =
-                "<ListVersionsResult><Version><Key>o/"
-                        + NAME
-                        + "</Key><VersionId>null</VersionId></Version></ListVersionsResult>";
-        try (StandInStore server = new StandInStore(StandInStore.text(200, page));
+        try (StandInStore server = new StandInStore(ONE_VERSION);
                 S3ObjectStore store = server.open()) {
             assertFault(StoreFault.OTHER, () -> store.deleteAllVersions(NAME));
+        }
+    }
+
+    /** The server refuses the list of the versions, or only the deletion of the one version. */
+    @ParameterizedTest
+    @CsvSource({"403, AccessDenied, ACCESS_DENIED", "404, NoSuchBucket, NO_SUCH_BUCKET"})
+    void aRefusedDeletionConfirmsNothing(int status, String code, StoreFault fault)
+            throws IOException, GeneralSecurityException {
+        StandInStore.Answer refusal = StandInStore.refusal(status, code);
+        StandInStore.Answer onlyTheList =
+                exchange -> {
+                    boolean isList = exchange.getRequestMethod().equals("GET");
+                    (isList ? ONE_VERSION : refusal).give(exchange);
+                };
+        for (StandInStore.Answer answer : List.of(refusal, onlyTheList)) {
+            try (StandInStore server = new StandInStore(answer);
+                    S3ObjectStore store = server.open()) {
+                assertFault(fault, () -> store.deleteAllVersions(NAME));
+            }
         }
     }
 
