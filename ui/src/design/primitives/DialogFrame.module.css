@@ -68,7 +68,8 @@
   gap: var(--space-3);
 }
 
-.even button {
+/* A link can look like a button (ButtonLink). */
+.even :is(a, button) {
   flex: 1 1 10rem;
 }
 
@@ -89,22 +90,22 @@
     padding: var(--space-3) var(--space-4);
   }
 
-  .actions button {
+  .actions :is(a, button) {
     flex: 1 1 auto;
   }
 
-  .actions.even button {
+  .actions.even :is(a, button) {
     flex-basis: 10rem;
   }
 }
 
 /* The words of a button stay on one line. On a narrower phone each button has its own line. */
 @media (min-width: 24rem) and (max-width: 39.99rem) {
-  .actions button {
+  .actions :is(a, button) {
     white-space: nowrap;
   }
 
-  .actions.even button {
+  .actions.even :is(a, button) {
     flex-basis: 0;
   }
 }
