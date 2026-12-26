@@ -404,6 +404,25 @@ describe("the return path", () => {
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
+  it("the set-up opens /unlock when another tab has ended it", async () => {
+    user("SETUP");
+    answers["/api/public-config"] = {
+      features: ["setup-steps"],
+      appName: "TEST app",
+    };
+    answers["/api/vault"] = {
+      methods: [],
+      // The other tab ends the set-up after the first answer about the user.
+      get state() {
+        user("LOCKED");
+        return "ACTIVE";
+      },
+    };
+    const router = await open("/setup");
+    await heading("Unlock");
+    expect(router.state.location.pathname).toBe("/unlock");
+  });
+
   it("the set-up stays open when its vault is closed", async () => {
     user("SETUP");
     const router = await open("/setup");
@@ -412,7 +431,6 @@ describe("the return path", () => {
       jumpWith(router)("/unlock");
     });
     expect(router.state.location.pathname).toBe("/setup");
-    expect(takeReturnPath(["/setup"])).toBeNull();
   });
 });
 

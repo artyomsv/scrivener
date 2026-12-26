@@ -73,6 +73,7 @@ export class VaultPaths {
   /** The unlock key of the saved code. Another code has another key. */
   #key = "";
   #purpose = "";
+  #isClosed = false;
   #fault: Fault | undefined;
   #hold: Promise<void> | undefined;
 
@@ -86,6 +87,16 @@ export class VaultPaths {
   save(): void {
     this.#state = "SETUP";
     this.#method = "ENROLLED";
+  }
+
+  /** The session of the vault ends in the set-up. */
+  close(): void {
+    this.#isClosed = true;
+  }
+
+  /** Another tab has tested the code. */
+  pass(): void {
+    this.#method = "ACTIVE";
   }
 
   get method(): string | undefined {
@@ -128,6 +139,11 @@ export class VaultPaths {
     });
     await context.route("**/api/vault/checks", (route) => {
       this.#note(route);
+      // The service looks at the vault before the method.
+      if (this.#isClosed) {
+        const fault: Fault = { code: "vault_locked", status: 423 };
+        return route.fulfill({ status: 201, json: { "TEST-fault": fault } });
+      }
       const isLocked = this.#state === "LOCKED";
       if (isLocked) this.#purpose = "UNLOCK";
       else {
@@ -179,6 +195,7 @@ export class VaultPaths {
       // A second vault needs the word of the user.
       expect(body).toEqual(this.#state === "SETUP" ? { restart: true } : {});
       this.#state = "SETUP";
+      this.#isClosed = false;
       this.#method = undefined;
     }
     return route.fulfill({

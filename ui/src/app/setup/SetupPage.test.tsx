@@ -34,9 +34,10 @@ interface Call {
 }
 
 let calls: Call[];
-/** What each call answers: a code of an error, or the JSON. */
+/** What each call answers: a code of an error, or the JSON. LOST: no answer comes. */
 let answers: Record<string, string | object>;
 let lines: unknown[][];
+const LOST = "TEST no answer";
 
 function user(appState: string, ...roles: string[]): void {
   answers["GET /api/me"] = { appState, roles, version: "TEST-0.0.1" };
@@ -79,7 +80,9 @@ beforeEach(() => {
         key: new Headers(init.headers).get("Idempotency-Key"),
       });
     }
-    return Promise.resolve(answerOf(name));
+    return answers[name] === LOST
+      ? Promise.reject(new TypeError("TEST"))
+      : Promise.resolve(answerOf(name));
   });
 });
 
@@ -268,7 +271,8 @@ it("T-VCO-05 tests the code from an empty field", async () => {
   press("I have saved the code");
   await heading(ENTER);
   expect(codeField()).not.toBe(oldField);
-  expect(codeField().value).toBe("");
+  // Not "toBe" with the value: a red test would print the code.
+  expect(codeField().value === "").toBe(true);
   expect(codeField().autocomplete).toBe("current-password");
   expect(isHeldByReact(container, code)).toBe(false);
 
@@ -312,6 +316,8 @@ it("a mistake or a recovery key in the field sends nothing", async () => {
 it.each([
   ["check_expired", "The time was over. Enter the code again."],
   ["internal_error", /^Something went wrong\./],
+  ["too_many_requests", /^Too many tries\./],
+  [LOST, /^The server cannot be reached\./],
 ])("%s stands below the field", async (code, sentence) => {
   await openCheck();
   answers[KEY] = code;
@@ -320,15 +326,61 @@ it.each([
   await heading(ENTER);
 });
 
+function tested(): object {
+  return vaultWith({ id: METHOD, kind: "VAULT_CODE", state: "ACTIVE" });
+}
+
+const ENDED = "Your session ended for safety";
+const TESTED = /^Your vault code is tested and stays\./;
+
 it("the vault closed before the test, so the set-up starts again", async () => {
   await openCheck();
   answers["POST /api/vault/checks"] = "vault_locked";
   enter(OTHER_CODE);
-  const ended = await heading("Your session ended for safety");
+  const ended = await heading(ENDED);
   expect(document.activeElement).toBe(ended);
   press("Start again");
   await heading(SAVE);
   expect(calls[1]?.body).toEqual({ restart: true });
+});
+
+it("the vault closed after another tab tested the code, so the code stays", async () => {
+  await openCheck();
+  answers["POST /api/vault/checks"] = "vault_locked";
+  answers["GET /api/vault"] = tested();
+  enter(OTHER_CODE);
+  const next = await heading("Recovery key");
+  screen.getByText(TESTED);
+  expect(document.activeElement).toBe(next);
+  expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
+});
+
+it("a closed vault that cannot be read shows the error, and no wrong end", async () => {
+  await openCheck();
+  answers["POST /api/vault/checks"] = "vault_locked";
+  answers["GET /api/vault"] = "internal_error";
+  enter(OTHER_CODE);
+  await screen.findByText("This step cannot be shown.");
+  expect(screen.queryByRole("heading", { name: ENDED })).toBeNull();
+  answers["GET /api/vault"] = tested();
+  press("Try again");
+  await heading("Recovery key");
+});
+
+it("a change in another tab: says why the field is empty, until the next try", async () => {
+  await openCheck();
+  answers[KEY] = "state_conflict";
+  enter(OTHER_CODE);
+  await screen.findByText("The vault has changed.");
+  const title = await heading(ENTER);
+  expect(document.activeElement).toBe(title);
+  // Once on the page, and once for a screen reader.
+  await screen.findByText(/^The vault has changed\. Another tab/);
+  await screen.findByText(`Step 3 of 6: Check the code. ${ENTER}`);
+  answers[KEY] = "method_test_failed";
+  enter(OTHER_CODE);
+  await screen.findByText("The code did not open the vault.");
+  expect(screen.queryByText("The vault has changed.")).toBeNull();
 });
 
 it.each(["not_found", "state_conflict", "unlock_failed"])(
@@ -336,14 +388,10 @@ it.each(["not_found", "state_conflict", "unlock_failed"])(
   async (code) => {
     await openCheck();
     answers[KEY] = code;
-    answers["GET /api/vault"] = vaultWith({
-      id: METHOD,
-      kind: "VAULT_CODE",
-      state: "ACTIVE",
-    });
+    answers["GET /api/vault"] = tested();
     enter(OTHER_CODE);
     await heading("Recovery key");
-    screen.getByText(/^Your vault code is tested and stays\./);
+    screen.getByText(TESTED);
   },
 );
 
@@ -362,6 +410,64 @@ it("makes a new code in a new vault for a code that was not saved", async () => 
   press("I have saved the code");
   await heading(ENTER);
   expect(screen.queryByText("The code did not open the vault.")).toBeNull();
+});
+
+it("an old tab does not delete a code that another tab has tested", async () => {
+  await openCheck();
+  answers["GET /api/vault"] = tested();
+  press("Make a new code");
+  await heading("Recovery key");
+  expect(calls).toEqual([]);
+});
+
+it("a new code that fails keeps the step, and blocks the test only until then", async () => {
+  await openCheck();
+  let answer: () => void = () => undefined;
+  const real = fetch;
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+    if (init.method === "POST" && path === "/api/vault") {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+    }
+    return real(path, init);
+  });
+  answers["POST /api/vault"] = "internal_error";
+  press("Make a new code");
+  await waitFor(() => {
+    expect(codeField().disabled).toBe(true);
+  });
+  fireEvent.submit(codeField());
+  expect(calls).toEqual([]);
+  await waitFor(() => {
+    answer();
+    expect(codeField().disabled).toBe(false);
+  });
+  await screen.findByText("No code was made.");
+  await heading(ENTER);
+  expect(names()).toEqual(["POST /api/vault"]);
+});
+
+it("offers no new code while a test runs", async () => {
+  await openCheck();
+  let answer: () => void = () => undefined;
+  const real = fetch;
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+    if (init.method === "PUT") {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+    }
+    return real(path, init);
+  });
+  enter(OTHER_CODE);
+  await screen.findByRole("button", { name: "Checking the code..." });
+  expect(screen.queryByRole("button", { name: "Make a new code" })).toBeNull();
+  await waitFor(() => {
+    answer();
+    expect(names()).toContain(KEY);
+  });
+  await heading("Recovery key");
 });
 
 it("puts the code back after a fault", async () => {

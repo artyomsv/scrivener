@@ -1651,3 +1651,11 @@ msgstr "Your session ended for safety"
 #. js-lingui-explicit-id
 msgid "setup.ended_text"
 msgstr "Your code was not tested, so it does not open the vault. Start again: this deletes the empty vault and makes a new one. No document is lost, because the vault is empty."
+
+#. js-lingui-explicit-id
+msgid "setup.changed"
+msgstr "The vault has changed."
+
+#. js-lingui-explicit-id
+msgid "setup.changed_text"
+msgstr "Another tab has changed it, or an answer got lost. This page shows the new state now."

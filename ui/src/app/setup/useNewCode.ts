@@ -1,5 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { ApiFault } from "../../api/apiError";
 import { apiFetch } from "../../api/apiFetch";
@@ -8,6 +14,7 @@ import { startUnlockCheck } from "../../session/startCheck";
 import type { CodeToSave } from "../../session/VaultCodeForm";
 import { makeVaultCode, type StartedCheck } from "../../session/vaultCode";
 import type { CodeSheet } from "../../session/VaultCodeSheet";
+import { codeOf, vaultQuery } from "./vaultQuery";
 
 /** The answer of the method has no type yet, because the service does not have this path (E10-09). */
 function idOf(answer: unknown): string {
@@ -26,9 +33,19 @@ function idOf(answer: unknown): string {
 export type CodePart =
   "HIDDEN" | "SHOWN" | "AGAIN" | "CHECK" | "ENDED" | "NEXT";
 
+/** CHANGED: the service knew another state than this page. LOCKED: the vault was closed at the test. */
+export type Reason = "CHANGED" | "LOCKED";
+
+interface Place {
+  part: CodePart | null;
+  reason: Reason | null;
+}
+
 export interface NewCode {
   /** Null: nothing happened here yet, so the state of the vault decides. */
   part: CodePart | null;
+  /** Why the page reads the vault again. */
+  reason: Reason | null;
   isBusy: boolean;
   /** What the last call threw. */
   fault: unknown;
@@ -36,13 +53,16 @@ export interface NewCode {
   form: RefObject<CodeToSave | null>;
   /** Makes the vault if there is none, and shows a new code. */
   show: (hasVault: boolean) => Promise<void>;
-  /** Deletes the empty vault and makes a new one. */
+  /** Deletes the empty vault and makes a new one, but never a vault with a tested code. */
   startAgain: () => Promise<void>;
   startCheck: () => Promise<StartedCheck>;
   /** The method that was made here. Undefined: the vault names it. */
   savedId: () => string | undefined;
-  /** Null: the state of the vault decides. */
-  goTo: (part: CodePart | null) => void;
+  goTo: (part: CodePart) => void;
+  /** The state of the vault decides, and the page must ask for it. */
+  readAgain: (reason: Reason) => void;
+  /** The person goes on, so the notice about the change can go. */
+  dropReason: () => void;
   /** The form is empty after a fault, and the sheet still has the code. */
   putBack: () => void;
 }
@@ -62,7 +82,10 @@ function newKey(): string {
 /** The calls of part 01, section 9, steps 2 to 4. No state here holds the code. */
 export function useNewCode(): NewCode {
   const client = useQueryClient();
-  const [part, setPart] = useState<CodePart | null>(null);
+  const [{ part, reason }, setPlace] = useState<Place>({
+    part: null,
+    reason: null,
+  });
   const [isBusy, setBusy] = useState(false);
   const [fault, setFault] = useState<unknown>(null);
   const sheet = useRef<CodeSheet>(null);
@@ -72,6 +95,10 @@ export function useNewCode(): NewCode {
   // The same key at a second try, so a lost answer makes no second vault and no second method.
   const vaultKey = useRef(newKey());
   const methodKey = useRef(newKey());
+
+  const setPart = useCallback((next: CodePart) => {
+    setPlace({ part: next, reason: null });
+  }, []);
 
   useEffect(() => {
     if (part !== "SHOWN") return undefined;
@@ -85,7 +112,14 @@ export function useNewCode(): NewCode {
     return () => {
       window.removeEventListener("pagehide", forget);
     };
-  }, [part]);
+  }, [part, setPart]);
+
+  function readAgain(why: Reason): void {
+    methodId.current = undefined;
+    setFault(null);
+    setPlace({ part: null, reason: why });
+    void client.resetQueries({ queryKey: vaultQuery.queryKey });
+  }
 
   async function makeVault(restart: boolean): Promise<void> {
     await apiFetch("/api/vault", {
@@ -134,6 +168,7 @@ export function useNewCode(): NewCode {
 
   return {
     part,
+    reason,
     isBusy,
     fault,
     sheet,
@@ -154,6 +189,12 @@ export function useNewCode(): NewCode {
       }),
     startAgain: () =>
       run(async () => {
+        // This tab can be old, and another one has tested the code.
+        const vault = await client.query(vaultQuery);
+        if (vault.state !== "SETUP" || codeOf(vault)?.state === "ACTIVE") {
+          readAgain("CHANGED");
+          return;
+        }
         await makeVault(true);
         setPart("HIDDEN");
       }),
@@ -173,9 +214,12 @@ export function useNewCode(): NewCode {
     },
     savedId: () => methodId.current,
     goTo: (next) => {
-      if (next === null) methodId.current = undefined;
       setFault(null);
       setPart(next);
+    },
+    readAgain,
+    dropReason: () => {
+      setPlace((now) => ({ ...now, reason: null }));
     },
     putBack: () => {
       const code = sheet.current?.read() ?? "";

@@ -79,7 +79,7 @@ test(
     await expect(stepHeading(page, ENTER)).toBeFocused();
     await vaultCode.enter(field(page), "password app");
 
-    paths.refuseOnce({ code: "vault_locked", status: 409 });
+    paths.close();
     await press(page, "Check the code");
     await expect(
       stepHeading(page, "Your session ended for safety"),
@@ -91,5 +91,27 @@ test(
       stepHeading(page, "Save the code that opens your vault"),
     ).toBeFocused();
     expect(paths.method).toBeUndefined();
+  },
+);
+
+test(
+  "a closed vault does not end a code that another tab has tested",
+  TAGS,
+  async ({ page }) => {
+    const paths = new VaultPaths();
+    paths.save();
+    await paths.start(page);
+    await turnOnSetup(page);
+    await page.goto("/setup");
+    await expect(stepHeading(page, ENTER)).toBeVisible();
+    paths.pass();
+    paths.close();
+    await field(page).fill(OTHER_CODE);
+    await field(page).press("Enter");
+    await expect(stepHeading(page, "Recovery key")).toBeFocused();
+    await expect(page.getByRole("button", { name: "Start again" })).toHaveCount(
+      0,
+    );
+    expect(paths.method).toBe("ACTIVE");
   },
 );

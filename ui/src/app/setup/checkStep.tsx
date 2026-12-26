@@ -57,6 +57,8 @@ export function checkStep(
         appName={appName}
         submitLabel={text(hasFailed ? "action.try_again" : "setup.check_code")}
         busyLabel={text("setup.checking")}
+        // Else the yes for the old code could come after the new vault is there.
+        isBlocked={isBusy}
         faultText={(stopped) => sentenceOf(text, stopped)}
         {...calls}
       >

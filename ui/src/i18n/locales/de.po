@@ -1651,3 +1651,11 @@ msgstr "Ihre Sitzung wurde zur Sicherheit beendet"
 #. js-lingui-explicit-id
 msgid "setup.ended_text"
 msgstr "Ihr Code wurde nicht geprüft und öffnet den Tresor deshalb nicht. Beginnen Sie neu: Das löscht den leeren Tresor und macht einen neuen. Kein Dokument geht verloren, denn der Tresor ist leer."
+
+#. js-lingui-explicit-id
+msgid "setup.changed"
+msgstr "Der Tresor hat sich geändert."
+
+#. js-lingui-explicit-id
+msgid "setup.changed_text"
+msgstr "Ein anderer Tab hat ihn geändert, oder eine Antwort ging verloren. Diese Seite zeigt jetzt den neuen Stand."

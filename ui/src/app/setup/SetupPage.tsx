@@ -8,6 +8,7 @@ import { errorText } from "../../i18n/codeText";
 import { useText } from "../../i18n/useText";
 import { VaultCodeForm } from "../../session/VaultCodeForm";
 import { VaultCodeSheet } from "../../session/VaultCodeSheet";
+import { ChangedNotice } from "./ChangedNotice";
 import { checkStep, factsOf, type Shown } from "./checkStep";
 import { PrivacyFacts } from "./PrivacyFacts";
 import { LOADING, SetupFrame } from "./SetupFrame";
@@ -74,7 +75,13 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
           },
         };
       case LOADING:
-        return { step: 2, title: text("setup.code"), children: waiting() };
+        return {
+          step: newCode.reason === null ? 2 : 3,
+          title: text(
+            newCode.reason === null ? "setup.code" : "setup.check_code",
+          ),
+          children: waiting(),
+        };
       case "HIDDEN":
         return {
           step: 2,
@@ -174,5 +181,13 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
     );
   }
 
-  return <SetupFrame part={part} adminPath={adminPath} {...shownNow()} />;
+  const { children, ...shown } = shownNow();
+  const hasChanged =
+    newCode.reason === "CHANGED" && ["HIDDEN", "CHECK"].includes(part);
+  return (
+    <SetupFrame part={part} adminPath={adminPath} {...shown}>
+      {hasChanged && <ChangedNotice />}
+      {children}
+    </SetupFrame>
+  );
 }
