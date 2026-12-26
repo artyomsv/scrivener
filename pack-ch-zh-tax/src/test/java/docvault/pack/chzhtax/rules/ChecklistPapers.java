@@ -92,12 +92,12 @@ final class ChecklistPapers {
         return new ZurichTaxPack().checklist(year.facts(), Optional.of(old));
     }
 
-    static List<ChecklistItem> of(List<ChecklistItem> items, String row) {
+    static List<ChecklistItem> itemsOf(List<ChecklistItem> items, String row) {
         return items.stream().filter(item -> item.nameKey().equals(PREFIX + row)).toList();
     }
 
     static ChecklistItem only(TestYear year, TestYear before, String row) {
-        List<ChecklistItem> found = of(items(year, before), row);
+        List<ChecklistItem> found = itemsOf(items(year, before), row);
         assertEquals(1, found.size(), row);
         return found.getFirst();
     }
