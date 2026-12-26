@@ -413,7 +413,8 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 
 - A wrong hash is red in each run that loads the row. One fault does not hide the others: each row is loaded and named.
 - **A server without an answer** has its own words: "no answer from the server" and not "different SHA-256". In a pull request that did not change the row of the file, this is only a warning in the summary, with the name of the file. It is red for a new or changed row, and in each run without a pull request. It is also red when no server at all gives an answer, because then nothing was compared.
-- No row can be left out by hand, and there is no list of exceptions.
+- **A server that never answers the machines of GitHub:** its row can have the mark `, by hand <date>` behind the address. Then the job does not ask this server, and the summary has the name of the file and the date. A person or an agent loads the file on a normal computer with `ci/official-samples.sh by-hand <folder> <file name>`. This command prints the mark only when the hash is right. The job is red when the date is older than 90 days (T), or when the hash or the address changed and the date did not. A date that is missing or in the future is red in each run. We do not work around the block of a server. Today only the file of Bern has the mark.
+- No other row can be left out, and there is no list of exceptions.
 - **What a pull request does not see:** an office changed a file, and its row stayed the same. Only the weekly run finds this, up to 7 days later.
 - `watch.yml` opens or updates its issue when the weekly run did not start or is red (section 4.7), up to a day later.
 
@@ -1282,7 +1283,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
-| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on; if it does later: not known | First Tuesday after the merge |
+| The weekly run of `official-samples.yml` starts and loads all files but the one of Bern. This one was checked by hand on 26.12.2026 (section 4.11) | First Tuesday after the merge |
 | `ci/push-check.sh` before a real push. It runs on pull requests; `build` and `bases.yml` do not exist yet. It does not see a secret that is packed in another way than its list of archives, or that is a picture. It also does not see a new file of somebody else in a folder that a wide row permits: `usr/local/bin/*`, `usr/local/lib/python3.*/**` and `opt/java/openjdk/**` in `ci/push-check.rows`. The content of such a file is searched, but not for the path of the home of a person | First push, E35-06 and CD19 |
 | `ci.yml` and `images.yml` start at night and by hand with all jobs, and `watch.yml` reports a red night. The self-tests use a small program instead of GitHub, and a workflow can start by hand only when its trigger is on `master` | First night, and the first start by hand |
 | All times and sizes with (T) | First 20 runs, section 14 |
