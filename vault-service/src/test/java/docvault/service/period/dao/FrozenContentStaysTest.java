@@ -15,11 +15,20 @@ import docvault.service.content.TestFrozenFiling;
 import docvault.service.period.FrozenFilingId;
 import docvault.service.period.RelockedCopy;
 import docvault.service.vault.LockedRecord;
+import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -35,6 +44,8 @@ import org.junit.jupiter.api.Test;
 class FrozenContentStaysTest {
 
     private static final byte[] NEXT_KEY = {1, 3};
+
+    private static final Pattern UPDATE = Pattern.compile("UPDATE\\s+vault\\.frozen_filing\\b");
 
     private static FrozenCopies copies;
 
@@ -99,23 +110,53 @@ class FrozenContentStaysTest {
         }
     }
 
-    /** Another method that takes bytes could change a copy, so it must not come in silence. */
+    /** Another way to write could change a copy, so it must not come in silence. */
     @Test
-    void onlyTheFirstWriteTakesBytes() {
-        List<String> takeBytes =
-                Arrays.stream(FrozenFilingDao.class.getMethods())
-                        .filter(FrozenContentStaysTest::takesBytes)
-                        .map(Method::getName)
-                        .toList();
-        assertEquals(List.of("add"), takeBytes);
+    void theDaoHasNoOtherMethod() {
+        Set<String> methods =
+                Arrays.stream(FrozenFilingDao.class.getDeclaredMethods())
+                        .filter(method -> !Modifier.isPrivate(method.getModifiers()))
+                        .filter(method -> !method.isSynthetic())
+                        .map(FrozenContentStaysTest::withInputs)
+                        .collect(Collectors.toSet());
 
+        assertEquals(
+                Set.of(
+                        "add FrozenFilingId FilingId byte[]",
+                        "one FrozenFilingId",
+                        "ofFiling FilingId",
+                        "lockAgain RelockedCopy",
+                        "delete FrozenFilingId"),
+                methods);
         for (Constructor<?> constructor : RelockedCopy.class.getDeclaredConstructors()) {
             assertTrue(Modifier.isPrivate(constructor.getModifiers()));
         }
     }
 
-    private static boolean takesBytes(Method method) {
-        return List.of(method.getParameterTypes()).contains(byte[].class);
+    /** Another DAO could change a copy too. The search finds the one statement that is allowed. */
+    @Test
+    void onlyThisDaoHasAnUpdateOfTheTable() throws IOException {
+        List<String> found = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Matcher update = UPDATE.matcher(Files.readString(file));
+                while (update.find()) {
+                    found.add(file.getFileName().toString());
+                }
+            }
+        }
+
+        assertEquals(List.of("FrozenFilingDao.java"), found);
+    }
+
+    /** The name and what it takes after the transaction and the vault. */
+    private static String withInputs(Method method) {
+        StringBuilder text = new StringBuilder(method.getName());
+        Class<?>[] inputs = method.getParameterTypes();
+        for (Class<?> input : List.of(inputs).subList(2, inputs.length)) {
+            text.append(' ').append(input.getSimpleName());
+        }
+        return text.toString();
     }
 
     private RelockedCopy relocked(LockedRecord stored, KeyBytes oldKey, KeyBytes newKey)
