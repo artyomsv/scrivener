@@ -1,5 +1,6 @@
 package docvault.service.storage;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -179,13 +180,26 @@ class S3MarkedBucketTest {
     private static void assertEachChangeHasTheFault(
             StoreFault fault, S3ObjectStore store, S3DeleteList list) {
         ObjectName other = new ObjectName(UUID.randomUUID());
-        assertFault(fault, () -> store.put(other, FILE.length, new ByteArrayInputStream(FILE)));
-        assertFault(fault, () -> store.deleteAllVersions(NAME));
-        assertFault(fault, () -> list.add(LocalDate.EPOCH, NAME.value(), FILE));
+        assertAll(
+                () ->
+                        assertFault(
+                                fault,
+                                () -> store.put(other, FILE.length, new ByteArrayInputStream(FILE)),
+                                "put"),
+                () -> assertFault(fault, () -> store.deleteAllVersions(NAME), "deleteAllVersions"),
+                () ->
+                        assertFault(
+                                fault,
+                                () -> list.add(LocalDate.EPOCH, NAME.value(), FILE),
+                                "delete list"));
     }
 
     private static void assertFault(StoreFault fault, Executable call) {
-        assertEquals(fault, assertThrows(ObjectStoreException.class, call).fault());
+        assertFault(fault, call, "");
+    }
+
+    private static void assertFault(StoreFault fault, Executable call, String name) {
+        assertEquals(fault, assertThrows(ObjectStoreException.class, call, name).fault(), name);
     }
 
     private static void put(String bucket, String key) {
