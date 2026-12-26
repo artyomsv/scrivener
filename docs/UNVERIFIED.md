@@ -125,6 +125,7 @@ Source: [section 21](spec/06-ai-analyst.md#21-open-points).
 | Output cap for models that think. Swiss models: 4,096 (L53) | Spike 3 |
 | Characters per token in German for each model: 3.0 (T) | Spike 3 |
 | Text order of tables in official PDFs | The editor compares pages with tables |
+| A corpus release with all official sources stays below 30 MB packed and 150 MB unpacked (section 16.5, T) | The first real release: write down both sizes here |
 | Enough official samples with filled amounts exist (section 18). Search of 24.12.2026 for tax year 2025: no, 41 key amounts by a first count, 50 were asked for ([list](../testdata/official/SOURCES.md)). Decision of the owner of 24.12.2026: only these official amounts, no real papers. So 98% stays without a proof | Two people check the count, E03-07 |
 | The questions, sources, pages and readings of [E3 and E4](../testdata/quality/README.md) are right, and E5 is fair. A script found the words on the named pages on 24.12.2026, not in CI | A second person sets each case to `CONFIRMED`, E03-08 |
 | Copies of official guides, liability for hints, consent texts | Lawyer |
