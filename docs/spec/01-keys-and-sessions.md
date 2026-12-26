@@ -1180,7 +1180,6 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
-| If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key | K10 |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 
