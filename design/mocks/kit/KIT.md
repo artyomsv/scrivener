@@ -94,7 +94,7 @@ Events on `document`: `mock:change` (data changed), `mock:fresh` (key confirmed)
 | `Mock.activate('d07.costs', {focus: true})` | makes a value active, also on the paper |
 | `Mock.bind('name', function (arg) { return html; })` | own live text for `Kit.bind` |
 
-Keys: Ctrl+K search, Ctrl+Shift+L lock, Escape closes. In a value list: arrows, Enter, E, D, H. In the page image: plus, minus, 0.
+Keys: Ctrl+K search, Escape closes. In a value list: arrows, Enter, E, D, H. In the page image: plus, minus, 0.
 
 ## Functions
 
