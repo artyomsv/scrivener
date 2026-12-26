@@ -138,6 +138,32 @@ it("clears each picture, with and without a result", async () => {
   }
 });
 
+it("empties the canvas when the camera goes off", async () => {
+  const widths: (number | undefined)[] = [];
+  isFound.mockImplementation(() => {
+    widths.push(camera.canvas()?.width);
+    return true;
+  });
+  await watch();
+  // The search must first see a canvas with a picture.
+  expect(widths).toEqual([2]);
+  expect(camera.canvas()?.width).toBe(0);
+});
+
+it("gives a large picture to the library in a small size", async () => {
+  vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(
+    1280,
+  );
+  vi.spyOn(HTMLVideoElement.prototype, "videoHeight", "get").mockReturnValue(
+    960,
+  );
+  isFound.mockReturnValue(true);
+  await watch();
+  expect(isFound).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ width: 800, height: 600 }),
+  );
+});
+
 it.each([
   ["NotAllowedError", "REFUSED"],
   ["SecurityError", "REFUSED"],

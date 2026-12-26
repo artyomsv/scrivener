@@ -309,6 +309,10 @@ msgid "recovery_key.scan_failed"
 msgstr "The camera does not work now. Another program may use it. Type the key, or try again."
 
 #. js-lingui-explicit-id
+msgid "recovery_key.scan_not_loaded"
+msgstr "The part for the camera could not be loaded. Type the key, or load this page again."
+
+#. js-lingui-explicit-id
 msgid "fresh.title"
 msgstr "Confirm with your key"
 

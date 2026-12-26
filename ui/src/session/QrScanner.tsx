@@ -3,10 +3,11 @@ import { type ReactElement, useEffect, useEffectEvent, useRef } from "react";
 import { useText } from "../i18n/useText";
 import { type CameraEnd, watchCamera } from "./camera";
 import { groupsOfKeyCode } from "./keyCode";
-import { openPeriod } from "./openPeriod";
 import styles from "./QrScanner.module.css";
 
 export interface QrScannerProps {
+  /** Ended: the scan is over, and the camera goes off or never on. */
+  signal: AbortSignal;
   /** The 9 groups of the key. They are not checked yet. */
   onKey: (groups: string[]) => void;
   /** A code that is no recovery key was in the picture. */
@@ -28,6 +29,7 @@ function readCode(picture: ImageData): string | null {
  * component is on the page, or shorter. Only a press loads this file.
  */
 export function QrScanner({
+  signal,
   onKey,
   onOther,
   onEnd,
@@ -50,49 +52,19 @@ export function QrScanner({
 
   useEffect(() => {
     const view = video.current;
-    if (view === null) return undefined;
+    if (view === null || signal.aborted) return undefined;
     const off = new AbortController();
-    const { signal } = off;
-    const stop = (why: CameraEnd): void => {
-      if (signal.aborted) return;
-      off.abort();
-      ended(why);
-    };
-
-    window.addEventListener(
-      "keydown",
-      (event) => {
-        if (event.key !== "Escape") return;
-        // Else the same key would also shut the dialog around the fields.
-        event.preventDefault();
-        event.stopPropagation();
-        stop("STOPPED");
-      },
-      { capture: true, signal },
-    );
-    document.addEventListener(
-      "visibilitychange",
-      () => {
-        if (document.hidden) stop("HIDDEN");
-      },
-      { signal },
-    );
-    // A lock.
-    openPeriod().signal.addEventListener(
-      "abort",
-      () => {
-        stop("STOPPED");
-      },
-      { signal },
-    );
-    const work = document.hidden
-      ? Promise.resolve<CameraEnd>("HIDDEN")
-      : watchCamera(view, (picture) => isFound(picture), signal);
-    void work.then(stop);
-    return () => {
+    const stop = (): void => {
       off.abort();
     };
-  }, []);
+    signal.addEventListener("abort", stop, { signal: off.signal });
+    void watchCamera(view, (picture) => isFound(picture), off.signal).then(
+      (why) => {
+        if (!off.signal.aborted) ended(why);
+      },
+    );
+    return stop;
+  }, [signal]);
 
   return (
     <video

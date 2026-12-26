@@ -341,7 +341,7 @@ Formats, labels and server checks: [01](01-keys-and-sessions.md). This section f
 | `vaultCode.ts` | The three uses of the form (save, test, unlock) with their `autocomplete` and texts. Makes a new code. Goes from the entered text to the unlock key |
 | `recoveryKey.ts` | Makes a new recovery key. Gives its text only after the vault has taken the unlock key. Goes from the typed groups to the unlock key |
 | `qrSquares.ts` | The squares of the QR code from the text (uqr). `RecoveryKeySheet` draws them as one path |
-| `keyCode.ts`, `camera.ts`, `useKeyScan.tsx` | The 9 groups from the text of a QR code. The camera from its start to its end. The button and the sentences beside the fields |
+| `keyCode.ts`, `camera.ts`, `scanStop.ts`, `loadScanner.ts`, `useKeyScan.tsx` | The 9 groups from the text of a QR code. The camera from its start to its end. What ends a scan from outside. The own chunk. The button and the sentences beside the fields |
 | `VaultCodeForm.tsx`, `VaultCodeSheet.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `RecoveryKeyForm.tsx`, `QrScanner.tsx` | The only components that see a secret |
 
 Rules:
@@ -358,11 +358,11 @@ Rules:
 | Point | Rule |
 |---|---|
 | Start | Only the press of "Scan the code" loads the scanner, in its own chunk, and asks for the camera, without sound |
-| Off | At a result, at Escape, at "Stop the camera", when the page is hidden, at a lock, when the form is sent, when the page goes away, and after 60 s. Escape then does not also shut a dialog around the fields |
-| Picture | It stays in the memory of the browser. The app takes one, gives it to the library and overwrites it. Nothing is sent, stored or written to a log. The pictures that the browser itself holds for the video cannot be overwritten; this limit is known |
+| Off | At a result, at Escape, at "Stop the camera", when the page is hidden, at a lock, when the form is sent, when the page goes away, and after 60 s. All of them count from the press on, also while the scanner still loads: then the camera never goes on. Escape then does not also shut a dialog around the fields |
+| Picture | It stays in the memory of the browser. The app takes one, makes it smaller (longest side max 800 pixels, because the page waits for the library), gives it to the library and overwrites it. Nothing is sent, stored or written to a log. The pictures that the browser itself holds for the video cannot be overwritten; this limit is known |
 | Result | Only a text of the form `DV1:` (01, section 7.1) goes on, as text into the 9 fields. The person sends it, and it is checked like a typed one |
 | Another code | "This is another code. Use the one on the paper with your recovery key." (de: "Das ist ein anderer Code. Nehmen Sie den auf dem Papier mit Ihrem Wiederherstellungsschlüssel."). Its text is never shown and never opened. The camera goes on |
-| No camera, no permission, time over, fault | One sentence with the reason, and "type the key". The fields always work |
+| No camera, no permission, time over, scanner not loaded, fault | One sentence with the reason, and "type the key". The fields always work |
 | Library | Only `qr/decode.js`, with our own camera code. The `BarcodeDetector` of a browser is not used: some browsers have none, and two ways need two tests. An independent reader reads each version of the library as a whole before we take it, because it sees the key. `qrLibrary.test.ts` holds the version that was read, and is red at another one |
 
 **Form for the vault code** (`VaultCodeForm`; attributes: [01, section 8.1](01-keys-and-sessions.md)). It is a real `<form method="post">` with a submit button, so that a password app can save and fill the code. The script draws the form and always stops the normal submit.

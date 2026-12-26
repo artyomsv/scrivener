@@ -12,13 +12,18 @@ export type CameraEnd =
 export const CAMERA_TIME_MS = 60_000;
 /** Time for the page between two pictures. */
 const PAUSE_MS = 150;
-/** Enough for the 29 squares of the code. A larger picture only takes longer. */
-const MAX_SIDE = 1280;
+/** What the camera gives. */
+const WIDTH = 1280;
+/**
+ * What the library gets. A picture full of small patterns took it 1.1 s with 1280 x 1280 pixels and 0.24 s
+ * with 800 x 800 on a fast computer (26.12.2026), and the page waits for it. A phone is slower.
+ */
+const MAX_SIDE = 800;
 
 const WANTED: MediaStreamConstraints = {
   audio: false,
   // Wishes: a laptop has only the camera at the front.
-  video: { facingMode: "environment", width: { ideal: MAX_SIDE } },
+  video: { facingMode: "environment", width: { ideal: WIDTH } },
 };
 
 function endOf(fault: unknown): CameraEnd {

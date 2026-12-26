@@ -212,7 +212,10 @@ describe("the camera goes off", () => {
     await waitFor(() => {
       expect(onPassed).toHaveBeenCalledOnce();
     });
+    // The button is there again. A scan that did not end would start a second camera now.
+    await screen.findByRole("button", { name: "Scan the code" });
     expect(camera.stopTrack).toHaveBeenCalledOnce();
+    expect(camera.getUserMedia).toHaveBeenCalledOnce();
   });
 });
 

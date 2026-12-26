@@ -1,11 +1,20 @@
-import { type ComponentType, type ReactNode, useState } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "../design/primitives/Button";
 import { type TextFunction, useText } from "../i18n/useText";
 import type { CameraEnd } from "./camera";
+import { loadScanner } from "./loadScanner";
 import type { QrScannerProps } from "./QrScanner";
+import { listenForStop } from "./scanStop";
 import styles from "./useKeyScan.module.css";
 
-type ScanNote = CameraEnd | "LOOKING" | "OTHER";
+type ScanEnd = CameraEnd | "NOT_LOADED";
+type ScanNote = ScanEnd | "LOOKING" | "OTHER";
 
 /** None of them holds a part of the code. */
 function noteText(text: TextFunction, note: ScanNote): string {
@@ -28,7 +37,18 @@ function noteText(text: TextFunction, note: ScanNote): string {
       return text("recovery_key.scan_no_camera");
     case "FAILED":
       return text("recovery_key.scan_failed");
+    case "NOT_LOADED":
+      return text("recovery_key.scan_not_loaded");
   }
+}
+
+/** From the press to the end of the camera. */
+interface Scan {
+  signal: AbortSignal;
+  /** Only the first call counts. */
+  stop: (why: ScanEnd) => void;
+  /** Undefined while it loads. */
+  Scanner?: ComponentType<QrScannerProps>;
 }
 
 export interface KeyScan {
@@ -48,25 +68,38 @@ export function useKeyScan(
   onKey: (groups: string[]) => void,
 ): KeyScan {
   const text = useText();
-  const [isOn, setOn] = useState(false);
+  const [scan, setScan] = useState<Scan>();
   const [note, setNote] = useState<ScanNote | null>(null);
-  const [loaded, setLoaded] = useState<{
-    Scanner: ComponentType<QrScannerProps>;
-  }>();
+  const last = useRef<AbortController>(null);
+  const isOn = scan !== undefined;
 
-  function finish(why: CameraEnd): void {
-    setOn(false);
-    setNote(why);
-  }
+  // The page goes away.
+  useEffect(
+    () => () => {
+      last.current?.abort();
+    },
+    [],
+  );
 
   async function start(): Promise<void> {
-    setOn(true);
+    const off = new AbortController();
+    const { signal } = off;
+    last.current = off;
+    const stop = (why: ScanEnd): void => {
+      if (signal.aborted) return;
+      off.abort();
+      setScan(undefined);
+      setNote(why);
+    };
+    setScan({ signal, stop });
     setNote("LOOKING");
+    listenForStop(stop, signal);
     try {
-      const { QrScanner } = await import("./QrScanner");
-      setLoaded({ Scanner: QrScanner });
+      const Scanner = await loadScanner();
+      // A lock or Escape came first, so nobody wants the camera any more.
+      if (!signal.aborted) setScan({ signal, stop, Scanner });
     } catch {
-      finish("FAILED");
+      stop("NOT_LOADED");
     }
   }
 
@@ -75,8 +108,8 @@ export function useKeyScan(
       <Button
         icon={isOn ? "stop" : "photo"}
         onPress={() => {
-          if (isOn) finish("STOPPED");
-          else void start();
+          if (scan === undefined) void start();
+          else scan.stop("STOPPED");
         }}
       >
         {isOn ? text("recovery_key.scan_stop") : label}
@@ -84,20 +117,21 @@ export function useKeyScan(
     ),
     view: (
       <div className={styles["scan"]}>
-        {isOn && loaded !== undefined && (
-          <loaded.Scanner
+        {scan?.Scanner !== undefined && (
+          <scan.Scanner
+            signal={scan.signal}
             onKey={onKey}
             onOther={() => {
               setNote("OTHER");
             }}
-            onEnd={finish}
+            onEnd={scan.stop}
           />
         )}
         <p role="status">{note === null ? "" : noteText(text, note)}</p>
       </div>
     ),
     end: () => {
-      setOn(false);
+      scan?.stop("STOPPED");
       setNote(null);
     },
     forget: () => {

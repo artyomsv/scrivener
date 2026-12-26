@@ -9,6 +9,8 @@ export interface FakeCamera {
   pullOut: () => void;
   /** Each picture that the page took. */
   pictures: Uint8ClampedArray[];
+  /** The canvas of the last picture. */
+  canvas: () => HTMLCanvasElement | undefined;
 }
 
 /** One bright dot stands for the picture of the key. */
@@ -39,9 +41,9 @@ export function startFakeCamera(): FakeCamera {
       return { width, height, data };
     },
   };
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
-    context as unknown as CanvasRenderingContext2D,
-  );
+  const getContext = vi
+    .spyOn(HTMLCanvasElement.prototype, "getContext")
+    .mockReturnValue(context as unknown as CanvasRenderingContext2D);
   return {
     getUserMedia,
     stopTrack,
@@ -49,5 +51,6 @@ export function startFakeCamera(): FakeCamera {
       track.dispatchEvent(new Event("ended"));
     },
     pictures,
+    canvas: () => getContext.mock.contexts.at(-1) as HTMLCanvasElement,
   };
 }

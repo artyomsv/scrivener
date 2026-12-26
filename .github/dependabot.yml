@@ -68,8 +68,6 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
-  # "qr" in ui sees the recovery key. A person reads all of its new code before a new version comes in,
-  # and ui/src/session/qrLibrary.test.ts is red until then (part 08, section 5).
   - package-ecosystem: npm
     directories:
       - /ui
@@ -81,6 +79,15 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # "qr" in ui sees the recovery key. An independent reader reads all of its code before a new version
+      # comes in, and ui/src/session/qrLibrary.test.ts is red until then (part 08, section 5). So it does
+      # not hold up the other updates. A library goes into the first group that fits.
+      qr:
+        applies-to: version-updates
+        patterns: ["qr"]
+      qr-security:
+        applies-to: security-updates
+        patterns: ["qr"]
       npm:
         applies-to: version-updates
         patterns: ["*"]
