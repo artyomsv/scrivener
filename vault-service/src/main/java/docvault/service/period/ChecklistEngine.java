@@ -16,6 +16,7 @@ import docvault.service.web.Refusal;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -65,8 +66,10 @@ final class ChecklistEngine {
     private static List<ChecklistItem> answer(
             Pack pack, YearFacts current, Optional<YearFacts> previous) {
         try {
+            // Java can leave out the place of a fault in its own code, but not of this check.
+            List<ChecklistItem> answer = Objects.requireNonNull(pack.checklist(current, previous));
             // Also refuses a list with an empty place.
-            return List.copyOf(pack.checklist(current, previous));
+            return List.copyOf(answer);
         } catch (RuntimeException e) {
             SafeLog.error(LogEvent.PACK_ANSWER_REFUSED, e, field(pack.info().id()));
             throw new Refusal(ErrorCode.INTERNAL_ERROR);

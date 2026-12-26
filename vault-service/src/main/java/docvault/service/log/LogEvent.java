@@ -52,6 +52,9 @@ public enum LogEvent {
      */
     METHOD_CONTENT_DAMAGED,
 
+    /** A year cannot be opened. The other years of the vault can. */
+    PERIOD_CONTENT_DAMAGED,
+
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;
 
