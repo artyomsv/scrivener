@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiFault } from "../api/apiError";
 import { apiFetch } from "../api/apiFetch";
+import { callInTime } from "../api/callLimit";
 import type { LockScope } from "../api/generated";
 import { serverNow } from "../api/serverClock";
 import {
@@ -15,9 +16,6 @@ import { meQuery, publicConfigQuery } from "./startQueries";
 
 /** L01, as long as the page has not read the value of the service. */
 const IDLE_SECONDS = 15 * 60;
-
-/** Then the page says that nobody knows if the vault is locked. */
-const LIMIT_MILLISECONDS = 10_000;
 
 /**
  * The nearer one of both ends. The idle end that the page knows can be an old one, and the lock call can
@@ -36,23 +34,14 @@ function endOf(
 
 /** Rejects also when the time is over. A call that the next lock has stopped gives an AbortError. */
 async function callServer(scope: LockScope): Promise<void> {
-  const limit = new AbortController();
-  const timer = setTimeout(() => {
-    limit.abort();
-  }, LIMIT_MILLISECONDS);
-  try {
-    await apiFetch("/api/vault/lock", {
+  await callInTime("POST", (signal) =>
+    apiFetch("/api/vault/lock", {
       method: "POST",
       json: { scope },
-      signal: limit.signal,
+      signal,
       userAction: true,
-    });
-  } catch (fault) {
-    if (!limit.signal.aborted) throw fault;
-    throw new ApiFault({ status: 0, code: "network" }, "POST");
-  } finally {
-    clearTimeout(timer);
-  }
+    }),
+  );
 }
 
 /** First this page and the other tabs, then the server. Rejects if the server did not lock. */

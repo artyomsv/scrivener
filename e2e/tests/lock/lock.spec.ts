@@ -158,6 +158,24 @@ test(
 );
 
 test(
+  "T-UIX-03 the page empties itself at its end time, although no answer says that the vault is locked",
+  TAGS,
+  async ({ page }) => {
+    const vault = new OpenVault();
+    vault.endIn(10);
+    await vault.start(page);
+    await openDocument(page);
+    // No poll helps here: each one still says that the vault is open.
+    await expect(page).toHaveURL(/\/unlock$/, { timeout: 20_000 });
+    await expect(page.getByRole("banner")).toContainText("Not sure if locked");
+    await expect(page.getByRole("main")).toContainText(
+      "Locked after 15 minutes without activity.",
+    );
+    expect(vault.locks).toEqual([]);
+  },
+);
+
+test(
   "T-UIX-03 a vault that ended elsewhere empties the page at the next poll",
   TAGS,
   async ({ page }) => {

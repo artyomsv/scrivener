@@ -24,6 +24,8 @@ export type LockCall = { state: "RUNNING" } | { state: "DONE" } | FailedLock;
 export interface LockedPage {
   /** From a lock until the next unlock. */
   isLocked: boolean;
+  /** The service has said that the vault is locked. Without it, only this browser has locked. */
+  isSure?: true;
   /** Undefined: this page did not call. */
   call?: LockCall;
   /** The browser keeps this page for its button "Back". */
@@ -40,6 +42,12 @@ export function lockedPage(): LockedPage {
 export function setLockedPage(next: LockedPage): void {
   current = next;
   for (const tell of watchers) tell();
+}
+
+/** The service says that the vault is not open. */
+export function confirmLock(): void {
+  if (!current.isLocked || current.isSure === true) return;
+  setLockedPage({ ...current, isSure: true });
 }
 
 /** After an unlock in this tab or in another one. */

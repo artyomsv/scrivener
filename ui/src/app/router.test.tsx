@@ -31,6 +31,7 @@ import { RootBoundary } from "./errors/boundaries";
 import type { Flags } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
 import { registerStartReactions } from "./startReactions";
+import { watchServer } from "./watchServer";
 
 vi.mock("./browserPage", { spy: true });
 
@@ -340,14 +341,31 @@ describe("the shell", () => {
     const client = makeQueryClient();
     await open(DOCUMENT, {}, client);
     await heading("Document");
-    user("LOCKED");
-    act(() => {
-      lockPage(client, "REFUSED");
-      void client.invalidateQueries({ queryKey: READS["/api/me"] });
+    // Each text that was there, also for a moment.
+    const seen: (string | null)[] = [];
+    const watch = new MutationObserver(() => {
+      seen.push(document.body.textContent);
     });
+    watch.observe(document.body, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    // As the service: the first answer of a loop says that all data is old.
+    const poll = { cursor: "TEST-1", reset: true, items: [] };
+    answers["/api/changes"] = { ...poll, appState: "LOCKED" };
+    const stop = watchServer(client);
+    user("LOCKED");
     await heading(UNLOCK);
     await within(screen.getByRole("banner")).findByText("Vault locked");
-    expect(document.body.textContent).not.toContain("Not sure");
+    await waitFor(() => {
+      expect(calls.filter((path) => path === "/api/changes")).toHaveLength(2);
+      expect(client.isFetching()).toBe(0);
+    });
+    act(stop);
+    watch.disconnect();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.filter((text) => text?.includes("Not sure"))).toEqual([]);
   });
 
   it("a tab that did not call says after a moment that nobody is sure", async () => {

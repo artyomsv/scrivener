@@ -22,11 +22,12 @@ export function endOf({ idleEndsAt, totalEndsAt }: Ends): number | undefined {
 const NEARLY_OVER = 2_000;
 
 /**
- * Tells the unlock page that the idle time ended the vault, if it did. Call it before the lock. A poll can
- * say "LOCKED" in the same second in which the page sees its own end.
+ * Tells the unlock page that the idle time ended the vault, if it did. Call it before each lock that the
+ * person did not ask for: a poll or another tab can say "LOCKED" in the second of the own end.
+ *
+ * @param user as the page knew it while the vault was open
  */
-export function keepEndReason(client: QueryClient): void {
-  const user = userOf(client);
+export function keepEndReason(user: Ends | undefined): void {
   const end = user === undefined ? undefined : endOf(user);
   if (end === undefined || end - serverNow() > NEARLY_OVER) return;
   // The idle end is never after the total end. If both are the same, the total time is over.
