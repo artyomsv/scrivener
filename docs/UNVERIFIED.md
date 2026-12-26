@@ -140,6 +140,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
 | Constants of the rule set 2026 (07, section 12). They were compared only with the specification, not with the official guide for 2026, which is not in the repository. All of them stay `PRELIMINARY` | A person compares each one with the official guide and forms, before it is `CONFIRMED` |
 | Two names of one bank or insurer that are not alike count as two issuers (07, section 11) | Owner |
+| The checklist asks for the papers of last year's issuers, also if nobody checked the issuer. The facts of a pack do not say it (07, section 8.2) | First real year with a year before |
 | Year of a medical bill: bill date or payment date | Tax office. ZStB 32.1 and federal circular 11 do not say it (read on 26.12.2026) |
 | Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (part 07, 10.5) | Demo of ZHprivateTax; else tax office |
 | Line 490 with more debts than assets: 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
@@ -214,6 +215,7 @@ Source: [section 22](spec/10-testing-and-quality.md#22-not-verified).
 | Point | Closed by |
 |---|---|
 | Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost`. No result yet: tests by hand are open ([record](spikes/spike-1-vault-code.md)) | Spike 1, steps 2 and 4 |
+| A password app may offer to save a vault code that is only half typed, when the person changes to the fields of the recovery key on the unlock page | By hand, with the test of the password app (T-MAN-01) |
 | Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). The spike code also passed in Firefox and in WebKit on Linux ([record](spikes/spike-1-vault-code.md)). Open: the product code in these two, and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
@@ -241,7 +243,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Since the scan knows Python and Java, `vault-service` has two findings ([run](https://github.com/artyomsv/scrivener/actions/runs/51954074446)). Open: a scan of its parts list that finds the same two | CD22 |
 | `release.yml` with a real candidate, a real full run with digests, public images and a tag. The dry run works, 26.12.2026 (same run). GitHub accepts `queue: max`; that three tags in a row wait for each other was not seen | First candidate, first release |
-| Two or three machines share the 10 runs of changed browser tests (section 7.7). The self-test runs the parts one after the other on one machine | First pull request with two changed files of browser tests |
+| Five machines with 2 runs each need less than 180 s for about 40 browser tests (section 7.7). Three machines did share the 10 runs on 26.12.2026, and 22 tests were too many for them | First pull request with 17 or more changed browser tests |
 | `ci/release-pr.sh` and `ci/release-tag.sh` with GitHub, and a dry release by a person with only the runbook. The self-test uses a folder and small programs instead of GitHub, and a small program instead of the hook. So the real secret scan and file guard have not seen a release commit | First dry run by the owner after the merge, first release |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | Local CA in the test browsers. Works in the headless shell of Chromium on a CI machine with a certificate store in the home folder, and another CA is refused, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51560346827)). Node finds `*.localhost` there and accepts the CA with `NODE_EXTRA_CA_CERTS`. `ci/test-browser-frame.sh` tests both in each run of the job `ui`. The full Chromium accepts the CA too, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51835194628)). Firefox and WebKit accept it too and refuse another one, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51846353867)). Open: this step inside `nightly.yml`, which GitHub starts only from `master` | First full run |
