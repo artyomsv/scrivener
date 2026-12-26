@@ -14,7 +14,17 @@ const PICTURE =
 const PICTURE_NAME = /\.(jpe?g|png|hei[cf]|gif|tiff?|webp)$/i;
 // xz, zstd, bzip2, 7z, lz4: no program here opens them.
 const CLOSED = /^(fd377a585a00|28b52ffd|425a683[1-9]|377abcaf271c|04224d18)/;
-const USER_LIST = /(?:^|[/!])etc\/(g?)shadow-?$/;
+// The second field of a user, by the name of the list in etc/. No list may hold a password, also not as a hash.
+const NO_PASSWORD = {
+  shadow: /^(!{1,2}\*?|\*)$/,
+  passwd: /^(x|!{1,2}|\*)$/,
+  // A group can have none.
+  gshadow: /^(!{0,2}\*?)$/,
+  group: /^(x|!{0,2}|\*)$/,
+};
+const USER_LIST = /(?:^|[/!])etc\/(g?shadow|passwd|group)-?$/;
+// PAM keeps the old passwords here, so each row is one.
+const OLD_PASSWORDS = /(?:^|[/!])etc\/security\/opasswd(\.old)?$/;
 // The home of a person. CI builds in /home/runner.
 const HOME =
   /\/(?:Users|home)\/(?!runner\/)[A-Za-z0-9._-]+\/|[A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/)[A-Za-z0-9._-]+/;
@@ -57,11 +67,10 @@ function namesOf(path) {
   return rules;
 }
 
-/** A list of users may hold no password, also not as a hash: only "*" or "!". A group can have none. */
 function hasPassword(path, bytes) {
-  const [, group] = USER_LIST.exec(path) ?? [];
-  if (group === undefined) return false;
-  const good = group ? /^(!{0,2}\*?)$/ : /^(!{1,2}\*?|\*)$/;
+  if (OLD_PASSWORDS.test(path)) return bytes.toString("latin1").trim() !== "";
+  const good = NO_PASSWORD[USER_LIST.exec(path)?.[1]];
+  if (good === undefined) return false;
   return bytes
     .toString("latin1")
     .split("\n")

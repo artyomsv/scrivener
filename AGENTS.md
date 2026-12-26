@@ -39,7 +39,7 @@ The full list is in [README, section 3](docs/spec/README.md#3-modules-and-packag
 3. The core does not know the pack. No text "tax", "zurich", "steuer" or "ech-0" in its code, tables or paths.
 4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes.
 5. SQL and `java.sql` only in packages named `dao` and in `docvault.service.db`. A feature never uses the `dao` of another feature.
-6. `vault-service` and `agent` log only through their `SafeLog`: codes, IDs, numbers and times.
+6. `vault-service` and `agent` log only through their `SafeLog`: codes, IDs, numbers and times. Only during the start may a library write its full message (part 09, section 16.3).
 7. A new name at the top level of the repository needs an entry in the list of `arch`.
 
 ## Name rules

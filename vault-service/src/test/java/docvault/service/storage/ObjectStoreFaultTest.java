@@ -194,11 +194,15 @@ class ObjectStoreFaultTest {
         Path wrongCa = Path.of(other.start().get("docvault.tls.certificate"));
         try (StandInStore server = new StandInStore(StandInStore.text(200, ""));
                 S3ObjectStore distrusting =
-                        S3ObjectStore.open(
-                                server.settings(wrongCa), StandInStore.HostOfThisMachine.LOOKUP);
+                        TestObjectStore.opened(
+                                S3ObjectStore.open(
+                                        server.settings(wrongCa),
+                                        StandInStore.HostOfThisMachine.LOOKUP));
                 S3ObjectStore toLoopback =
-                        S3ObjectStore.open(
-                                server.settings(wrongCa), TestObjectStore.only("127.0.0.1"))) {
+                        TestObjectStore.opened(
+                                S3ObjectStore.open(
+                                        server.settings(wrongCa),
+                                        TestObjectStore.only("127.0.0.1")))) {
             assertFault(StoreFault.TLS, () -> distrusting.put(NAME, 100, new TestText(100)));
             assertFault(
                     StoreFault.ADDRESS_REFUSED, () -> toLoopback.put(NAME, 100, new TestText(100)));

@@ -70,24 +70,45 @@ class DeletionRunTest {
         assertFalse(lines.toString().contains("CANARY-"), lines::toString);
     }
 
-    /** Each other call would wait for the same time limit. */
+    /** Each other call would wait for the same time limit. But the keys and rows go. */
     @Test
-    void aRoundEndsWhenS3IsAway() {
+    void onlyTheFirstTaskAsksS3WhenItIsAway() {
         MemoryStore store = new MemoryStore();
-        Consumer<DeletionTask> steps =
-                task -> {
-                    visit(task);
-                    store.deleteAllVersions(new ObjectName(task.id()));
-                };
-        store.fault = Optional.of(StoreFault.UNREACHABLE);
-        LogLines.of(() -> run(steps, 3).round());
-        assertEquals(1, visited.size());
+        List<UUID> onlyRows = new ArrayList<>();
+        DeletionRun.Steps steps =
+                new DeletionRun.Steps() {
+                    @Override
+                    public void run(DeletionTask task) {
+                        visit(task);
+                        store.deleteAllVersions(new ObjectName(task.id()));
+                    }
 
-        visited.clear();
-        store.fault = Optional.of(StoreFault.OTHER);
-        List<JsonObject> lines = LogLines.of(() -> run(steps, 3).round());
-        assertEquals(3, visited.size());
-        assertEquals("other", lines.getFirst().getString("failureCode"));
+                    @Override
+                    public void runRows(DeletionTask task) {
+                        onlyRows.add(task.id());
+                    }
+                };
+        DeletionRun run = new DeletionRun(this::after, steps, () -> true);
+
+        store.fault = Optional.of(StoreFault.UNREACHABLE);
+        assertEquals("unreachable", codeOf(run));
+        assertEquals(1, visited.size());
+        assertEquals(open.stream().skip(1).map(DeletionTask::id).toList(), onlyRows);
+
+        for (StoreFault fault : List.of(StoreFault.OTHER, StoreFault.WRONG_BUCKET)) {
+            visited.clear();
+            onlyRows.clear();
+            store.fault = Optional.of(fault);
+            assertEquals(fault.toString(), codeOf(run));
+            assertEquals(3, visited.size());
+            assertEquals(List.of(), onlyRows);
+        }
+    }
+
+    private static String codeOf(DeletionRun run) {
+        List<JsonObject> lines = LogLines.of(run::round);
+        assertEquals(1, lines.size());
+        return lines.getFirst().getString("failureCode");
     }
 
     @Test
@@ -127,7 +148,7 @@ class DeletionRunTest {
 
     private DeletionRun run(Consumer<DeletionTask> steps, int expected) {
         assertEquals(expected, open.size());
-        return new DeletionRun(this::after, steps, () -> true);
+        return new DeletionRun(this::after, steps::accept, () -> true);
     }
 
     private void visit(DeletionTask task) {

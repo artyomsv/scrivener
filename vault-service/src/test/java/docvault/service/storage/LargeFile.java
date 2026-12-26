@@ -34,7 +34,9 @@ final class LargeFile {
                         Optional.of(Path.of(words[1])),
                         new StorageKey(words[2], System.getenv(SECRET)));
         ObjectName name = ObjectName.random();
-        try (S3ObjectStore store = S3ObjectStore.open(settings, TestObjectStore.only(words[0]))) {
+        try (S3ObjectStore store =
+                TestObjectStore.opened(
+                        S3ObjectStore.open(settings, TestObjectStore.only(words[0])))) {
             store.put(name, BYTES, source(words[3]));
             byte[] stored;
             try (InputStream content = store.open(name, BYTES)) {

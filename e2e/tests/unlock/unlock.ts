@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { expect } from "../../fixtures/listeners.ts";
 import { turnOnPages, VaultPaths } from "../../fixtures/vaultPaths.ts";
 
 /** V10 of part 01, section 21.2. The secret counts from 0, so nobody can use it. */
@@ -22,6 +23,18 @@ export async function openUnlock(page: Page): Promise<VaultPaths> {
 
 export function codeField(page: Page, name = "Vault code"): Locator {
   return page.getByLabel(name, { exact: true });
+}
+
+/** From the field of the vault code to the 9 fields of the recovery key. */
+export async function openKeyFields(page: Page): Promise<Locator> {
+  await page
+    .getByRole("button", { name: "Use the recovery key", exact: true })
+    .click();
+  const fields = page
+    .getByRole("group", { name: "Recovery key", exact: true })
+    .getByRole("textbox");
+  await expect(fields.first()).toBeFocused();
+  return fields;
 }
 
 export async function enterTestCode(field: Locator): Promise<void> {
