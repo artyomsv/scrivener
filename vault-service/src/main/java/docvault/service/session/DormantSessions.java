@@ -118,7 +118,7 @@ class DormantSessions {
             // A lock came between the two reads.
             return new NothingToDo();
         }
-        LockContext.Session bound = contextOf(ref, session.get(), login);
+        LockContext.Session bound = contextOf(session.get(), login);
         Optional<KeyBytes> found = SessionKeys.open(sessionSecret, locked.get(), bound);
         if (found.isEmpty() && session.get().epoch() == ref.epoch()) {
             lock.end(tx, name, LockReason.UNLOCK_FAILED);
@@ -135,15 +135,17 @@ class DormantSessions {
                 : alarm(tx, ref, name, session.get(), AlarmKind.METHOD_LIST_DAMAGED);
     }
 
-    /** What the service bound the key to. A changed row does not open. */
-    private static LockContext.Session contextOf(
-            VaultRef vault, StoredSession session, Login login) {
+    /**
+     * What the service bound the key to. All values are those of the session row, so a changed row
+     * does not open. Both tests of the key then compare it with the row of the vault.
+     */
+    private static LockContext.Session contextOf(StoredSession session, Login login) {
         return new LockContext.Session(
-                vault.id().value(),
+                session.vault().value(),
                 session.id().value(),
                 login.sub(),
                 login.sid(),
-                vault.epoch(),
+                session.epoch(),
                 session.ends().totalEndsAt());
     }
 

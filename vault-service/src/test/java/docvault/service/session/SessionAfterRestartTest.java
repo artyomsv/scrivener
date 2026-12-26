@@ -136,18 +136,31 @@ class SessionAfterRestartTest {
         assertEquals(session.totalEndsAt(), after.totalEndsAt());
     }
 
-    /** The key is bound to the ID, the total end and the epoch of its session. */
+    /** One user has one vault, so the last change needs the vault of another user. */
     @ParameterizedTest
     @ValueSource(
             strings = {
                 "locked_vault_key = set_byte(locked_vault_key, 20,"
                         + " get_byte(locked_vault_key, 20) # 1)",
                 "total_ends_at = total_ends_at + interval '1 second'",
-                "id = gen_random_uuid()"
+                "id = gen_random_uuid()",
+                "vault_id = (SELECT v.id FROM vault.vault v WHERE v.owner_sub <> sub LIMIT 1)"
             })
     void aChangedSessionOpensNothing(String change) throws Exception {
+        rows.add();
         SessionRows.set(user, change);
         session = sessions().getFirst();
+
+        assertOnlyLocked("session_row_damaged");
+        assertEnded("SECURITY_ALARM - " + session.id());
+    }
+
+    /** An old row of the vault is back. The database refuses this epoch in a new session row. */
+    @Test
+    void aSessionWithANewerEpochThanItsVaultOpensNothing() throws Exception {
+        rows.asUser(user, TestVaults::raiseEpoch);
+        SessionRows.set(user, "epoch = epoch + 1");
+        change("UPDATE vault.vault SET epoch = epoch - 1");
 
         assertOnlyLocked("session_row_damaged");
         assertEnded("SECURITY_ALARM - " + session.id());

@@ -49,7 +49,8 @@ public class MethodResource {
         ErrorCode.KEY_CHANGE_RUNNING,
         ErrorCode.METHOD_LIST_DAMAGED,
         ErrorCode.STATE_CONFLICT,
-        ErrorCode.VAULT_LOCKED
+        ErrorCode.VAULT_LOCKED,
+        ErrorCode.VAULT_CAPACITY_REACHED
     })
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(operationId = "methodAdd")
