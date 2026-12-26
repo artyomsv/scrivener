@@ -90,6 +90,11 @@ quarkus:
         path: /api/auth/backchannel-logout
         token-cache-size: 1000
 
+# The maximum session time of the Keycloak realm (docs/spec/09, section 11.2).
+docvault:
+  session:
+    login-max: 10h
+
 # The tests use the real ports.
 "%test":
   docvault:

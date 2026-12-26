@@ -24,6 +24,8 @@ export function secondsToWait(fault: unknown): number | undefined {
 const OWN_TEXTS: ReadonlyMap<string, readonly [NoticeTone, string]> = new Map([
   ["unlock_failed", ["danger", "refused"]],
   ["check_expired", ["warning", "expired"]],
+  // The check belongs to an older login. A new try starts a new one.
+  ["not_found", ["warning", "expired"]],
   ["vault_capacity_reached", ["warning", "capacity"]],
   ["method_list_damaged", ["danger", "damaged"]],
 ]);

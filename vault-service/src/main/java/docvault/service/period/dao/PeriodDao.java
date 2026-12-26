@@ -3,10 +3,12 @@ package docvault.service.period.dao;
 import docvault.service.db.Tx;
 import docvault.service.period.PeriodId;
 import docvault.service.vault.LockedRecord;
+import docvault.service.vault.RecordName;
 import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Singleton;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,6 +45,17 @@ public class PeriodDao {
             """;
 
     private static final String DELETE = "DELETE FROM vault.period WHERE vault_id = ? AND id = ?";
+
+    /** With this lock, no other transaction can add a return to the period. */
+    private static final String LOCK =
+            "SELECT id FROM vault.period WHERE vault_id = ? AND id = ? FOR UPDATE";
+
+    /** With this lock, no other transaction can write a version or add a frozen copy. */
+    private static final String LOCK_FILING =
+            "SELECT id FROM vault.filing WHERE vault_id = ? AND period_id = ? FOR UPDATE";
+
+    private static final String FROZEN_COPIES =
+            "SELECT id FROM vault.frozen_filing WHERE vault_id = ? AND filing_id = ?";
 
     /** Adds a period with the version 1. */
     public void add(Tx tx, VaultRef vault, PeriodId id, byte[] lockedContent) {
@@ -89,7 +102,23 @@ public class PeriodDao {
                 == 1;
     }
 
-    /** Its return and the frozen copies go with it, but not the data keys of the three. */
+    /**
+     * The period, its return and the frozen copies. Until the end of the transaction, no record and
+     * no version can come to them. Empty when the vault has no such period.
+     */
+    public List<RecordName> lockAll(Tx tx, VaultRef vault, PeriodId id) {
+        List<RecordName> records = new ArrayList<>(names(tx, LOCK, vault, id.value(), "period"));
+        for (RecordName filing : names(tx, LOCK_FILING, vault, id.value(), "filing")) {
+            records.add(filing);
+            records.addAll(names(tx, FROZEN_COPIES, vault, filing.recordId(), "frozen_filing"));
+        }
+        return List.copyOf(records);
+    }
+
+    /**
+     * Its return and the frozen copies go with it, but not the data keys of the three. So only
+     * PeriodDeletion calls this.
+     */
     public boolean delete(Tx tx, VaultRef vault, PeriodId id) {
         return tx.update(
                         DELETE,
@@ -98,6 +127,17 @@ public class PeriodDao {
                             statement.setObject(2, id.value());
                         })
                 == 1;
+    }
+
+    private static List<RecordName> names(
+            Tx tx, String sql, VaultRef vault, UUID id, String recordType) {
+        return tx.list(
+                sql,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setObject(2, id);
+                },
+                row -> new RecordName(recordType, row.getObject("id", UUID.class)));
     }
 
     /** Nobody can open a period without its key again, so this is a fault and no empty answer. */

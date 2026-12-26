@@ -235,6 +235,9 @@ final class IsolationAttack {
 
     private HttpResponse<String> attack(Person person, List<String> ids)
             throws IOException, InterruptedException {
+        expect(
+                person.hasAVault() == users.hasAVaultNow(person),
+                "before the attack, " + person.name() + " has lost or got a vault");
         return attack(person.name(), person.browser(), ids);
     }
 

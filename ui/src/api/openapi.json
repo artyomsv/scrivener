@@ -11,6 +11,62 @@
         ],
         "type": "string"
       },
+      "CheckPurpose": {
+        "enum": [
+          "UNLOCK",
+          "ENROL_METHOD",
+          "TEST_METHOD",
+          "REPLACE_VAULT_CODE",
+          "REPLACE_RECOVERY_KEY",
+          "LOST_METHOD",
+          "EXPORT",
+          "GIVE_CONSENT",
+          "DELETE_ACCOUNT",
+          "INVITE_MEMBER"
+        ],
+        "type": "string"
+      },
+      "CheckState": {
+        "enum": [
+          "STARTED",
+          "PASSED",
+          "USED",
+          "FAILED",
+          "EXPIRED"
+        ],
+        "type": "string"
+      },
+      "CheckView": {
+        "properties": {
+          "expiresAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "methodId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/CheckPurpose"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CheckState"
+          },
+          "vaultId": {
+            "$ref": "#/components/schemas/UUID"
+          }
+        },
+        "required": [
+          "id",
+          "vaultId",
+          "purpose",
+          "state",
+          "expiresAt",
+          "methodId"
+        ],
+        "type": "object"
+      },
       "Instant": {
         "examples": [
           "2022-03-10T16:15:50Z"
@@ -302,6 +358,24 @@
         ],
         "type": "string"
       },
+      "StartCheck": {
+        "properties": {
+          "methodId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "methodKind": {
+            "$ref": "#/components/schemas/MethodKind"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/CheckPurpose"
+          }
+        },
+        "required": [
+          "purpose",
+          "methodKind"
+        ],
+        "type": "object"
+      },
       "UUID": {
         "format": "uuid",
         "pattern": "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
@@ -475,6 +549,39 @@
         ],
         "x-idempotent": true,
         "x-needs": "L"
+      }
+    },
+    "/api/vault/checks": {
+      "post": {
+        "operationId": "checkStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "not_found",
+          "state_conflict",
+          "vault_locked"
+        ],
+        "x-needs": "S"
       }
     }
   }

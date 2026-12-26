@@ -10,6 +10,10 @@
 
 aiProviderList:
   class: PUBLIC
+# The service takes the active method here. The method of another user must be refused also then.
+checkStart:
+  class: BODY_ID
+  body: { purpose: UNLOCK, methodKind: VAULT_CODE, methodId: "{method}" }
 loginCallback:
   class: PUBLIC
 loginStart:

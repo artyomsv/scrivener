@@ -604,7 +604,7 @@ sequenceDiagram
 | The code has a mistake | "There is a mistake in the code. Compare it with the one that you saved." below the field, or the wrong group. No request |
 | Code of the other kind | The browser sees it from the check group and unlocks with this kind. After a recovery key, the page part of the recovery key is shown. In the fields of the recovery key: the same the other way round |
 | `unlock_failed` | "This key does not open your vault. Is it an older code? Use the newest one, or the recovery key." |
-| `check_expired` | "The time was over. Enter the code again." The field is empty after each try, and the next try starts a new check |
+| `check_expired`, or `not_found` for a check of an older login | "The time was over. Enter the code again." The field is empty after each try, and the next try starts a new check |
 | `too_many_requests` | "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down |
 | `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes. Your data is not affected." |
 | `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." The field is not there and the button is off: "No button repairs this. The vault stays closed." |

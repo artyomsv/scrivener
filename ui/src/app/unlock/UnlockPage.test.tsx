@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { CheckState, CheckView } from "../../api/generated";
 import { makeQueryClient } from "../../api/queryClient";
 import { connectSession } from "../../api/sessionPort";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
@@ -25,6 +26,7 @@ const RECOVERY_KEY = `${FORM}-PKBN`;
 
 const VAULT = "00000000-0000-4000-8000-000000000003";
 const CHECK = "00000000-0000-4000-8000-000000000001";
+const METHOD = "00000000-0000-4000-8000-000000000002";
 const START = "POST /api/vault/checks";
 const KEY = `PUT /api/vault/checks/${CHECK}/unlock-key`;
 
@@ -38,14 +40,25 @@ let fault: Fault | undefined;
 let calls: { name: string; body: unknown }[];
 let lines: unknown[][];
 
+function checkIn(state: CheckState): CheckView {
+  return {
+    id: CHECK,
+    vaultId: VAULT,
+    methodId: METHOD,
+    purpose: "UNLOCK",
+    expiresAt: "1970-01-01T00:00:00Z",
+    state,
+  };
+}
+
 function answerOf(name: string): Response {
   if (name === "GET /api/me") {
     return Response.json({ appState, roles: [], version: "TEST-0.0.1" });
   }
-  if (name === START) return Response.json({ id: CHECK, vaultId: VAULT });
+  if (name === START) return Response.json(checkIn("STARTED"));
   if (fault === undefined) {
     appState = "OPEN";
-    return Response.json({ id: CHECK, vaultId: VAULT, state: "USED" });
+    return Response.json(checkIn("USED"));
   }
   const { code, retryAfter } = fault;
   const headers = new Headers({ "Content-Type": "application/problem+json" });
@@ -165,6 +178,7 @@ it("a mistake in the code stops before the first request", async () => {
 it.each([
   ["unlock_failed", "This key does not open your vault."],
   ["check_expired", "The time was over."],
+  ["not_found", "The time was over."],
   ["vault_capacity_reached", "Too many vaults are open at the moment."],
   ["too_many_requests", "Too many tries. Wait some minutes."],
   ["TEST_unknown", "Something went wrong."],
@@ -179,6 +193,8 @@ it.each([
   fault = undefined;
   enter(VAULT_CODE);
   await screen.findByRole("heading", { name: "TEST home" });
+  // The service takes a check only once, so each try has its own.
+  expect(calls.map(({ name }) => name)).toEqual([START, KEY, START, KEY]);
 });
 
 it("too many tries: counts the minutes, and then the field comes back", async () => {

@@ -4,10 +4,20 @@ import { flushSync } from "react-dom";
 import { ApiFault } from "../../api/apiError";
 import { apiFetch } from "../../api/apiFetch";
 import { READS } from "../../api/queryKeys";
-import { idOf, startUnlockCheck } from "../../session/startCheck";
+import { startUnlockCheck } from "../../session/startCheck";
 import type { CodeToSave } from "../../session/VaultCodeForm";
 import { makeVaultCode, type StartedCheck } from "../../session/vaultCode";
 import type { CodeSheet } from "../../session/VaultCodeSheet";
+
+/** The answer of the method has no type yet, because the service does not have this path (E10-09). */
+function idOf(answer: unknown): string {
+  const id =
+    typeof answer === "object" && answer !== null && "id" in answer
+      ? answer.id
+      : undefined;
+  if (typeof id !== "string") throw new TypeError("An answer has no ID");
+  return id;
+}
 
 /** HIDDEN: no code yet. SHOWN: the code is on the page. AGAIN: a code was shown, and it is gone. */
 export type CodePart = "HIDDEN" | "SHOWN" | "AGAIN";
