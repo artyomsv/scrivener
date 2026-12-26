@@ -71,7 +71,7 @@ class Filings {
         PeriodContentV1 year = period(tx, ref, open, period);
         Pack pack =
                 packs.pack(year.packId())
-                        .filter(found -> found.yearSupport(year.year()) == YearSupport.FULL)
+                        .filter(found -> found.yearSupport(year.year()) != YearSupport.NOT_SUPPORTED)
                         .orElseThrow(() -> new Refusal(ErrorCode.YEAR_NOT_SUPPORTED));
         FilingContentV1 content =
                 new FilingContentV1(pack.info().version(), List.of(), Optional.empty());

@@ -32,9 +32,6 @@ final class IncomeRules2026 {
         if (isTwiceOnAPaper(facts, papers)) {
             return Optional.of(IncomeTexts.TWICE_ON_PAPER);
         }
-        if (isOfAnotherYear(facts, papers)) {
-            return Optional.of(HealthTexts.OTHER_YEAR);
-        }
         return papers.of(NET_SALARY).size() > 1
                 ? Optional.of(IncomeTexts.ADD_LIST)
                 : Optional.empty();
