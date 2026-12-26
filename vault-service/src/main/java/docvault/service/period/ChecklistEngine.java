@@ -49,7 +49,7 @@ final class ChecklistEngine {
         if (previous.filter(facts -> facts.year() != current.year() - 1).isPresent()) {
             throw new IllegalArgumentException("these are not the facts of the year before");
         }
-        Optional<YearFacts> known = previous.filter(facts -> !facts.documents().isEmpty());
+        Optional<YearFacts> known = previous.filter(facts -> facts.year() > 0);
         List<ChecklistItem> answer = pack.checklist(current, known);
         check(pack, current, answer);
         Set<UUID> checked = CheckedPapers.of(pack, current);
@@ -76,7 +76,7 @@ final class ChecklistEngine {
             }
             if (!seen.add(item.id())
                     || !documents.containsAll(item.documentIds())
-                    || !item.personId().map(persons::contains).orElse(true)) {
+                    || item.personId().map(person -> persons.isEmpty()).orElse(false)) {
                 throw fault(packId, ONLY_KNOWN_IDS);
             }
         }
@@ -97,7 +97,7 @@ final class ChecklistEngine {
         if (state == ItemState.PRESENT) {
             state = proven(item, checked);
         }
-        return state == ItemState.MISSING && notNeeded.contains(item.id())
+        return state != ItemState.TO_CHECK && notNeeded.contains(item.id())
                 ? ItemState.NOT_NEEDED
                 : state;
     }
@@ -123,7 +123,7 @@ final class ChecklistEngine {
     /** What the user must look for comes first. Inside a group the order of the pack stays. */
     private static int group(ChecklistItem item) {
         return switch (item.state()) {
-            case MISSING -> item.seenInPreviousYear() ? 0 : 1;
+            case MISSING -> item.seenInPreviousYear() ? 1 : 0;
             case TO_CHECK -> 2;
             case PRESENT -> 3;
             case NOT_NEEDED -> 4;

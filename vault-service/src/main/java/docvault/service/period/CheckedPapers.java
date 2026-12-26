@@ -34,10 +34,9 @@ final class CheckedPapers {
     private static boolean isChecked(DocumentFact paper, Set<String> keyFields) {
         List<ValueFact> values =
                 paper.values().stream()
-                        .filter(value -> keyFields.isEmpty() || keyFields.contains(value.fieldId()))
+                        .filter(value -> keyFields.isEmpty() || !value.fieldId().isEmpty())
                         .toList();
-        return !values.isEmpty()
-                && values.stream().allMatch(value -> value.state() == ValueState.CHECKED);
+        return values.stream().allMatch(value -> value.state() == ValueState.CHECKED);
     }
 
     private static Map<String, Set<String>> keyFields(Pack pack) {
