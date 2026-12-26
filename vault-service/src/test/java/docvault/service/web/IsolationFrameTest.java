@@ -126,6 +126,20 @@ class IsolationFrameTest {
         assertTrue(found.stream().anyMatch(text -> text.contains(problem)), found::toString);
     }
 
+    /** The attack on vaultCreate gives a vault to this user. So the next route needs a new one. */
+    @Test
+    void aUserWhoGotAVaultIsNoUserWithoutOne() throws Exception {
+        Entry create = IsolationList.ofTheProduct().get("vaultCreate");
+        Entry read = GOOD.get("testSelfGet");
+
+        assertEquals(List.of(), problems("vaultCreate", create));
+        assertEquals(
+                List.of("testSelfGet: before the attack, no-vault has lost or got a vault"),
+                problems("testSelfGet", read));
+        users.renewTheUserWithoutAVault();
+        assertEquals(List.of(), problems("testSelfGet", read));
+    }
+
     /** Until there are vault sessions, each vault is locked. That tells B nothing about A. */
     @Test
     void aLockedVaultIsNoFaultOfAnAttacker() throws Exception {

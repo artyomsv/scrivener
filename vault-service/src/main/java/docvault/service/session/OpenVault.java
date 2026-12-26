@@ -104,7 +104,8 @@ public final class OpenVault implements KnownUser {
                 keyEpoch);
     }
 
-    private void requireUse() {
+    /** Refuses a thread that is in no use of this vault, also for what belongs to the vault. */
+    public void requireUse() {
         if (uses.getReadHoldCount() == 0) {
             throw new IllegalStateException("an open vault outside of its use");
         }

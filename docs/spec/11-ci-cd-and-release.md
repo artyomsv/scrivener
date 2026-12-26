@@ -131,7 +131,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
-| `nightly.yml` | none. From E35-07 `actions: read` in the job `commit`, which finds the candidate; from E33-08 `issues: write` in the job `alarm` only | none |
+| `nightly.yml` | none. From E35-07 `actions: read` in the job `commit`, which finds the candidate; `issues: write` in the job `alarm` only | none |
 | `watch.yml`, `pipeline-numbers.yml` | `issues: write`, `actions: read` | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
 | `release.yml` | `actions: read`; `contents: write` in the job `publish` only | `release` in the job `publish` only |
@@ -163,9 +163,9 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 
 | Workflow | Trigger | Group (`concurrency`) | Cancel older | Job limit (T) | Budget (T) |
 |---|---|---|---|---|---|
-| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `local-init` 20 min, `chart-install` 25 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) | 10 min; on `master` 9 min |
+| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `local-init` 20 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) and `cluster gate` (4.5) | 10 min; on `master` 9 min |
 | `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
-| `images.yml` | Pull request; push to `master`. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the commit | Pull request only | 20 min | Pull request 7 min; `master` 10 min |
+| `images.yml` | Pull request; push to `master`. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the commit | Pull request only | 20 min | Pull request 7:30 min; `master` 10 min |
 | `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
 | `codeql.yml` | At night, if `master` changed; only while public | `master` | no | 30 min | - |
 | `bases.yml` | Weekly; change of a base file; by hand (also after a scan finding) | one group | no | 45 min | 10 min |
@@ -176,7 +176,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 13 jobs: eight in `ci.yml`, three in `images.yml` and one in each of the other two. A merge starts at most 13: eight, one, and four in `images.yml`. Until E35-06, `images.yml` has its three jobs on `master` too. Five jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed, `made-files` when the made test files changed, and until `cluster.yml` exists `cluster` when the chart, a sandbox module or the gateway changed, and `chart-install` when the chart changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 14 jobs: eight in `ci.yml`, four in `images.yml`, `security gate` and `cluster gate`. A merge starts at most 13: eight, one, and four in `images.yml`. Until E35-06, `images.yml` has its four jobs of a pull request on `master` too. One of the 14, `browser-repeat`, ends in seconds when no browser test changed (4.3). Three kinds of jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed and `made-files` when the made test files changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -194,9 +194,7 @@ A normal pull request starts at most 13 jobs: eight in `ci.yml`, three in `image
 | `build-test` | `ci/test-build.sh` runs the build of the outputs in a copy of the commit: a wrong JDK or Node, a changed file and a planted use of a document stop it, and a second run does no work again | The same paths as `images gate` (section 4.3) |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
 | `docproc` | `ci/docproc.sh`: installs `docproc/requirements.txt` with hashes and runs the tests with `unittest`. Ruff, mypy and pytest come with the `docproc` image | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
-| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh`, `ci/chart-data-cases.sh`, `ci/chart-job-cases.sh`, `ci/chart-release-cases.sh`, `ci/chart-release.json`, `ci/chart-rule-cases.sh`, `ci/chart-paths.txt`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
-| `chart-install`, until `cluster.yml` exists | Builds our images, starts a cluster of kind with two nodes, tries each network path of part 09, section 15, before and after the rules, installs the chart with its bundled services, applies a new release in two stages, and runs its two backup jobs and `log-clean` (`ci/test-cluster.sh`). It pushes nothing. The network is the one of kind; Calico comes with `cluster.yml` | `deploy/helm/docvault/`, `deploy/images.lock`, `ci/test-cluster.sh`, `ci/chart-paths.txt`, `ci/chart-release.json`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`. Not `ci.yml`, `ci/tools.lock` or our images with their scripts: it is slow, so a fault that comes from there is seen with the next change of the chart |
-| `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3) | always |
+| `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3), and in the same way for `cluster gate` (4.5) | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
 
@@ -221,7 +219,7 @@ The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It h
 
 ### 4.3 `images.yml` on a pull request
 
-Three jobs: `image-checks` and `component-page` at the same time, then `images gate`. The last one is the required check. It is red when one of the two others is red, cancelled or skipped: both always start, and without work they skip only their steps. No push, no artifact with an image, no secret. It has work for each image input (section 9.3), `docs/spec/08-user-interface.md` (the CSP), `design/mocks/` and `design/reference/index.json`. For all other changes it ends in seconds.
+Four jobs: `image-checks`, `component-page` and `browser-repeat` at the same time, then `images gate`. The last one is the required check. It is red when one of the others is red, cancelled or skipped: all always start, and without work they skip only their steps. No push, no artifact with an image, no secret. It has work for each image input (section 9.3), `docs/spec/08-user-interface.md` (the CSP), `design/mocks/` and `design/reference/index.json`. For all other changes it ends in seconds.
 
 | Step | Work | Budget (T) |
 |---|---|---|
@@ -231,14 +229,16 @@ Three jobs: `image-checks` and `component-page` at the same time, then `images g
 | Component page, in its own job after its own build | `ci/component-page.sh` puts the component page into `web` in the place of the start page, opens it in the browser, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). It also makes the unlock key there (01, section 8.5) | 120 s |
 | Browser set | `ci/browser-set.sh` starts the whole stack and runs the browser tests `@pr` (section 7.1); their reports and pictures are a file of the run | 80 s |
 | Smoke test | `ci/test-smoke.sh` runs `deploy/smoke.sh` against the stack of the browser set, and plants a fault for each of its exit codes (section 11.5) | 30 s |
-| Repeat, only on a pull request | `ci/repeat-browser-tests.sh` runs new and changed browser tests 10 times (section 7.7) | 60 s, max 180 s |
+| Repeat, in its own job after its own build, only when a pull request has a new or changed browser test | `ci/browser-set.sh --start` starts the stack, and `ci/repeat-browser-tests.sh` runs these tests 10 times (section 7.7) | 60 s, max 180 s |
 | Marker search | `ci/search-stack.sh` sends markers to the stack, runs the backup job two times and searches the copy (part 10, section 7.2). Then it stops the stack and searches its logs and disks (part 10, section 8). It also tests the search program. Measured: 18 s, of these 7 s for the backup | 30 s |
 
-- `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7 minutes for half of the runs. Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
+- `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7:30 minutes for half of the runs (decision of the owner, 25.12.2026; before, it was 7). Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
 - **A new check without a browser** is one more line in the workflow. It needs own ports, folders and names of containers, because all of them run at the same time. They also slow each other down. So a case waits for a sign, for example a line in a log, and never for a fixed time. Its longest wait is far above the normal time.
 - **`ci/test-build.sh` is not here.** It builds in its own copy of the commit and needs no image, but much of the machine. So it is the job `build-test` of `ci.yml` (4.1), next to this one.
 - **The component page has its own machine.** It has four browser tests at the same time, one for each core, so nothing can run next to it. With all steps on one machine, two runs of 25.12.2026 needed 7:57 and 8:31, and the component page 2:04 of it. The job `component-page` builds the images of the same commit again, with the same `ci/build.sh` and the same fixed versions, because no image may travel as an artifact (09, section 1, rule 4). The other checks of `web` run on the images of `image-checks`. The cost: about 1:20 more machine time per run. Measured in 5 runs of 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51837758877)): the slower job and `images gate` together needed 6:20, 6:52, 7:07, 7:10 and 8:09. So the middle is 7:07, without the wait for a machine. With this wait, from the first start to the end, it was 7:55 to 11:40.
-- **The browser steps run alone.** A new container gives the machine a new network card, and Chromium stops its loads then. The stack of the browser set is the last one, because it keeps running for the repeat and the marker search, which stops it.
+- **The repeat has its own machine**, the job `browser-repeat`. In 4 of 10 runs of 25.12.2026 it needed 2:07 to 2:18 more in `image-checks`. Without such a test the job ends in seconds, because `ci/repeat-browser-tests.sh --list` finds nothing.
+- **The aim is not reached.** The first 10 runs with a full cache on 25.12.2026, the slower job and `images gate` together, without the wait for a machine: [6:45](https://github.com/artyomsv/scrivener/actions/runs/51856085667), [7:23](https://github.com/artyomsv/scrivener/actions/runs/51856616055), [7:48](https://github.com/artyomsv/scrivener/actions/runs/51856325079), [7:52](https://github.com/artyomsv/scrivener/actions/runs/51857198657), [7:53](https://github.com/artyomsv/scrivener/actions/runs/51856619493), [7:59](https://github.com/artyomsv/scrivener/actions/runs/51856616825), [9:34](https://github.com/artyomsv/scrivener/actions/runs/51856165279), [9:43](https://github.com/artyomsv/scrivener/actions/runs/51856928425), [9:59](https://github.com/artyomsv/scrivener/actions/runs/51856934625), [11:12](https://github.com/artyomsv/scrivener/actions/runs/51856924837). The middle is 7:56. The last four had the repeat in `image-checks`. Most of the time goes to the checks without a browser (3:15), the browser set (2:24) and the build (1:09). Without the repeat, the middle of these runs is about 7:45.
+- **The browser steps run alone.** A new container gives the machine a new network card, and Chromium stops its loads then. The stack of the browser set is the last one, because it keeps running for the smoke test and the marker search, which stops it.
 - **Of `testStack` only the marker search is here**, the tests with the tag `search`. All others run with their own stack in `local-init` (4.1), also for changes that touch no image.
 - **From step 3b this budget needs the ready base images.** They are public, so each pull request can pull them. Without them it would build `docproc-base` again: 5 to 10 min more (T).
 - The scan stays here until the job `scan` on `master` exists (4.4).
@@ -278,7 +278,17 @@ The candidate has no signature. Its proof is the run that made it, checked by ru
 
 ### 4.5 `cluster.yml`
 
-On a pull request: one job, `cluster gate`. It works only when the chart, the runner, a sandbox module, the gateway or `deploy/images.lock` changed. Steps: chart rules with self-test, kubeconform, install on kind with Calico, `testKubernetes`. The other clusters (Cilium, and one that enforces no rules) run in `nightly.yml`.
+On a pull request: one job, `cluster gate`. It builds our images itself and pushes nothing. The filter of `ci/changes.sh` has two names for it:
+
+| Name | Steps | Paths |
+|---|---|---|
+| `cluster` | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults, one for each core at the same time. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh` and its `ci/chart-*` files, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `cluster.yml` |
+| `chart-install` | `ci/build.sh`, then `ci/test-cluster.sh`: a cluster of kind with two nodes and Calico, each network path of part 09, section 15, before and after the rules, the chart with its bundled services, a new release in two stages, and its two backup jobs and `log-clean` | `deploy/helm/docvault/`, `deploy/images.lock`, `ci/test-cluster.sh`, `ci/chart-paths.txt`, `ci/chart-release.json`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `cluster.yml`. Not our images with their scripts: it is slow, so a fault that comes from there is seen with the next change of the chart |
+
+- **Calico:** `ci/tools.lock` has the hash of its file with objects, and `deploy/images.lock` its images by digest. The test writes these digests into the objects and stops when one image has none. Both files start the cluster again, so a new version really runs the tests.
+- `testKubernetes` comes with its first test (E17-27). From then the runner, the sandbox modules and the gateway also start the cluster.
+- **Until the owner makes `cluster gate` a required check on GitHub**, `ci gate` waits for it on a pull request, as for `images gate` (4.3).
+- The other clusters (Cilium, and one that enforces no rules) run in `nightly.yml`.
 
 This is the slowest check: in the model project the cluster tests alone need 19 to 20 min, and the start of the cluster with its network plugin about 1 min (measured). The job builds its images itself, about 3 min (T).
 
@@ -298,10 +308,12 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 | `size-and-speed` | Numbers of 10, section 15. Reports only | 3b |
 | `image-rescan` | Scan of the digests of the last release and the newest candidate | 2a |
 | `result` | `ci/full-run-result.sh` writes `full-run.json`: full commit ID, all digests, result per area, tests that passed only the second time. `ci/gate.sh` makes the run red when an area is not green | 2a |
-| `alarm` | `if: always()`. Opens or updates one issue "Full run is red" with the areas and the first red commit. After a green night it writes "green again"; a person closes the issue | 2a |
+| `alarm` | `if: always()`, only on `master`. `ci/full-run-alarm.sh` opens or updates one issue "Full run is red" with the areas and the first red commit. After a green night it writes "green again"; a person closes the issue | 2a |
 
 - One area is one job. A red area never hides another.
 - `ci/test-full-run.sh` tests the choice of the commit and the result in `static`. `ci/test-browser-frame.sh` tests the repeat.
+- **The issue "Full run is red".** At most one is open. Each later red run adds a comment and keeps the first red commit; the first green run after it adds one comment. Red after "green again" uses the open issue and has a new first red commit. A person can start a run for a typed commit: when it is red it counts, when it is green it changes nothing, because it says nothing about the newest commit. A typed text that gives no commit is no alarm. A run that is older than the newest one in a red issue changes nothing.
+- The text has only the names of our jobs, their results, the numbers of the run and our own commit ID. The script knows the names of the areas and refuses each other one, so a new area also goes into its list. `ci/test-full-run-alarm.sh` compares this list with `nightly.yml` and opens no real issue.
 
 `full-run.json` is a workflow artifact with the name `full-run` (90 days, T). A result is a word of GitHub: `success`, `failure`, `cancelled` or `skipped`. `unstable` is `null` when the browser tests did not end.
 
@@ -564,7 +576,7 @@ Test data follows 10, section 3. Added here:
 
    All five keys in this order; a file without an entry holds `[]`. `title` is the full title of one test, as it stands in the file, and stands there only once. T-ARC-36 checks each value. `quarantine.ts` takes the tests out of each project. In a test file `skip`, `fixme` and `retries` are forbidden by ESLint, so there is no second way without an end date.
 4. **Tests of isolation, keys, lock and consent are never in quarantine.** An unstable one can be a real race in the product. They have the tag `@no-repeat`. T-ARC-36 reads whole files: a file with this tag has no entry in the quarantine, and a file that names a test of T-ISO, T-KEY, T-VCO, T-SES, T-UIX-03 or T-JOB-07 needs the tag. So keep these tests in own files. The full run starts tests with this tag without a repeat.
-5. A new or changed browser test runs 10 times in its pull request, max 3 minutes (T). `ci/repeat-browser-tests.sh` takes each new or changed file in `e2e/tests`, with all its tests. One red run, or a run over the time, is red. It needs the running stack, so it runs in `images gate`, after `ci/browser-set.sh`. A changed fixture starts no such runs.
+5. A new or changed browser test runs 10 times in its pull request, max 3 minutes (T). `ci/repeat-browser-tests.sh` takes each new or changed file in `e2e/tests`, with all its tests. One red run, or a run over the time, is red. It needs the running stack, so it runs in the job `browser-repeat` of `images.yml`, after `ci/browser-set.sh --start`. A changed fixture starts no such runs.
 6. A red full run blocks the release of this commit (section 10.2). It does not block merges.
 7. "Run again" on GitHub is also a repeat. The scripts read the number of the attempt; the report of section 14 counts it.
 8. Why this is strict: 40 browser tests that each fail once in 200 runs give a red job in 18 of 100 runs (calculated). Then nobody believes a red job.
@@ -1159,7 +1171,7 @@ GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it 
 | Merge to candidate, p50 and p90, with the queue | p50 over 12 min |
 | Tag to published release, without the approval | over 5 min |
 | Runs with an attempt above 1, per workflow | more than 5% in one workflow |
-| Runner minutes per pull request; number of jobs per commit of a pull request | p50 over 13 jobs |
+| Runner minutes per pull request; number of jobs per commit of a pull request | p50 over 14 jobs |
 | Time of each step in `images gate` | over its budget for two weeks |
 | Red runs without a change in the code: download, start of a container, unstable test | more than 5% |
 | Full runs red in a row; age of the newest green one | 3 in a row |
@@ -1201,7 +1213,8 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
 | The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
-| `images gate` needs less than 7 minutes in half of the runs (section 4.3). Not reached: the middle of 5 runs was 7:07 on 25.12.2026. Two runs without a cache of Gradle needed 10:06 and 9:46, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51765621842), [run](https://github.com/artyomsv/scrivener/actions/runs/51767441755)). Open: 10 runs with a full cache | First 10 pull requests with an image input after the merge |
+| Nobody has started the dev mode of Quarkus since its web page (Dev UI) is left out of the libraries (`docvault.quarkus-service`). The build and the tests do not use it | First start of the dev mode by a person |
+| `images gate` needs less than 7:30 minutes in half of the runs (section 4.3). **Not reached:** the middle of the first 10 runs with a full cache was 7:56 on 25.12.2026, and 2 of 10 were below 7:30. These runs still had the repeat in `image-checks`. With its own job, about 7:45 is expected, so also above the aim. Open: 10 runs with the job `browser-repeat` | First 10 pull requests with an image input after the merge |
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
@@ -1240,7 +1253,7 @@ Each slice is one small pull request (mode A: one small set of commits). "Needs"
 | CD11 | Run the frame in CI with the headless shell and the local CA; `report-guard.sh` | CD10 | A planted secret stops the upload, not the result; reports live 7 days | - |
 | CD12 | Mode B: required checks and pull requests | CD06 to CD08 | A direct push to `master` is refused; a red gate cannot be merged; a pull request with only documents is green in under 3 min | - |
 | CD13 | Outputs once on the runner, thin Dockerfiles, bake file for `vault-service` (health path, `/api/public-config`) and `web` (start page), base targets | B02, CD12 | No Dockerfile runs Gradle or npm; the build works while Maven Central is blocked for Docker; one Java image takes under 20 s | build part of B06, B07 |
-| CD14 | `images.yml` on a pull request: build, rules, stack, first browser test, times in the summary | CD11, CD13, B08 | A broken start page turns `images gate` red; no image is an artifact; p50 under 7 min over 10 runs, and the time of one run without a cache is written down | B13 |
+| CD14 | `images.yml` on a pull request: build, rules, stack, first browser test, times in the summary | CD11, CD13, B08 | A broken start page turns `images gate` red; no image is an artifact; p50 under 7:30 min over 10 runs, and the time of one run without a cache is written down | B13 |
 | CD15 | `nightly.yml` with browser, stack, rescan, result and alarm; quarantine rules | CD14 | Two red nights give one issue with an update; a quarantine after its date is red; a red area does not hide a green one; a night without a new candidate runs only the rescan; a typed commit that is not on `master` is refused before the checkout | - |
 | CD16 | `smoke.sh`, run in CI against the stack | CD14 | A wrong version, a missing header and an open internal path each fail; only bash and curl; under 30 s | - |
 | CD17 | Public packages with the workflow token, `push-check.sh` | - | A read without login works for each package; an image with a planted `TEST-` secret or a `TEST-` private file stops the job before the push; a pull request cannot push | - |

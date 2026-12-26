@@ -1,6 +1,8 @@
 package docvault.service.session.dao;
 
+import docvault.service.accesslog.LockReason;
 import docvault.service.db.Tx;
+import docvault.service.session.EndedSession;
 import docvault.service.session.NewSession;
 import docvault.service.session.SessionEnds;
 import docvault.service.session.StoredSession;
@@ -11,6 +13,7 @@ import jakarta.inject.Singleton;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -30,6 +33,28 @@ public class VaultSessionDao {
                idle_ends_at, total_ends_at)
             VALUES (?, ?, current_setting('docvault.sub'), ?, ?, ?, ?, ?,
                     least(now() + make_interval(secs => ?), ?), ?)
+            """;
+
+    /** Whole milliseconds, never rounded up. The same now() as in ADD of this transaction. */
+    private static final String TOTAL_END =
+            """
+            SELECT total_end
+              FROM (SELECT date_trunc('milliseconds',
+                                      least(now() + make_interval(secs => ?), ?)) AS total_end)
+                   AS new_session
+             WHERE total_end > now()
+            """;
+
+    /** An ended row can wait for the sweep, and then its own end is the reason. */
+    private static final String DELETE =
+            """
+            DELETE FROM session.vault_session
+             WHERE lookup_id = ? AND sub = current_setting('docvault.sub')
+            RETURNING id,
+                      CASE WHEN total_ends_at <= now() THEN 'TOTAL'
+                           WHEN idle_ends_at <= now() THEN 'IDLE'
+                           WHEN sid <> ? THEN 'LOGIN_CHANGED'
+                           ELSE 'USER_LOCK' END AS reason
             """;
 
     private static final String VALID =
@@ -61,6 +86,40 @@ public class VaultSessionDao {
                    > idle_ends_at + interval '15 seconds'
             RETURNING idle_ends_at, total_ends_at
             """;
+
+    /**
+     * The end of a session that starts in this transaction, whatever the user does.
+     *
+     * @param loginEnd the session never lasts longer than the login
+     * @return empty when the login has ended
+     */
+    public Optional<Instant> totalEnd(Tx tx, Duration total, Instant loginEnd) {
+        return tx.one(
+                TOTAL_END,
+                statement -> {
+                    statement.setDouble(1, (double) total.toSeconds());
+                    statement.setObject(2, loginEnd.atOffset(ZoneOffset.UTC));
+                },
+                row -> row.getObject("total_end", OffsetDateTime.class).toInstant());
+    }
+
+    /**
+     * Ends the session of this cookie, because its browser starts a new one.
+     *
+     * @param sid the login of the browser now. The old session can be of an older login
+     */
+    public Optional<EndedSession> delete(Tx tx, byte[] lookupId, String sid) {
+        return tx.one(
+                DELETE,
+                statement -> {
+                    statement.setBytes(1, lookupId);
+                    statement.setString(2, sid);
+                },
+                row ->
+                        new EndedSession(
+                                new VaultSessionId(row.getObject("id", UUID.class)),
+                                LockReason.valueOf(row.getString("reason"))));
+    }
 
     /** The database refuses a session with a vault key of an old epoch. */
     public void add(Tx tx, VaultRef vault, NewSession session, Duration idle) {

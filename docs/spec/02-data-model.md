@@ -184,6 +184,7 @@ SQL errors:
 | `40001`, `40P01` | Serialisation fault, deadlock | Repeat the whole block once. Then `service_unavailable` |
 | none on `idempotency_key_pk` | Second request with the same key. The `INSERT` has `ON CONFLICT DO NOTHING`: it waits for the first transaction and then adds no row | Replay, see [03, section 5](03-api.md) |
 | none on `vault_owner_uq` | Two `POST /api/vault` of one user at the same time. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | `vault_exists` for the second one |
+| none on `filing_period_uq` | A second return for one period. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | `state_conflict` for the second one |
 | `23505` on `unlock_method_one_new_uq` | Two replacements of the same kind at the same time | `state_conflict` |
 | `23505` on `key_change_one_running_uq` | A second key change while one runs | `key_change_running` |
 | `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |
@@ -214,6 +215,8 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - Every DAO method of a V table takes a `VaultRef`. It is the one type of a `dao` package that the DAOs and services of other features may name (T-ARC-07). So a child row cannot be read before its vault (DAO principle).
 - "Not found" and "belongs to another user" give the same empty answer.
 - `LockedRecord` is in `docvault.service.vault`, so the DAO of each feature can give it. Row and key come from one statement, so the key always fits the version. A row without its key is a fault in our code, not "not found".
+- `FilingDao` gives a `LockedFiling`: the `LockedRecord` of the return and the ID of its period.
+- `DataKeys` of `docvault.service.vault` deletes the data keys of a record for the other features, because they may not use `DataKeyDao`. It takes the names of the records (`RecordName`: type and ID) and deletes the keys of all their versions.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
 - `AccessLogDao.add` finds the `LogUserId` of the transaction itself. If the user has no row, it fails: no action ends without its line.
@@ -489,7 +492,7 @@ CREATE INDEX access_log_at_ix   ON audit.access_log (at);
 
 There is no foreign key to `app_user`: the log stays when the account goes. The list of actions is the Java enum `AccessAction`; a test compares it with README, section 18. The regular expression in SQL stops free text.
 
-The log line is written in the **same transaction** as the action. For an action without a database write (for example `EXPORT_STARTED`), the log line is written first; if this fails, the action does not start. One gap: a session that ended by time after a restart, before the vault was opened again, has no `VAULT_LOCKED` line, because nobody holds its user then.
+The log line is written in the **same transaction** as the action. For an action without a database write (for example `EXPORT_STARTED`), the log line is written first; if this fails, the action does not start. One gap: a session that ended by time after a restart, before the vault was opened again, has no `VAULT_LOCKED` line, because nobody holds its user then. A second one: when an unlock fails after its session row is written, the row is deleted without such a line, because the user never had the session.
 
 ### 6.6 `V11__storage_object.sql`
 
@@ -1309,6 +1312,7 @@ interface FrozenListRow {
 Notes:
 
 - The meaning of the fields belongs to parts 04 to 07. If one of them needs a new field, it changes the interface here in the same pull request.
+- `Money.amount` is a decimal text without an exponent, never a number. So the reader refuses `0.01` without quotes and `"1E+2"`.
 - The text of a page set is one S3 object, not part of the row. So the database stays small, and a job gets it like a file.
 - `recordVersions` in the index snapshot shows a stale index at unlock: the service calculates the same hash over the readable IDs and versions of `upload`, `document`, `page_set` and `value_set`. A difference means: index only the changed records, or build all again (part [05](05-documents-and-search.md)).
 - A failed or cancelled run gets its `outcome` at the next unlock (`IntakeRun`). If the job row was purged before that, the run shows `FAILED` without a code.
@@ -1562,7 +1566,7 @@ After the commit: delete the S3 objects, write the delete list, set the task to 
 |---|---|
 | Document | If it is not the last document of its upload, only the document and its value sets go. The file and the page sets stay until the last document is deleted |
 | Upload | All documents of the upload go |
-| Period | All documents whose year is this year, the return and its frozen copies. If a frozen copy exists, or a frozen return of another year uses one of the documents, `confirm=frozen` is needed. Frozen copies of other years stay. A document without a year stays |
+| Period | All documents whose year is this year, the return and its frozen copies. If a frozen copy exists, or a frozen return of another year uses one of the documents, `confirm=frozen` is needed. Frozen copies of other years stay. A document without a year stays. The transaction first locks the row of the period and then the one of its return (`FOR UPDATE`). So no return, version or frozen copy can come at the same time and leave its data key behind |
 | Agent run | Its proposals go. Open questions stay, `run_id` becomes `NULL` |
 | Frozen return | Only this copy. The return goes back to `DRAFT` or `READY` |
 | Unlock method | Goes only when a new one replaces it, or when it was never finished. Row deletion and the first step of the key change are one transaction (part 01) |
@@ -1607,7 +1611,7 @@ After a restore, and before the first login is possible, a command of `vault-ser
 |---|---|
 | `ACCOUNT` | Run the steps of 14.2 again |
 | `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable |
-| `PERIOD` | Delete the period row. Its documents have own entries, written in the same deletion |
+| `PERIOD` | Delete the period row with its return and frozen copies, and the data keys of all of them. Its documents have own entries, written in the same deletion |
 | `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` and `DeletionRun` skips it while the row exists. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it |
 
 The command uses `docvault.sub` of each vault, read with the worker role. It is a deletion, so it follows the rule of README, section 7.
