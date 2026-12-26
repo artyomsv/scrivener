@@ -39,12 +39,55 @@ class RealmTemplateTest extends ArchitectureTest {
     private static final String SCOPES =
             "docvault-web: other scopes than acr, basic, profile and roles";
 
+    private static final String OWN_SCOPES = "the realm has other scopes of its own";
+
     /** A change of the template, and the words that the rule must find for it. */
     private record Fault(String from, String to, String finding) {}
+
+    /** A setting that changes the meaning of the level, behind another one. */
+    private static Fault level(String place, String key, String value) {
+        return new Fault(
+                place,
+                place + ", \"" + key + "\": " + value,
+                "another meaning of the level of a login: " + key);
+    }
 
     private static final List<Fault> FAULTS =
             List.of(
                     new Fault(TLS_ONLY, TLS_ONLY + ", \"users\": []", "a user: users"),
+                    new Fault(
+                            "\"pkce.code.challenge.method\"",
+                            "\"acr.loa.map\": \"{}\", \"pkce.code.challenge.method\"",
+                            "another meaning of the level of a login: acr.loa.map"),
+                    new Fault(
+                            "\"CreateDefaultClientScopes\"",
+                            "\"acr.loa.map\": \"{}\", \"CreateDefaultClientScopes\"",
+                            "another meaning of the level of a login: acr.loa.map"),
+                    level(TLS_ONLY, "webAuthnPolicyPasswordlessPasskeysEnabled", "true"),
+                    level(
+                            "\"CreateDefaultClientScopes\": \"true\"",
+                            "webAuthnPolicyPasskeysEnabledPasswordless",
+                            "\"true\""),
+                    level(TLS_ONLY, "identityProviders", "[{ \"alias\": \"TEST\" }]"),
+                    level(TLS_ONLY, "clientProfiles", "{ \"profiles\": [] }"),
+                    level(TLS_ONLY, "clientPolicies", "{ \"policies\": [] }"),
+                    new Fault(
+                            "\"clientId\": \"docvault-web\"",
+                            "\"clientId\": \"docvault-web\", \"protocolMappers\": []",
+                            "docvault-web: it changes its tokens"),
+                    new Fault(
+                            "\"clientScopes\": [",
+                            "\"clientScopes\": [{ \"name\": \"acr\" },",
+                            OWN_SCOPES),
+                    new Fault(
+                            "\"name\": \"offline_access\",\n      \"description\"",
+                            "\"name\": \"TEST\",\n      \"description\"",
+                            OWN_SCOPES),
+                    new Fault(
+                            "\"protocol\": \"openid-connect\"\n    }\n  ],\n  \"clients\"",
+                            "\"protocol\": \"openid-connect\", \"protocolMappers\": []\n    }\n  ],"
+                                    + "\n  \"clients\"",
+                            OWN_SCOPES),
                     new Fault("\"@OIDC_WEB@\"", "\"TEST\"", "a secret: secret"),
                     new Fault("Login of people", "TEST".repeat(8), "a secret: description"),
                     new Fault(

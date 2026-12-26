@@ -45,6 +45,38 @@ msgid "setup.later"
 msgstr "Stop and continue later"
 
 #. js-lingui-explicit-id
+msgid "setup.stop_title"
+msgstr "Stop and continue later?"
+
+#. js-lingui-explicit-id
+msgid "setup.stop_text"
+msgstr "This logs you out. To come back, you need your password and a one-time code."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_goes_on"
+msgstr "The set-up then goes on."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_with_code"
+msgstr "The set-up then goes on. You also need your vault code."
+
+#. js-lingui-explicit-id
+msgid "setup.logging_out"
+msgstr "Logging you out..."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_code"
+msgstr "If the test of your vault code did not end, the app makes a new code the next time. Keep the code that you saved until the app shows you a new one."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_key"
+msgstr "Your vault code stays, and you need it too. If the test of your recovery key did not end, the app makes a new key the next time. Keep the paper until the app shows you a new key."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_ready"
+msgstr "Your vault is ready. You then open it with your vault code."
+
+#. js-lingui-explicit-id
 msgid "setup.what_happens"
 msgstr "What happens with your papers"
 

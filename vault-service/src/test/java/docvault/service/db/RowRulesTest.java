@@ -78,9 +78,8 @@ class RowRulesTest {
 
         assertEquals(
                 List.of(List.of("docvault_app may TRUNCATE vault.vault")),
-                MigratedDatabase.whileChanged(
+                TableRights.whileChanged(
                         "GRANT TRUNCATE ON vault.vault TO docvault_app",
-                        "REVOKE TRUNCATE ON vault.vault FROM docvault_app",
                         RowRulesTest::strongRoles));
         assertEquals(
                 List.of(List.of("docvault_worker can go around the policies")),
