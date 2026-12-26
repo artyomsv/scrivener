@@ -40,11 +40,19 @@ class Character:
 
     @property
     def text(self) -> str:
-        """A character without a known value never looks like a good one."""
+        """A character without a known value never looks like a good one.
+
+        One above U+FFFF has no place in a page text. A few have a form below it in NFC.
+        """
         if not self.known or not 0 < self.code <= 0x10FFFF:
             return UNKNOWN
         character = chr(self.code)
-        return UNKNOWN if unicodedata.category(character) in _NO_VALUE else character
+        if (
+            unicodedata.category(character) in _NO_VALUE
+            or unicodedata.normalize("NFC", character) > "\uffff"
+        ):
+            return UNKNOWN
+        return character
 
     @property
     def is_space(self) -> bool:
@@ -52,9 +60,9 @@ class Character:
 
     def is_hidden(self, sheet: Sheet) -> bool:
         """Invisible, outside of the page or too small. Also when a value is no number."""
-        x0, y0, x1, y1 = self.box
+        (x0, x1), (y0, y1) = sorted(self.box[::2]), sorted(self.box[1::2])
         inside = (
-            all(map(math.isfinite, self.box))
+            all(map(math.isfinite, (*self.box, self.size)))
             and x1 >= sheet.left
             and x0 <= sheet.right
             and y1 >= sheet.bottom

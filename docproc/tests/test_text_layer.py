@@ -44,7 +44,7 @@ def test_the_part_of_usual_characters(unusual: int, found: set[Fault]) -> None:
     assert faults(layer(good(100 - unusual) + strange)) == found
 
 
-@pytest.mark.parametrize("sign", ["ü", "\u0308", "7", ",", "€", "漢", "\U0001f600"])
+@pytest.mark.parametrize("sign", ["ü", "\u0308", "7", ",", "€", "漢", "\U0002f800"])
 def test_a_usual_character(sign: str) -> None:
     assert faults(layer(good(50) + [Character(ord(sign), INSIDE, 10)] * 50)) == set()
 
@@ -59,7 +59,9 @@ def test_the_part_of_unknown_characters(unknown: int, count: int, found: set[Fau
     assert faults(layer(good(count - unknown) + strange)) == found
 
 
-@pytest.mark.parametrize("code", [0, -1, 0xFFFD, 0xE000, 0xF8FF, 0xF0000, 0xD83D, 0x110000])
+@pytest.mark.parametrize(
+    "code", [0, -1, 0xFFFD, 0xE000, 0xF8FF, 0xF0000, 0xD83D, 0x110000, 0x1D7CF, 0x1F600]
+)
 def test_a_value_that_nobody_knows(code: int) -> None:
     assert faults(layer(good(98) + [Character(code, INSIDE, 10)] * 2)) == {Fault.UNKNOWN}
 
@@ -72,6 +74,7 @@ HIDDEN = {
     "above": Character(ord("A"), (10, 201, 12, 203), 10),
     "small": Character(ord("A"), INSIDE, 1.99),
     "no size": Character(ord("A"), INSIDE, NAN),
+    "endless size": Character(ord("A"), INSIDE, math.inf),
     "no place": Character(ord("A"), (NAN, 10, 12, 12), 10),
     "two reasons": Character(ord("A"), INSIDE, 1, drawn=False),
 }
@@ -86,7 +89,10 @@ def test_the_part_of_hidden_text(reason: str, hidden: int, found: set[Fault]) ->
 def test_text_at_the_border_and_of_two_points_is_not_hidden() -> None:
     border = Character(ord("A"), (99, 199, 101, 201), 2)
 
+    other_corners = Character(ord("A"), (105, 201, 95, 199), 2)
+
     assert not border.is_hidden(SHEET)
+    assert not other_corners.is_hidden(SHEET)
 
 
 @pytest.mark.parametrize(

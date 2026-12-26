@@ -205,6 +205,10 @@ def test_the_limits_of_a_page(monkeypatch: pytest.MonkeyPatch) -> None:
         build([Block("TEXT", BOX, [line("TEST 12345")])])
     with pytest.raises(TooMuchText):
         build([Block("TEXT", BOX, [line("a b c")])])
+    hidden = written("CANARY", drawn=False)
+    assert texts(lines_of(written("TEST 12345") + hidden, SHEET)) == [["TEST", "12345"]]
+    with pytest.raises(TooMuchText):
+        lines_of(written("TEST 123456"), SHEET)
 
 
 def test_no_text_is_shown() -> None:
