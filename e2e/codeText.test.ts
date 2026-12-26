@@ -42,7 +42,7 @@ describe("text of a vault code", () => {
     }
     for (const other of [
       "0123456789ABCDEFGHJKMNPQRSTVWXYZ",
-      "00000000-0000-4000-8000-000000000001 TEST",
+      "TEST 00000000-0000-4000-8000-000000000001 TEST",
     ]) {
       expect(hideCodes(other)).toBe(other);
     }

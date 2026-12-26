@@ -24,9 +24,9 @@ const BETWEEN = "(?:&#?[0-9A-Za-z]{2,8};|\\\\[nrt]|[^0-9A-Za-z&])*";
 const WHOLE = `${SIGN}(?:${BETWEEN}${SIGN}){35}`;
 // A cut code: 3 groups are 60 of its 160 bits.
 const PIECE = `${SIGN}{4}(?:-${SIGN}{4}){2,}`;
-// The sheet of a recovery key has other words before the last group. The row of all characters and a long
-// number are no code.
-const SHEET = `(?<![0-9A-Za-z-])(?!0123456789ABCDEFGHJKMNPQRSTVWXYZ)(?!(?:[\\s-]*\\d){32})${SIGN}{4}(?:(?:-|\\s+)?${SIGN}{4}){7,}`;
+// The sheet of a recovery key has other words before the last group. The same sign stands between all groups,
+// else an ID beside a word looks like a sheet. The row of all characters and a long number are no code.
+const SHEET = `(?<![0-9A-Za-z-])(?!0123456789ABCDEFGHJKMNPQRSTVWXYZ)(?!(?:[\\s-]*\\d){32})${SIGN}{4}(?<between>-|\\s+|)${SIGN}{4}(?:\\k<between>${SIGN}{4}){6,}`;
 const FORMS = new RegExp(`${WHOLE}|${SHEET}|${PIECE}`, "g");
 const TITLE = /^\s*\d+\) .*› (.+?)\s*─*$/;
 

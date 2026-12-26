@@ -68,10 +68,11 @@ has_code() { # reads standard input
 has_unlock_code() { # reads standard input
   local count code=0 sign='[0-9A-HJKMNP-TV-Z]' sheet
   # The first 8 groups are the whole secret, and on a sheet they stand without "-". On the sheet of a
-  # recovery key, other words stand before the last group. The row of all characters, which is in our
-  # script, and a long number are no code.
+  # recovery key, other words stand before the last group. The same sign stands between all groups, else
+  # an ID beside a word looks like a sheet. The row of all characters, which is in our script, and a long
+  # number are no code.
   sheet='(?<![0-9A-Za-z-])(?!0123456789ABCDEFGHJKMNPQRSTVWXYZ)(?!(?:[- ]?[0-9]){32})'
-  sheet+="$sign{4}(?:(?:[- ]|\\\\n)?$sign{4}){7}"
+  sheet+="$sign{4}([- ]|\\\\n|)$sign{4}(?:\\2$sign{4}){6}"
   # A trace writes a colour as "\u001b[7m", and one of them can stand inside a code.
   count=$(sed -E 's/(\x1b|\\u001b)\[[0-9;]*m//gI' |
     grep -acP "$sign{4}(-$sign{4}){8}|$sheet") || code=$?

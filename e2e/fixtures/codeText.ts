@@ -5,10 +5,11 @@ const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const SHAPE = /[0-9A-HJKMNP-TV-Z]{4}(?:-?[0-9A-HJKMNP-TV-Z]{4}){8}/g;
 /**
  * The first 8 groups are the whole secret. On the sheet of a recovery key, other words stand before the
- * last group. The row of all characters and a long number are no code.
+ * last group. The same sign stands between all groups, else an ID beside a word looks like a sheet. The
+ * row of all characters and a long number are no code.
  */
 const SHEET =
-  /(?<![0-9A-Za-z-])(?!0123456789ABCDEFGHJKMNPQRSTVWXYZ)(?!(?:[\s-]*\d){32})[0-9A-HJKMNP-TV-Z]{4}(?:(?:-|\s+)?[0-9A-HJKMNP-TV-Z]{4}){7,}/g;
+  /(?<![0-9A-Za-z-])(?!0123456789ABCDEFGHJKMNPQRSTVWXYZ)(?!(?:[\s-]*\d){32})[0-9A-HJKMNP-TV-Z]{4}(-|\s+|)[0-9A-HJKMNP-TV-Z]{4}(?:\1[0-9A-HJKMNP-TV-Z]{4}){6,}/g;
 const SECRET_CHARACTERS = 32;
 const HIDDEN = "(a vault code)";
 /** So many characters of a known code are hidden also alone. */
