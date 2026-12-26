@@ -116,7 +116,7 @@ export function secretNames({ config = {} }) {
 
 /** Looks at the files of all layers, and gives the names of these files and of those inside. */
 function readFiles(
-  { layers, isOfPackage },
+  { layers, isOfPackage, packagesOf },
   { image, rows, texts, documents, add },
 ) {
   const names = [];
@@ -137,16 +137,17 @@ function readFiles(
       ? "foreign"
       : kindOf(rows, image, entry.path);
     const own = kind !== "foreign";
+    const packages = own ? [] : packagesOf(entry);
     if (kind === undefined) add("not-permitted", entry.path, true);
     look(entry, {
       found: (rule, name) => {
         // The programmer of a foreign file can have a home.
         if (rule === "developer-path" && !own) return;
         if (rule === "test-file" && isNamed(rows, image, name)) return;
-        add(rule, name, own);
+        add(rule, name, own, packages);
       },
       text: (text, name) => {
-        texts.add(text, { image, layer: i, path: name, own });
+        texts.add(text, { image, layer: i, path: name, own, packages });
         if (name !== entry.path) names.push({ path: name, row: name });
       },
       isTestDocument: (bytes) => documents.has(hashOf(bytes)),
@@ -159,8 +160,8 @@ function readFiles(
 
 function readOne(folder, image, rows, texts, documents) {
   const findings = [];
-  const add = (rule, name, own) =>
-    findings.push({ image, rule, path: name, own });
+  const add = (rule, name, own, packages = []) =>
+    findings.push({ image, rule, path: name, own, packages });
   const content = readImage(path.join(folder, image, "saved"));
   const list = fs.readFileSync(path.join(folder, image, "files"), "utf8");
   const missing = missingFiles(content.layers, list).length;

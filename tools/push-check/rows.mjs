@@ -1,10 +1,10 @@
 // Reads ci/push-check.rows: the files that an image may have, and the known texts in foreign files.
 
 const FORMS = {
-  own: 3,
-  foreign: 3,
-  known: 4,
-  fingerprint: 3,
+  own: 4,
+  foreign: 4,
+  known: 5,
+  fingerprint: 4,
 };
 
 /** "*" is a part of a name, "**" also goes over folders. */
@@ -32,12 +32,12 @@ export function readRows(text) {
       throw new Error(`line ${i + 1} of the rows is wrong`);
     }
     if (kind === "known") {
-      const [, rule, path, reason] = words;
+      const [, owner, rule, path] = words;
       rows.known.push({
         rule,
+        owner,
         path: pattern(path),
-        text: `${rule}  ${path}`,
-        reason,
+        text: `${owner}  ${rule}  ${path}`,
         used: false,
       });
     } else if (kind === "fingerprint") {
@@ -79,11 +79,14 @@ export function isNamed(rows, image, path) {
   return rows.files.some((row) => row.image === image && row.text === path);
 }
 
-/** A known text is only possible in a foreign file. */
+/** A known text is only possible in a foreign file, and only in the package of the row. */
 export function isKnown(rows, finding) {
   if (finding.own) return false;
   const row = rows.known.find(
-    (one) => one.rule === finding.rule && one.path.test(finding.path),
+    (one) =>
+      one.rule === finding.rule &&
+      finding.packages.includes(one.owner) &&
+      one.path.test(finding.path),
   );
   if (row) row.used = true;
   return row !== undefined;

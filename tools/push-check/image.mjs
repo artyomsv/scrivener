@@ -7,9 +7,14 @@ import { gunzip, isGzip, readTar } from "./archives.mjs";
 
 const APK_LIST = /^(usr\/)?lib\/apk\/db\/installed$/;
 const DEB_SUMS = /^var\/lib\/dpkg\/info\/[^/]+\.md5sums$/;
-const PYTHON_LIST = /\/site-packages\/[^/]+\.dist-info\/RECORD$/;
+const PYTHON_LIST = /\/site-packages\/([^/]+)\.dist-info\/RECORD$/;
 const DEB_STATUS = "var/lib/dpkg/status";
 const PACKAGE_LISTS = /(^|\/)lib\/(apk|dpkg)\/|\.dist-info\/RECORD$/;
+// Our numbers in deploy/images.lock decide about these two foreign images.
+const IMAGE_VERSIONS = {
+  PYTHON_VERSION: "image:python-",
+  JAVA_VERSION: "image:java-",
+};
 const FILE_TYPES = ["0", "7", "1", "2"];
 // Docker makes them for each container.
 const MADE_BY_DOCKER =
@@ -19,30 +24,55 @@ const hash = (kind, bytes, form = "hex") =>
   crypto.createHash(kind).update(bytes).digest(form);
 const clean = (name) => name.replace(/^(\.?\/)+/, "").replace(/\/$/, "");
 
-/** The files of the packages of Alpine with the hash of their content. */
+/** The files of the packages of Alpine: the name of the package and the hash of the content. */
 export function packageFiles(text) {
   const files = new Map();
+  let owner = "";
   let folder = "";
   let file = "";
   for (const row of text.split("\n")) {
+    if (row.startsWith("P:")) owner = `apk:${row.slice(2)}`;
     if (row.startsWith("F:")) folder = row.slice(2);
     if (row.startsWith("R:"))
       file = folder ? `${folder}/${row.slice(2)}` : row.slice(2);
-    if (row.startsWith("Z:Q1")) files.set(file, row.slice(4));
+    if (row.startsWith("Z:Q1")) files.set(file, { owner, hash: row.slice(4) });
   }
   return files;
 }
 
-/** The files of the packages of Debian with the hash of their content. It names a package, it proves nothing. */
+/** The same for one list of Debian. */
 export function debianFiles(name, text) {
   const files = new Map();
   if (DEB_SUMS.test(name)) {
-    for (const [, hash, file] of text.matchAll(/^([0-9a-f]{32}) {2}(.+)$/gm))
-      files.set(file, hash);
+    const owner = `deb:${path.posix.basename(name, ".md5sums").replace(/:.*/, "")}`;
+    for (const [, hash, file] of text.matchAll(/^([0-9a-f]{32}) {2}(.+)$/gm)) {
+      files.set(file, { owner, hash });
+    }
   } else if (name === DEB_STATUS) {
     // The settings files of the packages. A third word says that the file is not used now.
-    for (const [, file, hash] of text.matchAll(/^ \/(\S+) ([0-9a-f]{32})$/gm))
-      files.set(file, hash);
+    let owner = "";
+    for (const row of text.split("\n")) {
+      if (row.startsWith("Package: ")) owner = `deb:${row.slice(9)}`;
+      const [, file, hash] = /^ \/(\S+) ([0-9a-f]{32})$/.exec(row) ?? [];
+      if (file) files.set(file, { owner, hash });
+    }
+  }
+  return files;
+}
+
+/** The same for one package of Python. RECORD stands beside it. A compiled file has no hash there. */
+export function pythonFiles(name, text) {
+  const files = new Map();
+  const [, owner] = PYTHON_LIST.exec(name) ?? [];
+  if (!owner) return files;
+  const folder = path.posix.dirname(path.posix.dirname(name));
+  for (const [, file, hash] of text.matchAll(
+    /^([^",\n]+),(?:sha256=([\w-]+))?,\d*\r?$/gm,
+  )) {
+    files.set(path.posix.join(folder, file), {
+      owner: `python:${owner}`,
+      hash: hash && Buffer.from(hash, "base64url").toString("base64"),
+    });
   }
   return files;
 }
@@ -54,22 +84,6 @@ function readLayer(folder, name, wanted) {
   if (`sha256:${hash("sha256", bytes)}` !== wanted)
     throw new Error("a layer is not the one of the image");
   return readTar(bytes).map((entry) => ({ ...entry, path: clean(entry.path) }));
-}
-
-/** The files of the packages of Python with the hash of their content. RECORD stands beside the package. */
-export function pythonFiles(name, text) {
-  const files = new Map();
-  if (!PYTHON_LIST.test(name)) return files;
-  const folder = path.posix.dirname(path.posix.dirname(name));
-  for (const [, file, hash] of text.matchAll(
-    /^([^",\n]+),sha256=([\w-]+),\d+\r?$/gm,
-  )) {
-    files.set(
-      path.posix.join(folder, file),
-      Buffer.from(hash, "base64url").toString("base64"),
-    );
-  }
-  return files;
 }
 
 function listsOf(entries, kind, form, read) {
@@ -85,7 +99,7 @@ function listsOf(entries, kind, form, read) {
 
 /**
  * @param {string} folder the content of the file that "docker save" wrote
- * @returns {{settings: object, layers: object[][], isOfPackage: Function}}
+ * @returns {{settings: object, layers: object[][], isOfPackage: Function, packagesOf: Function}}
  */
 export function readImage(folder) {
   const [manifest, ...more] = JSON.parse(
@@ -111,17 +125,33 @@ export function readImage(folder) {
     ...listsOf(entries, "md5", "hex", debianFiles),
     ...listsOf(entries, "sha256", "base64", pythonFiles),
   ];
-  const isOfPackage = (entry) => {
+  const versions = (settings.config?.Env ?? []).flatMap((row) => {
+    const [name, value] = row.split("=");
+    return Object.hasOwn(IMAGE_VERSIONS, name)
+      ? [IMAGE_VERSIONS[name] + value]
+      : [];
+  });
+  const foundIn = (entry) => {
     // Debian lists some files as "lib/..." and stores them as "usr/lib/...".
     const names = [entry.path, entry.path.replace(/^usr\//, "")];
-    return lists.some(({ kind, form, files }) => {
-      const wanted = names.map((name) => files.get(name)).filter(Boolean);
-      return (
-        wanted.length > 0 && wanted.includes(hash(kind, entry.bytes, form))
-      );
-    });
+    return lists.flatMap(({ kind, form, files }) =>
+      names
+        .filter((name) => files.has(name))
+        .map((name) => ({ kind, form, ...files.get(name) })),
+    );
   };
-  return { settings, layers, isOfPackage };
+  const isOfPackage = (entry) =>
+    foundIn(entry).some(
+      (one) => one.hash === hash(one.kind, entry.bytes, one.form),
+    );
+  // A JAR has its version in its name. A file of no package belongs to the foreign image.
+  const packagesOf = (entry) => {
+    if (entry.path.endsWith(".jar"))
+      return [`jar:${path.posix.basename(entry.path, ".jar")}`];
+    const owners = foundIn(entry).map(({ owner }) => owner);
+    return owners.length > 0 ? [...new Set(owners)] : versions;
+  };
+  return { settings, layers, isOfPackage, packagesOf };
 }
 
 /**

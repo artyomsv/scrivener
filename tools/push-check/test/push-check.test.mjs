@@ -267,14 +267,47 @@ test("a file of a Python package is known only with its own content", () => {
     "opt/venv/lib/python3/site-packages/a-1.dist-info/RECORD",
     record,
   );
+  const good = { owner: "python:a-1", hash: hash.toString("base64") };
   assert.deepEqual(
     [...files],
     [
-      ["opt/venv/lib/python3/site-packages/a/b.py", hash.toString("base64")],
-      ["opt/venv/bin/a", hash.toString("base64")],
+      ["opt/venv/lib/python3/site-packages/a/b.py", good],
+      [
+        "opt/venv/lib/python3/site-packages/a/c.pyc",
+        { owner: "python:a-1", hash: undefined },
+      ],
+      ["opt/venv/bin/a", good],
     ],
   );
   assert.equal(pythonFiles("app/RECORD", record).size, 0);
+});
+
+test("a file names its package, and a JAR or a foreign image also the version", (t) => {
+  const record = "a.py,,\n";
+  const { layers, packagesOf } = readImage(
+    image(
+      t,
+      [
+        tar([
+          { path: LIST, content: `P:TEST\nF:bin\nR:a\nZ:Q1${sha1("good")}\n` },
+          { path: "bin/a", content: "good" },
+          { path: "v/site-packages/b-2.dist-info/RECORD", content: record },
+          { path: "v/site-packages/a.py" },
+          { path: "app/c-3.jar" },
+          { path: "usr/local/d" },
+        ]),
+      ],
+      { Env: ["PYTHON_VERSION=4", "PATH=/bin"] },
+    ),
+  );
+  assert.deepEqual(layers[0].map(packagesOf), [
+    ["image:python-4"],
+    ["apk:TEST"],
+    ["image:python-4"],
+    ["python:b-2"],
+    ["jar:c-3"],
+    ["image:python-4"],
+  ]);
 });
 
 test("planted fault: an image without a layer", (t) => {
@@ -306,10 +339,10 @@ test("planted fault: the finished image has a file that no layer has", (t) => {
 
 const ROWS = [
   "# TEST",
-  "own      one  app/our.*.jar",
-  "foreign  one  app/*.jar",
-  "own      *    data/**",
-  "known    TEST-rule  app/a-*.jar!**  TEST reason",
+  "own      one  app/our.*.jar  TEST",
+  "foreign  one  app/*.jar  TEST",
+  "own      *    data/**  TEST",
+  "known    jar:a-1  TEST-rule  app/a-*.jar!**  TEST reason",
 ].join("\n");
 
 test("the first row that fits decides about a file", () => {
@@ -323,7 +356,7 @@ test("the first row that fits decides about a file", () => {
 
 test("a file with a test name needs a row with exactly this path", () => {
   const rows = readRows(
-    "own  one  TEST-file\nown  one  app/*\nown  *  TEST-other",
+    "own  one  TEST-file  TEST\nown  one  app/*  TEST\nown  *  TEST-other  TEST",
   );
   assert.equal(isNamed(rows, "one", "TEST-file"), true);
   assert.equal(isNamed(rows, "two", "TEST-file"), false);
@@ -332,7 +365,7 @@ test("a file with a test name needs a row with exactly this path", () => {
 });
 
 test("a fingerprint is only good for its image, its name and its length", () => {
-  const rows = readRows("own  one  a\nfingerprint  one  TEST_KEY");
+  const rows = readRows("own  one  a  TEST\nfingerprint  one  TEST_KEY  TEST");
   const mark = "TEST_KEY=(fingerprint)";
   const zeros = "0".repeat(40);
   const cut = (text, name = "one") => withoutFingerprints(rows, name, text);
@@ -349,22 +382,35 @@ test("a fingerprint is only good for its image, its name and its length", () => 
     assert.equal(cut(text), text);
   }
   assert.equal(cut(`TEST_KEY=${zeros}`, "two"), `TEST_KEY=${zeros}`);
-  assert.throws(() => readRows("own  one  a\nfingerprint  one  .*"), /line 2/);
+  assert.throws(
+    () => readRows("own  one  a  TEST\nfingerprint  one  .*  TEST"),
+    /line 2/,
+  );
 });
 
 test("a known text helps only its rule and its foreign file", () => {
   const rows = readRows(ROWS);
-  const finding = { rule: "TEST-rule", path: "app/a-1.jar!b/c", own: false };
+  const finding = {
+    rule: "TEST-rule",
+    path: "app/a-1.jar!b/c",
+    own: false,
+    packages: ["jar:a-1"],
+  };
   assert.equal(isKnown(rows, finding), true);
   assert.equal(isKnown(rows, { ...finding, own: true }), false);
+  // A new version asks again.
+  assert.equal(isKnown(rows, { ...finding, packages: ["jar:a-2"] }), false);
+  assert.equal(isKnown(rows, { ...finding, packages: [] }), false);
   assert.equal(isKnown(rows, { ...finding, rule: "TEST-other" }), false);
   assert.equal(isKnown(rows, { ...finding, path: "app/b-1.jar!b/c" }), false);
 });
 
 test("wrong rows are refused", () => {
   assert.throws(() => readRows("own  one\n"), /line 1/);
-  assert.throws(() => readRows(`${ROWS}\nknown  a  b\n`), /line 6/);
-  assert.throws(() => readRows(`${ROWS}\nTEST  a  b\n`), /line 6/);
+  // A row without a reason
+  assert.throws(() => readRows("own  one  a\n"), /line 1/);
+  assert.throws(() => readRows(`${ROWS}\nknown  a  b  c\n`), /line 6/);
+  assert.throws(() => readRows(`${ROWS}\nTEST  a  b  c\n`), /line 6/);
   assert.throws(() => readRows("# TEST\n"), /permit no file/);
 });
 
