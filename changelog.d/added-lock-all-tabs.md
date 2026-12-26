@@ -4,6 +4,5 @@ upgrade: none
 refs: artyomsv/scrivener#248
 ---
 - "Lock everywhere" also locks the open vaults of the user on other devices.
-- `Ctrl+Shift+L` locks from each page of the app, also from an input.
-- If the server does not answer, the page stays empty and says how long the vault can stay open.
+- If the server does not answer in 10 seconds, the page stays empty and says that the vault can still be open.
 - After a logout, the next user of the same tab no longer gets the page of the user before.

@@ -3,8 +3,7 @@ import { flushSync } from "react-dom";
 import { forgetOpened } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { lockedPage, setLockedPage } from "./lockedPage";
-import { endOpenPeriod } from "./openPeriod";
-import { keepLockReason } from "./returnPath";
+import { endOpenPeriod, holdOpenedReads } from "./openPeriod";
 import { type TabMessage, tellTabs } from "./tabMessages";
 
 /**
@@ -29,9 +28,22 @@ function appStateOf(client: QueryClient): string | undefined {
   return me?.appState;
 }
 
-/** True if there is nothing more to clear. */
+/** True if there is nothing more to clear. An answer from before an unlock does not count. */
 export function isPageLocked(client: QueryClient): boolean {
-  return lockedPage().isLocked || appStateOf(client) === "LOCKED";
+  if (lockedPage().isLocked) return true;
+  const isOld = client.getQueryState(READS["/api/me"])?.isInvalidated === true;
+  return !isOld && appStateOf(client) === "LOCKED";
+}
+
+/** False as long as the page does not know the user. */
+export function isLoggedIn(client: QueryClient): boolean {
+  const state = appStateOf(client);
+  return state !== undefined && state !== "ANONYMOUS";
+}
+
+/** False as long as the page does not know the user. */
+export function isLoggedOut(client: QueryClient): boolean {
+  return appStateOf(client) === "ANONYMOUS";
 }
 
 /** Also for a page that the browser keeps: what it holds of the open vault goes away. */
@@ -56,7 +68,8 @@ export function clearPage(client: QueryClient, next: () => void): void {
  */
 export function lockPage(client: QueryClient, cause: LockCause): void {
   const isLocked = !NOT_LOCKED.includes(appStateOf(client) ?? "");
-  if (cause === "USER_LOCK") keepLockReason(cause);
+  // After "REFUSED" the service has locked already. meQuery ends it.
+  if (isLocked && cause !== "REFUSED") holdOpenedReads();
   clearPage(client, () => {
     setLockedPage({ isLocked });
   });

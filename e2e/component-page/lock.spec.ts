@@ -23,6 +23,7 @@ class Service {
   readonly late = Promise.withResolvers<undefined>();
   readonly lockAnswer = Promise.withResolvers<undefined>();
   appState = "OPEN";
+  vaultReads = 0;
 
   async start(context: BrowserContext): Promise<void> {
     await context.route("**/api/me", (route) =>
@@ -37,6 +38,11 @@ class Service {
       await route
         .fulfill({ json: { title: `${MARKER}${id ?? ""}` } })
         .catch(() => undefined);
+    });
+    await context.route("**/api/vault", (route) => {
+      this.vaultReads += 1;
+      const name = this.appState === "OPEN" ? `${MARKER}vault` : "TEST-locked";
+      return route.fulfill({ json: { name } });
     });
     await context.route("**/api/vault/lock", async (route) => {
       this.locks.push(route.request().postDataJSON());
@@ -142,24 +148,32 @@ test(
 );
 
 test(
-  "Ctrl+Shift+L locks also from a field and from a dialog",
+  "T-UIX-03 a page that stays at a lock shows no name of the vault, also before the server answers",
   TAGS,
   async ({ page, context }) => {
     const service = new Service();
-    service.lockAnswer.resolve(undefined);
     await service.start(context);
-    await openRecord(page);
-    await page.getByLabel("TEST field").press("Control+Shift+L");
-    await expect.poll(() => placesOf(page), IN_TIME).toEqual([]);
-
-    service.appState = "OPEN";
-    await page.reload();
-    await expect(recordOf(page)).toBeVisible();
-    await page.getByRole("button", { name: "Open the record" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.keyboard.press("Control+Shift+L");
-    await expect.poll(() => placesOf(page), IN_TIME).toEqual([]);
-    expect(service.locks).toHaveLength(2);
+    const second = await context.newPage();
+    for (const tab of [page, second]) {
+      await tab.goto(`${PAGE}#lock-stays`);
+      await expect(recordOf(tab)).toBeVisible();
+      expect(await placesOf(tab)).toEqual(["page", "query cache"]);
+    }
+    const calls = service.vaultReads;
+    await page.getByRole("button", { name: "Lock now" }).click();
+    for (const tab of [page, second]) {
+      await expect.poll(() => placesOf(tab), IN_TIME).toEqual([]);
+      await expect(tab.getByRole("heading", { level: 1 })).toHaveText(
+        "TEST vault",
+      );
+    }
+    // The service would still give the name, so nobody asks for it.
+    expect(service.vaultReads).toBe(calls);
+    service.lockAnswer.resolve(undefined);
+    for (const tab of [page, second]) {
+      await expect(tab.getByText("TEST-locked")).toBeVisible();
+      expect(await placesOf(tab)).toEqual([]);
+    }
   },
 );
 

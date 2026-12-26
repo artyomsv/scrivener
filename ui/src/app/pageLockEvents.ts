@@ -2,7 +2,12 @@ import type { QueryClient } from "@tanstack/react-query";
 import { chooseLanguage } from "../i18n/language";
 import { switchLanguage } from "../i18n/switchLanguage";
 import { endPageLock, setLockedPage } from "../session/lockedPage";
-import { clearPage, isPageLocked, lockPage } from "../session/lockPage";
+import {
+  clearPage,
+  isLoggedOut,
+  isPageLocked,
+  lockPage,
+} from "../session/lockPage";
 import {
   dropReturnPath,
   isPathOf,
@@ -20,6 +25,8 @@ function isForEverybody(path: string): boolean {
 
 /** The page is loaded again, so nothing of the old user stays in the memory. */
 function leave(client: QueryClient): void {
+  // The page holds nothing of a user. Without this, two tabs could load each other again and again.
+  if (isLoggedOut(client)) return;
   lockPage(client, "OTHER_TAB");
   dropReturnPath();
   if (isForEverybody(window.location.pathname)) {
@@ -48,6 +55,8 @@ export function listenForLocks(client: QueryClient): () => void {
       case "locked":
         // A second lock would stop the lock call of this tab.
         if (!isPageLocked(client)) lockPage(client, "OTHER_TAB");
+        // The second message: the lock call is over, so the service knows more now.
+        else void client.invalidateQueries({ queryKey: meQuery.queryKey });
         break;
       case "opened":
         // The cookie belongs to the browser, so one unlock opens all tabs.

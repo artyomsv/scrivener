@@ -51,7 +51,7 @@ test(
     vault.isLost = true;
     await vault.start(page);
     await openDocument(page);
-    await page.keyboard.press("Control+Shift+L");
+    await page.getByRole("button", { name: "Lock now" }).first().click();
     await expect(page).toHaveURL(/\/unlock$/, IN_TIME);
     const main = page.getByRole("main");
     await expect(main).toContainText(NOT_LOCKED);
@@ -61,6 +61,9 @@ test(
     // The page comes a moment after its frame, and it brings its title.
     await expect(page.getByLabel("Vault code", { exact: true })).toBeVisible();
     await expect(main).not.toContainText("You locked your vault.");
+    await expect(main).toContainText("Not sure if locked");
+    await expect(page.getByRole("banner")).toContainText("Not sure if locked");
+    await expect(page.locator("body")).not.toContainText("Vault locked");
     expect(await pageFaults(page, "P03")).toEqual([]);
     // The reference has no state for it, so it stands beside the normal state.
     expect(
@@ -70,6 +73,8 @@ test(
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(main).not.toContainText(NOT_LOCKED);
     await expect(main).toContainText("You locked your vault.");
+    await expect(page.getByRole("banner")).toContainText("Vault locked");
+    await expect(page.locator("body")).not.toContainText("Not sure");
     expect(vault.locks).toEqual([{ scope: "THIS" }, { scope: "THIS" }]);
   },
 );

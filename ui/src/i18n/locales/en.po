@@ -961,6 +961,38 @@ msgid "notice.lock_failed_help"
 msgstr "The vault can stay open until its time is over."
 
 #. js-lingui-explicit-id
+msgid "notice.lock_failed_error"
+msgstr "This page is empty, but the server answered with an error."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_all"
+msgstr "Vaults can stay open, also on other devices."
+
+#. js-lingui-explicit-id
+msgid "vault.locking"
+msgstr "Locking the vault"
+
+#. js-lingui-explicit-id
+msgid "vault.locking_word"
+msgstr "Locking"
+
+#. js-lingui-explicit-id
+msgid "vault.locking_help"
+msgstr "This page is empty already."
+
+#. js-lingui-explicit-id
+msgid "vault.not_sure"
+msgstr "Not sure if locked"
+
+#. js-lingui-explicit-id
+msgid "vault.not_sure_word"
+msgstr "Not sure"
+
+#. js-lingui-explicit-id
+msgid "vault.not_sure_help"
+msgstr "The server did not confirm the lock."
+
+#. js-lingui-explicit-id
 msgid "notice.no_connection"
 msgstr "No connection."
 

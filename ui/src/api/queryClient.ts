@@ -42,6 +42,10 @@ export function makeQueryClient(): QueryClient {
 
 /** Drops the data of the open vault at a lock (part 08, section 4). */
 export function forgetOpened(client: QueryClient): void {
+  // A page that stays keeps the last data that it got, also after removeQueries. The reset takes it away.
+  for (const query of client.getQueryCache().findAll({ queryKey: keys.open })) {
+    query.reset();
+  }
   client.removeQueries({ queryKey: keys.open });
   client.getMutationCache().clear();
   clearOpenedData();

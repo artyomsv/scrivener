@@ -2,6 +2,7 @@ import "../design/base.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { clearAtLock } from "../api/openedData";
 import { makeQueryClient } from "../api/queryClient";
 import { connectSession } from "../api/sessionPort";
 import { LiveRegions } from "../design/primitives/LiveRegions";
@@ -42,9 +43,9 @@ async function start(container: HTMLElement): Promise<void> {
   createRoot(container, ROOT_HANDLERS).render(
     <StrictMode>
       <LanguageProvider>
-        <LiveRegions>
+        <LiveRegions onForget={clearAtLock}>
           <AwayGate>
-            <Toasts>
+            <Toasts onForget={clearAtLock}>
               <RootBoundary onLoadAgain={loadAgain} onLock={lockAndLeave}>
                 <QueryClientProvider client={queryClient}>
                   <AppPages router={router} />

@@ -101,6 +101,10 @@ msgid "unlock.locked_idle"
 msgstr "Locked after 15 minutes without activity."
 
 #. js-lingui-explicit-id
+msgid "unlock.locking"
+msgstr "The server is locking your vault."
+
+#. js-lingui-explicit-id
 msgid "unlock.locked_by_user"
 msgstr "You locked your vault."
 

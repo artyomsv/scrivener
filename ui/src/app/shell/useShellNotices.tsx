@@ -2,8 +2,8 @@ import { useSyncExternalStore } from "react";
 import type { LockScope } from "../../api/generated";
 import { Button } from "../../design/primitives/Button";
 import { formatClock } from "../../i18n/format";
-import { useText } from "../../i18n/useText";
-import { useLockedPage } from "../../session/lockedPage";
+import { type TextFunction, useText } from "../../i18n/useText";
+import { type FailedLock, useLockedPage } from "../../session/lockedPage";
 import type { ShellNotice } from "./shellNotice";
 
 function onChange(listener: () => void): () => void {
@@ -19,24 +19,29 @@ function isOnline(): boolean {
   return navigator.onLine;
 }
 
+function helpOf(text: TextFunction, { scope, openUntil }: FailedLock): string {
+  // The time of this session says nothing about another device.
+  if (scope === "ALL") return text("notice.lock_failed_all");
+  return openUntil === undefined
+    ? text("notice.lock_failed_help")
+    : text("notice.lock_failed_until", { time: formatClock(openUntil) });
+}
+
 /** The states that the app knows today. Each other kind comes with the function that knows it. */
 export function useShellNotices(
   lockAgain: (scope: LockScope) => void,
 ): ShellNotice[] {
   const text = useText();
-  const { failed } = useLockedPage();
+  const { call } = useLockedPage();
   const online = useSyncExternalStore(onChange, isOnline);
   const notices: ShellNotice[] = [];
-  if (failed !== undefined) {
-    const { scope, openUntil } = failed;
+  if (call?.state === "FAILED") {
+    const { scope, isSilent } = call;
     notices.push({
       kind: "lock_failed",
       tone: "danger",
-      title: text("notice.lock_failed"),
-      help:
-        openUntil === undefined
-          ? text("notice.lock_failed_help")
-          : text("notice.lock_failed_until", { time: formatClock(openUntil) }),
+      title: text(isSilent ? "notice.lock_failed" : "notice.lock_failed_error"),
+      help: helpOf(text, call),
       actions: (
         <Button
           size="small"

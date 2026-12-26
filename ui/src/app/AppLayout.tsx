@@ -20,6 +20,8 @@ import { useShellNotices } from "./shell/useShellNotices";
 import { useVaultActions } from "./shell/useVaultActions";
 import { WelcomeFooter } from "./shell/WelcomeFooter";
 import { meQuery, publicConfigQuery } from "./startQueries";
+import { useLockedPage } from "../session/lockedPage";
+import { lockDoubtOf } from "./lockDoubt";
 import { useHold } from "./useHold";
 import { usePageStart } from "./usePageStart";
 
@@ -76,9 +78,13 @@ function useShell(
     user?.appState === "OPEN",
   );
   const notices = useShellNotices(lock);
+  const lockDoubt = lockDoubtOf(useLockedPage());
   if (user === undefined) return { facts: undefined, question };
   const features = config?.features ?? [];
-  return { facts: { page, user, features, flags, actions, notices }, question };
+  return {
+    facts: { page, user, features, flags, actions, notices, lockDoubt },
+    question,
+  };
 }
 
 function isServerPath(path: string): path is `/api/${string}` {

@@ -9,7 +9,7 @@ import {
 import { apiFetch } from "../../api/apiFetch";
 import { makeObjectUrl } from "../../api/objectUrls";
 import { makeQueryClient } from "../../api/queryClient";
-import { keys } from "../../api/queryKeys";
+import { keys, READS } from "../../api/queryKeys";
 import { Button } from "../../design/primitives/Button";
 import { Dialog } from "../../design/primitives/Dialog";
 import { AwayGate } from "../AwayGate";
@@ -24,6 +24,8 @@ import { useHold } from "../useHold";
 // No page of the app shows a record yet, so T-UIX-03 has one here: a query, a file, a dialog and a field,
 // behind the real guard and the real lock. The browser test answers the calls.
 
+/** P23 needs a vault, but no open one. */
+const STAYING = "/settings/keys";
 const ID = "00000000-0000-4000-8000-000000000000";
 const LATE_ID = "00000000-0000-4000-8000-000000000001";
 const PICTURE =
@@ -83,6 +85,21 @@ function OpenedRecord({ onLate }: { onLate: () => void }): ReactElement {
   );
 }
 
+/** A page that stays at a lock. The service gives the name of the vault only while the vault is open. */
+function StayingPage(): ReactElement {
+  const { data } = useQuery({
+    queryKey: READS["/api/vault"],
+    queryFn: ({ signal }) =>
+      apiFetch("/api/vault", { signal, userAction: false }),
+  });
+  return (
+    <>
+      <h1>TEST vault</h1>
+      <p>{JSON.stringify(data ?? null)}</p>
+    </>
+  );
+}
+
 function Shell(): ReactElement {
   const { data } = useQuery({ ...meQuery, enabled: false });
   const hold = useHold();
@@ -132,18 +149,16 @@ function GuardedPage(): ReactElement {
   if (page === undefined) return <h1>TEST no page</h1>;
   return (
     <RequireState page={page} path={pathname}>
-      {() =>
-        page.needs === "V" ? (
-          <OpenedRecord onLate={readLate} />
-        ) : (
-          <h1>TEST locked</h1>
-        )
-      }
+      {() => {
+        if (page.needs === "V") return <OpenedRecord onLate={readLate} />;
+        if (pathname === STAYING) return <StayingPage />;
+        return <h1>TEST locked</h1>;
+      }}
     </RequireState>
   );
 }
 
-function LockSample(): ReactElement {
+function LockSample({ path }: { path: string }): ReactElement {
   const [router] = useState(() =>
     createMemoryRouter(
       [
@@ -152,7 +167,7 @@ function LockSample(): ReactElement {
           children: [{ path: "*", element: <GuardedPage /> }],
         },
       ],
-      { initialEntries: ["/documents"] },
+      { initialEntries: [path] },
     ),
   );
   useEffect(() => {
@@ -179,5 +194,6 @@ function LockSample(): ReactElement {
 
 /** Undefined: the address does not name this sample. */
 export function lockSample(hash: string): ReactElement | undefined {
-  return hash === "#lock" ? <LockSample /> : undefined;
+  if (hash === "#lock") return <LockSample path="/documents" />;
+  return hash === "#lock-stays" ? <LockSample path={STAYING} /> : undefined;
 }

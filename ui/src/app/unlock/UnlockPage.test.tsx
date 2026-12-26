@@ -13,7 +13,7 @@ import {
   keepLockReason,
   readLockReason,
 } from "../../session/returnPath";
-import { endPageLock } from "../../session/lockedPage";
+import { endPageLock, setLockedPage } from "../../session/lockedPage";
 import { isHeldByReact } from "../../test/heldByReact";
 import { renderWithText } from "../../test/renderWithText";
 import { watchConsole } from "../../test/watchConsole";
@@ -152,6 +152,22 @@ it("sends only the unlock key, tells the other tabs and goes to the home page", 
   });
   otherTab.close();
   expect(lines).toEqual([]);
+});
+
+it("waits for a running lock call, which would delete the cookie of the new session", async () => {
+  await open();
+  act(() => {
+    setLockedPage({ isLocked: true, call: { state: "RUNNING" } });
+  });
+  enter(VAULT_CODE);
+  await screen.findByText("Opening the vault...");
+  await act(() => Promise.resolve());
+  expect(calls).toEqual([]);
+  act(() => {
+    setLockedPage({ isLocked: true, call: { state: "DONE" } });
+  });
+  await screen.findByRole("heading", { name: "TEST home" });
+  expect(calls.map(({ name }) => name)).toEqual([START, KEY]);
 });
 
 it("a recovery key in this field works too", async () => {

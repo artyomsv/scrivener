@@ -241,6 +241,13 @@ describe("the shell", () => {
     await screen.findByText(
       "This page is empty, but the server did not answer.",
     );
+    // The big words come first for a reader, so they must be true too.
+    const banner = within(screen.getByRole("banner"));
+    banner.getByText("Not sure if locked");
+    banner.getByText("Not sure");
+    within(screen.getByRole("main")).getByText("Not sure if locked");
+    expect(document.body.textContent).not.toContain("Vault locked");
+    expect(document.body.textContent).not.toContain("You locked your vault.");
     // The service still says "OPEN", and no page of the vault comes back.
     await act(() => router.navigate("/years"));
     await heading("Unlock");
@@ -253,33 +260,41 @@ describe("the shell", () => {
       );
     });
     expect(calls.filter((path) => path === "/api/vault/lock")).toHaveLength(2);
+    banner.getByText("Vault locked");
+    const main = within(screen.getByRole("main"));
+    main.getByText("Locked");
+    main.getByText("You locked your vault.");
+    expect(document.body.textContent).not.toContain("Not sure");
   });
 
-  it("Ctrl+Shift+L locks, but only an open vault", async () => {
-    user("LOCKED");
-    answers["/api/vault/lock"] = {};
-    const router = await open("/activity");
-    const keys = { key: "L", ctrlKey: true, shiftKey: true };
-    await screen.findAllByRole("link", { name: "Log out" });
-    fireEvent.keyDown(document.body, keys);
-    expect(calls).not.toContain("/api/vault/lock");
-    expect(router.state.location.pathname).toBe("/activity");
-  });
-
-  it("Ctrl+Shift+L works on a page of the vault", async () => {
+  it("Lock now says that it is locking until the service answers", async () => {
     user("OPEN");
-    answers["/api/vault/lock"] = {};
-    await open("/documents");
-    await heading("Documents");
-    fireEvent.keyDown(document.body, { key: "l", ctrlKey: true });
-    expect(calls).not.toContain("/api/vault/lock");
-    fireEvent.keyDown(document.body, {
-      key: "L",
-      ctrlKey: true,
-      shiftKey: true,
-    });
+    await open(DOCUMENT);
+    await heading("Document");
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
+    const [button] = screen.getAllByRole("button", { name: "Lock now" });
+    if (button !== undefined) fireEvent.click(button);
     await heading("Unlock");
-    expect(calls).toContain("/api/vault/lock");
+    within(screen.getByRole("banner")).getByText("Locking the vault");
+    const main = within(screen.getByRole("main"));
+    main.getByText("Locking");
+    main.getByText("The server is locking your vault.");
+    expect(document.body.textContent).not.toContain("Vault locked");
+    expect(document.body.textContent).not.toContain("You locked your vault.");
+  });
+
+  it("a lock of all devices that failed names no time", async () => {
+    user("OPEN");
+    await open(DOCUMENT);
+    await heading("Document");
+    fireEvent.click(screen.getByRole("button", { name: "Vault: Open" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Lock everywhere" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Lock everywhere" }));
+    await screen.findByText("Vaults can stay open, also on other devices.");
+    expect(screen.getByRole("main").textContent).not.toMatch(/until/);
   });
 });
 

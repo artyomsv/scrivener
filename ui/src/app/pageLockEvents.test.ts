@@ -15,6 +15,7 @@ import {
 import { loadAgain, openPath } from "./browserPage";
 import { listenForLocks } from "./pageLockEvents";
 import { readTheme, storePreference } from "./preferences";
+import { meQuery } from "./startQueries";
 
 vi.mock("./browserPage", { spy: true });
 
@@ -71,6 +72,48 @@ it("a lock in another tab empties this one, and is not sent again", async () => 
   expect(next.signal.aborted).toBe(false);
   expect(client.getQueryState(ME)?.isInvalidated).toBe(true);
   expect(heard).toEqual([]);
+});
+
+it("a lock right after an unlock counts, although the old answer still says LOCKED", async () => {
+  client.setQueryData(ME, { appState: "LOCKED" });
+  otherTab.postMessage({ type: "opened" });
+  otherTab.postMessage({ type: "locked" });
+  await vi.waitFor(() => {
+    expect(lockedPage()).toEqual({ isLocked: true });
+  });
+  expect(record()).toBeUndefined();
+});
+
+it("a tab that does not know the user yet locks too", async () => {
+  client.removeQueries({ queryKey: ME });
+  otherTab.postMessage({ type: "locked" });
+  await vi.waitFor(() => {
+    expect(lockedPage()).toEqual({ isLocked: true });
+  });
+});
+
+it("a logout says nothing to a tab without a login", async () => {
+  client.setQueryData(ME, { appState: "ANONYMOUS" });
+  otherTab.postMessage({ type: "logged-out" });
+  storePreference("theme", "light");
+  otherTab.postMessage({ type: "preferences" });
+  await vi.waitFor(() => {
+    expect(document.documentElement.dataset["theme"]).toBe("light");
+  });
+  expect(openPath).not.toHaveBeenCalled();
+  expect(loadAgain).not.toHaveBeenCalled();
+});
+
+it("an answer without a login tells the other tabs", async () => {
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(
+      Response.json({ appState: "ANONYMOUS", roles: [], version: "TEST" }),
+    ),
+  );
+  await client.fetchQuery({ ...meQuery, staleTime: 0 });
+  await vi.waitFor(() => {
+    expect(heard).toEqual([{ type: "logged-out" }]);
+  });
 });
 
 it.each([

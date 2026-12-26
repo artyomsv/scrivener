@@ -19,7 +19,7 @@ beforeEach(() => {
   client = makeQueryClient();
   client.setQueryData(keys.document("TEST"), "CANARY-1");
   client.setQueryData(keys.jobs(), "TEST");
-  client.setQueryData(READS["/api/me"], "TEST");
+  client.setQueryData(READS["/api/me"], { appState: "OPEN" });
   end = registerStartReactions(client, openPage);
 });
 
@@ -48,12 +48,22 @@ it("vault_locked drops the opened data and opens /unlock", async () => {
   expect(client.getQueryState(READS["/api/me"])?.isInvalidated).toBe(true);
 });
 
-it("login_required drops all data and opens /welcome", async () => {
+it("login_required drops all data, tells the other tabs once and opens /welcome", async () => {
+  const told = vi.fn();
+  const otherTab = new BroadcastChannel("docvault");
+  otherTab.onmessage = ({ data }: MessageEvent<unknown>) => {
+    told(data);
+  };
   const { signal } = openPeriod();
   await refusedWith(401, "login_required");
+  await refusedWith(401, "login_required");
+  await vi.waitFor(() => {
+    expect(told.mock.calls).toEqual([[{ type: "logged-out" }]]);
+  });
+  otherTab.close();
   expect(signal.aborted).toBe(true);
   expect(client.getQueryCache().getAll()).toEqual([]);
-  expect(openPage.mock.calls).toEqual([["/welcome"]]);
+  expect(openPage.mock.calls).toEqual([["/welcome"], ["/welcome"]]);
 });
 
 it("another code drops nothing and opens no page", async () => {
