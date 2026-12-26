@@ -1,7 +1,6 @@
 package docvault.service.period;
 
 import docvault.pack.api.YearSupport;
-import docvault.service.vault.LockedRecord;
 import docvault.service.db.Tx;
 import docvault.service.pack.Packs;
 import docvault.service.period.PeriodView.PeriodFiling;
@@ -9,6 +8,7 @@ import docvault.service.period.dao.FilingDao;
 import docvault.service.period.dao.PeriodDao;
 import docvault.service.session.OpenVault;
 import docvault.service.session.RequestVault;
+import docvault.service.vault.LockedRecord;
 import docvault.service.vault.LockedRecords;
 import docvault.service.vault.NewVersion;
 import docvault.service.vault.Vaults;
