@@ -245,7 +245,7 @@ jobs:
         if: steps.changes.outputs.repeat != 'false'
         run: >-
           ci/timed.sh "New and changed browser tests pass 10 times"
-          ci/repeat-browser-tests.sh "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
+          ci/trial.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
       - name: Result of all steps
         if: always()
         env:
