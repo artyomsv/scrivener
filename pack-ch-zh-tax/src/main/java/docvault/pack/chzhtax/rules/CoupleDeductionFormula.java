@@ -13,13 +13,13 @@ record CoupleDeductionFormula(String lineId, RuleConstant amount) implements For
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         if (facts.persons().stream().noneMatch(person -> person.role().equals("PARTNER"))) {
-            return ChildSteps.nothing();
+            return Result.nothing();
         }
         return new Result(
                 List.of(
-                        ChildSteps.step(
+                        Steps.step(
                                 "couple_deduction",
-                                List.of(ChildSteps.constant(amount)),
+                                List.of(Operands.constant(amount)),
                                 amount.value())),
                 Optional.empty());
     }

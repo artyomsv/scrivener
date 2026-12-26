@@ -44,13 +44,13 @@ record LessLines(
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         if (otherLines.isEmpty()) {
-            return AmountSteps.nothing();
+            return Result.nothing();
         }
         if (!otherLines.containsKey(first)) {
-            return AmountSteps.unclear(GuideNotes.PART_MISSING);
+            return Result.unclear(GuideNotes.PART_MISSING);
         }
         if (!otherLines.values().stream().allMatch(AmountSteps::isFrancs)) {
-            return AmountSteps.unclear(AssetTexts.NOT_FRANCS);
+            return Result.unclear(AssetTexts.NOT_FRANCS);
         }
         List<Step> steps = new ArrayList<>();
         List<Operand> operands = new ArrayList<>();
