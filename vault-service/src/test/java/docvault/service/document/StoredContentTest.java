@@ -25,6 +25,7 @@ import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultRef;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -32,6 +33,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -46,6 +48,7 @@ import org.junit.jupiter.api.Test;
 class StoredContentTest {
 
     private static final String SECRET = "CANARY-content-of-a-letter";
+    private static final String NAME = "CANARY-name-of-a-letter";
 
     @Inject LockedRecords records;
     @Inject UploadDao uploads;
@@ -131,16 +134,19 @@ class StoredContentTest {
         byte[] content = ("%PDF-" + SECRET).getBytes(StandardCharsets.US_ASCII);
         String hash =
                 HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
-        String id = browser.announced(content.length);
         storage.memory.files.clear();
+        AtomicReference<String> sent = new AtomicReference<>();
 
-        String log = LogLines.ofRequests(() -> send(id, content)).toString();
+        String log = LogLines.ofRequests(() -> sent.set(sendWithItsName(content))).toString();
 
+        String id = sent.get();
+        assertTrue(log.contains("/api/uploads\""), log);
         assertTrue(log.contains("/api/uploads/{uploadId}/content"), log);
         assertFalse(log.contains("CANARY-"), log);
         assertFalse(log.contains(id), log);
         String tables = AllRows.text();
         assertFalse(StoredText.isIn(tables, SECRET));
+        assertFalse(StoredText.isIn(tables, NAME));
         assertFalse(StoredText.isIn(tables, hash));
         assertEquals(1, storage.memory.files.size());
         byte[] file = storage.memory.files.values().iterator().next();
@@ -158,6 +164,18 @@ class StoredContentTest {
         send(id, content);
 
         assertEquals("v2, 1, CANCELLED, STORED", UploadRows.state(users, sub, id));
+    }
+
+    /** Announces it and sends it. Gives its ID. */
+    private String sendWithItsName(byte[] content) {
+        try {
+            JsonObject file = UploadCall.file(NAME + ".pdf", content.length, UploadCall.PDF);
+            String id = answer(201, browser.announce(file)).getString("id");
+            send(id, content);
+            return id;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void send(String id, byte[] content) {

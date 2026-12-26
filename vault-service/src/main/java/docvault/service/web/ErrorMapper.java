@@ -12,6 +12,7 @@ import io.quarkus.security.ForbiddenException;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpMethod;
+import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.HttpServerResponse;
 import io.vertx.core.http.HttpVersion;
 import io.vertx.core.json.JsonArray;
@@ -35,6 +36,12 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
 
     private static final String MEDIA_TYPE = "application/problem+json;charset=UTF-8";
     private static final String RETRY_AFTER = "Retry-After";
+
+    /**
+     * The service reads the rest of a body up to 99,999 bytes. This costs less than a new
+     * connection.
+     */
+    private static final int DIGITS_OF_A_SMALL_BODY = 5;
 
     private final CurrentVertxRequest request;
 
@@ -184,10 +191,22 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
     /** Else the service would read the rest of the body, only to drop it. */
     private static void closeBeforeTheBody(RoutingContext context, Refusal refusal) {
         if ((refusal.code() == ErrorCode.FILE_TOO_LARGE
-                        || refusal.code() == ErrorCode.ORIGIN_REFUSED)
+                        || refusal.code() == ErrorCode.ORIGIN_REFUSED
+                        || isLargeRest(context.request()))
                 && context.request().version() != HttpVersion.HTTP_2) {
             closeAfterAnswer(context);
         }
+    }
+
+    /** A file that is refused before its end can still have 50 MB on its way. */
+    private static boolean isLargeRest(HttpServerRequest request) {
+        if (request.isEnded()) {
+            return false;
+        }
+        String length = request.getHeader(HttpHeaders.CONTENT_LENGTH);
+        return length == null
+                ? request.headers().contains(HttpHeaders.TRANSFER_ENCODING)
+                : length.length() > DIGITS_OF_A_SMALL_BODY;
     }
 
     /** For an HTTP/1 request with a body that nobody reads to its end. */

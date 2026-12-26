@@ -250,6 +250,7 @@ public interface DeleteList {
 - Job outputs are locked with the key of the attempt. The intake opens each image, locks it with a new data key and stores it as a new object. One image at a time is in memory.
 - Faults have fixed names without the text of the server (`StoreFault`). All of them become `service_unavailable` for the browser. Exception: `source_broken` says that the stream of the caller broke or had another length, so the caller gives its own code (3.4). S3 never gets a complete request for such a stream, so no object is made.
 - Each request is sent once. Time limits: connect 5 s, each wait for an answer 10 s, a whole call 15 s, a whole `put` 30 min (T). The browser sends the bytes of a `put` at the same time, and L18 is longer.
+- **Connections.** Each client of S3 has max 50 connections at the same time, the default of the AWS library 2.61.1. A `put` holds one as long as the browser sends, so 50 slow uploads of all users together take all of them. The next call waits max 10 s for a free one, and then it is `service_unavailable`.
 - Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
 - `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
 - `deleteAllVersions` asks for the versions again after the deletion. It ends only when the list is empty.

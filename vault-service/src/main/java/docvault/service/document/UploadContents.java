@@ -12,6 +12,7 @@ import docvault.service.vault.LockedRecords;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import docvault.service.web.SteadyClock;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.io.InputStream;
@@ -39,6 +40,7 @@ class UploadContents {
     private final UploadStream stream;
     private final ContentEnd end;
     private final UploadViews views;
+    private final SteadyClock clock;
     private final long maxBytes;
     private final UserStreams running;
 
@@ -53,6 +55,7 @@ class UploadContents {
             UploadStream stream,
             ContentEnd end,
             UploadViews views,
+            SteadyClock clock,
             UploadLimits limits) {
         this.user = user;
         this.vault = vault;
@@ -63,6 +66,7 @@ class UploadContents {
         this.stream = stream;
         this.end = end;
         this.views = views;
+        this.clock = clock;
         this.maxBytes = limits.maxBytes();
         this.running = new UserStreams(limits.parallel());
     }
@@ -113,7 +117,7 @@ class UploadContents {
                             vaultId,
                             session,
                             upload,
-                            new TimedBody(body, System::nanoTime),
+                            new TimedBody(body, clock::nanoTime),
                             (tx, ref, open, file) -> {
                                 end.store(tx, ref, open, upload.id(), file);
                                 answer.set(views.find(tx, ref, open, upload.id()).orElseThrow());

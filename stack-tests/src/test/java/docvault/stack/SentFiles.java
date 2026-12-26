@@ -25,9 +25,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Two files that a person sends into the open vault. One arrives. The other one stops in the
- * middle, and a search can look into the containers while they wait for the rest of it: a file that
- * somebody has written to a disk for a short time is still there then.
+ * Files that a person sends into the open vault. One arrives, and one is refused. The last one
+ * stops in the middle, and a search can look into the containers while they wait for the rest of
+ * it: a file that somebody has written to a disk for a short time is still there then.
  */
 final class SentFiles {
 
@@ -67,6 +67,7 @@ final class SentFiles {
             throws IOException, InterruptedException {
         SentFiles files = new SentFiles(browser, postgres);
         files.sendTheWholeOne();
+        files.sendAWrongOne();
         files.stopInTheMiddle(search);
     }
 
@@ -74,6 +75,15 @@ final class SentFiles {
         String id = announce();
         assertEquals(200, put(id, BodyPublishers.ofByteArray(file(WHOLE))), browser::text);
         assertEquals("STORED", stateOf(id));
+    }
+
+    /** The service closes the connection before the end of the body. The proxy gives its answer. */
+    private void sendAWrongOne() throws IOException, InterruptedException {
+        String id = announce();
+        byte[] noPdf = file(HALF);
+        noPdf[0] = 0;
+        assertEquals(422, put(id, BodyPublishers.ofByteArray(noPdf)), browser::text);
+        assertTrue(browser.text().contains("\"file_type_refused\""), browser::text);
     }
 
     private void stopInTheMiddle(Search search) throws IOException, InterruptedException {
