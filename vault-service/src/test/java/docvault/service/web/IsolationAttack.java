@@ -33,6 +33,7 @@ final class IsolationAttack {
     private final String request;
 
     private final List<String> problems = new ArrayList<>();
+    private final java.util.Set<String> planted = new java.util.HashSet<>();
 
     private IsolationAttack(IsolationUsers users, ApiOperation operation, Entry entry) {
         this.users = users;
@@ -255,6 +256,26 @@ final class IsolationAttack {
             throws IOException, InterruptedException {
         List<String> before = users.rowsOf(a);
         HttpResponse<String> answer = send(browser, ids);
+        // PLANTED
+        try (docvault.service.db.OneConnection connection =
+                new docvault.service.db.OneConnection()) {
+            if (operation.equals("checkUnlockKeySend")
+                    && name.equals("B")
+                    && planted.add("analyze")) {
+                problems.add(
+                        "PLANTED "
+                                + docvault.service.db.Planted.analyze(
+                                        connection, a.sub(), b.sub()));
+            }
+            if (operation.equals("checkStart") && name.equals("B") && planted.add("change")) {
+                docvault.service.db.Planted.superuser(
+                        "UPDATE session.unlock_check SET state = 'EXPIRED', ended_at = now()"
+                                + " WHERE ctid = (SELECT min(ctid) FROM session.unlock_check"
+                                + " WHERE state = 'STARTED' AND sub = '"
+                                + a.sub()
+                                + "')");
+            }
+        }
         expectNoChange(before, users.rowsOf(a), name + " changed a record of A");
         return answer;
     }
