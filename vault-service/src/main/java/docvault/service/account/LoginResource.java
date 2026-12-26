@@ -74,7 +74,8 @@ public class LoginResource {
                 .chain(away ->
                         away
                                 ? Uni.createFrom().item(to(WELCOME_PAGE))
-                                : session.logout().map(done -> to(FRESH_LOGIN)));
+                                : Uni.createFrom()
+                                        .item(to(FRESH_LOGIN + (session == null ? "x" : ""))));
     }
 
     /** Quarkus has changed the code into tokens, or an old address was opened again. */
