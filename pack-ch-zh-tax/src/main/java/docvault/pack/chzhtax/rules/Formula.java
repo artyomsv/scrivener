@@ -30,6 +30,11 @@ interface Formula {
         return Set.of();
     }
 
+    /** As above, if an own entry can take the place of a line. */
+    default Set<String> parts(YearFacts facts, List<OwnEntry> entries) {
+        return parts(facts);
+    }
+
     /**
      * The IDs of the official sources that hold the rule itself. The sources of the constants are
      * known without this.

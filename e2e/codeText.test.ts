@@ -22,9 +22,28 @@ describe("text of a vault code", () => {
       'TEST "(a vault code)", (a vault code).',
     );
     const mark = String.fromCharCode(27);
-    const coloured = `${CODE.slice(0, 7)}${mark}[7m${CODE.slice(7, 9)}${mark}[27m${CODE.slice(9)}`;
-    expect(hideCodes(coloured)).toBe("(a vault code)");
+    for (let at = 1; at < CODE.length; at++) {
+      const start = `${CODE.slice(0, at)}${mark}[7m`;
+      expect(hideCodes(`${start}${CODE.slice(at)}${mark}[27m`)).toBe(
+        "(a vault code)",
+      );
+    }
     const id = "00000000-0000-4000-8000-000000000001";
     expect(hideCodes(`TEST ${id}`)).toBe(`TEST ${id}`);
+  });
+
+  it("does not stay in a text in pieces, if the test knows it", () => {
+    const [start, end] = [CODE.slice(0, 22), CODE.slice(22)];
+    const known = (text: string) => hideCodes(`TEST "${text}"`, [CODE]);
+    for (const inside of ["\n   ", "\\n", " │\n│ ", "\\u001b[7m", "&#45;"]) {
+      expect(known(start + inside + end)).toBe('TEST "(a vault code)"');
+    }
+    expect(known(CODE.toLowerCase())).toBe('TEST "(a vault code)"');
+    expect(known(`${CODE.slice(0, 9)}...`)).toBe('TEST "(a vault code)..."');
+    expect(known(`${start}??${end}`)).toBe('TEST "(a vault code)"');
+    expect(known(`${start} other ${end}`)).toBe(
+      'TEST "(a vault code) other (a vault code)"',
+    );
+    expect(known("TEST-nobody 000G-40R")).toBe('TEST "TEST-nobody 000G-40R"');
   });
 });

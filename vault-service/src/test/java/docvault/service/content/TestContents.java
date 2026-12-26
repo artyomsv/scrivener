@@ -2,6 +2,13 @@ package docvault.service.content;
 
 import docvault.pack.api.Money;
 import docvault.pack.api.OwnEntry;
+import docvault.pack.api.ValueState;
+import docvault.service.document.DocumentContentV1;
+import docvault.service.document.DocumentContentV1.Attribute;
+import docvault.service.document.DocumentContentV1.Difference;
+import docvault.service.document.DocumentContentV1.Duplicate;
+import docvault.service.document.DocumentFormat;
+import docvault.service.document.Place;
 import docvault.service.document.UploadContentV1;
 import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.Page;
@@ -14,6 +21,9 @@ import docvault.service.period.FrozenFilingFormat;
 import docvault.service.period.PeriodContentV1;
 import docvault.service.period.PeriodContentV1.NotNeeded;
 import docvault.service.period.PeriodFormat;
+import docvault.service.search.IndexSnapshotContentV1;
+import docvault.service.search.IndexSnapshotContentV1.IndexFile;
+import docvault.service.search.IndexSnapshotFormat;
 import docvault.service.vault.UnlockMethodContentV1;
 import docvault.service.vault.UnlockMethodFormat;
 import docvault.service.vault.VaultContentV1;
@@ -22,9 +32,11 @@ import docvault.service.vault.VaultContentV1.Role;
 import docvault.service.vault.VaultFormat;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * One content per record type with a value in each field. The samples in testdata/formats hold the
@@ -106,6 +118,56 @@ final class TestContents {
                                     Optional.empty())),
                     Optional.of("00".repeat(32)));
 
+    private static final Optional<Place> PLACE = Optional.of(place(1, "0.1", "0.2", "0.3", "0.25"));
+
+    static final DocumentContentV1 DOCUMENT =
+            new DocumentContentV1(
+                    Optional.of(1),
+                    Optional.of(2),
+                    "TEST-letter 1-2",
+                    true,
+                    Optional.of(found("TEST-pack.type.a")),
+                    Optional.of(
+                            new Attribute<>(
+                                    Optional.of(1970),
+                                    ValueState.UNCLEAR,
+                                    PLACE,
+                                    Optional.of(
+                                            new Difference<>(
+                                                    1971,
+                                                    Optional.of(place(2, "0", "0", "1", "1")))))),
+                    Optional.of(
+                            new Attribute<>(
+                                    Optional.of(id(7)),
+                                    ValueState.CHECKED,
+                                    Optional.empty(),
+                                    Optional.empty())),
+                    Optional.of(
+                            new Attribute<>(
+                                    Optional.empty(),
+                                    ValueState.CHECKED,
+                                    Optional.empty(),
+                                    Optional.of(
+                                            new Difference<>("TEST-issuer", Optional.empty())))),
+                    Optional.of("TEST-Ä"),
+                    Optional.of(found(LocalDate.EPOCH)),
+                    Optional.of(
+                            new Duplicate(
+                                    Duplicate.Kind.SAME_PAPER,
+                                    id(5),
+                                    Optional.of(Duplicate.Decision.DIFFERENT),
+                                    Optional.of(Instant.EPOCH))),
+                    Optional.of("TEST-pack"),
+                    Optional.of("TEST-version"));
+
+    static final IndexSnapshotContentV1 INDEX_SNAPSHOT =
+            new IndexSnapshotContentV1(
+                    "2",
+                    List.of(
+                            new IndexFile("TEST-_0.cfs", id(6), 1970, "00".repeat(32)),
+                            new IndexFile("TEST-segments_1", id(4), 0, "11".repeat(32))),
+                    "22".repeat(32));
+
     private TestContents() {}
 
     static List<Case<?>> all() {
@@ -115,7 +177,17 @@ final class TestContents {
                 new Case<>(new UnlockMethodFormat(), UNLOCK_METHOD),
                 new Case<>(new PeriodFormat(), PERIOD),
                 new Case<>(new FilingFormat(), FILING),
-                new Case<>(new FrozenFilingFormat(), TestFrozenFiling.CONTENT));
+                new Case<>(new FrozenFilingFormat(), TestFrozenFiling.CONTENT),
+                new Case<>(new DocumentFormat(), DOCUMENT),
+                new Case<>(new IndexSnapshotFormat(), INDEX_SNAPSHOT));
+    }
+
+    private static <T> Attribute<T> found(T value) {
+        return new Attribute<>(Optional.of(value), ValueState.MACHINE, PLACE, Optional.empty());
+    }
+
+    private static Place place(int page, String... box) {
+        return new Place(page, Stream.of(box).map(BigDecimal::new).toList());
     }
 
     static UUID id(int number) {

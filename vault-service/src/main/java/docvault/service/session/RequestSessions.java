@@ -100,6 +100,11 @@ public class RequestSessions {
                                         .map(StoredSession::ends)));
     }
 
+    /** The session of this browser for {@link OpenVaults#withVault}. Empty like {@link #ends}. */
+    public Optional<SessionName> openSession(RoutingContext context, Login login) {
+        return ends(context, login).flatMap(ends -> SessionName.sentBy(context, login));
+    }
+
     private boolean isInMemory(Tx tx, StoredSession session) {
         return check.vaultOf(tx, session).filter(vaults::isOpen).isPresent();
     }
