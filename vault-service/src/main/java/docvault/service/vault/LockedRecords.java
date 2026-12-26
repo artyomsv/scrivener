@@ -13,6 +13,7 @@ import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -45,6 +46,30 @@ public class LockedRecords {
             Refusal refusal = new Refusal(ErrorCode.INTERNAL_ERROR);
             refusal.initCause(e);
             throw refusal;
+        }
+    }
+
+    /**
+     * For a list in which one damaged record must not hide the others.
+     *
+     * @return empty when the content or its data key is damaged or lost
+     */
+    public <T> Optional<T> openIfWhole(
+            OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        if (record.lockedKey() == null) {
+            return Optional.empty();
+        }
+        // The vault got a new key after this transaction looked at it. Nothing is damaged.
+        if (record.keyEpoch() > vault.epoch()) {
+            throw new Refusal(ErrorCode.VAULT_LOCKED);
+        }
+        try {
+            return Optional.of(open(vault, format, record));
+        } catch (Refusal e) {
+            if (e.getCause() instanceof NotOpened) {
+                return Optional.empty();
+            }
+            throw e;
         }
     }
 

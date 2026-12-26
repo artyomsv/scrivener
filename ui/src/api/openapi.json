@@ -486,6 +486,9 @@
       },
       "PeriodView": {
         "properties": {
+          "contentDamaged": {
+            "type": "boolean"
+          },
           "filing": {
             "$ref": "#/components/schemas/PeriodFiling"
           },
@@ -509,10 +512,7 @@
         },
         "required": [
           "id",
-          "version",
-          "year",
-          "packId",
-          "support"
+          "version"
         ],
         "type": "object"
       },
