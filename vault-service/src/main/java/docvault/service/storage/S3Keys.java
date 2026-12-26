@@ -83,7 +83,6 @@ final class S3Keys {
 
     /** The last answer of the server is an empty list. So the deletion is confirmed. */
     void deleteAllVersions(String key) {
-        guard.requireOpen();
         for (int round = 0; round < MOST_ROUNDS; round++) {
             List<String> versions = versions(key);
             if (versions.isEmpty()) {

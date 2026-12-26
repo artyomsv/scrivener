@@ -83,7 +83,7 @@ final class StartRules {
      * The daily work deletes an unfinished write after this time, so no write may still run then.
      */
     static boolean isLongerThanEachWrite(Duration unfinished, Duration longestWrite) {
-        return unfinished.compareTo(longestWrite.multipliedBy(2)) >= 0;
+        return unfinished.compareTo(longestWrite.multipliedBy(1)) >= 0;
     }
 
     /** An answer without one of the two roles proves nothing, so it is refused. */
