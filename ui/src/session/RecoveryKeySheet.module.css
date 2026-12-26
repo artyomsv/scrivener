@@ -1,0 +1,133 @@
+/* The sizes of design/reference, page p02. White like paper, in both themes. */
+.sheet {
+  --ground: var(--color-surface);
+
+  display: grid;
+  padding: var(--space-5);
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  container-type: inline-size;
+  gap: var(--space-5);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.head h3 {
+  font-size: var(--text-base);
+  letter-spacing: 0;
+}
+
+.head p,
+.check {
+  font-size: var(--text-sm);
+}
+
+.key {
+  display: grid;
+  align-items: center;
+  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.groups {
+  display: grid;
+  justify-content: start;
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  gap: var(--space-3) var(--space-5);
+  grid-template-columns: repeat(4, auto);
+  line-height: 1.2;
+}
+
+.check {
+  margin-top: var(--space-4);
+}
+
+.check span {
+  font-family: var(--font-mono);
+}
+
+.qr {
+  display: block;
+  width: 9rem;
+  height: 9rem;
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.phone {
+  display: none;
+}
+
+.phone .large {
+  width: 11rem;
+  height: 11rem;
+}
+
+@container (max-width: 30rem) {
+  .key {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .groups {
+    justify-content: space-between;
+    font-size: var(--text-base);
+    gap: var(--space-3);
+  }
+}
+
+/* The paper always has the QR code. */
+@media screen and (max-width: 39.99rem) {
+  .wide {
+    display: none;
+  }
+
+  .phone {
+    display: block;
+  }
+}
+
+/* Only the sheet, black on white, also in the dark theme. All around it loses its place and its colour. */
+@media print {
+  html:root:has(.sheet) {
+    background: none;
+    color-scheme: light;
+  }
+
+  body:has(.sheet) *:not(:has(.sheet), .sheet, .sheet *) {
+    display: none;
+  }
+
+  html body:has(.sheet),
+  html body *:has(.sheet) {
+    position: static;
+    display: block;
+    overflow: visible;
+    width: auto;
+    max-width: none;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+    background: none;
+  }
+
+  .sheet {
+    max-width: none;
+    break-inside: avoid;
+  }
+
+  /* The squares alone are then more than 35 mm wide. */
+  .sheet .qr {
+    width: 48mm;
+    height: 48mm;
+  }
+}

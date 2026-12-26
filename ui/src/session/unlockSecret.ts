@@ -120,12 +120,13 @@ export async function writeSecretText(
 /** The QR code of a recovery key. No URL, because a phone camera would open it. */
 export async function writeQrText(
   secret: Uint8Array,
-  keyNumber: number,
+  keyNumber: number | null,
 ): Promise<string> {
+  const characters = await charactersOf(secret, "RECOVERY_KEY");
+  if (keyNumber === null) return `DV1:${characters}`;
   if (!Number.isSafeInteger(keyNumber) || keyNumber < 1) {
     throw new RangeError("This is no key number");
   }
-  const characters = await charactersOf(secret, "RECOVERY_KEY");
   return `DV1:${characters}:${String(keyNumber)}`;
 }
 

@@ -1,14 +1,17 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { VaultView } from "../../api/generated";
 import { FLAGS, navigationOf } from "../flags";
 import { PAGES } from "../pages";
 import { meQuery } from "../startQueries";
 import { LOADING } from "./SetupFrame";
+import type { SetupPart } from "./parts";
 import { type CodeCheck, useCodeCheck } from "./useCodeCheck";
-import { type CodePart, type Reason, useNewCode } from "./useNewCode";
+import { useContinue } from "./useContinue";
+import { type Reason, useNewCode } from "./useNewCode";
+import { useNewKey } from "./useNewKey";
 import { codeOf, vaultQuery } from "./vaultQuery";
 
-export type Part = "PRIVACY" | typeof LOADING | CodePart;
+export type Part = "PRIVACY" | typeof LOADING | SetupPart;
 
 /** Where a user goes on who comes back (part 01, section 9.1). */
 function partOf(vault: VaultView, reason: Reason | null): Part {
@@ -23,12 +26,13 @@ function partOf(vault: VaultView, reason: Reason | null): Part {
       // Only an open vault can test a code, and only a tested code can open it.
       return reason === "LOCKED" ? "ENDED" : "CHECK";
     case "ACTIVE":
-      return "NEXT";
+      return reason === "LOCKED" ? "KEY_ENDED" : "CONTINUE";
   }
 }
 
 /** What the page shows now, and how it goes on. */
 export function useSetup() {
+  const client = useQueryClient();
   const { data: user } = useQuery(meQuery);
   const newCode = useNewCode();
   const hasVault = user?.appState === "SETUP";
@@ -47,6 +51,11 @@ export function useSetup() {
     methodId: () => newCode.savedId() ?? codeOf(vault.data)?.id ?? "",
     newCode,
   });
+  const newKey = useNewKey({
+    readVault: () => client.query(vaultQuery),
+    newCode,
+  });
+  const continued = useContinue(newCode);
   const admin =
     user === undefined
       ? undefined
@@ -55,6 +64,8 @@ export function useSetup() {
     part: partNow(),
     newCode,
     codeCheck,
+    newKey,
+    continued,
     /** The vault is ready and open, and this page did not do it. */
     isOver: user?.appState === "OPEN" && newCode.part === null,
     hasVault,

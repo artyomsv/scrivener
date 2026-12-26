@@ -64,6 +64,18 @@ function keptBy(page: Page): Promise<Record<string, string[]>> {
   });
 }
 
+/** Pages with a sheet write a code in parts, so nobody finds the whole text in the HTML. */
+async function textOf(page: Page): Promise<string> {
+  const text = await page.evaluate(() => document.body.textContent);
+  return text.replaceAll(/[\s-]/g, "");
+}
+
+/** True as long as the page shows the parts of the code. The last group can stand apart. */
+export async function isShown(page: Page, code: string): Promise<boolean> {
+  const groups = code.split("-").slice(0, -1).join("");
+  return (await textOf(page)).includes(groups);
+}
+
 /** The places that hold the code or its 20 bytes, in any usual form. */
 export async function placesOfCode(
   page: Page,
