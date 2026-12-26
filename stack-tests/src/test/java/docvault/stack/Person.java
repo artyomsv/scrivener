@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.security.GeneralSecurityException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -17,7 +18,7 @@ import java.util.regex.Pattern;
 
 /**
  * The person of create-user.sh, who makes a vault, locks it, opens it again and logs out. The
- * unlock keys are markers, so a search can look for them.
+ * unlock keys and the old vault cookies are markers, so a search can look for them.
  */
 final class Person {
 
@@ -35,18 +36,27 @@ final class Person {
 
     private final Browser browser;
 
-    private Person(Browser browser) {
+    /** The container of the database. */
+    private final String postgres;
+
+    private final List<Marker> oldCookies = new ArrayList<>();
+
+    private Person(Browser browser, String postgres) {
         this.browser = browser;
+        this.postgres = postgres;
     }
 
-    /** Gives the keys that it has sent. */
-    static List<Marker> useAVault()
+    /** Gives the two keys that it has sent, and then the cookies of its two vault sessions. */
+    static List<Marker> useAVault(String postgres)
             throws IOException, InterruptedException, GeneralSecurityException {
         KEYS.values().forEach(key -> assertEquals(32, key.text().getBytes(US_ASCII).length));
+        List<Marker> sent = new ArrayList<>(KEYS.values());
         try (Browser browser = new Browser()) {
-            new Person(browser).useIt();
+            Person person = new Person(browser, postgres);
+            person.useIt();
+            sent.addAll(person.oldCookies);
         }
-        return List.copyOf(KEYS.values());
+        return sent;
     }
 
     private void useIt() throws IOException, InterruptedException, GeneralSecurityException {
@@ -63,11 +73,27 @@ final class Person {
         assertEquals("OPEN", appState());
 
         oldCookie = vaultCookie();
+        String session =
+                Docker.ask(
+                        postgres,
+                        "SELECT id FROM session.vault_session ORDER BY created_at DESC LIMIT 1");
+        assertEquals(1, rowsOf(session), "the vault session has a row");
         assertEquals(Page.START_OF_THE_APP, browser.openApp("/api/auth/logout"));
         assertEquals("ANONYMOUS", appState());
+        // The next login has another "sid", so its state alone would say nothing about this end.
+        assertEquals(0, rowsOf(session), "the logout ends the vault session");
         nextLogin(secondFactor);
         browser.keepForTheApp(VAULT_COOKIE, oldCookie);
         assertEquals("LOCKED", appState(), "the vault does not open with the next login");
+    }
+
+    private int rowsOf(String session) throws IOException {
+        return Integer.parseInt(
+                Docker.ask(
+                        postgres,
+                        "SELECT count(*) FROM session.vault_session WHERE id = '"
+                                + UUID.fromString(session)
+                                + "'"));
     }
 
     /** Gives the key of the second factor. */
@@ -144,6 +170,7 @@ final class Person {
     private String vaultCookie() {
         String value = browser.cookiesOfTheApp().get(VAULT_COOKIE);
         assertTrue(value != null, "the browser has a vault cookie");
+        oldCookies.add(new Marker("cookie-" + (oldCookies.size() + 1), value));
         return value;
     }
 

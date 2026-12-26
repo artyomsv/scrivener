@@ -49,12 +49,15 @@ class MarkerFormsTest {
 
     /** The values come from the command base64 with 0, 1 and 2 letters before the text. */
     @Test
-    void theBytesAreAlsoWrittenAsHexAndBase64() {
+    void theBytesAreAlsoWrittenAsHexListAndBase64() {
         assertEquals(
                 Set.of(
                         "plain=TEST>>?>",
                         "hex=544553543e3e3f3e",
                         "HEX=544553543E3E3F3E",
+                        "hex with spaces=54 45 53 54 3e 3e 3f 3e",
+                        "HEX with spaces=54 45 53 54 3E 3E 3F 3E",
+                        "list=84, 69, 83, 84, 62, 62, 63, 62",
                         "Base64 0=VEVTVD4+Pz",
                         "Base64url 0=VEVTVD4-Pz",
                         "Base64 1=RFU1Q+Pj8+",
