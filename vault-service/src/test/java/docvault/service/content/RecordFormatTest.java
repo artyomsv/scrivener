@@ -192,7 +192,7 @@ class RecordFormatTest {
     }
 
     /** The change is the old text, a line, and the new text. */
-    private static String changed(String good, String change) {
+    static String changed(String good, String change) {
         String[] parts = change.split("\\|", -1);
         String json = good.replace(parts[0], parts[1]);
         assertNotEquals(good, json, "the change changes nothing");
@@ -204,7 +204,7 @@ class RecordFormatTest {
     }
 
     /** The refusal shows nothing of the content. */
-    private static Reason refusal(RecordFormat<?> format, int version, byte[] opened) {
+    static Reason refusal(RecordFormat<?> format, int version, byte[] opened) {
         ContentRefusedException refusal =
                 assertThrows(ContentRefusedException.class, () -> format.read(version, opened));
         assertEquals(refusal.reason().name(), refusal.getMessage());
@@ -212,7 +212,7 @@ class RecordFormatTest {
         return refusal.reason();
     }
 
-    private static byte[] frame(String json) {
+    static byte[] frame(String json) {
         return PaddingFrame.wrap(json.getBytes(StandardCharsets.UTF_8));
     }
 }
