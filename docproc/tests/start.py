@@ -1,6 +1,6 @@
 """Starts the real program with a worker of the test. tests/test_program.py runs this file.
 
-python -m tests.start print | peep | peep-open [<file for what it found>]
+python -m tests.start <kind of the work> [<file for what it found>]
 """
 
 import ctypes
@@ -11,10 +11,10 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from docproc import program
+from docproc import leftovers, program
 from docproc.channel import Channel
 from docproc.job import JobFailed, Result, Send
-from docproc.packet import Answer, Packet
+from docproc.packet import Packet
 from tests.samples import SCHEMAS
 
 # Of the kernel module Yama, which else refuses a child that wants to hold its parent.
@@ -40,18 +40,36 @@ def peeping(given: Packet, files: Mapping[int, Path], send: Send) -> Result:
     raise JobFailed("ocr_failed")
 
 
+def leaving(given: Packet, files: Mapping[int, Path], send: Send) -> Result:
+    del given, files, send
+    words = [sys.executable, "-B", "-m", "tests.leaving_worker"]
+    done = subprocess.run(words, stdout=subprocess.PIPE, timeout=20, check=True)
+    left = [Path("/proc", number.decode()) for number in done.stdout.split()]
+    before = [one.exists() for one in left]
+    leftovers.end_leftovers()
+    Path(sys.argv[2]).write_text(json.dumps([before, [one.exists() for one in left]]))
+    raise JobFailed("ocr_failed")
+
+
 class WatchedChannel(Channel):
-    """Writes down the outputs at the time of the key. Nobody else can see them."""
+    """Writes down the walls before the program makes its key. Nobody else can see them."""
 
-    def ask_packet(self, public_key: bytes) -> Answer:
+    def __init__(self, url: str, certificate: str) -> None:
+        super().__init__(url, certificate)
         if len(sys.argv) > 2:
-            found = [os.readlink(f"/proc/self/fd/{number}") for number in (0, 1, 2)]
-            Path(sys.argv[2]).write_text(json.dumps(found), encoding="ascii")
-        return super().ask_packet(public_key)
+            outputs = [os.readlink(f"/proc/self/fd/{number}") for number in (0, 1, 2)]
+            readable = ctypes.CDLL(None).prctl(program._GET_DUMPABLE, 0, 0, 0, 0)
+            Path(sys.argv[2]).write_text(json.dumps({"outputs": outputs, "readable": readable}))
 
 
+WORK = {"peep": peeping, "peep-open": peeping, "leave": leaving, "leave-stay": leaving}
+KIND = sys.argv[1]
 vars(program)["Channel"] = WatchedChannel
-if sys.argv[1] == "peep-open":
+if KIND == "peep-open":
     vars(program)["hide_memory"] = lambda: None
-WORK = printing if sys.argv[1] == "print" else peeping
-sys.exit(program.run(os.environ, SCHEMAS, {"OCR": WORK}))
+elif KIND == "cannot-hide":
+    vars(program)["_SET_DUMPABLE"] = -1  # The kernel does not know this number.
+elif KIND == "leave-stay":
+    # Nobody ends the process, as if it does not go away.
+    vars(leftovers).update(_children=list, SECONDS=1)
+sys.exit(program.run(os.environ, SCHEMAS, {"OCR": WORK.get(KIND, printing)}))

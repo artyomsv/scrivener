@@ -10,6 +10,7 @@ from pathlib import Path
 from docproc.channel import Channel
 from docproc.contract import Contract
 from docproc.job import Job, TimeOver, Worker
+from docproc.leftovers import adopt_orphans
 
 # Only these two come from the runner (part 04, section 15.3).
 URL = "DOCVAULT_GATEWAY_URL"
@@ -32,7 +33,8 @@ WORKERS: Mapping[str, Worker] = {}
 def hide_memory() -> None:
     """No other process of the same user can look into this one: a file can take over its parser.
 
-    A new program that this one starts does not have the setting.
+    A new program that this one starts does not have the setting. A plain fork would have a copy of
+    the keys, so a worker is always a new program.
     """
     kernel = ctypes.CDLL(None, use_errno=True)
     if kernel.prctl(_SET_DUMPABLE, 0, 0, 0, 0) or kernel.prctl(_GET_DUMPABLE, 0, 0, 0, 0):
@@ -78,6 +80,7 @@ def run(
     close_outputs()
     try:
         hide_memory()
+        adopt_orphans()
         inputs = make_folders(environment)
         check_clock()
         channel = Channel(environment[URL], environment[CERTIFICATE])

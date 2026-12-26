@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -75,7 +76,7 @@ def test_nothing_is_printed_and_no_core_dump_is_made(
     assert (ended.returncode, ended.stdout, ended.stderr) == (0, "", "")
     assert service.end is not None
     assert service.end.headers["X-Docvault-End"] == "ocr_failed"
-    assert json.loads(outputs.read_bytes()) == ["/dev/null"] * 3
+    assert json.loads(outputs.read_bytes()) == {"outputs": ["/dev/null"] * 3, "readable": 0}
     assert service.core_limit.split()[4:6] == ["1", "1"]
     assert sorted(one.name for one in tmp_path.iterdir()) == ["clam", "home", "in", "tmp"]
     assert (tmp_path / "in" / "1").read_bytes() == FILE
@@ -100,6 +101,45 @@ def test_a_parser_cannot_look_into_the_program(
     assert ended.returncode == 0
     ways = ("environ", "mem", "maps", "process_vm_readv", "ptrace")
     assert json.loads(found.read_bytes()) == dict.fromkeys(ways, result)
+
+
+def test_a_program_that_cannot_hide_its_memory_asks_for_no_packet(
+    tmp_path: Path, unit: Certificate
+) -> None:
+    with FakeGateway(unit.file, unit.key, Service(packet(), {})) as gateway:
+        ended = start(environment(tmp_path, gateway.url, unit), "cannot-hide")
+
+    assert ended.returncode == 1
+    assert gateway.calls == []
+
+
+@pytest.mark.covers("NFR-21")
+@pytest.mark.parametrize(
+    ("kind", "found", "code"),
+    [
+        ("leave", [[True, True], [False, False]], "ocr_failed"),
+        ("leave-stay", None, "internal_error"),
+    ],
+)
+def test_no_process_of_a_worker_stays(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    unit: Certificate,
+    kind: str,
+    found: Any,
+    code: str,
+) -> None:
+    """A process and its child, each in its own session. If one stays, the job ends."""
+    file = tmp_path_factory.mktemp("TEST-found") / "TEST-found"
+    service = Service(packet(file=FILE), {1: locked_file(FILE)})
+    with FakeGateway(unit.file, unit.key, service) as gateway:
+        ended = start(environment(tmp_path, gateway.url, unit), kind, str(file))
+
+    assert ended.returncode == 0
+    assert service.end is not None
+    assert service.end.headers["X-Docvault-End"] == code
+    if found is not None:
+        assert json.loads(file.read_bytes()) == found
 
 
 def test_a_wrong_gateway_gives_another_exit_code(
