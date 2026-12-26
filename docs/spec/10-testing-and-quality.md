@@ -679,7 +679,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | ID | Prio | Parts | Tests |
 |---|---|---|---|
 | FR-01 | M | 01, 03 | T-SES-11, T-ISO-01 |
-| FR-02 | M | 01, 08 | T-VCO-02, T-VCO-04, T-VCO-07, T-VCO-12, T-SES-11, T-MAN-01 |
+| FR-02 | M | 01, 08 | T-VCO-02, T-VCO-04, T-VCO-06, T-VCO-07, T-VCO-12, T-SES-11, T-MAN-01 |
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
 | FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
 | FR-05 | M | 08 | T-VCO-01 |
@@ -691,7 +691,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-11 | M | 01, 08 | T-VCO-01 |
 | FR-12 | M | 09 | T-ARC-19, T-SES-11 |
 | FR-13 | M | 08, 03 | T-UIX-07 |
-| FR-14 | M | 01, 08 | T-VCO-10, T-VCO-03 |
+| FR-14 | M | 01, 08 | T-VCO-10, T-VCO-03, T-VCO-06 |
 | FR-15 | M | 01, 08 | T-SES-09 |
 | FR-16 | M | 01, 05 | T-DOC-13 |
 | FR-17 | M | 01 | T-VCO-01, T-VCO-05, T-VCO-06 |
@@ -754,7 +754,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | ID | Parts | Tests |
 |---|---|---|
 | NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11, T-CRY-09 |
-| NFR-02 | 01 | T-CPY-02, T-SES-03 |
+| NFR-02 | 01 | T-CPY-02, T-SES-03, T-VCO-06 |
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05, T-CAN-04 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |

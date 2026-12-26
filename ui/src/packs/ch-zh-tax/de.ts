@@ -178,6 +178,8 @@ export const de: Record<string, string> = {
     "Kreisschreiben 11: Krankheits-, Unfall- und behinderungsbedingte Kosten",
   "ch-zh-tax.src.estv_circular_11a":
     "Kreisschreiben 11a: Krankheits-, Unfall- und behinderungsbedingte Kosten",
+  "ch-zh-tax.src.estv_circular_18a":
+    "Kreisschreiben 18a: Beiträge und Leistungen der Säule 3a",
   "ch-zh-tax.src.estv_form_11":
     "Wegleitung zum Ausfüllen des Lohnausweises (Formular 11)",
   "ch-zh-tax.src.ch_dbg":

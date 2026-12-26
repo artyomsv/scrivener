@@ -55,6 +55,24 @@ test("a button that is off gets the focus and says its reason", async ({
   await part.screenshot({ path: `${PICTURES}/hover-and-focus.png` });
 });
 
+test("each line of a full-width button stands in the middle", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page, "light", "en");
+  const button = page.getByRole("button", { name: /^TEST button with so/ });
+  const offsets = await button.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return [...range.getClientRects()].map((line) =>
+      Math.abs(line.left + line.right - box.left - box.right),
+    );
+  });
+  expect(offsets.length).toBeGreaterThan(1);
+  expect(Math.max(...offsets)).toBeLessThanOrEqual(2);
+});
+
 test("the page keeps only its fixed names in the browser", async ({ page }) => {
   await page.goto(PAGE);
   for (const [theme, language] of [

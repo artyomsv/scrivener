@@ -37,11 +37,13 @@ final class IsolationList {
      *
      * @param path the values of the variables of the path
      * @param body a valid body, or empty for none
+     * @param raw the same for a path that takes bytes and no JSON
      */
     record Entry(
             @JsonProperty("class") AttackClass attackClass,
             @JsonProperty("path") Map<String, String> path,
-            @JsonProperty("body") Map<String, Object> body) {
+            @JsonProperty("body") Map<String, Object> body,
+            @JsonProperty("raw") String raw) {
 
         Entry {
             if (attackClass == null) {
@@ -50,9 +52,23 @@ final class IsolationList {
             path = path == null ? Map.of() : Map.copyOf(path);
             // A field of a PATCH can be null, so this is no Map.copyOf.
             body = body == null ? Map.of() : Collections.unmodifiableMap(body);
+            if (raw != null && !body.isEmpty()) {
+                throw new IllegalArgumentException("an entry has two bodies");
+            }
+        }
+
+        Entry(AttackClass attackClass, Map<String, String> path, Map<String, Object> body) {
+            this(attackClass, path, body, null);
+        }
+
+        String contentType() {
+            return raw == null ? "application/json" : "application/octet-stream";
         }
 
         String bodyText() {
+            if (raw != null) {
+                return raw;
+            }
             return body.isEmpty() ? "" : new JsonObject(body).encode();
         }
     }

@@ -10,6 +10,9 @@ import docvault.service.db.AllRows;
 import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
+import docvault.service.session.OpenVaults;
+import docvault.service.session.TestPlaces;
+import docvault.service.vault.TestKeys;
 import docvault.service.vault.TestMethods;
 import docvault.service.web.IsolationList.Entry;
 import docvault.service.web.IsolationUsers.Records;
@@ -25,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -43,7 +47,7 @@ class IsolationTest {
     private record Rows(OneConnection connection) implements Records {
         @Override
         public Set<String> kinds() {
-            return Set.of("method");
+            return Set.of("method", "check");
         }
 
         @Override
@@ -51,7 +55,13 @@ class IsolationTest {
             if (!kinds().contains(kind)) {
                 throw new IllegalArgumentException("No test makes a record of the kind " + kind);
             }
-            return connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
+            return switch (kind) {
+                case "check" ->
+                        connection
+                                .asUser(sub, tx -> TestKeys.startUnlock(tx, IsolationUsers.SID))
+                                .toString();
+                default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
+            };
         }
 
         @Override
@@ -66,12 +76,19 @@ class IsolationTest {
 
     @Inject NeededStates states;
     @Inject TestClock clock;
+    @Inject OpenVaults vaults;
 
     @BeforeAll
     static void readTheFiles() throws IOException {
         all = ApiOperation.all();
         operations = all.values().stream().filter(ApiOperation::isOfTheProduct).toList();
         entries = IsolationList.ofTheProduct();
+    }
+
+    /** Else the tests after this one find no place. */
+    @AfterEach
+    void closeTheVaults() {
+        TestPlaces.free(vaults);
     }
 
     /** The public port answers only on the paths of the list "Route". */
