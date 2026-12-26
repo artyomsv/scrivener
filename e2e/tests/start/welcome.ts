@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expect } from "../../fixtures/listeners.ts";
 
 export const SENTENCE = {
   en: "Keep your documents locked with your own key, find them, and prepare your tax return.",
@@ -12,17 +13,17 @@ export const REASONS = {
 };
 
 /**
- * Opens the welcome page as after a logout: the reason is in the tab before the app starts. The name of
- * the window stays in the tab, so a reload does not set the reason again.
+ * Opens the welcome page as after a logout: the reason is in the tab before the app starts. The first load
+ * only gives the tab a page that can store it. A start script for this did not work in Firefox.
  */
 export async function openWithReason(page: Page, reason: string) {
-  await page.addInitScript((text) => {
-    // Firefox runs this also in the empty page that is there first. It has no storage.
-    if (location.protocol === "about:" || window.name === "TEST-set") return;
-    window.name = "TEST-set";
+  await page.goto("/welcome");
+  // The app has taken an older reason out by now.
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.evaluate((text) => {
     sessionStorage.setItem("docvault.reason", text);
   }, reason);
-  await page.goto("/welcome");
+  await page.reload();
 }
 
 /**
