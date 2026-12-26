@@ -10,10 +10,12 @@ import { chooseLanguage } from "../i18n/language";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import { switchLanguage } from "../i18n/switchLanguage";
 import { openPeriod } from "../session/openPeriod";
+import { AwayGate } from "./AwayGate";
 import { dropBrokenPath, loadAgain, openPath } from "./browserPage";
 import { RootBoundary } from "./errors/boundaries";
 import { ROOT_HANDLERS } from "./errors/supportFacts";
 import { lockNow } from "./lockNow";
+import { listenForLocks } from "./pageLockEvents";
 import { readPreference } from "./preferences";
 import { AppPages, jumpWith, makeRouter } from "./router";
 import { registerStartReactions } from "./startReactions";
@@ -30,6 +32,7 @@ async function start(container: HTMLElement): Promise<void> {
   dropBrokenPath();
   const router = makeRouter();
   registerStartReactions(queryClient, jumpWith(router));
+  listenForLocks(queryClient);
   await switchLanguage(
     chooseLanguage({
       stored: readPreference("lang"),
@@ -40,13 +43,15 @@ async function start(container: HTMLElement): Promise<void> {
     <StrictMode>
       <LanguageProvider>
         <LiveRegions>
-          <Toasts>
-            <RootBoundary onLoadAgain={loadAgain} onLock={lockAndLeave}>
-              <QueryClientProvider client={queryClient}>
-                <AppPages router={router} />
-              </QueryClientProvider>
-            </RootBoundary>
-          </Toasts>
+          <AwayGate>
+            <Toasts>
+              <RootBoundary onLoadAgain={loadAgain} onLock={lockAndLeave}>
+                <QueryClientProvider client={queryClient}>
+                  <AppPages router={router} />
+                </QueryClientProvider>
+              </RootBoundary>
+            </Toasts>
+          </AwayGate>
         </LiveRegions>
       </LanguageProvider>
     </StrictMode>,

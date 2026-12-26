@@ -941,6 +941,26 @@ msgid "vault.locked_help"
 msgstr "Ihre Anmeldung reicht nicht. Der Tresorcode öffnet ihn."
 
 #. js-lingui-explicit-id
+msgid "lock.everywhere_question"
+msgstr "Überall sperren?"
+
+#. js-lingui-explicit-id
+msgid "lock.everywhere_help"
+msgstr "Alle offenen Tresore Ihres Kontos werden gesperrt, auch auf anderen Geräten. Arbeit, die noch nicht begonnen hat, wartet auf das nächste Entsperren."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed"
+msgstr "Diese Seite ist leer, aber der Server hat nicht geantwortet."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_until"
+msgstr "Der Tresor kann bis {time} offen bleiben."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_help"
+msgstr "Der Tresor kann offen bleiben, bis seine Zeit abgelaufen ist."
+
+#. js-lingui-explicit-id
 msgid "notice.no_connection"
 msgstr "Keine Verbindung."
 

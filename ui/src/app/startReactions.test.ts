@@ -4,6 +4,7 @@ import { apiFetch } from "../api/apiFetch";
 import { makeQueryClient } from "../api/queryClient";
 import { keys, READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
+import { endPageLock, lockedPage } from "../session/lockedPage";
 import { openPeriod } from "../session/openPeriod";
 import { registerStartReactions } from "./startReactions";
 
@@ -14,6 +15,7 @@ let end: () => void;
 beforeEach(() => {
   openPage.mockReset();
   connectSession({ openPeriod });
+  endPageLock();
   client = makeQueryClient();
   client.setQueryData(keys.document("TEST"), "CANARY-1");
   client.setQueryData(keys.jobs(), "TEST");
@@ -40,6 +42,7 @@ it("vault_locked drops the opened data and opens /unlock", async () => {
   expect(signal.aborted).toBe(true);
   expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
   expect(client.getQueryData(keys.jobs())).toBe("TEST");
+  expect(lockedPage()).toEqual({ isLocked: true });
   expect(openPage.mock.calls).toEqual([["/unlock"]]);
   // The app asks again for the state of the user.
   expect(client.getQueryState(READS["/api/me"])?.isInvalidated).toBe(true);

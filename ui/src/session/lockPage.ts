@@ -1,0 +1,65 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { flushSync } from "react-dom";
+import { forgetOpened } from "../api/queryClient";
+import { READS } from "../api/queryKeys";
+import { lockedPage, setLockedPage } from "./lockedPage";
+import { endOpenPeriod } from "./openPeriod";
+import { keepLockReason } from "./returnPath";
+import { type TabMessage, tellTabs } from "./tabMessages";
+
+/**
+ * "REFUSED": a call got vault_locked. "OTHER_TAB": a message came, so nobody else must hear it again.
+ */
+export type LockCause = "USER_LOCK" | "LOGOUT" | "REFUSED" | "OTHER_TAB";
+
+const MESSAGES: Readonly<Record<LockCause, TabMessage | null>> = {
+  USER_LOCK: "locked",
+  LOGOUT: "logged-out",
+  REFUSED: "locked",
+  OTHER_TAB: null,
+};
+
+/** The set-up goes on after a lock, and the other two have no vault to lock. */
+const NOT_LOCKED = ["ANONYMOUS", "NO_VAULT", "SETUP", "CLOSING"];
+
+const LOGIN = { queryKey: ["login"] };
+
+function appStateOf(client: QueryClient): string | undefined {
+  const me = client.getQueryData<{ appState?: string }>(READS["/api/me"]);
+  return me?.appState;
+}
+
+/** True if there is nothing more to clear. */
+export function isPageLocked(client: QueryClient): boolean {
+  return lockedPage().isLocked || appStateOf(client) === "LOCKED";
+}
+
+/** Also for a page that the browser keeps: what it holds of the open vault goes away. */
+export function clearPage(client: QueryClient, next: () => void): void {
+  // The lock stops each call. For data that stays, that would be an error on the page.
+  const asked = client
+    .getQueryCache()
+    .findAll({ ...LOGIN, fetchStatus: "fetching" });
+  void client.cancelQueries(LOGIN);
+  // Now, and not with the next picture of the browser.
+  flushSync(next);
+  endOpenPeriod();
+  forgetOpened(client);
+  for (const { queryKey } of asked) {
+    void client.refetchQueries({ queryKey, exact: true, type: "active" });
+  }
+}
+
+/**
+ * The steps 1 to 6 of part 08, section 4, in one go. The guard does step 7, because it sees a locked
+ * vault. The caller sends the lock call after it.
+ */
+export function lockPage(client: QueryClient, cause: LockCause): void {
+  const isLocked = !NOT_LOCKED.includes(appStateOf(client) ?? "");
+  if (cause === "USER_LOCK") keepLockReason(cause);
+  clearPage(client, () => {
+    setLockedPage({ isLocked });
+  });
+  const message = MESSAGES[cause];
+  if (message !== null) tellTabs(message);
+}

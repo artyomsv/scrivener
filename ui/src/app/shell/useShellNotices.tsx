@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { Button } from "../../design/primitives/Button";
+import { formatClock } from "../../i18n/format";
 import { useText } from "../../i18n/useText";
+import { type LockScope, useLockedPage } from "../../session/lockedPage";
 import type { ShellNotice } from "./shellNotice";
 
 function onChange(listener: () => void): () => void {
@@ -18,20 +20,29 @@ function isOnline(): boolean {
 
 /** The states that the app knows today. Each other kind comes with the function that knows it. */
 export function useShellNotices(
-  lockFailed: boolean,
-  lockAgain: () => void,
+  lockAgain: (scope: LockScope) => void,
 ): ShellNotice[] {
   const text = useText();
+  const { failed } = useLockedPage();
   const online = useSyncExternalStore(onChange, isOnline);
   const notices: ShellNotice[] = [];
-  if (lockFailed) {
+  if (failed !== undefined) {
+    const { scope, openUntil } = failed;
     notices.push({
       kind: "lock_failed",
       tone: "danger",
-      title: text("screen.lock_failed"),
-      help: text("screen.lock_failed_help"),
+      title: text("notice.lock_failed"),
+      help:
+        openUntil === undefined
+          ? text("notice.lock_failed_help")
+          : text("notice.lock_failed_until", { time: formatClock(openUntil) }),
       actions: (
-        <Button size="small" onPress={lockAgain}>
+        <Button
+          size="small"
+          onPress={() => {
+            lockAgain(scope);
+          }}
+        >
           {text("action.try_again")}
         </Button>
       ),

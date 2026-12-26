@@ -14,6 +14,7 @@ import { connectSession } from "../api/sessionPort";
 import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
 import { LANGUAGES } from "../i18n/language";
+import { endPageLock } from "../session/lockedPage";
 import {
   dropStartReason,
   keepReturnPath,
@@ -45,6 +46,7 @@ function user(appState: string, ...roles: string[]): void {
 beforeEach(() => {
   takeReturnPath([]);
   dropStartReason();
+  endPageLock();
   // P02 asks for its flag.
   answers = { "/api/public-config": { features: [] } };
   calls = [];
@@ -226,13 +228,55 @@ describe("the shell", () => {
     ).toBeNull();
   });
 
-  it("Lock now says when the service did not lock", async () => {
+  it("Lock now leaves the page, also when the service did not lock", async () => {
     user("OPEN");
-    await open("/documents");
-    await heading("Documents");
+    const router = await open(DOCUMENT);
+    await heading("Document");
     const [button] = screen.getAllByRole("button", { name: "Lock now" });
     if (button !== undefined) fireEvent.click(button);
-    await screen.findByText("Your vault could not be locked.");
+    // At once, without a wait for the answer.
+    expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
+    await heading("Unlock");
+    expect(router.state.location.pathname).toBe("/unlock");
+    await screen.findByText(
+      "This page is empty, but the server did not answer.",
+    );
+    // The service still says "OPEN", and no page of the vault comes back.
+    await act(() => router.navigate("/years"));
+    await heading("Unlock");
+
+    answers["/api/vault/lock"] = {};
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(screen.queryByText(/the server did not answer/)).toBeNull();
+    });
+    expect(calls.filter((path) => path === "/api/vault/lock")).toHaveLength(2);
+  });
+
+  it("Ctrl+Shift+L locks, but only an open vault", async () => {
+    user("LOCKED");
+    answers["/api/vault/lock"] = {};
+    const router = await open("/activity");
+    const keys = { key: "L", ctrlKey: true, shiftKey: true };
+    await screen.findAllByRole("link", { name: "Log out" });
+    fireEvent.keyDown(document.body, keys);
+    expect(calls).not.toContain("/api/vault/lock");
+    expect(router.state.location.pathname).toBe("/activity");
+  });
+
+  it("Ctrl+Shift+L works on a page of the vault", async () => {
+    user("OPEN");
+    answers["/api/vault/lock"] = {};
+    await open("/documents");
+    await heading("Documents");
+    fireEvent.keyDown(document.body, { key: "l", ctrlKey: true });
+    expect(calls).not.toContain("/api/vault/lock");
+    fireEvent.keyDown(document.body, {
+      key: "L",
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    await heading("Unlock");
     expect(calls).toContain("/api/vault/lock");
   });
 });
@@ -247,6 +291,17 @@ describe("the logout", () => {
     if (link !== undefined) fireEvent.click(link);
     expect(vi.mocked(openPath).mock.calls).toEqual([["/api/auth/logout"]]);
     expect(readStartReason()).toBe("LOGGED_OUT");
+  });
+
+  it("empties the page and forgets the wanted page", async () => {
+    user("OPEN");
+    await open(DOCUMENT);
+    await heading("Document");
+    const [link] = screen.getAllByRole("link", { name: "Log out" });
+    if (link !== undefined) fireEvent.click(link);
+    expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
+    expect(takeReturnPath([DOCUMENT])).toBeNull();
+    expect(vi.mocked(openPath).mock.calls).toEqual([["/api/auth/logout"]]);
   });
 
   it("another page of the service gives no reason", async () => {

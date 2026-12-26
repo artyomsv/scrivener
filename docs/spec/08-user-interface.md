@@ -307,13 +307,17 @@ FR-06, FR-15, NFR-67.
 6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`.
 7. If the page needs V: go to `/unlock` with `replace`. If the page needs only L or S (for example P21), it stays.
 
-For "Lock now", the page is cleared first. Then `POST /api/vault/lock` is sent. If this call fails, the unlock page shows: "This page is empty, but the server did not answer. The vault can stay open until 00:00." with "Try again".
+For "Lock now", the page is cleared first. Then `POST /api/vault/lock` is sent. If this call fails, the unlock page shows: "This page is empty, but the server did not answer. The vault can stay open until 00:00." with "Try again". The time is the nearer one of `totalEndsAt` and 15 minutes (L01) from now. It is not `idleEndsAt`: the value in the page can be old, and then the text would name a time that is too early. If the page does not know `totalEndsAt`, the text says "until its time is over".
+
+After a lock, the page counts as locked until an unlock in this tab or the message `opened`, also when `/api/me` still says `OPEN`. A reload ends this: then only the answer of the server counts. In `SETUP` nothing is locked in the page: the data goes away, and the set-up goes on.
+
+**Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 2, 4 and 5. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
 
 **Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
 
 **What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet. They are files of the user's own device, and only their number is shown. A logout or a reload drops them. Nothing else stays.
 
-**Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
+**Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `locked`, a tab does the steps 1 to 7 without step 6; a tab that is locked already does nothing. After `logged-out`, a tab clears all, deletes the return path and opens `/welcome` with "Your login ended."; a page that needs no login loads again. After `preferences`, a tab reads the theme and the language again. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
 
 **Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count.
 
@@ -437,7 +441,7 @@ Phone
 
 "Lock everywhere" asks once: "All open vaults of your account are locked, also on other devices. Work that did not start waits for the next unlock."
 
-"Log out" goes to `/api/auth/logout` as a page load. Before this, `lockPage('LOGOUT')` runs and `logged-out` is sent to the other tabs.
+"Log out" goes to `/api/auth/logout` as a page load. Before this, `lockPage('LOGOUT')` runs, `logged-out` is sent to the other tabs in place of `locked`, and `docvault.return` is deleted: the next user of this tab must not get the path of the user before.
 
 ### 6.3 Common states
 

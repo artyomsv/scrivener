@@ -13,7 +13,7 @@ import {
   keepLockReason,
   readLockReason,
 } from "../../session/returnPath";
-import { onTabMessage, tellTabs } from "../../session/tabMessages";
+import { endPageLock } from "../../session/lockedPage";
 import { isHeldByReact } from "../../test/heldByReact";
 import { renderWithText } from "../../test/renderWithText";
 import { watchConsole } from "../../test/watchConsole";
@@ -72,6 +72,7 @@ beforeEach(() => {
   calls = [];
   lines = watchConsole();
   dropLockReason();
+  endPageLock();
   const { signal } = new AbortController();
   connectSession({ openPeriod: () => ({ number: 1, signal }) });
   vi.stubGlobal("fetch", (path: string, init: RequestInit) => {
@@ -131,7 +132,10 @@ async function enterAndFail(next: Fault): Promise<void> {
 
 it("sends only the unlock key, tells the other tabs and goes to the home page", async () => {
   const told = vi.fn();
-  const end = onTabMessage("opened", told);
+  const otherTab = new BroadcastChannel("docvault");
+  otherTab.onmessage = ({ data }: MessageEvent<unknown>) => {
+    told(data);
+  };
   const container = await open();
   enter(VAULT_CODE);
   expect(isHeldByReact(container, VAULT_CODE)).toBe(false);
@@ -144,9 +148,9 @@ it("sends only the unlock key, tells the other tabs and goes to the home page", 
   });
   expect((calls[1]?.body as Uint8Array).length).toBe(32);
   await waitFor(() => {
-    expect(told).toHaveBeenCalledOnce();
+    expect(told.mock.calls).toEqual([[{ type: "opened" }]]);
   });
-  end();
+  otherTab.close();
   expect(lines).toEqual([]);
 });
 
@@ -158,14 +162,6 @@ it("a recovery key in this field works too", async () => {
     purpose: "UNLOCK",
     methodKind: "RECOVERY_KEY",
   });
-});
-
-it("goes on when another tab has opened the vault", async () => {
-  await open();
-  appState = "OPEN";
-  tellTabs("opened");
-  await screen.findByRole("heading", { name: "TEST home" });
-  expect(calls).toEqual([]);
 });
 
 it("a mistake in the code stops before the first request", async () => {

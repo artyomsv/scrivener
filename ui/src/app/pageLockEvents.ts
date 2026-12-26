@@ -1,0 +1,84 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { chooseLanguage } from "../i18n/language";
+import { switchLanguage } from "../i18n/switchLanguage";
+import { endPageLock, setLockedPage } from "../session/lockedPage";
+import { clearPage, isPageLocked, lockPage } from "../session/lockPage";
+import {
+  dropReturnPath,
+  isPathOf,
+  keepStartReason,
+} from "../session/returnPath";
+import { onTabMessage, type TabMessage } from "../session/tabMessages";
+import { loadAgain, openPath } from "./browserPage";
+import { PAGES } from "./pages";
+import { readPreference, readTheme, switchTheme } from "./preferences";
+import { meQuery } from "./startQueries";
+
+function isForEverybody(path: string): boolean {
+  return PAGES.some((page) => page.needs === "A" && isPathOf(page.path, path));
+}
+
+/** The page is loaded again, so nothing of the old user stays in the memory. */
+function leave(client: QueryClient): void {
+  lockPage(client, "OTHER_TAB");
+  dropReturnPath();
+  if (isForEverybody(window.location.pathname)) {
+    loadAgain();
+    return;
+  }
+  // The logout of the other tab may still run, and with this reason the welcome page does not ask.
+  keepStartReason("LOGIN_ENDED");
+  openPath("/welcome");
+}
+
+function showPreferences(): void {
+  switchTheme(readTheme());
+  void switchLanguage(
+    chooseLanguage({
+      stored: readPreference("lang"),
+      browser: navigator.languages,
+    }),
+  );
+}
+
+/** Part 08, section 4: the messages of the other tabs, and the button "Back" of the browser. */
+export function listenForLocks(client: QueryClient): () => void {
+  function hear(message: TabMessage): void {
+    switch (message) {
+      case "locked":
+        // A second lock would stop the lock call of this tab.
+        if (!isPageLocked(client)) lockPage(client, "OTHER_TAB");
+        break;
+      case "opened":
+        // The cookie belongs to the browser, so one unlock opens all tabs.
+        endPageLock();
+        void client.invalidateQueries({ queryKey: meQuery.queryKey });
+        break;
+      case "logged-out":
+        leave(client);
+        break;
+      case "preferences":
+        showPreferences();
+    }
+  }
+
+  // The browser can keep the whole page for its button "Back", also after a lock or a logout.
+  function hide({ persisted }: PageTransitionEvent): void {
+    if (!persisted) return;
+    clearPage(client, () => {
+      setLockedPage({ isLocked: false, isAway: true });
+    });
+  }
+  function show({ persisted }: PageTransitionEvent): void {
+    if (persisted) loadAgain();
+  }
+
+  const end = onTabMessage(hear);
+  window.addEventListener("pagehide", hide);
+  window.addEventListener("pageshow", show);
+  return () => {
+    end();
+    window.removeEventListener("pagehide", hide);
+    window.removeEventListener("pageshow", show);
+  };
+}
