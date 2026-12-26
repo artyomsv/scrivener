@@ -466,7 +466,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-A11-02 | Keyboard only: T-VCO-01, T-VCO-02, value check, split, lock dialog. Focus is visible, never lost, never trapped; a dialog gives the focus back | Playwright |
 | T-A11-03 | 320 px width and 400% zoom: no scrolling in two directions, except tables and page images | Playwright |
 | T-A11-04 | Contrast of all token pairs that the UI uses, light and dark: text 4.5:1, large text and controls 3:1. The list of pairs is in the design folder | Vitest, calculated from the tokens |
-| T-A11-05 | Text spacing of WCAG 1.4.12, reduced motion, forced colours of the system | Playwright |
+| T-A11-05 | Text spacing of WCAG 1.4.12 (without `hyphens`, because a browser can have no German word list), reduced motion, forced colours of the system | Playwright |
 | T-A11-06 | Time limits: warning 2 minutes before the lock, can be extended with one key, is read aloud. The total time cannot be extended; the page says why (security) | Playwright |
 | T-A11-07 | Screen reader by hand: NVDA with Firefox, VoiceOver with Safari. The value review and the marks "read by machine", "unclear", "calculated", "checked" are clear without colour | By hand, before a release that changes these pages |
 | T-A11-08 | The component page (08, section 15.2): axe finds no violation in both themes and languages, also with an open menu, tooltip and toast. There is one polite and one assertive region, and loading is announced once. With reduced motion nothing moves, and the text still says what runs | Playwright, `ci/component-page.sh` |
