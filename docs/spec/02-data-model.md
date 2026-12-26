@@ -290,12 +290,14 @@ CREATE TABLE vault.vault (
   epoch              INT  NOT NULL DEFAULT 1,
   method_list_check  BYTEA,                       -- NULL until the first vault key exists
   locked_content     BYTEA,                       -- NULL only in SETUP
+  last_key_number    INT  NOT NULL DEFAULT 0,     -- the highest number of a recovery key so far
   created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT vault_owner_uq   UNIQUE (owner_sub),
   CONSTRAINT vault_state_ck   CHECK (state IN ('SETUP', 'ACTIVE', 'CLOSING')),
   CONSTRAINT vault_version_ck CHECK (version >= 1),
   CONSTRAINT vault_epoch_ck   CHECK (epoch >= 1),
+  CONSTRAINT vault_number_ck  CHECK (last_key_number >= 0),
   CONSTRAINT vault_check_ck   CHECK (octet_length(method_list_check) = 32),
   CONSTRAINT vault_active_ck  CHECK (state <> 'ACTIVE' OR num_nulls(method_list_check, locked_content) = 0)
 );
@@ -334,7 +336,7 @@ Notes:
 - A new vault code or recovery key replaces the old one in **one** transaction: delete the old row, set the new row `ACTIVE`, start the key change. So the first unique index never fails, and no column "replaces" is needed.
 - Both indexes count per vault. Partner access (FR-07) needs own methods for each member, so its design must add the member to both indexes.
 - The two indexes hold the upper limit of L09. The lower limit (one `ACTIVE` method of each kind in an `ACTIVE` vault) is a rule of the service, because one row cannot check it. Only a restore can break it for a short time (section 14.3).
-- In `SETUP`, the first method has no label yet, because no vault key exists. The browser sends the label after the first `ENROL_METHOD`.
+- In `SETUP`, the first method has no label yet, because no vault key exists. The browser sends the label after the first `ENROL_METHOD`. A recovery key that is made with an open vault gets a content with its number at once, also without a label. The first content has a data key with version 1, and each change the next one (rule K6).
 
 ### 6.3 `V8__vault_methods_and_keys.sql`: data keys and key change
 
@@ -1034,9 +1036,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   TO docvault_app;
 
 -- No session or check moves to another vault, user or login, and no session gets a later total end.
--- The key change locks its own session row again. Its migration adds epoch and locked_vault_key.
+-- The key change locks its own session row again, so it writes epoch and locked_vault_key.
 GRANT SELECT, INSERT, DELETE ON session.vault_session, session.unlock_check TO docvault_app;
-GRANT UPDATE (last_active_at, idle_ends_at) ON session.vault_session TO docvault_app;
+GRANT UPDATE (last_active_at, idle_ends_at, epoch, locked_vault_key) ON session.vault_session TO docvault_app;
 GRANT UPDATE (state, expires_at, ended_at) ON session.unlock_check TO docvault_app;
 
 -- No row moves to another vault or upload.
@@ -1205,7 +1207,8 @@ interface VaultContentV1 {
   persons: { personId: string; name: string; role: 'PRIMARY' | 'PARTNER' | 'CHILD' | 'OTHER'; birthYear?: number }[];
 }
 // vault.unlock_method
-interface UnlockMethodContentV1 { label: string; keyNumber?: number }      // keyNumber: only RECOVERY_KEY
+// label: missing for a recovery key that got only its number. keyNumber: only RECOVERY_KEY
+interface UnlockMethodContentV1 { label?: string; keyNumber?: number }
 
 // vault.upload
 interface UploadContentV1 {
