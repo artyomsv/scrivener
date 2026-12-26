@@ -47,7 +47,7 @@ class NewMethodRows {
                 && old.filter(NewMethodRules::needsNewKey).isPresent();
     }
 
-    VaultRow lock(Tx tx) {
+    private VaultRow lock(Tx tx) {
         return vaults.lockMyRow(tx).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
     }
 
