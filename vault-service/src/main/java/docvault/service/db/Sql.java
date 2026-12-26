@@ -98,9 +98,13 @@ public class Sql {
                     setUser(connection, sub);
                 }
                 Tx tx = new Tx(connection, sub);
-                T result = work.in(tx);
-                commit(connection, tx);
-                return result;
+                try {
+                    T result = work.in(tx);
+                    connection.commit();
+                    return result;
+                } finally {
+                    tx.changes().forEach(changes::add);
+                }
             } catch (Throwable failure) {
                 rollback(connection, failure);
                 throw failure;

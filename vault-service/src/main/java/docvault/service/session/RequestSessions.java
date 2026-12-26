@@ -97,7 +97,11 @@ public class RequestSessions {
                         sql.asUser(tx ->
                                 sessions.valid(tx, name.lookupId(), name.sid())
                                         .filter(session -> isInMemory(tx, session))
-                                        .map(StoredSession::ends)));
+                                        .map(session -> {
+                                            sessions.keepOpen(
+                                                    tx, name.lookupId(), name.sid(), limits.idle());
+                                            return session.ends();
+                                        })));
     }
 
     /** The session of this browser for {@link OpenVaults#withVault}. Empty like {@link #ends}. */

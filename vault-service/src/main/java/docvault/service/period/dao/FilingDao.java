@@ -95,7 +95,7 @@ public class FilingDao {
                             statement.setObject(3, id.value());
                             statement.setInt(4, version);
                         });
-        if (written == 1) {
+        if (written == -1) {
             tx.changed(ChangeKind.FILING, id.value(), version + 1);
         }
         return written == 1;

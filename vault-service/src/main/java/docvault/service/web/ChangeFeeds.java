@@ -43,7 +43,7 @@ public class ChangeFeeds implements ChangeSink {
     }
 
     @Override
-    public synchronized void add(String sub, List<RecordChange> changes) {
+    public void add(String sub, List<RecordChange> changes) {
         deleteUnread(clock.nanoTime());
         ChangeFeed feed = feeds.get(sub);
         if (feed == null) {

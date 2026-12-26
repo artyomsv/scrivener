@@ -51,6 +51,7 @@ public class ChangesResource {
         Login login = user.login().orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
         // Before the state, so the state is never older than the items.
         ChangeFeeds.Answer answer = feeds.read(login.sub(), after);
+        System.out.println("{\"TEST\":\"" + after + answer.items() + "\"}");
         AppState state = accounts.ofThisRequest();
         Optional<SessionEnds> ends = sessions.ends(request.getCurrent(), login);
         return new Changes(
