@@ -13,7 +13,7 @@ public class TestClock extends SteadyClock {
     private Long stopped;
 
     @Override
-    synchronized long nanoTime() {
+    public synchronized long nanoTime() {
         return stopped == null ? System.nanoTime() + ahead : stopped;
     }
 

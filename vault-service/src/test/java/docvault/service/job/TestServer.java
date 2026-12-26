@@ -19,6 +19,7 @@ import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.function.Function;
@@ -57,19 +58,30 @@ class TestServer {
     }
 
     void start(CallerCheck check, Map<InternalRoute, InternalHandler> handlers) {
+        start(
+                new InternalServer.Parts(
+                        vertx, InternalListener.options(certificates, 0), log, check, handlers));
+    }
+
+    /** Another time limit for a silent sender. */
+    void start(Duration maxSilence, InternalHandler handler) {
+        start(
+                new InternalServer.Parts(
+                        vertx,
+                        InternalListener.options(certificates, 0),
+                        log,
+                        EACH_CALLER,
+                        Map.of(InternalRoute.KEY, handler),
+                        maxSilence));
+    }
+
+    private void start(InternalServer.Parts parts) {
         client =
                 TestCertificate.clientFor(
                         Path.of(
                                 ConfigProvider.getConfig()
                                         .getValue("docvault.tls.certificate", String.class)));
-        server =
-                InternalServer.start(
-                        new InternalServer.Parts(
-                                vertx,
-                                InternalListener.options(certificates, 0),
-                                log,
-                                check,
-                                handlers));
+        server = InternalServer.start(parts);
     }
 
     void stop() {

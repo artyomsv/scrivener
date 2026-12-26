@@ -18,6 +18,7 @@ public enum Route {
     VAULT_LOCK("/api/vault/lock"),
     VAULT_CHECKS("/api/vault/checks"),
     VAULT_METHODS("/api/vault/methods"),
+    VAULT_METHOD("/api/vault/methods/{methodId}"),
     VAULT_UNLOCK_KEY("/api/vault/checks/{checkId}/unlock-key"),
 
     PERIOD_FILING("/api/periods/{periodId}/filing"),

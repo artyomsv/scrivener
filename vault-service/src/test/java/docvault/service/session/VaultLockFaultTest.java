@@ -10,6 +10,7 @@ import docvault.service.accesslog.FullAccessLog;
 import docvault.service.account.Login;
 import docvault.service.account.LoginEnded;
 import docvault.service.log.LogLines;
+import docvault.service.session.dao.SessionKeyDao;
 import docvault.service.session.dao.VaultSessionDao;
 import docvault.service.vault.dao.VaultRef;
 import io.vertx.core.json.JsonObject;
@@ -24,7 +25,12 @@ class VaultLockFaultTest {
 
     private final TestMemory memory = new TestMemory(8);
     private final VaultLock lock =
-            new VaultLock(memory.sql(), new VaultSessionDao(), memory.vaults, FullAccessLog.make());
+            new VaultLock(
+                    memory.sql(),
+                    new VaultSessionDao(),
+                    memory.vaults,
+                    FullAccessLog.make(),
+                    new SessionKeyDao());
 
     @AfterEach
     void close() {
@@ -56,7 +62,8 @@ class VaultLockFaultTest {
                         memory.sqlOf(user),
                         new VaultSessionDao(),
                         memory.vaults,
-                        FullAccessLog.make());
+                        FullAccessLog.make(),
+                        new SessionKeyDao());
 
         assertThrows(IllegalStateException.class, () -> ofUser.lockThis(sent.context(), login));
         assertThrows(IllegalStateException.class, () -> ofUser.lockAll(sent.context()));
