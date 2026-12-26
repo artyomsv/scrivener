@@ -666,14 +666,16 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.charity_donation":
     "Not checked: the organisation must have its seat in Switzerland and be free of tax because of its public or charitable purpose.",
   "ch-zh-tax.step.health_net": "Costs less refunds",
-  "ch-zh-tax.step.health_own_share": "Own share: part of the net income",
+  "ch-zh-tax.step.health_own_share":
+    "Own share: part of the net income (line 21)",
   "ch-zh-tax.step.health_deduction": "Expenses less own share, not below 0",
   "ch-zh-tax.step.donation_below_min":
     "Below the minimum there is no deduction",
-  "ch-zh-tax.step.donation_limit": "Limit: part of the net income",
+  "ch-zh-tax.step.donation_limit": "Limit: part of the net income (line 21)",
   "ch-zh-tax.step.net_income_less":
-    "Net income less health costs and donations",
-  "ch-zh-tax.step.taxable_income": "Income less tax-free amounts, not below 0",
+    "Net income (line 21) less health costs and donations",
+  "ch-zh-tax.step.taxable_income":
+    "Adjusted net income (line 23) less tax-free amounts, not below 0",
   "ch-zh-tax.step.income_less_deductions": "Income less deductions",
   "ch-zh-tax.step.add_amounts": "Sum",
   "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",
