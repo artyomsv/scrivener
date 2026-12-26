@@ -27,7 +27,7 @@ Numbers with (T) are targets that we propose. They are not measured yet.
 | NFR-14 | Automatic tests try each endpoint with the ID of another user. CI fails if one answer is not "not found". |
 | NFR-15 | The access log can only be added to. The database user of the app cannot change or delete entries; a separate clean-up job deletes them after the time in NFR-58. From the gate step, a daily copy goes to separate write-once storage with the same retention time. |
 | NFR-16 | Accounts with a role need a second factor. From the gate step, nobody has permanent admin access to production. |
-| NFR-17 | Session and request rules: a vault session belongs to one `sub` and one Keycloak session. Each changing request needs an own header and a check of its origin. GET changes no record and no session, except the logout. The server checks idle and total time. |
+| NFR-17 | Session and request rules: a vault session belongs to one `sub` and one Keycloak session. Each changing request needs an own header and a check of its origin. GET changes no record and no session, except the logout and the fresh login. The server checks idle and total time. |
 
 ## 3.3 Sandbox and agent
 

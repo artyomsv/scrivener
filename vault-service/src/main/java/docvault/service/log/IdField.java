@@ -12,7 +12,10 @@ public record IdField(Name name, UUID id) implements Field {
         RUNNER_ID("runnerId"),
 
         /** An unlock method. */
-        METHOD_ID("methodId");
+        METHOD_ID("methodId"),
+
+        /** A year of a vault. */
+        PERIOD_ID("periodId");
 
         private final String key;
 

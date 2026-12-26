@@ -32,6 +32,10 @@ public enum LogEvent {
     DATABASE_FAULT,
     AI_PROVIDER_OFF,
     AI_PROVIDER_WARNED,
+
+    /** An answer of a pack broke a rule. This is a fault of the pack, not of the user. */
+    PACK_ANSWER_REFUSED,
+
     IDEMPOTENCY_PURGE_FAILED,
 
     /** Some deletions of a round did not get on. The next round tries them again. */
@@ -47,6 +51,9 @@ public enum LogEvent {
      * The label and the number of an unlock method cannot be opened. The user can write them again.
      */
     METHOD_CONTENT_DAMAGED,
+
+    /** A year cannot be opened. The other years of the vault can. */
+    PERIOD_CONTENT_DAMAGED,
 
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;

@@ -72,6 +72,18 @@ final class Docker {
         return run("exec", postgres, "bash", "-euc", SQL, "sql", question).strip();
     }
 
+    /**
+     * The server ends all its processes after the hard end of one of them, and starts again. The
+     * container goes on.
+     */
+    static void crash(String postgres) throws IOException {
+        String process =
+                ask(
+                        postgres,
+                        "SELECT pid FROM pg_stat_activity WHERE backend_type = 'checkpointer'");
+        run("exec", postgres, "bash", "-c", "kill -KILL \"$1\"", "sh", process);
+    }
+
     /** All containers of a stack, also those that have ended. */
     static List<String> containers(String project) throws IOException {
         return lines(

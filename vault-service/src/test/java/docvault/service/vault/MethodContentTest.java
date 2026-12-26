@@ -52,21 +52,21 @@ class MethodContentTest {
              ORDER BY m.kind
             """;
 
-    private static final String BROKEN_CONTENT =
+    static final String BROKEN_CONTENT =
             """
             UPDATE vault.unlock_method
                SET locked_content = set_byte(locked_content, 20, get_byte(locked_content, 20) # 1)
              WHERE kind = '%s'
             """;
 
-    private static final String LOST_KEY =
+    static final String LOST_KEY =
             """
             DELETE FROM vault.data_key
              WHERE record_id = (SELECT id FROM vault.unlock_method WHERE kind = '%s')
             """;
 
     /** The data key is there, but the vault key does not open it. */
-    private static final String BROKEN_KEY =
+    static final String BROKEN_KEY =
             """
             UPDATE vault.data_key
                SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)

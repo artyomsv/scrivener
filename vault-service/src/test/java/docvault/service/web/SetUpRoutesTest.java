@@ -26,7 +26,8 @@ import org.junit.jupiter.api.Test;
 class SetUpRoutesTest {
 
     /** Add a route only when it stores nothing that belongs to a vault. */
-    private static final Set<String> STORE_NOTHING_IN_THE_VAULT = Set.of("aiProviderList");
+    private static final Set<String> STORE_NOTHING_IN_THE_VAULT =
+            Set.of("aiProviderList", "changesGet");
 
     private static final List<String> OF_THE_SET_UP = List.of("/api/vault", "/api/auth", "/api/me");
 

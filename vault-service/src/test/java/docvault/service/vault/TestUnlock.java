@@ -39,6 +39,12 @@ public final class TestUnlock {
         call.keepCookie(answer);
     }
 
+    /** Sends the right vault code, also to a vault that must not open. */
+    public static HttpResponse<String> tryCode(TestBrowser browser)
+            throws IOException, InterruptedException {
+        return new UnlockCall(browser).unlock(MethodKind.VAULT_CODE, TestKeys.CODE_KEY);
+    }
+
     /** The browser sends no vault cookie any more. The session stays in the database. */
     public static void forget(TestBrowser browser) {
         browser.keep(COOKIE, "");
