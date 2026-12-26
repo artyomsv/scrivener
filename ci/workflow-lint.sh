@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks all workflows and own actions with actionlint, zizmor and our rules (part 09, section 5.1).
+# Checks all workflows and own actions with actionlint, zizmor and our rules (part 09, section 5.1). It also
+# looks in all scripts for a login to a registry.
 # The rules about gates, rights and groups are in the module arch (T-ARC-27).
 #
 # An exception for zizmor is a comment with its reason: "# zizmor: ignore[<audit>] <reason>".
@@ -72,7 +73,49 @@ no_settings_files() {
   }
 }
 
+# Only these files may log in to a registry. A file without a login must leave the list.
+login_files=(ci/first-push.sh)
+
+# Prints "<file>:<line>" for each login, and never the text: it can hold a password. A command can go over
+# more lines. The word in brackets keeps this file out of its own search.
+find_logins() { # file...
+  LC_ALL=C awk '
+    BEGIN {
+      program = "(docker|podman|nerdctl|buildah|skopeo|oras|crane|gcrane|krane|regctl|cosign|helm|trivy|flux)"
+      command = "(^|[^a-z0-9_-])" program "[\"\047}]*([ \t,[]+[^;|& \t]+)*[ \t,[\"\047]+login([^a-z0-9_.=:/-]|$)"
+      other = "login-actio[n]|docker_auth_confi[g]|registry_auth_fil[e]|\"auth[s]\"|--(src-|dest-)?cred[s]([^a-z]|$)"
+    }
+    FNR == 1 { text = "" }
+    /^[ \t]*#/ { next }
+    {
+      text = text tolower($0)
+      if (sub(/\\\r?$/, " ", text)) next
+      if (text ~ command || text ~ other) print FILENAME ":" FNR
+      text = ""
+    }' "$@"
+}
+
+no_registry_login() {
+  local list file found red=0
+  list=$(git grep -lIiE 'login|auth|creds' -- . ':!*.md' ':!docs/' ':!design/') || fail "cannot search for logins"
+  mapfile -t list <<<"$list"
+  found=$(find_logins "${list[@]}") || fail "cannot search for logins"
+  for file in "${login_files[@]}"; do
+    if ! grep -qF "$file:" <<<"$found"; then
+      echo "$file: has no login to a registry, take it out of the list in ci/workflow-lint.sh"
+      red=1
+    fi
+    found=$(grep -vF "$file:" <<<"$found" || true)
+  done
+  if [[ -n $found ]]; then
+    sed 's/$/: login to a registry is not permitted here/' <<<"$found"
+    red=1
+  fi
+  [[ $red -eq 0 ]]
+}
+
 check "own rules" own_rules
+check "no login to a registry" no_registry_login
 check "no settings file of a tool" no_settings_files
 # actionlint does not know "$/", the form of July 2026 for an action of the same repository.
 own_action='specifying action "\$/\.github/actions/[a-z-]+" in invalid format because ref is missing'
