@@ -170,7 +170,8 @@ test(
     const service = new Service();
     await service.start(context);
     await openRecord(page);
-    // What the browser sends when it keeps the page. lockBack.spec.ts does it with the real button.
+    // What the browser sends when it keeps the page. Chromium never keeps a page that Playwright drives
+    // (its notRestoredReasons say "masked"), so the test sends the two events itself.
     await page.evaluate(() => {
       window.dispatchEvent(
         new PageTransitionEvent("pagehide", { persisted: true }),
@@ -183,6 +184,23 @@ test(
         new PageTransitionEvent("pageshow", { persisted: true }),
       );
     });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "TEST locked",
+    );
+    expect(await placesOf(page)).toEqual([]);
+  },
+);
+
+test(
+  "T-UIX-03 the button Back shows nothing of an open vault after a lock",
+  TAGS,
+  async ({ page, context }) => {
+    const service = new Service();
+    await service.start(context);
+    await openRecord(page);
+    await page.goto("/?TEST");
+    service.appState = "LOCKED";
+    await page.goBack();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "TEST locked",
     );
