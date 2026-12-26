@@ -255,7 +255,7 @@ class ChecklistEngineTest {
 
     private static ValueFact value(String fieldId, ValueState state) {
         return new ValueFact(
-                new UUID(1, state.ordinal()),
+                UUID.randomUUID(),
                 fieldId,
                 ValueType.TEXT,
                 "TEST-value",
