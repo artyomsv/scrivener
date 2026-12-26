@@ -132,6 +132,7 @@ class IsolationTest {
             for (ApiOperation operation : operations) {
                 // Else B is refused after 60 requests, because it sends too many (L24).
                 clock.skip(Duration.ofSeconds(UserRates.PEAK_SECONDS));
+                users.renewTheUserWithoutAVault();
                 problems.addAll(
                         IsolationAttack.problems(users, operation, entries.get(operation.id())));
             }
