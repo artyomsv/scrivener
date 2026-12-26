@@ -27,6 +27,13 @@ public class DataKeys {
         dao.add(tx, vault, name, lockedKey);
     }
 
+    /** Deletes the key of an old version, in the transaction that writes the next one. */
+    void delete(Tx tx, VaultRef vault, DataKeyName name) {
+        if (!dao.delete(tx, vault, name)) {
+            throw new IllegalStateException("the version before has no data key");
+        }
+    }
+
     /**
      * Deletes the keys of all versions and parts of these records. After the commit, nobody can
      * open them, also not in a row that stays by mistake.

@@ -60,18 +60,29 @@ final class IsolationAttack {
             return wrongEntry;
         }
         IsolationAttack attack = new IsolationAttack(users, operation, entry);
-        attack.askWithoutSub();
-        switch (entry.attackClass()) {
-            case ID, BODY_ID -> attack.sendTheIdsOfA();
-            case LIST -> attack.readTheList();
-            case SELF -> attack.readTheOwnUser();
-            case ROLE -> attack.askWithoutTheRole();
-            case PUBLIC -> attack.readPublicData();
+        if (operation.needs() == State.V) {
+            users.openTheVaults();
+        }
+        try {
+            attack.send();
+        } finally {
+            users.lockTheVaults();
         }
         return attack.problems.stream()
                 .distinct()
                 .map(text -> operation.id() + ": " + text)
                 .toList();
+    }
+
+    private void send() throws IOException, InterruptedException {
+        askWithoutSub();
+        switch (attackClass) {
+            case ID, BODY_ID -> sendTheIdsOfA();
+            case LIST -> readTheList();
+            case SELF -> readTheOwnUser();
+            case ROLE -> askWithoutTheRole();
+            case PUBLIC -> readPublicData();
+        }
     }
 
     private void expect(boolean good, String problem) {

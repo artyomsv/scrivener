@@ -68,6 +68,99 @@
         ],
         "type": "object"
       },
+      "FilingChange": {
+        "properties": {
+          "remove": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "set": {
+            "items": {
+              "$ref": "#/components/schemas/OwnEntry"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "FilingState": {
+        "enum": [
+          "DRAFT",
+          "READY",
+          "FROZEN"
+        ],
+        "type": "string"
+      },
+      "FilingView": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/OwnEntry"
+            },
+            "type": "array"
+          },
+          "frozen": {
+            "items": {
+              "$ref": "#/components/schemas/FrozenCopy"
+            },
+            "type": "array"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "packVersion": {
+            "type": "string"
+          },
+          "periodId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FilingState"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "periodId",
+          "version",
+          "state",
+          "packVersion",
+          "entries",
+          "frozen"
+        ],
+        "type": "object"
+      },
+      "FrozenCopy": {
+        "properties": {
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "filedOn": {
+            "$ref": "#/components/schemas/LocalDate"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          }
+        },
+        "required": [
+          "id",
+          "filedOn",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "Instant": {
         "examples": [
           "2022-03-10T16:15:50Z"
@@ -142,6 +235,13 @@
           "de",
           "en"
         ],
+        "type": "string"
+      },
+      "LocalDate": {
+        "examples": [
+          "2022-03-10"
+        ],
+        "format": "date",
         "type": "string"
       },
       "LockRequest": {
@@ -273,6 +373,24 @@
         ],
         "type": "object"
       },
+      "Money": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "NewFiling": {
+        "type": "object"
+      },
       "NewMethod": {
         "properties": {
           "kind": {
@@ -296,6 +414,26 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "OwnEntry": {
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "fieldId": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fieldId"
+        ],
         "type": "object"
       },
       "ProviderView": {
@@ -527,6 +665,70 @@
         "x-needs": "A"
       }
     },
+    "/api/filings/{filingId}": {
+      "get": {
+        "operationId": "filingGet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "filingId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilingView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
+      },
+      "patch": {
+        "operationId": "filingChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "filingId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilingChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilingView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
+      }
+    },
     "/api/me": {
       "get": {
         "operationId": "meGet",
@@ -543,6 +745,49 @@
           }
         },
         "x-needs": "A"
+      }
+    },
+    "/api/periods/{periodId}/filing": {
+      "post": {
+        "operationId": "filingCreate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "periodId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFiling"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilingView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "state_conflict",
+          "year_not_supported"
+        ],
+        "x-idempotent": true,
+        "x-needs": "V"
       }
     },
     "/api/public-config": {

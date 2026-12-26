@@ -381,6 +381,9 @@ The sandbox calls its gateway. The gateway adds the job token and sends the call
 | Unknown, old or ended token | 401 `job_token_invalid` |
 | State or attempt does not fit | 409 `attempt_outdated` |
 | Repeats by the sandbox | After a lost connection or 503: 1, 2, 4, 8, 16, 30 s, then every 30 s until the deadline. Never after a 4xx |
+| Gateway gone | No connection for 2 min: the sandbox ends itself (section 23). A connection that worked starts this time again |
+| Time of one step on the network | 120 s without a byte (T), then the connection counts as lost |
+| 401, 409 or 423 | The attempt is over. The sandbox ends without a failure code, because nobody would take it |
 
 ### 8.1 `POST /job/v1/key`
 
@@ -1228,6 +1231,8 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 | Not in the image | The programs curl, wget and git, a compiler, the package manager cache, test files |
 | In the image, although it can use a network | The library `libcurl`. ClamAV of Debian needs it. Only the program `curl` is forbidden. The wall against the network is section 17, not this list |
 
+**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
+
 Fixed environment in the image: `DOCLING_ARTIFACTS_PATH=/models`, `HF_HUB_OFFLINE=1`, `OMP_NUM_THREADS=4`, `HOME=/work/home`, `TMPDIR=/work/tmp`, `PYTHONDONTWRITEBYTECODE=1`. RapidOCR uses ONNX Runtime, so also `ORT_DISABLE_TELEMETRY=1`: its telemetry is on by default and wrote a device ID and an event store to `HOME` and `TMPDIR`. With this value it wrote nothing. The remote services of docling stay off (its default). docling can [run without a network](https://docling-project.github.io/docling/faq/) if the models are present. The tools also run with a read-only root file system and the settings of 15.2, without a network ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641), 5 clean pages). Not verified: gVisor, 40 pages, hostile files.
 
 ### 20.2 Processes
@@ -1242,12 +1247,13 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 - `main` never parses the file. A worker gets a path in `/work` and gives back JSON over a pipe. `main` checks this JSON with the schema.
 - Workers get no keys. `main` overwrites the packet and the data keys after the inputs are open, as well as Python permits. All processes have the same user, so this is a help, not a wall. The wall is the sandbox.
 - `main` closes standard output and error **before** it asks for the packet. Workers start with both on `/dev/null`. So no tool message with content can reach a container log.
+- The inputs are the files `/work/in/<number>`, with the numbers of the packet.
 - The scan and the OCR never run at the same time in one container. In the trial at the same time, one scan took up to 52.9 s ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)).
 - Each worker has a time limit and a memory limit of its own. A dead worker is started again for the next page; the page gets `source: "NONE"`.
 
 ### 20.3 Steps
 
-1. Set the core dump limit 1 (15.2, 16.2), close the outputs, make the folders of `HOME` and `TMPDIR` and the folder `/work/clam`, check the clock and the folders, make a key pair, ask for the packet.
+1. Set the core dump limit 1 (15.2, 16.2), close the outputs, make the folders of `HOME` and `TMPDIR` and the folder `/work/clam`, check the clock and the folders, make a key pair, ask for the packet. A clock before 1.12.2026 or a `/work` that is not empty is a fault: the program ends with exit code 1 and asks for nothing.
 2. Get the input, open the stream part by part into `/work/in`, cut the padding, compare the size.
 3. By type:
 
@@ -1266,7 +1272,7 @@ The virus scan is not repeated in `OCR` and `STATEMENT_IMPORT`: they open the sa
 ```text
 clamscan --database=/signatures/current/ --tempdir=/work/clam --no-summary
          --max-filesize=100M --max-scansize=400M --max-recursion=17 --max-scantime=300000
-         --alert-exceeds-max=yes --fail-if-cvd-older-than=7 /work/marker /work/in/file
+         --alert-exceeds-max=yes --fail-if-cvd-older-than=7 /work/marker /work/in/1
 ```
 
 **Self-test in the same run.** An empty answer proves nothing. So each run also scans a small file with a known marker, the EICAR text. The program makes this file at run time in `/work/marker`; it is not in the image. Without `--infected`, clamscan ([manual](https://manpages.debian.org/unstable/clamav/clamscan.1.en.html)) writes one line per file. The program reads these lines and not the exit code, because the exit code is 1 in each good run.

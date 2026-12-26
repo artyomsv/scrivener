@@ -40,7 +40,7 @@ class DeductionRulesTest {
         return new TestPaper(name, "donation_receipt", person)
                 .issuer("TEST-party")
                 .francs("amount", amount)
-                .word("date", ValueType.DATE, "1970-01-" + name)
+                .word("date", ValueType.DATE, "2026-01-" + name)
                 .word("receiver_kind", ValueType.TEXT, kind)
                 .build();
     }
@@ -284,7 +284,7 @@ class DeductionRulesTest {
                 new TestPaper("again", "donation_receipt", TestYear.PRIMARY)
                         .issuer("TEST-party")
                         .francs("amount", "100")
-                        .word("date", ValueType.DATE, "1970-01-01")
+                        .word("date", ValueType.DATE, "2026-01-01")
                         .word("receiver_kind", ValueType.TEXT, "PARTY")
                         .build();
         assertDoubt(donation("100").document(same), PARTY, "paper_twice");

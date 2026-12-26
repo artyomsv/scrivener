@@ -3,6 +3,7 @@ package docvault.service.account;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import java.io.IOException;
 import java.net.URI;
@@ -205,6 +206,10 @@ final class KeycloakBrowser {
         }
         HttpResponse<String> answer =
                 client.send(request.timeout(LIMIT).build(), BodyHandlers.ofString());
+        // Keycloak answers at another port, and our log has no line of it.
+        if (address.getPort() == URI.create(APP).getPort()) {
+            LogLines.answered(answer);
+        }
         answer.headers().allValues("Set-Cookie").forEach(cookie -> keep(known, cookie));
         return answer;
     }

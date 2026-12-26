@@ -32,6 +32,22 @@ describe("text of a vault code", () => {
     expect(hideCodes(`TEST ${id}`)).toBe(`TEST ${id}`);
   });
 
+  it("does not stay on a sheet that the test has not read", () => {
+    const groups = CODE.slice(0, -5);
+    const plain = groups.replaceAll("-", "");
+    for (const shown of [plain, groups, groups.replaceAll("-", "\n  ")]) {
+      expect(hideCodes(`TEST ${shown}Check group: FVAM`)).toBe(
+        "TEST (a vault code)Check group: FVAM",
+      );
+    }
+    for (const other of [
+      "0123456789ABCDEFGHJKMNPQRSTVWXYZ",
+      "TEST 00000000-0000-4000-8000-000000000001 TEST",
+    ]) {
+      expect(hideCodes(other)).toBe(other);
+    }
+  });
+
   it("does not stay in a text in pieces, if the test knows it", () => {
     const [start, end] = [CODE.slice(0, 22), CODE.slice(22)];
     const known = (text: string) => hideCodes(`TEST "${text}"`, [CODE]);
