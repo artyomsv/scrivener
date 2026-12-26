@@ -169,7 +169,7 @@ A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`).
 
 ### 2.6 Feature flags
 
-The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). A flag never turns off a security rule.
+The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). The flag `account-deletion` hides only the button "Delete my account" of P27 and not the page, because a person can cancel only there. A flag never turns off a security rule.
 
 ---
 

@@ -6,6 +6,7 @@ import docvault.service.db.SchemaAge;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -20,6 +21,8 @@ final class StartRules {
                             + "(?::(?<port>[1-9][0-9]{0,4}))?");
 
     private static final int MAX_PORT = 65_535;
+
+    private static final Duration SHORTEST_DELETION_WAIT = Duration.ofDays(1);
 
     /** A browser leaves this port out of the header "Origin". */
     private static final int DEFAULT_PORT = 443;
@@ -84,6 +87,14 @@ final class StartRules {
      */
     static boolean isLongerThanEachWrite(Duration unfinished, Duration longestWrite) {
         return unfinished.compareTo(longestWrite.multipliedBy(2)) >= 0;
+    }
+
+    /**
+     * A fresh login alone can plan the deletion of an account. So the person must have some time to
+     * see it and to cancel it.
+     */
+    static boolean isDeletionWaitLongEnough(Optional<Duration> wait) {
+        return wait.isEmpty() || wait.get().compareTo(SHORTEST_DELETION_WAIT) >= 0;
     }
 
     /** An answer without one of the two roles proves nothing, so it is refused. */

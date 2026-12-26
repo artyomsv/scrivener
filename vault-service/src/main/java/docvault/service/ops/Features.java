@@ -3,6 +3,7 @@ package docvault.service.ops;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.config.EnvConfigSource;
 import jakarta.annotation.Priority;
@@ -41,6 +42,13 @@ public class Features {
      */
     static final List<Feature> ALL = List.of(KEY_CHANGE, ACCOUNT_DELETION);
 
+    /**
+     * What these flags start cannot be ended yet: nobody can cancel a deletion that runs, and
+     * nothing deletes the account. So no finished program starts with them. The pull request with
+     * the last step takes the flag out of this list.
+     */
+    private static final Set<Feature> ONLY_IN_TESTS = Set.of(ACCOUNT_DELETION);
+
     private static final String PREFIX = "docvault.features.";
 
     /** A value for one profile starts with its name, for example "%test.". */
@@ -48,15 +56,17 @@ public class Features {
 
     private final Config config;
     private final List<Feature> known;
+    private final Set<Feature> onlyInTests;
 
     @Inject
     Features(Config config) {
-        this(config, ALL);
+        this(config, ALL, ONLY_IN_TESTS);
     }
 
-    Features(Config config, List<Feature> known) {
+    Features(Config config, List<Feature> known, Set<Feature> onlyInTests) {
         this.config = config;
         this.known = List.copyOf(known);
+        this.onlyInTests = Set.copyOf(onlyInTests);
     }
 
     public boolean isOn(Feature feature) {
@@ -73,14 +83,24 @@ public class Features {
 
     /** Runs before other observers, so a wrong name stops the start before any work. */
     void check(@Observes @Priority(1) StartupEvent event) {
+        check(LaunchMode.current());
+    }
+
+    /** The build fixes the mode of the finished program. No configuration changes it. */
+    void check(LaunchMode mode) {
         Set<String> unknown = unknownNames();
         if (!unknown.isEmpty()) {
-            SafeLog.error(
-                    LogEvent.START_REFUSED,
-                    null,
-                    new CodeField(CodeField.Name.FAILURE_CODE, StartFault.FEATURE_UNKNOWN));
-            throw new IllegalStateException("Not in the list of flags: " + unknown);
+            throw refused(StartFault.FEATURE_UNKNOWN, "Not in the list of flags: " + unknown);
         }
+        if (mode != LaunchMode.TEST && onlyInTests.stream().anyMatch(this::isOn)) {
+            throw refused(StartFault.FEATURE_NOT_READY, "A flag is on that is only for tests");
+        }
+    }
+
+    private static IllegalStateException refused(StartFault fault, String text) {
+        SafeLog.error(
+                LogEvent.START_REFUSED, null, new CodeField(CodeField.Name.FAILURE_CODE, fault));
+        return new IllegalStateException(text);
     }
 
     /**

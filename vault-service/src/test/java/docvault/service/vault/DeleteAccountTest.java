@@ -41,7 +41,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
-@Covers({"FR-16", "FR-18", "NFR-14"})
+@Covers({"FR-16", "FR-18"})
 class DeleteAccountTest {
 
     private static final String TASKS =
@@ -291,7 +291,7 @@ class DeleteAccountTest {
         assertEquals(List.of(account), desktop.nextItems());
     }
 
-    /** T-CAN-01: a check is a secret for its 2 minutes. */
+    /** A check is a secret for its 2 minutes. */
     @Test
     void theLogHoldsNoCheckAndNoText() throws Exception {
         AccountCall browser = AccountCall.withAnOpenVault(user);

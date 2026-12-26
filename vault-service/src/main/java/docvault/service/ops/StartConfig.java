@@ -1,6 +1,8 @@
 package docvault.service.ops;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -28,6 +30,11 @@ final class StartConfig {
     List<String> trustedProxies() {
         return config.getOptionalValues("quarkus.http.proxy.trusted-proxies", String.class)
                 .orElse(List.of());
+    }
+
+    /** L07. Empty for the default. */
+    Optional<Duration> deletionWait() {
+        return config.getOptionalValue("docvault.retention.deletion-wait", Duration.class);
     }
 
     /** The login with Keycloak cannot work without a key of this group. */

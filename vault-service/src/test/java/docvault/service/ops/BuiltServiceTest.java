@@ -194,6 +194,23 @@ class BuiltServiceTest {
         assertDoesNotStart(environment, "\"failureCode\":\"feature_unknown\"");
     }
 
+    /** Nobody could cancel a deletion that runs, and nothing would end it. */
+    @Test
+    void theFlagOfTheAccountDeletionStopsTheStart() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.put("DOCVAULT_FEATURES_ACCOUNT_DELETION", "true");
+
+        assertDoesNotStart(environment, "\"failureCode\":\"feature_not_ready\"");
+    }
+
+    @Test
+    void aShortWaitBeforeADeletionStopsTheStart() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.put("DOCVAULT_RETENTION_DELETION_WAIT", "23h");
+
+        assertDoesNotStart(environment, "\"failureCode\":\"deletion_wait_not_valid\"");
+    }
+
     @Test
     void anUnknownCommandStopsTheStart() throws Exception {
         assertDoesNotStart(

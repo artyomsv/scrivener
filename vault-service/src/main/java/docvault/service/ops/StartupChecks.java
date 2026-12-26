@@ -90,6 +90,9 @@ class StartupChecks {
                 new Check(
                         StartFault.LOG_LEVEL_REFUSED,
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
+                new Check(
+                        StartFault.DELETION_WAIT_NOT_VALID,
+                        () -> StartRules.isDeletionWaitLongEnough(config.deletionWait())),
                 new Check(StartFault.CORPUS_KEY_NOT_VALID, corpusKeys::load),
                 new Check(StartFault.PACK_NOT_VALID, packs::open),
                 new Check(StartFault.STORAGE_CONFIG_NOT_VALID, storage::open),

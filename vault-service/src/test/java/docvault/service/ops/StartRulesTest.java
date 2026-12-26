@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -96,6 +97,17 @@ class StartRulesTest {
         assertFalse(StartRules.doesSchemaFit(10, new SchemaAge("11", -1)));
         for (String version : List.of("", "10.1", "010", " 10", "TEST", "9999999999")) {
             assertFalse(StartRules.doesSchemaFit(10, new SchemaAge(version, 3)), version);
+        }
+    }
+
+    @Test
+    void aDeletionWaitsAtLeastOneDay() {
+        assertTrue(StartRules.isDeletionWaitLongEnough(Optional.empty()));
+        assertTrue(StartRules.isDeletionWaitLongEnough(Optional.of(Duration.ofDays(1))));
+
+        for (Duration wait :
+                List.of(Duration.ofDays(1).minusMillis(1), Duration.ZERO, Duration.ofDays(-7))) {
+            assertFalse(StartRules.isDeletionWaitLongEnough(Optional.of(wait)), wait::toString);
         }
     }
 

@@ -20,8 +20,10 @@ import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -93,6 +95,54 @@ class DeleteAccountTogetherTest {
         assertEquals(1, user.texts(OPEN_TASKS).size());
     }
 
+    /** The answer to the first request is late, so the browser sends the same one again. */
+    @RepeatedTest(ROUNDS)
+    void theSameRequestTwiceMakesOneTaskAndTwoAnswers() throws Exception {
+        AccountCall browser = AccountCall.withAFreshLogin(user.sub);
+        String key = UUID.randomUUID().toString();
+
+        assertEquals(
+                List.of(202, 202),
+                together(() -> browser.delete(null, key), () -> browser.delete(null, key)));
+
+        assertEquals(1, user.texts(OPEN_TASKS).size());
+        assertEquals("CLOSING PLANNED", stateOf(browser.account()));
+    }
+
+    @RepeatedTest(ROUNDS)
+    void ofTwoCancelsOneWorks() throws Exception {
+        AccountCall desktop = AccountCall.withAFreshLogin(user.sub);
+        AccountCall phone = AccountCall.withAFreshLogin(user.sub);
+        assertEquals(202, desktop.delete().statusCode());
+
+        assertEquals(List.of(200, 409), together(desktop::cancel, phone::cancel));
+
+        assertEquals("ACTIVE", stateOf(desktop.account()));
+        assertEquals(List.of(), user.texts(OPEN_TASKS));
+        assertEquals(1, Collections.frequency(user.accessLog(), "ACCOUNT_DELETION_CANCELLED"));
+    }
+
+    /** The key change writes a new session and a new key into the memory. Neither may stay. */
+    @RepeatedTest(ROUNDS)
+    void aKeyChangeAndADeletionLeaveNoSessionAndNoKey() throws Exception {
+        ReplaceCall call = ReplaceCall.setUp(users);
+        User owner = call.user();
+        String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
+        AccountCall phone = AccountCall.withAFreshLogin(owner.sub);
+
+        List<Integer> answers = together(() -> call.replace(check), phone::delete);
+
+        assertTrue(
+                Set.of(List.of(201, 202), List.of(202, 409), List.of(202, 423)).contains(answers),
+                answers::toString);
+        assertEquals(0, owner.sessions());
+        assertFalse(vaults.openNow().contains(owner.vault().id()));
+        assertEquals("CLOSING PLANNED", stateOf(phone.account()));
+
+        assertEquals(200, phone.cancel().statusCode());
+        ReplaceCall.assertDone(owner.unlock());
+    }
+
     /** Each order is good. The account is never closing without a task, and never the other way. */
     @RepeatedTest(ROUNDS)
     void aNewRequestAndACancelLeaveNoHalfState() throws Exception {
@@ -146,6 +196,7 @@ class DeleteAccountTogetherTest {
         assertTrue(
                 Set.of(List.of(200, 202), List.of(202, 409)).contains(answers), answers::toString);
         assertEquals(0, user.sessions());
+        assertFalse(vaults.openNow().contains(user.vault().id()));
         assertEquals("CLOSING PLANNED", stateOf(phone.account()));
     }
 
