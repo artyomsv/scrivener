@@ -68,8 +68,10 @@ export function readClass(bytes) {
   }
   const name = texts[classes[bytes.readUInt16BE(at + 2)]].replaceAll("/", ".");
   const real = (bytes.readUInt16BE(at) & (ABSTRACT | INTERFACE)) === 0;
-  // The tests of a class can all come from its parent, so the name counts too.
-  return { name, test: real && (marked || name.endsWith("Test")) };
+  // The tests of a class can all come from its parent, so the name counts too. A class inside another
+  // one can be a helper with such a name.
+  const named = name.endsWith("Test") && !name.includes("$");
+  return { name, test: real && (marked || named) };
 }
 
 function filesBelow(folder, end) {

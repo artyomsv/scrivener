@@ -149,6 +149,12 @@ test("a class file gives its name, and if it has tests", () => {
   assert.throws(() => readClass(Buffer.from("TEST-content")), /no class file/);
 });
 
+test("a class inside another one is a test only with the mark of JUnit", () => {
+  const marked = { texts: [JUNIT_TEST] };
+  assert.equal(readClass(classFile("a.BTest$EndOfTest")).test, false);
+  assert.equal(readClass(classFile("a.BTest$EndOfTest", marked)).test, true);
+});
+
 test("a report gives its class and the tests that ran", () => {
   assert.deepEqual(readReport(report(A, 5, 2)), { name: A, tests: 3 });
   assert.throws(() => readReport("<testsuites/>"), /no test suite/);
