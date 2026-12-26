@@ -39,7 +39,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 ├── vault-service/
 ├── sandbox-api/  sandbox-docker/  sandbox-k8s/  sandbox-runner/  sandbox-probe/
 ├── gateway/  agent/
-├── docproc/                      Python; requirements.txt, models.lock
+├── docproc/                      Python; requirements.txt, dev/requirements.txt, models.lock
 ├── ui/  web/  e2e/               npm project, nginx image, Playwright
 ├── arch/  stack-tests/  fake-ai/
 ├── testdata/
@@ -267,7 +267,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack`, in three parts (`ci/local-parts.list`) | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
-| `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
+| `docproc` | Install from `requirements.txt` and `dev/requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
 | `build-test` | `ci/test-build.sh` | The build reads a document, takes a wrong JDK or Node, or does its work two times |
 
 **`images.yml`**
@@ -339,7 +339,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 **Lists for each build:** SBOM (CycloneDX) per image, which `ci/image-scan.sh` writes to `build/sbom/<image>.cdx.json`. `ci/image-scan.sh sbom <file>...` scans such lists with the database of today instead of the images. Also `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
 
-**Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the repository. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests: of the same version when it was built again, and of the newest version with the same first number. It changes no file.
+**Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`, `docproc/dev`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the repository. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests: of the same version when it was built again, and of the newest version with the same first number. It changes no file.
 
 ---
 
@@ -367,7 +367,7 @@ The base for `gateway` and `agent` (for example a distroless image with glibc): 
 
 `ci/build.sh` first makes all outputs on the machine, then the images (part 11, section 9.1). A Dockerfile only copies finished files.
 
-- One Dockerfile for the four Java images: `deploy/images/java.Dockerfile`, with one stage per image. One for `web`, one for `docproc`, one for `ops-tools`. `bases.Dockerfile` holds the base images.
+- One Dockerfile for the four Java images: `deploy/images/java.Dockerfile`, with one stage per image. One for `web`, one for `docproc`, one for `ops-tools`. The packages of `docproc` are installed in its base, because only a base has a network. `bases.Dockerfile` holds the base images.
 - `docker-bake.hcl` lists all targets. Test T-ARC-15 compares it with README 3.3 and section 7.1, and finds a Dockerfile that runs Gradle or npm.
 - `.dockerignore` starts with `*` and then permits names. So private files on a developer machine never enter a build.
 - An image has no network while it is built. Only a base can load something.

@@ -101,7 +101,7 @@ build_outputs() {
   cat build/ui.log
   [[ -z $red ]] || fail "red:$red"
   once licences build/licences collect_licences ':(glob)**/gradle.lockfile' ui/package-lock.json \
-    gradle/verification-metadata.xml ci/licences ci/exceptions ':(glob)ci/licence-*'
+    docproc/requirements.txt gradle/verification-metadata.xml ci/licences ci/exceptions ':(glob)ci/licence-*'
 }
 
 foreign_image() { # name in deploy/images.lock
@@ -117,13 +117,15 @@ build_images() { # word for bake...
   FOREIGN_JRE=$(foreign_image temurin-jre)
   FOREIGN_NGINX=$(foreign_image nginx)
   FOREIGN_ALPINE=$(foreign_image alpine)
+  FOREIGN_PYTHON=$(foreign_image python)
   # COPY keeps the rights, and the umask of this machine must not decide who can read a file in the
   # image. The option --chmod of COPY takes the right to open them from the folders below.
   chmod -R u=rwX,go=rX LICENSE NOTICE deploy/images/java.options build/licences deploy/keycloak deploy/ops \
-    deploy/postgres ui/dist vault-service/build/quarkus-app web
+    deploy/postgres docproc/docproc docproc/requirements.txt job-contract/src/main/resources/contract ui/dist \
+    vault-service/build/quarkus-app web
   # An image has no record of its build: its digest would hold the time.
   BUILDX_NO_DEFAULT_ATTESTATIONS=1
-  export COMMIT FOREIGN_JRE FOREIGN_NGINX FOREIGN_ALPINE BUILDX_NO_DEFAULT_ATTESTATIONS
+  export COMMIT FOREIGN_JRE FOREIGN_NGINX FOREIGN_ALPINE FOREIGN_PYTHON BUILDX_NO_DEFAULT_ATTESTATIONS
   docker buildx bake --file deploy/images/docker-bake.hcl --progress plain "$@"
 }
 

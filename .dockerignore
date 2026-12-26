@@ -13,6 +13,9 @@
 !deploy/ops/*.sql
 !deploy/postgres/*.sh
 !deploy/postgres/pg_hba.conf
+!docproc/docproc/**/*.py
+!docproc/requirements.txt
+!job-contract/src/main/resources/contract/v1/*.schema.json
 !ui/dist/
 !vault-service/build/quarkus-app/quarkus-run.jar
 !vault-service/build/quarkus-app/app/*.jar
