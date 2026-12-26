@@ -71,22 +71,16 @@ test(
   async ({ page }) => {
     await new VaultPaths().start(page);
     await turnOnSetup(page);
-    let answer = (): void => undefined;
-    const held = new Promise<void>((resolve) => {
-      answer = resolve;
-    });
+    // With 204 the browser stays on the page, and for the page the logout still runs. A request that
+    // waits is no way: Playwright does not look at a page while it opens another one.
     await page.route("**/api/auth/logout", async (route) => {
-      await held;
-      // The browser stays on the page.
       await route.fulfill({ status: 204 });
     });
     await page.goto("/setup");
     await press(page, WORDS.en.read);
     await press(page, WORDS.en.later);
     const dialog = page.getByRole("dialog");
-    await dialog
-      .getByRole("link", { name: "Log out", exact: true })
-      .click({ noWaitAfter: true });
+    await dialog.getByRole("link", { name: "Log out", exact: true }).click();
     await expect(
       dialog.getByRole("button", { name: /^Logging you out/ }),
     ).toBeVisible();
@@ -95,7 +89,6 @@ test(
     );
     await page.keyboard.press("Escape");
     await expect(dialog).toBeVisible();
-    answer();
   },
 );
 
