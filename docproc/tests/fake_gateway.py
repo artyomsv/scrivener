@@ -145,6 +145,9 @@ class _Server(ThreadingHTTPServer):
 
 class _Handler(BaseHTTPRequestHandler):
     server: _Server
+    # Each answer leaves at once. Else the system can hold it back, and a close with unread bytes
+    # drops it.
+    disable_nagle_algorithm = True
 
     def _handle(self) -> None:
         length = int(self.headers.get("Content-Length", "0"))
