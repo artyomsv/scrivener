@@ -114,22 +114,6 @@ public class Sql {
         }
     }
 
-    /**
-     * The changes go on only now, so a browser that asks finds the new data. A commit can work and
-     * still give an error. Then nobody knows the changes, and the browser must read all again.
-     */
-    private void commit(Connection connection, Tx tx) throws SQLException {
-        try {
-            connection.commit();
-        } catch (SQLException e) {
-            if (!SqlFaults.canRepeat(e)) {
-                tx.changes().keySet().forEach(changes::lose);
-            }
-            throw e;
-        }
-        tx.changes().forEach(changes::add);
-    }
-
     /** The pool gives no SQLSTATE when it waited too long, and any other cause means the same. */
     private static Connection connect(DataSource pool) throws SQLException {
         try {
