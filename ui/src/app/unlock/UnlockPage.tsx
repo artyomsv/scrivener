@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   type ReactElement,
   useCallback,
@@ -12,14 +13,17 @@ import { Link } from "../../design/primitives/Link";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { useText } from "../../i18n/useText";
+import { useLockedPage } from "../../session/lockedPage";
 import {
   dropLockReason,
   type LockReason,
   readLockReason,
 } from "../../session/returnPath";
 import { UnlockForm } from "../../session/UnlockForm";
+import { lockDoubtOf } from "../lockDoubt";
 import { HOME } from "../pages";
 import { LOGOUT_PATH } from "../shell/navigation";
+import { meQuery } from "../startQueries";
 import { isDamaged, noticeOf, secondsToWait } from "./unlockFault";
 import styles from "./UnlockPage.module.css";
 import { useUnlock } from "./useUnlock";
@@ -35,12 +39,39 @@ const MINUTES = Array.from({ length: 15 }, (_, minute) => minute);
 
 function Reason(): ReactElement | null {
   const text = useText();
-  const [reason] = useState(readLockReason);
+  const [stored] = useState(readLockReason);
+  const { call } = useLockedPage();
   useEffect(() => {
     dropLockReason();
-  }, []);
+  }, [call]);
+  // "You locked your vault." is true only after the answer. After a fault, the shell says what happened.
+  if (call?.state === "FAILED") return null;
+  if (call?.state === "RUNNING") {
+    return <p className={styles["reason"]}>{text("unlock.locking")}</p>;
+  }
+  const reason = call?.state === "DONE" ? "USER_LOCK" : stored;
   if (reason === null) return null;
   return <p className={styles["reason"]}>{text(REASONS[reason])}</p>;
+}
+
+const WORDS = {
+  locking: "vault.locking_word",
+  not_sure: "vault.not_sure",
+} as const;
+
+/** The big words above the heading. A person reads them first, so they must be true. */
+function LockWord(): ReactElement {
+  const text = useText();
+  const { data: me } = useQuery({ ...meQuery, enabled: false });
+  const doubt = lockDoubtOf(useLockedPage(), me?.appState);
+  return (
+    <p className={styles["word"]}>
+      <Icon name={doubt === undefined ? "lock" : "open"} size="large" />
+      <span>
+        {text(doubt === undefined ? "vault.locked_word" : WORDS[doubt])}
+      </span>
+    </p>
+  );
 }
 
 function FaultNotice({ fault }: { fault: unknown }): ReactElement {
@@ -101,10 +132,7 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
   return (
     <div className={styles["page"]} data-theme="dark">
       <div className={styles["main"]}>
-        <p className={styles["word"]}>
-          <Icon name="lock" size="large" />
-          <span>{text("vault.locked_word")}</span>
-        </p>
+        <LockWord />
         <h1 ref={heading} tabIndex={-1}>
           {text("unlock.title")}
         </h1>
