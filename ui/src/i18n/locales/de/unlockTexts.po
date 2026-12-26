@@ -159,3 +159,51 @@ msgstr "Ein offener Tresor wird 15 Minuten nach Ihrer letzten Aktion gesperrt."
 #. js-lingui-explicit-id
 msgid "unlock.lost_all"
 msgstr "Ich habe alle meine Schlüssel verloren"
+
+#. js-lingui-explicit-id
+msgid "fresh.title"
+msgstr "Bestätigen Sie mit Ihrem Schlüssel"
+
+#. js-lingui-explicit-id
+msgid "fresh.again"
+msgstr "Bestätigen Sie noch einmal mit Ihrem Schlüssel"
+
+#. js-lingui-explicit-id
+msgid "fresh.type_key"
+msgstr "Geben Sie den Wiederherstellungsschlüssel ein"
+
+#. js-lingui-explicit-id
+msgid "fresh.confirm"
+msgstr "Bestätigen"
+
+#. js-lingui-explicit-id
+msgid "fresh.busy"
+msgstr "Wird geprüft..."
+
+#. js-lingui-explicit-id
+msgid "fresh.use_key"
+msgstr "Wiederherstellungsschlüssel verwenden"
+
+#. js-lingui-explicit-id
+msgid "fresh.valid"
+msgstr "Die Bestätigung gilt 2 Minuten und nur für diese Aktion."
+
+#. js-lingui-explicit-id
+msgid "fresh.too_old"
+msgstr "Die Bestätigung galt 2 Minuten. Diese Zeit ist vorbei."
+
+#. js-lingui-explicit-id
+msgid "fresh.nothing_done"
+msgstr "Es wurde nichts ausgeführt."
+
+#. js-lingui-explicit-id
+msgid "fresh.older_code"
+msgstr "Ist es ein älterer Code? Nehmen Sie den neuesten."
+
+#. js-lingui-explicit-id
+msgid "fresh.older_paper"
+msgstr "Ist es ein älteres Papier? Nehmen Sie das neueste."
+
+#. js-lingui-explicit-id
+msgid "fresh.not_affected"
+msgstr "Ihr Tresor und Ihre Dokumente sind nicht betroffen."
