@@ -13,6 +13,9 @@ public enum Route {
     AUTH_LOGOUT("/api/auth/logout"),
     ME("/api/me"),
     PUBLIC_CONFIG("/api/public-config"),
+    AI_PROVIDERS("/api/ai/providers"),
+    VAULT("/api/vault"),
+    VAULT_CHECKS("/api/vault/checks"),
 
     INTERNAL_CLAIM("/internal/jobs/claim"),
     INTERNAL_HEARTBEAT("/internal/jobs/{jobId}/attempts/{attempt}/heartbeat"),

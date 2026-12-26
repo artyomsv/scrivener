@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # T-OPS-04: tries the network rules of the chart (part 09, section 15) on a cluster of kind, and then
-# installs the chart there with its bundled services. The network of kind enforces the rules itself.
+# installs the chart there with its bundled services, gives it a new release and runs its jobs. The
+# network plugin is Calico.
 # Only for a computer that nobody else uses: it switches swap and core dumps off, as a node must have it
 # (part 09, section 14.7). Needs Linux with Docker, sudo, bash, curl, jq, openssl and the images of
 # ci/build.sh. It prints no secret.
@@ -56,6 +57,10 @@ show_state() {
     echo "--- $name"
     "$kubectl" --namespace test logs "$name" --all-containers --tail 30 || true
   done
+  for name in test-backup test-backup-request test-log-clean; do
+    echo "--- job/$name"
+    "$kubectl" --namespace test logs "job/$name" --tail 30 || true
+  done
 } >&2
 
 must() { # title, command... Nothing after it can work without it
@@ -81,15 +86,37 @@ wait_for() { # seconds, command that ends with 0 when it is there
 
 image() { awk -v name="$1" '$1 == name { print $3 }' "$root/deploy/images.lock"; }
 
+# The objects of Calico with the digests of deploy/images.lock. Its tags could be other images tomorrow.
+calico() {
+  local objects name row repository version
+  objects=$(<"$("$root/ci/load-tool.sh" calico)")
+  for name in calico calico-node calico-cni-plugins; do
+    row=$(awk -v name="$name" '$1 == name { print $2, $3 }' "$root/deploy/images.lock")
+    read -r version row <<<"$row"
+    repository=${row%@*}
+    objects=${objects//"image: $repository:v$version"/"image: $row"}
+  done
+  if grep -E '^ *image: ' <<<"$objects" | grep -vE '@sha256:[0-9a-f]{64}$' >&2; then
+    echo "an image of Calico has no digest, or deploy/images.lock has another version" >&2
+    return 1
+  fi
+  echo "$objects"
+}
+
 # Two computers: a rule never stops a pod on the way to its own node, and the API is on the other one.
 start_cluster() {
   sudo swapoff --all
   echo "this machine: core pattern '$(core_pattern)'"
-  "$kind" create cluster --name "$cluster" --image "$(image kind-node)" --wait 180s --config - <<'YAML'
+  "$kind" create cluster --name "$cluster" --image "$(image kind-node)" --config - <<'YAML'
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes: [{ role: control-plane }, { role: worker }]
+networking: { disableDefaultCNI: true, podSubnet: 192.168.0.0/16 }
 YAML
+  calico >"$work/calico.yaml"
+  must "the cluster takes Calico" "$kubectl" create --filename "$work/calico.yaml"
+  must "Calico runs on each node" "$kubectl" --namespace kube-system rollout status daemonset/calico-node --timeout 300s
+  must "the nodes are ready" "$kubectl" wait --for condition=Ready nodes --all --timeout 120s
   # The nodes share the kernel of this machine, and their start sets this value to "core". So it comes last.
   echo "with the nodes: core pattern '$(core_pattern)'"
   sudo sysctl --quiet --write 'kernel.core_pattern=|/bin/false'
@@ -108,17 +135,20 @@ load_image() { # name
 }
 
 make_values() {
-  local service web tools
-  service=$(load_image vault-service)
-  web=$(load_image web)
-  tools=$(load_image ops-tools)
-  "$yq" ".vaultService.image = \"$service\" | .web.image = \"$web\" | .opsTools.image = \"$tools\"" \
-    "$chart/examples/test-cluster.yaml" >"$work/values.yaml"
+  local name image images="$work/images"
+  for name in vault-service web ops-tools; do
+    image=$(load_image "$name")
+    jq --null-input --arg name "$name" --arg image "$image" \
+      '{name: $name, repository: ($image | split("@")[0]), digest: ($image | split("@")[1])}'
+  done >"$images"
+  jq --slurpfile images "$images" '{release: (.images = $images)}' "$root/ci/chart-release.json" >"$work/release.json"
+  "$yq" eval-all 'select(fileIndex == 0) * select(fileIndex == 1)' "$chart/examples/test-cluster.yaml" "$work/release.json" \
+    >"$work/values.yaml"
 }
 
 # --- The network rules, with small pods in the place of the services
 
-places=(paths/web paths/vault-service paths/other paths-data/postgres paths-data/s3 paths-data/keycloak
+places=(paths/web paths/vault-service paths/backup paths/log-clean paths/other paths-data/postgres paths-data/s3 paths-data/keycloak
   paths-data/db-init paths-data/other paths-sandbox/other ingress/other other/other)
 ports=(5432 8333 8443 8444 9000)
 declare -A addresses
@@ -197,7 +227,7 @@ open_from() { # place. One line for each target that answers
   "$kubectl" --namespace "${1%/*}" exec "${1#*/}" -- bash -c "$try" test "${targets[@]}" | sed "s|^|$1 > |"
 }
 
-# One place after the other: a crowd of new connections could be too much for the network of kind, and
+# One place after the other: a crowd of new connections could be too much for the network plugin, and
 # then it lets them pass.
 open_paths() {
   local place
@@ -253,7 +283,7 @@ test_paths() {
   same "with the rules, only the permitted paths are open" "" "$(difference "$work/permitted" "$work/rest")"
   same "vault-service reached the internet, and the rules stop it" "1 0" \
     "$(count '^paths/vault-service > internet' "$work/open") $(count '^paths/vault-service > internet' "$work/rest")"
-  same "the ports 8444 and 9000 of vault-service were open, and the rules close them for all" "20 0" \
+  same "the ports 8444 and 9000 of vault-service were open, and the rules close them for all" "24 0" \
     "$(count ' > paths/vault-service:(8444|9000)$' "$work/open") $(count ' > paths/vault-service:(8444|9000)$' "$work/rest")"
 }
 
@@ -311,6 +341,9 @@ make_files() {
   for name in vault-service web; do certificate "$name" "$name.test.svc.cluster.local" "$work/app"; done
   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$work/app/key" 2>/dev/null
   { cat "$work/app/key" && openssl pkey -in "$work/app/key" -pubout; } >"$work/app/key.pem"
+  # Nobody opens these dumps, so only the public half is kept.
+  docker run --rm --network none ops-tools:local age-keygen 2>/dev/null | grep '^# public key: ' |
+    grep -oE 'age1[0-9a-z]+' >"$work/app/recipient"
 }
 
 secret() { # namespace, name, key=file...
@@ -325,8 +358,11 @@ secret() { # namespace, name, key=file...
 
 make_app_secrets() {
   local name
-  for name in migrate app worker; do secret test "docvault-db-$name" "password=$files/db_$name"; done
-  for name in db login service; do secret test "docvault-$name-ca" "ca.crt=$files/tls_ca"; done
+  for name in migrate app worker logclean backup; do secret test "docvault-db-$name" "password=$files/db_$name"; done
+  secret test docvault-db-keycloak-backup "password=$files/db_keycloak_backup"
+  for name in backup backup_read backup_status; do secret test "docvault-s3-${name//_/-}" "secret=$files/s3_$name"; done
+  secret test docvault-backup-recipient "recipient=$work/app/recipient"
+  for name in db login service storage; do secret test "docvault-$name-ca" "ca.crt=$files/tls_ca"; done
   secret test docvault-login-client "secret=$files/oidc_web"
   secret test docvault-corpus-signing-key "key.pem=$work/app/key.pem"
   for name in vault-service web; do
@@ -386,10 +422,154 @@ test_app() {
     "$kubectl" --namespace test-data wait --for condition=Complete job/db-init-2 --timeout 300s
   becomes_ready test deployment/vault-service
 
+}
+
+test_app_fault() {
+  local database=postgres.test-data.svc.cluster.local:5432
   same "the running vault-service still reaches its database" open "$(service_path "$database")"
   "$kubectl" --namespace test-data delete networkpolicy vault-service-to-postgres-in >/dev/null
   same "planted fault: without its rule, the running vault-service does not reach its database" yes \
     "$(answer wait_for 60 service_path_is "$database" closed)"
+}
+
+# --- A new release (part 11, section 11.4)
+
+version() { curl --silent --max-time 10 --cacert "$files/tls_ca" --connect-to "web.test.svc.cluster.local:8443:127.0.0.1:18443" \
+  https://web.test.svc.cluster.local:8443/api/public-config | jq --raw-output .version; }
+version_is() { [[ $(version) == "$1" ]]; } # version
+
+app_pods() { # component...
+  local component
+  for component in "$@"; do
+    "$kubectl" --namespace test get pods --selector "app.kubernetes.io/component=$component" --output json |
+      jq --raw-output '.items[] | "\(.metadata.name) \([.status.containerStatuses[].restartCount] | add)"'
+  done
+}
+
+# The chart has no runner yet, so an object of the test has its label.
+render_next() {
+  "$yq" '.release.version = "0.0.2" | .release.commit = (.release.commit | sub("^0123456789ab", "ba9876543210"))' \
+    "$work/values.yaml" >"$work/next-values.yaml"
+  "$helm" template test "$chart" --namespace test-helm --values "$work/next-values.yaml"
+  cat <<'YAML'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: test-runner
+  namespace: test-sandbox
+  labels: { app.kubernetes.io/instance: test, app.kubernetes.io/component: sandbox-runner }
+YAML
+}
+
+apply_stage() { # words for the choice of the component
+  "$kubectl" apply --server-side --force-conflicts --filename "$work/next.yaml" --selector "app.kubernetes.io/component$1"
+}
+has_runner() { "$kubectl" --namespace test-sandbox get configmap test-runner >/dev/null 2>&1; }
+
+# Objects of the chart without the new commit
+old_objects() {
+  "$kubectl" get namespaces,configmaps,services,deployments,statefulsets,cronjobs,networkpolicies --all-namespaces \
+    --selector 'app.kubernetes.io/instance=test,app.kubernetes.io/component!=sandbox-runner' --output json |
+    jq --raw-output '.items | if length == 0 then "nothing found" else .[] end
+      | if type == "string" then . elif .metadata.labels["docvault/commit"] != "ba9876543210" then "\(.kind)/\(.metadata.name)" else empty end'
+}
+
+test_release() {
+  local before start
+  same "the app shows the version of release.json" 0.0.1 "$(version)"
+  before=$(app_pods vault-service web)
+  render_next >"$work/next.yaml"
+  must "all without the runner is applied" apply_stage '!=sandbox-runner'
+  start=$SECONDS
+  same "this stage left the runner out" no "$(answer has_runner)"
+  same "each object has the new commit" "" "$(old_objects)"
+  same "a running pod shows the new version" yes "$(answer wait_for 300 version_is 0.0.2)"
+  echo "time until a running pod showed the new version: $((SECONDS - start)) s"
+  same "a new version alone restarted no pod of the app" "$before" "$(app_pods vault-service web)"
+  must "the runner is applied last" apply_stage '=sandbox-runner'
+  same "now the runner is there" yes "$(answer has_runner)"
+
+  before=$(app_pods web)
+  "$kubectl" --namespace test patch deployment web --patch \
+    '{"spec": {"template": {"metadata": {"labels": {"docvault/commit": "ba9876543210"}}}}}' >/dev/null
+  becomes_ready test deployment/web
+  same "planted fault: the commit in the template of a pod starts a new pod" yes \
+    "$([[ $(app_pods web) != "$before" ]] && echo yes || echo no)"
+}
+
+# --- The jobs. Their own time does not come during the test, or they wait like all others.
+
+sql() { # SQL. As the superuser, over the network name
+  "$kubectl" --namespace test-data exec statefulset/postgres --container postgres -- bash -c \
+    'PGPASSWORD=$(cat /run/secrets/db_superuser) exec psql -X -q -w -At -c "$1" "host=postgres.test-data.svc.cluster.local \
+      hostaddr=127.0.0.1 user=postgres dbname=docvault sslmode=verify-full sslrootcert=/run/secrets/tls_ca"' psql "$1"
+}
+
+start_job() { # name of the CronJob. The job gets "test-" before it
+  "$kubectl" --namespace test create job "test-$1" --from="cronjob/$1"
+}
+job_ends() { # name of the job
+  "$kubectl" --namespace test wait --for condition=Complete "job/$1" --timeout 300s
+}
+job_says() { "$kubectl" --namespace test logs "job/$1"; } # name of the job
+
+# When the only container of a job started and ended, in seconds
+job_time() { # name of the job, startedAt or finishedAt
+  "$kubectl" --namespace test get pods --selector "job-name=$1" --output json |
+    jq --raw-output ".items[0].status.containerStatuses[0].state.terminated.$2 | fromdate"
+}
+overlap() { # name of the job that started first, name of the other one
+  if [[ $(job_time "$2" startedAt) -lt $(job_time "$1" finishedAt) ]]; then echo together; else echo "one after the other"; fi
+}
+made() { # name of the job. When it was made, in seconds
+  "$kubectl" --namespace test get job "$1" --output json | jq '.metadata.creationTimestamp | fromdate'
+}
+
+test_log_clean() {
+  local lines="SELECT string_agg(action, ' ' ORDER BY action) FROM audit.access_log WHERE action LIKE 'TEST%'"
+  sql "INSERT INTO audit.access_log (log_user_id, action, at) VALUES
+    (gen_random_uuid(), 'TEST_OLD', now() - interval '12 months 1 day'), (gen_random_uuid(), 'TEST_YOUNG', now() - interval '11 months')"
+  same "the access log has an old and a young line" "TEST_OLD TEST_YOUNG" "$(sql "$lines")"
+  must "the job log-clean starts" start_job log-clean
+  must "the job log-clean ends well" job_ends test-log-clean
+  same "log-clean deleted only the old line" "log-clean.sh: deleted 1 TEST_YOUNG" "$(job_says test-log-clean) $(sql "$lines")"
+}
+
+job_runs() { # name of the job
+  "$kubectl" --namespace test get pods --selector "job-name=$1" --output json |
+    jq --exit-status '.items[0].status.containerStatuses[0].state | .running or .terminated' >/dev/null
+}
+
+# The daily run needs some seconds, so the other one is made while it runs and has to wait.
+test_backup() {
+  must "the daily backup is made" start_job backup
+  must "the daily backup starts" wait_for 120 job_runs test-backup
+  must "the backup on request is made" start_job backup-request
+  must "the daily backup ends well" job_ends test-backup
+  must "the backup on request ends well" job_ends test-backup-request
+  same "the daily backup sent both dumps and read them back" "docvault keycloak deleted" \
+    "$(job_says test-backup | awk '$2 == "dump" || $1 == "deleted" { print $1 }' | xargs)"
+  same "nobody asked for an extra backup" "no request" "$(job_says test-backup-request)"
+  same "the backup on request was made while the daily one ran" yes \
+    "$([[ $(made test-backup-request) -lt $(job_time test-backup finishedAt) ]] && echo yes || echo no)"
+  same "they ran one after the other" "one after the other" "$(overlap test-backup test-backup-request)"
+}
+
+# The same two jobs without the rule that keeps them apart
+start_free_jobs() {
+  local name
+  for name in backup backup-request; do
+    "$kubectl" --namespace test create job "fault-$name" --from="cronjob/$name" --dry-run=client --output json |
+      jq 'del(.spec.template.spec.affinity)'
+  done | jq --slurp '{apiVersion: "v1", kind: "List", items: .}' | "$kubectl" --namespace test apply --filename -
+}
+
+test_backup_faults() {
+  must "two backups without the rule start" start_free_jobs
+  must "the free daily backup ends well" job_ends fault-backup
+  must "the free backup on request ends well" job_ends fault-backup-request
+  same "planted fault: without the rule, two backups run together" together "$(overlap fault-backup fault-backup-request)"
 }
 
 start_cluster
@@ -398,4 +578,9 @@ test_paths
 test_path_faults
 test_install
 test_app
+test_release
+test_app_fault
+test_log_clean
+test_backup
+test_backup_faults
 finish

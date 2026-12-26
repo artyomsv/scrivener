@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import type { Page } from "@playwright/test";
+import { formsOf } from "../fixtures/codeText.ts";
 import { expect, test } from "../fixtures/listeners.ts";
 import { PAGE } from "./page.ts";
+import { CHECK, CODE, REPOSITORY, VAULT, valueOf } from "./unlockValues.ts";
 
 // The unlock key in a real browser (part 01, section 8.5): the source of ui/src/session, with the same
 // test values as the Java tests of vault-crypto. No page uses this code yet, so the test serves it
@@ -28,12 +30,7 @@ declare global {
   }
 }
 
-const REPOSITORY = path.resolve(import.meta.dirname, "../..");
 const FOLDER = "/unlock-key-test/";
-const VAULT = "00000000-0000-4000-8000-000000000001";
-const CHECK = "00000000-0000-4000-8000-000000000009";
-/** V12 of part 01, section 21.2: the text of the same secret as a vault code. */
-const CODE = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-FVAM";
 const KINDS = [
   ["V1", "VAULT_CODE"],
   ["V2", "RECOVERY_KEY"],
@@ -48,19 +45,6 @@ import { deriveUnlockKey, sendUnlockKey } from "./session/unlockKey";
 connectSession({ openPeriod });
 window.unlockKeyProbe = { deriveUnlockKey, sendUnlockKey };
 `;
-
-function valueOf(id: string): { input: Buffer; output: Buffer } {
-  const file = "vault-crypto/src/test/vectors/suite-1.json";
-  const { values } = JSON.parse(
-    readFileSync(path.join(REPOSITORY, file), "utf8"),
-  ) as { values: { id: string; input: string; output: string }[] };
-  const found = values.find((value) => value.id === id);
-  if (found === undefined) throw new Error(`suite-1.json has no ${id}`);
-  return {
-    input: Buffer.from(found.input, "hex"),
-    output: Buffer.from(found.output, "hex"),
-  };
-}
 
 /** The product code without its types, or the small files of this test. */
 function fileOf(name: string): { contentType: string; body: string } {
@@ -118,17 +102,6 @@ for (const [id, kind] of KINDS) {
       expect(result.secret).toEqual(Array(20).fill(0));
     },
   );
-}
-
-/** The forms in which a secret could be in an address, a body, a header or a storage. */
-function formsOf(bytes: Buffer): string[] {
-  return [
-    bytes.toString("latin1"),
-    bytes.toString("hex"),
-    bytes.toString("base64").replace(/=+$/, ""),
-    bytes.toString("base64url"),
-    bytes.join(),
-  ];
 }
 
 test(

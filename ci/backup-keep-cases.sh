@@ -105,6 +105,7 @@ test_keep_status() {
   same "keep: the run says that it deleted nothing" "deleted dumps 0 removed 0 entries 0" "$(job_deleted)"
   same "keep: the status file holds only kind, time, size and count, and the last restore test" '[
 {"kind":"restore_test","endedAt":TIME,"seconds":N},
+{"kind":"daily_run","endedAt":TIME},
 {"kind":"database","endedAt":TIME,"bytes":N,"count":N},
 {"kind":"objects","endedAt":TIME,"bytes":N,"count":N}
 ]' "$(status_form)"
@@ -256,6 +257,8 @@ test_extra() {
   same "extra: it deletes no other dump" "" "$(LC_ALL=C comm -23 <(echo "$before") <(kept) | xargs)"
   same "extra: the status file has the new time" "$(time_44 13:00 | cut -c 1-14)" \
     "$(status_file | sed -n '/"database"/s/.*"endedAt":"\([^"]\{14\}\).*/\1/p')"
+  same "extra: the status file keeps the time of the last daily run" "$(time_44 12:00 | cut -c 1-14)" \
+    "$(status_file | sed -n '/"daily_run"/s/.*"endedAt":"\([^"]\{14\}\).*/\1/p')"
   same "extra: the same request makes no second dump" "exit 0 no request" \
     "$(run_request "$(clock_44 14)") $(cat "$work/dump-out")"
   test_extra_again "$first"

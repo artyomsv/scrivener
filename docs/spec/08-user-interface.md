@@ -128,6 +128,7 @@ flowchart TD
 - A user with a role but no vault can use the admin pages. P02 shows a link to them.
 - A missing role shows "Page not found", not "Forbidden".
 - **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
+- **Reason for the welcome page.** The same file stores why the user comes to P01, because a logout is a page load by way of Keycloak: `LOGIN_ENDED`, `LOGGED_OUT` or `ACCOUNT_DELETED` (key `docvault.reason`). P01 reads it once and deletes it. Any other text is ignored. The reason is never in the address: else a foreign link could say "Your account is deleted."
 
 ### 2.4 Code splitting
 
@@ -164,7 +165,7 @@ A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`).
 
 ### 2.6 Feature flags
 
-The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. A flag never turns off a security rule.
+The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). A flag never turns off a security rule.
 
 ---
 
@@ -182,7 +183,7 @@ The list of flags `docvault.features.<name>` comes from `GET /api/public-config`
 | Form input | Component state | yes, the page is removed |
 | Theme, language, width of split panes | `localStorage`, keys `docvault.theme`, `docvault.lang`, `docvault.layout` | no |
 | Files that wait to be sent | `session/pendingFiles.ts`: `File` objects of the device of the user, no vault data | no, but only their number is shown |
-| Return path | `sessionStorage` | no |
+| Return path, reason for the welcome page | `sessionStorage` | no |
 
 There is no global state library. `session` uses `useSyncExternalStore`.
 
@@ -324,26 +325,28 @@ Formats, labels and server checks: [01](01-keys-and-sessions.md). This section f
 |---|---|
 | `unlockSecret.ts` | For both kinds: 160 bits from `crypto.getRandomValues`, text form, check group per kind, reading of entered text (01, section 7) |
 | `unlockKey.ts` | HKDF-SHA-256 with WebCrypto, sends the 32 bytes as raw body, overwrites the arrays |
+| `vaultCode.ts` | The three uses of the form (save, test, unlock) with their `autocomplete` and texts. Makes a new code. Goes from the entered text to the unlock key |
 | `VaultCodeForm.tsx`, `VaultCodeSheet.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `QrScanner.tsx` | The only components that see a secret |
 
 Rules:
 
 1. The secret lives in a `Uint8Array` inside one function. It is overwritten in `finally`. The secret and its text are never in React state, a query, a store, an error, a URL, a log or a request body. Only the unlock key travels.
-2. The fields for the vault code and the recovery key are uncontrolled. The code reads them at submit and then empties them. An entered text is a JavaScript string and cannot be overwritten; this limit is known.
+2. The fields for the vault code and the recovery key are uncontrolled. The code reads them once at submit and then empties them, also after a mistake or a fault. They have no `value` for React: React would keep it, and write it into the attribute of the element. An entered text is a JavaScript string and cannot be overwritten; this limit is known.
 3. The browser finds mistakes before a request: a wrong character, a wrong length, a wrong check group, and in a test the other kind of key. A test with a known code searches all request bodies for its text and its bytes.
 4. The browser makes a secret only after the user pressed "Show my vault code" or "Show my recovery key". The text that is shown is written to the page through a DOM reference, not through state.
 5. The QR code of the recovery key holds only the key text, never a web address. Else a phone camera app would open the address and send the key to a server. The vault code has no QR code.
-6. The app has no button to copy or download the recovery key. The vault code has a "Copy" button for users whose password app does not offer to save. Text beside it: "Other programs can read the clipboard. The app cannot empty it for sure."
+6. The app has no button to copy or download the recovery key. The vault code and its user name each have a "Copy" button for users whose password app does not offer to save. Text beside it: "Other programs can read the clipboard. The app cannot empty it for sure."
 
 **Form for the vault code** (`VaultCodeForm`; attributes: [01, section 8.1](01-keys-and-sessions.md)). It is a real `<form method="post">` with a submit button, so that a password app can save and fill the code. The script draws the form and always stops the normal submit.
 
 | Part | Rule |
 |---|---|
 | User name | Read-only and visible. One fixed text: `appName` of `GET /api/public-config` + ` vault`, not translated. It is the same at the first save, at each unlock and in a replacement. No vault ID and no user data. The name that the user gave the vault is locked, so the unlock page does not know it |
-| Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not |
+| Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not. No `name`. A new code is only to read: nobody can choose an own code. A password app can still write into such a field, for example the old code. So the form compares the field with the code that the page put there, and stops if it is another one |
 | "Show" | Changes the type to `text` and back. It changes back before the submit |
 | Pasting | Permitted |
-| Help text, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
+| Help text where a new code is saved | "Your password app can offer to save it when you go on. It may not ask you. Then make a new entry by hand, with this user name and this code." (de: "Ihre Passwort-App kann anbieten, ihn zu speichern, wenn Sie weitergehen. Vielleicht fragt sie nicht von selbst. Legen Sie dann selbst einen neuen Eintrag an, mit diesem Benutzernamen und diesem Code.") In a test by hand, the password app of a phone did not ask |
+| Help text in the other forms, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
 
 **Texts for mistakes in the field**
 
@@ -353,7 +356,7 @@ Rules:
 | Wrong character | "Group 3 has a wrong character." |
 | 32 characters | "The check group is missing: the last 4 characters." |
 | Another length | "0 characters are missing. The code has 36 characters." or "0 characters too many. The code has 36 characters." |
-| Wrong check group | "There is a mistake in the code. Compare it with the one that you saved." |
+| Wrong check group, or another text in the field of a new code | "There is a mistake in the code. Compare it with the one that you saved." |
 | The other kind, at an unlock or a fresh check | No text. The browser goes on with this kind (01, section 7.2) |
 | The other kind, in the test of a new code or key (P02, P23) | "This is your recovery key, not your vault code." or "This is your vault code, not your recovery key." The page stops |
 
@@ -420,7 +423,7 @@ Phone
 
 | Page or state | Around the page |
 |---|---|
-| P01 | Only the name of the app. The footer belongs to the page |
+| P01 | Only the name of the app. Its footer stands after `main` |
 | P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
 | Any other page as long as nobody knows the user | The same |
 | Any other page with `OPEN` | The whole navigation |
@@ -485,9 +488,9 @@ Each page sheet names only what is special. If a sheet says "common", this table
 **Content, from top to bottom**
 
 1. Name of the app and one sentence: "Keep your documents locked with your own key, find them, and prepare your tax return."
-2. Message area, only if there is a reason: "Your login ended.", "You are logged out.", "Your account is deleted.", or the login service is down.
+2. Message area, only if there is a reason: "Your login ended.", "You are logged out.", "Your account is deleted.", or the login service is down. The first three come from the list of section 2.3. "You are logged out." and "Your account is deleted." are shown only when `GET /api/me` answers `ANONYMOUS`.
 3. Primary button "Log in".
-4. Three short points with the true sentences of architecture.md 4.2: copied data stays closed; we store no key that opens your vault; your vault is open only during your session and for jobs that you started.
+4. Three points with the true sentences of architecture.md 4.2, word by word: `promise.copy`, `promise.no_key`, `promise.session`. Their headings only name the topic and promise nothing.
 5. "You need an account. Accounts are made by the operator." (FR-12)
 6. Footer: language switch, theme switch, Privacy, version.
 
@@ -496,8 +499,10 @@ Each page sheet names only what is special. If a sheet says "common", this table
 | State | Display |
 |---|---|
 | Loading | The page is static. The button works at once |
-| Already logged in | Goes to the return path or to `/` |
+| Already logged in | Goes to the return path or to `/`. Not with the message "Your login ended.": if the service says both, the user would go around in a circle |
+| `GET /api/me` or `GET /api/public-config` fails with another code | The page stays as it is. Without a version, no version is shown |
 | `login_service_unavailable` | "The login service does not answer. Your documents are not affected." Button "Try again" |
+| `login_service_unavailable` after a logout (reason `LOGGED_OUT`) | "You are logged out of this app. The login service did not answer, so your login there may still be open. Then the next login in this browser needs no password. To end it too, log in and log out again when the service is back." (de: "Sie sind von dieser App abgemeldet. Der Anmeldedienst hat nicht geantwortet. Ihre Anmeldung dort ist vielleicht noch offen. Dann braucht die nächste Anmeldung in diesem Browser kein Passwort. Um auch sie zu beenden, melden Sie sich an und wieder ab, sobald der Dienst antwortet.") Button "Try again". The text stays until the user leaves the page, also when the service is back |
 | Unsupported browser | Screen X6 |
 | Locked, waiting, partial, empty | Do not exist here |
 
@@ -526,8 +531,8 @@ stateDiagram-v2
 
 | Step | Content | Actions and calls |
 |---|---|---|
-| 1 Privacy | Short text: what is stored, in which country, what a thief of the database could see, what an AI provider would get and only after consent. Link to P31 | "I have read this". No server call |
-| 2 Vault code | "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you." Button "Show my vault code", then the code in 9 groups of 4 (`VaultCodeSheet`) with "Copy", and the form with the code to save. "The app shows this code only now." Beside it: "Do not keep the login password, the one-time codes and this vault code all in the same password app." "No password app? Write the code on paper." | "Show my vault code": `POST /api/vault`, `POST .../methods`; the browser makes the code. "I have saved the code": check `ENROL_METHOD` |
+| 1 Privacy | Short text: what is stored, in which country, what a thief of the database could see, what an AI provider would get and only after consent. Link to P31 | "I have read this". No server call. A browser without WebCrypto shows screen X6 in place of the page, before step 1 |
+| 2 Vault code | "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you." Button "Show my vault code", then the code in 9 groups of 4 (`VaultCodeSheet`) with "Copy the code" and "Copy the user name", and the form with the code to save. "The app shows this code only now. If you leave or reload this page, the code is gone." Beside it: "Do not keep the login password, the one-time codes and this vault code all in the same password app." "No password app? Write the code on paper." | "Show my vault code": `POST /api/vault`, `POST .../methods`; the browser makes the code. "I have saved the code": check `ENROL_METHOD` |
 | 3 Check the code | The code is hidden now, and the field is empty. "Enter the code that you saved." The app never fills the field itself; a password app may do it | "Check the code": check `TEST_METHOD`. "Make a new code": `POST /api/vault` with `restart: true`, then step 2 |
 | 4 Recovery key | Button "Show my recovery key", then the sheet (below) and "Print". "The app shows this key only now." "Do not take a photo and do not send it by email." | The browser makes the key; `POST .../methods`, check `ENROL_METHOD`. "I have the key on paper" |
 | 5 Check the key | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces` |
@@ -554,11 +559,13 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 |---|---|
 | Loading | Step frame with a skeleton |
 | Mistake in the code (step 3), code of the wrong kind (step 5) | The texts of section 5 below the field. No request |
+| The code was shown and is gone: the page was left, loaded again, kept by the browser for "Back", or opened in a second tab | "Your code cannot be shown again", with the text and the button of "Start again" below. The code is only in the page, so nothing can bring it back |
 | `method_test_failed` | "The code did not open the vault. It is not used. Is it an older code? Enter the newest one, or make a new code." The user can try again. The same for the recovery key |
 | Continue later | Opening `/setup` again: a tested vault code stays, the user unlocks with it, and step 4 starts with a **new** recovery key. A code that was not tested opens nothing: "Start again" (next rows), then step 2 with a new code. If the vault session is still open, step 3 goes on. All cases: 01, section 9.1 |
 | Vault session ended during set-up | "Your session ended for safety. Enter your new vault code to continue." |
 | The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. A code that you saved before is of no use now. Delete it where you saved it." |
-| Error | Common. The step stays |
+| Error | Common. The step stays. If no code was made: "No code was made." and the reason |
+| Without the flag `setup-steps` | "This page is not ready yet." The page is not P32, because the guard sends each user without a vault to it |
 
 **Phone:** same steps, one column. The QR code is hidden on a phone screen under "Show code", but always printed. If the phone cannot print: "Write the key by hand. It has 36 characters." **Keyboard:** Enter continues; no timer; focus goes to the heading of each step. The step change is announced.
 
@@ -750,7 +757,7 @@ The line between the panes can be moved with pointer and keys. Its place is save
 | `CALCULATED` | calculated | berechnet | `sum` |
 | `CHECKED` | checked by a person | von einer Person geprüft | `check` |
 
-**Order:** as in [05](05-documents-and-search.md), section 10: `UNCLEAR`, open differences, machine values that are key amounts, other machine values, calculated, checked. The filter "To check" is on when there is something to check. After "Check", the focus goes to the next value to check. The item stays in its place until the page is loaded again, so the list does not jump.
+**Order:** as in [05](05-documents-and-search.md), section 10: `UNCLEAR`, fields without a value, open differences, machine values that are key amounts, other machine values, calculated, checked. The filter "To check" is on when there is something to check. After "Check", the focus goes to the next value to check. The item stays in its place until the page is loaded again, so the list does not jump.
 
 **Check:** the button is active only when the place of the value is on the screen, or when the item says that there is no place.
 
@@ -1143,7 +1150,7 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 
 | Step | Content |
 |---|---|
-| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2 |
+| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2, also with both "Copy" buttons and the sentence for a password app that does not ask |
 | 2 Check | An empty field, as in P02 step 3. "After this check the app makes a new vault key and ends all other sessions. A person who has the old code **and** an old copy of our database can still read what was stored then." |
 | 3 Done | "The new code opens your vault. The old code no longer works. Delete it where you kept it." |
 
@@ -1236,6 +1243,8 @@ States: `DRAFT` without a file: "File is missing" / no earlier version: "First v
 ### P31 Privacy, `/privacy` (NFR-31, NFR-32, needs A)
 
 **Content:** what the app stores and where (countries); the true sentences of architecture.md 4.2, word by word, also "They can see technical data ..."; what the running server and an AI provider can read; how long data is kept; your rights and the contact of the operator; what the log holds. A lawyer checks the text before the first invited household. It is a static text in both languages with a version and a date. It works without login and in every app state.
+
+**True today and planned:** a sentence about a function that does not work yet has the mark "Planned". The change that finishes the function also changes the mark in `app/privacy/content.ts`, the version and the date of the text. Until a lawyer has read it, a bar above the text says that it is a draft. Without a value from the operator, the countries and the contact are not invented: the page says that they are missing.
 
 ### P32 Not found, `*`
 
@@ -1333,9 +1342,11 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `IconButton` | | Name is required by type |
 | `Link`, `ExternalLink` | | |
 | `TextField`, `TextArea`, `SearchField` | error, hint, counter; only to read, off | Label always visible, never only a placeholder. A text over the limit stays in the field, and the counter shows it |
+| `SecretField` | shown, hidden; error, hint, off, only to read | For the vault code. Uncontrolled: its owner reads and empties it. Has the button "Show" |
 | `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
 | `DateField`, `YearField` | | Typed input first, calendar second |
 | `Select`, `ComboBox`, `MultiSelect` | error, hint, off | `ComboBox`: free text with suggestions. `MultiSelect`: a filter, its button shows the label and the number of chosen values. `Select` and `MultiSelect` are buttons, which have no `aria-invalid`: the error is in their description |
+| `SegmentedButtons` | | Two to four short choices in one row, buttons with `aria-pressed`. Works at once |
 | `Checkbox`, `RadioGroup`, `Switch` | error, hint, off | `Checkbox`: "yes" is orange, "pick" only selects something and is ink. A `Switch` works at once and has no error |
 | `FileDrop` | idle, over, off | Always with a button |
 | `Dialog`, `AlertDialog`, `SidePanel` | `AlertDialog`: `aboveDialogs`, only for `D-LOCK-WARNING` | Name is required by type |
@@ -1395,7 +1406,7 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 
 ## 17. Languages and formats
 
-- **Library:** Lingui 6, messages compiled at build time. It must pass the CSP without `eval` (not verified; slice 1 proves it). Second choice: i18next.
+- **Library:** Lingui 6, messages compiled at build time. It passes the CSP without `eval` (spike 1 and `ci/component-page.sh`). Second choice: i18next.
 - **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys; pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
 - **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `list.*` (tables and lists), `unit.*`.
@@ -1658,9 +1669,9 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 |---|---|
 | D6 host names, D13 name | Text key `app.name` |
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
-| Spike 1: filling by other password apps, in Firefox and on Android | Pasting and typing always work. The page names no password app |
+| Spike 1: filling by other password apps, in Firefox and on Android. No result yet ([record](../spikes/spike-1-vault-code.md)) | Pasting and typing always work. The page names no password app |
 | React Aria and the CSP: lists and dialogs in Safari on an iPhone. Lingui and the components on the component page have no report in Chromium | Slice 2 |
-| QR code: library to draw and to read it. Reading in the browser without a library is not possible everywhere (not verified) | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
+| QR code: uqr 0.1.3 draws it and passes the CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). Open: the library that reads it, and the test with paper and a real camera. No browser in CI reads a code without a library | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
 | HEIC photos | Refused with help text |
 | Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |
 | The vault can lock while the user types in ZHprivateTax, because this is no activity for the app | Warning, and return to the same field |

@@ -1,0 +1,129 @@
+import type { Locator, Page, TestInfo } from "@playwright/test";
+import { placesOfCode, watchRequests } from "./codeSearch.ts";
+import { hideCodes, isCode } from "./codeText.ts";
+import { expect, test as base } from "./listeners.ts";
+
+// Enters a vault code (part 10, section 10.1; part 11, section 7.4). The page makes the code, and only
+// the memory of the test keeps it. A test with a code takes its "test" from here.
+
+/** At once like a password app, from the clipboard, or key by key. */
+export const WAYS = ["password app", "paste", "typing"] as const;
+export type Way = (typeof WAYS)[number];
+
+/** Not "fill": its line in a log shows the value. */
+async function put(field: Locator, text: string): Promise<void> {
+  await expect(field).toBeEditable();
+  await field.evaluate((element, value) => {
+    if (
+      element instanceof HTMLInputElement ||
+      element instanceof HTMLTextAreaElement
+    ) {
+      element.value = value;
+    }
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  }, text);
+}
+
+/** Copies in a second tab, as from another program. */
+async function paste(page: Page, field: Locator, text: string): Promise<void> {
+  const other = await page.context().newPage();
+  await other.setContent('<textarea aria-label="TEST copy"></textarea>');
+  const source = other.getByRole("textbox", { name: "TEST copy" });
+  await put(source, text);
+  await source.press("ControlOrMeta+a");
+  await source.press("ControlOrMeta+c");
+  await other.close();
+  await page.bringToFront();
+  await field.press("ControlOrMeta+v");
+}
+
+/** The code of a test. No function gives it away, so a test cannot print it. */
+export class VaultCode {
+  readonly #page: Page;
+  readonly #requests: string[];
+  readonly #codes = new Set<string>();
+  #code: string | undefined;
+
+  constructor(page: Page) {
+    this.#page = page;
+    this.#requests = watchRequests(page);
+  }
+
+  /** Takes the new code from the field that shows it. */
+  async readFrom(field: Locator): Promise<void> {
+    let text = "";
+    await expect
+      .poll(async () => {
+        text = await field.inputValue();
+        return isCode(text) && !this.#codes.has(text);
+      })
+      .toBe(true);
+    this.#code = text;
+    this.#codes.add(text);
+    // A search that finds nothing must first find the code in the place where it is.
+    if (!(await this.places()).includes("field")) {
+      throw new Error("The search does not find the vault code in its field.");
+    }
+  }
+
+  async enter(field: Locator, way: Way): Promise<void> {
+    const code = this.#code;
+    if (code === undefined) throw new Error("No page showed a vault code yet.");
+    await expect(field).toHaveValue("");
+    if (way === "password app") await put(field, code);
+    else if (way === "paste") await paste(this.#page, field, code);
+    else {
+      await field.focus();
+      await this.#page.keyboard.type(code);
+    }
+    await expect
+      .poll(async () => (await field.inputValue()) === code)
+      .toBe(true);
+  }
+
+  /** The names of all places that hold a code of this test now. */
+  async places(): Promise<string[]> {
+    const found: string[] = [];
+    for (const code of this.#codes) {
+      found.push(...(await placesOfCode(this.#page, this.#requests, code)));
+    }
+    return [...new Set(found)].sort();
+  }
+}
+
+/** The message of a red "expect" can hold the text of the page. */
+function hideInErrors(testInfo: TestInfo): void {
+  for (const error of testInfo.errors) {
+    for (const [key, value] of Object.entries(error)) {
+      if (typeof value === "string") {
+        Object.assign(error, { [key]: hideCodes(value) });
+      }
+    }
+  }
+}
+
+interface OfTheTest {
+  vaultCode: VaultCode;
+}
+
+export const test = base.extend<OfTheTest>({
+  // A trace holds each typed text, and a picture shows the code. ci/component-page.sh proves with
+  // planted faults that no log and no report of these tests holds one.
+  trace: "off",
+  screenshot: "off",
+  video: "off",
+
+  vaultCode: async ({ page }, use, testInfo) => {
+    const vaultCode = new VaultCode(page);
+    await use(vaultCode);
+    hideInErrors(testInfo);
+    const places = await vaultCode.places();
+    if (places.length === 0) return;
+    // After a red test, Playwright writes the texts of the page into a file.
+    await page.goto("about:blank");
+    throw new Error(`The vault code stayed in: ${places.join(", ")}`);
+  },
+});
+
+export { expect } from "./listeners.ts";

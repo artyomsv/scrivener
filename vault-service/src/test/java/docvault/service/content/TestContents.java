@@ -1,11 +1,18 @@
 package docvault.service.content;
 
+import docvault.pack.api.Money;
+import docvault.pack.api.OwnEntry;
 import docvault.service.document.UploadContentV1;
 import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.Page;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadContentV1.Statement;
 import docvault.service.document.UploadFormat;
+import docvault.service.period.FilingContentV1;
+import docvault.service.period.FilingFormat;
+import docvault.service.period.PeriodContentV1;
+import docvault.service.period.PeriodContentV1.NotNeeded;
+import docvault.service.period.PeriodFormat;
 import docvault.service.vault.UnlockMethodContentV1;
 import docvault.service.vault.UnlockMethodFormat;
 import docvault.service.vault.VaultContentV1;
@@ -13,6 +20,7 @@ import docvault.service.vault.VaultContentV1.Person;
 import docvault.service.vault.VaultContentV1.Role;
 import docvault.service.vault.VaultFormat;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -73,13 +81,39 @@ final class TestContents {
     static final UnlockMethodContentV1 UNLOCK_METHOD =
             new UnlockMethodContentV1("TEST-label", Optional.of(1));
 
+    static final PeriodContentV1 PERIOD =
+            new PeriodContentV1(
+                    1970,
+                    "TEST-pack",
+                    List.of(
+                            new NotNeeded("TEST-pack.check.a", Instant.EPOCH),
+                            new NotNeeded("TEST-pack.check.b", Instant.ofEpochMilli(1))));
+
+    static final FilingContentV1 FILING =
+            new FilingContentV1(
+                    "TEST-version",
+                    List.of(
+                            new OwnEntry(
+                                    "TEST-pack.own.a",
+                                    Optional.of(new Money(new BigDecimal("0.01"), "CHF")),
+                                    Optional.empty(),
+                                    Optional.of("TEST-note")),
+                            new OwnEntry(
+                                    "TEST-pack.own.b",
+                                    Optional.empty(),
+                                    Optional.of("TEST-text"),
+                                    Optional.empty())),
+                    Optional.of("00".repeat(32)));
+
     private TestContents() {}
 
     static List<Case<?>> all() {
         return List.of(
                 new Case<>(new UploadFormat(), UPLOAD),
                 new Case<>(new VaultFormat(), VAULT),
-                new Case<>(new UnlockMethodFormat(), UNLOCK_METHOD));
+                new Case<>(new UnlockMethodFormat(), UNLOCK_METHOD),
+                new Case<>(new PeriodFormat(), PERIOD),
+                new Case<>(new FilingFormat(), FILING));
     }
 
     static UUID id(int number) {

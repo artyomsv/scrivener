@@ -34,10 +34,30 @@ class LoginPaths {
         if (!permitted) {
             return;
         }
+        if (route == Route.AUTH_LOGOUT) {
+            // Here, so that each logout does it, also one without a login or without Keycloak.
+            VaultCookie.delete(context);
+        }
         if (route == Route.AUTH_CALLBACK || route == Route.AUTH_LOGOUT) {
             context.addHeadersEndHandler(result -> leadToTheStartPage(context.response()));
         }
         context.next();
+    }
+
+    /** A person opens these three paths as a page. A script says that it is one. */
+    static boolean isPage(RoutingContext context) {
+        return switch (Route.of(context.request().path())) {
+            case AUTH_LOGIN, AUTH_CALLBACK, AUTH_LOGOUT -> !LoginCheck.isScript(context);
+            default -> false;
+        };
+    }
+
+    /**
+     * Without Keycloak nobody can log in, and a page must not show JSON. The welcome page gets the
+     * reason from /api/me. The target is a fixed text, and it does not lead back here by itself.
+     */
+    static void leadToTheWelcomePage(HttpServerResponse response) {
+        response.setStatusCode(302).putHeader(HttpHeaders.LOCATION, "/welcome").end();
     }
 
     /** The queries of these paths are not those of QueryRules. */

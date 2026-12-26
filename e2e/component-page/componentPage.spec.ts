@@ -1,5 +1,13 @@
 import { expect, test } from "../fixtures/listeners.ts";
-import { compareWithMock, open, PICTURES, shownChoice, VIEWS } from "./page.ts";
+import {
+  clickChoice,
+  compareWithMock,
+  open,
+  PAGE,
+  PICTURES,
+  shownChoice,
+  VIEWS,
+} from "./page.ts";
 
 for (const { name, theme, width, height } of VIEWS) {
   for (const language of ["en", "de"]) {
@@ -47,8 +55,36 @@ test("a button that is off gets the focus and says its reason", async ({
   await part.screenshot({ path: `${PICTURES}/hover-and-focus.png` });
 });
 
+test("each line of a full-width button stands in the middle", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page, "light", "en");
+  const button = page.getByRole("button", { name: /^TEST button with so/ });
+  const offsets = await button.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return [...range.getClientRects()].map((line) =>
+      Math.abs(line.left + line.right - box.left - box.right),
+    );
+  });
+  expect(offsets.length).toBeGreaterThan(1);
+  expect(Math.max(...offsets)).toBeLessThanOrEqual(2);
+});
+
 test("the page keeps only its fixed names in the browser", async ({ page }) => {
-  await open(page, "dark", "de");
+  await page.goto(PAGE);
+  for (const [theme, language] of [
+    ["dark", "de"],
+    ["light", "en"],
+    ["dark", "de"],
+  ] as const) {
+    await clickChoice(page, theme, language);
+    await expect(shownChoice(page)).toHaveText(
+      `Theme: ${theme}. Language: ${language}.`,
+    );
+  }
   await page.reload();
   await expect(shownChoice(page)).toHaveText("Theme: dark. Language: de.");
   const names = await page.evaluate(() => [

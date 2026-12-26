@@ -11,10 +11,15 @@
   font-weight: 600;
   gap: var(--space-2);
   line-height: 1.2;
-  text-align: left;
+  text-align: center;
   transition:
     background-color var(--motion-fast),
     color var(--motion-fast);
+}
+
+/* The second line starts below the first one, beside the icon. */
+.button:has(> svg) {
+  text-align: left;
 }
 
 .link {
