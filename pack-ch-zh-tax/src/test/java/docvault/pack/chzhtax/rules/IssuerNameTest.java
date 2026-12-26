@@ -23,6 +23,9 @@ class IssuerNameTest {
         "TKB, Musterer Kantonalbank, false",
         "TKBX, Test Kantonalbank, false",
         "Bank TEST, TEST-bank, true",
+        "TEST Bänk, TEST Bank, true",
+        "TEST Zuercher, TEST Zürcher, true",
+        "TEST Zurcher, TEST Zürcher, true",
         "Kantonalbank Tèstürich, Testurcher Kantonalbank, true",
         "TEST-bank, TEST-insurer, false",
         "TEST-1-bank, TEST-2-bank, false",
@@ -42,10 +45,17 @@ class IssuerNameTest {
         "TEST Bank A.G., TEST Bank AG",
         "TEST Bank G.m.b.H., TEST Bank GmbH",
         "TEST Bank S.à r.l., TEST Bank Sàrl",
+        "TEST Bank S.A.R.L., TEST Bank",
+        "TEST Bank S. A., TEST Bank",
+        "TEST Bank (S.A.), TEST Bank",
+        "TEST Bank/S.A., TEST Bank",
+        "S.A. TEST Bank, TEST Bank",
+        "S. A. TEST Bank, TEST Bank",
+        "SA TEST Bank, TEST Bank",
         "TEST Bruecke, TEST Brücke",
-        "TEST Bruecke, TEST Brucke",
-        "TEST Baeckerei Moewe, TEST Bäckerei Möwe",
-        "TEST Braeuer, TEST Bräuer",
+        "TEST Bruecke, TEST Bru\u0308cke",
+        "TEST BAECKEREI MOEWE, TEST Bäckerei Möwe",
+        "TEST Bánk, TEST Bank",
         "TEST-Bank, test bank"
     })
     void anotherFormIsTheSameName(String one, String other) {
@@ -55,9 +65,13 @@ class IssuerNameTest {
     @ParameterizedTest
     @CsvSource({
         "TEST Bauer, TEST Baur",
-        "TEST Banque, TEST Banqu",
+        "TEST Michael, TEST Michal",
+        "TEST Joe, TEST Jo",
+        "TEST AEK, TEST AK",
+        "TEST Zurcher, TEST Zürcher",
         "TEST S.B. Bank, TEST Bank",
-        "S.A. TEST, TEST",
+        "S. A. B. TEST, B. TEST",
+        "B. S. A. TEST, B. TEST",
         "TEST Bank A, TEST Bank B"
     })
     void twoNamesStayTwo(String one, String other) {

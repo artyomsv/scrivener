@@ -61,12 +61,12 @@ final class ChecklistOwners {
                         paper.personId().stream(),
                         paper.values().stream().flatMap(value -> value.personId().stream()))
                 .distinct()
-                .filter(person -> row.per() != ChecklistRow.Per.CHILD || canBeAChild(person));
+                .filter(person -> row.per() != ChecklistRow.Per.CHILD || isAChild(person));
     }
 
-    /** A person that no year knows can be a child who is gone. */
-    private boolean canBeAChild(UUID personId) {
-        return here.getOrDefault(personId, before.getOrDefault(personId, CHILD)).equals(CHILD);
+    /** A person that no year knows is no child here: better one question too many than none. */
+    private boolean isAChild(UUID personId) {
+        return CHILD.equals(here.getOrDefault(personId, before.get(personId)));
     }
 
     /**

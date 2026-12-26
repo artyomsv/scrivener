@@ -71,6 +71,23 @@ class ChecklistBothYearsTest {
         assertEquals(Optional.of(TestYear.PARTNER), pass.personId());
     }
 
+    /** Two papers of this year answer two of the last, whoever of the two each one is of. */
+    @ParameterizedTest
+    @CsvSource({"pillar3a, pillar3a_certificate", "salary_again, salary_certificate"})
+    void twoPapersThatNameNobodyAnswerTheOnesOfBothPersons(String row, String type) {
+        TestYear before =
+                TestYear.couple()
+                        .document(ofPartner("old", type, "TEST Issuer"))
+                        .document(nobody(type, "TEST Issuer"));
+        TestYear year =
+                TestYear.couple()
+                        .document(ofNobody(own("one", type, "TEST Issuer")))
+                        .document(ofNobody(own("two", type, "TEST Issuer")));
+
+        assertEquals(0, missing(year, before, row));
+        assertEquals(2, missing(TestYear.couple(), before, row));
+    }
+
     @ParameterizedTest
     @CsvSource({"transport, transport_pass", "pillar3a, pillar3a_certificate"})
     void aPaperOfThePartnerAnswersOneOfTheLastYearThatNamedNobody(String row, String type) {
@@ -178,14 +195,23 @@ class ChecklistBothYearsTest {
     @Test
     void aChildcarePaperThatNamesNoChildAsksForEachChild() {
         TestYear before = withChild().document(childcare(TestYear.PRIMARY, null));
-        TestYear ofPartner =
-                TestYear.couple()
-                        .person(TestYear.CHILD, "CHILD", 2020)
-                        .document(childcare(TestYear.PARTNER, null));
+        TestYear ofPartner = TestYear.couple().document(childcare(TestYear.PARTNER, null));
 
-        assertEquals(1, missing(withChild(), before, "childcare"));
+        assertEquals(2, missing(withTwoChildren(), before, "childcare"));
         // Also when this parent is gone.
-        assertEquals(1, missing(withChild(), ofPartner, "childcare"));
+        assertEquals(2, missing(withTwoChildren(), ofPartner, "childcare"));
+    }
+
+    /** Nobody can say if it was a child. So it is asked once too often, and not once too few. */
+    @Test
+    void aPersonThatNoYearKnowsIsNoChild() {
+        TestYear before = TestYear.single().document(childcare(TestYear.id("TEST-removed"), null));
+
+        assertEquals(2, missing(withTwoChildren(), before, "childcare"));
+    }
+
+    private static TestYear withTwoChildren() {
+        return withChild().person(TestYear.id("TEST-second"), "CHILD", 2021);
     }
 
     private static TestYear withChild() {

@@ -53,7 +53,7 @@ class ChecklistIdTest {
                 PREFIX + "salary." + hashOf(TestYear.PRIMARY + "|"),
                 items(TestYear.single().facts()).getFirst().id());
         assertEquals(
-                PREFIX + "debt." + hashOf(TestYear.PRIMARY + "|testbank"),
+                PREFIX + "debt." + hashOf(TestYear.PRIMARY + "|testbaenk"),
                 idOfDebt("TEST Bänk AG"));
     }
 
@@ -63,7 +63,7 @@ class ChecklistIdTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"TEST Bank", "test bank ag", "TEST-Bank SA", "TEST Bänk GmbH"})
+    @ValueSource(strings = {"TEST Bank", "test bank ag", "TEST-Bank SA", "TEST Bánk GmbH"})
     void anotherFormOfTheNameIsTheSameIssuer(String name) {
         assertEquals(idOfDebt("TEST Bank AG"), idOfDebt(name));
     }

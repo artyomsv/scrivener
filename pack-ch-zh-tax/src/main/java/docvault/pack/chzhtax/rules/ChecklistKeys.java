@@ -63,12 +63,13 @@ final class ChecklistKeys {
     /** The papers of this year. */
     Map<ChecklistKey, List<DocumentFact>> papers(ChecklistRow row) {
         boolean looksBack = row.need() == Need.AS_LAST_YEAR || row.need() == Need.AGAIN;
-        return grouped(row, of(row, facts), looksBack ? named(row, before(row)) : Map.of());
+        return grouped(
+                row, of(row, facts), looksBack ? ownersByIssuer(row, before(row)) : Map.of());
     }
 
     /** The papers of the year before, without those of persons who are gone. */
     Map<ChecklistKey, List<DocumentFact>> papersBefore(ChecklistRow row) {
-        return grouped(row, before(row), named(row, of(row, facts)));
+        return grouped(row, before(row), ownersByIssuer(row, of(row, facts)));
     }
 
     private static List<DocumentFact> of(ChecklistRow row, YearFacts year) {
@@ -82,12 +83,16 @@ final class ChecklistKeys {
                 .toList();
     }
 
-    /** Who has a paper of each issuer. */
-    private Map<String, List<UUID>> named(ChecklistRow row, List<DocumentFact> papers) {
+    /** Whose papers of each issuer they are, without a look at the other year. */
+    private Map<String, List<UUID>> ownersByIssuer(ChecklistRow row, List<DocumentFact> papers) {
+        List<UUID> expected = persons(row);
         Map<String, List<UUID>> persons = new HashMap<>();
         papers.forEach(paper ->
                 persons.computeIfAbsent(issuer(row, paper), none -> new ArrayList<>())
-                        .addAll(owners.named(row, paper).toList()));
+                        .addAll(
+                                owners.of(row, paper, expected).stream()
+                                        .flatMap(Optional::stream)
+                                        .toList()));
         return persons;
     }
 
