@@ -80,7 +80,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value: SQL is a private constant of its class, made only from texts and constants of this class, and goes unchanged into a call |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault`, `SessionOwner` and `DeletionTask` implement `KnownUser` (02, section 4) |
-| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. A path with `V+F` is a fault until the filter for step 13 (03, section 2) exists. The path is a plain text in `@Path`. Its operation ID has an entry in the isolation list `isolation.yaml` (section 6.2) |
+| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. It has `@FreshCheck` exactly when the state there names `V+F`, with the purposes of the table in part 01, section 14. The two documents must name the same actions. The path is a plain text in `@Path`. Its operation ID has an entry in the isolation list `isolation.yaml` (section 6.2) |
 | T-ARC-09 | All GET methods are in the list `arch/src/test/resources/get-methods.txt` with "no effect", "access log line", "logout" or "fresh login". No other entry kind exists. Only `/api/auth/logout` has "logout", and only `/api/auth/login` has "fresh login" |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
@@ -91,7 +91,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-16 | Each module with tests has one tier |
 | T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are not older than 180 days (T). The version of a library in the catalogue is in a lock file, or the library is in none |
 | T-ARC-18 | Dependabot covers each folder with a Dockerfile, `package.json`, Gradle or Python lock file, workflow or own action, and names no folder without one. Its settings follow part 11, section 4.9 |
-| T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the login of people has exactly the scopes of part 09, section 11.2; the audience is set; only `docvault-accounts` has a right in Keycloak, and only the one of part 09, section 11.1 |
+| T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the login of people has exactly the scopes of part 09, section 11.2; the file has no other names for the levels of a login, no passkey in place of the password, no other login service, no policy for clients, no mapper at `docvault-web` and no own scope but the empty `offline_access` (part 01, section 12.2); the audience is set; only `docvault-accounts` has a right in Keycloak, and only the one of part 09, section 11.1. The rule reads only this file, so it cannot see a change in the running Keycloak |
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T). No file of the product or under `deploy/` turns one on, and each has a reason |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default. Each variable has the form `${NAME:?text}`, no password is a value in the environment, and each secret is a file in `./secrets/` |
@@ -569,6 +569,7 @@ Rules:
 | T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
 | T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address; `GET /api/ai/providers` gives only the providers that are on, without price and address | 1, 2 |
 | T-OPS-19 | `after-restore.sql` (part 09, section 21): each change of the list, for all users and no more; a second run changes nothing; a missing or wrong AI cost, another role, another database and a fault in the middle change nothing; row-level security stays forced; a new table without a decision is red | 3 |
+| T-OPS-20 | Virus signatures (part 09, section 14.4), `ci/test-signatures.sh`. A damaged, half, forged, future or older set never becomes `current`, and a failed load keeps the old set. The link moves only to a complete set. The log warns from 3 days on and shows an error from 6 days on. A new start does not ask the servers again. The job has no secret, no port and no other volume. At night with the real servers | 3 |
 
 ---
 
@@ -786,7 +787,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-OPS-20 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |

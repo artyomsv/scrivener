@@ -11,6 +11,7 @@ from docproc.channel import Channel
 from docproc.contract import Contract
 from docproc.job import Job, TimeOver, Worker
 from docproc.leftovers import adopt_orphans
+from docproc.scan import no_virus_scan, scan_with
 
 # Only these two come from the runner (part 04, section 15.3).
 URL = "DOCVAULT_GATEWAY_URL"
@@ -25,13 +26,14 @@ _OLDEST_TIME = 1_796_083_200
 # From <sys/prctl.h>.
 _GET_DUMPABLE, _SET_DUMPABLE = 3, 4
 
-# The work of SCAN comes with artyomsv/scrivener#376 and artyomsv/scrivener#377, the one of OCR with
-# artyomsv/scrivener#396 to artyomsv/scrivener#400. A type without a worker ends as "internal_error".
-WORKERS: Mapping[str, Worker] = {}
+# SCAN ends as "internal_error" until artyomsv/scrivener#376 brings the virus scan: no file is clean
+# without one. The work of OCR comes with artyomsv/scrivener#396 to artyomsv/scrivener#400, and a type
+# without a worker also ends like this.
+WORKERS: Mapping[str, Worker] = {"SCAN": scan_with(no_virus_scan)}
 
 
 def hide_memory() -> None:
-    """No other process of the same user can look into this one: a file can take over its parser.
+    """No other process of the same user can read the memory of this one: a file can take over its parser.
 
     A new program that this one starts does not have the setting. A plain fork would have a copy of
     the keys, so a worker is always a new program.

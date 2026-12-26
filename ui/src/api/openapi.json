@@ -1062,6 +1062,29 @@
     "/api/auth/login": {
       "get": {
         "operationId": "loginStart",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "prompt",
+            "schema": {
+              "enum": [
+                "login"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ui_locales",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "302": {
             "description": "The browser opens another page"
@@ -1613,6 +1636,10 @@
           "state_conflict",
           "vault_capacity_reached",
           "vault_locked"
+        ],
+        "x-fresh-check": [
+          "REPLACE_VAULT_CODE",
+          "REPLACE_RECOVERY_KEY"
         ],
         "x-idempotent": true,
         "x-needs": "S"

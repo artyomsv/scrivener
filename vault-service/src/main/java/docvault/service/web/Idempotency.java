@@ -21,6 +21,7 @@ import java.util.function.Function;
 public class Idempotency {
 
     private static final String KEY = Idempotency.class.getName();
+    private static final String REPEATED = KEY + ".repeated";
 
     private final CurrentVertxRequest request;
     private final IdempotencyDao keys;
@@ -31,6 +32,11 @@ public class Idempotency {
         this.request = request;
         this.keys = keys;
         this.kept = limits.idempotency();
+    }
+
+    /** This request only read the record that an earlier one made. */
+    public static boolean wasRepeated(RoutingContext context) {
+        return context.get(REPEATED) != null;
     }
 
     /** IdempotencyFilter has read the key of this request. */
@@ -63,6 +69,7 @@ public class Idempotency {
                 || !MessageDigest.isEqual(first.bodyCheck(), key.bodyCheck())) {
             throw new Refusal(ErrorCode.IDEMPOTENCY_CONFLICT);
         }
+        request.getCurrent().put(REPEATED, true);
         return read.apply(first.recordId()).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
     }
 }

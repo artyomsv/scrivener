@@ -70,6 +70,9 @@ public enum LogEvent {
     /** A year cannot be opened. The other years of the vault can. */
     PERIOD_CONTENT_DAMAGED,
 
+    /** An alarm: a newer build wrote a record, or somebody changed it. Nothing is written over. */
+    RECORD_FORMAT_UNKNOWN,
+
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;
 
