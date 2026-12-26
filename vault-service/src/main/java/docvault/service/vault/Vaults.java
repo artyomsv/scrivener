@@ -14,7 +14,7 @@ public class Vaults {
     private final VaultDao dao;
 
     @Inject
-    Vaults(VaultDao dao) {
+    public Vaults(VaultDao dao) {
         this.dao = dao;
     }
 

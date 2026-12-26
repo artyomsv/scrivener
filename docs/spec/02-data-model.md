@@ -115,7 +115,7 @@ public class Sql {
         return run(appPool, currentUser.requireSub(), work);
     }
 
-    /** Work without a request: only for an open vault or a deletion task. */
+    /** Work without a request: only for an open vault, an ended session or a deletion task. */
     public <T> T asKnownUser(KnownUser user, Work<T> work) {
         return run(appPool, user.sub(), work);
     }
@@ -167,7 +167,7 @@ public class Sql {
 Rules:
 
 1. The `true` in `set_config` limits the user to this transaction. A pooled connection cannot keep the last user.
-2. `KnownUser` is an interface with one method, `sub()`. Only `OpenVault` and `DeletionTask` implement it. A test in `arch` checks this list.
+2. `KnownUser` is an interface with one method, `sub()`. Only `OpenVault`, `SessionOwner` and `DeletionTask` implement it. `SessionOwner` takes its `sub` from the signed token of a logout or from a session row whose time is over. A test in `arch` checks this list.
 3. Isolation level: `READ COMMITTED`. A place that reads and then writes locks the row (`FOR UPDATE`) or compares the version in the `UPDATE`.
 4. SQL is a constant text block with `?` only. No text is joined into SQL, except fixed column lists of the same class.
 5. Nested calls are refused. A service method that needs several DAO calls opens one `asUser` block and hands the `Tx` to each DAO.
@@ -232,13 +232,14 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `KeyChangeDao` | `key_change`, `old_vault_key` | app |
 | `DataKeyDao` | `data_key` | app |
 | `VaultSessionDao`, `UnlockCheckDao` | `session.*` | app; `VaultSessionSweepDao` worker |
-| `StoredObjectDao` | `stored_object` | app; `ObjectPurgeDao` worker |
+| `StoredObjectDao`, `FileDeletionDao` | `stored_object` | app; `ObjectPurgeDao` worker |
 | `UploadDao`, `PageSetDao`, `DocumentDao`, `ValueSetDao`, `SplitPlanDao` | same names | app |
 | `IndexSnapshotDao` | `index_snapshot` | app |
 | `JobDao` | `job`, `job_attempt`, `job_result` | app; `JobWorkDao` worker |
 | `ConsentDao`, `AiMonthDao` | `consent`, `ai_month` | app; `AiWorkDao` worker |
 | `AgentRunDao`, `ProposalDao`, `OpenQuestionDao` | same names | app |
 | `PeriodDao`, `FilingDao`, `FrozenFilingDao` | same names | app |
+| `RowDeletionDao` | `upload`, `document`: locks and IDs for their deletion | app |
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
@@ -488,7 +489,7 @@ CREATE TABLE audit.access_log (
   CONSTRAINT access_log_action_ck CHECK (action ~ '^[A-Z][A-Z_]{2,39}$'),
   CONSTRAINT access_log_reason_ck CHECK (reason IS NULL OR (action = 'VAULT_LOCKED' AND reason IN
     ('IDLE', 'TOTAL', 'USER_LOCK', 'USER_LOCK_ALL', 'USER_ENDED_SESSION', 'LOGOUT', 'LOGIN_CHANGED',
-     'METHOD_REMOVED', 'ACCOUNT_CLOSING')))
+     'METHOD_REMOVED', 'ACCOUNT_CLOSING', 'UNLOCK_FAILED')))
 );
 CREATE INDEX access_log_user_ix ON audit.access_log (log_user_id, id DESC);
 CREATE INDEX access_log_at_ix   ON audit.access_log (at);
@@ -599,6 +600,7 @@ CREATE TABLE vault.deletion_task (
   CONSTRAINT deletion_task_type_ck   CHECK (target_type IN ('ACCOUNT', 'PERIOD', 'UPLOAD', 'DOCUMENT', 'AGENT_RUN',
     'FROZEN_FILING', 'UNLOCK_METHOD')),
   CONSTRAINT deletion_task_target_ck CHECK ((target_type = 'ACCOUNT') = (target_id IS NULL)),
+  CONSTRAINT deletion_task_vault_ck  CHECK (vault_id IS NOT NULL OR target_type = 'ACCOUNT'),
   CONSTRAINT deletion_task_step_ck   CHECK (step IN ('NEW', 'LOCKED_OUT', 'KEYS', 'OBJECTS', 'ROWS', 'LOGIN', 'LISTED')),
   CONSTRAINT deletion_task_state_ck  CHECK (state IN ('PLANNED', 'RUNNING', 'DONE', 'CANCELLED')),
   CONSTRAINT deletion_task_done_ck   CHECK ((state IN ('DONE', 'CANCELLED')) = (finished_at IS NOT NULL))
@@ -1028,7 +1030,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   vault.app_user, vault.vault, vault.unlock_method, vault.data_key,
   vault.page_set, vault.value_set, vault.split_plan,
   vault.job, vault.job_attempt, vault.job_result, vault.consent, vault.ai_month,
-  vault.agent_run, vault.proposal, vault.open_question, vault.deletion_task
+  vault.agent_run, vault.proposal, vault.open_question
   TO docvault_app;
 
 -- No session or check moves to another vault, user or login, and no session gets a later total end.
@@ -1050,6 +1052,10 @@ GRANT UPDATE (locked_content) ON vault.frozen_filing TO docvault_app;
 -- No file moves to another vault or record. A new name and format come only with a new encryption.
 GRANT SELECT, INSERT, DELETE ON vault.stored_object TO docvault_app;
 GRANT UPDATE (object_name, format_version, state, stored_at, delete_after) ON vault.stored_object TO docvault_app;
+
+-- No deletion task gets another user, vault, target or time.
+GRANT SELECT, INSERT, DELETE ON vault.deletion_task TO docvault_app;
+GRANT UPDATE (step, state, finished_at) ON vault.deletion_task TO docvault_app;
 
 -- Nobody changes an old key, and a key change goes only with its vault.
 GRANT SELECT, INSERT, DELETE ON vault.old_vault_key TO docvault_app;
@@ -1106,6 +1112,10 @@ CREATE POLICY own_vault ON session.vault_session AS RESTRICTIVE FOR INSERT TO do
 CREATE POLICY own_vault ON session.unlock_check AS RESTRICTIVE FOR INSERT TO docvault_app
   WITH CHECK (vault.may_access(vault_id));
 
+-- the vault and the target of a deletion task go to the delete list, so they are never those of another user
+CREATE POLICY own_vault ON vault.deletion_task AS RESTRICTIVE FOR INSERT TO docvault_app
+  WITH CHECK (vault_id IS NULL OR vault.may_access(vault_id));
+
 -- access log: by the random log ID
 ALTER TABLE audit.access_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit.access_log FORCE ROW LEVEL SECURITY;
@@ -1130,7 +1140,7 @@ CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
 | `vault.ai_month` | all | - | `input_tokens`, `output_tokens`, `cost_micros`, `reserved_micros` | - | Settle the cost |
 | `vault.deletion_task` | all | - | - | yes | Pick the next task, purge |
 | `vault.idempotency_key` | `sub`, `key_hash`, `expires_at` | - | - | yes | `IdempotencyPurge` |
-| `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep`, back-channel logout, vault cookie with the login of another user (01, section 10.4) |
+| `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep` (only finds the users), back-channel logout, vault cookie with the login of another user (01, section 10.4) |
 | `session.unlock_check` | `id`, `sub`, `state`, `expires_at` | - | - | yes | `SessionSweep` |
 | `ops.runner_state` | all | all | all | yes | Runner heartbeat |
 | `ops.flyway_schema_history` | `installed_rank`, `version`, `success` | - | - | - | Start check 5 (09, section 13) |
@@ -1580,6 +1590,15 @@ One transaction with the application role:
 
 After the commit: delete the S3 objects, write the delete list, set the task to `DONE`. A crash here is repaired by `DeletionRun`.
 
+The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of the user starts at `ROWS`. A planned one starts at `NEW`, and `DeletionRun` does steps 1 to 4 of the list above when it is due. Rules:
+
+- The transaction locks the upload first, then changes the task. The end of an upload has the same order (part 05, section 3.4). So either the planned task is cancelled and the upload stays, or the upload is gone.
+- After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
+- An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
+- A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
+- A fault of S3 leaves the task where it is. The next round tries it again. When the fault is one of the whole storage, the round ends.
+- A deletion by the clock writes no line to the access log: the user never had this upload as a document.
+
 | Target | Special rule |
 |---|---|
 | Document | If it is not the last document of its upload, only the document and its value sets go. The file and the page sets stay until the last document is deleted |
@@ -1622,6 +1641,9 @@ One small JSON file per deletion in the bucket `control`:
   "at": "1970-01-01T00:00:00Z"
 }
 ```
+
+- The name of the file is the ID of the task, and the day is the one of `at`. So a second try on the same day replaces the file. On the next day it adds one, which does no harm.
+- `at` is the time of the database after the rows were gone, with its parts of a second. A rounded time could lie before a backup that still has the rows.
 
 After a restore, and before the first login is possible, a command of `vault-service` reads all files whose time is after the backup:
 
@@ -1800,7 +1822,7 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM4 | `V3` table `vault`, `may_access`, first policies, `VaultDao`, `VaultRef` | DM3 | Two `TEST-` users: each sees only its vault, also with raw SQL |
 | DM5 | Column list test and policy test | DM4 | A new column without a line in the file makes the test red |
 | DM6 | `V8`: methods, data keys, key change, epoch trigger | DM4 | Epoch test with two connections passes |
-| DM7 | `V9` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it with the worker role |
+| DM7 | `V9` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it as its user, with a line in the access log |
 | DM8 | `V6` access log, `AccessLogDao`, clean-up role; `V7` idempotency keys | DM4 | Log test passes; the same key twice for one `sub` gives one row |
 | DM9 | `V11` stored objects, S3 client, write in three steps | DM6, 01: stream format | A stop between the steps leaves no row in `STORED` without an object |
 | DM10 | Padding frame and `RecordFormat` with one type (`upload`) | DM6 | Padding test passes; the `TEST-` sample `v1.bin` opens |

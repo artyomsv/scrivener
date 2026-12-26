@@ -549,7 +549,7 @@ Stored: `vault.state` = `SETUP`, `ACTIVE`, `CLOSING`. `app_user.state` = `ACTIVE
 | `DORMANT` | valid | no | After a restart. The next request with the cookie opens the vault again and gives `OPEN` |
 | `ENDED` | deleted | no (dropped within 5 s, T) | See the reasons |
 
-End reasons (fixed list, also in the access log): `IDLE`, `TOTAL`, `USER_LOCK`, `USER_LOCK_ALL`, `USER_ENDED_SESSION`, `LOGOUT`, `LOGIN_CHANGED`, `METHOD_REMOVED`, `ACCOUNT_CLOSING`.
+End reasons (fixed list, also in the access log): `IDLE`, `TOTAL`, `USER_LOCK`, `USER_LOCK_ALL`, `USER_ENDED_SESSION`, `LOGOUT`, `LOGIN_CHANGED`, `METHOD_REMOVED`, `ACCOUNT_CLOSING`, `UNLOCK_FAILED`.
 
 The open vault leaves the memory when its last session ends. Jobs without a packet then go to `WAITING_UNLOCK`.
 

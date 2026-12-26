@@ -30,10 +30,11 @@ import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
  * itself and no port of this machine, because the client refuses a loopback address. This works
  * where Docker runs on the same Linux machine, as in CI.
  */
-final class TestObjectStore implements AutoCloseable {
+public final class TestObjectStore implements AutoCloseable {
 
     static final String VAULT = "vault";
-    static final String WITH_VERSIONS = "with-versions";
+    static final String CONTROL = "control";
+    public static final String WITH_VERSIONS = "with-versions";
     static final String FOR_LISTS = "for-lists";
 
     /** Exists, but the key of the app has no right for it. */
@@ -82,7 +83,7 @@ final class TestObjectStore implements AutoCloseable {
         makeBuckets();
     }
 
-    static TestObjectStore start() {
+    public static TestObjectStore start() {
         try {
             return new TestObjectStore();
         } catch (IOException | GeneralSecurityException e) {
@@ -94,8 +95,13 @@ final class TestObjectStore implements AutoCloseable {
     }
 
     /** The client of the product with the rights of the app. */
-    S3ObjectStore open(String bucket) {
+    public S3ObjectStore open(String bucket) {
         return open(bucket, appKey);
+    }
+
+    /** The delete list with the rights of the app. */
+    public S3DeleteList openList() {
+        return S3DeleteList.open(settings(CONTROL, appKey), lookup());
     }
 
     S3ObjectStore open(String bucket, StorageKey key) {
@@ -103,7 +109,7 @@ final class TestObjectStore implements AutoCloseable {
     }
 
     /** For planted objects, and to look at what the server really holds. */
-    S3Client admin() {
+    public S3Client admin() {
         return admin;
     }
 
@@ -151,7 +157,7 @@ final class TestObjectStore implements AutoCloseable {
     /** The port is open before the storage takes a file, so the first write waits for it. */
     private void makeBuckets() throws InterruptedException {
         untilItWorks(admin::listBuckets);
-        for (String bucket : List.of(VAULT, WITH_VERSIONS, FOR_LISTS, FORBIDDEN)) {
+        for (String bucket : List.of(VAULT, CONTROL, WITH_VERSIONS, FOR_LISTS, FORBIDDEN)) {
             admin.createBucket(request -> request.bucket(bucket));
         }
         admin.putBucketVersioning(request ->
@@ -185,7 +191,7 @@ final class TestObjectStore implements AutoCloseable {
 
     private String rights() {
         String actions =
-                List.of(VAULT, WITH_VERSIONS, FOR_LISTS).stream()
+                List.of(VAULT, CONTROL, WITH_VERSIONS, FOR_LISTS).stream()
                         .map("\"Read:%1$s\", \"Write:%1$s\", \"List:%1$s\""::formatted)
                         .reduce((one, two) -> one + ", " + two)
                         .orElseThrow();

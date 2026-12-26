@@ -109,6 +109,10 @@ final class WallRows {
                 "INSERT INTO vault.index_snapshot (vault_id, padded_bytes, locked_content)"
                         + " VALUES ('{vault}', 0, '\\x01')");
         inserts.put(
+                "vault.deletion_task",
+                "INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, target_id)"
+                        + " VALUES ('{id}', '{sub}', '{vault}', 'UPLOAD', '{id}')");
+        inserts.put(
                 "vault.period",
                 "INSERT INTO vault.period (id, vault_id, locked_content)"
                         + " VALUES ('{id}', '{vault}', '\\x01')");

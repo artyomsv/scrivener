@@ -49,7 +49,7 @@ jobs:
         run: |
           echo "start=$(date +%s)" >>"$GITHUB_OUTPUT"
           images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
-          for step in java node build checks browser-set browser-reports smoke search-stack; do
+          for step in java node build checks licences browser-set browser-reports smoke search-stack; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
@@ -79,6 +79,12 @@ jobs:
           "The web server forwards /api and writes no body to a file" ci/test-web-proxy.sh --
           "The rules of the images find planted faults" ci/test-image-rules.sh --
           "Scan the images and write their parts lists" ci/image-scan.sh warn
+      # Reads the parts lists of the step above. A part that may not be public stops the push and not a
+      # merge, so here it is only a warning.
+      - name: Each part of the images may be public
+        id: licences
+        if: ${{ !cancelled() && steps.checks.outcome == 'success' }}
+        run: ci/image-licences.sh warn
       # After all others, because the stack still runs at the end and needs the ports of the steps above.
       - name: The browser tests are green in the real stack and find planted faults
         id: browser-set

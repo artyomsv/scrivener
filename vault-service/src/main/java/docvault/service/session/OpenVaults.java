@@ -184,13 +184,17 @@ public class OpenVaults {
     private <T> T use(OpenVault vault, VaultWork<T> work) {
         vault.startUse();
         try {
-            if (!places.holds(vault)) {
-                throw locked();
-            }
-            return sql.asKnownUser(vault, tx -> work.in(tx, currentOrDrop(tx, vault), vault));
+            return inUse(vault, work);
         } finally {
             vault.endUse();
         }
+    }
+
+    private <T> T inUse(OpenVault vault, VaultWork<T> work) {
+        if (!places.holds(vault)) {
+            throw locked();
+        }
+        return sql.asKnownUser(vault, tx -> work.in(tx, currentOrDrop(tx, vault), vault));
     }
 
     private VaultRef currentOrDrop(Tx tx, OpenVault vault) {
@@ -230,15 +234,22 @@ public class OpenVaults {
 
     /** Without a clear answer the key goes too. The next request with a session opens it again. */
     private Optional<Duration> timeLeftOrDrop(OpenVault vault) {
+        // A lock must not wait behind another lock, which waits for the end of running work.
+        if (!vault.tryToStartUse()) {
+            // Somebody overwrites the key now, so the vault has already left the list.
+            return Optional.empty();
+        }
         try {
             return Optional.of(
-                    use(
+                    inUse(
                             vault,
                             (tx, ref, open) ->
                                     sessions.timeLeft(tx, ref).orElseThrow(OpenVaults::locked)));
         } catch (RuntimeException e) {
             drop(vault);
             return Optional.empty();
+        } finally {
+            vault.endUse();
         }
     }
 

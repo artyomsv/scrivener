@@ -1,9 +1,10 @@
 package docvault.pack.chzhtax.rules;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
-/** The rules C21 and C22 of docs/spec/07, section 11, with the constants of 2026. */
+/** The rules C13, C21, C22 and C24 of docs/spec/07, section 11, with the constants of 2026. */
 final class DeductionRules2026 {
 
     static final List<Formula> ALL =
@@ -20,7 +21,19 @@ final class DeductionRules2026 {
                 new PartyDonations(
                         PensionFormulas.LINE + "284" + column,
                         constant("party_couple" + column),
-                        constant("party_single" + column)));
+                        constant("party_single" + column)),
+                new DebtInterest(
+                        PensionFormulas.LINE + "250" + column, constant("debt_interest_extra")),
+                twoEarners(column));
+    }
+
+    private static Formula twoEarners(String column) {
+        boolean isFederal = column.equals(".federal");
+        return new TwoEarners(
+                column,
+                isFederal ? Optional.of(constant("two_earners_rate.federal")) : Optional.empty(),
+                isFederal ? Optional.of(constant("two_earners_min.federal")) : Optional.empty(),
+                constant("two_earners_max" + column));
     }
 
     private static RuleConstant constant(String shortId) {
