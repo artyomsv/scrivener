@@ -1,11 +1,12 @@
-# Part 11, section 4.3. Three jobs build the images of the same commit with the same script and test them,
-# and the job "images gate" decides. They push nothing: no image, no database dump and no key leaves its
+# Part 11, section 4.3. Each job with images builds the images of the same commit with the same script and tests
+# them, and the job "images gate" decides. They push nothing: no image, no database dump and no key leaves its
 # machine.
 #
 # A new check is one more line in "Checks without a browser". It needs own ports, folders and names of
 # containers there. Only the browser steps are alone: a new container gives this machine a new network
 # card, and then Chromium stops its loads.
-# A new step has an id, and this id is in the list of the step "changes".
+# A new step of image-checks or component-page has an id, and this id is in the list of its step "changes".
+# The job browser-repeat starts only when it has work, so its steps need none.
 name: Images
 
 # On master it only tests, for each commit with an image input. E35-06 brings the push.
@@ -216,68 +217,76 @@ jobs:
           printf '\n### Steps\n\n' >>"$GITHUB_STEP_SUMMARY"
           ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # On its own machine with its own stack, because the 10 runs need two minutes. Without a new or changed
-  # browser test it ends in seconds. It always starts, so "images gate" can tell "no work" from "skipped".
+  # New and changed browser tests exist only on a pull request. This job says how many machines share their
+  # 10 runs. It switches the job browser-repeat off by its name when there is no such test.
+  changes:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    outputs:
+      browser-repeat: ${{ steps.tests.outputs.browser-repeat }}
+      parts: ${{ steps.tests.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the script compares two commits
+          persist-credentials: false
+      - name: New and changed browser tests, and the number of machines for them
+        id: tests
+        run: |
+          parts=0
+          if [[ $EVENT == pull_request ]]; then
+            ci/repeat-browser-tests.sh --list "$BASE" "$HEAD"
+            parts=$(ci/repeat-browser-tests.sh --parts "$BASE" "$HEAD")
+          fi
+          work=true
+          if [[ $parts == 0 ]]; then work=false; fi
+          {
+            echo "browser-repeat=$work"
+            echo "parts=[$(seq --separator , "$parts")]"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  # Each part has its own machine with its own stack and runs all listed tests, for example 4, 3 and 3 times.
+  # A red part makes the job red, and then "images gate" too.
   browser-repeat:
+    needs: changes
+    if: needs.changes.outputs.browser-repeat == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.changes.outputs.parts) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # two steps compare two commits
+          fetch-depth: 0 # the last step compares two commits
           persist-credentials: false
-      # New and changed browser tests exist only on a pull request.
-      - name: Is there work
-        id: changes
-        run: |
-          tests=""
-          if [[ $EVENT == pull_request ]]; then tests=$(ci/repeat-browser-tests.sh --list "$BASE" "$HEAD"); fi
-          echo "$tests"
-          work=true
-          if [[ -z $tests ]]; then work=false; fi
-          for step in java node build stack repeat; do
-            echo "$step=$work"
-          done | tee -a "$GITHUB_OUTPUT"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
-        id: java
-        if: steps.changes.outputs.java != 'false'
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
-        id: node
-        if: steps.changes.outputs.node != 'false'
       # Deletes docs/ and other paths of this folder, see ci/no-image-input.
       - name: Build the outputs and the images
-        id: build
-        if: steps.changes.outputs.build != 'false'
         run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
           "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       - name: Start the stack
-        id: stack
-        if: steps.changes.outputs.stack != 'false'
         run: ci/timed.sh "Start the stack" ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
       - name: New and changed browser tests pass 10 times
-        id: repeat
-        if: steps.changes.outputs.repeat != 'false'
-        run: >-
-          ci/timed.sh "New and changed browser tests pass 10 times"
-          ci/repeat-browser-tests.sh "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
-      - name: Result of all steps
-        if: always()
         env:
-          STEPS: ${{ toJSON(steps) }}
-        run: |
-          printf '\n### Steps\n\n' >>"$GITHUB_STEP_SUMMARY"
-          ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+        run: >-
+          ci/timed.sh "New and changed browser tests pass 10 times" ci/repeat-browser-tests.sh --part "$PART"
+          "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
 
-  # The required check. It always runs, because GitHub counts a skipped check as passed. The jobs above
-  # always run too and skip only their steps, so here a skipped job is red.
+  # The required check. It always runs, because GitHub counts a skipped check as passed. Of the jobs
+  # above only browser-repeat can be skipped, and only when the job changes switched it off.
   gate:
     name: images gate
     needs:
       - image-checks
       - component-page
+      - changes
       - browser-repeat
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}

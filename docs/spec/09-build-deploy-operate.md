@@ -248,7 +248,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `ci.yml` | pull request, push to `master`, nightly, by hand | `static`, `self-tests-checks`, `self-tests-runs`, `self-tests-release`, `java-fast`, `java-services`, `java-services-parts`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `gate` | 20 min, `dependency-files` 25 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
-| `images.yml` | pull request, push to `master`, nightly, by hand | `image-checks`, `component-page`, `browser-repeat`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
+| `images.yml` | pull request, push to `master`, nightly, by hand | `image-checks`, `component-page`, `changes`, `browser-repeat`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
 | `cluster.yml` | pull request (filter: chart, foreign images, tools) | one job, `cluster gate` (part 11, section 4.5). `kind-cilium` and `kind-open` run in `nightly.yml` from E17-28 | 45 min |
 | `nightly.yml` | nightly, by hand | `commit`, `browser-full`, `stack-full`, `image-rescan`, `result`; later `restore`, `size-and-speed`, `alarm` (part 11, section 4.6) | 120 min |
 | `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
@@ -276,7 +276,7 @@ The green run of a pull request is the proof of its tree. The night run of `ci.y
 
 **`images.yml`**
 
-Three jobs, `image-checks`, `component-page` and `browser-repeat` (part 11, section 4.3). Each one builds the images itself, so no image leaves its machine. This follows rule 4 of section 1. The job `images gate` reads the results of all three.
+Three jobs with images, `image-checks`, `component-page` and `browser-repeat` (part 11, section 4.3). Each one, and each part of `browser-repeat`, builds the images itself, so no image leaves its machine. This follows rule 4 of section 1. The job `images gate` reads the results of all three, and of `changes`.
 
 1. Build: `ci/build.sh` builds all own images for `linux/amd64`. No push.
 2. Rules and scan: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no file with the rights of its owner or group (setuid, setgid) and none that all can write, no shell in `agent`, `gateway` and `docproc`, no package manager and no network tools in `docproc`, start options of section 7.3, labels, licence files, no file and no variable with a secret, also in a layer below. Compilers count as network tools. The self-test `ci/test-image-rules.sh` plants a fault for each rule (T-OPS-09).
@@ -732,6 +732,7 @@ A thief of the `docvault-accounts` secret who knows the ID of a user can delete 
 | Access token | 5 min |
 | Login session idle / max | 60 min / 10 h (T). The maximum must be equal to `docvault.session.login-max` (part 01). The vault has its own, shorter limits (L01, L02) |
 | Refresh token | used once, then replaced |
+| Scopes of `docvault-web` | Default: `acr`, `basic`, `profile`, `roles`. Optional: none. Both lists stand in the template, because Keycloak else takes those of the realm. The fresh login needs `acr` (part 01, section 12.2) |
 | Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing |
 | Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. Two settings of section 16.4 keep the names of users out of this log |
 | Languages | `de`, `en`. The browser decides, else `de` |
@@ -1081,7 +1082,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }

@@ -34,7 +34,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final Duration TOKEN_LIFE = Duration.ofSeconds(5);
 
     /** L06 is 5 minutes. */
-    static final Duration FRESH = Duration.ofSeconds(10);
+    static final Duration FRESH = Duration.ofSeconds(12);
 
     static final String PASSWORD = "test.keycloak.password";
     static final String KEY = "test.keycloak.key";
@@ -52,7 +52,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final String SILENT = "silent";
 
     /** Each test has its own person, because Keycloak takes a one-time code only once. */
-    private static final int PEOPLE = 19;
+    private static final int PEOPLE = 21;
 
     private static final Path TEMPLATES = Path.of("../deploy/keycloak");
     private static final String LIFE = "\"accessTokenLifespan\": 300,";
