@@ -47,7 +47,12 @@ image=$(awk '$1 == "semgrep" { print $3 }' "$folder/../deploy/images.lock")
 [[ $image == *@sha256:* ]] || fail "no image in deploy/images.lock"
 (copy_repository) || fail "cannot copy the repository"
 
-"$folder/foreign-images.sh" semgrep || fail "cannot load $image"
+# Three tries, as part 11, section 3, rule 8 wants for each download
+for pause in 5 15 0; do
+  if docker pull --quiet "$image" >/dev/null; then break; fi
+  [[ $pause -gt 0 ]] || fail "cannot load $image"
+  sleep "$pause"
+done
 
 options=()
 if [[ $gate == yes ]]; then
