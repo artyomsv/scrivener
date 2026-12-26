@@ -262,7 +262,7 @@ test_parts() {
   [[ $(runs_of TEST-red-part) -eq 9 ]] || fail "repeat: the red run is not in exactly one part"
   expect "repeat: a part that does not exist" 2 repeat_part 4/3 HEAD~3 "$ca"
 
-  change ci/repeat-browser-tests.sh 's/^\[\[ $part -gt .*/true/'
+  change ci/repeat-browser-tests.sh 's/^\[\[ .part -gt .*/true/'
   expect "repeat: a planted fault loses one run" 0 repeat_part 1/3 HEAD~3 "$ca"
   cp "$work/log" "$work/all-parts"
   [[ $(runs_of TEST-a) -eq 3 ]] || fail "repeat: the planted fault is not seen in the number of runs"
