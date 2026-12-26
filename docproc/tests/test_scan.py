@@ -313,7 +313,8 @@ def test_a_bad_worker_is_noticed(kind: str) -> None:
 def test_the_end_of_a_worker_ends_its_group() -> None:
     worker = Worker("tests.odd_worker", "child", max_bytes=1000)
     child = Path("/proc", (worker.line(20) or b"").decode())
-    assert "sleep" in (child / "comm").read_text()
+    # The child and not the worker. An ended process has no words here.
+    assert b"time.sleep(600)" in (child / "cmdline").read_bytes()
 
     worker.close()
 
