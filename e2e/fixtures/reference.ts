@@ -67,6 +67,18 @@ function dataAddress(type: string, picture: Buffer): string {
   return `data:image/${type};base64,${picture.toString("base64")}`;
 }
 
+/**
+ * A bar that sticks to the lower edge of the window lies over the content of a longer page. Only in a
+ * window as high as the page does it stand at its own place.
+ */
+export async function showWholePage(page: Page): Promise<void> {
+  const { width, height } = await page.evaluate(() => ({
+    width: window.innerWidth,
+    height: Math.max(window.innerHeight, document.documentElement.scrollHeight),
+  }));
+  await page.setViewportSize({ width, height });
+}
+
 /** A theme that the person chose wins over the one of the system. Then the picture would lie. */
 async function showIn(page: Page, { theme, width, height }: Picture) {
   await page.setViewportSize({ width, height });
@@ -111,6 +123,7 @@ export async function compareWithReference(
   for (const picture of referencePictures(id, state)) {
     const { file, device, theme, width } = picture;
     await showIn(page, picture);
+    if (state !== DIALOG) await showWholePage(page);
     // The reference shows a dialog in one window, and a page in its full height.
     const built = await page.screenshot({
       fullPage: state !== DIALOG,

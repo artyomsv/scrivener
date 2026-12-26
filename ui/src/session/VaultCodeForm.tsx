@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { classes } from "../design/classes";
 import { Button } from "../design/primitives/Button";
 import type { IconName } from "../design/primitives/Icon";
 import { SecretField } from "../design/primitives/SecretField";
@@ -43,6 +44,8 @@ interface CommonProps {
   onPassed: (kind: SecretKind, answer: unknown) => void;
   /** The sentence for what a call threw, for example an ApiFault. */
   faultText: (fault: unknown) => string;
+  /** "step": the button stands in a bar below the content, as in the set-up. */
+  look?: "plain" | "step";
   /** The code did not pass, and the field is empty. The form for saving needs its code again. */
   onStopped?: (() => void) | undefined;
   /** Stands beside the button. */
@@ -108,6 +111,7 @@ export function VaultCodeForm({
   startCheck,
   onPassed,
   faultText,
+  look = "plain",
   onStopped,
   children,
 }: VaultCodeFormProps): ReactElement {
@@ -161,7 +165,7 @@ export function VaultCodeForm({
 
   return (
     <form
-      className={styles["form"]}
+      className={classes(styles["form"], look === "step" && styles["step"])}
       method="post"
       noValidate
       onSubmit={(event) => {

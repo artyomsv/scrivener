@@ -1,0 +1,46 @@
+/* The sizes of design/reference, page p02. White like paper, in both themes. */
+.sheet {
+  --ground: var(--color-surface);
+
+  display: grid;
+  padding: var(--space-5);
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  container-type: inline-size;
+  gap: var(--space-5);
+}
+
+.sheet h3 {
+  font-size: var(--text-base);
+  letter-spacing: 0;
+}
+
+.code {
+  display: grid;
+  justify-content: start;
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  gap: var(--space-3) var(--space-5);
+  grid-template-columns: repeat(3, auto);
+  line-height: 1.2;
+}
+
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.copy p {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+}
+
+@container (max-width: 30rem) {
+  .code {
+    justify-content: space-between;
+    font-size: var(--text-base);
+    gap: var(--space-3);
+  }
+}
