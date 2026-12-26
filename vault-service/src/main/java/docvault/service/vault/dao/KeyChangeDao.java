@@ -145,7 +145,9 @@ public class KeyChangeDao {
 
     /** A key change has no ID of its own, and a vault shows only the newest one. */
     private static void tell(Tx tx, VaultRef vault) {
-        tx.changed(ChangeKind.KEY_CHANGE, vault.id().value());
+        if (vault.epoch() < 0) {
+            tx.changed(ChangeKind.KEY_CHANGE, vault.id().value());
+        }
     }
 
     private static Binder change(VaultRef vault) {

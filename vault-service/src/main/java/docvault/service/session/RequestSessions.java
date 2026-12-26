@@ -89,6 +89,10 @@ public class RequestSessions {
      * is right for a request that the page repeats by itself.
      */
     public Optional<SessionEnds> ends(RoutingContext context, Login login) {
+        SessionName.sentBy(context, login)
+                .filter(name ->
+                        sql.asUser(tx -> sessions.valid(tx, name.lookupId(), name.sid())).isEmpty())
+                .ifPresent(name -> mismatch.end(name, login));
         return SessionName.sentBy(context, login)
                 .flatMap(name ->
                         sql.asUser(tx ->

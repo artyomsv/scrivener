@@ -183,7 +183,7 @@ public class VaultDao {
                         DELETE_SET_UP,
                         statement -> statement.setObject(1, vault.id().value()),
                         row -> row.getInt("version"));
-        version.ifPresent(last -> tellNewState(tx, vault.id(), last));
+
         return version.isPresent();
     }
 

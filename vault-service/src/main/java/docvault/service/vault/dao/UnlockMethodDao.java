@@ -145,15 +145,14 @@ public class UnlockMethodDao {
 
     /** The label. Its data key goes to {@link DataKeyDao} in the same transaction. */
     public boolean saveContent(Tx tx, VaultRef vault, MethodId id, byte[] lockedContent) {
-        return changesOne(
-                tx,
-                id,
-                SAVE_CONTENT,
-                statement -> {
-                    statement.setBytes(1, lockedContent);
-                    statement.setObject(2, vault.id().value());
-                    statement.setObject(3, id.value());
-                });
+        return tx.update(
+                        SAVE_CONTENT,
+                        statement -> {
+                            statement.setBytes(1, lockedContent);
+                            statement.setObject(2, vault.id().value());
+                            statement.setObject(3, id.value());
+                        })
+                == 1;
     }
 
     /** Writes the time of an unlock. Only an ACTIVE method can unlock. */
