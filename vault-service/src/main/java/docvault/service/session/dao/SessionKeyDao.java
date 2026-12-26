@@ -45,6 +45,12 @@ public class SessionKeyDao {
                 == 1;
     }
 
+    /** Deletes all sessions of the vault. */
+    public List<EndedSession> deleteAll(Tx tx, VaultRef vault) {
+        // No session has an empty name, so each one is "another" one.
+        return deleteOthers(tx, vault, new byte[0]);
+    }
+
     /** Deletes the sessions of the vault in all other browsers. */
     public List<EndedSession> deleteOthers(Tx tx, VaultRef vault, byte[] lookupId) {
         return tx.list(

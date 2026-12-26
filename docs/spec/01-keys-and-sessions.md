@@ -527,7 +527,7 @@ Order of the pages: part 08 (P02). Order of the calls:
 | 6 | Recovery key `ENROLLED`, but the 20 bytes are gone from the browser | Unlock with the vault code. The app makes a **new** recovery key with `replaces`. POST `/api/vault/methods` first removes the old one with a key change, because an old printout could exist. So the call needs the open vault and the check `REPLACE_RECOVERY_KEY` (16.1): the user enters the vault code once more. The change ends at once, because the vault has no data |
 | 7, lost answer | Both `ACTIVE` | `/api/me` says `LOCKED` or `OPEN` |
 
-**Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested vault code, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. Without the field, or in another state, the answer is `vault_exists`. The UI says that a code that was saved before is of no use now, and that the user can delete this entry in the password app. The user name text is the same (8.1), so many password apps offer to overwrite the old entry. Here this is right.
+**Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested vault code, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. All this is one transaction, and the vault leaves the memory after it. This also holds when the vault code is `ACTIVE` already, because the user can lose it before the recovery key is tested. A test that ends the set-up at the same moment wins or finds no vault. Without the field, or in another state, the answer is `vault_exists`. The UI says that a code that was saved before is of no use now, and that the user can delete this entry in the password app. The user name text is the same (8.1), so many password apps offer to overwrite the old entry. Here this is right.
 
 ---
 
@@ -613,6 +613,7 @@ The technical log gets only the kind. A vault without another session then leave
 | Logout, back-channel logout | All with this `sub` and `sid` | `LOGOUT` |
 | Another login with the same cookie | This one | `LOGIN_CHANGED`. In the access log only when it is the same user (10.4) |
 | Key change | All others | `METHOD_REMOVED` |
+| `restart: true` in `SETUP` (9.1) | All of the vault | `METHOD_REMOVED` |
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
