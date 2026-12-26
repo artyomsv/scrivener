@@ -40,7 +40,7 @@ interface Call {
 
 interface Service {
   calls: Call[];
-  /** What each call answers: a code of an error, or the JSON. */
+  /** What each call answers: a code of an error, the JSON, or a promise of the answer. */
   answers: Record<string, string | object>;
   /** The lines in the console. */
   lines: unknown[][];
@@ -73,8 +73,9 @@ export function madeKey(more: object = { keyNumber: 1 }): void {
   };
 }
 
-function answerOf(name: string): Response {
+function answerOf(name: string): Response | Promise<Response> {
   const answer = service.answers[name];
+  if (answer instanceof Promise) return answer as Promise<Response>;
   if (answer instanceof Response) return answer.clone();
   if (typeof answer === "object") return Response.json(answer);
   return new Response(JSON.stringify({ code: answer ?? "internal_error" }), {

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { type ReactElement, StrictMode, useState } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { ApiFault } from "../../api/apiError";
 import { apiFetch } from "../../api/apiFetch";
 import {
@@ -142,15 +142,8 @@ it("changes nothing after Escape and gives the focus back", async () => {
 
 it("empties the field at once, and React never has the code", async () => {
   const container = await openDialog();
-  let answer: (response: Response) => void = () => undefined;
-  const real = globalThis.fetch;
-  vi.stubGlobal("fetch", (path: string, init: RequestInit) =>
-    path === "/api/vault/checks"
-      ? new Promise<Response>((resolve) => {
-          answer = resolve;
-        })
-      : real(path, init),
-  );
+  const late = Promise.withResolvers<Response>();
+  service.answers[CHECKS] = late.promise;
   const field = screen.getByLabelText<HTMLInputElement>("Vault code");
   await confirmWith(VAULT_CODE);
   expect(field.value).toBe("");
@@ -158,9 +151,9 @@ it("empties the field at once, and React never has the code", async () => {
   // The person stops while the check runs. The late answer runs nothing.
   press("Cancel");
   await screen.findByText("TEST nothing");
-  answer(Response.json({ id: CHECK, vaultId: VAULT }));
+  late.resolve(Response.json({ id: CHECK, vaultId: VAULT }));
   await waitFor(() => {
-    expect(names()).toEqual([PUT_KEY]);
+    expect(names()).toEqual([CHECKS, PUT_KEY]);
   });
   expect(screen.queryByText("TEST done")).toBeNull();
 });
