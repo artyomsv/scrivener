@@ -72,8 +72,8 @@ class RealmTemplateTest extends ArchitectureTest {
                     level(TLS_ONLY, "clientProfiles", "{ \"profiles\": [] }"),
                     level(TLS_ONLY, "clientPolicies", "{ \"policies\": [] }"),
                     new Fault(
-                            "\"optionalClientScopes\": []",
-                            "\"optionalClientScopes\": [], \"protocolMappers\": []",
+                            "\"clientId\": \"docvault-web\"",
+                            "\"clientId\": \"docvault-web\", \"protocolMappers\": []",
                             "docvault-web: it changes its tokens"),
                     new Fault(
                             "\"clientScopes\": [",
