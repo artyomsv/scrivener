@@ -26,7 +26,7 @@ import java.util.stream.Stream;
 final class GuideBuilder {
 
     private static final Set<String> PRECISE =
-            Set.of(AssetTexts.OTHER_OWNER, HealthTexts.REFUND_MISSING, GuideNotes.TRAVEL_FREE);
+            Set.of(AssetTexts.OTHER_OWNER, HealthTexts.REFUND_MISSING);
 
     private final RuleSet rules;
     private final YearFacts facts;

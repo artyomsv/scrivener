@@ -30,7 +30,7 @@ final class OpenParts {
         boolean open =
                 others.stream()
                         .filter(field -> leftOut.contains(field.id()))
-                        .anyMatch(field -> isOpen(field) || hasTheNote(field));
+                        .anyMatch(field -> isOpen(field) && !hasTheNote(field));
         return open && result.note().isEmpty()
                 ? new Result(result.steps(), result.doubt(), Optional.of(GuideNotes.PART_MISSING))
                 : result;
