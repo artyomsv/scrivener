@@ -273,7 +273,7 @@ public class VaultSessionDao {
                 new VaultId(row.getObject("vault_id", UUID.class)));
     }
 
-    static SessionEnds readEnds(ResultSet row) throws SQLException {
+    private static SessionEnds readEnds(ResultSet row) throws SQLException {
         return new SessionEnds(
                 row.getObject("idle_ends_at", OffsetDateTime.class).toInstant(),
                 row.getObject("total_ends_at", OffsetDateTime.class).toInstant());

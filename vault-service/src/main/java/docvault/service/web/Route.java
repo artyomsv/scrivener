@@ -16,9 +16,6 @@ public enum Route {
     AI_PROVIDERS("/api/ai/providers"),
     VAULT("/api/vault"),
     VAULT_LOCK("/api/vault/lock"),
-    VAULT_ACTIVITY("/api/vault/activity"),
-    VAULT_SESSIONS("/api/vault/sessions"),
-    VAULT_SESSION("/api/vault/sessions/{sessionId}"),
     VAULT_CHECKS("/api/vault/checks"),
     VAULT_METHODS("/api/vault/methods"),
     VAULT_METHOD("/api/vault/methods/{methodId}"),
@@ -26,6 +23,7 @@ public enum Route {
 
     PERIODS("/api/periods"),
     PERIOD("/api/periods/{periodId}"),
+    UPLOADS("/api/uploads"),
     PERIOD_FILING("/api/periods/{periodId}/filing"),
     FILING("/api/filings/{filingId}"),
     INTERNAL_CLAIM("/internal/jobs/claim"),
