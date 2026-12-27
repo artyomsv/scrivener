@@ -85,10 +85,10 @@ function papersNotice(
     keyNumber === null
       ? day
       : text("recovery_key.number", { number: keyNumber, day });
+  const older = keyNumber === null ? "setup.same_day" : "setup.older_papers";
   return (
     <NoticeBar tone="warning" title={text("setup.keep_paper", { paper })}>
-      {text(keyNumber === null ? "setup.same_day" : "setup.older_papers")}{" "}
-      {text("setup.keep_both")}
+      {`${text(older)} ${text("setup.keep_both")}`}
     </NoticeBar>
   );
 }
