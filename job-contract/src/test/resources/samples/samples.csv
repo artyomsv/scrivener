@@ -39,7 +39,10 @@ page-set.schema.json#/$defs/fromSandbox,page-set-unknown-field.json,"additionalP
 page-set.schema.json#/$defs/fromSandbox,page-set-unknown-field-inside.json,additionalProperties /pages/0/image
 page-set.schema.json#/$defs/fromSandbox,page-set-unknown-source.json,enum /pages/0/source
 page-set.schema.json#/$defs/fromSandbox,page-set-without-drawn.json,required /pages/0
-page-set.schema.json#/$defs/fromSandbox,page-set-not-drawn-with-text.json,const /pages/1/source
+page-set.schema.json#/$defs/fromSandbox,page-set-not-drawn-with-source.json,const /pages/1/source
+page-set.schema.json#/$defs/fromSandbox,page-set-not-drawn-with-text.json,maxLength /pages/1/text
+page-set.schema.json#/$defs/fromSandbox,page-set-not-drawn-with-words.json,maxItems /pages/1/words
+page-set.schema.json#/$defs/fromSandbox,page-set-not-drawn-with-blocks.json,maxItems /pages/1/blocks
 page-set.schema.json#/$defs/fromSandbox,page-set-empty-languages.json,minItems /engine/languages
 page-set.schema.json#/$defs/fromSandbox,page-set-with-object-id.json,not /pages/0/image
 page-set.schema.json#/$defs/fromSandbox,page-set-without-output.json,required /pages/0/image

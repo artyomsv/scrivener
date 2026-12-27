@@ -415,6 +415,16 @@ The picture is made by a worker of its own, with 2 GiB of address space and the 
 
 **A page that nobody can draw** (damaged, or too slow) gets a white picture with one pixel, `drawn: false` and `source: "NONE"`, also when it has a text layer: nobody could compare this text with its page. More than 100 million pixels (L47) end the job with `page_too_large`.
 
+**A picture that PDFium cannot load** makes its page one that nobody can draw. PDFium leaves such a picture out and gives no fault, so a scan would be a white page, and the person would take it for the paper. The worker asks PDFium for the pixels of each picture first: on the page, in a form and in a note. One picture without pixels is enough, also a small one, because nobody knows what it shows.
+
+Known limits, because PDFium gives no sign for them:
+
+- **A JBIG2 picture that breaks is white from there on**, also when it breaks at its start. Office scanners use this form for black and white. So such a scan can still be a white page with `drawn: true`. This must be repaired before the first real papers (artyomsv/scrivener#1087).
+- A JPEG, Deflate or fax picture that breaks in the middle is grey or black from there on, so the person sees it.
+- A picture that the page names but the file does not have, and content that cannot be unpacked, leave a white place (artyomsv/scrivener#1087).
+
+**A huge picture in a small PDF.** L47 counts the pixels of the page that we draw. It does not see the size of a picture inside. There the 2 GiB of the worker are the wall: the worker answers `file_damaged` or ends, and the page is one that nobody can draw. The other pages of the job go on.
+
 These images are the only form in which the browser shows a page. So hostile PDF code never runs in the page that can hold the unlock key.
 
 ### 6.4 Page set content
@@ -449,7 +459,7 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 | Field | Rule |
 |---|---|
 | `source` | `TEXT_LAYER`, `OCR`, `STATEMENT`, `NONE` |
-| `drawn` | `false`: nobody can draw this page (6.3). Then `source` is `NONE`. The viewer reads this field and never guesses it from the size of the picture |
+| `drawn` | `false`: nobody can draw this page (6.3). Then `source` is `NONE`, and `text`, `words` and `blocks` are empty. The viewer reads this field and never guesses it from the size of the picture |
 | `turned` | 0, 90, 180 or 270: how far the original was turned clockwise to make it upright. The original is the page without the turn that is stored in the file (`/Rotate`) |
 | `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab, and an empty cell keeps its tab. A block without a word is left out, but not a picture |
 | `words` | `[start, length, x0, y0, x1, y1, confidence]`. Places from 0 to 1 with 4 decimals. Confidence 0 to 100; for a text layer it is 100 |
@@ -474,7 +484,7 @@ Blocks are in reading order: from above to below. A picture comes before the fir
 
 **What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the three limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
-**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a word leaves the text; words are not in ascending order; a block leaves the text; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters, 50,000 words or 5,000 blocks (T).
+**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a page with `drawn: false` has another `source` than `NONE`, or a text, a word or a block; a word leaves the text; words are not in ascending order; a block leaves the text; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters, 50,000 words or 5,000 blocks (T).
 
 **Repeatable intake.** A page set is unique by upload and number (`1` for pages 1 to 40). A second intake of the same work writes the next version and never a second row.
 

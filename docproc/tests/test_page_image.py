@@ -4,6 +4,8 @@ import base64
 import io
 import json
 import zlib
+from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 from random import Random
 from typing import Any
@@ -11,13 +13,15 @@ from typing import Any
 import pytest
 from PIL import Image, ImageCms, PngImagePlugin, UnidentifiedImageError
 
-from docproc import file_type, image_worker, page_image
+from docproc import image_worker, page_image
 from docproc.file_type import JPEG, MAX_IMAGE_BYTES, PNG, has_only_pixels
 from docproc.job import JobFailed
 from docproc.ocr import PageImage
 from docproc.packet import Limits
 from docproc.page_image import make_page_image
-from tests.pdfs import pdf
+from docproc.scan import MAX_MEMORY, START_TIME
+from docproc.worker_process import Worker
+from tests.pdfs import pdf, stream
 from tests.samples import MEASURED, ROOT
 from tests.test_scan import endless, three_pages
 
@@ -135,6 +139,111 @@ def test_a_page_that_nobody_can_draw_has_no_picture(path: Path) -> None:
     assert make_page_image(path, 2, None, limits) is None
     assert make_page_image(path, 9, None, limits) is None
     assert make_page_image(path, 3, None, limits)
+
+
+SCAN = b"500 0 0 700 20 20 cm /X10 Do"
+
+
+def scan(filter_name: str, data: bytes, side: int = 400) -> bytes:
+    """The object of a grey picture that fills the page of a scan."""
+    return stream(
+        data,
+        f"/Type /XObject /Subtype /Image /Width {side} /Height {side} /ColorSpace /DeviceGray"
+        f" /BitsPerComponent {1 if filter_name == 'JBIG2Decode' else 8} /Filter /{filter_name}",
+    )
+
+
+BLACK = Image.new("L", (400, 400))
+SCANS = {
+    "DCTDecode": saved(BLACK, "JPEG"),
+    "FlateDecode": zlib.compress(BLACK.tobytes()),
+    "JPXDecode": saved(BLACK, "JPEG2000"),
+    "RunLengthDecode": b"\x81\0" * 1_250 + b"\x80",
+}
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("name", SCANS)
+def test_a_scan_is_in_the_picture(path: Path, name: str) -> None:
+    image = made(path, pdf(SCAN, "", {10: scan(name, SCANS[name])}, (10,)))
+
+    assert opened(image).getpixel((image.width // 2, image.height // 2)) == 0
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        *((name, b"") for name in SCANS),
+        ("DCTDecode", SCANS["DCTDecode"][:30]),
+        ("JPXDecode", SCANS["JPXDecode"][:-20]),
+        ("RunLengthDecode", SCANS["RunLengthDecode"][:1_000]),
+        ("JBIG2Decode", b"TEST" * 50),
+        ("TEST", b"TEST"),
+    ],
+)
+def test_a_scan_that_cannot_be_read_is_never_a_white_page(
+    path: Path, name: str, data: bytes
+) -> None:
+    """PDFium leaves such a picture out without a fault."""
+    path.write_bytes(pdf(SCAN, "", {10: scan(name, data)}, (10,)))
+
+    assert make_page_image(path, 1, None, LIMITS) is None
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("good", [True, False])
+@pytest.mark.parametrize("place", ["form", "form in a form", "note"])
+def test_a_lost_picture_is_found_at_each_place(path: Path, place: str, good: bool) -> None:
+    def form(inner: int) -> bytes:
+        words = f"/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << /XObject << /X10 {inner} 0 R >> >>"
+        return stream(SCAN if inner == 10 else b"/X10 Do", words)
+
+    objects = {10: scan("DCTDecode", SCANS["DCTDecode"] if good else b"TEST"), 11: form(10)}
+    objects[12] = form(11)
+    objects[13] = b"<< /Type /Annot /Subtype /Stamp /F 4 /Rect [0 0 595 842] /AP << /N 11 0 R >> >>"
+    draw = {"form": b"/X11 Do", "form in a form": b"/X12 Do", "note": b""}[place]
+    path.write_bytes(pdf(draw, "/Annots [13 0 R]" if place == "note" else "", objects, (11, 12)))
+
+    assert (make_page_image(path, 1, None, LIMITS) is not None) == good
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_huge_picture_in_a_small_pdf_ends_only_its_worker(path: Path) -> None:
+    """L47 does not see it: the page is small. The wall is the memory of the worker."""
+    content = pdf(SCAN, "", {10: scan("FlateDecode", SCANS["FlateDecode"], 20_000)}, (10,))
+    assert made(path, content)
+    # Its pixels need 400 MB. The same file with less memory: so it is this wall and no other limit.
+    assert answer_with(path, MAX_MEMORY // 6) == b'{"fault": "file_damaged"}'
+
+    path.write_bytes(content.replace(b" 20000 ", b" 46000 "))
+    assert answer_with(path, MAX_MEMORY) == b'{"fault": "file_damaged"}'
+    assert make_page_image(path, 1, None, LIMITS) is None
+
+
+def answer_with(path: Path, memory: int) -> bytes | None:
+    words = path, 1, -1, LIMITS.max_page_pixels, LIMITS.image_side, memory
+    with closing(Worker("docproc.image_worker", *words, max_bytes=page_image.MAX_ANSWER)) as worker:
+        worker.wait_until_ready(START_TIME)
+        return worker.line(60)
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_page_with_too_many_pixels_is_not_drawn(path: Path) -> None:
+    path.write_bytes(pdf(b"", "/MediaBox [0 0 72 72]"))  # 300 x 300 pixels
+
+    assert make_page_image(path, 1, None, replace(LIMITS, max_page_pixels=90_001))
+    with pytest.raises(JobFailed) as failed:
+        make_page_image(path, 1, None, replace(LIMITS, max_page_pixels=89_000))
+    assert failed.value.code == "page_too_large"
+
+
+@pytest.mark.parametrize("box", ["0 0 0 842", "0 0 595 0", "0 0 0 0"])
+def test_a_page_with_a_side_of_zero(path: Path, box: str) -> None:
+    """PDFium takes the size of a letter for it."""
+    image = made(path, pdf(b"", f"/MediaBox [{box}]"))
+
+    assert (image.width, image.height) == (1_546, 2_000)
 
 
 # --- Photos and other pictures
@@ -354,7 +463,3 @@ def test_a_picture_worker_that_does_not_start_is_our_fault(
     with pytest.raises(JobFailed) as failed:
         make_page_image(path, 1, None, LIMITS)
     assert failed.value.code == "internal_error"
-
-
-def test_the_type_of_a_picture_is_read_from_its_bytes() -> None:
-    assert file_type.type_of(io.BytesIO(GOOD_JPEG)) == JPEG
