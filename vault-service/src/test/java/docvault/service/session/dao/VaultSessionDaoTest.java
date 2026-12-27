@@ -1,20 +1,28 @@
 package docvault.service.session.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.service.accesslog.AccessAction;
+import docvault.service.accesslog.AccessEvent;
+import docvault.service.accesslog.dao.AccessLogDao;
+import docvault.service.db.Tx;
 import docvault.service.session.SessionEnds;
 import docvault.service.session.StoredSession;
+import docvault.service.session.VaultSessionId;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.dao.TestVaults;
+import docvault.service.vault.dao.TwoTransactions;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -116,6 +124,49 @@ class VaultSessionDaoTest {
         }
     }
 
+    /** Two requests of one session at the same time write one line together. */
+    @Test
+    void theSecondOneWaitsForASessionAndSeesWhatTheFirstOneWrote() throws Exception {
+        String user = vaults.add();
+        TestSession session = TestSession.lasting(HOUR);
+        add(user, session, IDLE);
+        AccessLogDao log = new AccessLogDao();
+        AccessEvent opened =
+                new AccessEvent(
+                        AccessAction.DOCUMENT_OPENED,
+                        Optional.empty(),
+                        Optional.of(UUID.randomUUID()),
+                        Optional.of(session.id().value()));
+
+        try (TwoTransactions two = new TwoTransactions(vaults)) {
+            assertTrue(
+                    two.secondWaits(
+                            user,
+                            (tx, vault) -> {
+                                assertEquals(Optional.of(session.id()), hold(tx, session));
+                                assertFalse(log.has(tx, opened));
+                                log.add(tx, opened);
+                                return true;
+                            },
+                            (tx, vault) -> hold(tx, session).isPresent() && log.has(tx, opened)));
+        }
+    }
+
+    @Test
+    void nobodyElseHoldsASession() {
+        String user = vaults.add();
+        String b = vaults.add();
+        TestSession session = TestSession.lasting(HOUR);
+        TestSession ended = TestSession.lasting(ENDED);
+        add(user, session, IDLE);
+        add(user, ended, IDLE);
+
+        assertTrue(vaults.asUser(b, tx -> hold(tx, session)).isEmpty(), "another user");
+        TestSession otherLogin = session.withLogin("TEST-other");
+        assertTrue(vaults.asUser(user, tx -> hold(tx, otherLogin)).isEmpty(), "another login");
+        assertTrue(vaults.asUser(user, tx -> hold(tx, ended)).isEmpty(), "an ended one");
+    }
+
     /** The worker role has no right to write a row. */
     @Test
     void theWorkerCannotMakeASession() {
@@ -159,6 +210,10 @@ class VaultSessionDaoTest {
                     DAO.add(tx, vault, session.row(), idle);
                     return vault;
                 });
+    }
+
+    private static Optional<VaultSessionId> hold(Tx tx, TestSession session) {
+        return DAO.hold(tx, session.lookupId(), session.sid());
     }
 
     private static Optional<StoredSession> valid(String user, TestSession session) {

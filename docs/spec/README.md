@@ -540,7 +540,7 @@ The sandbox may send `/job/v1/key` again with the **same** public key after a lo
 | `SETUP` | Vault exists, fewer than two tested methods, no data possible | `OPEN` |
 | `LOCKED` | Vault is ready, not open in this browser | `OPEN` |
 | `OPEN` | Vault is open in this browser | `LOCKED` |
-| `CLOSING` | Account deletion is planned or runs | `LOCKED` (cancelled) or end |
+| `CLOSING` | Account deletion is planned or runs | Cancelled: `LOCKED`, `SETUP` or `NO_VAULT`, as before. Else the end |
 
 Stored: `vault.state` = `SETUP`, `ACTIVE`, `CLOSING`. `app_user.state` = `ACTIVE`, `CLOSING`. `appState` is calculated.
 
@@ -709,7 +709,7 @@ Rules:
 | `virus_found` | no | The file has a virus |
 | `signatures_too_old` | yes | The virus scan is not ready |
 | `file_type_refused` | no | Not a PDF, JPEG or PNG |
-| `file_has_password` | no | The PDF has a password, or it is locked against changes |
+| `file_has_password` | no | The PDF, or a file inside it, has a password or is locked against changes |
 | `file_damaged` | no | The file cannot be read |
 | `too_many_pages` | no | More pages than the limit |
 | `page_too_large` | no | A page is too large |
@@ -815,7 +815,7 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 422 | `vault_full` | Size or document limit of the vault |
 | 422 | `too_many_documents` | More documents than an agent run allows |
 | 422 | `year_not_supported` | The pack has no return for this year, does not take this year at all, or is not enabled |
-| 423 | `vault_locked` | The vault is not open in this browser. The UI shows the unlock page, never the login |
+| 423 | `vault_locked` | The vault is not open in this browser. The UI shows the unlock page, never the login. Only after the activity call it asks `/api/me` first (part 08, section 4) |
 | 429 | `too_many_requests` | With `Retry-After` |
 | 429 | `ai_limit_reached` | Monthly AI limit |
 | 500 | `internal_error` | |
@@ -871,7 +871,7 @@ GET /api/changes?after=00000000-0000-4000-8000-000000000000-0
 - There is one feed because there is one instance (TD3). With a second one, a browser would not hear the changes that the other one made.
 - Interval (T): 3 seconds while a job of the user is active, else 15 seconds. No polling in a hidden tab; one request when the tab becomes visible. After an error: pause doubles up to 60 seconds, with a random part.
 - **Polling never extends the idle time.** Only requests with `X-Docvault-Activity: user` do, and never more than the total time.
-- When `appState` is not `OPEN`, or a request gets `vault_locked`, the browser clears all opened data at once and tells other tabs (`BroadcastChannel` name `docvault`).
+- When `appState` is not `OPEN`, or a request gets `vault_locked` (for the activity call: part 08, section 4), the browser clears all opened data at once and tells other tabs (`BroadcastChannel` name `docvault`).
 
 ---
 
@@ -938,7 +938,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L04 | Memory dropped after a lock | 5 s | - | `vault-service` |
 | L05 | Life of an unlock check | 2 min | `checks.ttl` | `vault-service` |
 | L06 | Age of the Keycloak login for an account deletion without unlock | 5 min | `checks.fresh-login` | `vault-service` |
-| L07 | Waiting time of an account deletion without unlock | 7 days | `retention.deletion-wait` | `vault-service` |
+| L07 | Waiting time of an account deletion without unlock. Less than 1 day stops the start | 7 days | `retention.deletion-wait` | `vault-service` |
 | L08 | Failed unlocks per user | 10 in 10 min, then 429 for 10 min | `checks.max-failed` | `vault-service` |
 | L09 | Unlock methods | exactly 1 active of each kind; max 2 rows of each kind, the second only during a replacement | fixed in the database | `vault-service`, PostgreSQL |
 | L10 | Batch of a key change | 500 rows | `key-change.batch` | `vault-service` |

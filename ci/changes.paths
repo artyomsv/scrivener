@@ -182,6 +182,8 @@ extra ci/code-in-log.*             self-tests-checks
 extra ci/report-guard.sh           self-tests-checks
 extra ci/report-upload.sh          self-tests-checks
 extra ci/test-report-guard.sh      self-tests-checks
+extra ci/picture-list.sh           self-tests-checks
+extra ci/test-picture-list.sh      self-tests-checks
 # runs. The daily look, the alarm and the check of the settings read the real workflows.
 extra .github/workflows/           self-tests-runs
 extra ci/full-run-*                self-tests-runs
