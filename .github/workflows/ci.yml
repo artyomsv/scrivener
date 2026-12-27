@@ -41,6 +41,7 @@ jobs:
       java-services-parts: ${{ steps.filter.outputs.java-services }}
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
       local-init: ${{ steps.filter.outputs.local-init }}
+      keycloak-update: ${{ steps.filter.outputs.keycloak-update }}
       ui: ${{ steps.filter.outputs.ui }}
       docproc: ${{ steps.filter.outputs.docproc }}
       made-files: ${{ steps.filter.outputs.made-files }}
@@ -434,6 +435,7 @@ jobs:
         if: matrix.part != 'windows'
       # Deletes docs/ and other paths of this folder, see ci/no-image-input.
       - name: Build the images of the local stack
+        id: images
         if: matrix.part != 'windows'
         run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
@@ -442,6 +444,12 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: ci/local-parts.sh run "$PART"
+      # 3 minutes, so not for each change of the stack. The night run always does it.
+      - name: A user can log in as before after an update of Keycloak
+        if: >-
+          ${{ !cancelled() && matrix.part == 'stack' && steps.images.outcome == 'success' &&
+          needs.changes.outputs.keycloak-update != 'false' }}
+        run: ci/test-keycloak-update.sh
 
   ui:
     needs: changes

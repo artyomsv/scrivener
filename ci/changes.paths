@@ -14,6 +14,8 @@
 
 names java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install
 names self-tests-checks self-tests-runs self-tests-release
+# A step of the part "stack" of local-init. It needs 3 minutes, and only Keycloak and its realm change the result.
+names keycloak-update
 names semgrep dependency-scan licence-check private-mode-check scan-tests
 
 # No image input. The tests in arch read the documents.
@@ -94,9 +96,9 @@ extra tools/test-files/            made-files
 # Deployment. The service tests use the roles, the realm and the foreign images.
 place deploy/                      java-fast images semgrep
 extra deploy/postgres/             java-services local-init
-extra deploy/keycloak/             java-services local-init
+extra deploy/keycloak/             java-services local-init keycloak-update
 # It also names the image of Semgrep, and its self-test shows that a new one still finds each fault.
-extra deploy/images.lock           java-services local-init ui cluster scan-tests
+extra deploy/images.lock           java-services local-init ui cluster scan-tests keycloak-update
 extra deploy/local/                local-init
 extra deploy/images/               local-init
 extra deploy/ops/                  local-init
@@ -125,8 +127,8 @@ extra ci/backup-keep-cases.sh      local-init
 extra ci/log-clean-cases.sh        local-init
 extra ci/test-keycloak-realm.sh    local-init
 extra ci/accounts-right-cases.sh   local-init
-extra ci/keycloak-login.sh         local-init
-extra ci/test-keycloak-update.sh   local-init
+extra ci/keycloak-login.sh         local-init keycloak-update
+extra ci/test-keycloak-update.sh   local-init keycloak-update
 extra ci/test-stack.sh             local-init
 extra ci/dump-stream-cases.sh      local-init
 extra ci/tls-cases.sh              local-init

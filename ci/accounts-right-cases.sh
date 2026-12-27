@@ -69,13 +69,13 @@ give_role() { # client, ID of "realm-management", role
 }
 
 # A client with each role of "realm-management", one after the other. Prints the roles that can delete.
-# Each one has the scope for the admin API, so only its role decides.
+# Each one has the scope for the admin API and may use each role of its account, so only the role decides.
 roles_that_delete() {
   local realm_management role id=
   realm_management=$(admin '/clients?clientId=realm-management' | jq -r '.[0].id')
   for role in $(admin "/clients/$realm_management/roles" | jq -r '.[].name' | sort); do
     jq --arg role "$role" '.clients[1] | .clientId = "TEST-\($role)" | .secret = $secret
-        | del(.protocolMappers[1])
+        | del(.protocolMappers[1]) | .fullScopeAllowed = true
         | .defaultClientScopes += ["kc-admin-api"]' \
       --rawfile secret "$work/secrets/oidc_accounts" "$work/realm/realm-docvault.json" |
       send_json -X POST /clients >/dev/null
