@@ -1,12 +1,5 @@
 package docvault.service.deletion;
 
-import docvault.service.log.CodeField;
-import docvault.service.log.Field;
-import docvault.service.log.LogEvent;
-import docvault.service.log.NumberField;
-import docvault.service.log.SafeLog;
-import docvault.service.storage.ObjectStoreException;
-
 /** What one round of {@link ObjectPurge} did. */
 final class PurgeResult {
 
@@ -29,27 +22,16 @@ final class PurgeResult {
         return faults == 0;
     }
 
-    /**
-     * Only numbers and codes.
-     *
-     * @param isClosed the end of the service cuts a call, and that is no fault
-     */
-    void write(boolean isClosed) {
-        if (gone > 0) {
-            SafeLog.info(LogEvent.OBJECT_PURGE_ENDED, count(gone));
-        }
-        if (faults > 0 && !isClosed) {
-            Field[] fields =
-                    first instanceof ObjectStoreException e
-                            ? new Field[] {
-                                count(faults), new CodeField(CodeField.Name.FAILURE_CODE, e.fault())
-                            }
-                            : new Field[] {count(faults)};
-            SafeLog.error(LogEvent.OBJECT_PURGE_FAILED, first, fields);
-        }
+    long gone() {
+        return gone;
     }
 
-    private static NumberField count(long number) {
-        return new NumberField(NumberField.Name.COUNT, number);
+    long faults() {
+        return faults;
+    }
+
+    /** Null after a good round. */
+    RuntimeException first() {
+        return first;
     }
 }

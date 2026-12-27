@@ -46,6 +46,7 @@ public class ObjectPurge implements AutoCloseable {
     static final Duration PAUSE_AFTER_A_FAULT = Duration.ofHours(1);
     static final Duration PAUSE_WITHOUT_THE_LOCK = Duration.ofMinutes(1);
     static final Duration MINUTE = Duration.ofMinutes(1);
+    static final Duration PAUSE_AFTER_A_SMALL_FAULT = Duration.ofMinutes(5);
 
     /** L72. A restore of the oldest backup needs each entry since then. */
     static final Duration BACKUPS_KEPT = Duration.ofDays(35);
@@ -64,6 +65,9 @@ public class ObjectPurge implements AutoCloseable {
     private final Predicate<BooleanSupplier> count;
     private final BooleanSupplier mayWork;
     private final Thread thread;
+
+    private final PurgeLog dailyLog = new PurgeLog(true);
+    private final PurgeLog smallLog = new PurgeLog(false);
 
     /** Only the thread of the rounds uses it. */
     private Duration untilDaily = Duration.ZERO;
@@ -131,22 +135,15 @@ public class ObjectPurge implements AutoCloseable {
 
     /**
      * Does what is due now, the daily round or a small one, and gives the time until the next step.
-     * After a fault in one of them, the next step is a daily round.
+     * The small rounds go on while the daily one waits after a fault.
      */
     Duration step() {
         if (untilDaily.isPositive()) {
-            untilDaily = untilDaily.minus(MINUTE);
-            if (purgeFailedWrites()) {
-                return MINUTE;
-            }
-            untilDaily = Duration.ZERO;
-            return PAUSE_AFTER_A_FAULT;
+            Duration pause = purgeFailedWrites() ? MINUTE : PAUSE_AFTER_A_SMALL_FAULT;
+            untilDaily = untilDaily.minus(pause);
+            return pause;
         }
-        Duration next = round();
-        if (!next.equals(DAY)) {
-            return next;
-        }
-        untilDaily = DAY;
+        untilDaily = round().minus(MINUTE);
         return MINUTE;
     }
 
@@ -165,7 +162,7 @@ public class ObjectPurge implements AutoCloseable {
                             this::deleteFile,
                             result);
                 });
-        result.write(closed);
+        smallLog.write(result, canWork(), closed);
         return result.isGood();
     }
 
@@ -174,7 +171,7 @@ public class ObjectPurge implements AutoCloseable {
         PurgeResult result = new PurgeResult();
         withFaults(result, () -> purgeFiles(result));
         withFaults(result, () -> purgeList(result));
-        result.write(closed);
+        dailyLog.write(result, canWork(), closed);
         boolean isCounted = canWork() && count.test(this::canWork);
         if (!canWork()) {
             return PAUSE_WITHOUT_THE_LOCK;

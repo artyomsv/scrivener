@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.document.TestUploads.Rows;
+import docvault.service.log.LogLines;
 import docvault.service.storage.StoreFault;
+import io.vertx.core.json.JsonObject;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -55,25 +57,64 @@ class FailedWritePurgeTest {
         }
         assertStays("DELETE_PENDING", once);
 
-        purge.step();
         assertEquals(ObjectPurge.MINUTE, purge.step());
 
         assertGone(once);
     }
 
     @Test
-    void afterAFaultTheNextRoundIsTheDailyOneAnHourLater() {
+    void afterAFaultTheNextSmallRoundComesInFiveMinutes() {
         Rows failed = test.failed(user, 0);
         Rows once = test.marked(user, 0);
         test.store.fault = Optional.of(StoreFault.UNREACHABLE);
-        assertEquals(ObjectPurge.PAUSE_AFTER_A_FAULT, purge.step());
+        assertEquals(ObjectPurge.PAUSE_AFTER_A_SMALL_FAULT, purge.step());
         assertStays("DELETE_PENDING", failed);
 
         test.store.fault = Optional.empty();
         assertEquals(ObjectPurge.MINUTE, purge.step());
 
         assertGone(failed);
-        assertGone(once);
+        assertStays("DELETE_PENDING", once);
+    }
+
+    /** Here the delete list has the fault. The failed files have nothing to do with it. */
+    @Test
+    void theSmallRoundsGoOnWhileTheDailyOneWaitsAfterItsFault() {
+        ObjectPurge next = test.purge(test.store, test.list, hasTheLock::get);
+        test.list.fault = Optional.of(StoreFault.ACCESS_DENIED);
+        assertEquals(ObjectPurge.MINUTE, next.step());
+        Rows failed = test.failed(user, 0);
+
+        assertEquals(ObjectPurge.MINUTE, next.step());
+        assertGone(failed);
+
+        for (int minute = 2; minute < ObjectPurge.PAUSE_AFTER_A_FAULT.toMinutes(); minute++) {
+            assertEquals(List.of(), LogLines.of(next::step));
+        }
+        assertEquals(List.of("object_purge_failed"), events(LogLines.of(next::step)));
+    }
+
+    @Test
+    void aLongFaultHasOneLineAtItsStartAndOneAtItsEnd() {
+        test.failed(user, 0);
+        Rows broken = test.failed(user, 0);
+        test.store.broken = Optional.of(broken.name());
+
+        List<JsonObject> start = LogLines.of(purge::step);
+        List<JsonObject> middle = LogLines.of(purge::step);
+        test.store.broken = Optional.empty();
+        List<JsonObject> end = LogLines.of(purge::step);
+        List<JsonObject> after = LogLines.of(purge::step);
+
+        assertEquals(List.of("object_purge_failed"), events(start));
+        assertEquals(List.of(), middle);
+        assertEquals(List.of("object_purge_ended"), events(end));
+        assertEquals(2, end.getFirst().getInteger("count"));
+        assertEquals(List.of(), after);
+    }
+
+    private static List<String> events(List<JsonObject> lines) {
+        return lines.stream().map(line -> line.getString("event")).toList();
     }
 
     @Test
