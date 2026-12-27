@@ -2,6 +2,8 @@
 # Tests ci/dependency-scan.sh and ci/lock-packages.sh in a small repository. A small program stands
 # for osv-scanner and gives planted answers. The last case asks the real scanner and osv.dev.
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 cd "$(dirname "$0")/.."
 
 work=$(mktemp -d)

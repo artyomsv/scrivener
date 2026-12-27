@@ -1237,7 +1237,7 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 
 **How a file comes into the image.** The image starts empty. `deploy/images/docproc-root.py` runs in the build and copies Python, our packages, `clamscan`, the tables for character sets, the German locale and two users. It asks the loader of Debian which libraries these programs need, and copies them with the entry and the licence text of their package. A new Python package, for example for OCR, is one row in `docproc/requirements.txt`. The libraries that it needs are found and copied, but only from packages that are in the stage `docproc-system` of `bases.Dockerfile`: so a new one of Debian is added there. When it is not there, the build stops and names it. A program of Debian, like ClamAV, is one more package in this stage and one path in the list `PROGRAMS`. Models are a layer of their own. A library that no file names, because a program loads it later by its name, is found by the tests that run inside of the image.
 
-**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. With ClamAV and pypdfium2 it has all steps of `SCAN`. It has no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. Nobody looks for a bank statement yet, so `statementFound` is always `false`. The work of `OCR` is written and tested with stand-ins, but the program does not start it: the page images and the engine are missing. The second check of the type (20.3) comes with them. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
+**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. With ClamAV and pypdfium2 it has all steps of `SCAN`. It has no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. Nobody looks for a bank statement yet, so `statementFound` is always `false`. The work of `OCR` is written and tested with stand-ins, but the program does not start it, because the engine is missing. The page images and the second check of the type (20.3) are there. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
 
 Fixed environment in the image: `DOCLING_ARTIFACTS_PATH=/models`, `HF_HUB_OFFLINE=1`, `OMP_NUM_THREADS=4`, `HOME=/work/home`, `TMPDIR=/work/tmp`, `PYTHONDONTWRITEBYTECODE=1`. RapidOCR uses ONNX Runtime, so also `ORT_DISABLE_TELEMETRY=1`: its telemetry is on by default and wrote a device ID and an event store to `HOME` and `TMPDIR`. With this value it wrote nothing. The remote services of docling stay off (its default). docling can [run without a network](https://docling-project.github.io/docling/faq/) if the models are present. The tools also run with a read-only root file system and the settings of 15.2, without a network ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641), 5 clean pages). Not verified: gVisor, 40 pages, hostile files.
 
@@ -1326,12 +1326,19 @@ The price: a PDF that only its owner can change is refused too, and many real pa
 
 **What this scan does not see.** In these cases clamscan says `OK`:
 
-1. A picture in a PDF (`/Image`) that is not a JPEG. It is not unpacked.
+1. A picture in a PDF that is not a JPEG. It is not unpacked. The same for each content with `/Image` in its words, also when it is no picture.
 2. A content of a PDF that is packed only with LZW or run-length. It is unpacked only when it belongs to a page or is an attachment.
 3. A locked PDF inside of another file, for example an attachment, with one of the four ways above.
 4. A packed file with a password that does not stand at the start of a content, for example behind a picture. At the start, `--alert-encrypted-archive` finds it.
 5. A RAR file. Debian has the program for it in another package, which is not in the image ([run](https://github.com/artyomsv/scrivener/actions/runs/52024356842)).
 6. A hostile file that takes over `clamscan` itself. It can write its own good lines, and it can change the file before the next step reads it. Against that only the sandbox helps.
+
+**A lock that is none.** When `/Encrypt` points to something that is no dictionary, PDFium reads the file as open. So the worker does not refuse it.
+
+**Known limit for the unlocked copy** (artyomsv/scrivener#1183): PDFium can leave an object out of the copy. When ClamAV cannot unlock the original either, or says `OK` without an alert in one of the four ways above, nobody scans this object. We accept this with two conditions:
+
+- PDFium leaves out what it does not use. So each later step that reads the PDF uses PDFium, or gets only our pictures and our text. Today this is true for the text layer and the page pictures. It is a condition for what does not exist yet: the use of docling and the import of a bank statement.
+- The original goes back only to its own owner. The person can open the original in another program. That program can use this object, and nobody scanned it.
 
 A new way can exist that nobody has found. So "clean" never means that a file is safe. The next steps parse each file in the sandbox.
 
@@ -1378,7 +1385,8 @@ Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.
 
 | Danger | Wall |
 |---|---|
-| Very large picture | Read the size from the header first. Over 100 million pixels (L47): `page_too_large` |
+| Very large picture | Read the size from the header first. Over 100 million pixels (L47): `page_too_large`. This counts for a photo. For a huge picture inside of a PDF, only the 2 GiB of the worker are the wall ([05, section 6.3](05-documents-and-search.md#63-page-images)): its page is not drawn (T-DOC-18) |
+| Picture in another form | Pillow opens hostile files too, and it has a parser for more than 40 forms. So `Image.open` gets a fixed list with one name: `JPEG` or `PNG`, as the first bytes of the file say. Of the camera data only the turn is used. Pillow runs only in `image_worker`, with its own limit of memory and time (20.2). `main` never imports it (T-DOC-17, T-DOC-18) |
 | Very large PDF page | Size of the page at the wanted resolution is calculated before rendering. Same limit |
 | Endless page | 120 s per page (L46), then the worker is killed. A file of 5 KB can draw 10 forms in each of 10 forms, and so on: only this wall stops it (T-DOC-17) |
 | Script, link, attached file, form in a PDF | Never run, never opened, never followed. Counted only |
