@@ -5,7 +5,6 @@ import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
@@ -35,8 +34,8 @@ public final class AppFaults {
     private final AtomicReference<Foreign> foreign = new AtomicReference<>();
     private final AtomicReference<Later> later = new AtomicReference<>();
 
-    /** Changes that come after a write, and before the transaction reads again. */
-    private record Foreign(String write, List<String> changes) {}
+    /** SQL that comes after a write, and before the transaction reads again. */
+    private record Foreign(String write, String change) {}
 
     /** Work after the commit of the transaction that has this statement. */
     private record Later(String statement, Runnable work) {}
@@ -44,7 +43,7 @@ public final class AppFaults {
     /** What one transaction has done so far. */
     private static final class Seen {
         private LostCommit lost;
-        private List<String> changes = List.of();
+        private String change;
         private Runnable work = () -> {};
     }
 
@@ -68,8 +67,8 @@ public final class AppFaults {
     }
 
     /** After this write, the same transaction finds other rows, once. */
-    public void changeAfter(String write, List<String> changes) {
-        foreign.set(new Foreign(write, changes));
+    public void changeAfter(String write, String change) {
+        foreign.set(new Foreign(write, change));
     }
 
     /** The transaction with this statement ends, and its thread does this before it goes on. */
@@ -127,7 +126,7 @@ public final class AppFaults {
         Foreign after = foreign.get();
         if (after != null && sql.contains(after.write())) {
             foreign.set(null);
-            seen.changes = after.changes();
+            seen.change = after.change();
         }
         Later next = later.get();
         if (next != null && sql.contains(next.statement())) {
@@ -140,13 +139,14 @@ public final class AppFaults {
     }
 
     private static void change(Connection real, Seen seen) throws SQLException {
-        List<String> changes = seen.changes;
-        seen.changes = List.of();
+        String change = seen.change;
+        seen.change = null;
+        if (change == null) {
+            return;
+        }
         try (Statement statement = real.createStatement()) {
-            for (String change : changes) {
-                if (statement.executeUpdate(change) != 1) {
-                    throw new IllegalStateException("not one row: " + change);
-                }
+            if (statement.executeUpdate(change) != 1) {
+                throw new IllegalStateException("not one row: " + change);
             }
         }
     }

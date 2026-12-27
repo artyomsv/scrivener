@@ -87,8 +87,8 @@ class KeyChangeFaultTest {
         OLD_KEY_GONE(LAST_WRITE, "DELETE FROM vault.old_vault_key"),
         OLD_KEY(
                 LAST_WRITE,
-                "DELETE FROM vault.old_vault_key",
                 """
+                DELETE FROM vault.old_vault_key;
                 INSERT INTO vault.old_vault_key (vault_id, old_epoch, new_epoch, locked_key)
                 SELECT id, epoch - 1, epoch, decode('01' || repeat('00', 60), 'hex')
                   FROM vault.vault
@@ -102,11 +102,11 @@ class KeyChangeFaultTest {
                 """);
 
         private final String write;
-        private final List<String> changes;
+        private final String change;
 
-        Different(String write, String... changes) {
+        Different(String write, String change) {
             this.write = write;
-            this.changes = List.of(changes);
+            this.change = change;
         }
     }
 
@@ -178,7 +178,7 @@ class KeyChangeFaultTest {
     void aDifferenceBeforeTheCommitRollsAllBack(Different row) throws Exception {
         String method = users.enrolled(user, CODE);
         List<String> before = user.texts(ALL);
-        faults.changeAfter(row.write, row.changes);
+        faults.changeAfter(row.write, row.change);
 
         assertRefused(
                 500, "internal_error", user.browser.test(CODE, method, KeyChangeUsers.NEW_KEY));
