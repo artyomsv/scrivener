@@ -1,7 +1,7 @@
 import { ApiFault } from "./apiError";
 import { apiFetch, type CallRequest, type Transport } from "./apiFetch";
+import { callInTime } from "./callLimit";
 import type { UploadView } from "./generated";
-import { withTimeLimit } from "./timeLimit";
 
 // The two calls that send one file (part 08, section 3.5). session/pendingFiles.ts decides when.
 
@@ -86,7 +86,7 @@ export interface Announced {
 /** The name of the file goes only into the body of this call. */
 export function announceUpload(announced: Announced): Promise<UploadView> {
   const { file, mediaType, idempotencyKey, signal, userAction } = announced;
-  return withTimeLimit("POST", (limit) =>
+  return callInTime("POST", (limit) =>
     apiFetch("/api/uploads", {
       method: "POST",
       json: { name: file.name, sizeBytes: file.size, mediaType },
@@ -125,7 +125,7 @@ export async function hasArrived(
   uploadId: string,
   signal: AbortSignal,
 ): Promise<boolean> {
-  const upload: unknown = await withTimeLimit("GET", (limit) =>
+  const upload: unknown = await callInTime("GET", (limit) =>
     apiFetch("/api/uploads/{uploadId}", {
       ids: { uploadId },
       signal: AbortSignal.any([limit, signal]),

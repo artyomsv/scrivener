@@ -183,7 +183,7 @@ it("a logout in another tab opens the welcome page without the wanted page", asy
   // It has no end, so the file is still on its way.
   vi.stubGlobal("fetch", () => new Promise(() => undefined));
   const file = new File(["TEST"], "TEST-1.pdf");
-  sendFiles([{ file, mediaType: "application/pdf" }]);
+  sendFiles([{ file, mediaType: "application/pdf" }], "TEST-mark");
   otherTab.postMessage({ type: "logged-out" });
   await vi.waitFor(() => {
     expect(openPath).toHaveBeenCalledExactlyOnceWith("/welcome");

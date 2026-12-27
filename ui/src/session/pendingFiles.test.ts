@@ -4,9 +4,9 @@ import { READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { contentCalls, runningCalls, fakeUploads } from "../test/fakeUploads";
 import { watchConsole } from "../test/watchConsole";
-import { endPageLock } from "./lockedPage";
+import { endPageLock, setLockedPage } from "./lockedPage";
 import { lockPage } from "./lockPage";
-import { openPeriod } from "./openPeriod";
+import { endOpenPeriod, openPeriod } from "./openPeriod";
 import {
   countUnsent,
   dropPendingFiles,
@@ -16,7 +16,10 @@ import {
 } from "./pendingFiles";
 
 const HOUR = 60 * 60_000;
+const MARK = "TEST-mark-a";
 const client = makeQueryClient();
+/** Whose cookie the browser has now. */
+let browserLogin: string | undefined;
 
 /** What the service got with fetch: the announcements, and the questions about one upload. */
 const server = vi.fn<(address: string, request: RequestInit) => Response>();
@@ -38,13 +41,23 @@ function states(): string[] {
   return pendingFiles().map(({ state }) => state);
 }
 
-function choose(count: number): void {
+function choose(count: number, loginMark = MARK): void {
   sendFiles(
     Array.from({ length: count }, (_none, index) => ({
       file: new File(["TEST"], `TEST-${String(index + 1)}.pdf`),
       mediaType: "application/pdf",
     })),
+    loginMark,
   );
+}
+
+/** The answer of GET /api/me. */
+function logIn(loginMark: string | undefined): void {
+  browserLogin = loginMark;
+}
+
+function questions(): number {
+  return server.mock.calls.filter(([address]) => address === "/api/me").length;
 }
 
 /** Lets all answers arrive, and the time go on. */
@@ -64,9 +77,13 @@ beforeEach(() => {
   connectSession({ openPeriod });
   client.setQueryData(READS["/api/me"], { appState: "OPEN" });
   endPageLock();
+  logIn(MARK);
   let number = 0;
   server.mockReset();
   server.mockImplementation((address) => {
+    if (address === "/api/me") {
+      return Response.json({ loginMark: browserLogin });
+    }
     if (address !== "/api/uploads") {
       return Response.json({ readingState: "RECEIVING" });
     }
@@ -90,6 +107,7 @@ describe("the queue", () => {
     await wait();
     expect(states()).toEqual(["SENDING", "SENDING", "SENDING", "WAITING"]);
     expect(runningCalls()).toHaveLength(3);
+    expect(contentCalls()[0]?.headers.get("X-Docvault-Request")).toBe("1");
     // Each file is announced shortly before it goes, because the service keeps it for one hour only.
     expect(announcements()).toHaveLength(3);
     expect(JSON.parse(announcements()[0]?.body ?? "")).toEqual({
@@ -172,10 +190,12 @@ describe("a try that did not work", () => {
   });
 
   it("repeats a lost announcement with the same key", async () => {
-    server.mockImplementationOnce(() => {
-      throw new TypeError("TEST");
-    });
     choose(1);
+    server
+      .mockImplementationOnce(() => Response.json({ loginMark: MARK }))
+      .mockImplementationOnce(() => {
+        throw new TypeError("TEST");
+      });
     await wait(1000);
     const [first, second] = keysOfCalls();
     expect(second).toBe(first);
@@ -226,13 +246,226 @@ describe("a try that did not work", () => {
     vi.spyOn(file, "slice").mockImplementation(() => {
       throw new DOMException("CANARY-name", "NotReadableError");
     });
-    sendFiles([{ file, mediaType: "application/pdf" }]);
+    sendFiles([{ file, mediaType: "application/pdf" }], MARK);
     await wait();
     newestCall().lose();
     await wait(HOUR);
     expect(states()).toEqual(["REFUSED"]);
     expect(pendingFiles()[0]?.problem?.code).toBe("file_changed");
     expect(contentCalls()).toHaveLength(1);
+  });
+
+  it("sends a file again after size_mismatch, but only three times", async () => {
+    choose(1);
+    await wait();
+    for (const seconds of [1, 2, 4]) {
+      newestCall().answer(422, { code: "size_mismatch" });
+      await wait();
+      expect(states()).toEqual(["LOST"]);
+      await wait(seconds * 1000);
+      expect(states()).toEqual(["SENDING"]);
+    }
+    expect(new Set(contentCalls().map(({ address }) => address)).size).toBe(1);
+    newestCall().answer(422, { code: "size_mismatch" });
+    await wait(HOUR);
+    expect(states()).toEqual(["REFUSED"]);
+    expect(pendingFiles()[0]?.problem?.code).toBe("size_mismatch");
+    expect(contentCalls()).toHaveLength(4);
+  });
+
+  it("does not send a changed file again after size_mismatch", async () => {
+    const file = new File(["TEST"], "TEST-1.pdf");
+    vi.spyOn(file, "slice").mockImplementation(() => {
+      throw new DOMException("CANARY-name", "NotReadableError");
+    });
+    sendFiles([{ file, mediaType: "application/pdf" }], MARK);
+    await wait();
+    newestCall().answer(422, { code: "size_mismatch" });
+    await wait(HOUR);
+    expect(pendingFiles()[0]?.problem?.code).toBe("file_changed");
+    expect(contentCalls()).toHaveLength(1);
+  });
+});
+
+describe("a service that is not ready", () => {
+  it("waits longer each time, up to five minutes", async () => {
+    choose(1);
+    await wait();
+    for (const seconds of [5, 10, 20, 40, 80, 160, 300, 300]) {
+      const before = contentCalls().length;
+      newestCall().answer(503, { code: "service_unavailable" });
+      await wait();
+      expect(pendingFiles()[0]).toMatchObject({
+        state: "LOST",
+        problem: { code: "service_unavailable" },
+      });
+      await wait(seconds * 1000 - 1);
+      expect(contentCalls()).toHaveLength(before);
+      await wait(1);
+      expect(contentCalls()).toHaveLength(before + 1);
+    }
+    newestCall().answer(
+      503,
+      { code: "service_unavailable" },
+      { "Retry-After": "900" },
+    );
+    await wait(899_999);
+    expect(runningCalls()).toHaveLength(0);
+    await wait(1);
+    expect(runningCalls()).toHaveLength(1);
+  });
+
+  it("another file goes in the meantime, and never more than three", async () => {
+    choose(4);
+    await wait();
+    contentCalls()[0]?.answer(503, { code: "service_unavailable" });
+    await wait();
+    expect(states()).toEqual(["LOST", "SENDING", "SENDING", "SENDING"]);
+    await wait(5000);
+    expect(states()).toEqual(["WAITING", "SENDING", "SENDING", "SENDING"]);
+    contentCalls()[1]?.answer(200, {});
+    await wait();
+    expect(states()).toEqual(["SENDING", "SENT", "SENDING", "SENDING"]);
+  });
+
+  it("the unlock starts the file at once", async () => {
+    choose(1);
+    await wait();
+    newestCall().answer(503, { code: "service_unavailable" });
+    await wait();
+    lockPage(client, "USER_LOCK");
+    await wait();
+    expect(states()).toEqual(["WAITING"]);
+    endPageLock();
+    await wait();
+    expect(states()).toEqual(["SENDING"]);
+    newestCall().answer(503, { code: "service_unavailable" });
+    await wait(5000);
+    expect(runningCalls()).toHaveLength(1);
+  });
+});
+
+describe("NFR-11: another person logs in in another tab", () => {
+  /** Three files wait at the lock. One is refused. */
+  async function lockWithFiles(): Promise<void> {
+    choose(4);
+    await wait();
+    contentCalls()[0]?.answer(422, { code: "file_type_refused" });
+    await wait();
+    lockPage(client, "OTHER_TAB");
+    await wait();
+    expect(states()).toEqual(["REFUSED", "WAITING", "WAITING", "WAITING"]);
+  }
+
+  it.each(["TEST-mark-b", undefined])(
+    "with the mark %s, no file goes and all are dropped",
+    async (loginMark) => {
+      await lockWithFiles();
+      const before = [announcements().length, contentCalls().length];
+      logIn(loginMark);
+      endPageLock();
+      await wait(HOUR);
+      expect(pendingFiles()).toEqual([]);
+      expect([announcements().length, contentCalls().length]).toEqual(before);
+    },
+  );
+
+  it("files without a mark of their owner go nowhere", async () => {
+    logIn(undefined);
+    const file = new File(["TEST"], "TEST-1.pdf");
+    sendFiles([{ file, mediaType: "application/pdf" }], undefined);
+    await wait(HOUR);
+    expect(pendingFiles()).toEqual([]);
+    expect(announcements()).toHaveLength(0);
+  });
+
+  it("waits for the answer before it sends", async () => {
+    await lockWithFiles();
+    let answer: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const before = contentCalls().length;
+    endPageLock();
+    await wait(9000);
+    expect(contentCalls()).toHaveLength(before);
+    answer(Response.json({ loginMark: "TEST-mark-b" }));
+    await wait();
+    expect(pendingFiles()).toEqual([]);
+    expect(contentCalls()).toHaveLength(before);
+  });
+
+  it("an answer from before the unlock does not count", async () => {
+    await lockWithFiles();
+    const before = contentCalls().length;
+    // The question of the first unlock is on its way when the other person unlocks.
+    endPageLock();
+    logIn("TEST-mark-b");
+    server.mockImplementationOnce(() => {
+      endPageLock();
+      return Response.json({ loginMark: MARK });
+    });
+    await wait();
+    expect(pendingFiles()).toEqual([]);
+    expect(contentCalls()).toHaveLength(before);
+  });
+
+  it("an unlock while the page is open drops the files too", async () => {
+    choose(4);
+    await wait();
+    logIn("TEST-mark-b");
+    endPageLock();
+    await wait();
+    expect(pendingFiles()).toEqual([]);
+    expect(runningCalls()).toHaveLength(0);
+    expect(announcements()).toHaveLength(3);
+  });
+
+  it("without an answer, a refused file is dropped, and a waiting one asks again", async () => {
+    await lockWithFiles();
+    server.mockImplementationOnce(() => {
+      throw new TypeError("TEST");
+    });
+    endPageLock();
+    await wait();
+    expect(states()).toEqual(["REFUSED", "LOST", "LOST", "LOST"]);
+    logIn("TEST-mark-b");
+    await wait(1000);
+    expect(pendingFiles()).toEqual([]);
+
+    choose(1, "TEST-mark-b");
+    await wait();
+    newestCall().answer(422, { code: "file_type_refused" });
+    await wait();
+    server.mockImplementationOnce(() => {
+      throw new TypeError("TEST");
+    });
+    endPageLock();
+    await wait();
+    expect(pendingFiles()).toEqual([]);
+  });
+
+  it("all files share one question", async () => {
+    await lockWithFiles();
+    const before = questions();
+    endPageLock();
+    await wait();
+    expect(states()).toEqual(["REFUSED", "SENDING", "SENDING", "SENDING"]);
+    expect(questions()).toBe(before + 1);
+  });
+
+  it("the files of the next login do not stand beside the old ones", async () => {
+    choose(1);
+    await wait();
+    logIn("TEST-mark-b");
+    choose(1, "TEST-mark-b");
+    await wait();
+    expect(states()).toEqual(["SENDING"]);
+    expect(runningCalls()).toHaveLength(1);
   });
 });
 
@@ -295,9 +528,9 @@ describe("a lock", () => {
     // The content arrives, but the lock is faster than the answer.
     lockPage(client, "USER_LOCK");
     await wait(HOUR);
-    server.mockImplementationOnce(() =>
-      Response.json({ readingState: "READ" }),
-    );
+    server
+      .mockImplementationOnce(() => Response.json({ loginMark: MARK }))
+      .mockImplementationOnce(() => Response.json({ readingState: "READ" }));
     endPageLock();
     await wait();
     expect(states()).toEqual(["SENT"]);
@@ -322,6 +555,18 @@ describe("a lock", () => {
     expect(states()).toEqual(["REFUSED"]);
   });
 
+  it("a page that the browser keeps for Back sends nothing", async () => {
+    choose(4);
+    await wait();
+    // The steps of clearPage, without a lock.
+    setLockedPage({ isLocked: false, isAway: true });
+    endOpenPeriod();
+    await wait(HOUR);
+    expect(runningCalls()).toHaveLength(0);
+    expect(contentCalls()).toHaveLength(3);
+    expect(states()).toEqual(["WAITING", "WAITING", "WAITING", "WAITING"]);
+  });
+
   it("a logout drops all files", async () => {
     choose(4);
     await wait();
@@ -334,10 +579,19 @@ describe("a lock", () => {
   });
 });
 
+function storedTexts(): string[] {
+  return [localStorage, sessionStorage].flatMap((storage) =>
+    Array.from({ length: storage.length }, (_none, index) => {
+      const key = storage.key(index) ?? "";
+      return `${key}=${storage.getItem(key) ?? ""}`;
+    }),
+  );
+}
+
 it("NFR-67: the name of a file is only in the body of its announcement", async () => {
   const lines = watchConsole();
   const file = new File(["TEST"], "CANARY-name.pdf");
-  sendFiles([{ file, mediaType: "application/pdf" }]);
+  sendFiles([{ file, mediaType: "application/pdf" }], MARK);
   await wait();
   newestCall().lose();
   await wait(1000);
@@ -345,7 +599,8 @@ it("NFR-67: the name of a file is only in the body of its announcement", async (
   await wait();
   const [announcement] = announcements();
   expect(announcement?.body).toContain("CANARY-name");
-  const seen = [
+  const seen = () => [
+    ...storedTexts(),
     ...server.mock.calls.map(([address]) => address),
     ...contentCalls().map(({ address }) => address),
     ...[...announcements(), ...contentCalls()].flatMap(({ headers }) => [
@@ -355,6 +610,29 @@ it("NFR-67: the name of a file is only in the body of its announcement", async (
     document.title,
     window.location.href,
   ];
-  expect(seen.join("\n")).not.toContain("CANARY-");
+  expect(seen().join("\n")).not.toContain("CANARY-");
+  // The search finds a name at each of these places.
+  for (const plant of [
+    () => {
+      localStorage.setItem("TEST-key", "CANARY-planted");
+    },
+    () => {
+      sessionStorage.setItem("CANARY-planted", "TEST");
+    },
+    () => {
+      server("/api/CANARY-planted", {});
+    },
+    () => {
+      window.history.replaceState(null, "", "/#CANARY-planted");
+    },
+  ]) {
+    plant();
+    expect(seen().join("\n")).toContain("CANARY-planted");
+    localStorage.clear();
+    sessionStorage.clear();
+    server.mockClear();
+    window.history.replaceState(null, "", "/");
+    expect(seen().join("\n")).not.toContain("CANARY-");
+  }
   expect(lines).toEqual([]);
 });

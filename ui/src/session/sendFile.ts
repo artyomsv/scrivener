@@ -1,0 +1,159 @@
+import { ApiFault } from "../api/apiError";
+import { announceUpload, hasArrived, sendContent } from "../api/upload";
+import { requireOwner } from "./fileOwner";
+import type { CheckedFile, PendingFile } from "./pendingFiles";
+
+// One file of the queue in pendingFiles.ts: its announcement, its content, and the tries (part 08,
+// section 3.5).
+
+/** L18. After it, the service has deleted an upload without its content. */
+const UNFINISHED_MILLISECONDS = 60 * 60_000;
+const LONGEST_PAUSE_SECONDS = 30;
+/** A slow line can look like a wrong size to the service. A file that is really wrong must end. */
+const MOST_MISMATCHES = 3;
+
+/**
+ * These come to an end by themselves, so the next try comes soon. "service_unavailable" too, but the queue
+ * waits longer for it. After all others, only a person can do something.
+ */
+const REPEATED = ["network", "too_many_requests"];
+
+interface Announcement {
+  key: string;
+  madeAt: number;
+  uploadId?: string;
+}
+
+/** What only the queue knows of a file that has no end yet. */
+export interface Sending extends CheckedFile {
+  id: string;
+  announcement?: Announcement | undefined;
+  mismatches: number;
+}
+
+export interface Try {
+  signal: AbortSignal;
+  userAction: boolean;
+  report: (part: Partial<PendingFile>) => void;
+}
+
+function isOld({ madeAt }: Announcement): boolean {
+  return Date.now() - madeAt >= UNFINISHED_MILLISECONDS;
+}
+
+export function pause(seconds: number, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    function stop(): void {
+      clearTimeout(timer);
+      reject(new DOMException("The pause was stopped", "AbortError"));
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop);
+      resolve();
+    }, seconds * 1000);
+    signal.addEventListener("abort", stop, { once: true });
+  });
+}
+
+/**
+ * For the browser, a file that changed or went away looks like a lost connection, each time again. Its size
+ * and its time in `File` stay the old ones, so only a read shows the change.
+ */
+async function requireSameFile(file: File): Promise<void> {
+  try {
+    await file.slice(0, 1).arrayBuffer();
+  } catch {
+    // The error of the browser can name the file.
+    throw new ApiFault({ status: 0, code: "file_changed" }, "PUT");
+  }
+}
+
+async function announceAndSend(
+  { file, mediaType }: Sending,
+  announcement: Announcement,
+  { signal, userAction, report }: Try,
+): Promise<void> {
+  announcement.uploadId ??= (
+    await announceUpload({
+      file,
+      mediaType,
+      idempotencyKey: announcement.key,
+      signal,
+      userAction,
+    })
+  ).id;
+  await sendContent({
+    uploadId: announcement.uploadId,
+    file,
+    signal,
+    onProgress: (sentBytes) => {
+      report({ sentBytes });
+    },
+  });
+}
+
+/** Ends when the service has the file. */
+async function sendOnce(sending: Sending, now: Try): Promise<void> {
+  const { signal } = now;
+  await requireOwner();
+  signal.throwIfAborted();
+  const old = sending.announcement;
+  if (old !== undefined && isOld(old)) {
+    // The content can be there, and only its answer got lost.
+    if (old.uploadId !== undefined && (await hasArrived(old.uploadId, signal)))
+      return;
+    sending.announcement = undefined;
+  }
+  sending.announcement ??= { key: crypto.randomUUID(), madeAt: Date.now() };
+  const { announcement } = sending;
+  try {
+    await announceAndSend(sending, announcement, now);
+  } catch (fault) {
+    const code = fault instanceof ApiFault ? fault.code : "";
+    const isConflict = code === "state_conflict";
+    const { uploadId } = announcement;
+    // The answer of an earlier try got lost, but its content is there.
+    if (isConflict && uploadId !== undefined) {
+      if (await hasArrived(uploadId, signal)) return;
+    }
+    // Its time ended during the call. A new announcement is young, so this happens once.
+    if ((isConflict || code === "not_found") && isOld(announcement)) {
+      await sendOnce(sending, { ...now, userAction: false });
+      return;
+    }
+    throw fault;
+  }
+}
+
+/** True if the same call can work the next time. */
+function isRepeated(sending: Sending, { code }: ApiFault): boolean {
+  if (code !== "size_mismatch") return REPEATED.includes(code);
+  sending.mismatches += 1;
+  return sending.mismatches <= MOST_MISMATCHES;
+}
+
+/** Throws each fault that the next try would meet too, and "service_unavailable". */
+export async function sendUntilThere(
+  sending: Sending,
+  { signal, userAction, report }: Try,
+): Promise<void> {
+  for (let failures = 0; ; failures += 1) {
+    try {
+      const isAction = userAction && failures === 0;
+      await sendOnce(sending, { signal, userAction: isAction, report });
+      return;
+    } catch (fault) {
+      if (!(fault instanceof ApiFault) || !isRepeated(sending, fault)) {
+        throw fault;
+      }
+      if (fault.code !== "too_many_requests") {
+        await requireSameFile(sending.file);
+      }
+      report({ state: "LOST", sentBytes: 0, problem: fault });
+      const own = Math.min(2 ** failures, LONGEST_PAUSE_SECONDS);
+      await pause(Math.max(own, fault.retryAfterSeconds ?? 0), signal);
+      report({ state: "SENDING", problem: undefined });
+    }
+  }
+}

@@ -277,12 +277,16 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 
 1. Max 3 files run at the same time (L14). A file is announced shortly before its content goes, not when it is chosen, because an upload without its content lives only until L18.
 2. Each file has its own `Idempotency-Key`. The same file chosen again gets a new one.
-3. After `network`, `service_unavailable` or `too_many_requests` the queue sends the same call again by itself: an announcement with the same key, a content for the same upload ID. The pauses are 1, 2, 4, 8, 16 and then 30 seconds (T), and never shorter than `Retry-After`. After each other error the file is refused and keeps its reason. It does not stop the other files.
+3. After `network` or `too_many_requests` the queue sends the same call again by itself: an announcement with the same key, a content for the same upload ID. The pauses are 1, 2, 4, 8, 16 and then 30 seconds (T), and never shorter than `Retry-After`. This has no end: the network can come back at any time.
+   - `service_unavailable`: the same, but the pauses are 5, 10, 20, 40, 80, 160 and then 300 seconds (T), because each try can send the whole file for nothing. In the pause another file has the place. An unlock ends the pause and starts again with 5 seconds.
+   - `size_mismatch`: the service also answers this when no byte came for 30 seconds. So the queue sends the file again, at most 3 times (T). Then the file is refused.
+   - After each other error the file is refused and keeps its reason. It does not stop the other files.
 4. `state_conflict` after a content can mean that the answer of an earlier try got lost. So the page reads `GET /api/uploads/{uploadId}`: each state but `RECEIVING` says that the file has arrived.
 5. When the announcement is older than L18, the page reads the upload before it sends. If the file has not arrived, the page announces it again with a new key, because the service deletes the old upload.
 6. The announcement has the time limit of 10 seconds (T) of a short call. The content has no limit for the whole call. It counts as lost when no byte moved for 2 minutes (T).
-7. A file that changed or went away on the device looks like a lost connection to the page. So before a repeat the page reads one byte of it. If this fails, the file is refused with `file_changed`. This code is only of the page.
+7. A file that changed or went away on the device looks like a lost connection to the page. So before a repeat after `network` or `size_mismatch` the page reads one byte of it. If this fails, the file is refused with `file_changed`. This code is only of the page.
 8. Only the first request of an import has `X-Docvault-Activity: user`, and only if it starts at once. A file that starts later, a repeat and the way on after an unlock have no such header.
+9. All tabs have one login, so another person can log in and unlock in another tab. The queue keeps the `loginMark` (03, section 9) of the moment when the files were chosen, only in memory. After each lock and each unlock, also one of another tab, it asks `GET /api/me` before it sends anything. Another mark or no mark drops all files, also the refused ones. An answer from before the last unlock does not count. Without an answer nothing is sent, and the question comes again with the next try.
 
 ### 3.6 Files and images
 

@@ -1,21 +1,19 @@
 import { useSyncExternalStore } from "react";
 import { type ApiError, ApiFault } from "../api/apiError";
 import { clearAtLock } from "../api/openedData";
-import { announceUpload, hasArrived, sendContent } from "../api/upload";
+import { OtherLogin, requireOwner, takeOwner } from "./fileOwner";
 import { lockedPage, watchLockedPage } from "./lockedPage";
 import { openPeriod } from "./openPeriod";
+import { pause, type Sending, sendUntilThere } from "./sendFile";
 
 // The files that a person chose, and the queue that sends them (part 08, sections 3.5 and 4). They live
 // only as long as this page. The name of a file is content: it is in no message and in no address.
 
 /** L14 */
 const PARALLEL = 3;
-/** L18. After it, the service has deleted an upload without its content. */
-const UNFINISHED_MILLISECONDS = 60 * 60_000;
-const LONGEST_PAUSE_SECONDS = 30;
-
-/** These come to an end by themselves. After all others, only a person can do something. */
-const REPEATED = ["network", "service_unavailable", "too_many_requests"];
+/** The service is not ready. Each try can send the whole file, so these pauses are longer. */
+const FIRST_REST_SECONDS = 5;
+const LONGEST_REST_SECONDS = 300;
 
 /**
  * "LOST": the last try did not work, and the next one comes by itself. "SENT" goes away at a lock.
@@ -38,22 +36,16 @@ export interface PendingFile {
   problem?: ApiError | undefined;
 }
 
-interface Announcement {
-  key: string;
-  madeAt: number;
-  uploadId?: string;
-}
-
-/** What only the queue knows of a file that has no end yet. */
-interface Sending extends CheckedFile {
-  id: string;
-  isRunning: boolean;
+/** "RESTS": it waits for the service, and another file can have its place. */
+interface Queued extends Sending {
+  step: "WAITS" | "RUNS" | "RESTS";
+  /** Tries since the last unlock that found no ready service. */
+  outages: number;
   removal: AbortController;
-  announcement?: Announcement | undefined;
 }
 
 let files: readonly PendingFile[] = [];
-const queue = new Map<string, Sending>();
+const queue = new Map<string, Queued>();
 const watchers = new Set<() => void>();
 
 function show(next: readonly PendingFile[]): void {
@@ -68,116 +60,6 @@ function change(id: string, part: Partial<PendingFile>): void {
 function isStopped(): boolean {
   const { isLocked, isAway } = lockedPage();
   return isLocked || isAway !== undefined;
-}
-
-function isOld({ madeAt }: Announcement): boolean {
-  return Date.now() - madeAt >= UNFINISHED_MILLISECONDS;
-}
-
-function pause(seconds: number, signal: AbortSignal): Promise<void> {
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    function stop(): void {
-      clearTimeout(timer);
-      reject(new DOMException("The pause was stopped", "AbortError"));
-    }
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", stop);
-      resolve();
-    }, seconds * 1000);
-    signal.addEventListener("abort", stop, { once: true });
-  });
-}
-
-/** For the browser, a file that changed or went away looks like a lost connection, each time again. */
-async function requireSameFile(file: File): Promise<void> {
-  try {
-    await file.slice(0, 1).arrayBuffer();
-  } catch {
-    // The error of the browser can name the file.
-    throw new ApiFault({ status: 0, code: "file_changed" }, "PUT");
-  }
-}
-
-async function announceAndSend(
-  { id, file, mediaType }: Sending,
-  announcement: Announcement,
-  signal: AbortSignal,
-  userAction: boolean,
-): Promise<void> {
-  announcement.uploadId ??= (
-    await announceUpload({
-      file,
-      mediaType,
-      idempotencyKey: announcement.key,
-      signal,
-      userAction,
-    })
-  ).id;
-  await sendContent({
-    uploadId: announcement.uploadId,
-    file,
-    signal,
-    onProgress: (sentBytes) => {
-      change(id, { sentBytes });
-    },
-  });
-}
-
-/** Ends when the service has the file. */
-async function sendOnce(
-  sending: Sending,
-  signal: AbortSignal,
-  userAction: boolean,
-): Promise<void> {
-  const old = sending.announcement;
-  if (old !== undefined && isOld(old)) {
-    // The content can be there, and only its answer got lost.
-    if (old.uploadId !== undefined && (await hasArrived(old.uploadId, signal)))
-      return;
-    sending.announcement = undefined;
-  }
-  sending.announcement ??= { key: crypto.randomUUID(), madeAt: Date.now() };
-  const { announcement } = sending;
-  try {
-    await announceAndSend(sending, announcement, signal, userAction);
-  } catch (fault) {
-    const code = fault instanceof ApiFault ? fault.code : "";
-    const isConflict = code === "state_conflict";
-    const { uploadId } = announcement;
-    // The answer of an earlier try got lost, but its content is there.
-    if (isConflict && uploadId !== undefined) {
-      if (await hasArrived(uploadId, signal)) return;
-    }
-    // Its time ended during the call. A new announcement is young, so this happens once.
-    if ((isConflict || code === "not_found") && isOld(announcement)) {
-      await sendOnce(sending, signal, false);
-      return;
-    }
-    throw fault;
-  }
-}
-
-async function sendUntilThere(
-  sending: Sending,
-  signal: AbortSignal,
-  userAction: boolean,
-): Promise<void> {
-  for (let failures = 0; ; failures += 1) {
-    try {
-      await sendOnce(sending, signal, userAction && failures === 0);
-      return;
-    } catch (fault) {
-      if (!(fault instanceof ApiFault) || !REPEATED.includes(fault.code)) {
-        throw fault;
-      }
-      if (fault.code === "network") await requireSameFile(sending.file);
-      change(sending.id, { state: "LOST", sentBytes: 0, problem: fault });
-      const own = Math.min(2 ** failures, LONGEST_PAUSE_SECONDS);
-      await pause(Math.max(own, fault.retryAfterSeconds ?? 0), signal);
-      change(sending.id, { state: "SENDING", problem: undefined });
-    }
-  }
 }
 
 /** True if the file waits for the unlock. A lock stops each call, and it is no fault of the file. */
@@ -195,24 +77,64 @@ function problemOf(fault: unknown): ApiError {
     : { status: 0, code: "internal_error" };
 }
 
-async function run(sending: Sending, userAction: boolean): Promise<void> {
-  const { id, file, removal } = sending;
-  const signal = AbortSignal.any([openPeriod().signal, removal.signal]);
-  sending.isRunning = true;
+function signalOf({ removal }: Queued): AbortSignal {
+  return AbortSignal.any([openPeriod().signal, removal.signal]);
+}
+
+/** Gives its place to another file. A lock ends the rest, and then the unlock starts the file. */
+async function rest(sending: Queued, fault: ApiFault): Promise<void> {
+  const signal = signalOf(sending);
+  const own = FIRST_REST_SECONDS * 2 ** sending.outages;
+  const seconds = Math.min(own, LONGEST_REST_SECONDS);
+  sending.step = "RESTS";
+  sending.outages += 1;
+  change(sending.id, { state: "LOST", sentBytes: 0, problem: fault });
+  try {
+    await pause(Math.max(seconds, fault.retryAfterSeconds ?? 0), signal);
+  } catch {
+    sending.outages = 0;
+  }
+  sending.step = "WAITS";
+  change(sending.id, { state: "WAITING", problem: undefined });
+  startWaiting();
+}
+
+/** After a try that the same file cannot repeat at once. */
+function endRun(sending: Queued, fault: unknown): void {
+  const { id } = sending;
+  sending.step = "WAITS";
+  if (fault instanceof OtherLogin) {
+    dropPendingFiles();
+  } else if (isOfLock(fault)) {
+    change(id, { state: "WAITING", sentBytes: 0, problem: undefined });
+  } else if (
+    fault instanceof ApiFault &&
+    fault.code === "service_unavailable"
+  ) {
+    void rest(sending, fault);
+  } else {
+    queue.delete(id);
+    change(id, { state: "REFUSED", sentBytes: 0, problem: problemOf(fault) });
+  }
+}
+
+async function run(sending: Queued, userAction: boolean): Promise<void> {
+  const { id, file } = sending;
+  sending.step = "RUNS";
   change(id, { state: "SENDING" });
   try {
-    await sendUntilThere(sending, signal, userAction);
+    await sendUntilThere(sending, {
+      signal: signalOf(sending),
+      userAction,
+      report: (part) => {
+        change(id, part);
+      },
+    });
     queue.delete(id);
     change(id, { state: "SENT", sentBytes: file.size });
   } catch (fault) {
-    if (isOfLock(fault)) {
-      change(id, { state: "WAITING", sentBytes: 0, problem: undefined });
-    } else {
-      queue.delete(id);
-      change(id, { state: "REFUSED", sentBytes: 0, problem: problemOf(fault) });
-    }
+    endRun(sending, fault);
   }
-  sending.isRunning = false;
   startWaiting();
 }
 
@@ -220,21 +142,31 @@ async function run(sending: Sending, userAction: boolean): Promise<void> {
 function startWaiting(isUserStart = false): void {
   let userAction = isUserStart;
   for (const sending of queue.values()) {
-    const running = [...queue.values()].filter((each) => each.isRunning);
+    const running = [...queue.values()].filter(({ step }) => step === "RUNS");
     if (isStopped() || running.length >= PARALLEL) return;
-    if (sending.isRunning) continue;
+    if (sending.step !== "WAITS") continue;
     void run(sending, userAction);
     userAction = false;
   }
 }
 
-/** One import: a person has chosen or dropped these files. */
-export function sendFiles(checked: readonly CheckedFile[]): void {
-  const added = checked.map(({ file, mediaType }): Sending => ({
+/**
+ * One import: a person has chosen or dropped these files.
+ *
+ * @param loginMark of GET /api/me. The files go only to the vault of this login
+ */
+export function sendFiles(
+  checked: readonly CheckedFile[],
+  loginMark: string | undefined,
+): void {
+  if (!takeOwner(loginMark)) dropPendingFiles();
+  const added = checked.map(({ file, mediaType }): Queued => ({
     id: crypto.randomUUID(),
     file,
     mediaType,
-    isRunning: false,
+    step: "WAITS",
+    mismatches: 0,
+    outages: 0,
     removal: new AbortController(),
   }));
   for (const sending of added) queue.set(sending.id, sending);
@@ -258,7 +190,7 @@ export function removeFile(id: string): void {
   sending?.removal.abort();
 }
 
-/** At a logout. The next user of this tab must not send them. */
+/** At a logout, and after another login. The next user of this tab must not send or see them. */
 export function dropPendingFiles(): void {
   const dropped = [...queue.values()];
   queue.clear();
@@ -292,7 +224,19 @@ clearAtLock(() => {
   show(files.filter(({ state }) => state !== "SENT"));
 });
 
-// After an unlock in this tab or in another one, the files go on.
+/** Also for files that wait for nothing any more: their names are on the page. */
+async function dropFilesOfOthers(): Promise<void> {
+  try {
+    await requireOwner();
+  } catch (fault) {
+    // Without an answer, the files in the queue ask again.
+    if (fault instanceof OtherLogin || queue.size === 0) dropPendingFiles();
+  }
+}
+
+// After an unlock in this tab or in another one, the files go on, if it is still the same login.
 watchLockedPage(() => {
+  if (isStopped() || files.length === 0) return;
+  void dropFilesOfOthers();
   startWaiting();
 });
