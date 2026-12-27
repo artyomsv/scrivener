@@ -1,5 +1,5 @@
 import { type ReactElement, type ReactNode, useEffect, useState } from "react";
-import { useBlocker } from "react-router";
+import { NavigationType, useBlocker } from "react-router";
 import { makePageExit, PageExitContext } from "../design/forms/pageExit";
 
 /**
@@ -14,7 +14,7 @@ export function LeavingGate({
   const [exit] = useState(makePageExit);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation, historyAction }) =>
-      historyAction !== "REPLACE" &&
+      historyAction !== NavigationType.Replace &&
       currentLocation.pathname !== nextLocation.pathname &&
       exit.isHeld(),
   );
