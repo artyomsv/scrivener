@@ -300,6 +300,14 @@ test_ops_tools() {
         echo TEST-text | age -e -i /tmp/TEST-key | age -d -i /tmp/TEST-key' 2>&1 | xargs)"
 }
 
+# Where the text of the file is after the end of a container. The export has the image and the writable layer,
+# but no folder in memory.
+traces() { # container
+  if [[ $(docker logs "$1" 2>&1 | grep -ac 'CANARY-text') != 0 ]]; then echo log; fi
+  if [[ $(docker export "$1" | grep -ac 'CANARY-text') != 0 ]]; then echo layer; fi
+  if [[ $(docker inspect "$1" | grep -ac 'CANARY-text') != 0 ]]; then echo settings; fi
+}
+
 # The words of part 04, section 15.2 for the work container, without the read-only root. The settings of the
 # runner have their own tests. Sets "container" and "ended", the exit code.
 run_docproc() { # certificate, word for docker run...
@@ -330,12 +338,12 @@ open(folder + "/TEST.date", "w").write(("ClamAV-VDB:TEST:1:1:90:TEST:TEST:TEST:"
 }
 
 # The fake gateway of docproc/tests, with the Python of the image. Sets "gateway".
-start_job_gateway() {
+start_job_gateway() { # word of tests/image_gateway.py...
   local samples=job-contract/src/test/resources/samples try
   if [[ -n ${gateway:-} ]]; then docker rm --force "$gateway" >/dev/null; fi
   gateway=$(docker run --detach --network "$job_network" --network-alias gateway --entrypoint python \
     --env PYTHONPATH=/test:/app --volume "$PWD/docproc/tests:/test/tests:ro" --volume "$PWD/$samples:/$samples:ro" \
-    --volume "$work/unit:/unit:ro" docproc:local -m tests.image_gateway /unit)
+    --volume "$work/unit:/unit:ro" docproc:local -m tests.image_gateway /unit "$@")
   containers+=("$gateway")
   for ((try = 0; try < 60; try++)); do
     if docker logs "$gateway" 2>&1 | grep -c '^listening$' >/dev/null; then return; fi
@@ -446,6 +454,15 @@ print(json.dumps([found['mediaType'], found['pageCount'], [page['textLayer'] for
   run_docproc "$work/unit/unit.crt" --read-only --volume "$work/signatures:/signatures:ro"
   same "docproc with its shipped list refuses signatures of another name" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
 
+  # The part of T-CAN-02 for a page that needs no engine.
+  start_job_gateway page
+  run_docproc "$work/unit/unit.crt" --volume "$PWD/docproc/tests/page_program.py:/app/docproc/__main__.py:ro"
+  same "docproc reads a page and sends its text and its picture only locked" \
+    $'0 listening\nPOST /job/v1/key\nGET /job/v1/inputs/1\nPUT /job/v1/outputs/1\nPUT /job/v1/outputs/2\nPOST /job/v1/result\nok' \
+    "$ended $(docker logs "$gateway" 2>&1)"
+  same "no text of the page is in the log, the layer or the settings" "" "$(traces "$container")"
+  same "docproc has no volume of its own" "[]" "$(docker inspect --format '{{json .Mounts}}' "$container" | jq -c '[.[] | select(.Type == "volume")]')"
+
   start_job_gateway
   run_docproc "$work/unit/other.crt" --read-only
   same "docproc sends nothing to the gateway of another unit" "1 listening" "$ended $(docker logs "$gateway" 2>&1)"
@@ -456,6 +473,11 @@ print(json.dumps([found['mediaType'], found['pageCount'], [page['textLayer'] for
   containers+=("$container")
   docker wait "$container" >/dev/null
   same "a planted text and a planted file are found" "TEST A /TEST" "$(docker logs "$container") $(docker diff "$container")"
+  container=$(docker run --detach --network none --user 0 --env TEST=CANARY-text --entrypoint python docproc:local \
+    -c 'print("CANARY-text"); print("CANARY-text", file=open("/TEST", "w"))')
+  containers+=("$container")
+  docker wait "$container" >/dev/null
+  same "planted fault: the text is found at each place" $'log\nlayer\nsettings' "$(traces "$container")"
 }
 
 # Rights, owner and name of each of our files and folders
