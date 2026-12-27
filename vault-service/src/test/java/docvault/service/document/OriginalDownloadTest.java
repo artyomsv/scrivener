@@ -117,12 +117,14 @@ class OriginalDownloadTest {
     void aChangeInALaterPartCutsTheAnswer() throws Exception {
         Ids ids = stored(original(SIZE));
         change(ids, 2_200_000);
+        // The cut also ends the connection of this browser, so another one sends the next request.
+        TestBrowser other = TestUnlock.openNew(users, users.add());
 
         List<JsonObject> log =
                 LogLines.ofRequests(() -> {
                     assertThrows(IOException.class, () -> browser.download(pathOf(ids.document())));
                     // The log waits for a request with an answer.
-                    assertRefused(404, "not_found", get(UUID.randomUUID()));
+                    assertRefused(404, "not_found", get(other, UUID.randomUUID()));
                 });
 
         assertEquals(1, alarmsIn(log), log::toString);
@@ -247,6 +249,10 @@ class OriginalDownloadTest {
     }
 
     private HttpResponse<String> get(UUID document) {
+        return get(browser, document);
+    }
+
+    private static HttpResponse<String> get(TestBrowser browser, UUID document) {
         try {
             return browser.get(pathOf(document));
         } catch (IOException | InterruptedException e) {
