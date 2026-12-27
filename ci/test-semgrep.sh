@@ -2,6 +2,8 @@
 # Tests ci/semgrep.sh in a small repository with an old finding, new findings and exceptions. Each
 # form that our own rules know is planted once. Needs Docker, because the real image runs.
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 cd "$(dirname "$0")/.."
 
 work=$(mktemp -d)
