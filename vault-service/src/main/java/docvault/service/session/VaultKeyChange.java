@@ -49,6 +49,9 @@ public class VaultKeyChange {
                                 NewKeyWork.Done<T> done = work.in(tx, ref, old, next);
                                 done.vault()
                                         .ifPresent(vault -> {
+                                            // Last of all: a lock or a logout holds a session row
+                                            // without the vault row. Nobody may wait for another
+                                            // table while such a row is locked (01, section 16.1).
                                             keep(tx, vault, name, login, sessionSecret, next);
                                             lock.endOthers(tx, vault, name);
                                         });

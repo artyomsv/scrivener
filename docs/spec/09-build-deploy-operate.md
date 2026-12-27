@@ -1233,7 +1233,7 @@ In the MVP only the owner uses the app. The operator page shows the state. Alarm
 
 ### 19.2 Security alarms
 
-Made in `vault-service`. Counting per user happens in memory. The metric and the technical log get only the kind; the access log gets `SECURITY_ALARM` with the `LogUserId`.
+Made in `vault-service`. Counting per user happens in memory. The metric and the technical log get only the kind; the access log gets `SECURITY_ALARM` with the `LogUserId`. `vault_epoch_wrong` is only in the technical log.
 
 | Kind | Condition |
 |---|---|
