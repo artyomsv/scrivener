@@ -71,7 +71,7 @@ class OriginalDownloads {
                             .map(stored -> records.open(open, UPLOAD, stored.record()))
                             .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
                 });
-        if (upload.readingState() == ReadingState.BLOCKED) {
+        if (upload.readingState() == ReadingState.RECEIVING) {
             throw new Refusal(ErrorCode.STATE_CONFLICT);
         }
         ObjectId file =
@@ -101,7 +101,7 @@ class OriginalDownloads {
                 LogEvent.SECURITY_ALARM,
                 new CodeField(CodeField.Name.FAILURE_CODE, AlarmKind.OBJECT_CHANGED));
         sql.asUser(tx -> {
-            log.add(tx, AccessEvent.of(AccessAction.SECURITY_ALARM, id.value()));
+            log.addOnce(tx, AccessEvent.of(AccessAction.DOCUMENT_OPENED, id.value()));
             return id;
         });
     }

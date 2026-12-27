@@ -40,7 +40,7 @@ final class OriginalDownload implements StreamingOutput {
     @Override
     public void write(OutputStream browser) throws IOException {
         try (InputStream content = downloads.open(document, file)) {
-            byte[] part = new byte[PART];
+            byte[] part = new byte[Math.toIntExact(Math.max(PART, bytes + 1))];
             long left = bytes;
             for (int got = next(content, part); got != -1; got = next(content, part)) {
                 left -= got;
@@ -57,12 +57,17 @@ final class OriginalDownload implements StreamingOutput {
 
     private int next(InputStream content, byte[] part) {
         try {
-            return content.read(part);
+            return part.length > PART + 1 ? whole(content, part) : content.read(part);
         } catch (ObjectStoreException e) {
             throw refusal(ErrorCode.SERVICE_UNAVAILABLE, e);
         } catch (IOException e) {
             throw changed(e);
         }
+    }
+
+    private static int whole(InputStream content, byte[] part) throws IOException {
+        int got = content.readNBytes(part, 0, part.length);
+        return got == 0 ? -1 : got;
     }
 
     /** The browser went away. This is no fault of ours, so the log gets no error. */
