@@ -76,7 +76,7 @@ check_programs() {
     found=0
     while read -r image; do
       found=1
-      grep -qE "^$image[[:space:]]+$program[[:space:]]+" "$work/programs" || fail "ci/image-programs: $image has no row for $program"
+      grep -qE "^${image}[[:space:]]+${program}[[:space:]]+" "$work/programs" || fail "ci/image-programs: $image has no row for $program"
     done < <(awk -v base="\"target:$base\"" '/^target "/ { gsub(/"/, "", $2); name = $2 } index($0, base) { print name }' \
       deploy/images/docker-bake.hcl)
     [[ $found -eq 1 ]] || fail "ci/image-programs: no image stands on the base '$base'"
