@@ -76,7 +76,7 @@ public class RowDeletion {
     /** The upload with all its documents. */
     public void delete(Tx tx, VaultRef vault, UploadId upload) {
         lock(tx, vault, upload);
-        deleteKeys(tx, vault, "document", rows.documentsOf(tx, vault, upload));
+        deleteDocumentKeys(tx, vault, rows.documentsOf(tx, vault, upload));
         deleteKeys(tx, vault, "upload", List.of(upload.value()));
         deleteFiles(tx, vault, upload);
         documents.deleteOfUpload(tx, vault, upload);
@@ -101,9 +101,15 @@ public class RowDeletion {
             delete(tx, vault, upload.get());
             return upload;
         }
-        deleteKeys(tx, vault, "document", List.of(document.value()));
+        deleteDocumentKeys(tx, vault, List.of(document.value()));
         documents.delete(tx, vault, document);
         return Optional.empty();
+    }
+
+    /** With those of all versions of their values. */
+    private void deleteDocumentKeys(Tx tx, VaultRef vault, List<UUID> documents) {
+        deleteKeys(tx, vault, "value_set", rows.valueSetsOf(tx, vault, documents));
+        deleteKeys(tx, vault, "document", documents);
     }
 
     /** Marks each file of the upload, and deletes its data key. */

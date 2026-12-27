@@ -27,8 +27,8 @@ _OLDEST_TIME = 1_796_083_200
 _GET_DUMPABLE, _SET_DUMPABLE = 3, 4
 
 # SCAN ends as "internal_error" until artyomsv/scrivener#376 brings the virus scan: no file is clean
-# without one. The work of OCR comes with artyomsv/scrivener#396 to artyomsv/scrivener#400, and a type
-# without a worker also ends like this.
+# without one. OCR has its work in docproc/ocr.py, but no pictures (artyomsv/scrivener#398) and no engine
+# (artyomsv/scrivener#400). A type without a worker also ends like this.
 WORKERS: Mapping[str, Worker] = {"SCAN": scan_with(no_virus_scan)}
 
 
