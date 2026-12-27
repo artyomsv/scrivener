@@ -14,7 +14,6 @@ import { startUnlockCheck } from "../../session/startCheck";
 import type { CodeToSave } from "../../session/VaultCodeForm";
 import { makeVaultCode, type StartedCheck } from "../../session/vaultCode";
 import type { CodeSheet } from "../../session/VaultCodeSheet";
-import { holdActivity } from "../watchActivity";
 import { storeMethod } from "./newMethod";
 import { AFTER_LEAVING, type SetupPart } from "./parts";
 import { useWork } from "./useWork";
@@ -124,7 +123,7 @@ export function useNewCode(onRestarted: () => void): NewCode {
 
   async function makeVault(restart: boolean): Promise<void> {
     // A restart deletes the old vault with its session.
-    const endHold = holdActivity();
+    const endHold = () => undefined;
     const { id } = await apiFetch("/api/vault", {
       method: "POST",
       json: restart ? { restart } : {},

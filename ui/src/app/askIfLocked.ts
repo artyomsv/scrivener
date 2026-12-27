@@ -5,7 +5,8 @@ import type { Me } from "../api/generated";
 import { react } from "../api/reactions";
 import { lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
-import { freeOpenedReads, holdOpenedReads } from "../session/openPeriod";
+import { freeOpenedReads } from "../session/openPeriod";
+import { tellTabs } from "../session/tabMessages";
 import { meQuery } from "./startQueries";
 import { endOf, keepEnds, userOf } from "./vaultTimes";
 
@@ -31,7 +32,7 @@ export async function askIfLocked(
   signal: AbortSignal,
 ): Promise<void> {
   function lock(): void {
-    if (userOf(client)?.appState !== "SETUP") {
+    if (userOf(client)?.appState !== "TEST") {
       react(fault);
       return;
     }
@@ -44,12 +45,13 @@ export async function askIfLocked(
   signal.addEventListener("abort", () => {
     clearTimeout(timer);
   });
-  holdOpenedReads();
   try {
     // Not the query: one that runs already can bring an answer from before the lock.
     const user = await apiFetch("/api/me", { signal, userAction: false });
-    if (hasSession(user)) keepEnds(client, user);
-    else lock();
+    if (hasSession(user)) {
+      keepEnds(client, user);
+      tellTabs("locked");
+    }
   } catch (error) {
     // Any other error: a lock or the signal has stopped the question. After "login_required", the page knows
     // no user.

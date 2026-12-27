@@ -4,7 +4,6 @@ import { lockPage } from "../session/lockPage";
 import { dropReturnPath, keepStartReason } from "../session/returnPath";
 import { openPath } from "./browserPage";
 import { LOGOUT_PATH } from "./shell/navigation";
-import { holdActivity } from "./watchActivity";
 
 /** Longer than the service waits for the end of the vault sessions (L04), with the way over the login service. */
 const LONGEST_LOGOUT = 20_000;
@@ -16,7 +15,6 @@ const LONGEST_LOGOUT = 20_000;
  */
 export function holdForLogout(): void {
   setTimeout(holdPolling(), LONGEST_LOGOUT);
-  setTimeout(holdActivity(), LONGEST_LOGOUT);
 }
 
 /** The logout is a page of the service. Before it, this page and the other tabs are empty. */

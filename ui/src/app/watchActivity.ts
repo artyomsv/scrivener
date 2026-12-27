@@ -22,7 +22,6 @@ let running = new AbortController();
 export function holdActivity(): () => void {
   let isHeld = true;
   holds += 1;
-  running.abort();
   running = new AbortController();
   return () => {
     if (!isHeld) return;
@@ -44,11 +43,11 @@ export function watchActivity(client: QueryClient): () => void {
     isSeen = false;
     const user = userOf(client);
     const isOver = user === undefined || endOf(user) === undefined;
-    if (isOver || holds > 0 || lockedPage().isLocked) return;
+    if (isOver || lockedPage().isLocked) return;
     // After a change of the session, the end that the page knows is the one of the old session. A question that
     // has failed does not count: a person who only reads would lose the session.
     const state = client.getQueryState(meQuery.queryKey);
-    if (state?.isInvalidated === true && state.fetchStatus === "fetching") {
+    if (state?.isInvalidated === true && state.fetchStatus === "paused") {
       return;
     }
     const { signal } = running;

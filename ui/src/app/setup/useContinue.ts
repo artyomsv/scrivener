@@ -3,7 +3,6 @@ import { ApiFault } from "../../api/apiError";
 import { startUnlockCheck } from "../../session/startCheck";
 import type { SecretKind } from "../../session/VaultCodeForm";
 import type { StartedCheck, VaultCodeProblem } from "../../session/vaultCode";
-import { holdActivity } from "../watchActivity";
 import type { NewCode } from "./useNewCode";
 
 export interface Continue {
@@ -33,7 +32,7 @@ export function useContinue({ goTo, readAgain }: NewCode): Continue {
       setRunning(true);
       // The unlock gives this browser a new session.
       endHold.current?.();
-      endHold.current = holdActivity();
+      endHold.current = () => undefined;
       return startUnlockCheck({ purpose: "UNLOCK", methodKind });
     },
     onPassed: () => {
