@@ -46,9 +46,12 @@ export function methodOf(
   return methods.find(({ kind }) => kind === wanted);
 }
 
-/** Part 03, section 9: without a number and without damage, it is the first key. */
-function numberOf({ keyNumber, contentDamaged }: MethodView): number | null {
-  return contentDamaged === true ? null : (keyNumber ?? 1);
+/** Part 03, section 9: without a number, it is the first key when its content can be read. */
+function numberOf(method: MethodView): number | null {
+  const { keyNumber, contentDamaged, oldKeyMissing } = method;
+  return contentDamaged === true || oldKeyMissing === true
+    ? null
+    : (keyNumber ?? 1);
 }
 
 /** Step 6 of part 01, section 9. No state here holds the key. */

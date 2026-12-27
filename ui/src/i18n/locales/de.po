@@ -317,6 +317,18 @@ msgid "error.key_change_running"
 msgstr "Neue Schlüssel werden gerade gesetzt. Versuchen Sie es in ein paar Minuten erneut."
 
 #. js-lingui-explicit-id
+msgid "error.key_change_stopped"
+msgstr "Der Wechsel der Schlüssel wurde angehalten. Es wurde nichts gelöscht, und Ihre Schlüssel funktionieren. Sie können im Moment keinen Schlüssel ändern. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "error.old_key_missing"
+msgstr "Dieser Eintrag kann im Moment nicht gelesen und darum nicht geändert werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "error.vault_content_damaged"
+msgstr "Der Name und die Personen Ihres Tresors können nicht gelesen werden. Geben Sie sie neu ein und speichern Sie. Ändern Sie danach den Schlüssel noch einmal. Sperren Sie den Tresor nicht vorher."
+
+#. js-lingui-explicit-id
 msgid "error.used_in_frozen_return"
 msgstr "Eine eingefrorene Steuererklärung verwendet das."
 

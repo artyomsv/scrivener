@@ -494,6 +494,7 @@ export interface components {
             kind: components["schemas"]["MethodKind"];
             label?: string;
             lastUsedAt?: components["schemas"]["Instant"];
+            oldKeyMissing?: boolean;
             state: components["schemas"]["MethodState"];
         };
         ModelGroup: {
@@ -538,6 +539,7 @@ export interface components {
             contentDamaged?: boolean;
             filing?: components["schemas"]["PeriodFiling"];
             id: components["schemas"]["UUID"];
+            oldKeyMissing?: boolean;
             packId?: string;
             support?: components["schemas"]["YearSupport"];
             /** Format: int32 */
