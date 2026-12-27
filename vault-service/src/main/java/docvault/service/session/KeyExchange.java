@@ -56,7 +56,7 @@ final class KeyExchange {
             places.endExchange(id);
             old.endChange();
             // A lock during the change left the vault to us.
-            placed.ifPresentOrElse(vaults::check, () -> vaults.timeLeftOrDrop(old));
+            placed.ifPresent(vaults::check);
         }
     }
 

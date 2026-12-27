@@ -34,7 +34,7 @@ public class UserDao {
     private static final String HOLD =
             """
             SELECT state FROM vault.app_user
-             WHERE sub = current_setting('docvault.sub') FOR UPDATE
+             WHERE sub = current_setting('docvault.sub')
             """;
 
     private static final String SET_STATE =

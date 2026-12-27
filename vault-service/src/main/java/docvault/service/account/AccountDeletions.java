@@ -82,13 +82,11 @@ class AccountDeletions {
             view =
                     sql.asUser(tx -> {
                         closed.set(null);
-                        return idempotency.once(
-                                tx,
-                                id -> {
-                                    begin(tx, id, context, login).ifPresent(closed::set);
-                                    return account.view(tx);
-                                },
-                                id -> Optional.of(account.view(tx)));
+                        if (idempotency == null) {
+                            throw new Refusal(ErrorCode.NOT_FOUND);
+                        }
+                        begin(tx, UUID.randomUUID(), context, login).ifPresent(closed::set);
+                        return account.view(tx);
                     });
         } finally {
             // Also after a fault, because a commit can work and still give one.

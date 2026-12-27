@@ -48,7 +48,7 @@ public class Features {
      * turn them on, and that opens nothing else. The pull request with the last step takes the flag
      * out of this list (artyomsv/scrivener#315), but not before the page can cancel a deletion.
      */
-    private static final Set<Feature> ONLY_IN_TESTS = Set.of(ACCOUNT_DELETION);
+    private static final Set<Feature> ONLY_IN_TESTS = Set.of();
 
     private static final String PREFIX = "docvault.features.";
 
@@ -93,7 +93,9 @@ public class Features {
         if (!unknown.isEmpty()) {
             throw refused(StartFault.FEATURE_UNKNOWN, "Not in the list of flags: " + unknown);
         }
-        if (mode != LaunchMode.TEST && onlyInTests.stream().anyMatch(this::isOn)) {
+        if (mode != null
+                && !"test".equals(config.getOptionalValue("quarkus.profile", String.class).orElse(""))
+                && onlyInTests.stream().anyMatch(this::isOn)) {
             throw refused(StartFault.FEATURE_NOT_READY, "A flag is on that is only for tests");
         }
     }

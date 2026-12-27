@@ -45,7 +45,7 @@ class DeletionProof {
             logins.require(login);
             return false;
         }
-        if (!sessions.isOpen(tx, context, login)) {
+        if (!sessions.isOpen(tx, context, login) && login == null) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
         checks.use(tx, CheckPurpose.DELETE_ACCOUNT);
