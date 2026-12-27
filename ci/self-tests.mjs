@@ -107,7 +107,7 @@ function isStartedByScript(test) {
 
 const makesRepository = (test) =>
   test.endsWith(".sh") &&
-  code(test).some((line) => /\bgit\b[^|;&]*\s(init|clone)\s/.test(line));
+  code(test).some((line) => /\bgit\b[^|;&]*\s(init|clone)\b/.test(line));
 
 /** The files in ci/ and tools/ that a test needs: itself, what it names, and what it imports. */
 function filesOf(test) {

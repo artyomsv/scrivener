@@ -133,6 +133,8 @@ test("a self-test that makes a repository", () => {
   assert.deepEqual(text("git init -q .", `# ${reads}`), red);
   assert.deepEqual(text('  git -C "$copy" init -q', ""), red);
   assert.deepEqual(text("git clone -q a b", ""), red);
+  assert.deepEqual(text("git init", ""), red);
+  assert.deepEqual(text("(cd x && git init)", ""), red);
   assert.deepEqual(text("git status -q", ""), [0]);
 });
 
