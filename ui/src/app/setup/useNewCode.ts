@@ -23,7 +23,7 @@ import { codeOf, vaultQuery } from "./vaultQuery";
 /** CHANGED: the service knew another state than this page. LOCKED: the vault was closed at the test. */
 export type Reason = "CHANGED" | "LOCKED";
 
-interface Place {
+interface CodePlace {
   part: SetupPart | null;
   reason: Reason | null;
 }
@@ -77,7 +77,7 @@ function newKey(): string {
  */
 export function useNewCode(onRestarted: () => void): NewCode {
   const client = useQueryClient();
-  const [{ part, reason }, setPlace] = useState<Place>({
+  const [{ part, reason }, setPlace] = useState<CodePlace>({
     part: null,
     reason: null,
   });

@@ -18,6 +18,22 @@ export interface paths {
         patch: operations["accountChange"];
         trace?: never;
     };
+    "/api/account/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["accountDelete"];
+        delete: operations["accountDeletionCancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/providers": {
         parameters: {
             query?: never;
@@ -74,6 +90,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["changesGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["documentQuery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["documentGet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -185,9 +233,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["uploadList"];
         put?: never;
         post: operations["uploadCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/{uploadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["uploadGet"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -363,9 +427,16 @@ export interface components {
             /** Format: int64 */
             monthLimitMicros?: number | null;
         };
+        AccountDeletion: {
+            dueAt: components["schemas"]["Instant"];
+            state: components["schemas"]["AccountDeletionState"];
+        };
+        /** @enum {string} */
+        AccountDeletionState: "PLANNED" | "RUNNING";
         /** @enum {string} */
         AccountState: "ACTIVE" | "CLOSING";
         AccountView: {
+            deletion?: components["schemas"]["AccountDeletion"];
             language: components["schemas"]["Language"];
             /** Format: int64 */
             maxMonthLimitMicros: number;
@@ -375,6 +446,31 @@ export interface components {
         };
         /** @enum {string} */
         AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN" | "CLOSING";
+        AttributeViewInteger: {
+            differs?: components["schemas"]["DifferenceViewInteger"];
+            place?: components["schemas"]["Place"];
+            state: components["schemas"]["ValueState"];
+            /** Format: int32 */
+            value?: number;
+        };
+        AttributeViewLocalDate: {
+            differs?: components["schemas"]["DifferenceViewLocalDate"];
+            place?: components["schemas"]["Place"];
+            state: components["schemas"]["ValueState"];
+            value?: components["schemas"]["LocalDate"];
+        };
+        AttributeViewString: {
+            differs?: components["schemas"]["DifferenceViewString"];
+            place?: components["schemas"]["Place"];
+            state: components["schemas"]["ValueState"];
+            value?: string;
+        };
+        AttributeViewUUID: {
+            differs?: components["schemas"]["DifferenceViewUUID"];
+            place?: components["schemas"]["Place"];
+            state: components["schemas"]["ValueState"];
+            value?: components["schemas"]["UUID"];
+        };
         ChangeItem: {
             id: components["schemas"]["UUID"];
             kind: components["schemas"]["ChangeKind"];
@@ -405,6 +501,75 @@ export interface components {
         };
         /** @enum {string} */
         DeviceType: "DESKTOP" | "PHONE" | "TABLET" | "OTHER";
+        DifferenceViewInteger: {
+            place?: components["schemas"]["Place"];
+            /** Format: int32 */
+            value: number;
+        };
+        DifferenceViewLocalDate: {
+            place?: components["schemas"]["Place"];
+            value: components["schemas"]["LocalDate"];
+        };
+        DifferenceViewString: {
+            place?: components["schemas"]["Place"];
+            value: string;
+        };
+        DifferenceViewUUID: {
+            place?: components["schemas"]["Place"];
+            value: components["schemas"]["UUID"];
+        };
+        DocumentQuery: {
+            filter?: {
+                [key: string]: unknown;
+            };
+            /** Format: int64 */
+            limit?: number;
+            /** Format: int64 */
+            offset?: number;
+            sort?: components["schemas"]["DocumentSort"];
+            withCounts?: boolean;
+        };
+        DocumentSort: {
+            by?: components["schemas"]["DocumentSortBy"];
+            direction?: components["schemas"]["SortDirection"];
+        };
+        /** @enum {string} */
+        DocumentSortBy: "UPLOADED" | "NAME" | "YEAR" | "TYPE" | "ISSUER" | "REVIEW_STATE";
+        DocumentView: {
+            contentDamaged?: boolean;
+            createdAt: components["schemas"]["Instant"];
+            documentDate?: components["schemas"]["AttributeViewLocalDate"];
+            duplicate?: components["schemas"]["DuplicateView"];
+            /** Format: int32 */
+            firstPage?: number;
+            id: components["schemas"]["UUID"];
+            issuer?: components["schemas"]["AttributeViewString"];
+            /** Format: int32 */
+            lastPage?: number;
+            mediaType?: string;
+            name?: string;
+            oldKeyMissing?: boolean;
+            person?: components["schemas"]["AttributeViewUUID"];
+            personText?: string;
+            readingState?: components["schemas"]["ReadingState"];
+            sharesUpload?: boolean;
+            /** Format: int64 */
+            sizeBytes?: number;
+            type?: components["schemas"]["AttributeViewString"];
+            uploadId?: components["schemas"]["UUID"];
+            /** Format: int32 */
+            version: number;
+            year?: components["schemas"]["AttributeViewInteger"];
+        };
+        /** @enum {string} */
+        DuplicateDecision: "SAME" | "DIFFERENT";
+        /** @enum {string} */
+        DuplicateKind: "SAME_FILE" | "SAME_PAPER";
+        DuplicateView: {
+            decision?: components["schemas"]["DuplicateDecision"];
+            kind: components["schemas"]["DuplicateKind"];
+            otherDocumentId: components["schemas"]["UUID"];
+        };
         FilingChange: {
             remove?: string[];
             set?: components["schemas"]["OwnEntry"][];
@@ -506,6 +671,7 @@ export interface components {
             amount: string;
             currency: string;
         };
+        NewAccountDeletion: Record<string, never>;
         NewFiling: Record<string, never>;
         NewMethod: {
             kind: components["schemas"]["MethodKind"];
@@ -532,6 +698,24 @@ export interface components {
             note?: string;
             text?: string;
         };
+        PageDocumentView: {
+            items: components["schemas"]["DocumentView"][];
+            /** Format: int32 */
+            limit: number;
+            /** Format: int32 */
+            offset: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PageUploadView: {
+            items: components["schemas"]["UploadView"][];
+            /** Format: int32 */
+            limit: number;
+            /** Format: int32 */
+            offset: number;
+            /** Format: int64 */
+            total: number;
+        };
         PeriodFiling: {
             id: components["schemas"]["UUID"];
             state: components["schemas"]["FilingState"];
@@ -557,6 +741,11 @@ export interface components {
         };
         /** @enum {string} */
         PersonRole: "PRIMARY" | "PARTNER" | "CHILD" | "OTHER";
+        Place: {
+            box: number[];
+            /** Format: int32 */
+            page: number;
+        };
         ProviderView: {
             country: string;
             id: string;
@@ -602,6 +791,8 @@ export interface components {
             startedAt: components["schemas"]["Instant"];
             totalEndsAt: components["schemas"]["Instant"];
         };
+        /** @enum {string} */
+        SortDirection: "ASC" | "DESC";
         StartCheck: {
             methodId?: components["schemas"]["UUID"];
             methodKind: components["schemas"]["MethodKind"];
@@ -612,23 +803,27 @@ export interface components {
         /** Format: uuid */
         UUID: string;
         UploadView: {
+            contentDamaged?: boolean;
             createdAt: components["schemas"]["Instant"];
             documentIds: string[];
             id: components["schemas"]["UUID"];
-            mediaType: string;
-            name: string;
+            mediaType?: string;
+            name?: string;
+            oldKeyMissing?: boolean;
             /** Format: int32 */
             pageCount?: number;
             problem?: string;
-            readingState: components["schemas"]["ReadingState"];
+            readingState?: components["schemas"]["ReadingState"];
             /** Format: int64 */
-            sizeBytes: number;
+            sizeBytes?: number;
             statement?: components["schemas"]["Statement"];
             unreadablePages?: number[];
             /** Format: int32 */
             version: number;
         };
         UserActivity: Record<string, never>;
+        /** @enum {string} */
+        ValueState: "MACHINE" | "UNCLEAR" | "CALCULATED" | "CHECKED";
         VaultChange: {
             jurisdiction?: string | null;
             name?: string | null;
@@ -660,9 +855,15 @@ export interface components {
     pathItems: never;
 }
 export type AccountChange = components['schemas']['AccountChange'];
+export type AccountDeletion = components['schemas']['AccountDeletion'];
+export type AccountDeletionState = components['schemas']['AccountDeletionState'];
 export type AccountState = components['schemas']['AccountState'];
 export type AccountView = components['schemas']['AccountView'];
 export type AppState = components['schemas']['AppState'];
+export type AttributeViewInteger = components['schemas']['AttributeViewInteger'];
+export type AttributeViewLocalDate = components['schemas']['AttributeViewLocalDate'];
+export type AttributeViewString = components['schemas']['AttributeViewString'];
+export type AttributeViewUUID = components['schemas']['AttributeViewUUID'];
 export type ChangeItem = components['schemas']['ChangeItem'];
 export type ChangeKind = components['schemas']['ChangeKind'];
 export type Changes = components['schemas']['Changes'];
@@ -670,6 +871,17 @@ export type CheckPurpose = components['schemas']['CheckPurpose'];
 export type CheckState = components['schemas']['CheckState'];
 export type CheckView = components['schemas']['CheckView'];
 export type DeviceType = components['schemas']['DeviceType'];
+export type DifferenceViewInteger = components['schemas']['DifferenceViewInteger'];
+export type DifferenceViewLocalDate = components['schemas']['DifferenceViewLocalDate'];
+export type DifferenceViewString = components['schemas']['DifferenceViewString'];
+export type DifferenceViewUUID = components['schemas']['DifferenceViewUUID'];
+export type DocumentQuery = components['schemas']['DocumentQuery'];
+export type DocumentSort = components['schemas']['DocumentSort'];
+export type DocumentSortBy = components['schemas']['DocumentSortBy'];
+export type DocumentView = components['schemas']['DocumentView'];
+export type DuplicateDecision = components['schemas']['DuplicateDecision'];
+export type DuplicateKind = components['schemas']['DuplicateKind'];
+export type DuplicateView = components['schemas']['DuplicateView'];
 export type FilingChange = components['schemas']['FilingChange'];
 export type FilingState = components['schemas']['FilingState'];
 export type FilingView = components['schemas']['FilingView'];
@@ -692,27 +904,33 @@ export type MethodState = components['schemas']['MethodState'];
 export type MethodView = components['schemas']['MethodView'];
 export type ModelGroup = components['schemas']['ModelGroup'];
 export type Money = components['schemas']['Money'];
+export type NewAccountDeletion = components['schemas']['NewAccountDeletion'];
 export type NewFiling = components['schemas']['NewFiling'];
 export type NewMethod = components['schemas']['NewMethod'];
 export type NewPeriod = components['schemas']['NewPeriod'];
 export type NewUpload = components['schemas']['NewUpload'];
 export type NewVault = components['schemas']['NewVault'];
 export type OwnEntry = components['schemas']['OwnEntry'];
+export type PageDocumentView = components['schemas']['PageDocumentView'];
+export type PageUploadView = components['schemas']['PageUploadView'];
 export type PeriodFiling = components['schemas']['PeriodFiling'];
 export type PeriodView = components['schemas']['PeriodView'];
 export type Person = components['schemas']['Person'];
 export type PersonRole = components['schemas']['PersonRole'];
+export type Place = components['schemas']['Place'];
 export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
 export type ReadingState = components['schemas']['ReadingState'];
 export type Role = components['schemas']['Role'];
 export type SessionView = components['schemas']['SessionView'];
+export type SortDirection = components['schemas']['SortDirection'];
 export type StartCheck = components['schemas']['StartCheck'];
 export type Statement = components['schemas']['Statement'];
 export type UUID = components['schemas']['UUID'];
 export type UploadView = components['schemas']['UploadView'];
 export type UserActivity = components['schemas']['UserActivity'];
+export type ValueState = components['schemas']['ValueState'];
 export type VaultChange = components['schemas']['VaultChange'];
 export type VaultState = components['schemas']['VaultState'];
 export type VaultView = components['schemas']['VaultView'];
@@ -751,6 +969,53 @@ export interface operations {
                 "application/json": components["schemas"]["AccountChange"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountView"];
+                };
+            };
+        };
+    };
+    accountDelete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A passed check. With it, the deletion does not wait */
+                "X-Docvault-Check"?: components["schemas"]["UUID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAccountDeletion"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountView"];
+                };
+            };
+        };
+    };
+    accountDeletionCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -840,6 +1105,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Changes"];
+                };
+            };
+        };
+    };
+    documentQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentQuery"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDocumentView"];
+                };
+            };
+        };
+    };
+    documentGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
                 };
             };
         };
@@ -1024,6 +1335,29 @@ export interface operations {
             };
         };
     };
+    uploadList: {
+        parameters: {
+            query?: {
+                limit?: string;
+                offset?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageUploadView"];
+                };
+            };
+        };
+    };
     uploadCreate: {
         parameters: {
             query?: never;
@@ -1039,6 +1373,28 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadView"];
+                };
+            };
+        };
+    };
+    uploadGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uploadId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

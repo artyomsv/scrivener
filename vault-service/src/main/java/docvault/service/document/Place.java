@@ -2,6 +2,7 @@ package docvault.service.document;
 
 import java.math.BigDecimal;
 import java.util.List;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * A place on a page (docs/spec/README, section 6).
@@ -10,6 +11,7 @@ import java.util.List;
  * @param box left, top, right and bottom, each from 0 to 1, from the top left corner of the page
  */
 // holds content
+@Schema(requiredProperties = {"page", "box"})
 public record Place(int page, List<BigDecimal> box) {
 
     public Place {

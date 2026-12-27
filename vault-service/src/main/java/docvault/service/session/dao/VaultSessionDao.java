@@ -67,7 +67,7 @@ public class VaultSessionDao {
             RETURNING id, vault_id,
                       CASE WHEN total_ends_at <= now() THEN 'TOTAL'
                            WHEN idle_ends_at <= now() THEN 'IDLE'
-                           ELSE 'USER_LOCK_ALL' END AS reason
+                           ELSE ? END AS reason
             """;
 
     private static final String DELETE_OF_LOGIN =
@@ -105,6 +105,14 @@ public class VaultSessionDao {
               FROM session.vault_session
              WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
                AND now() < least(idle_ends_at, total_ends_at)
+            """;
+
+    private static final String HOLD =
+            """
+            SELECT id FROM session.vault_session
+             WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
+               AND now() < least(idle_ends_at, total_ends_at)
+               FOR UPDATE
             """;
 
     /** Rounded up, so after this time the last session has really ended. */
@@ -163,9 +171,16 @@ public class VaultSessionDao {
                 VaultSessionDao::readEnded);
     }
 
-    /** Ends all sessions of the user. */
-    public List<EndedSession> deleteAll(Tx tx) {
-        return tx.list(DELETE_ALL, Binder.NONE, VaultSessionDao::readEnded);
+    /**
+     * Ends all sessions of the user.
+     *
+     * @param reason for each session that is still valid
+     */
+    public List<EndedSession> deleteAll(Tx tx, LockReason reason) {
+        return tx.list(
+                DELETE_ALL,
+                statement -> statement.setString(1, reason.name()),
+                VaultSessionDao::readEnded);
     }
 
     /** Ends the sessions of this login. Those of another login of the user stay. */
@@ -220,6 +235,20 @@ public class VaultSessionDao {
                     statement.setString(2, sid);
                 },
                 VaultSessionDao::read);
+    }
+
+    /**
+     * The same session, and its row is locked until the end of the transaction. A second request of
+     * this session that asks for it waits.
+     */
+    public Optional<VaultSessionId> hold(Tx tx, byte[] lookupId, String sid) {
+        return tx.one(
+                HOLD,
+                statement -> {
+                    statement.setBytes(1, lookupId);
+                    statement.setString(2, sid);
+                },
+                row -> new VaultSessionId(row.getObject("id", UUID.class)));
     }
 
     /** The time until the last session of this vault ends. Empty when all have ended. */
