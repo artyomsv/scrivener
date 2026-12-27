@@ -23,10 +23,12 @@ function hasSession(user: Me): boolean {
  * the answer is an error, or if none comes in time.
  *
  * @param fault what the activity call threw
+ * @param signal ends the question without a lock: a call that changes the session starts, and it decides
  */
 export async function askIfLocked(
   client: QueryClient,
   fault: ApiFault,
+  signal: AbortSignal,
 ): Promise<void> {
   function lock(): void {
     if (userOf(client)?.appState !== "SETUP") {
@@ -39,14 +41,18 @@ export async function askIfLocked(
   }
 
   const timer = setTimeout(lock, LONGEST_QUESTION);
+  signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+  });
   holdOpenedReads();
   try {
     // Not the query: one that runs already can bring an answer from before the lock.
-    const user = await apiFetch("/api/me", { userAction: false });
+    const user = await apiFetch("/api/me", { signal, userAction: false });
     if (hasSession(user)) keepEnds(client, user);
     else lock();
   } catch (error) {
-    // Any other error: a lock has stopped the question. After "login_required", the page knows no user.
+    // Any other error: a lock or the signal has stopped the question. After "login_required", the page knows
+    // no user.
     if (error instanceof ApiFault && userOf(client) !== undefined) lock();
   } finally {
     clearTimeout(timer);

@@ -141,15 +141,48 @@ it("sends nothing during a hold, also for an event from before it", async () => 
   expect(sent).toHaveLength(2);
 });
 
-it("sends nothing while the page asks for the user again", async () => {
+it("sends nothing while the page asks for the user again, but it does after a failed question", async () => {
   // The call that ended the session is over, and the next answer has no end any more.
   await client.invalidateQueries({ queryKey: meQuery.queryKey });
+  const question = Promise.withResolvers<never>();
+  const asked = client.fetchQuery({
+    queryKey: meQuery.queryKey,
+    queryFn: () => question.promise,
+    retry: false,
+  });
   act("pointerdown");
   await vi.advanceTimersByTimeAsync(0);
   expect(sent).toEqual([]);
 
-  client.setQueryData(meQuery.queryKey, user(LATER));
+  question.reject(new Error("TEST"));
+  await expect(asked).rejects.toThrow("TEST");
   act("pointerdown");
   await vi.advanceTimersByTimeAsync(0);
   expect(sent).toHaveLength(1);
+});
+
+it("a hold also stops the question after a refusal", async () => {
+  const paths: string[] = [];
+  vi.stubGlobal("fetch", (path: string) => {
+    paths.push(path);
+    return path === "/api/me"
+      ? new Promise<Response>(() => undefined)
+      : Promise.resolve(
+          new Response(JSON.stringify({ code: "vault_locked" }), {
+            status: 423,
+            headers: { "Content-Type": "application/problem+json" },
+          }),
+        );
+  });
+  const clear = vi.fn();
+  const endReactions = registerReactions({ clear });
+  act("pointerdown");
+  await vi.advanceTimersByTimeAsync(500);
+  expect(paths).toEqual(["/api/vault/activity", "/api/me"]);
+
+  const end = holdActivity();
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(clear).not.toHaveBeenCalled();
+  end();
+  endReactions();
 });

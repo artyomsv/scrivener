@@ -320,7 +320,7 @@ After a lock, the page counts as locked until an unlock in this tab or the messa
 
 **Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 1, 3 and 4. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
 
-**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
+**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. The second counts from the moment when this browser hears of the lock. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
 
 **What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet. They are files of the user's own device, and only their number is shown. A logout or a reload drops them. Nothing else stays.
 
@@ -328,7 +328,7 @@ After a lock, the page counts as locked until an unlock in this tab or the messa
 
 **Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault, does not ask for a new one after a change of the session, and is not locked.
 
-Three calls of the page end the vault session of this browser or replace it: the unlock of a set-up that goes on, "Start again" or "Make a new code" in the set-up, and the logout. Before such a call, the page stops an activity call that runs, and it sends no other one until the answer is there. Else the old session gets `vault_locked`.
+Three calls of the page end the vault session of this browser or replace it: the unlock of a set-up that goes on, "Start again" or "Make a new code" in the set-up, and the logout. Before such a call, the page stops an activity call that runs, and it sends no other one until the answer is there. It also stops the question to `/api/me` that can follow an activity call (below). Else the old session gets `vault_locked`.
 
 The page can do this only for its own tab, but all tabs of a browser have one vault cookie. So `vault_locked` for the activity call never locks by itself: it can be of a session that another tab has just replaced, and only the server knows it. The page asks `/api/me` once, with a new call: one that runs already can bring an old answer. Until the answer is there, the page starts no new read of opened data.
 

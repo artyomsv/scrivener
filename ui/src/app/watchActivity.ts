@@ -44,16 +44,20 @@ export function watchActivity(client: QueryClient): () => void {
     isSeen = false;
     const user = userOf(client);
     const isOver = user === undefined || endOf(user) === undefined;
-    // After a change of the session, the end that the page knows is the one of the old session.
-    const isOld = client.getQueryState(meQuery.queryKey)?.isInvalidated;
-    if (isOver || isOld === true || holds > 0) return;
-    if (lockedPage().isLocked) return;
+    if (isOver || holds > 0 || lockedPage().isLocked) return;
+    // After a change of the session, the end that the page knows is the one of the old session. A question that
+    // has failed does not count: a person who only reads would lose the session.
+    const state = client.getQueryState(meQuery.queryKey);
+    if (state?.isInvalidated === true && state.fetchStatus === "fetching") {
+      return;
+    }
+    const { signal } = running;
     sentAt = performance.now();
     try {
       const answer = await apiFetch("/api/vault/activity", {
         method: "POST",
         json: {},
-        signal: running.signal,
+        signal,
         userAction: true,
         ownCode: "vault_locked",
       });
@@ -61,7 +65,7 @@ export function watchActivity(client: QueryClient): () => void {
     } catch (fault) {
       // After any other fault, the next event tries again.
       if (fault instanceof ApiFault && fault.code === "vault_locked") {
-        await askIfLocked(client, fault);
+        await askIfLocked(client, fault, signal);
       }
     }
   }

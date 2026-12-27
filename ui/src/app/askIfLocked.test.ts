@@ -25,6 +25,7 @@ let asked: string[];
 /** What GET /api/me answers. */
 let next: () => Promise<Response>;
 let ends: (() => void)[];
+let stop: AbortController;
 
 function user(appState: string, times: object = ENDS): () => Promise<Response> {
   return () =>
@@ -55,7 +56,7 @@ function isEmpty(): boolean {
 }
 
 async function ask(milliseconds: number): Promise<void> {
-  void askIfLocked(client, REFUSED);
+  void askIfLocked(client, REFUSED, stop.signal);
   await vi.advanceTimersByTimeAsync(milliseconds);
 }
 
@@ -70,6 +71,7 @@ beforeEach(() => {
     return address === "/api/me" ? next() : user("OPEN")();
   });
   asked = [];
+  stop = new AbortController();
 });
 
 afterEach(() => {
@@ -130,7 +132,7 @@ it("an older question that is still open does not count", async () => {
   void client.invalidateQueries({ queryKey: meQuery.queryKey });
   await vi.advanceTimersByTimeAsync(0);
   next = user("LOCKED", {});
-  void askIfLocked(client, REFUSED);
+  void askIfLocked(client, REFUSED, stop.signal);
   older.resolve(await user("OPEN")());
   await vi.advanceTimersByTimeAsync(0);
   expect(lockedPage().isLocked).toBe(true);
@@ -162,5 +164,47 @@ it.each([
     expect(isEmpty()).toBe(true);
     expect(lockedPage().isLocked).toBe(false);
     expect(tellTabs).not.toHaveBeenCalled();
+  },
+);
+
+const LATE: [string, () => Promise<Response>][] = [
+  ["an error", () => Promise.reject(new TypeError("TEST"))],
+  ["no session", user("LOCKED", {})],
+];
+
+it.each(LATE)(
+  "an answer that comes after a new unlock, %s, locks nothing again",
+  async (_name, late) => {
+    await open("OPEN");
+    const answer = Promise.withResolvers<undefined>();
+    next = () => answer.promise.then(late);
+    await ask(0);
+    next = user("OPEN");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(lockedPage().isLocked).toBe(true);
+
+    endPageLock();
+    client.setQueryData(keys.document("TEST"), "CANARY-2");
+    answer.resolve(undefined);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(lockedPage().isLocked).toBe(false);
+    expect(isEmpty()).toBe(false);
+    expect(tellTabs).toHaveBeenCalledOnce();
+  },
+);
+
+it.each(LATE)(
+  "the question ends when the session changes, and %s stops no call",
+  async (_name, late) => {
+    await open("SETUP");
+    const answer = Promise.withResolvers<undefined>();
+    next = () => answer.promise.then(late);
+    await ask(500);
+    stop.abort();
+    const { signal } = openPeriod();
+    answer.resolve(undefined);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(signal.aborted).toBe(false);
+    expect(isEmpty()).toBe(false);
   },
 );

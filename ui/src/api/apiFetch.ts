@@ -29,7 +29,10 @@ export interface CallOptions<Name extends Method = Method> {
   userAction: boolean;
   /** The passed fresh check for exactly this call. */
   checkId?: string;
-  /** The caller handles this code itself, so the central reaction does not run for it. */
+  /**
+   * The caller handles this code itself, so the central reaction does not run for it. Only the activity call may
+   * use it (part 08, section 4): after "vault_locked", each other call must lock the page at once.
+   */
   ownCode?: string;
   /** Needed for creating POST calls. Made once per form opening, not per click. */
   idempotencyKey?: string;
