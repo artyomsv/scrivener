@@ -36,6 +36,8 @@ jobs:
           persist-credentials: false
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
+        with:
+          restore-cache: "false"
       - name: Check the release and show release.json
         env:
           GH_TOKEN: ${{ github.token }}

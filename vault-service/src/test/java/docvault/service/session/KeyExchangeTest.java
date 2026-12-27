@@ -173,7 +173,8 @@ class KeyExchangeTest {
             VaultRef now = memory.users.load(memory.userOf(vault));
             unlock[0] =
                     later(() -> {
-                        memory.vaults.open(now, memory.userOf(vault), key[0], () -> {});
+                        memory.vaults.open(
+                                now, memory.userOf(vault), VaultKeys.only(key[0]), () -> {});
                         return "TEST-open";
                     });
             TestMemory.until(uses::hasQueuedThreads);

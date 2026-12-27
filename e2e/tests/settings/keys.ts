@@ -58,14 +58,28 @@ export class KeysVault {
     };
   }
 
+  #appState(): string {
+    return this.state === "locked" ? "LOCKED" : "OPEN";
+  }
+
   async start(page: Page): Promise<void> {
     const context = page.context();
     await context.route("**/api/me", (route) =>
       route.fulfill({
         json: {
-          appState: this.state === "locked" ? "LOCKED" : "OPEN",
+          appState: this.#appState(),
           roles: [],
           version: "TEST-0.0.1",
+        },
+      }),
+    );
+    await context.route(/\/api\/changes(?:\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          cursor: "TEST-1",
+          reset: false,
+          appState: this.#appState(),
+          items: [],
         },
       }),
     );

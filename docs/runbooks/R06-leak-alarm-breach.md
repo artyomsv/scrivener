@@ -31,7 +31,7 @@ A vault session ends after 60 minutes at the latest (L02). After that, stolen co
 
 ## 2. Security alarm
 
-An alarm says its kind and the time, no user. The user is in the access log, as a random log ID. Later: the alarms ([E30-02](https://github.com/artyomsv/scrivener/issues/637)), the rules ([E30-03](https://github.com/artyomsv/scrivener/issues/641)) and the messages ([E31-17](https://github.com/artyomsv/scrivener/issues/689)).
+An alarm says its kind and the time, no user. The user is in the access log, as a random log ID. `vault_epoch_wrong` is only in the technical log, without a user. Later: the alarms ([E30-02](https://github.com/artyomsv/scrivener/issues/637)), the rules ([E30-03](https://github.com/artyomsv/scrivener/issues/641)) and the messages ([E31-17](https://github.com/artyomsv/scrivener/issues/689)).
 
 | Kind | Possible harmless reason | If you find none |
 |---|---|---|
@@ -42,6 +42,9 @@ An alarm says its kind and the time, no user. The user is in the access log, as 
 | `isolation_not_proven` | A new cluster or network plugin | Stop the runner. No job runs until the probe is good |
 | `session_mismatch` | Two logins in one browser | Somebody has a stolen cookie. End the login of this user |
 | `session_row_damaged` | Fault in a release that changes the session rows | Somebody wrote to the database. Stop `vault-service`, section 4 |
+| `old_key_left` | A fault in our code at the end of a key change | Somebody wrote to the database. Do not delete the row. Stop `vault-service`, section 4 |
+| `old_row_unreadable` | A fault in our code during a key change | Somebody wrote to the database. Delete nothing, make a backup, section 4 |
+| `vault_epoch_wrong` | None | Somebody wrote to the database. Stop `vault-service`, section 4 |
 | `corpus_signature_wrong` | A release was signed with a new key that the service does not know | Somebody changed the corpus. Change the database passwords |
 | `object_changed` | Damaged disk | Somebody wrote to the file storage. Change the S3 keys, section 4 |
 | `old_record` | A restore a short time ago | Somebody put old rows back. Stop `vault-service`, section 4 |
