@@ -156,6 +156,19 @@ describe("the checks", () => {
     expect(screen.queryByRole("group", { name: /./ })).toBeNull();
   });
 
+  it("wait for the end of a press, so no button moves away under it", async () => {
+    await show();
+    type("Label", "");
+    fireEvent.pointerDown(saveButton());
+    leaveField("Label");
+    expect(field("Label").getAttribute("aria-invalid")).toBeNull();
+    await act(async () => {
+      fireEvent.pointerUp(saveButton());
+      await nextTask();
+    });
+    expect(field("Label").getAttribute("aria-invalid")).toBe("true");
+  });
+
   it("stop the submit, and the summary gets the focus", async () => {
     await show();
     type("Label", "");
@@ -347,6 +360,40 @@ describe("leaving", () => {
     type("Label", "TEST other");
     await submit();
     expect(asked).toEqual([false]);
+  });
+
+  it("waits for the answer of a save, and then goes without a question", async () => {
+    await show();
+    type("Label", "TEST other");
+    const { promise, resolve } = Promise.withResolvers<null>();
+    save.mockReturnValueOnce(promise);
+    await submit();
+    fireEvent.click(screen.getByText("TEST leave"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(go).not.toHaveBeenCalled();
+    await act(async () => {
+      resolve(null);
+      await nextTask();
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(go).toHaveBeenCalledOnce();
+  });
+
+  it("asks after a save that was refused", async () => {
+    await show();
+    type("Label", "TEST other");
+    const { promise, reject } = Promise.withResolvers<null>();
+    save.mockReturnValueOnce(promise);
+    await submit();
+    fireEvent.click(screen.getByText("TEST leave"));
+    await act(async () => {
+      reject(Object.assign(new Error("TEST"), { code: "network" }));
+      await nextTask();
+    });
+    expect(go).not.toHaveBeenCalled();
+    screen.getByRole("dialog", { name: "Leave without saving?" });
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(go).toHaveBeenCalledOnce();
   });
 
   it("a lock takes the form away and does not ask", async () => {

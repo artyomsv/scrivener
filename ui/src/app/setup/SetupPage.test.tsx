@@ -216,7 +216,7 @@ it("a code that was shown before is gone, and a new start says so", async () => 
   });
   await open();
   await heading(GONE);
-  screen.getByText(/^A code that you saved before is of no use now\./);
+  screen.getByText(/^Did you save a code before\? Keep it until a new code/);
   press("Start again");
   await heading(SAVE);
   expect(calls.map(({ name, body }) => [name, body])).toEqual([
