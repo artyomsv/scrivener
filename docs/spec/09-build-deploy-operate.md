@@ -1232,7 +1232,7 @@ In the MVP only the owner uses the app. The operator page shows the state. Alarm
 | Results wait | Oldest `RESULT_STORED` older than 5 min while its vault is open | R04 |
 | Runner lost | No sign of life for 2 min | R04 |
 | Signatures old | Older than 3 days (warning), 6 days (error) | R04 |
-| Deletion late | A deletion task older than 24 h that is not `PLANNED` | R05 |
+| Deletion late | A deletion task that is not `DONE` or `CANCELLED`, and whose `due_at` is more than 24 h ago. Also a `PLANNED` one: a busy vault can hold it (02, section 14.1). Not an `UNLOCK_METHOD` in step `NEW`: after a restore it waits until the user changes the vault key (02, section 14.3) | R05 |
 | Error rate | More than 2% `internal_error` in 10 min | R01 |
 | Memory | Index memory over 80% of L60 | R01 |
 | Certificate | Ends in less than 14 days | R07 |
@@ -1372,7 +1372,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 | 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
 | 5 | Make **new** buckets for `vault` and `control`, and write their names into the settings. Copy objects back into the new `vault`, only those below `o/`: from `current/vault/`, plus those from `removed/<date>/vault/` that the restored rows name. The key in the new bucket begins with `o/` again. The old marker stays away |
 | 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. If the backup is from before `V15`, run `migrate` **before** this script (below): without the table `ops.installation` there is no ID. Then look at the names of the buckets and start `mark-storage`, first without `--real` (below) |
-| 7 | Take the copied delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told. **Then add all files below `deleted/` of the live bucket `control`, if it still answers.** The copy is only as new as the last backup: without the live list, each record that was deleted after it comes back. A file has the same key in both places, so none is there twice. After an attack, compare the two lists first (R06): a false entry deletes a record |
+| 7 | Take the copied delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told. **Then add all files below `deleted/` of the live bucket `control`, if it still answers.** The copy is only as new as the last backup: without the live list, each record that was deleted after it comes back. A file has the same key in both places, so none is there twice. A copied entry stays. If the live file with the same key has another content, stop and look. After an attack, compare the two lists first (R06): a false entry deletes a record |
 | 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
 | 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. There is no tool for it yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
 | 10 | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
@@ -1388,7 +1388,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 **A gap stays when the old database does not answer.** Nobody can see which records are in it. So tell the users the time from which it counts, and ask them to look at what they deleted since then:
 
 - With the live list: about one minute before the fault. Also each record that was deleted while S3 or the bucket `control` was away (`deletion_run_failed` or `storage_away` in the log).
-- Without the live list: all the time since the last good backup, so up to 24 hours, or longer when a backup failed.
+- Without the live list: all the time since the start of the last good backup, so up to 24 hours, or longer when a backup failed.
 
 **The commands of step 6** (rules: 02, section 12.4). PostgreSQL and S3 must run, and `vault-service` must be off. In the local stack:
 
