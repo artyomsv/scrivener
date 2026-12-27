@@ -4,6 +4,8 @@ import docvault.service.account.CurrentUser;
 import docvault.service.account.Role;
 import docvault.service.web.IsolationProbe.Selection;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
+import io.vertx.core.http.Cookie;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.Consumes;
@@ -32,15 +34,24 @@ public class AttackerProbe {
     private final IsolationProbe records;
     private final CurrentUser user;
     private final SecurityIdentity identity;
+    private final CurrentVertxRequest request;
 
     /** What the last caller of "/earlier-self" should have got. */
     private final AtomicReference<Map<String, Integer>> last = new AtomicReference<>();
 
+    /** The same for "/earlier-cookie". */
+    private final AtomicReference<String> lastCookie = new AtomicReference<>();
+
     @Inject
-    AttackerProbe(IsolationProbe records, CurrentUser user, SecurityIdentity identity) {
+    AttackerProbe(
+            IsolationProbe records,
+            CurrentUser user,
+            SecurityIdentity identity,
+            CurrentVertxRequest request) {
         this.records = records;
         this.user = user;
         this.identity = identity;
+        this.request = request;
     }
 
     private Map<String, UUID> ownOr(boolean mayReadAll, UUID id) {
@@ -138,6 +149,20 @@ public class AttackerProbe {
         Map<String, Integer> own = Map.of("setting", user.requireSub().hashCode());
         Map<String, Integer> before = last.getAndSet(own);
         return before == null ? own : before;
+    }
+
+    /** The body is good, but the cookie has the setting of the caller before. */
+    @GET
+    @Needs(State.L)
+    @Path("/earlier-cookie")
+    @Operation(operationId = "testEarlierCookieGet")
+    public Map<String, String> earlierCookie() {
+        String own = Integer.toString(user.requireSub().hashCode());
+        String before = lastCookie.getAndSet(own);
+        Cookie cookie = Cookie.cookie("TEST-setting", before == null ? own : before);
+        cookie.setMaxAge(0);
+        request.getCurrent().response().addCookie(cookie);
+        return Map.of("sub", user.requireSub());
     }
 
     /** It has no fault, but the ID is new in each answer. */
