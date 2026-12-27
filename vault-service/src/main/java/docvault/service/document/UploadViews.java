@@ -1,6 +1,7 @@
 package docvault.service.document;
 
 import docvault.service.db.Tx;
+import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.UploadDao;
 import docvault.service.session.OpenVault;
@@ -8,11 +9,13 @@ import docvault.service.vault.LockedRecords;
 import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Reads an upload for the answer to its user. */
+/** Reads uploads for the answer to their user. */
 @Singleton
 class UploadViews {
 
@@ -37,6 +40,28 @@ class UploadViews {
                                 stored,
                                 records.open(open, UPLOAD, stored.record()),
                                 documentsOf(tx, ref, id)));
+    }
+
+    /**
+     * All that are not {@code READ}, the newest first. A damaged one is there too: nobody knows its
+     * state, and it hides no other one.
+     */
+    List<UploadView> unfinished(Tx tx, VaultRef ref, OpenVault open) {
+        Map<UploadId, List<UUID>> ids = documents.idsByUpload(tx, ref);
+        DamagedRecords damaged = new DamagedRecords(UPLOAD);
+        List<UploadView> views = new ArrayList<>();
+        for (LockedUpload stored : uploads.all(tx, ref)) {
+            List<UUID> ofUpload = ids.getOrDefault(new UploadId(stored.record().id()), List.of());
+            Optional<UploadContentV1> content = records.openIfWhole(open, UPLOAD, stored.record());
+            if (content.isEmpty()) {
+                damaged.add();
+                views.add(UploadView.damaged(stored, ofUpload));
+            } else if (content.get().readingState() != ReadingState.READ) {
+                views.add(UploadView.of(stored, content.get(), ofUpload));
+            }
+        }
+        damaged.report();
+        return views;
     }
 
     private List<UUID> documentsOf(Tx tx, VaultRef ref, UploadId id) {

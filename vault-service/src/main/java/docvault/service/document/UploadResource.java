@@ -3,16 +3,20 @@ package docvault.service.document;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Idempotent;
 import docvault.service.web.Needs;
+import docvault.service.web.Page;
+import docvault.service.web.Paging;
 import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -23,21 +27,45 @@ import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
-/** The paths of uploads: the announcement, and then the content. */
+/** The paths of uploads: the announcement, the content, and what became of it. */
 @Path("/api/uploads")
 @Produces(MediaType.APPLICATION_JSON)
 public class UploadResource {
 
     private final Announcements announcements;
     private final UploadContents contents;
+    private final Uploads uploads;
+    private final Paging paging;
     private final CurrentVertxRequest request;
 
     @Inject
     UploadResource(
-            Announcements announcements, UploadContents contents, CurrentVertxRequest request) {
+            Announcements announcements,
+            UploadContents contents,
+            Uploads uploads,
+            Paging paging,
+            CurrentVertxRequest request) {
         this.announcements = announcements;
         this.contents = contents;
+        this.uploads = uploads;
+        this.paging = paging;
         this.request = request;
+    }
+
+    @GET
+    @Needs(State.V)
+    @Operation(operationId = "uploadList")
+    public Page<UploadView> list(
+            @QueryParam("offset") String offset, @QueryParam("limit") String limit) {
+        return uploads.unfinished(paging.read(offset, limit));
+    }
+
+    @GET
+    @Path("/{uploadId}")
+    @Needs(State.V)
+    @Operation(operationId = "uploadGet")
+    public UploadView read(@PathParam("uploadId") UUID uploadId) {
+        return uploads.read(new UploadId(uploadId));
     }
 
     @POST

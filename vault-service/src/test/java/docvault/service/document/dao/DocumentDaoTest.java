@@ -3,6 +3,7 @@ package docvault.service.document.dao;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,8 +20,12 @@ import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.TwoTransactions;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
+import docvault.service.web.PageParams;
 import docvault.service.web.Refusal;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -145,14 +150,57 @@ class DocumentDaoTest {
         assertEquals(Optional.empty(), one(user, id));
     }
 
-    /** A lost key is a fault. The user must not hear that the document does not exist. */
+    /** The user must not hear that the document does not exist, and a list must not stop. */
     @Test
-    void aDocumentWithoutItsKeyIsAFault() {
-        DocumentId id = newId();
-        add(user, id, upload);
+    void aDocumentWithoutItsKeyIsStillThere() {
+        DocumentId lost = newId();
+        add(user, lost, upload);
 
-        assertThrows(IllegalStateException.class, () -> one(user, id));
-        assertThrows(IllegalStateException.class, () -> ofUpload(user, upload));
+        assertNull(one(user, lost).orElseThrow().record().lockedKey());
+        assertEquals(List.of(lost), ofUpload(user, upload));
+        assertEquals(List.of(lost), page(user, 0, 50));
+    }
+
+    /** Those of the first upload have the same time, so only their IDs give the order. */
+    @Test
+    void aPageHasTheNewestUploadFirstAndThenTheOrderOfTheIds() {
+        List<DocumentId> old = List.of(addWithKey(user, upload), addWithKey(user, upload));
+        DocumentId newest = addWithKey(user, addUpload(user));
+        List<DocumentId> all = new ArrayList<>(List.of(newest));
+        // The database compares the bytes of an ID, as its text does.
+        old.stream().sorted(Comparator.comparing(id -> id.value().toString())).forEach(all::add);
+
+        assertEquals(all, page(user, 0, 50));
+        assertEquals(all.subList(0, 2), page(user, 0, 2));
+        assertEquals(all.subList(2, 3), page(user, 2, 2));
+        assertEquals(List.of(), page(user, 3, 2));
+    }
+
+    @Test
+    void aDocumentKnowsWhetherItsUploadHasOthers() {
+        DocumentId first = addWithKey(user, upload);
+        addWithKey(user, addUpload(user));
+        assertFalse(one(user, first).orElseThrow().sharesUpload());
+
+        DocumentId second = addWithKey(user, upload);
+
+        assertTrue(one(user, first).orElseThrow().sharesUpload());
+        assertTrue(one(user, second).orElseThrow().sharesUpload());
+    }
+
+    @Test
+    void theIdsAreTogetherByTheirUpload() {
+        UploadId other = addUpload(user);
+        DocumentId first = addWithKey(user, upload);
+        DocumentId third = addWithKey(user, other);
+        DocumentId second = addWithKey(user, upload);
+
+        assertEquals(
+                Map.of(
+                        upload, List.of(first.value(), second.value()),
+                        other, List.of(third.value())),
+                vaults.with(user, DAO::idsByUpload));
+        assertEquals(Map.of(), vaults.with(vaults.add(), DAO::idsByUpload));
     }
 
     /** User B holds the proof of the vault of A, which no code can really do. */
@@ -164,6 +212,9 @@ class DocumentDaoTest {
 
         assertTrue(vaults.asUser(b, tx -> DAO.one(tx, vaultOfA, id)).isEmpty());
         assertEquals(List.of(), vaults.asUser(b, tx -> DAO.ofUpload(tx, vaultOfA, upload)));
+        assertEquals(
+                List.of(), vaults.asUser(b, tx -> DAO.page(tx, vaultOfA, new PageParams(0, 50))));
+        assertEquals(Map.of(), vaults.asUser(b, tx -> DAO.idsByUpload(tx, vaultOfA)));
         Work<DocumentId> update =
                 tx -> {
                     DAO.update(tx, vaultOfA, id, 1, NEXT_CONTENT);
@@ -190,6 +241,7 @@ class DocumentDaoTest {
 
         assertEquals(Optional.empty(), one(b, id));
         assertEquals(List.of(), ofUpload(b, upload));
+        assertEquals(List.of(), page(b, 0, 50));
         assertRefused(ErrorCode.NOT_FOUND, () -> update(b, id, 1));
         assertFalse(delete(b, id));
 
@@ -254,6 +306,13 @@ class DocumentDaoTest {
 
     private static List<DocumentId> ofUpload(String sub, UploadId id) {
         return vaults.with(sub, (tx, vault) -> DAO.ofUpload(tx, vault, id)).stream()
+                .map(found -> new DocumentId(found.record().id()))
+                .toList();
+    }
+
+    private static List<DocumentId> page(String sub, int offset, int limit) {
+        PageParams params = new PageParams(offset, limit);
+        return vaults.with(sub, (tx, vault) -> DAO.page(tx, vault, params)).stream()
                 .map(found -> new DocumentId(found.record().id()))
                 .toList();
     }

@@ -220,14 +220,16 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - `FilingDao` gives a `LockedFiling`: the `LockedRecord` of the return and the ID of its period.
 - `FrozenFilingDao` gives a `LockedFrozenFiling`: the `LockedRecord` with the version 1, the ID of the return and the time of the freeze. A list has the newest copy first. Its only `UPDATE` takes a `RelockedCopy` (section 6.13).
 - `DataKeys` of `docvault.service.vault` deletes the data keys of a record for the other features, because they may not use `DataKeyDao`. It takes the names of the records (`RecordName`: type and ID) and deletes the keys of all their versions.
-- `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document and the ID of its upload. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
+- `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document, the ID and the time of its upload, and whether the upload has other documents. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
 - `ValueSetDao` gives a `LockedValueSet`: the `LockedRecord` of one version and the ID of its document. A list has the newest version first. It refuses with `version_conflict` or `not_found` itself, and it has no `UPDATE`.
 - `UploadDao` gives a `LockedUpload`: the `LockedRecord` of the upload and the time of its announcement.
+- A document or an upload whose data key is lost comes with an empty key, so that it does not stop a list. The one who opens it gets the fault.
 - For the limits of an announcement (part 05, section 3.2), three services count for `document`: `Vaults.holdRow` locks the row of the vault, `Deletions.planned` counts the planned deletions, and `OriginalFiles` adds the sizes of the original files.
 - `UploadDao.update` and `DocumentDao.update` refuse with `version_conflict` or `not_found` themselves (statement 13.3). `IndexSnapshotDao` answers yes or no, because no user waits for a snapshot.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
 - `AccessLogDao.add` finds the `LogUserId` of the transaction itself. If the user has no row, it fails: no action ends without its line.
+- `AccessLog.addOnce` adds a line only when the user has none with the same action, record and session. The caller holds the row of the session (`VaultSessionDao.hold`).
 
 | DAO | Tables | Pool |
 |---|---|---|
@@ -247,7 +249,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
-| `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `page`. No other |
+| `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `has`, `page`. No other |
 | `InstallationDao` | `ops.installation` | worker |
 | `RunnerStateDao`, `OpsReadDao` | `ops.runner_state`, sums for the operator page | worker |
 
@@ -1424,6 +1426,7 @@ The check data of a record name its vault, type, ID, part and version. They do n
 | `frozen_filing` | `filing` | `filingId` |
 
 - Such a record opens only with `LockedRecords.openBelow`, which gets the ID of the readable column. If the two differ, the answer is `internal_error`, and the log has one line `record_moved` with the type (part 09, section 16.1). Nothing is written.
+- A list uses `LockedRecords.openBelowIfWhole`. It writes the same line, and the list goes on with a mark for this record (03, section 10).
 - `vault`, `upload`, `period`, `unlock_method` and `index_snapshot` have only the vault above them, and the check data name the vault.
 - A new table with `locked_content` below another row follows this rule. A test reads the foreign keys of the database and is red until the format names the row.
 

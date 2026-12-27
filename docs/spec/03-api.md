@@ -385,6 +385,7 @@ interface UploadView {
   problem?: string;                                           // failure code
   pageCount?: number; unreadablePages?: number[]; statement?: 'FOUND' | 'IMPORTED' | 'INVALID';
   documentIds: Uuid[]; jobs: JobView[]; createdAt: Instant;
+  contentDamaged?: true;                                      // the upload cannot be opened
 }
 interface UploadPage extends Page<UploadView> {
   progress: { finishedPages: number; knownPages: number; secondsLeft?: number };   // rule: part 05, section 3.7
@@ -406,7 +407,8 @@ interface DocumentView {
   duplicate?: { kind: 'SAME_FILE' | 'SAME_PAPER'; otherDocumentId: Uuid; decision?: 'SAME' | 'DIFFERENT' };
   inFrozenReturn: boolean; sharesUpload: boolean;             // other documents use the same file
   otherYears?: { documentId: Uuid; name: string; year: number }[];      // only for one document: part 05, section 17
-  createdAt: Instant;
+  createdAt: Instant;                                         // the time of its upload
+  contentDamaged?: true;                                      // the document or its upload cannot be opened
 }
 interface DocumentFilter {
   years?: number[]; noYear?: boolean; documentTypeIds?: string[]; noType?: boolean;
@@ -472,10 +474,14 @@ Details:
 
 - **Announcement.** `name` in the answer is the cleaned name (part 05, section 3.3). `jobs` is missing until the first kind of job exists.
 - **Upload.** `POST` checks the announced data; `PUT` checks the first bytes (PDF, JPEG, PNG) before it writes anything to S3. If the stream breaks, the upload stays `RECEIVING` and the browser may send the whole content again within one hour (L18). There is no resume in the middle. `web` must pass this path without buffering to disk (part 09).
+- **List of uploads.** `progress` is missing until the first kind of job exists.
+- **List of documents, first form.** It has `offset`, `limit` and the default order. The last part of the order is the document ID. A filter, `withCounts: true` and another order are refused with `filter`, `withCounts` or `sort` / `not_allowed` until the catalogue exists (E19). An empty `filter` and the default `sort` may be sent.
+- **Fields that come later.** `reviewState` and `valuesToCheck` are missing until the service has the paths of the values, `inFrozenReturn` until a return can be frozen, and `otherYears` until the catalogue exists. The page then shows nothing for them, and never 0 or "no".
+- **Damaged document or upload.** A damaged content (the locked bytes or their data key do not open) does not stop a list: the answer is 200, and this item has `contentDamaged: true`. It keeps its place in the order and counts in `total`. A damaged upload has only `id`, `version`, `documentIds` and `createdAt`. It is in the list of uploads whatever its state was, because nobody knows it. A damaged document has only `id`, `version` and `createdAt`. If only its upload is damaged, the document misses `mediaType`, `sizeBytes` and `readingState`, and the rest is there. A document that somebody moved below another upload (part 02, section 10.1) counts as damaged. The technical log gets one line `record_content_damaged` per list and type, with the number and without an ID. `GET` of one such document or upload is 500 `internal_error`. An unknown format is no damage: the list is 500 `internal_error`.
 - **Split.** `ranges` must cover each page of the upload exactly once, in order. Else 400 with `ranges` / `not_allowed`. `REJECTED` keeps one document over all pages. `APPROVED` without `ranges` takes the proposal. `version` is missing only when no plan was stored.
 - **Values.** `value` is required for `CORRECT` and refused for the other actions. `RESTORE` takes `DISMISS` back. A `fieldId` that the pack does not know is `not_allowed`. For type `MONEY`, `money` is required.
 - **Page number** is the page of the upload, not of the document.
-- **Access log.** `GET /api/documents/{documentId}` writes `DOCUMENT_OPENED`, max once per document and vault session. The image, text and value paths write nothing.
+- **Access log.** `GET /api/documents/{documentId}` writes `DOCUMENT_OPENED`, max once per document and vault session. The service locks the row of the session first, so two requests at the same time write one line. A document that does not open writes none. The image, text and value paths write nothing.
 
 ---
 

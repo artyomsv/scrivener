@@ -16,6 +16,9 @@
 /api/changes         no effect
 /api/vault           no effect
 /api/vault/sessions  no effect
+/api/uploads         no effect
+/api/uploads/{uploadId}   no effect
+/api/documents/{documentId}   access log line
 /api/periods         no effect
 /api/periods/{periodId}   no effect
 /api/filings/{filingId}   no effect

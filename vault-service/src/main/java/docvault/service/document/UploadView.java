@@ -13,33 +13,25 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * JSON. The jobs come with the first job.
  *
  * @param problem a failure code
+ * @param contentDamaged true when the upload cannot be opened, else not in the JSON
  */
 // holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@Schema(
-        requiredProperties = {
-            "id",
-            "version",
-            "name",
-            "mediaType",
-            "sizeBytes",
-            "readingState",
-            "documentIds",
-            "createdAt"
-        })
+@Schema(requiredProperties = {"id", "version", "documentIds", "createdAt"})
 public record UploadView(
         UUID id,
         int version,
         String name,
         String mediaType,
-        long sizeBytes,
+        Long sizeBytes,
         ReadingState readingState,
         String problem,
         Integer pageCount,
         List<Integer> unreadablePages,
         Statement statement,
         List<UUID> documentIds,
-        Instant createdAt) {
+        Instant createdAt,
+        Boolean contentDamaged) {
 
     static UploadView of(LockedUpload stored, UploadContentV1 content, List<UUID> documentIds) {
         return new UploadView(
@@ -54,7 +46,25 @@ public record UploadView(
                 content.unreadablePages().orElse(null),
                 content.statement().orElse(null),
                 List.copyOf(documentIds),
-                stored.createdAt());
+                stored.createdAt(),
+                null);
+    }
+
+    static UploadView damaged(LockedUpload stored, List<UUID> documentIds) {
+        return new UploadView(
+                stored.record().id(),
+                stored.record().version(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.copyOf(documentIds),
+                stored.createdAt(),
+                true);
     }
 
     @Override

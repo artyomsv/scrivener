@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Opens and locks the content of the records of all features (docs/spec/01, section 5). Each
@@ -64,11 +65,19 @@ public class LockedRecords {
     public <T> T openBelow(
             OpenVault vault, RecordFormat<T> format, LockedRecord record, UUID parent) {
         T content = opened(vault, format, record);
-        if (!format.parentOf(content).equals(Optional.of(parent))) {
-            SafeLog.error(LogEvent.RECORD_MOVED, null, typeOf(format));
+        if (isMoved(format, content, parent)) {
             throw new Refusal(ErrorCode.INTERNAL_ERROR);
         }
         return content;
+    }
+
+    /** A moved record is an alarm, also in a list that goes on without it. */
+    private static <T> boolean isMoved(RecordFormat<T> format, T content, UUID parent) {
+        boolean isMoved = !format.parentOf(content).equals(Optional.of(parent));
+        if (isMoved) {
+            SafeLog.error(LogEvent.RECORD_MOVED, null, typeOf(format));
+        }
+        return isMoved;
     }
 
     private static <T> T opened(OpenVault vault, RecordFormat<T> format, LockedRecord record) {
@@ -140,6 +149,22 @@ public class LockedRecords {
      */
     public <T> Optional<T> openIfWhole(
             OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        return ifWhole(vault, record, () -> open(vault, format, record));
+    }
+
+    /**
+     * The same for a record that has another row above it. A moved record is not whole.
+     *
+     * @param parent the ID in the readable column
+     */
+    public <T> Optional<T> openBelowIfWhole(
+            OpenVault vault, RecordFormat<T> format, LockedRecord record, UUID parent) {
+        return ifWhole(vault, record, () -> opened(vault, format, record))
+                .filter(content -> !isMoved(format, content, parent));
+    }
+
+    private static <T> Optional<T> ifWhole(
+            OpenVault vault, LockedRecord record, Supplier<T> opening) {
         if (record.lockedKey() == null) {
             return Optional.empty();
         }
@@ -148,7 +173,7 @@ public class LockedRecords {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
         try {
-            return Optional.of(open(vault, format, record));
+            return Optional.of(opening.get());
         } catch (Refusal e) {
             // An older build does not know a newer format. Such a record is whole.
             if (e.getCause() instanceof NotOpened fault

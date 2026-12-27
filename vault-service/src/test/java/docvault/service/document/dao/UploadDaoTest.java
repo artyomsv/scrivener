@@ -3,6 +3,7 @@ package docvault.service.document.dao;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,6 +18,7 @@ import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -88,14 +90,42 @@ class UploadDaoTest {
         assertRecord(user, other, 1, CONTENT, KEY);
     }
 
-    /** A lost key is a fault. The user must not hear that the upload does not exist. */
+    /** The user must not hear that the upload does not exist, and a list must not stop. */
     @Test
-    void anUploadWithoutItsKeyIsAFault() {
+    void anUploadWithoutItsKeyIsStillThere() {
         String user = vaults.add();
         UploadId id = add(user);
         assertTrue(vaults.holds(user, (tx, vault) -> KEYS.delete(tx, vault, name(id, 1))));
 
-        assertThrows(IllegalStateException.class, () -> one(user, id));
+        assertNull(one(user, id).orElseThrow().record().lockedKey());
+        assertEquals(List.of(id), all(user));
+    }
+
+    @Test
+    void theListHasTheNewestUploadFirst() {
+        String user = vaults.add();
+        assertEquals(List.of(), all(user));
+        UploadId first = add(user);
+        UploadId second = add(user);
+        add(vaults.add());
+
+        assertEquals(List.of(second, first), all(user));
+        assertEquals(List.of(first), some(user, List.of(first, new UploadId(UUID.randomUUID()))));
+        assertEquals(List.of(), some(user, List.of()));
+    }
+
+    /** B holds the proof of the vault of A, or asks for the ID of A in the own vault. */
+    @Test
+    void noListHasAnUploadOfAnotherUser() {
+        String a = vaults.add();
+        String b = vaults.add();
+        UploadId id = add(a);
+        VaultRef vaultOfA = vaults.load(a);
+
+        assertEquals(List.of(), vaults.asUser(b, tx -> DAO.all(tx, vaultOfA)));
+        assertEquals(List.of(), vaults.asUser(b, tx -> DAO.some(tx, vaultOfA, List.of(id))));
+        assertEquals(List.of(), all(b));
+        assertEquals(List.of(), some(b, List.of(id)));
     }
 
     /** User B holds the proof of the vault of A, which no code can really do. */
@@ -173,6 +203,18 @@ class UploadDaoTest {
 
     private static Optional<LockedRecord> one(String user, UploadId id) {
         return vaults.with(user, (tx, vault) -> DAO.one(tx, vault, id).map(LockedUpload::record));
+    }
+
+    private static List<UploadId> all(String sub) {
+        return idsOf(vaults.with(sub, DAO::all));
+    }
+
+    private static List<UploadId> some(String sub, List<UploadId> ids) {
+        return idsOf(vaults.with(sub, (tx, vault) -> DAO.some(tx, vault, ids)));
+    }
+
+    private static List<UploadId> idsOf(List<LockedUpload> found) {
+        return found.stream().map(upload -> new UploadId(upload.record().id())).toList();
     }
 
     private static void update(String user, UploadId id, int version) {
