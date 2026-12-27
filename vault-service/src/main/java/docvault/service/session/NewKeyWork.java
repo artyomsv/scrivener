@@ -12,9 +12,17 @@ public interface NewKeyWork<T> {
      * What the work did.
      *
      * @param vault the vault with its new epoch. Empty when the vault keeps its key
+     * @param keepsOldKey true when rows of the epoch before are left, so the old key stays in
+     *     memory
      */
     // holds content
-    record Done<T>(T value, Optional<VaultRef> vault) {
+    record Done<T>(T value, Optional<VaultRef> vault, boolean keepsOldKey) {
+
+        /** The key change has ended with this transaction, or there was none. */
+        public Done(T value, Optional<VaultRef> vault) {
+            this(value, vault, false);
+        }
+
         @Override
         public String toString() {
             return "Done";

@@ -248,17 +248,20 @@ it("asks for the key again when the time was over", async () => {
   await heading(TYPE);
 });
 
-it("names no number on the warning when the service cannot read it", async () => {
-  madeKey({ contentDamaged: true });
-  await openWarning();
-  screen.getByText("Recovery key on paper, tested.");
-  // An older paper can have the same day, so nobody may destroy one now.
-  screen.getByText("Keep the paper “01.01.1970”.");
-  screen.getByText(
-    `An older paper can have the same day, but it opens nothing. ${KEEP_BOTH}`,
-  );
-  expect(screen.queryByText(/destroy/i)).toBeNull();
-});
+it.each(["contentDamaged", "oldKeyMissing"])(
+  "names no number on the warning with %s",
+  async (reason) => {
+    madeKey({ [reason]: true });
+    await openWarning();
+    screen.getByText("Recovery key on paper, tested.");
+    // An older paper can have the same day, so nobody may destroy one now.
+    screen.getByText("Keep the paper “01.01.1970”.");
+    screen.getByText(
+      `An older paper can have the same day, but it opens nothing. ${KEEP_BOTH}`,
+    );
+    expect(screen.queryByText(/destroy/i)).toBeNull();
+  },
+);
 
 it("names the right paper after its test, and only then ends the older ones", async () => {
   madeKey({ keyNumber: 2 });
