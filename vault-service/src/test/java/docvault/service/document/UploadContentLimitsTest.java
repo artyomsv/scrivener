@@ -118,7 +118,7 @@ class UploadContentLimitsTest {
     /**
      * Two places refuse here: the service, which reads the row of the vault again after the wait,
      * and the trigger of the database, which takes no data key of an old epoch. This test does not
-     * tell them apart.
+     * tell them apart, so it is green without {@code holdRow} too.
      */
     @Test
     void aNewKeyOfTheVaultRefusesTheContentThatWaited() throws Exception {
