@@ -1,1 +1,1 @@
-- The checks of `docproc` turn red when somebody makes the settings of Ruff or mypy weaker. The image has no start program of `pypdfium2` any more.
+- The checks of `docproc` turn red for some weaker settings of Ruff and mypy. The image has no start program of a Python package any more. The text for a locked PDF also names the lock against changes.

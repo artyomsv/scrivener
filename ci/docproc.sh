@@ -141,6 +141,14 @@ if install "$work/wrong.txt" >"$work/log" 2>&1 || ! grep -q "DO NOT MATCH THE HA
   exit 1
 fi
 echo "ok   a wrong hash stops the install"
+# Without the word --require-hashes, pip installs a list that has no hash at all and says nothing.
+sed -E 's/ *\\$//; /^ *--hash=/d' docproc/requirements.txt >"$work/none.txt"
+if install "$work/none.txt" >"$work/log" 2>&1 || ! grep -q "Hashes are required" "$work/log"; then
+  cat "$work/log" >&2
+  echo "docproc: the planted list without any hash was not found" >&2
+  exit 1
+fi
+echo "ok   a list without any hash stops the install"
 # Only the first package has no hash. The others are good.
 awk '/^[A-Za-z]/ { count++ }
   count == 1 { if (/^ *--hash=/) next; sub(/ *\\$/, "") }

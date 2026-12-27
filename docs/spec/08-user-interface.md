@@ -1557,7 +1557,7 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `virus_found` | A virus was found. The file can only be deleted. | Delete |
 | `signatures_too_old` | The virus scan is not ready. The app tries again by itself. | - |
 | `file_type_refused` | The content is not PDF, JPEG or PNG. | Delete |
-| `file_has_password` | The PDF has a password. Save it without a password and send it again. | Upload |
+| `file_has_password` | The PDF has a password, or it is locked against changes. Save it as a new PDF without this lock and send the new file. | Upload |
 | `file_damaged` | The file cannot be read. Try to open it on your computer. | Download original |
 | `too_many_pages` | The file has more than 200 pages. Cut it into smaller files. | Upload |
 | `page_too_large` | One page is too large. Scan it with a smaller size. | Upload |
