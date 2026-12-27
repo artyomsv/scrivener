@@ -47,17 +47,19 @@ final class LargeBody {
                 "POST %s HTTP/1.1\r\nHost: app.localhost:8443\r\nConnection: close\r\n%s\r\nContent-Length: %d\r\n\r\n"
                         .formatted(path, String.join("\r\n", headers), size);
         AtomicLong sent = new AtomicLong();
+        Thread body;
+        String text;
         try (SSLSocket socket =
                 (SSLSocket)
                         Stack.context().getSocketFactory().createSocket("app.localhost", 8443)) {
             socket.setSoTimeout(Math.toIntExact(Stack.LIMIT.toMillis()));
             socket.getOutputStream().write(head.getBytes(US_ASCII));
-            Thread body = Thread.ofVirtual().start(() -> sendBody(socket, size, sent));
-            String text = read(socket.getInputStream());
-            socket.close();
-            body.join();
-            return new Answer(text, sent.get());
+            body = Thread.ofVirtual().start(() -> sendBody(socket, size, sent));
+            text = read(socket.getInputStream());
         }
+        // The end of the connection stops it.
+        body.join();
+        return new Answer(text, sent.get());
     }
 
     /** The other side may end the connection before the end of the body. */
