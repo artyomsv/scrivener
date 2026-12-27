@@ -48,10 +48,12 @@ same "the summary has the number and the run" \
   "7 of 7 pictures belong to pages that are equal on master, so they are left out. They are in [this run](https://github.com/artyomsv/scrivener/actions/runs/12345)." \
   "$(<"$work/out")"
 
+summary() { same "$1" "$2" "$(sed 's/.*actions.runs.[0-9]*). *//' "$work/out")"; } # title, the text behind the run
 fresh
 echo TEST >"$folder/reference-p02-step3-phone-light.png"
 drop "one different picture keeps its page, also dark" 0 \
   "p02-words-320-de reference-p02-step3-desktop-dark reference-p02-step3-phone-light"
+summary "the summary names each different picture" "Different: reference-p02-step3-phone-light."
 fresh
 echo TEST >"$folder/login-code-en-phone.png"
 drop "a page without a number is its name" 0 "login-code-de-dark login-code-en-phone"
@@ -59,19 +61,22 @@ fresh
 echo TEST >"$folder/reference-p02-new-desktop-light.png"
 drop "a new picture keeps its page" 0 \
   "p02-words-320-de reference-p02-new-desktop-light reference-p02-step3-desktop-dark reference-p02-step3-phone-light"
+summary "the summary names a new picture" "New: reference-p02-new-desktop-light."
 fresh
 rm "$folder/p02-words-320-de.png"
 drop "a missing picture keeps its page" 0 "reference-p02-step3-desktop-dark reference-p02-step3-phone-light"
+summary "the summary names a missing picture" "Missing: p02-words-320-de."
 fresh
 mv "$folder/login-password-de-dark.png" "$folder/TEST name.png"
 drop "a picture with another form of name stays" 0 "TEST name"
 fresh
 for name in $all; do echo TEST >"$folder/$name.png"; done
 drop "all pictures are different" 0 "$all"
-same "then the summary has no line" "" "$(<"$work/out")"
+same "then the summary says that none is left out" yes "$([[ $(<"$work/out") == "0 of 7 pictures "* ]] && echo yes)"
 
 fresh
 use=$work/no-list drop "no list" 0 "$all"
+same "the summary says that there is no list" "No picture is left out: there is no list of master." "$(<"$work/out")"
 bad() { # title, sed command for the list
   sed "$2" "$list" >"$work/bad"
   if cmp -s "$list" "$work/bad"; then same "$1" "a changed list" "the sed command changed nothing"; fi
@@ -82,6 +87,8 @@ bad "a list without its end" '$d'
 bad "a list with a missing line" '3d'
 bad "a list with a second line for a picture" '3h;4g'
 bad "a list with a short hash" '3s/^.//'
+bad "a list with a path in a name" '3s/ / ..\/pictures\//'
+bad "a list with two points in a name" '3s/\.png/..png/'
 bad "a list with another first line" '1s/^pictures 1/pictures 2/'
 bad "a list with text behind the end" '$s/$/\nTEST/'
 bad "a list that is too old" "1s/[0-9]*\$/$(($(date -u +%s) - 5 * 86400 - 60))/"
@@ -118,10 +125,14 @@ if [[ -z ${PICTURES:-} ]]; then
   plant "equal pictures are deleted" 's/do rm "$folder/do true "$folder/'
   plant "one different picture keeps its page, also dark" 's/differs\[page($2)\] = 1/differs[$2] = 1/'
   plant "a page without a number is its name" 's/^        while (sub.*//'
-  plant "a new picture keeps its page" 's/if (theirs\[$2\] != $1)/if (($2 in theirs) \&\& theirs[$2] != $1)/'
+  plant "a new picture keeps its page" 's/!($2 in theirs) || /($2 in theirs) \&\& /'
   plant "a missing picture keeps its page" 's/^        for (name in theirs) .*//'
-  plant "then the summary has no line" 's/^    \[\[ $equal -gt 0 .*//'
+  plant "the summary names a new picture" 's/different new missing/different missing/'
+  plant "the summary names a missing picture" 's/different new missing/different new/'
+  plant "the summary names each different picture" 's/different new missing/new missing/'
+  plant "a list with a path in a name" 's/ || $0 !~ .*length/ || length/; s/^      $0 !~ .*length($1) != 64/      length($1) != 64/'
   plant "no list" 's/keep_all "there is no list of master"/exit 1/'
+  plant "the summary says that there is no list" 's/^  echo "No picture is left out.*//'
   plant "a list without its end" 's/ || !ended / /'
   plant "a list with a missing line" 's/if ($2 != NR - 2) bad = 1; //'
   plant "a list with a second line for a picture" 's/ || seen\[$2\]++//'

@@ -227,7 +227,7 @@ test_equal() {
   ask_upload "equal pictures do not count for the size" yes "may be uploaded. 1 of 2 pictures belong" "$list"
   same "only the page that differs and the picture of the red test stay" "p02-test.png test-failed-1.png" \
     "$(find "$report" -name '*.png' -printf '%f\n' | sort | xargs)"
-  ask_upload "no list of the pictures" yes "may be uploaded." "$work/no-list"
+  ask_upload "no list of the pictures" yes "may be uploaded. No picture is left out: there is no list of master." "$work/no-list"
   same "without a list the picture stays" yes "$([[ -f $report/pictures/p02-test.png ]] && echo yes)"
   rm -rf "$report"
   put "$report/.last-run.json" '{"status":"passed"}'
@@ -235,6 +235,10 @@ test_equal() {
   truncate -s 3000 "$report/pictures/p01-test.png" "$report/pictures/p02-test.png"
   ask_upload "a green run with only equal pictures" "" "TEST-what: nothing to upload. 2 of 2 pictures belong" "$list"
   same "this is no warning" "" "$(grep -F '::warning' "$work/log" || true)"
+  rm -rf "$report"
+  put "$report/.last-run.json" '{"status":"passed"}'
+  ask_upload "a run without its pictures names them" "" "there are only hidden files. 0 of 0 pictures" "$list"
+  same "and it is a warning" 1 "$(grep -cF '::warning' "$work/log" || true)"
 }
 
 test_upload() {

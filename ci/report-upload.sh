@@ -47,7 +47,9 @@ has_file() { # folder. A file that is not hidden and not in a hidden folder
 
 equal=""
 note=""
-if [[ $# -eq 4 && -d $2/pictures ]]; then
+had_pictures=""
+if [[ $# -eq 4 ]]; then
+  if [[ -d $2/pictures ]] && has_file "$2/pictures"; then had_pictures=yes; fi
   if ! equal=$("$pictures" drop "$2/pictures" "$4"); then
     equal=""
     note=" The comparison with the pictures on master stopped, so some can be missing."
@@ -63,7 +65,7 @@ if [[ $reason == size && -d $2/pictures ]]; then
   else
     reason="size, and the pictures cannot be deleted"
   fi
-elif [[ -z $reason && -n $equal ]] && ! has_file "$2"; then
+elif [[ -z $reason && -n $had_pictures ]] && ! has_file "$2"; then
   reason=equal
 elif [[ -z $reason ]] && ! has_file "$2"; then
   reason="there are only hidden files"

@@ -119,9 +119,11 @@ jobs:
       - name: Check the reports of the browser tests before the upload
         id: browser-reports
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          LIST: ${{ github.event_name == 'pull_request' && 'build/browser-pictures.txt' || '' }}
         run: >-
           ci/report-upload.sh "Reports of the browser tests" e2e/test-results
-          "$RUNNER_TEMP/browser-set/deploy/local/secrets" build/browser-pictures.txt
+          "$RUNNER_TEMP/browser-set/deploy/local/secrets" ${LIST:+"$LIST"}
       - name: Keep the reports of the browser tests
         if: ${{ !cancelled() && steps.browser-reports.outputs.upload == 'yes' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -130,16 +132,6 @@ jobs:
           path: e2e/test-results/
           retention-days: 7
           if-no-files-found: error
-      # Only after the upload, because the list says that this run has the pictures.
-      - name: Write the list of the pictures
-        if: github.ref == 'refs/heads/master' && steps.browser-reports.outputs.upload == 'yes'
-        run: ci/picture-list.sh write e2e/test-results/pictures build/browser-pictures.txt
-      - name: Keep the list of the pictures for the pull requests
-        if: github.ref == 'refs/heads/master' && hashFiles('build/browser-pictures.txt') != ''
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/browser-pictures.txt
-          key: browser-pictures-${{ github.run_id }}-${{ github.run_attempt }}
       # The stack of the browser tests still runs.
       - name: The smoke test is green in the real stack and finds planted faults
         id: smoke
@@ -161,6 +153,19 @@ jobs:
         run: |
           printf '\n### Steps\n\n' >>"$GITHUB_STEP_SUMMARY"
           ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+      # At the end, so only a green job on master writes the list, and its run has the pictures. The list is only a
+      # help, so a fault here changes no result.
+      - name: Write the list of the pictures
+        if: github.ref == 'refs/heads/master' && steps.browser-reports.outputs.upload == 'yes'
+        continue-on-error: true
+        run: ci/picture-list.sh write e2e/test-results/pictures build/browser-pictures.txt
+      - name: Keep the list of the pictures for the pull requests
+        if: github.ref == 'refs/heads/master' && hashFiles('build/browser-pictures.txt') != ''
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/browser-pictures.txt
+          key: browser-pictures-${{ github.run_id }}-${{ github.run_attempt }}
 
   # On its own machine, because its browser needs all cores for two minutes and nothing can run next to it.
   # The images are built again here: none may travel as an artifact (part 09, section 1, rule 4).
