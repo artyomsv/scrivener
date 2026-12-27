@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +50,7 @@ class DocumentDaoTest {
     private static final byte[] NEXT_CONTENT = {1, 1};
     private static final byte[] KEY = {1, 2};
     private static final byte[] NEXT_KEY = {1, 3};
+    private static final DocumentId BEFORE_ALL = new DocumentId(new UUID(0, 0));
 
     private static TestVaults vaults;
     private static TwoTransactions two;
@@ -176,6 +178,27 @@ class DocumentDaoTest {
         assertEquals(List.of(), page(user, 3, 2));
     }
 
+    /** The marks of the copies read all documents in parts, and hold those that they change. */
+    @Test
+    void aWalkHasEachDocumentOnceInTheOrderOfTheIds() {
+        // The database compares the bytes of an ID, as its text does.
+        List<DocumentId> all =
+                Stream.of(
+                                addWithKey(user, upload),
+                                addWithKey(user, addUpload(user)),
+                                addWithKey(user, upload))
+                        .sorted(Comparator.comparing(id -> id.value().toString()))
+                        .toList();
+        List<DocumentId> some = List.of(all.get(2), newId(), all.get(0));
+
+        assertEquals(all.subList(0, 2), after(user, BEFORE_ALL, 2));
+        assertEquals(all.subList(2, 3), after(user, all.get(1), 2));
+        assertEquals(List.of(), after(user, all.get(2), 2));
+        assertEquals(
+                List.of(all.get(0), all.get(2)),
+                vaults.with(user, (tx, vault) -> DAO.hold(tx, vault, some)));
+    }
+
     @Test
     void theIdsAreTogetherByTheirUpload() {
         UploadId other = addUpload(user);
@@ -203,12 +226,17 @@ class DocumentDaoTest {
         assertEquals(
                 List.of(), vaults.asUser(b, tx -> DAO.page(tx, vaultOfA, new PageParams(0, 50))));
         assertEquals(Map.of(), vaults.asUser(b, tx -> DAO.idsByUpload(tx, vaultOfA)));
+        assertEquals(List.of(), vaults.asUser(b, tx -> DAO.after(tx, vaultOfA, BEFORE_ALL, 50)));
+        assertEquals(List.of(), vaults.asUser(b, tx -> DAO.hold(tx, vaultOfA, List.of(id))));
         // Here the database hides nothing, so this is the condition of the statement.
         VaultRef vaultOfB = vaults.load(b);
         assertEquals(
                 List.of(),
                 vaults.asUser(user, tx -> DAO.page(tx, vaultOfB, new PageParams(0, 50))));
         assertEquals(Map.of(), vaults.asUser(user, tx -> DAO.idsByUpload(tx, vaultOfB)));
+        assertEquals(
+                List.of(), vaults.asUser(user, tx -> DAO.after(tx, vaultOfB, BEFORE_ALL, 50)));
+        assertEquals(List.of(), vaults.asUser(user, tx -> DAO.hold(tx, vaultOfB, List.of(id))));
         Work<DocumentId> update =
                 tx -> {
                     DAO.update(tx, vaultOfA, id, 1, NEXT_CONTENT);
@@ -236,6 +264,8 @@ class DocumentDaoTest {
         assertEquals(Optional.empty(), one(b, id));
         assertEquals(List.of(), ofUpload(b, upload));
         assertEquals(List.of(), page(b, 0, 50));
+        assertEquals(List.of(), after(b, BEFORE_ALL, 50));
+        assertEquals(List.of(), vaults.with(b, (tx, vault) -> DAO.hold(tx, vault, List.of(id))));
         assertRefused(ErrorCode.NOT_FOUND, () -> update(b, id, 1));
         assertFalse(delete(b, id));
 
@@ -307,6 +337,12 @@ class DocumentDaoTest {
     private static List<DocumentId> page(String sub, int offset, int limit) {
         PageParams params = new PageParams(offset, limit);
         return vaults.with(sub, (tx, vault) -> DAO.page(tx, vault, params)).stream()
+                .map(found -> new DocumentId(found.record().id()))
+                .toList();
+    }
+
+    private static List<DocumentId> after(String sub, DocumentId last, int most) {
+        return vaults.with(sub, (tx, vault) -> DAO.after(tx, vault, last, most)).stream()
                 .map(found -> new DocumentId(found.record().id()))
                 .toList();
     }

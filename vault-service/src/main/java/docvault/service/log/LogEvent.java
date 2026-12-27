@@ -98,6 +98,9 @@ public enum LogEvent {
     /** A request could not open some records of this type. The line has their number and no ID. */
     RECORD_CONTENT_DAMAGED,
 
+    /** Some records did not open when a document went, so the marks in them stay. Only a number. */
+    DOCUMENT_MARKS_NOT_READ,
+
     /** The vault key of an older record is gone. Nobody may write over the record. */
     OLD_KEY_MISSING,
 

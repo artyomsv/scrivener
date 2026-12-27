@@ -60,6 +60,13 @@ public class DocumentDao {
     private static final String PAGE =
             SELECT + " ORDER BY u.created_at DESC, d.id LIMIT ? OFFSET ?";
 
+    /** For a walk through all documents of a vault in parts. No change moves a document in it. */
+    private static final String AFTER = SELECT + " AND d.id > ? ORDER BY d.id LIMIT ?";
+
+    private static final String HOLD =
+            "SELECT id FROM vault.document WHERE vault_id = ? AND id = ANY(?) ORDER BY id"
+                    + " FOR UPDATE";
+
     private static final String IDS_BY_UPLOAD =
             "SELECT id, upload_id FROM vault.document WHERE vault_id = ? ORDER BY created_at, id";
 
@@ -126,6 +133,35 @@ public class DocumentDao {
                     statement.setInt(3, params.offset());
                 },
                 DocumentDao::read);
+    }
+
+    /** The next documents after this ID, in the order of the IDs. */
+    public List<LockedDocument> after(Tx tx, VaultRef vault, DocumentId last, int most) {
+        return tx.list(
+                AFTER,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setObject(2, last.value());
+                    statement.setInt(3, most);
+                },
+                DocumentDao::read);
+    }
+
+    /**
+     * Holds the rows of these documents until the transaction ends, in the order of their IDs. The
+     * caller writes their data keys only after this (docs/spec/02, rule R4).
+     *
+     * @return those that the vault has
+     */
+    public List<DocumentId> hold(Tx tx, VaultRef vault, List<DocumentId> ids) {
+        Object[] values = ids.stream().map(DocumentId::value).toArray();
+        return tx.list(
+                HOLD,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setArray(2, statement.getConnection().createArrayOf("uuid", values));
+                },
+                row -> new DocumentId(row.getObject("id", UUID.class)));
     }
 
     /** The IDs of all documents of the vault, in the order of {@link #ofUpload}. */
