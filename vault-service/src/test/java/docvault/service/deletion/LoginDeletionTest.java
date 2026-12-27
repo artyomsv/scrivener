@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import docvault.arch.Covers;
 import docvault.service.deletion.LoginServer.Answer;
 import java.net.http.HttpRequest;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -127,6 +128,16 @@ class LoginDeletionTest {
     }
 
     @Test
+    void noLetterOfTheSecretHasAMeaningInTheForm() {
+        byte[] form = LoginDeletion.form("TEST&a=+%".getBytes(StandardCharsets.US_ASCII));
+
+        assertEquals(
+                "grant_type=client_credentials&client_id=docvault-accounts"
+                        + "&client_secret=%54%45%53%54%26%61%3D%2B%25",
+                new String(form, StandardCharsets.US_ASCII));
+    }
+
+    @Test
     void theTokenIsNotInTheTextOfTheAnswer() {
         assertFalse(new Answer(200, "CANARY-token").toString().contains("CANARY"));
     }
@@ -157,7 +168,7 @@ class LoginDeletionTest {
         Deque<String> next = new ArrayDeque<>(Arrays.asList(answers));
         return new LoginDeletion(
                 "https://localhost:1/TEST/realms/TEST-realm",
-                () -> "TEST-secret",
+                () -> "TEST-secret".getBytes(StandardCharsets.US_ASCII),
                 request -> {
                     remember(request);
                     String[] parts = next.remove().split(" ", 2);

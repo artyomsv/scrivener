@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -26,8 +27,8 @@ class AccountsSecretTest {
     void theSecretIsReadWithoutTheEndOfTheLine() throws IOException {
         AccountsSecret secret = of(SHORTEST + "\n");
 
-        assertTrue(secret.load());
-        assertEquals(SHORTEST, secret.text());
+        assertTrue(secret.isValid());
+        assertEquals(SHORTEST, new String(secret.bytes(), StandardCharsets.US_ASCII));
     }
 
     @ParameterizedTest
@@ -41,15 +42,15 @@ class AccountsSecretTest {
     void aShortSecretAndABadCopyAreRefused(String text) throws IOException {
         AccountsSecret secret = of(text);
 
-        assertFalse(secret.load());
-        assertThrows(IllegalStateException.class, secret::text);
+        assertFalse(secret.isValid());
+        assertThrows(IllegalStateException.class, secret::bytes);
     }
 
     @Test
     void aMissingFileIsRefused() {
         Path nothing = folder.resolve("TEST-nothing");
 
-        assertFalse(new AccountsSecret(() -> nothing).load());
+        assertFalse(new AccountsSecret(() -> nothing).isValid());
     }
 
     private AccountsSecret of(String text) throws IOException {

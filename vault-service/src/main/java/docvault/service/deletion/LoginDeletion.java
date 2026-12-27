@@ -7,10 +7,12 @@ import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLContext;
@@ -24,6 +26,11 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 class LoginDeletion {
 
     private static final String CLIENT = "docvault-accounts";
+
+    private static final String FORM =
+            "grant_type=client_credentials&client_id=" + CLIENT + "&client_secret=";
+
+    private static final HexFormat HEX = HexFormat.of().withUpperCase();
 
     /** The name in application.yml. It trusts only the CA of Keycloak. */
     private static final String TRUST = "login";
@@ -45,7 +52,7 @@ class LoginDeletion {
     private static final int SERVER_FAULT = 500;
 
     private final String realm;
-    private final Supplier<String> secret;
+    private final Supplier<byte[]> secret;
     private final LoginServer server;
 
     @Inject
@@ -53,10 +60,10 @@ class LoginDeletion {
             @ConfigProperty(name = "docvault.login.url") String realm,
             AccountsSecret secret,
             TlsConfigurationRegistry certificates) {
-        this(realm, secret::text, new TrustedLoginServer(trust(certificates)));
+        this(realm, secret::bytes, new TrustedLoginServer(trust(certificates)));
     }
 
-    LoginDeletion(String realm, Supplier<String> secret, LoginServer server) {
+    LoginDeletion(String realm, Supplier<byte[]> secret, LoginServer server) {
         this.realm = realm;
         this.secret = secret;
         this.server = server;
@@ -93,21 +100,38 @@ class LoginDeletion {
 
     /** The realm must know our secret. So another realm at this address cannot say "gone". */
     private String token() {
-        String form =
-                "grant_type=client_credentials&client_id=%s&client_secret=%s"
-                        .formatted(CLIENT, URLEncoder.encode(secret.get(), StandardCharsets.UTF_8));
+        byte[] own = secret.get();
+        byte[] form = form(own);
+        Arrays.fill(own, (byte) 0);
         HttpRequest request =
                 HttpRequest.newBuilder(URI.create(realm + "/protocol/openid-connect/token"))
                         .header("Content-Type", "application/x-www-form-urlencoded")
-                        .POST(BodyPublishers.ofString(form))
+                        .POST(BodyPublishers.ofByteArray(form))
                         .build();
-        Answer answer = server.send(request);
+        Answer answer;
+        try {
+            answer = server.send(request);
+        } finally {
+            Arrays.fill(form, (byte) 0);
+        }
         return switch (answer.status()) {
             case OKAY -> tokenIn(answer.body());
             case WRONG_FORM, NO_LOGIN ->
                     throw new LoginDeletionException(LoginDeletionFault.CLIENT_REFUSED);
             default -> throw fault(answer.status());
         };
+    }
+
+    /** Each letter of the secret as its number, so none of them has a meaning in the form. */
+    static byte[] form(byte[] secret) {
+        byte[] start = FORM.getBytes(StandardCharsets.US_ASCII);
+        ByteBuffer form = ByteBuffer.allocate(start.length + 3 * secret.length).put(start);
+        for (byte letter : secret) {
+            form.put((byte) '%')
+                    .put((byte) HEX.toHighHexDigit(letter))
+                    .put((byte) HEX.toLowHexDigit(letter));
+        }
+        return form.array();
     }
 
     private static String tokenIn(String body) {

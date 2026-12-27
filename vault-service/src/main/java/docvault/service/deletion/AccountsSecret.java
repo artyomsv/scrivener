@@ -4,11 +4,11 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.Optional;
+import java.util.Arrays;
 
 /**
  * The secret of the client that deletes a login. It comes from a file, because each process of the
- * container can read the environment.
+ * container can read the environment. Each use reads the file again, so nothing keeps the secret.
  */
 @Singleton
 public class AccountsSecret {
@@ -16,8 +16,9 @@ public class AccountsSecret {
     /** As for the client of the login. A shorter one is mostly a cut copy. */
     private static final int SHORTEST = 32;
 
+    private static final byte[] NOTHING = {};
+
     private final AccountsConfig config;
-    private String secret;
 
     @Inject
     AccountsSecret(AccountsConfig config) {
@@ -25,31 +26,45 @@ public class AccountsSecret {
     }
 
     /** For the start check. False when the file is missing or holds no secret of the right form. */
-    public boolean load() {
-        Optional<String> found = read();
-        secret = found.orElse(null);
-        return found.isPresent();
+    public boolean isValid() {
+        byte[] found = read();
+        Arrays.fill(found, (byte) 0);
+        return found.length > 0;
     }
 
-    String text() {
-        if (secret == null) {
-            throw new IllegalStateException("the start check has not read the secret");
+    /** The caller overwrites the array after the use. */
+    byte[] bytes() {
+        byte[] found = read();
+        if (found.length == 0) {
+            throw new IllegalStateException("the file has changed after the start check");
         }
-        return secret;
+        return found;
     }
 
-    private Optional<String> read() {
+    /** Empty when the file does not hold a good secret. */
+    private byte[] read() {
+        byte[] file;
         try {
-            return Optional.of(Files.readString(config.secretFile()).strip())
-                    .filter(AccountsSecret::isValid);
+            file = Files.readAllBytes(config.secretFile());
         } catch (IOException _) {
-            return Optional.empty();
+            return NOTHING;
         }
+        int end = file.length;
+        while (end > 0 && (file[end - 1] == '\n' || file[end - 1] == '\r')) {
+            end--;
+        }
+        byte[] found = isGood(file, end) ? Arrays.copyOf(file, end) : NOTHING;
+        Arrays.fill(file, (byte) 0);
+        return found;
     }
 
     /** A space or a line break in the middle is a mistake of a copy. */
-    private static boolean isValid(String text) {
-        return text.length() >= SHORTEST
-                && text.chars().allMatch(letter -> letter > ' ' && letter < 0x7F);
+    private static boolean isGood(byte[] file, int end) {
+        for (int place = 0; place < end; place++) {
+            if (file[place] <= ' ' || file[place] == 0x7F) {
+                return false;
+            }
+        }
+        return end >= SHORTEST;
     }
 }

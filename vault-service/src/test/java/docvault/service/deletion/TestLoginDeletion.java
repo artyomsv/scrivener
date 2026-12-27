@@ -5,6 +5,7 @@ import docvault.service.vault.VaultId;
 import io.quarkus.tls.TlsConfigurationRegistry;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import javax.net.ssl.SSLContext;
 import org.eclipse.microprofile.config.ConfigProvider;
@@ -38,7 +39,10 @@ public class TestLoginDeletion {
 
     private static LoginDeletion with(String secret, SSLContext trust) {
         String realm = ConfigProvider.getConfig().getValue("docvault.login.url", String.class);
-        return new LoginDeletion(realm, () -> secret, new TrustedLoginServer(trust));
+        return new LoginDeletion(
+                realm,
+                () -> secret.getBytes(StandardCharsets.US_ASCII),
+                new TrustedLoginServer(trust));
     }
 
     private static String delete(LoginDeletion logins, String sub) {

@@ -16,7 +16,7 @@ interface LoginServer {
 
         @Override
         public String toString() {
-            return "Answer[" + status + "]";
+            return "Answer[" + body.length() + "]";
         }
     }
 
