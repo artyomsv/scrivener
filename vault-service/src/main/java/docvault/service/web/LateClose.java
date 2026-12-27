@@ -42,10 +42,9 @@ public final class LateClose {
         }
         // Quarkus reads on after each answer, also when this comes later than the pause here. Then
         // the next part stops it again.
-        request.handler(part -> request.pause());
-        request.pause();
+        request.handler(part -> {});
         // The timer holds only the connection, and it goes when the connection ends before it.
         long timer = vertx.setTimer(TIME_TO_READ.toMillis(), time -> connection.close());
-        connection.closeFuture().onComplete(end -> vertx.cancelTimer(timer));
+        connection.closeFuture().onComplete(end -> {});
     }
 }
