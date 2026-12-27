@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { chooseLanguage } from "../i18n/language";
 import { switchLanguage } from "../i18n/switchLanguage";
-import { endPageLock, setLockedPage } from "../session/lockedPage";
+import { endPageLock, lockedPage, setLockedPage } from "../session/lockedPage";
 import {
   clearPage,
   isLoggedIn,
@@ -16,9 +16,11 @@ import {
 } from "../session/returnPath";
 import { onTabMessage, type TabMessage } from "../session/tabMessages";
 import { loadAgain, openPath } from "./browserPage";
+import { holdForLogout } from "./logOut";
 import { PAGES } from "./pages";
 import { readPreference, readTheme, switchTheme } from "./preferences";
 import { meQuery } from "./startQueries";
+import { keepEndReason, userOf } from "./vaultTimes";
 
 function isForEverybody(path: string): boolean {
   return PAGES.some((page) => page.needs === "A" && isPathOf(page.path, path));
@@ -31,6 +33,7 @@ function leave(client: QueryClient): void {
   const path = window.location.pathname;
   const isOpenToAll = isForEverybody(path);
   if (isOpenToAll && !isLoggedIn(client)) return;
+  holdForLogout();
   lockPage(client, "OTHER_TAB");
   dropReturnPath();
   if (isOpenToAll) {
@@ -38,7 +41,7 @@ function leave(client: QueryClient): void {
     loadAgain();
     return;
   }
-  // The logout of the other tab may still run, and with this reason the welcome page does not ask.
+  // The logout of the other tab may still run. With this reason, the welcome page stays and does not poll.
   keepStartReason("LOGIN_ENDED");
   openPath("/welcome");
 }
@@ -58,8 +61,14 @@ export function listenForLocks(client: QueryClient): () => void {
   function hear(message: TabMessage): void {
     switch (message) {
       case "locked":
-        // A second lock would stop the lock call of this tab.
-        if (!isPageLocked(client)) lockPage(client, "OTHER_TAB");
+        if (isPageLocked(client)) {
+          // A second lock would stop the lock call of this tab. The new object says that this lock is a
+          // newer one: an answer "OPEN" that comes now must not end it (watchVaultEnd).
+          setLockedPage({ ...lockedPage() });
+        } else {
+          keepEndReason(userOf(client));
+          lockPage(client, "OTHER_TAB");
+        }
         // Only the service knows if the vault is locked. Until it says so, the page reads nothing.
         void client.invalidateQueries({ queryKey: meQuery.queryKey });
         break;

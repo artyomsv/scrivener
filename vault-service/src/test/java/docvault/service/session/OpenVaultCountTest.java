@@ -103,10 +103,16 @@ class OpenVaultCountTest {
             try (KeyBytes key = KeyBytes.random()) {
                 assertThrows(
                         ArithmeticException.class,
-                        () -> one.vaults.open(vault, user, key, OpenVaultCountTest::fail));
+                        () ->
+                                one.vaults.open(
+                                        vault,
+                                        user,
+                                        VaultKeys.only(key),
+                                        OpenVaultCountTest::fail));
                 Refusal noRow =
                         assertThrows(
-                                Refusal.class, () -> one.vaults.open(vault, user, key, () -> {}));
+                                Refusal.class,
+                                () -> one.vaults.open(vault, user, VaultKeys.only(key), () -> {}));
                 assertEquals(ErrorCode.VAULT_LOCKED, noRow.code());
             }
             assertTrue(one.vaults.openNow().isEmpty());
@@ -136,7 +142,9 @@ class OpenVaultCountTest {
                 List.copyOf(memory.events));
         try (KeyBytes key = KeyBytes.random()) {
             Refusal late =
-                    assertThrows(Refusal.class, () -> memory.vaults.open(old, user, key, () -> {}));
+                    assertThrows(
+                            Refusal.class,
+                            () -> memory.vaults.open(old, user, VaultKeys.only(key), () -> {}));
             assertEquals(ErrorCode.VAULT_LOCKED, late.code());
         }
         assertWorks(current);
@@ -167,7 +175,9 @@ class OpenVaultCountTest {
             Refusal refusal =
                     assertThrows(
                             Refusal.class,
-                            () -> memory.vaults.open(vault, user, key, startSession));
+                            () ->
+                                    memory.vaults.open(
+                                            vault, user, VaultKeys.only(key), startSession));
             assertEquals(code, refusal.code());
         }
     }

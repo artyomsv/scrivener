@@ -525,6 +525,7 @@ export interface components {
             lastPage?: number;
             mediaType?: string;
             name?: string;
+            oldKeyMissing?: boolean;
             person?: components["schemas"]["AttributeViewUUID"];
             personText?: string;
             readingState?: components["schemas"]["ReadingState"];
@@ -635,6 +636,7 @@ export interface components {
             kind: components["schemas"]["MethodKind"];
             label?: string;
             lastUsedAt?: components["schemas"]["Instant"];
+            oldKeyMissing?: boolean;
             state: components["schemas"]["MethodState"];
         };
         ModelGroup: {
@@ -697,6 +699,7 @@ export interface components {
             contentDamaged?: boolean;
             filing?: components["schemas"]["PeriodFiling"];
             id: components["schemas"]["UUID"];
+            oldKeyMissing?: boolean;
             packId?: string;
             support?: components["schemas"]["YearSupport"];
             /** Format: int32 */
@@ -781,6 +784,7 @@ export interface components {
             id: components["schemas"]["UUID"];
             mediaType?: string;
             name?: string;
+            oldKeyMissing?: boolean;
             /** Format: int32 */
             pageCount?: number;
             problem?: string;

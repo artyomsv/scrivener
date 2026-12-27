@@ -1,8 +1,10 @@
 package docvault.service.document;
 
+import docvault.service.web.ErrorCode;
 import docvault.service.web.Needs;
 import docvault.service.web.Page;
 import docvault.service.web.Paging;
+import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -42,6 +44,7 @@ public class DocumentResource {
     @GET
     @Path("/{documentId}")
     @Needs(State.V)
+    @SpecialErrors(ErrorCode.OLD_KEY_MISSING)
     @Operation(operationId = "documentGet")
     public DocumentView read(@PathParam("documentId") UUID documentId) {
         return documents.read(new DocumentId(documentId));
