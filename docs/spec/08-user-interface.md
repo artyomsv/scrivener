@@ -302,8 +302,8 @@ FR-06, FR-15, NFR-67.
 
 **`lockPage(reason)`, in this order, in one synchronous step up to 6:**
 
-1. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`).
-2. Abort the signal of the open period and raise its number. Late answers are thrown away.
+1. Abort the signal of the open period and raise its number. Late answers are thrown away. This comes first: the locked page can ask for something while it is drawn (for example `/api/public-config`), and that call belongs to the new period.
+2. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`).
 3. Abort running uploads. The files that were not sent stay in `pendingFiles`, without a name on the screen.
 4. Reset and remove all queries with the key `open` (without the reset, a page that stays keeps its last data), and clear the mutation cache.
 5. Revoke all `blob:` URLs. Clear the memory store, the toasts and the texts for a screen reader.
@@ -318,7 +318,7 @@ The answer of the lock call deletes the vault cookie. So an unlock waits in this
 
 After a lock, the page counts as locked until an unlock in this tab or the message `opened`, also when `/api/me` still says `OPEN`. A reload ends this: then only the answer of the server counts. In `SETUP` nothing is locked in the page: the data goes away, and the set-up goes on.
 
-**Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 2, 4 and 5. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
+**Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 1, 4 and 5. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
 
 **Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
 
