@@ -361,7 +361,7 @@ Rules:
 | Point | Rule |
 |---|---|
 | Start | Only the press of "Scan the code" loads the scanner, in its own chunk, and asks for the camera, without sound |
-| Off | At a result, at Escape, at "Stop the camera", when the page is hidden, at a lock, when the form is sent, when the page goes away, and after 60 s. The 60 s begin when the camera is on, because the question of the browser for the permission takes its own time. All the others count from the press on, also while the scanner still loads: then the camera never goes on. Escape then does not also shut a dialog around the fields |
+| Off | At a result, at Escape, at "Stop the camera", when the page is hidden, at a lock (also of another tab while this page is locked already), when the form is sent, when the page goes away, and after 60 s. The 60 s begin when the camera is on, because the question of the browser for the permission takes its own time. All the others count from the press on, also while the scanner still loads: then the camera never goes on. Escape then does not also shut a dialog around the fields |
 | Picture | It stays in the memory of the browser. The app takes one, makes it smaller (longest side max 800 pixels, because the page waits for the library), gives it to the library and overwrites it. Nothing is sent, stored or written to a log. The pictures that the browser itself holds for the video cannot be overwritten; this limit is known |
 | Result | Only a text of the form `DV1:` (01, section 7.1) goes on, as text into the 9 fields. The person sends it, and it is checked like a typed one |
 | Another code | "This is another code. Use the one on the paper with your recovery key." (de: "Das ist ein anderer Code. Nehmen Sie den auf dem Papier mit Ihrem Wiederherstellungsschlüssel."). Its text is never shown and never opened. The camera goes on |
@@ -825,7 +825,7 @@ The line between the panes can be moved with pointer and keys. Its place is save
 | Failed | Reason, "Read again", "Download original", "Add a value" |
 | Blocked | No image, no download. "Virus found." Button "Delete" |
 | All checked | "All values are checked." Button "Next document to check" |
-| Page image missing | In the viewer only: "This page cannot be shown." The values work |
+| Page image missing, or `drawn` of the page is `false` | In the viewer only: "This page cannot be shown." The values work |
 | Locked, error, not found | Common |
 
 **Phone:** the page shows the image and the values one below the other (NFR-65). The image takes max 45% of the height and stays visible while the values scroll. If a value is chosen, the image zooms to its place. The bar with "Check" and "Correct" is at the bottom.

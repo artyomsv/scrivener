@@ -6,7 +6,7 @@ import { type FakeCamera, startFakeCamera } from "../test/fakeCamera";
 import { isHeldByReact } from "../test/heldByReact";
 import { renderWithText } from "../test/renderWithText";
 import { watchConsole } from "../test/watchConsole";
-import { endOpenPeriod } from "./openPeriod";
+import { endOpenPeriod, openPeriod } from "./openPeriod";
 import { RecoveryKeyForm } from "./RecoveryKeyForm";
 import { sendUnlockKey } from "./unlockKey";
 import type { CheckStarter } from "./vaultCode";
@@ -198,6 +198,19 @@ describe("the camera goes off", () => {
       endOpenPeriod();
     });
     await expectOff("The camera is off.");
+  });
+
+  it("when another tab locks, although this page is locked already", async () => {
+    await show();
+    await scan();
+    const { signal } = openPeriod();
+    const otherTab = new BroadcastChannel("docvault");
+    otherTab.postMessage({ type: "opened" });
+    otherTab.postMessage({ type: "locked" });
+    await expectOff("The camera is off.");
+    // A lock call or an unlock of this page may run.
+    expect(signal.aborted).toBe(false);
+    otherTab.close();
   });
 
   it("when the page goes away", async () => {
