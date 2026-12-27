@@ -617,6 +617,8 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.own_entry_used":
     "Your entry counts. The calculation is in the steps.",
   "ch-zh-tax.note.own_entry_only": "Your entry, without a calculation.",
+  "ch-zh-tax.note.topic_unclear":
+    "Check: the topic of a paper is not sure, so this line is open. Check the paper and its topic.",
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
   "ch-zh-tax.note.paper_twice":
     "Check: two papers of the same issuer, or two amounts on one paper, can show the same money, for example for the year and for one month. It would then be counted twice. Two similar names or a short form can be the same bank or insurer.",

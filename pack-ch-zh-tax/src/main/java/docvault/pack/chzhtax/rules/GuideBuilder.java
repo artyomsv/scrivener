@@ -10,6 +10,7 @@ import docvault.pack.api.YearFacts;
 import docvault.pack.chzhtax.rules.Formula.Result;
 import docvault.pack.chzhtax.rules.LineState.Content;
 import docvault.pack.chzhtax.rules.LineState.Reason;
+import docvault.pack.chzhtax.rules.OpenTopic.Pointer;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -37,7 +38,7 @@ final class GuideBuilder {
     private final Map<String, LineInputs> inputs;
     private final Map<String, Formula> formulas;
     private final Map<String, List<FormLine>> linesByPlace;
-    private final Map<String, List<ValueFact>> openLines;
+    private final Map<String, Pointer> openLines;
     private final List<ListEntry> listEntries;
 
     /** A line needs other lines, and some of them stand below it on the form. */
@@ -113,9 +114,13 @@ final class GuideBuilder {
     }
 
     private GuideField openField(FormLine line) {
+        Pointer pointer =
+                line.kind() == FormLine.Kind.OPEN
+                        ? openLines.getOrDefault(line.place(), Pointer.NONE)
+                        : Pointer.NONE;
         List<ValueFact> values =
                 line.kind() == FormLine.Kind.OPEN
-                        ? openLines.getOrDefault(line.place(), List.of())
+                        ? pointer.values()
                         : PaperValues.of(inputs.get(line.place()), facts, household).values();
         Optional<Money> own = answers.amount(OwnForms.lineEntry(line));
         GuideFieldState state = GuideFieldState.NOT_SUPPORTED;
@@ -134,7 +139,9 @@ final class GuideBuilder {
                 List.of(),
                 values,
                 List.of(),
-                own.map(amount -> GuideNotes.OWN_ENTRY_ONLY));
+                pointer.isSure() || state == GuideFieldState.READY
+                        ? own.map(amount -> GuideNotes.OWN_ENTRY_ONLY)
+                        : Optional.of(GuideNotes.TOPIC_UNCLEAR));
     }
 
     private boolean isPointedAt(FormLine line) {

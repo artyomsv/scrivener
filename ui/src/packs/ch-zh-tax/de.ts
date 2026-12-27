@@ -635,6 +635,8 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.own_entry_used":
     "Ihre Eingabe gilt. Die Berechnung steht in den Schritten.",
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
+  "ch-zh-tax.note.topic_unclear":
+    "Prüfen: Das Thema eines Belegs ist nicht sicher. Darum ist diese Zeile offen. Prüfen Sie den Beleg und sein Thema.",
   "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
   "ch-zh-tax.note.paper_twice":
     "Prüfen: Zwei Belege desselben Ausstellers oder zwei Beträge auf einem Beleg können dasselbe Geld zeigen, zum Beispiel für das Jahr und für einen Monat. Es wäre dann doppelt gezählt. Zwei ähnliche Namen oder eine Abkürzung können dieselbe Bank oder Versicherung sein.",

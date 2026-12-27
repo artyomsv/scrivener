@@ -110,6 +110,10 @@ final class GuideTexts {
                             "note.own_entry_used",
                             "Ihre Eingabe gilt. Die Berechnung steht in den Schritten."),
                     text("note.own_entry_only", "Ihre Eingabe, ohne Berechnung."),
+                    text(
+                            "note.topic_unclear",
+                            "Prüfen: Das Thema eines Belegs ist nicht sicher. Darum ist diese Zeile"
+                                    + " offen. Prüfen Sie den Beleg und sein Thema."),
                     text("note.answer_missing", "Für diese Zeile fehlt eine Antwort."),
                     text(
                             "note.paper_twice",

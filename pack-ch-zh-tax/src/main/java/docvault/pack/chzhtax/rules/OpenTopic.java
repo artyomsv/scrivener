@@ -3,10 +3,10 @@ package docvault.pack.chzhtax.rules;
 import docvault.pack.api.DocumentFact;
 import docvault.pack.api.ValueFact;
 import docvault.pack.api.YearFacts;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * A topic of a paper that the pack does not support, and the lines of the form that it opens
@@ -22,33 +22,60 @@ record OpenTopic(String word, Who who, List<String> lines) {
         lines = List.copyOf(lines);
     }
 
-    /** The lines that a paper points to, each with the topics that say so. */
-    static Map<String, List<ValueFact>> lines(
+    /**
+     * Why a line is open.
+     *
+     * @param values the topics of the papers that point to it
+     * @param isSure false when one of the papers has no topic that a person checked and the pack
+     *     knows
+     */
+    // holds content
+    record Pointer(List<ValueFact> values, boolean isSure) {
+
+        static final Pointer NONE = new Pointer(List.of(), true);
+
+        Pointer {
+            values = List.copyOf(values);
+        }
+
+        private Pointer and(Pointer other) {
+            return new Pointer(
+                    Stream.concat(values.stream(), other.values.stream()).toList(),
+                    isSure && other.isSure);
+        }
+
+        @Override
+        public String toString() {
+            return "Pointer[values " + values.size() + "]";
+        }
+    }
+
+    /** The lines that a paper points to. */
+    static Map<String, Pointer> lines(
             List<OpenTopic> topics, YearFacts facts, Household household) {
-        Map<String, List<ValueFact>> open = new HashMap<>();
+        Map<String, Pointer> open = new HashMap<>();
         for (DocumentFact document : facts.documents()) {
             if (PAPER.isOf(document)) {
                 List<ValueFact> values = PAPER.values(document);
-                pointers(topics, values).stream()
-                        .filter(topic -> household.owns(topic.who, document) != Match.NO)
-                        .flatMap(topic -> topic.lines.stream())
-                        .distinct()
-                        .forEach(line ->
-                                open.computeIfAbsent(line, key -> new ArrayList<>())
-                                        .addAll(values));
+                boolean isChecked = values.size() == 1 && StepCheck.areChecked(values);
+                List<OpenTopic> named = isChecked ? named(topics, values.getFirst()) : List.of();
+                Pointer pointer = new Pointer(values, !named.isEmpty());
+                (named.isEmpty() ? topics : named)
+                        .stream()
+                                .filter(topic ->
+                                        isChecked
+                                                ? household.owns(topic.who, document) != Match.NO
+                                                : household.has(topic.who))
+                                .flatMap(topic -> topic.lines.stream())
+                                .distinct()
+                                .forEach(line -> open.merge(line, pointer, Pointer::and));
             }
         }
         return open;
     }
 
-    /** A paper without a clear topic opens the lines of all topics. It is never silent. */
-    private static List<OpenTopic> pointers(List<OpenTopic> topics, List<ValueFact> values) {
-        List<OpenTopic> named =
-                values.size() == 1
-                        ? topics.stream()
-                                .filter(topic -> topic.word.equals(values.getFirst().text()))
-                                .toList()
-                        : List.of();
-        return named.isEmpty() ? topics : named;
+    /** Empty for a word that the pack does not know. Then all topics are open, never none. */
+    private static List<OpenTopic> named(List<OpenTopic> topics, ValueFact word) {
+        return topics.stream().filter(topic -> topic.word.equals(word.text())).toList();
     }
 }
