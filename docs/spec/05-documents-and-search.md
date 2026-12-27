@@ -581,7 +581,7 @@ An **attribute** has the same marks as a value: `{ "value": ..., "state": "MACHI
 
 ### 8.2 Name
 
-At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
+At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name (part 03, section 10). This sets `namedByPerson`, also when the name stays the same.
 
 ### 8.3 Intake rules for attributes
 

@@ -30,6 +30,10 @@ checkUnlockKeySend:
   class: ID
   path: { checkId: "{check}" }
   raw: TEST-unlock-key-of-32-bytes-0001
+documentChange:
+  class: ID
+  path: { documentId: "{document}" }
+  body: { version: 1, name: TEST-name }
 documentGet:
   class: ID
   path: { documentId: "{document}" }
