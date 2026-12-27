@@ -207,6 +207,8 @@ test(
     await caller.getByRole("button", { name: "Lock now" }).first().click();
     const banner = page.getByRole("banner");
     await expect(banner).toContainText("Unklar, ob gesperrt");
+    // The page comes a moment after its frame, and it brings its title.
+    await expect(page.getByLabel("Tresorcode", { exact: true })).toBeVisible();
     await page.screenshot({ path: `${PICTURES}/not-sure-de-desktop.png` });
     await page.setViewportSize({ width: 320, height: 700 });
     expect(await pageFaults(page, "P03")).toEqual([]);
