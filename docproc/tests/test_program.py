@@ -12,6 +12,7 @@ import pytest
 
 from docproc import program
 from tests.fake_gateway import Call, FakeGateway, Reply, Service
+from tests.image_gateway import Printing
 from tests.samples import ROOT, Certificate, locked_file, packet
 
 FILE = b"CANARY-text"
@@ -81,6 +82,19 @@ def test_nothing_is_printed_and_no_core_dump_is_made(
     assert sorted(one.name for one in tmp_path.iterdir()) == ["clam", "home", "in", "tmp"]
     assert (tmp_path / "in" / "1").read_bytes() == FILE
     assert {one.stat().st_mode & 0o777 for one in tmp_path.iterdir()} == {0o700}
+
+
+@pytest.mark.parametrize(
+    "call", [Call("PUT 1", {}, b"TEST " + FILE), Call("PUT 1", {"TEST": FILE.decode()}, b"")]
+)
+def test_the_gateway_of_the_image_test_sees_an_open_text(
+    capsys: pytest.CaptureFixture[str], call: Call
+) -> None:
+    """The planted fault for the search in ci/test-images.sh."""
+    service = Printing()
+    service.faults[call.line] = [None]
+    service(call)
+    assert capsys.readouterr().out == "PUT 1\nThe text of the file is not locked\n"
 
 
 @pytest.mark.covers("NFR-21")

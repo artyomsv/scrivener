@@ -194,7 +194,8 @@ case $mode in
   foreign)
     [[ $# -eq 2 ]] || fail "usage: $0 foreign <file>"
     exceptions=ci/exceptions/foreign-images.yaml
-    sed -nE 's/^foreign +//p' "$work/programs" >"$work/foreign"
+    # As in T-ARC-49: a tab or a space before the word changes nothing.
+    awk '$1 == "foreign" { $1 = ""; sub(/^ /, ""); print }' "$work/programs" >"$work/foreign"
     names=$(cut -d ' ' -f 1 "$work/foreign")
     [[ -n $names ]] || fail "ci/image-programs has no row 'foreign'"
     # A forgotten program would make the scan smaller, and nobody would see it.

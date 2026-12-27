@@ -105,6 +105,7 @@ final class TestContents {
 
     static final FilingContentV1 FILING =
             new FilingContentV1(
+                    id(12),
                     "TEST-version",
                     List.of(
                             new OwnEntry(
@@ -123,6 +124,7 @@ final class TestContents {
 
     static final DocumentContentV1 DOCUMENT =
             new DocumentContentV1(
+                    id(12),
                     Optional.of(1),
                     Optional.of(2),
                     "TEST-letter 1-2",

@@ -17,6 +17,7 @@ import java.util.UUID;
  * The content of a frozen copy (part 02, section 9). It holds results and labels, so a reader needs
  * no pack. The core does not know what the texts mean.
  *
+ * @param filingId the return of this copy. The same as the readable column
  * @param filedOn the day that the user gave
  * @param texts the German text of each key in the guide
  * @param values the values that the guide used
@@ -24,6 +25,7 @@ import java.util.UUID;
  */
 // holds content
 public record FrozenFilingContentV1(
+        UUID filingId,
         int year,
         String packId,
         String packVersion,
@@ -177,6 +179,7 @@ public record FrozenFilingContentV1(
     }
 
     public FrozenFilingContentV1 {
+        Objects.requireNonNull(filingId);
         Objects.requireNonNull(packId);
         Objects.requireNonNull(packVersion);
         Objects.requireNonNull(corpusReleaseId);

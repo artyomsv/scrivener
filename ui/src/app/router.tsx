@@ -11,6 +11,7 @@ import { AppLayout } from "./AppLayout";
 import { ROOT_HANDLERS, setSupportFacts } from "./errors/supportFacts";
 import { FLAGS, type Flags } from "./flags";
 import { keepPathBefore } from "./jump";
+import { LeavingGate } from "./LeavingGate";
 import { type Page, PAGES, type RouteHandle } from "./pages";
 
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
@@ -30,7 +31,11 @@ function handleOf({ pageId, titleKey, needs, nav }: Page): RouteHandle {
 export function makeRoutes(flags: Flags = FLAGS): RouteObject[] {
   return [
     {
-      element: <AppLayout flags={flags} />,
+      element: (
+        <LeavingGate>
+          <AppLayout flags={flags} />
+        </LeavingGate>
+      ),
       errorElement: <PassOn />,
       children: PAGES.map((page) => ({
         id: page.pageId,
