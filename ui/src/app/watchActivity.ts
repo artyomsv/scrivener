@@ -1,6 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { ApiFault } from "../api/apiError";
 import { apiFetch } from "../api/apiFetch";
 import { lockedPage } from "../session/lockedPage";
+import { askIfLocked } from "./askIfLocked";
+import { meQuery } from "./startQueries";
 import { endOf, keepEnds, userOf } from "./vaultTimes";
 
 /** Moving the mouse alone does not count (part 08, section 4). */
@@ -41,7 +44,10 @@ export function watchActivity(client: QueryClient): () => void {
     isSeen = false;
     const user = userOf(client);
     const isOver = user === undefined || endOf(user) === undefined;
-    if (isOver || holds > 0 || lockedPage().isLocked) return;
+    // After a change of the session, the end that the page knows is the one of the old session.
+    const isOld = client.getQueryState(meQuery.queryKey)?.isInvalidated;
+    if (isOver || isOld === true || holds > 0) return;
+    if (lockedPage().isLocked) return;
     sentAt = performance.now();
     try {
       const answer = await apiFetch("/api/vault/activity", {
@@ -49,10 +55,14 @@ export function watchActivity(client: QueryClient): () => void {
         json: {},
         signal: running.signal,
         userAction: true,
+        ownCode: "vault_locked",
       });
       keepEnds(client, answer);
-    } catch {
-      // A lock has its own way. After any other fault, the next event tries again.
+    } catch (fault) {
+      // After any other fault, the next event tries again.
+      if (fault instanceof ApiFault && fault.code === "vault_locked") {
+        await askIfLocked(client, fault);
+      }
     }
   }
 

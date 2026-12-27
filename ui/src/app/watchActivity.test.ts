@@ -140,3 +140,16 @@ it("sends nothing during a hold, also for an event from before it", async () => 
   await vi.advanceTimersByTimeAsync(0);
   expect(sent).toHaveLength(2);
 });
+
+it("sends nothing while the page asks for the user again", async () => {
+  // The call that ended the session is over, and the next answer has no end any more.
+  await client.invalidateQueries({ queryKey: meQuery.queryKey });
+  act("pointerdown");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(sent).toEqual([]);
+
+  client.setQueryData(meQuery.queryKey, user(LATER));
+  act("pointerdown");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(sent).toHaveLength(1);
+});
