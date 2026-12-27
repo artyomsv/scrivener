@@ -7,6 +7,7 @@
 # Exit code 0: the dry run on GitHub is started. 2: a word or a wrong tool. Else: stopped before that.
 set -eEuo pipefail
 
+# shellcheck disable=SC2329 # The trap calls it.
 stopped() {
   echo
   echo "STOPPED. No release was made. The lines above say why. See docs/runbooks/release.md, section 3."
