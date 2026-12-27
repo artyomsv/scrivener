@@ -10,14 +10,20 @@ import java.util.Objects;
  * sandbox wrote it, so its values are not trusted.
  *
  * @param statementFound a statement for machines is on the first pages
+ * @param signaturesAt the text of the result. The schema does not say that it is a real date
  */
 // holds content
 public record ScanReport(
-        MediaType mediaType, int pageCount, List<Page> pages, boolean statementFound) {
+        MediaType mediaType,
+        int pageCount,
+        List<Page> pages,
+        boolean statementFound,
+        String signaturesAt) {
 
     public ScanReport {
         Objects.requireNonNull(mediaType);
         pages = List.copyOf(pages);
+        Objects.requireNonNull(signaturesAt);
     }
 
     @Override

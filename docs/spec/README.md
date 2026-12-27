@@ -585,7 +585,7 @@ A replacement works the same way for both kinds: the new row goes from `UNTESTED
 | `READING` | At least one job of the upload is not finished |
 | `SPLIT_REVIEW` | The split waits for the user |
 | `READ` | Text is there. Values if a consent exists |
-| `FAILED` | A job failed for good. The original stays, "read again" is possible |
+| `FAILED` | A job failed for good, or the person stopped it. The original stays, "read again" is possible |
 | `BLOCKED` | Virus found. Only delete is possible |
 
 `document.reviewState` is calculated: `NO_VALUES`, `TO_CHECK`, `CHECKED`.
@@ -732,6 +732,12 @@ Rules:
 | `packet_invalid` | yes | Technical error |
 | `result_invalid` | no | Technical error |
 | `internal_error` | yes | Technical error |
+
+An upload (part 05, section 3.6) can also have a problem that is no failure:
+
+| Problem of an upload | Meaning for the user |
+|---|---|
+| `cancelled` | The person stopped the reading |
 
 End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 

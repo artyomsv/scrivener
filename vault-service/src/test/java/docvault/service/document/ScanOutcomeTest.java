@@ -4,14 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.arch.Covers;
+import docvault.job.contract.EndCode;
 import docvault.job.contract.FailureCode;
-import docvault.job.contract.JobType;
-import docvault.job.contract.SandboxCodes;
+import docvault.job.contract.NormalEnd;
 import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.Page;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadContentV1.Statement;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,15 +30,34 @@ class ScanOutcomeTest {
 
     private static final int MAX_PAGES = 4;
     private static final int MAX_VAULT_PAGES = 10;
-    private static final ScanOutcome OUTCOME = new ScanOutcome(MAX_PAGES, MAX_VAULT_PAGES);
-    private static final UploadContentV1 NEW =
-            upload(ReadingState.READING, MediaType.PDF, Optional.empty(), Optional.empty());
+    private static final ScanOutcome OUTCOME =
+            new ScanOutcome(new ScanCheck(MAX_PAGES, 100, Duration.ofDays(7)), MAX_VAULT_PAGES);
+    private static final UUID JOB = new UUID(0, 2);
+    private static final UUID OLD_JOB = new UUID(0, 3);
+    private static final Instant START = Instant.EPOCH;
+    private static final UploadContentV1 NEW = upload(ReadingState.READING, MediaType.PDF);
+
+    /** An upload that an earlier reading has filled. */
+    private static final UploadContentV1 AGAIN =
+            new UploadContentV1(
+                    "TEST-file",
+                    MediaType.PDF,
+                    1,
+                    Optional.of("TEST-hash"),
+                    Optional.of(new UUID(0, 1)),
+                    ReadingState.READING,
+                    Optional.of(3),
+                    Optional.of(pages(3)),
+                    Optional.of("sandbox_lost"),
+                    Optional.of(List.of(2)),
+                    Optional.of(Statement.IMPORTED),
+                    List.of(JOB));
 
     @Test
     void aGoodResultGivesThePagesAndGoesOn() {
-        ScanReport report = new ScanReport(MediaType.PDF, 2, pages(2), true);
+        ScanReport report = report(MediaType.PDF, 2, pages(2), true);
 
-        UploadContentV1 after = OUTCOME.ofReport(NEW, report, 0);
+        UploadContentV1 after = result(NEW, report, 0);
 
         assertEquals(ReadingState.READING, after.readingState());
         assertEquals(Optional.of(2), after.pageCount());
@@ -47,102 +68,141 @@ class ScanOutcomeTest {
     }
 
     @Test
-    void aNewReadingForgetsTheProblemOfTheLastOne() {
-        UploadContentV1 again =
-                upload(
-                        ReadingState.READING,
-                        MediaType.PDF,
-                        Optional.of(2),
-                        Optional.of("sandbox_lost"));
+    void aGoodResultForgetsWhatTheLastReadingFound() {
+        List<Page> newPages =
+                IntStream.rangeClosed(1, 3)
+                        .mapToObj(at -> new Page(at, false, BigDecimal.TWO, BigDecimal.ONE))
+                        .toList();
 
-        UploadContentV1 after = OUTCOME.ofReport(again, report(2), 0);
+        UploadContentV1 after = result(AGAIN, report(MediaType.PDF, 3, newPages, false), 0);
 
+        assertEquals(Optional.of(newPages), after.pages());
         assertEquals(Optional.empty(), after.problem());
+        assertEquals(Optional.empty(), after.unreadablePages());
         assertEquals(Optional.empty(), after.statement());
+        assertSameFile(AGAIN, after);
     }
 
-    /** L16 is a number that is still permitted. */
+    /** L12 and L16 are numbers that are still permitted. */
     @Test
-    void theVaultMayBeFullToItsLastPage() {
-        UploadContentV1 last = OUTCOME.ofReport(NEW, report(2), MAX_VAULT_PAGES - 2);
-        UploadContentV1 over = OUTCOME.ofReport(NEW, report(2), MAX_VAULT_PAGES - 1);
+    void theFileAndTheVaultMayBeFullToTheLastPage() {
+        UploadContentV1 last = result(NEW, report(MAX_PAGES), MAX_VAULT_PAGES - MAX_PAGES);
+        UploadContentV1 over = result(NEW, report(MAX_PAGES), MAX_VAULT_PAGES - MAX_PAGES + 1);
 
         assertEquals(ReadingState.READING, last.readingState());
+        assertEquals(Optional.of(MAX_PAGES), last.pageCount());
         assertFailed("vault_full", over);
         assertEquals(Optional.empty(), over.pageCount());
         assertSameFile(NEW, over);
     }
 
-    @ParameterizedTest
-    @MethodSource("impossible")
-    void aResultThatCannotBeTrueIsRefused(ScanReport report) {
-        assertFailed("result_invalid", OUTCOME.ofReport(NEW, report, 0));
-    }
-
-    static Stream<ScanReport> impossible() {
-        return Stream.of(
-                report(0),
-                report(MAX_PAGES + 1),
-                new ScanReport(MediaType.PDF, 3, pages(2), false),
-                new ScanReport(MediaType.PDF, 2, pages(3), false),
-                new ScanReport(MediaType.PDF, 2, List.of(page(1), page(1)), false),
-                new ScanReport(MediaType.PDF, 2, List.of(page(2), page(1)), false),
-                new ScanReport(MediaType.PNG, 1, pages(1), false));
-    }
-
     @Test
-    void aPictureHasOnePage() {
-        UploadContentV1 picture =
-                upload(ReadingState.READING, MediaType.JPEG, Optional.empty(), Optional.empty());
+    void aSumOfPagesAboveAnIntIsStillAFullVault() {
+        assertFailed("vault_full", result(NEW, report(1), Integer.MAX_VALUE));
+    }
 
-        UploadContentV1 one =
-                OUTCOME.ofReport(picture, new ScanReport(MediaType.JPEG, 1, pages(1), false), 0);
-        UploadContentV1 two =
-                OUTCOME.ofReport(picture, new ScanReport(MediaType.JPEG, 2, pages(2), false), 0);
-
-        assertEquals(ReadingState.READING, one.readingState());
-        assertFailed("result_invalid", two);
+    /** The person can repair a full vault, but not a result that cannot be true. */
+    @Test
+    void aBadResultIsBadAlsoInAFullVault() {
+        assertFailed("result_invalid", result(NEW, report(MAX_PAGES + 1), MAX_VAULT_PAGES));
     }
 
     /** The original did not change, so another number of pages is a fault. */
-    @Test
-    void theNumberOfPagesNeverChanges() {
-        UploadContentV1 again =
-                upload(ReadingState.READING, MediaType.PDF, Optional.of(3), Optional.empty());
-
-        UploadContentV1 after = OUTCOME.ofReport(again, report(2), 0);
+    @ParameterizedTest
+    @MethodSource("otherCounts")
+    void aRetryCannotChangeTheNumberOfPages(int count) {
+        UploadContentV1 after = result(AGAIN, report(count), 0);
 
         assertFailed("result_invalid", after);
-        assertEquals(Optional.of(3), after.pageCount());
+        assertFindingsStay(after);
     }
 
-    /** Each code that a sandbox may send, and those of the service. Only a virus blocks. */
+    static Stream<Integer> otherCounts() {
+        return Stream.of(2, 4);
+    }
+
+    /** Each code of a failed job, and a cancel by the person. Only a virus blocks. */
     @ParameterizedTest
-    @EnumSource(FailureCode.class)
-    void onlyAVirusBlocksTheUpload(FailureCode code) {
-        UploadContentV1 after = ScanOutcome.ofFailure(NEW, code);
+    @MethodSource("lastEnds")
+    void onlyAVirusBlocksTheUpload(EndCode code) {
+        UploadContentV1 after = ScanOutcome.ofFailure(AGAIN, JOB, code).orElseThrow();
 
         assertEquals(
                 code == FailureCode.VIRUS_FOUND ? ReadingState.BLOCKED : ReadingState.FAILED,
                 after.readingState());
         assertEquals(Optional.of(code.code()), after.problem());
-        assertSameFile(NEW, after);
+        assertFindingsStay(after);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = ReadingState.class,
+            names = {"STORED", "READING", "SPLIT_REVIEW", "READ", "FAILED"})
+    void aVirusOfAnOldJobBlocksTheUploadToo(ReadingState state) {
+        UploadContentV1 before = upload(state, MediaType.PDF);
+
+        for (UUID job : List.of(JOB, OLD_JOB)) {
+            UploadContentV1 after =
+                    ScanOutcome.ofFailure(before, job, FailureCode.VIRUS_FOUND).orElseThrow();
+            assertEquals(ReadingState.BLOCKED, after.readingState());
+            assertEquals(Optional.of("virus_found"), after.problem());
+            assertSameFile(before, after);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = ReadingState.class,
+            names = {"RECEIVING", "BLOCKED"})
+    void aVirusChangesNothingWithoutAFileOrWhenItIsBlocked(ReadingState state) {
+        UploadContentV1 before = upload(state, MediaType.PDF);
+
+        assertEquals(Optional.empty(), ScanOutcome.ofFailure(before, JOB, FailureCode.VIRUS_FOUND));
     }
 
     @ParameterizedTest
     @EnumSource(value = ReadingState.class, names = "READING", mode = EnumSource.Mode.EXCLUDE)
-    void aLateResultChangesNothing(ReadingState state) {
-        UploadContentV1 other = upload(state, MediaType.PDF, Optional.empty(), Optional.empty());
+    void aLateEndChangesNothing(ReadingState state) {
+        assertChangesNothing(upload(state, MediaType.PDF), JOB);
+    }
 
-        assertThrows(IllegalStateException.class, () -> OUTCOME.ofReport(other, report(1), 0));
-        for (FailureCode code : SandboxCodes.permittedFor(JobType.SCAN)) {
-            assertThrows(IllegalStateException.class, () -> ScanOutcome.ofFailure(other, code));
+    /** The person tried again, and the first job ends only now. */
+    @Test
+    void theEndOfAnOldJobChangesNothingInANewReading() {
+        assertChangesNothing(NEW, OLD_JOB);
+    }
+
+    @Test
+    void anEndThatIsNotTheLastOneIsAMistakeOfTheCaller() {
+        for (NormalEnd end : List.of(NormalEnd.OK, NormalEnd.VAULT_LOCKED)) {
+            assertThrows(
+                    IllegalArgumentException.class, () -> ScanOutcome.ofFailure(NEW, JOB, end));
         }
+    }
+
+    static Stream<EndCode> lastEnds() {
+        return Stream.concat(Stream.of(FailureCode.values()), Stream.of(NormalEnd.CANCELLED));
+    }
+
+    private static void assertChangesNothing(UploadContentV1 upload, UUID job) {
+        assertEquals(Optional.empty(), OUTCOME.ofReport(upload, job, START, report(1), 0));
+        lastEnds()
+                .filter(code -> code != FailureCode.VIRUS_FOUND)
+                .forEach(code ->
+                        assertEquals(Optional.empty(), ScanOutcome.ofFailure(upload, job, code)));
     }
 
     private static void assertFailed(String problem, UploadContentV1 after) {
         assertEquals(ReadingState.FAILED, after.readingState());
         assertEquals(Optional.of(problem), after.problem());
+    }
+
+    private static void assertFindingsStay(UploadContentV1 after) {
+        assertEquals(AGAIN.pageCount(), after.pageCount());
+        assertEquals(AGAIN.pages(), after.pages());
+        assertEquals(AGAIN.unreadablePages(), after.unreadablePages());
+        assertEquals(AGAIN.statement(), after.statement());
+        assertSameFile(AGAIN, after);
     }
 
     private static void assertSameFile(UploadContentV1 before, UploadContentV1 after) {
@@ -154,23 +214,27 @@ class ScanOutcomeTest {
         assertEquals(before.jobIds(), after.jobIds());
     }
 
+    private static UploadContentV1 result(
+            UploadContentV1 upload, ScanReport report, long otherPages) {
+        return OUTCOME.ofReport(upload, JOB, START, report, otherPages).orElseThrow();
+    }
+
     private static ScanReport report(int count) {
-        return new ScanReport(MediaType.PDF, count, pages(count), false);
+        return report(MediaType.PDF, count, pages(count), false);
+    }
+
+    private static ScanReport report(
+            MediaType type, int count, List<Page> pages, boolean statementFound) {
+        return new ScanReport(type, count, pages, statementFound, START.toString());
     }
 
     private static List<Page> pages(int count) {
-        return IntStream.rangeClosed(1, count).mapToObj(ScanOutcomeTest::page).toList();
+        return IntStream.rangeClosed(1, count)
+                .mapToObj(at -> new Page(at, true, BigDecimal.ONE, BigDecimal.ONE))
+                .toList();
     }
 
-    private static Page page(int number) {
-        return new Page(number, true, BigDecimal.ONE, BigDecimal.ONE);
-    }
-
-    private static UploadContentV1 upload(
-            ReadingState state,
-            MediaType type,
-            Optional<Integer> pageCount,
-            Optional<String> problem) {
+    private static UploadContentV1 upload(ReadingState state, MediaType type) {
         return new UploadContentV1(
                 "TEST-file",
                 type,
@@ -178,11 +242,11 @@ class ScanOutcomeTest {
                 Optional.of("TEST-hash"),
                 Optional.of(new UUID(0, 1)),
                 state,
-                pageCount,
-                pageCount.map(ScanOutcomeTest::pages),
-                problem,
                 Optional.empty(),
                 Optional.empty(),
-                List.of(new UUID(0, 2)));
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                List.of(JOB));
     }
 }

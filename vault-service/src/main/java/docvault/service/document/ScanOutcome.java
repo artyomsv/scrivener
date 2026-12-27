@@ -1,67 +1,98 @@
 package docvault.service.document;
 
+import docvault.job.contract.EndCode;
 import docvault.job.contract.FailureCode;
-import docvault.service.document.UploadContentV1.MediaType;
-import docvault.service.document.UploadContentV1.Page;
+import docvault.job.contract.NormalEnd;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadContentV1.Statement;
-import java.util.List;
+import java.time.Instant;
 import java.util.Optional;
-import java.util.stream.IntStream;
+import java.util.UUID;
 
-/** What the end of a {@code SCAN} makes of its upload (part 05, section 5). It stores nothing. */
+/**
+ * What the end of a {@code SCAN} makes of its upload (part 05, section 5). It stores nothing. Part
+ * 05 also lists what the caller must do.
+ *
+ * <p>An empty answer: this end changes nothing of the upload. The job still gets its own end.
+ */
 final class ScanOutcome {
 
-    private final int maxPages;
+    private final ScanCheck check;
     private final int maxVaultPages;
 
     /**
-     * @param maxPages L12
      * @param maxVaultPages L16
      */
-    ScanOutcome(int maxPages, int maxVaultPages) {
-        this.maxPages = maxPages;
+    ScanOutcome(ScanCheck check, int maxVaultPages) {
+        this.check = check;
         this.maxVaultPages = maxVaultPages;
     }
 
     /**
      * The upload after a result: still in {@code READING}, because {@code OCR} follows, or failed.
      *
+     * @param startedAt the start of the attempt that gave this result
      * @param otherPages the pages of all other uploads of the vault
      */
-    UploadContentV1 ofReport(UploadContentV1 upload, ScanReport report, long otherPages) {
-        requireReading(upload);
-        if (!isPossible(upload, report)) {
-            return ofFailure(upload, FailureCode.RESULT_INVALID);
+    Optional<UploadContentV1> ofReport(
+            UploadContentV1 upload,
+            UUID jobId,
+            Instant startedAt,
+            ScanReport report,
+            long otherPages) {
+        if (!isReading(upload, jobId)) {
+            return Optional.empty();
+        }
+        if (!check.isPossible(upload, report, startedAt)) {
+            return ofFailure(upload, jobId, FailureCode.RESULT_INVALID);
         }
         if (otherPages + report.pageCount() > maxVaultPages) {
-            return ofFailure(upload, FailureCode.VAULT_FULL);
+            return ofFailure(upload, jobId, FailureCode.VAULT_FULL);
         }
-        return new UploadContentV1(
-                upload.name(),
-                upload.mediaType(),
-                upload.trueBytes(),
-                upload.sha256(),
-                upload.objectId(),
-                ReadingState.READING,
-                Optional.of(report.pageCount()),
-                Optional.of(report.pages()),
-                Optional.empty(),
-                Optional.empty(),
-                report.statementFound() ? Optional.of(Statement.FOUND) : Optional.empty(),
-                upload.jobIds());
+        return Optional.of(
+                new UploadContentV1(
+                        upload.name(),
+                        upload.mediaType(),
+                        upload.trueBytes(),
+                        upload.sha256(),
+                        upload.objectId(),
+                        ReadingState.READING,
+                        Optional.of(report.pageCount()),
+                        Optional.of(report.pages()),
+                        Optional.empty(),
+                        Optional.empty(),
+                        report.statementFound() ? Optional.of(Statement.FOUND) : Optional.empty(),
+                        upload.jobIds()));
     }
 
-    /** The upload after a job that has no more tries. What an earlier reading found stays. */
-    static UploadContentV1 ofFailure(UploadContentV1 upload, FailureCode code) {
-        requireReading(upload);
+    /**
+     * The upload after a job that has no more tries, or that was cancelled. What an earlier reading
+     * found stays.
+     *
+     * @param jobId a job of this upload, also an old one: the file is the same, so its virus counts
+     */
+    static Optional<UploadContentV1> ofFailure(UploadContentV1 upload, UUID jobId, EndCode code) {
+        if (code == NormalEnd.OK || code == NormalEnd.VAULT_LOCKED) {
+            throw new IllegalArgumentException("This is not the last end of a job");
+        }
+        if (code == FailureCode.VIRUS_FOUND) {
+            return canBeBlocked(upload)
+                    ? Optional.of(ended(upload, ReadingState.BLOCKED, code))
+                    : Optional.empty();
+        }
+        return isReading(upload, jobId)
+                ? Optional.of(ended(upload, ReadingState.FAILED, code))
+                : Optional.empty();
+    }
+
+    private static UploadContentV1 ended(UploadContentV1 upload, ReadingState state, EndCode code) {
         return new UploadContentV1(
                 upload.name(),
                 upload.mediaType(),
                 upload.trueBytes(),
                 upload.sha256(),
                 upload.objectId(),
-                code == FailureCode.VIRUS_FOUND ? ReadingState.BLOCKED : ReadingState.FAILED,
+                state,
                 upload.pageCount(),
                 upload.pages(),
                 Optional.of(code.code()),
@@ -70,22 +101,16 @@ final class ScanOutcome {
                 upload.jobIds());
     }
 
-    /** The original never changes, so its type and its number of pages do not change either. */
-    private boolean isPossible(UploadContentV1 upload, ScanReport report) {
-        int count = report.pageCount();
-        List<Integer> numbers = report.pages().stream().map(Page::page).toList();
-        return count >= 1
-                && count <= maxPages
-                && (count == 1 || report.mediaType() == MediaType.PDF)
-                && numbers.equals(IntStream.rangeClosed(1, count).boxed().toList())
-                && report.mediaType() == upload.mediaType()
-                && upload.pageCount().orElse(count) == count;
+    /** Before the file is there, no job can have scanned it. */
+    private static boolean canBeBlocked(UploadContentV1 upload) {
+        return upload.readingState() != ReadingState.RECEIVING
+                && upload.readingState() != ReadingState.BLOCKED;
     }
 
-    /** A blocked upload never gets another state, also not by an old job that ends late. */
-    private static void requireReading(UploadContentV1 upload) {
-        if (upload.readingState() != ReadingState.READING) {
-            throw new IllegalStateException("The upload is not in READING");
-        }
+    /**
+     * Not so for a job that ends late: the person has started a new one, or the reading is over.
+     */
+    private static boolean isReading(UploadContentV1 upload, UUID jobId) {
+        return upload.readingState() == ReadingState.READING && upload.jobIds().contains(jobId);
     }
 }

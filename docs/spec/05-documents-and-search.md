@@ -192,14 +192,14 @@ The browser sends `X-Docvault-Activity: user` only with the requests that a pers
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | text | Cleaned file name |
-| `mediaType` | text | From the first bytes, later from `SCAN` |
+| `mediaType` | text | From the first bytes. It never changes: a `SCAN` that finds another type gives `result_invalid` |
 | `trueBytes` | long | Size before padding |
 | `sha256` | 32 bytes | Hash of the original |
 | `objectId` | `ObjectId` | The stored file |
 | `readingState` | text | README 9.5 |
 | `pageCount` | int, optional | Missing before `SCAN` |
 | `pages` | list, optional | Per page: has a usable text layer, width, height |
-| `problem` | failure code, optional | Why `FAILED` or `BLOCKED` |
+| `problem` | failure code or `cancelled`, optional | Why `FAILED` or `BLOCKED` (README 10.3) |
 | `unreadablePages` | list of int | Pages where OCR failed |
 | `statement` | text, optional | `FOUND`, `IMPORTED`, `INVALID` (bank tax statement) |
 
@@ -215,9 +215,20 @@ RECEIVING -> STORED -> READING -> SPLIT_REVIEW -> READING -> READ
                          +-> FAILED <----------------+
                          +-> BLOCKED (end)
 FAILED, READ, STORED -> READING   by POST /api/uploads/{uploadId}/read
+FAILED -> READING                 by POST /api/jobs/{jobId}/retry of a job of the upload
+each state after RECEIVING -> BLOCKED   by virus_found, also of an old job
 ```
 
-"Read again" makes a new `SCAN`. It is refused with `state_conflict` in `RECEIVING`, `READING`, `SPLIT_REVIEW` and `BLOCKED`. Checked values stay (9.5). If the number of pages differs from the last reading, the read ends as `FAILED` with `result_invalid`, because the original did not change.
+"Read again" makes a new `SCAN`. It is refused with `state_conflict` in `RECEIVING`, `READING`, `SPLIT_REVIEW` and `BLOCKED`. Checked values stay (9.5).
+
+**Number of pages.** The original does not change, so its number of pages does not change either. But the first number can be wrong.
+
+- "Try again" keeps the number. Another one ends as `FAILED` with `result_invalid`.
+- "Read again" removes `pageCount` and `pages` in the transaction that starts it, so the new `SCAN` may set another number. Not when a person has split the upload or checked one of its values: their pages must stay where they are. Then the number stays, and another one gives `result_invalid`.
+
+**"Try again" of a `SCAN`** (`POST /api/jobs/{jobId}/retry`) changes the upload in the transaction that makes the new job: `readingState` is `READING`, `problem` is gone, and the ID of the new job takes the place of the old one in `jobIds`. So the end of the old job, if it still comes, changes nothing. It is refused with `state_conflict` when the upload is not `FAILED`, or when the old job is not in `jobIds`.
+
+**A cancelled `SCAN`** makes its upload `FAILED` with the problem `cancelled`.
 
 A failure of `SPLIT` or `EXTRACT` does not make the upload `FAILED` if the text is there. The upload becomes `READ`, `problem` holds the code, and the page offers "find values again" or typing by hand.
 
@@ -316,16 +327,35 @@ PDFium gives 0 for about a million pages or more, and this is `file_damaged` too
 
 **Known limit.** A page whose content cannot be unpacked looks blank to PDFium, or shows only its first part, and its text then counts as complete. Nobody gets a warning. The picture of the page misses the same part.
 
-Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
+Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`, `signaturesAt` (the date of the virus signatures; it is checked and not stored).
 
 Intake of `SCAN`:
 
-1. Compare the result with itself and with the upload. A sandbox wrote it, so it can be wrong. The job and the upload are `FAILED` with `result_invalid` when one of these is not true: 1 page to L12; one entry for each page, in order; one page for a picture; the type of the upload; the number of pages of the last reading.
+1. Compare the result with itself and with the upload. A sandbox wrote it, so it can be wrong. The job and the upload are `FAILED` with `result_invalid` when one of these is not true:
+   - It has 1 page to L12, and one entry for each page, in order.
+   - It has the type of the upload, and the number of pages that the upload already has (3.6).
+   - Each size is above 0 and has max 20 digits, also behind the point. This is checked first: a number like 1E-1000000000 is short here and fills the memory when somebody writes it out.
+   - A side of a PDF page has max 5,000 mm. A picture has whole pixels, and max L47 of them.
+   - A picture has one page, no text layer and no bank tax statement.
+   - `signaturesAt` is a real date. It is max L40 before the start of the attempt and max one day after it, each with one day more for the clocks (T).
 2. Check L16 for pages. Above it: job and upload are `FAILED` with `vault_full`.
 3. Set `pageCount` and the range of the document.
 4. Make one `OCR` job per 40 pages (L30): 1 to 40, 41 to 80, and so on. Make `STATEMENT_IMPORT` if a statement was found (S).
 
-The upload of a failed `SCAN` is `FAILED` with the code of the job in `problem`, and what an earlier reading found stays. Only an upload in `READING` changes, so a job that ends late never opens a blocked one.
+The upload of a failed `SCAN` is `FAILED` with the code of the job in `problem`, and what an earlier reading found stays.
+
+**A job that ends late.** A result or a failure changes the upload only when the upload is in `READING` and the job is in its `jobIds`. There is one exception: `virus_found` counts from each job of this upload, also from an old one, because the file is the same. It gives `BLOCKED` from each state after `RECEIVING`. A blocked upload stays blocked.
+
+What the caller of these rules does (`ScanOutcome` stores nothing):
+
+1. It locks the row of the vault first and then the row of the upload. In this transaction it counts the pages of all other uploads for L16, without this upload.
+2. The upload comes from the locked work description of the job, never from the result.
+3. It checks the schema before it makes a record of the result.
+4. It ends the job in the same transaction, with the number of the attempt. When this changes 0 rows, it rolls back.
+5. A late job that changes nothing still gets its end and loses its result secret.
+6. When the upload is gone, it ends the job and writes nothing else.
+7. It adds the IDs of the new `OCR` jobs to `jobIds`.
+8. When the upload becomes `BLOCKED`, it cancels all other jobs of the upload in the same transaction.
 
 After `virus_found` the upload is `BLOCKED`. Its content cannot be downloaded, read, exported or sent to a sandbox. Only delete is possible (`state_conflict` for all else).
 
