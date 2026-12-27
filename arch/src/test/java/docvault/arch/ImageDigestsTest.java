@@ -18,6 +18,13 @@ class ImageDigestsTest extends ArchitectureTest {
 
     private static final String LIST = "deploy/images.lock";
 
+    /**
+     * The foreign objects of Calico. Nobody changes this file, and ci/test-cluster.sh compares its
+     * hash and writes the digests of the list into a copy. So each image needs its digest in the
+     * list.
+     */
+    private static final String CALICO = "ci/calico.yaml";
+
     private static final String DIGEST = "@sha256:[0-9a-f]{64}";
 
     private static final Pattern LIST_LINE =
@@ -66,7 +73,9 @@ class ImageDigestsTest extends ArchitectureTest {
                         dockerfile("FROM ${TEST}/test:1.0"),
                         compose("test.example/test:1.0"),
                         compose("\"${TEST:-test.example/test:1.0}\""),
-                        compose("${TEST}/test:1.0")),
+                        compose("${TEST}/test:1.0"),
+                        calico("quay.io/calico/calico:v0.0.0"),
+                        calico("test.example/test:v1.0")),
                 List.of());
     }
 
@@ -77,6 +86,24 @@ class ImageDigestsTest extends ArchitectureTest {
     private static PlantedFault compose(String image) {
         return new PlantedFault(
                 "deploy/local/TEST-compose.yml", "services:\n  test:\n    image: " + image + "\n");
+    }
+
+    private static PlantedFault calico(String image) {
+        return new PlantedFault(CALICO, "image: " + image + "\n");
+    }
+
+    @Test
+    void imagesOfCalicoNeedTheirVersionAndDigestInTheList() {
+        Repository good =
+                Repository.empty()
+                        .with(LIST, "test 1.0 test.example/test@sha256:" + "0".repeat(64) + "\n")
+                        .with(CALICO, "image: test.example/test:v1.0\n");
+
+        assertEquals(List.of(), check(good));
+        assertEquals(1, check(good.with(CALICO, "image: test.example/test:v1.1\n")).size());
+        assertEquals(1, check(good.with(CALICO, "image: test.example/test\n")).size());
+        assertEquals(1, check(good.with(LIST, "\n")).size());
+        assertEquals(1, check(good.with("ci/TEST.yaml", good.text(CALICO))).size());
     }
 
     @Test
@@ -137,12 +164,27 @@ class ImageDigestsTest extends ArchitectureTest {
             Matcher image = IMAGE_IN_YAML.matcher(code);
             while (image.find()) {
                 String name = withFallback(image.group(1));
-                if (!isFixed(name) && !name.matches("[a-z0-9-]+:local")) {
+                if (!isFixed(name)
+                        && !name.matches("[a-z0-9-]+:local")
+                        && !(path.equals(CALICO) && hasDigestInList(repository, name))) {
                     findings.add(Finding.at(path, code, image.start(1), "no digest: " + name));
                 }
             }
         }
         return findings;
+    }
+
+    /** The name is "image:v1.2.3", and the list has a row with "1.2.3 image@sha256:...". */
+    private static boolean hasDigestInList(Repository repository, String name) {
+        int colon = name.lastIndexOf(":v");
+        if (colon < 0 || !repository.has(LIST)) {
+            return false;
+        }
+        String row = " " + name.substring(colon + 2) + " " + name.substring(0, colon) + "@";
+        return repository
+                .code(LIST)
+                .lines()
+                .anyMatch(line -> LIST_LINE.matcher(line).matches() && line.contains(row));
     }
 
     private static List<Finding> checkDockerfile(String path, String code) {
