@@ -3,6 +3,7 @@ import { holdPolling } from "../../api/changes";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { useText } from "../../i18n/useText";
 import { UnlockForm } from "../../session/UnlockForm";
+import { holdActivity } from "../watchActivity";
 import styles from "./UnlockAgain.module.css";
 import type { UnlockAgainProps } from "./unlockAgainProps";
 import { isDamaged, noticeOf, secondsToWait } from "./unlockFault";
@@ -61,7 +62,11 @@ export function UnlockAgain({
           onStarted={() => {
             onState("BUSY");
             // A poll with the old cookie would say that the vault is locked, and the page would lose its input.
-            goOn.current = holdPolling();
+            // The same is true for an activity call, also when Escape has closed the warning in the meantime.
+            const ends = [holdPolling(), holdActivity()];
+            goOn.current = () => {
+              for (const end of ends) end();
+            };
             start();
           }}
           // Both come also when the dialog is closed already: the call runs to its end.

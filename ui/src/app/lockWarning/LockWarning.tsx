@@ -10,7 +10,7 @@ import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { formatClock } from "../../i18n/format";
 import { useText } from "../../i18n/useText";
 import type { UnlockFormState } from "../unlock/unlockAgainProps";
-import { holdActivity } from "../watchActivity";
+import { pauseActivity } from "../watchActivity";
 import { MinuteVoice } from "./MinuteVoice";
 import type { StayOpen } from "./useStayOpen";
 
@@ -95,7 +95,7 @@ function MoreTime(
 export function LockWarning(props: LockWarningProps): ReactElement {
   const text = useText();
   const { times, isOpen, unlock, onLock, onClose, form } = props;
-  useLayoutEffect(() => (isOpen ? holdActivity() : undefined), [isOpen]);
+  useLayoutEffect(() => (isOpen ? pauseActivity() : undefined), [isOpen]);
 
   const isIdle = times !== undefined && isIdleEnd(times);
   const isForm = unlock.state === "FORM";

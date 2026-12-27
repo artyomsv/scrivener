@@ -250,6 +250,34 @@ it.each([
   },
 );
 
+it("Stay open that is refused because another tab has a new session: takes its end and shows no fault", async () => {
+  await open();
+  await goTo(13);
+  service.answers[ACTIVITY] = "vault_locked";
+  service.answers["GET /api/me"] = user(28);
+  press("Stay open");
+  await waitFor(() => {
+    expect(dialog()).toBeNull();
+  });
+  expect(activities()).toBe(1);
+  expect(screen.queryByText("The server answered with an error.")).toBeNull();
+});
+
+it("Stay open of the menu goes on when the warning opens in the meantime", async () => {
+  await open();
+  await goTo(12.95);
+  const answer = Promise.withResolvers<Response>();
+  service.answers[ACTIVITY] = answer.promise;
+  press("TEST stay");
+  await goTo(13);
+  expect(dialog()).not.toBeNull();
+  answer.resolve(Response.json(user(28)));
+  await waitFor(() => {
+    expect(dialog()).toBeNull();
+  });
+  expect(activities()).toBe(1);
+});
+
 it("Stay open without any answer: says it after 10 seconds", async () => {
   await open();
   await goTo(13);
@@ -328,6 +356,29 @@ it("at the total end only a new unlock helps, and the page keeps its input", asy
     expect(told.mock.calls).toEqual([[{ type: "opened" }]]);
   });
   otherTab.close();
+});
+
+it("while the new unlock runs, a key is no activity, also after Escape", async () => {
+  await open(user(60));
+  await goTo(58);
+  press(AGAIN);
+  await screen.findByLabelText("Vault code");
+  const answer = Promise.withResolvers<Response>();
+  service.answers[PUT_KEY] = answer.promise;
+  service.answers[ACTIVITY] = user(73, 118);
+  unlock();
+  await waitFor(() => {
+    expect(service.calls.map(({ name }) => name)).toContain(PUT_KEY);
+  });
+  await key("Escape");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await key("a");
+  expect(activities()).toBe(0);
+
+  answer.resolve(Response.json({ state: "USED" }));
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  await key("a");
+  expect(activities()).toBe(1);
 });
 
 it("the code goes away after an error, at Escape and at the lock", async () => {

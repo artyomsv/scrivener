@@ -2,6 +2,7 @@ package docvault.service.storage.dao;
 
 import docvault.service.db.Binder;
 import docvault.service.db.Tx;
+import docvault.service.storage.GarbageRelease;
 import docvault.service.storage.GarbageState;
 import docvault.service.storage.Installation;
 import jakarta.inject.Singleton;
@@ -48,11 +49,11 @@ public class InstallationDao {
     private static final String RELEASE_GARBAGE =
             """
             UPDATE ops.installation SET garbage_stopped_at = NULL, garbage_permitted = ?
-             WHERE garbage_stopped_at IS NOT NULL
+             WHERE garbage_stopped_at IS NOT NULL AND coalesce(garbage_without_row, 0) >= ?
             """;
 
     private static final String SET_COUNTED =
-            "UPDATE ops.installation SET garbage_counted_at = now()";
+            "UPDATE ops.installation SET garbage_counted_at = now(), garbage_without_row = ?";
 
     private static final String IS_COUNT_LATE =
             """
@@ -112,8 +113,8 @@ public class InstallationDao {
     }
 
     /** Returns true, because the one row is always there. */
-    public boolean setGarbageCounted(Tx tx) {
-        return tx.update(SET_COUNTED, Binder.NONE) == 1;
+    public boolean setGarbageCounted(Tx tx, long withoutRow) {
+        return tx.update(SET_COUNTED, statement -> statement.setLong(1, withoutRow)) == 1;
     }
 
     /** True when the last full count of the bucket is older than this. */
@@ -125,12 +126,20 @@ public class InstallationDao {
                 .orElseThrow();
     }
 
-    /**
-     * A person has looked and permits so many files without a row.
-     *
-     * @return false when nothing is stopped. Then nothing changes
-     */
-    public boolean releaseGarbage(Tx tx, int permitted) {
-        return tx.update(RELEASE_GARBAGE, statement -> statement.setInt(1, permitted)) == 1;
+    /** A person has looked and permits so many files without a row. Else nothing changes. */
+    public GarbageRelease releaseGarbage(Tx tx, int permitted) {
+        int changed =
+                tx.update(
+                        RELEASE_GARBAGE,
+                        statement -> {
+                            statement.setInt(1, permitted);
+                            statement.setInt(2, permitted);
+                        });
+        if (changed == 1) {
+            return GarbageRelease.RELEASED;
+        }
+        return garbage(tx).isStopped()
+                ? GarbageRelease.HIGHER_THAN_COUNT
+                : GarbageRelease.NOT_STOPPED;
     }
 }

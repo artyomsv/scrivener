@@ -28,6 +28,11 @@ export class OpenVault {
     this.#appState = "LOCKED";
   }
 
+  /** After an unlock. */
+  open(): void {
+    this.#appState = "OPEN";
+  }
+
   /** From now on the vault has these ends, until an action of the user or a new unlock. */
   endIn(idleSeconds: number, totalSeconds = 3600): void {
     const at = (seconds: number) =>

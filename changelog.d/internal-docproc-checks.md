@@ -1,0 +1,1 @@
+- The checks of `docproc` turn red for some weaker settings of Ruff and mypy. The image has no start program of a Python package any more. The text for a locked PDF also names the lock against changes.

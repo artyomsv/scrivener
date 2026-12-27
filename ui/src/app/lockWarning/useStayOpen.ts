@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiFault } from "../../api/apiError";
 import { sendActivity } from "../sendActivity";
+import { activitySignal } from "../watchActivity";
 
 export interface StayFault {
   /** The same fault again is a new notice, so it is read aloud again. */
@@ -32,7 +33,7 @@ export function useStayOpen(end: string | undefined): StayOpen {
     setCall({ state: "RUNNING", end: from });
     setCount(count + 1);
     try {
-      await sendActivity(client);
+      await sendActivity(client, activitySignal());
       setCall({ state: "NONE" });
     } catch (fault) {
       const isSilent = !(fault instanceof ApiFault) || fault.status === 0;
