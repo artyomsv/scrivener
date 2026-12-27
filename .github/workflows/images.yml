@@ -279,6 +279,13 @@ jobs:
         run: >-
           ci/timed.sh "New and changed browser tests pass 10 times" ci/repeat-browser-tests.sh --part "$PART"
           "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
+      - name: TRIAL routes and statuses of the web log
+        if: always()
+        run: |
+          docker logs docvault-e2e-web-1 2>/dev/null | sed -n 's/.*\("ts":.*\),"requestId.*/\1/p' >"$RUNNER_TEMP/web.log"
+          sed 's/.*"route"/"route"/; s/,"seconds.*//' "$RUNNER_TEMP/web.log" | sort | uniq -c | sort -rn | grep '/api/' || true
+          echo "WEB each 499 or 401 with the lines around it"
+          grep -E -B6 -A3 '"status":(499|401)' "$RUNNER_TEMP/web.log" | grep -E '/api/|^--' || true
 
   # The required check. It always runs, because GitHub counts a skipped check as passed. Of the jobs
   # above only browser-repeat can be skipped, and only when the job changes switched it off.
