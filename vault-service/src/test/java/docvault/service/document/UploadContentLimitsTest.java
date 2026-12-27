@@ -208,7 +208,8 @@ class UploadContentLimitsTest {
             assertTrue(Duration.between(start, Instant.now()).toSeconds() >= 25);
         }
 
-        assertEquals(NOT_STORED, state(id));
+        // The connection can end first. The file is given up a moment later.
+        UploadRows.waitFor(users, sub, id, NOT_STORED);
     }
 
     private List<HttpResponse<String>> sendTogether(List<String> ids) throws Exception {
