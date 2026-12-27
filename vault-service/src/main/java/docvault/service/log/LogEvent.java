@@ -53,6 +53,11 @@ public enum LogEvent {
     /** Some files are left. The next round tries them again. */
     OBJECT_PURGE_FAILED,
 
+    /**
+     * A write failed, and its row could not be marked. If it is still WRITING, the purge takes it.
+     */
+    OBJECT_GIVE_UP_FAILED,
+
     /** How many files of the bucket have no row. Nothing is deleted. */
     OBJECT_GARBAGE_COUNTED,
 
@@ -75,6 +80,9 @@ public enum LogEvent {
 
     /** A year cannot be opened. The other years of the vault can. */
     PERIOD_CONTENT_DAMAGED,
+
+    /** The vault key of an older record is gone. Nobody may write over the record. */
+    OLD_KEY_MISSING,
 
     /** An alarm: a newer build wrote a record, or somebody changed it. Nothing is written over. */
     RECORD_FORMAT_UNKNOWN,

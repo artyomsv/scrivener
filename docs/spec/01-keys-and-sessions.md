@@ -287,6 +287,17 @@ Each case writes `SECURITY_ALARM` to the access log.
 
 **Second test at the unlock:** the locked content of the vault row must open. An `ACTIVE` vault always has it: the transaction that makes the vault `ACTIVE` writes it, also when the user gave no name. If it is missing or does not open, the answer is the same as above. The reason is in section 20.1.
 
+**Third test at the unlock: the old vault key** (16.1). It comes after both tests, with the row of the vault locked. The service reads all rows of `vault.old_vault_key` of this vault. The epochs come from the vault row, never from this table.
+
+| A key change runs | `old_vault_key` | What happens |
+|---|---|---|
+| no | no row | The vault opens |
+| yes | Opens with `K(n)`, epochs `n - 1` and `n` | The vault opens with both keys |
+| yes | Missing, other epochs, or does not open | The vault stays closed: `method_list_damaged`. Else many records would look lost |
+| no | A row is there | The vault opens without it. The row stays. Alarm `old_key_left` |
+
+If a second row is there beside the right one, the right one is used, with the alarm `old_key_left`. If a data key has an epoch whose vault key is gone, the vault opens, with one alarm `old_row_unreadable` for each unlock.
+
 There is no automatic repair. The operator looks for the reason and restores the database from a backup (part 09, runbook R03). The locked data itself is not changed by this fault.
 
 **After a restore of an old backup**, a removed method is in the list again. The delete list plans a deletion task `UNLOCK_METHOD` for it. This task can only be done with an open vault, so:
@@ -571,7 +582,7 @@ valid         = now < idle_ends_at          (now = clock of the database)
 
 - `docvault.session.login-max` must be equal to the maximum session time of the Keycloak realm. So a vault session never lasts longer than the login. The login time is the claim `auth_time`.
 - `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
-- Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it for clicks, typing and page changes, max one request per 30 s (T) for this purpose. Polling, uploads in the background and `/api/me` never send it.
+- Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it with each call that a click, a key or a drop started. A person who only reads makes no call, so the UI also sends `POST /api/vault/activity` after a key, a click, a wheel or a touch, max once per 30 s (T). The exact events are in [08](08-user-interface.md), section 4. Polling, uploads in the background and `/api/me` never send it.
 - POST `/api/vault/activity` ("Stay open") has no statement of its own. The check of 10.4 moves the idle end, as for each path with state V, and the path answers with the ends that are true now. Without the header nothing moves. A session that is over gets `vault_locked`, and nothing wakes it up.
 - The update skips a gain of less than 15 s (T), to save writes. So `last_active_at`, and `lastActiveAt` in the list, stops in the last 15 minutes before the total end: the idle end is the total end then and cannot move. It never changes an ended row:
 
@@ -727,7 +738,7 @@ The memory is empty, and the rows stay: state `DORMANT`. The next request with t
 1. Do the checks of 10.4.
 2. Lock the row of the vault, so that no change of the methods or of the key runs between the reads. Then make the session lock key from the cookie and open `locked_vault_key`. If the epoch is older than that of the vault: delete the row, `vault_locked`. A key change is a normal reason, so there is no alarm. If the row was read and its key does not open: delete the row, write `SECURITY_ALARM` (kind `session_row_damaged`), `vault_locked`. Then somebody changed the row. The answer names no reason. The row goes with its alarm, so there is one alarm for a row, and not for each request. A session that has ended, or that a lock deletes between two reads, gives no alarm. The vault ID and the epoch in the row must be those of the vault, and the key is bound to the values of the session row. So a changed vault ID or epoch gives the same alarm.
 3. Do both tests of 6.2. If one fails: delete the row, write `SECURITY_ALARM`, and this one answer is `method_list_damaged`. Only the person with the login and the cookie of this session gets it. The deleted row and the alarm are committed before the answer. The next request gets `vault_locked`, and the next unlock runs the same tests and gives `method_list_damaged` again (6.2).
-4. If a key change is not finished: open the old vault key.
+4. If a key change is not finished: open the old vault key. This is the third test of 6.2, with the same result as step 3 if it fails.
 5. Put the vault into `OpenVaults` and load the index. Two requests at the same time do this once. Both end times stay as they are in the row.
 
 Known limit of the alarms in steps 2 and 3: if the service stops between the commit and the answer, the log of the service has no line of the alarm. The access log always has it.
@@ -896,28 +907,36 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 
 **It starts** when a new method passes its test in a replacement, when the next try removes an unfinished `ENROLLED` method (section 15), or at the first unlock after a restore (6.2).
 
-**Before:** state V, a check for this step (not after a restore), and no other key change that is not `DONE` (else `key_change_running`). The browser of the request has the cookie, so the service can lock its own session row again.
+**Before:** state V, a check for this step (not after a restore), and no other key change that is not `DONE` (else `key_change_running`). A row in `vault.old_vault_key` without a running change: `key_change_stopped` and the alarm `old_key_left`, because this key can still open old rows. A data key that is older than `e` stops nothing; it gives one alarm `old_row_unreadable`. The browser of the request has the cookie, so the service can lock its own session row again.
 
 **Step 1, one transaction.** The service holds the write side of the vault lock from before the transaction until after the change in memory.
 
 1. `SELECT ... FROM vault.vault WHERE id = :vaultId FOR NO KEY UPDATE`. The epoch must be `e`.
 2. Set the check to `USED`: `TEST_METHOD` at the end of a replacement, `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY` for an unfinished method.
 3. Verify the check value of the method list with `K(e)`. Wrong: `method_list_damaged`, roll back. The line `SECURITY_ALARM` has its own transaction after that. Steps 4, 6 and 8 use only this checked list, and not a second read (6.2).
-4. In a replacement: delete the old method first, then set the new one to `ACTIVE`. After a restore: delete the methods on the delete list. In each case: delete all methods that are not `ACTIVE` now.
+4. In a replacement: delete the old method first, then set the new one to `ACTIVE`. After a restore: delete the methods on the delete list. In each case: delete all methods that are not `ACTIVE` now, with the data keys of their labels. Each kind that had an `ACTIVE` method before has exactly one now, and at least one method stays. Else roll back. After a restore, a listed method goes without a new one of its kind.
 5. Make `K(n)` and set `vault.epoch = n`. This comes before the next steps, because the trigger of part 02 refuses each other epoch.
 6. For each method that stays: seal `K(n)` to its public key, set its epoch to `n`.
-7. Lock `K(e)` under `K(n)` and store it in `vault.old_vault_key`.
+7. Lock `K(e)` under `K(n)` and store it in `vault.old_vault_key`. Then open the data key of the content of the vault row with `K(e)`, look if the content opens, and lock this data key with `K(n)`: each unlock needs it (6.2). If it does not open: roll back, `vault_content_damaged`. An unknown format is no damage: roll back, `internal_error`.
 8. Write the new check value with `K(n)`.
 9. Lock `K(n)` again in the own session row, epoch `n`. Delete all other session rows of the vault.
-10. Insert `vault.key_change`: `RELOCK`, `KEY_CHANGED`, `e`, `n`. Insert a deletion task that writes the method ID to the delete list (architecture.md, 4.13). If a task for this method exists already (after a restore, 6.2), use it and set it to `DONE` instead.
-11. Write the access log. Commit.
+10. Insert `vault.key_change`: `RELOCK`, `KEY_CHANGED`, `e`, `n`. `total_rows` counts only the rows of epoch `e`. For each removed method that had a sealed key, also an `ENROLLED` one, insert a deletion task that writes the method ID to the delete list (architecture.md, 4.13). If a task for this method exists already (after a restore, 6.2), use it and set it to `DONE` instead.
+11. Read all of it back from the database, in the same transaction. One difference: roll back, `internal_error`, and the old key works as before.
+    - The check value and the content of the vault row pass both tests of 6.2 with `K(n)`.
+    - `old_vault_key` opens with `K(n)` and gives `K(e)`. The own session row opens with the cookie and gives `K(n)`.
+    - Each method has the sealed bytes of step 6 and the public key of the checked list.
+    - `TEST_METHOD`: the new method opens `K(n)` with the unlock key of this request. For each other method, nobody can prove that its holder gets `K(n)`, because its secret is not here. It is only proven that we sealed to the checked public key.
+
+    Write the access log. Commit.
 12. In memory: `vaultKey = K(n)`, `oldVaultKey = K(e)`. Release the lock.
+
+The rows of the session of step 9 are written last, after step 10. **The order of the row locks** is: `Idempotency-Key`, vault row, check, methods, `old_vault_key`, data key of the vault content, `key_change`, deletion task, session rows. A lock, a logout and the sweep of ended sessions lock session rows without the vault row, and they must never wait for `key_change` or a task after that.
 
 **Between the commit and step 12** the database has epoch `n` and the memory has `e`. The vault is open in this time: the check at the start of a request (10.4) reads the epoch of the session and of the vault in one statement, and it accepts `n` while the change runs, and `e` after it. So no request gets `vault_locked` for a session that is valid. This is no permission to use the key: each use waits for the lock and asks the database again (11.2).
 
 A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
 
-**In `SETUP`** the vault has only the data keys of a few labels, and the one of the vault content when a name or a person was saved already. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code or of the vault content does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label or this content again.
+**In `SETUP`** the vault has only the data keys of a few labels, and the one of the vault content when a name or a person was saved already. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. A damaged label of the vault code does not stop it: the change deletes the data key of this label, because `K(e)` is gone after it. The label stays damaged as before (`contentDamaged`), and PATCH writes it again. If the data key of the vault content does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this content again. A label or a content with an unknown format also stops it.
 
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 
@@ -925,9 +944,11 @@ The removed method cannot open the live vault from the commit on. The user gets 
 
 The SQL is in part 02, 13.6. For each row with the old epoch: open with `K(e)`, lock with `K(n)`, write the row with epoch `n`. Then the same for the result secrets of `vault.job`. The first batch sets `RELOCKING`. Each batch adds to the progress. The content and the data keys do not change.
 
-**Step 3, one transaction:** lock the vault row; count the rows with epoch `e` in `data_key` and `job`; if the count is 0, delete the old vault key, set `DONE`, write `KEY_CHANGE_DONE`. After the commit, overwrite `K(e)` in memory.
+**Step 3, one transaction:** lock the vault row; read `old_vault_key` again and try each row with epoch `e` in `data_key` and `job` once more; if the change may end (below), delete the old vault key, set `DONE`, write `KEY_CHANGE_DONE`. After the commit, overwrite `K(e)` in memory.
 
-**Reading during the change:** the epoch of each row says which key opens it. **Writing:** only epoch `n`. The database refuses a write with another epoch (error `DV001`, part 02), and the write takes a share lock on the vault row, so it cannot cross step 1.
+**A bad row** is a data key that gives `NOT_OPENED`. It stays as it is, and the work goes on with the next row. Before the end, the service opens each row of epoch `n` once, to find a row whose epoch somebody raised. The change ends only if no row has an unknown format, and if no bad row is left or max 3 are left (`MOST_BAD_ROWS`) and at least one row was locked again. It also does not end if all rows of one `record_type` are bad and there are at least 2 of them. The alarm `old_row_unreadable` for each bad row is committed before `K(e)` is deleted. Else the change **stops**: `K(e)` and all rows stay, the vault works, and there is the alarm `key_change_stopped`. The next unlock tries again. The alarm also comes when a change is older than 24 hours. While a change is stopped, the user cannot remove a second stolen code.
+
+**Reading during the change:** the epoch of each row says which key opens it, and no other key is tried. If a data key gives `NOT_OPENED`, and its row has an older epoch or a change runs, its key is **missing**: a list shows `oldKeyMissing`, one record gives `old_key_missing`, and nobody can write over it, because the operator can perhaps still save it. The content of the vault row is never "missing", so PATCH always repairs it. **Writing:** only epoch `n`. The database refuses a write with another epoch (error `DV001`, part 02), and the write takes a share lock on the vault row, so it cannot cross step 1.
 
 ```mermaid
 sequenceDiagram
@@ -1124,6 +1145,11 @@ Browser: opened data only in memory. After a lock, the page drops the query cach
    - Sign: existing records and the index do not open. In the MVP, the unlock opens the locked content of the vault row as a test (6.2). If this fails, the vault stays closed.
    - This does not help if the person also writes new vault content. The user would then see a vault without documents. The state `SETUP` with no content is a second way to the same result, because a vault in `SETUP` is tested only with the check value (6.2). The page then shows the set-up, and the next `TEST_METHOD` writes new content with the false key. A full protection needs a secret that only the methods know. This is a question for the external review.
 3. **Denial.** Deleted or broken rows make data unreadable. Backups help. The state `SETUP` for a vault with the right key opens nothing, but all paths for data refuse it. If the user then starts the set-up again (9.1), its rows are deleted. A stored file stops this.
+4. **Key change.** This person can do more while a key change runs, or after it:
+   - A person who also knows `K(e)` can put back `old_vault_key` and the state of `key_change` after `DONE`. Then records that this person locked with `K(e)` open again.
+   - Broken content of the vault row stops a key change. A stolen code then stays usable until the user has entered the name and the persons again.
+   - Up to 3 broken rows, a raised `done_rows`, or an epoch that is raised just before the end: `K(e)` is deleted, and only a backup helps. An own fault of us that breaks max 3 rows of a kind has the same result.
+   - A changed format byte stops the change. No data is lost by this.
 
 These limits do not touch the goal of the owner, which is protection against theft (D1, D9).
 
