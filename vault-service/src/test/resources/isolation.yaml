@@ -37,6 +37,13 @@ checkUnlockKeySend:
   class: ID
   path: { checkId: "{check}" }
   raw: TEST-unlock-key-of-32-bytes-0001
+documentGet:
+  class: ID
+  path: { documentId: "{document}" }
+# The first form takes no filter. A filter with the ID of a person makes this entry a BODY_ID.
+documentQuery:
+  class: LIST
+  body: {}
 filingChange:
   class: ID
   path: { filingId: "{filing}" }
@@ -100,6 +107,11 @@ uploadCreate:
   mayChange:
     id: Each call makes a new upload
     createdAt: The time of the new upload
+uploadGet:
+  class: ID
+  path: { uploadId: "{upload}" }
+uploadList:
+  class: LIST
 # The new record is version 1 of the content of the vault, with only this person.
 vaultChange:
   class: BODY_ID

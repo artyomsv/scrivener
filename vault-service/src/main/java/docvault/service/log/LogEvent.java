@@ -95,6 +95,9 @@ public enum LogEvent {
     /** A year cannot be opened. The other years of the vault can. */
     PERIOD_CONTENT_DAMAGED,
 
+    /** A request could not open some records of this type. The line has their number and no ID. */
+    RECORD_CONTENT_DAMAGED,
+
     /** The vault key of an older record is gone. Nobody may write over the record. */
     OLD_KEY_MISSING,
 

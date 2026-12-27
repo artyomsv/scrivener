@@ -30,7 +30,12 @@ public enum Route {
     PERIODS("/api/periods"),
     PERIOD("/api/periods/{periodId}"),
     UPLOADS("/api/uploads"),
+    UPLOAD("/api/uploads/{uploadId}"),
     UPLOAD_CONTENT("/api/uploads/{uploadId}/content"),
+
+    /** Before the next one, because its path has the form of an ID too. */
+    DOCUMENT_QUERY("/api/documents/query"),
+    DOCUMENT("/api/documents/{documentId}"),
     PERIOD_FILING("/api/periods/{periodId}/filing"),
     FILING("/api/filings/{filingId}"),
     INTERNAL_CLAIM("/internal/jobs/claim"),
