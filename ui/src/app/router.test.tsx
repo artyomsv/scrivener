@@ -247,6 +247,55 @@ describe("the shell", () => {
     return screen.queryAllByRole("navigation", { name: "Main" });
   }
 
+  it("has no button that can go away before the first answer", async () => {
+    const answer = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", (path: string) =>
+      path === "/api/me"
+        ? answer.promise
+        : Promise.resolve(Response.json(answers[path])),
+    );
+    await open("/");
+    const header = screen.getByRole("banner");
+    expect(header.textContent).toBe(appName());
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(within(header).queryAllByRole("link")).toEqual([]);
+    answer.resolve(Response.json({ appState: "ANONYMOUS", roles: [] }));
+    await heading(i18n._(WELCOME));
+    within(screen.getByRole("contentinfo")).getByRole("button", {
+      name: "Deutsch",
+    });
+  });
+
+  it.each(["/api/me", "/api/public-config"])(
+    "keeps the language beside a start screen, also in the next try: %s",
+    async (missing) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
+      try {
+        user("OPEN");
+        answers["/api/public-config"] = { features: ["TEST-flag"] };
+        Reflect.deleteProperty(answers, missing);
+        await open("/search", { "TEST-flag": ["P08"] });
+        await act(() => vi.advanceTimersByTimeAsync(4000));
+        await heading("The app cannot reach the server.");
+        const name = "Deutsch";
+        const button = screen.getByRole("button", { name });
+        silent = missing;
+        fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+        await act(() => vi.advanceTimersByTimeAsync(100));
+        expect(screen.getByRole("button", { name })).toBe(button);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("has its buttons around a page that is off", async () => {
+    answers["/api/public-config"] = { features: [] };
+    await open("/search", { "TEST-flag": ["P08"] });
+    await heading(NOT_FOUND);
+    screen.getByRole("button", { name: "Deutsch" });
+  });
+
   it("comes with the user and stays at a change of the page", async () => {
     user("OPEN");
     const router = await open("/documents");
