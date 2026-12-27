@@ -5,8 +5,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+import java.util.SequencedMap;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 
@@ -16,7 +16,7 @@ final class MemoryFileList implements FileList {
     private static final int PAGE = 3;
 
     /** The files in their order, each with its time. */
-    final Map<ObjectName, Instant> files = new LinkedHashMap<>();
+    final SequencedMap<ObjectName, Instant> files = new LinkedHashMap<>();
 
     /** How many keys of another form stand before the files. */
     int otherKeys;
@@ -31,6 +31,11 @@ final class MemoryFileList implements FileList {
         ObjectName name = ObjectName.random();
         files.put(name, now.minus(age));
         return name;
+    }
+
+    /** The same, but it is the first one of the list. */
+    void addFirst(Instant now, Duration age) {
+        files.putFirst(ObjectName.random(), now.minus(age));
     }
 
     @Override

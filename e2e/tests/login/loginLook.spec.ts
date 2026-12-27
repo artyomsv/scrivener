@@ -120,6 +120,13 @@ for (const language of ["en", "de"] as const satisfies LoginLanguage[]) {
       await sendPassword(page, user, language);
       await expect(codeField(page, language)).toBeEditable();
       await expectOurPage(page, TITLES[language].setUp);
+      // Keycloak gives the apps in an order that changes. The page sorts them.
+      const apps = page.getByRole("list").getByRole("list");
+      await expect(apps.getByRole("listitem")).toHaveText([
+        "FreeOTP",
+        "Google Authenticator",
+        "Microsoft Authenticator",
+      ]);
       expect(await whiteAround(page)).toBeGreaterThanOrEqual(4);
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme });
@@ -153,6 +160,12 @@ for (const language of ["en", "de"] as const satisfies LoginLanguage[]) {
       await sendPassword(page, user, language);
       await expect(codeField(page, language)).toBeEditable();
       await expectOurPage(page, TITLES[language].login);
+      // Each user has a new name. With a fixed one the pictures of two runs are equal.
+      await page
+        .getByRole("textbox", { name: words.user, exact: true })
+        .evaluate((field: HTMLInputElement) => {
+          field.value = "TEST-user";
+        });
       await takePictures(page, `login-code-${language}`);
     },
   );

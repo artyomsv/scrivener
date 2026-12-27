@@ -1,6 +1,8 @@
 package docvault.service.content;
 
 import docvault.crypto.ContentPart;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The form of one kind of locked record (part 02, section 10). One class per type knows its
@@ -26,6 +28,13 @@ public interface RecordFormat<T> {
     default boolean keepsVersions() {
         return false;
     }
+
+    /**
+     * The ID of the row above this record, as the content names it (part 02, section 10.1). It
+     * stands inside of the lock, so nobody can move the record to another row. Empty when only the
+     * vault is above it.
+     */
+    Optional<UUID> parentOf(T content);
 
     /** The version that {@link #write} makes. */
     int newest();

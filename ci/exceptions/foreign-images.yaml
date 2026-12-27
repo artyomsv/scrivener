@@ -1,0 +1,4 @@
+# Known faults in images of other makers that we accept for some time (part 09, section 6). Read by
+# "ci/image-scan.sh foreign". The form is the one of images.yaml, and "where" is the name in deploy/images.lock.
+# An entry lasts max 90 days, and an entry that the scan does not need fails.
+[]

@@ -28,7 +28,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class DocumentContentTest {
 
     private static final String DOCUMENT =
-            "{\"name\":\"TEST-a\",\"namedByPerson\":false,\"year\":{\"value\":1970,"
+            "{\"uploadId\":\"00000000-0000-4000-8000-000000000012\","
+                    + "\"name\":\"TEST-a\",\"namedByPerson\":false,\"year\":{\"value\":1970,"
                     + "\"state\":\"MACHINE\",\"place\":{\"page\":1,\"box\":[0,0.5,1,1]}},"
                     + "\"documentDate\":{\"value\":\"1970-01-01\",\"state\":\"UNCLEAR\"}}";
 
@@ -62,6 +63,7 @@ class DocumentContentTest {
     @ValueSource(
             strings = {
                 "\"name\":\"TEST-a\",|",
+                "\"uploadId\":\"00000000-0000-4000-8000-000000000012\",|",
                 "\"namedByPerson\":false,|",
                 "false|\"false\"",
                 "false|null",
