@@ -179,7 +179,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `official-samples.yml` | Pull request that changes the list or its script, weekly, by hand | Pull request number, else the commit | Pull request only | 15 min | 1 min |
 | `first-push.yml` | By hand, until E35-06 | one group | no | 5 min | 1 min |
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
-| `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
+| `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 5 min plus approval |
 
 A normal pull request starts at most 16 jobs: ten in `ci.yml`, four in `images.yml`, `security gate` and `cluster gate`. A merge starts at most 15: ten, one, and four in `images.yml`. Until E35-06, `images.yml` has its four jobs of a pull request on `master` too. One of the 16, `changes` of `images.yml`, only looks for changed browser tests (4.3). Five kinds of jobs come on top, and most changes give them no work: `browser-repeat` (one to five machines) when a browser test changed, `self-tests-...` (three machines) when a script or tool of the pipeline changed, `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed and `made-files` when the made test files changed. All repositories of the account share one limit (40 jobs on the Pro plan, by the GitHub documents; counted once: 34). **So two pull requests at the same time fit, and a third one fills it.** The wait can then be longer than the work.
 
@@ -439,7 +439,7 @@ This stops a mistake and not an attack: who can push a branch to this repository
 
 Each week it looks for known faults in the images of other makers (09, section 6). The job `scan` loads the images by digest and starts `ci/image-scan.sh foreign`. It can only read. The job `issue` gets the findings as one line of JSON and starts `ci/watch-issue.sh --foreign-images`. It opens or updates one issue, "Faults in foreign images", with CRITICAL first. A comment comes only when the findings changed, and a person closes the issue. It runs only on `master`, so a try on a branch writes nothing.
 
-No pull request waits for this scan, and a finding is not red. When the run is red or does not start, `watch.yml` says it (section 4.7).
+No pull request waits for this scan, and a finding is not red. A release scans again and stops at a CRITICAL one (section 10.2). When the run is red or does not start, `watch.yml` says it (section 4.7).
 
 ---
 
@@ -902,7 +902,7 @@ The repository is public, so the images show nothing that the code does not show
 | 2 | CI | Checks of the pull request. No image job, because nothing changed there | 3 min |
 | 3 | Owner | Merges, and deletes the branch. This is the release commit | - |
 | 4 | Owner | `ci/release-tag.sh <version> --real`: finds the commit that added the version, waits for `ci gate`, `security gate` and, until E35-06, `images gate` of this commit (max 30 min, T), then puts `v<version>` on it | 3 min |
-| 5 | CI | Job `check` of `release.yml` | 60 s |
+| 5 | CI | Job `check` of `release.yml` | 60 s, and about 85 s for the scan of the images of other makers |
 | 6 | Owner | Approves the environment `release`. **This is the release button** | - |
 | 7 | CI | Job `publish` | 60 s |
 
@@ -925,7 +925,7 @@ If a pull request is merged while the release pull request is open, its change i
 3. `ci.yml`, `security.yml` and, until E35-06, `images.yml` are green for exactly this commit, by rule 11 of section 3. If they still run, the job waits.
 4. `ci/find-candidate.sh` finds the image commit of the tag and its candidate (section 9.3). If the build still runs (`build_runs`), the job waits. All waiting together: max 15 min.
 5. The image commit has a green full run, and `full-run.json` names the same commit and **the same digests** as `candidate.json`. If not: stop, with the command that starts one.
-6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images.
+6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images. The images of other makers in `deploy/images.lock` of the tag are loaded and scanned (09, section 6): one open CRITICAL finding is a fault. This needed about 85 s for four images on 27.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/52098602811)).
 7. The way back of 11.6 can be calculated and agrees with the entry in `releases.json`.
 8. The version is greater than each published one.
 
@@ -937,12 +937,13 @@ If a pull request is merged while the release pull request is open, its change i
 | Each code of `ci/find-candidate.sh` with exit code 1, and `build_runs` after the wait | 4. Then 5 and 6 are not possible |
 | `full_run_missing`, `full_run_other_digests` | 5. A full run with a skipped area does not count. It looks at the newest 50 green runs (T) |
 | `digest_missing`, `parts_list_missing`, `finding_blocks` | 6. The digests are read without a login |
+| `foreign_critical` | 6. A CRITICAL fault with a repaired version in an image of another maker, without an entry in `ci/exceptions/foreign-images.yaml`. A HIGH one stops nothing |
 | `release_json_refused` | 7. The writer takes the stricter one of the calculated class and the one in `releases.json` |
 | `version_used`, `version_not_greater` | 8. A draft is not published |
 
 The parts lists are the artifact `parts-lists-<image commit>` in the run of the candidate, one file `<image>.cdx.json` per image. The job `scan` of `images.yml` writes it from E35-06.
 
-**Repair in a hurry:** the same way. A normal repair needs about 10 min on the pull request, 10 min to the candidate, 30 to 45 min for the full run (at the same time as the release pull request) and 3 min for the release. **Together about 70 min (T), of which the full run needs most.** There is no shorter way with fewer checks. If this is too slow for a live fault, the way back (11.6) is the faster tool. For a security fault that the older version has too, the deployment closes `web` until the repair is there.
+**Repair in a hurry:** the same way. A normal repair needs about 10 min on the pull request, 10 min to the candidate, 30 to 45 min for the full run (at the same time as the release pull request) and 5 min for the release. **Together about 70 min (T), of which the full run needs most.** There is no shorter way with fewer checks. If this is too slow for a live fault, the way back (11.6) is the faster tool. For a security fault that the older version has too, the deployment closes `web` until the repair is there.
 
 A blocking finding in a system package needs a new base first: `bases.yml`, its pull request, then this way. About 90 min (T).
 

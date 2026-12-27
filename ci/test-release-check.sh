@@ -70,6 +70,10 @@ grep -q '^commit ' "$TEST_ANSWERS/candidate"
 EOF
   cat >"$good/ci/image-scan.sh" <<'EOF'
 #!/usr/bin/env bash
+if [[ $1 == foreign && $# -eq 2 ]]; then
+  cp "$TEST_ANSWERS/foreign" "$2"
+  exit "$(cat "$TEST_ANSWERS/foreign-scan")"
+fi
 shift
 for file in "$@"; do basename "$file"; done >"$TEST_ANSWERS/scanned"
 exit "$(cat "$TEST_ANSWERS/scan")"
@@ -143,7 +147,8 @@ parts() { # image...
 reset() {
   rm -rf "$answers"
   mkdir "$answers"
-  echo 0 | tee "$answers/gates" "$answers/scan" >"$answers/running"
+  echo 0 | tee "$answers/gates" "$answers/scan" "$answers/foreign-scan" >"$answers/running"
+  echo 'HIGH in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0000, HIGH, fixed in 0.0.1`' >"$answers/foreign"
   { printf 'commit %s\nrun 1 1\n' "$image" && cat "$work/images"; } >"$answers/candidate"
   echo '[{"tag_name": "v0.0.1", "draft": false}, {"tag_name": "TEST", "draft": false}]' >"$answers/releases"
   jq --null-input --arg commit "$later" '{workflow_runs: [{id: 2, run_attempt: 1, status: "completed",
@@ -248,6 +253,21 @@ test_images() {
   echo '{"artifacts": []}' >"$answers/parts.list"
   same "no parts lists" "1 parts_list_missing" "$(released)"
 }
+test_foreign() {
+  reset
+  same "a HIGH fault in an image of another maker" 0 "$(released)"
+  echo 'CRITICAL in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0001, CRITICAL, fixed in 0.0.1`' >>"$answers/foreign"
+  same "a CRITICAL fault in an image of another maker" "1 foreign_critical" "$(released)"
+  same "a CRITICAL fault in an image of another maker: the sentence says how many" 1 \
+    "$(grep -c 'known CRITICAL fault with a repair: 1$' "$work/messages")"
+  same "a dry run only notes a CRITICAL fault" "0 foreign_critical" "$(check "$image" --dry-run)"
+  : >"$answers/foreign"
+  same "no fault in an image of another maker" 0 "$(released)"
+  echo 1 >"$answers/foreign-scan"
+  same "a scan of the images of other makers that did not run is no result" 2 "$(released)"
+  same "a scan of the images of other makers that did not run says so" 1 \
+    "$(grep -c 'the scan of the images of other makers did not run' "$work/messages")"
+}
 test_version() {
   reset
   jq --null-input --arg tag "v$version" '[{tag_name: $tag, draft: false}]' >"$answers/releases"
@@ -289,7 +309,7 @@ plant() { fault_later "$2" find_fault "$@"; }
 
 only=${1:-}
 make_repository
-for group in tag gates full_run ask images version dry_run; do
+for group in tag gates full_run ask images foreign version dry_run; do
   if [[ -z $only || $only == "$group" ]]; then "test_$group"; fi
 done
 if [[ -z ${SCRIPT:-} ]]; then
@@ -306,6 +326,9 @@ if [[ -z ${SCRIPT:-} ]]; then
   plant images "an image that does not exist" '/fault digest_missing/s/fault/echo/'
   plant images "a finding of today" '/fault finding_blocks/s/fault finding_blocks/true/'
   plant images "a missing parts list" 's/ || $(unzip -Z1 .*; then$/ ]]; then/'
+  plant foreign "a CRITICAL fault in an image of another maker" '/fault foreign_critical/s/fault foreign_critical/true/'
+  plant foreign "a HIGH fault in an image of another maker" "s/'^CRITICAL in '/' in '/"
+  plant foreign "a scan of the images of other makers that did not run is no result" '/image-scan.sh foreign/s/ || fail .*/ || true/'
   plant version "a used version" '/fault version_used/s/fault version_used/true/'
   plant version "a draft is not published" 's/select(.draft == false) | //'
   plant dry_run "a dry run waits for nothing" 's/\[\[ $dry == yes \]\] || options=/options=/'

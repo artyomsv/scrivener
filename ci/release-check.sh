@@ -206,6 +206,15 @@ check_parts() {
   esac
 }
 
+# Check 6 for the images of other makers in deploy/images.lock of this commit. A HIGH one stops nothing,
+# because often only the maker can repair it (part 09, section 6).
+check_foreign() {
+  quiet ci/image-scan.sh foreign "$work/foreign" || fail "the scan of the images of other makers did not run"
+  if grep -q '^CRITICAL in ' "$work/foreign"; then
+    fault foreign_critical "an image of another maker has a known CRITICAL fault with a repair: $(grep -c '^CRITICAL in ' "$work/foreign")"
+  fi
+}
+
 # Check 8. Only published releases count: a draft can still be deleted.
 check_version() {
   ask releases "releases?per_page=100" --paginate
@@ -256,6 +265,7 @@ quiet node "$tree/tools/changelog/changelog.mjs" check-release "$version" ||
   fault changelog_wrong "CHANGELOG.md and releases.json do not agree about this version"
 check_version
 check_gates
+check_foreign
 if find_candidate; then
   check_full_run
   check_digests
