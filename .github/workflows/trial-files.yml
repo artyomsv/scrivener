@@ -1,0 +1,24 @@
+# Trial only, never on master.
+name: Trial Files
+on:
+  push:
+    branches: [g2-trial-file-owner]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+        with:
+          restore-cache: "false"
+      - run: mv ui/trialFaults.mjs "$RUNNER_TEMP/" && ci/npm-projects.sh ui
+      - if: ${{ !cancelled() }}
+        run: cd ui && node "$RUNNER_TEMP/trialFaults.mjs"
