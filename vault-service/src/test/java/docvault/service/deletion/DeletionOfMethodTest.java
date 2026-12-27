@@ -79,6 +79,7 @@ class DeletionOfMethodTest {
 
         // The entry is there since the first removal. The other method still waits.
         assertEquals(List.of(LISTED, "NEW PLANNED"), test.states(user).stream().sorted().toList());
+        assertTrue(test.tasks(user).isEmpty());
         test.run().round();
         assertTrue(test.list.entries.isEmpty());
     }

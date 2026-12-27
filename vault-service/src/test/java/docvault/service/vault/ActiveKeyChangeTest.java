@@ -17,6 +17,7 @@ import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -99,7 +100,7 @@ class ActiveKeyChangeTest {
         assertStarted(user.browser.test(kind, method, KeyChangeUsers.NEW_KEY));
 
         assertEquals(List.of("VAULT_CODE ACTIVE 2", "RECOVERY_KEY ACTIVE 2"), user.texts(METHODS));
-        assertEquals("USED", user.checks().getLast(), () -> user.checks().toString());
+        assertEquals(Set.of("USED"), Set.copyOf(user.checks()));
         assertEquals(List.of("KEY_CHANGED 2 0"), user.texts(CHANGES));
         assertEquals(List.of("1 2"), user.texts(OLD_KEYS));
         assertEquals(List.of("vault 2"), user.texts(DATA_KEYS));
