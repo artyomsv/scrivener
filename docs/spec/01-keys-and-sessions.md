@@ -823,7 +823,9 @@ One filter in the package `web`, before any body is read. It covers POST, PUT, P
 
 - There are no CORS headers. So another site cannot send the own header: its preflight request fails.
 - `Origin: null` is refused. A header that a step reads may come only once.
-- A refused request over HTTP/1.1 ends its connection. Else the service would read the rest of the body, only to drop it.
+- A refused request over HTTP/1.1 ends its connection. Else the service would read the rest of the body, only to drop it. The same is true for a body over its limit (`file_too_large`).
+- **The end of this connection comes 2 seconds after the answer (T), or earlier when the caller ends it.** The answer has `Connection: close`, and from then on the service reads only what is on its way: max 8 parts of the body, and what the system holds in its own buffers. A connection that is closed at once with unread bytes is cut, and a cut can destroy the answer before `web` has read it. Then the person sees 502 in place of the reason: 158 of 600 refused bodies, 27.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/52080711569/job/161036512712)). 2 seconds are much more than the answer needs inside of one installation, so a slow server has room.
+- A stop of the service ends these connections at once. No limit of its own counts them: only the open paths can be refused here without a login, and `web` lets through 50 requests per second and 100 more at once (03, section 7.3). So max about 200 of them wait at the same time.
 - GET has no effect, except the logout, the fresh login of 12.2, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
 - The start check refuses to start if `docvault.public-origin` is not `https`, or if forwarded headers are trusted from an empty or a `/0` address range.
 

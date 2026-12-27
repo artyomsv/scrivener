@@ -345,6 +345,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-UPL-03 | Broken stream, wrong size, two streams at once for one upload, S3 stops in the middle: no half object stays after L18 | 2 |
 | T-UPL-04 | File type by content: a renamed program, a PDF with a ZIP in it, an image with a wrong name, HEIC, PDF with a password | 2, 3 |
 | T-UPL-05 | EICAR text in a PDF: `virus_found`, state `BLOCKED`, only delete is possible. An empty signature folder, and a file that is missing at the scan, never count as clean | 3 |
+| T-UPL-06 | A large body that the service refuses, through `web`: 50 times from another origin and 50 times over the limit of JSON, the caller gets the code of the service and never 502. The next request of another caller works each time | 3 |
 | T-DOC-01 | OCR gives text and places; a click on a value marks the right place. German language is set; an empty setting fails the start | 3, 4 |
 | T-DOC-02 | Year rule: paper dated 1970 *for* the year 1969 goes to 1969 | 1, 3 |
 | T-DOC-03 | Split: proposal, changed ranges, reject; the original has the same hash after it | 3, 4 |
@@ -793,7 +794,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-DOC-18, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-DOC-18, T-OPS-20, T-ARC-46 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-UPL-06, T-SBX-07, T-JOB-10, T-DOC-17, T-DOC-18, T-OPS-20, T-ARC-46 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |

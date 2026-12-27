@@ -170,6 +170,8 @@ Format: README, section 11. One class `ErrorMapper` in `docvault.service.web` ma
 - `Retry-After` is in whole seconds, rounded up, and is on each 429 and on 503 `service_unavailable`. Without a value in section 7.3 it is 1 for `too_many_requests`, 3600 for `ai_limit_reached` and 5 for `service_unavailable` (T).
 - 499, and 401 of the login check, come from Quarkus and have no body. The browser handles the status, not the body.
 - After headers of a raw answer are sent, no error body is possible. The connection is closed.
+- `origin_refused` and `file_too_large` come before the end of the body. Over HTTP/1.1 the answer has `Connection: close`, and the connection ends 2 seconds later (01, section 13).
+- A raw body of more than 50,000,000 bytes never comes to the service: `web` answers 413 with its own page and without a `code`. The app looks at the size of a file before it sends it.
 
 ### 7.2 Common codes
 
