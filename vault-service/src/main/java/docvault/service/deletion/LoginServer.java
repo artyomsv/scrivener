@@ -6,10 +6,12 @@ import java.net.http.HttpRequest;
 @FunctionalInterface
 interface LoginServer {
 
-    // holds content
     /**
+     * What Keycloak said.
+     *
      * @param body can hold a token
      */
+    // holds content
     record Answer(int status, String body) {
 
         @Override
@@ -19,6 +21,8 @@ interface LoginServer {
     }
 
     /**
+     * Asks once and waits for the answer.
+     *
      * @throws LoginDeletionException when there is no answer
      */
     Answer send(HttpRequest request);
