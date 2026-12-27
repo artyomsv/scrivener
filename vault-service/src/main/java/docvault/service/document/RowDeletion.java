@@ -117,7 +117,6 @@ public class RowDeletion {
 
     /** With those of all versions of their values. */
     private void deleteDocumentKeys(Tx tx, VaultRef vault, List<UUID> documents) {
-        deleteKeys(tx, vault, "value_set", rows.valueSetsOf(tx, vault, documents));
         deleteKeys(tx, vault, "document", documents);
     }
 

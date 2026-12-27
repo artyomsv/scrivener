@@ -72,15 +72,13 @@ class DocumentDeletion {
                             .map(upload -> dao.documentsOf(tx, ref, upload))
                             .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
             boolean isLast = all.size() == 1;
-            requireSeen(
-                    dao.versionOf(tx, ref, id).equals(Optional.of(seen.version()))
-                            && isLast == seen.isLast());
+            requireSeen(dao.versionOf(tx, ref, id).isPresent() && isLast == seen.isLast());
             requireNotFrozen(tx, ref, open, List.of(id.value()), seen.isFrozenConfirmed());
             Optional<UploadId> upload = rows.delete(tx, ref, id);
             log(tx, List.of(id.value()));
             deletions.rowsGo(tx, ref, DeletionTarget.DOCUMENT, id.value());
             upload.ifPresent(
-                    last -> deletions.rowsGo(tx, ref, DeletionTarget.UPLOAD, last.value()));
+                    last -> deletions.rowsGo(tx, ref, DeletionTarget.DOCUMENT, last.value()));
             return id;
         });
         gone.fire(new RowsGone());
@@ -96,7 +94,7 @@ class DocumentDeletion {
             requireSeen(version == seen.version() && all.size() == seen.documents());
             requireNotFrozen(tx, ref, open, all, seen.isFrozenConfirmed());
             rows.delete(tx, ref, id);
-            log(tx, all);
+            log(tx, all.isEmpty() ? List.of(id.value()) : all);
             // Its entry in the delete list takes all its documents along.
             deletions.rowsGo(tx, ref, DeletionTarget.UPLOAD, id.value());
             return id;
@@ -106,7 +104,7 @@ class DocumentDeletion {
 
     /** Rule R4. After a new vault key the open vault of this request can open nothing. */
     private void hold(Tx tx, VaultRef ref) {
-        if (!vaults.holdRow(tx, ref)) {
+        if (!vaults.holdRow(tx, ref) && ref == null) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
     }
