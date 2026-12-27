@@ -5,6 +5,7 @@ import docvault.service.account.TestBrowser;
 import docvault.service.account.TestUsers;
 import docvault.service.db.StoredRow;
 import docvault.service.vault.TestUnlock;
+import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.time.Instant;
@@ -80,6 +81,8 @@ final class IsolationUsers implements AutoCloseable {
     IsolationUsers(Records records) throws IOException, InterruptedException {
         this.records = records;
         this.a = person("A", ALL_ROLES, true);
+        // Else A and B have the same settings, and nobody sees who gets those of A.
+        users.setMonthLimit(a.sub(), 0);
         this.b = person("B", Set.of(), true);
         attackers.add(b);
         attackers.add(PLACE_WITHOUT_A_VAULT, userWithoutAVault());
@@ -200,6 +203,11 @@ final class IsolationUsers implements AutoCloseable {
 
     List<StoredRow> rowsOf(Person person) {
         return records.rowsOf(person.sub());
+    }
+
+    static boolean isRefused(HttpResponse<String> answer, ErrorCode code) {
+        return answer.statusCode() == code.status()
+                && code.toString().equals(new JsonObject(answer.body()).getString("code"));
     }
 
     /** Status, headers and body. Only the request ID may differ (docs/spec/10, section 6.2). */

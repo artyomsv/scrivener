@@ -12,6 +12,7 @@
 # section 2).
 /api/me              no effect
 /api/public-config   no effect
+/api/account         no effect
 /api/ai/providers    no effect
 /api/changes         no effect
 /api/vault           no effect
