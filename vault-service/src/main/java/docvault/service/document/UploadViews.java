@@ -50,10 +50,12 @@ class UploadViews {
      * knows its state, and it hides no other one.
      */
     List<UploadView> unfinished(Tx tx, VaultRef ref, OpenVault open) {
+        // First the uploads: one that comes in between is not here. Else it would have no document.
+        List<LockedUpload> all = uploads.all(tx, ref);
         Map<UploadId, List<UUID>> ids = documents.idsByUpload(tx, ref);
         DamagedRecords damaged = new DamagedRecords(UPLOAD);
         List<UploadView> views = new ArrayList<>();
-        for (LockedUpload stored : uploads.all(tx, ref)) {
+        for (LockedUpload stored : all) {
             List<UUID> ofUpload = ids.getOrDefault(new UploadId(stored.record().id()), List.of());
             OpenedRecord<UploadContentV1> opened =
                     damaged.seen(records.look(open, UPLOAD, stored.record()));

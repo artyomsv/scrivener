@@ -44,8 +44,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * T-DOC-07 for the first form of the list, and one document alone (docs/spec/03, section 10). The
- * filters and the other orders come with the catalogue.
+ * The first form of the list, and one document alone (docs/spec/03, section 10). The filters and
+ * the other orders come with the catalogue, and with them pages that a new document does not move.
  */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
@@ -199,7 +199,7 @@ class ReadDocumentsTest {
 
     /** Those of one transaction have the same time, so only their IDs keep the pages apart. */
     @Test
-    void twoPagesNeverShareOrLoseADocument() throws Exception {
+    void whileNothingChangesTwoPagesNeverShareOrLoseADocument() throws Exception {
         List<UUID> old = add(5);
         UUID newest = users.asUser(sub, DocumentRows::add).document();
         old.sort((a, b) -> a.toString().compareTo(b.toString()));

@@ -222,6 +222,22 @@ class FilingCallTest {
         assertRefused(500, "internal_error", browser.change(id, remove(1, "TEST-a")));
     }
 
+    /** One such copy stops the whole return, and the request writes nothing. */
+    @Test
+    void aFrozenCopyBelowAnotherReturnIsRefused() throws Exception {
+        FilingId id = users.asUser(sub, TestPeriods::addFiling);
+        FilingId other = users.asUser(sub, TestPeriods::addFiling);
+        users.asUser(sub, tx -> TestPeriods.addFrozenCopy(tx, id, other));
+        List<String> before = rows(FILINGS);
+        JsonObject entry = money(ReadingPack.OWN_AMOUNT, "0.01");
+
+        assertRefused(500, "internal_error", browser.get(id.value()));
+        assertRefused(500, "internal_error", browser.set(id.value(), 1, entry));
+
+        assertEquals(before, rows(FILINGS));
+        assertEquals(0, read(other.value()).getJsonArray("frozen").size());
+    }
+
     @Test
     void anUnknownReturnIsNotThereAndALockedVaultSaysNothing() throws Exception {
         UUID id = users.asUser(sub, TestPeriods::addFiling).value();

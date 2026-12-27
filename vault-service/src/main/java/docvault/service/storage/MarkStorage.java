@@ -141,6 +141,7 @@ public final class MarkStorage {
             return failed(MarkFault.OTHER_FILES);
         }
         open.forEach(bucket -> bucket.write(new BucketMarker(own.id(), bucket.role())));
+        // The buckets can have files that an empty database does not know.
         memory.setMarked();
         SafeLog.info(LogEvent.STORAGE_MARKED, new NumberField(NumberField.Name.COUNT, open.size()));
         return 0;

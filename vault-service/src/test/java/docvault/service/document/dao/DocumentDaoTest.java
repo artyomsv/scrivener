@@ -203,6 +203,12 @@ class DocumentDaoTest {
         assertEquals(
                 List.of(), vaults.asUser(b, tx -> DAO.page(tx, vaultOfA, new PageParams(0, 50))));
         assertEquals(Map.of(), vaults.asUser(b, tx -> DAO.idsByUpload(tx, vaultOfA)));
+        // Here the database hides nothing, so this is the condition of the statement.
+        VaultRef vaultOfB = vaults.load(b);
+        assertEquals(
+                List.of(),
+                vaults.asUser(user, tx -> DAO.page(tx, vaultOfB, new PageParams(0, 50))));
+        assertEquals(Map.of(), vaults.asUser(user, tx -> DAO.idsByUpload(tx, vaultOfB)));
         Work<DocumentId> update =
                 tx -> {
                     DAO.update(tx, vaultOfA, id, 1, NEXT_CONTENT);

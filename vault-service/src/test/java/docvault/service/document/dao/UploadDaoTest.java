@@ -18,9 +18,11 @@ import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -114,6 +116,25 @@ class UploadDaoTest {
         assertEquals(List.of(), some(user, List.of()));
     }
 
+    /** Those of one transaction have the same time, so only their IDs keep the pages apart. */
+    @Test
+    void uploadsOfTheSameTimeHaveTheOrderOfTheirIds() {
+        String user = vaults.add();
+        List<UploadId> ids =
+                Stream.generate(() -> new UploadId(UUID.randomUUID())).limit(6).toList();
+        vaults.with(
+                user,
+                (tx, vault) -> {
+                    ids.forEach(id -> DAO.add(tx, vault, id, CONTENT));
+                    return ids;
+                });
+
+        // The database compares the bytes of an ID, as its text does.
+        assertEquals(
+                ids.stream().sorted(Comparator.comparing(id -> id.value().toString())).toList(),
+                all(user));
+    }
+
     /** B holds the proof of the vault of A, or asks for the ID of A in the own vault. */
     @Test
     void noListHasAnUploadOfAnotherUser() {
@@ -126,6 +147,10 @@ class UploadDaoTest {
         assertEquals(List.of(), vaults.asUser(b, tx -> DAO.some(tx, vaultOfA, List.of(id))));
         assertEquals(List.of(), all(b));
         assertEquals(List.of(), some(b, List.of(id)));
+        // Here the database hides nothing, so this is the condition of the statement.
+        VaultRef vaultOfB = vaults.load(b);
+        assertEquals(List.of(), vaults.asUser(a, tx -> DAO.all(tx, vaultOfB)));
+        assertEquals(List.of(), vaults.asUser(a, tx -> DAO.some(tx, vaultOfB, List.of(id))));
     }
 
     /** User B holds the proof of the vault of A, which no code can really do. */

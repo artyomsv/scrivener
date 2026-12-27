@@ -2,7 +2,7 @@
 
 Status: design phase, 23.12.2026. No code exists. (T) marks a target that we propose and did not measure.
 
-This part owns: bodies of all `/api` paths, headers, paging, idempotency, version conflicts, the error mapper, response headers, the polling path, the OpenAPI file and the endpoint list for the isolation test. Paths, states, error codes and limits (L01 to L78) come from [README.md](README.md). Bodies of `/internal` and `/job` belong to [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md); section 15 gives only the outer rules.
+This part owns: bodies of all `/api` paths, headers, paging, idempotency, version conflicts, the error mapper, response headers, the polling path, the OpenAPI file and the endpoint list for the isolation test. Paths, states, error codes and limits (L01 to L79) come from [README.md](README.md). Bodies of `/internal` and `/job` belong to [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md); section 15 gives only the outer rules.
 
 Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6 Versions. 7 Errors. 8 Shared types. 9 Login, account, vault. 10 Uploads and documents. 11 Search and export. 12 Jobs and changes. 13 AI and corpus. 14 Periods, returns, log, administration. 15 Internal and sandbox paths. 16 OpenAPI and TypeScript types. 17 API changes. 18 Isolation test. 19 Not verified. 20 Build slices.
 
@@ -481,9 +481,9 @@ Details:
 - **Announcement.** `name` in the answer is the cleaned name (part 05, section 3.3). `jobs` is missing until the first kind of job exists.
 - **Upload.** `POST` checks the announced data; `PUT` checks the first bytes (PDF, JPEG, PNG) before it writes anything to S3. If the stream breaks, the upload stays `RECEIVING` and the browser may send the whole content again within one hour (L18). There is no resume in the middle. `web` must pass this path without buffering to disk (part 09).
 - **List of uploads.** `progress` is missing until the first kind of job exists.
-- **List of documents, first form.** It has `offset`, `limit` and the default order. The last part of the order is the document ID. A filter, `withCounts: true` and another order are refused with `filter`, `withCounts` or `sort` / `not_allowed` until the catalogue exists (E19). An empty `filter` and the default `sort` may be sent.
+- **List of documents, first form.** It has `offset`, `limit` and the default order. The last part of the order is the document ID. Two pages share or lose no document **only while nothing changes**: a new upload between two requests shows one document two times, and a deletion loses one. The list of uploads is the same. artyomsv/scrivener#421 ends this (T-DOC-07). A filter, `withCounts: true` and another order are refused with `filter`, `withCounts` or `sort` / `not_allowed` until the catalogue exists (E19). An empty `filter` and the default `sort` may be sent.
 - **Fields that come later.** `reviewState` and `valuesToCheck` are missing until the service has the paths of the values, `inFrozenReturn` until a return can be frozen, and `otherYears` until the catalogue exists. The page then shows nothing for them, and never 0 or "no".
-- **Damaged document or upload.** A damaged content (the locked bytes or their data key do not open) does not stop a list: the answer is 200, and this item has `contentDamaged: true`. It keeps its place in the order and counts in `total`. A damaged upload has only `id`, `version`, `documentIds` and `createdAt`. It is in the list of uploads whatever its state was, because nobody knows it. A damaged document has only `id`, `version` and `createdAt`. If only its upload is damaged, the document misses `mediaType`, `sizeBytes` and `readingState`, and the rest is there. A document that somebody moved below another upload (part 02, section 10.1) counts as damaged. The technical log gets one line `record_content_damaged` per request and type, with the number and without an ID. `GET` of one such document or upload is 500 `internal_error`. An unknown format is no damage: the list is 500 `internal_error`. An item with `oldKeyMissing: true` in place of `contentDamaged` has the same fields, but the vault key for it is gone (section 9.1). `GET` of one such document or upload gives `old_key_missing`, also when only the upload of the document has lost its key. The technical log gets `old_key_missing` with the type and the number.
+- **Damaged document or upload.** A damaged content (the locked bytes or their data key do not open) does not stop a list: the answer is 200, and this item has `contentDamaged: true`. It keeps its place in the order and counts in `total`. A damaged upload has only `id`, `version`, `documentIds` and `createdAt`. It is in the list of uploads whatever its state was, because nobody knows it. A damaged document has only `id`, `version` and `createdAt`. If only its upload is damaged, the document misses `mediaType`, `sizeBytes` and `readingState`, and the rest is there. A document that somebody moved below another upload (part 02, section 10.1) counts as damaged. Its `createdAt` is then the time of the wrong upload, so its place in the order is wrong too. It can also make `sharesUpload` of good documents and `documentIds` of good uploads wrong, because these come from the readable column. A document that is deleted while the list is read is not in it, and it is not damaged. The technical log gets one line `record_content_damaged` per request and type, with the number and without an ID. `GET` of one such document or upload is 500 `internal_error`. An unknown format is no damage, so the answer is 500 `internal_error`: for documents only the page that has such a document or its upload, for uploads the whole list. An item with `oldKeyMissing: true` in place of `contentDamaged` has the same fields, but the vault key for it is gone (section 9.1). `GET` of one such document or upload gives `old_key_missing`, also when only the upload of the document has lost its key. The technical log gets `old_key_missing` with the type and the number.
 - **Split.** `ranges` must cover each page of the upload exactly once, in order. Else 400 with `ranges` / `not_allowed`. `REJECTED` keeps one document over all pages. `APPROVED` without `ranges` takes the proposal. `version` is missing only when no plan was stored.
 - **Values.** `value` is required for `CORRECT` and refused for the other actions. `RESTORE` takes `DISMISS` back. A `fieldId` that the pack does not know is `not_allowed`. For type `MONEY`, `money` is required.
 - **Page number** is the page of the upload, not of the document.
@@ -704,9 +704,12 @@ interface PeriodView {
 interface ChecklistView {
   periodId: Uuid; version: number; hasPreviousYear: boolean; items: ChecklistItem[];
   openDuplicates: number;                                     // documents that are not counted: part 05, section 11
+  documentsWithoutType: number;                               // not counted either: part 05, section 12.1
+  documentsWithoutYear: number;                               // of the whole vault, in no year: part 05, section 12.1
 }
 interface OverviewView {
   periodId: Uuid; hasPreviousYear: boolean; uncheckedValues: number; openDuplicates: number;
+  documentsWithoutType: number; documentsWithoutYear: number;
   sections: OverviewSection[]; findings: Finding[];
 }
 interface CompareView {
@@ -750,7 +753,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | POST `/api/periods/{periodId}/filing` | V, **I** | `{}` | 201 `FilingView` | `year_not_supported`, `state_conflict` (is there) |
 | GET `/api/filings/{filingId}` | V | - | `FilingView` | - |
 | PATCH `/api/filings/{filingId}` | V | `{ version, set?: OwnEntry[], remove?: string[] }` | `FilingView` | - |
-| GET `/api/filings/{filingId}/guide` | V | - | `Guide & { version: number; openDuplicates: number; constants: { id: string; sourceVersionId?: Uuid; place: string }[] }` | - |
+| GET `/api/filings/{filingId}/guide` | V | - | `Guide & { version: number; openDuplicates: number; documentsWithoutType: number; documentsWithoutYear: number; constants: { id: string; sourceVersionId?: Uuid; place: string }[] }` | - |
 | GET `/api/filings/{filingId}/attachments` | V | - | `Items<AttachmentView>` | - |
 | POST `/api/filings/{filingId}/freeze` | V, **I** | `{ version, filedOn, receiptDocumentId? }` | 201 `FrozenView` | `values_not_checked` (also with an open duplicate question of this year), `state_conflict` (not `READY`) |
 | GET `/api/frozen-filings/{frozenFilingId}` | V | - | `FrozenView` | - |

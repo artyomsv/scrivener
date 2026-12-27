@@ -41,6 +41,11 @@ record Household(List<UUID> adults, Optional<UUID> person1) {
                 .allMatch(adults(facts)::contains);
     }
 
+    /** False only for the second person of a return with one adult. */
+    boolean has(Who who) {
+        return who != Who.TWO || adults.size() >= 2;
+    }
+
     Match owns(Who who, DocumentFact document) {
         return owns(who, document.personId());
     }
@@ -54,7 +59,7 @@ record Household(List<UUID> adults, Optional<UUID> person1) {
         if (who == Who.ANY) {
             return Match.YES;
         }
-        if (who == Who.TWO && adults.size() < 2) {
+        if (!has(who)) {
             return Match.NO;
         }
         Optional<UUID> owner = person.filter(adults::contains);
