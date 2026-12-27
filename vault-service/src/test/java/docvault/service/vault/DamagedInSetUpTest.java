@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import docvault.arch.Covers;
+import docvault.service.db.ForeignChange;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
@@ -38,6 +39,12 @@ class DamagedInSetUpTest {
     private static final String NEWER_KEY =
             """
             UPDATE vault.data_key SET locked_key = set_byte(locked_key, 0, 2)
+             WHERE record_id = (SELECT id FROM vault.unlock_method WHERE kind = 'VAULT_CODE')
+            """;
+
+    private static final String LABEL_KEY =
+            """
+            SELECT concat_ws(' ', epoch, encode(locked_key, 'hex')) FROM vault.data_key
              WHERE record_id = (SELECT id FROM vault.unlock_method WHERE kind = 'VAULT_CODE')
             """;
 
@@ -102,6 +109,22 @@ class DamagedInSetUpTest {
         assertRefused(500, "internal_error", call.replace(check));
 
         assertEquals(before, call.state());
+    }
+
+    /** Its key is older than the one of the vault, so the operator can perhaps still save it. */
+    @Test
+    void aLabelThatWaitsForTheOperatorKeepsItsKey() throws Exception {
+        ReplaceCall call = ReplaceCall.setUp(users);
+        User user = call.user();
+        ForeignChange.make(
+                "UPDATE vault.data_key SET epoch = 0 WHERE record_id = '" + call.code() + "'");
+        List<String> before = user.texts(LABEL_KEY);
+        assertEquals(1, before.size());
+
+        made(call.replace(call.check(CheckPurpose.REPLACE_RECOVERY_KEY)));
+
+        assertEquals(before, user.texts(LABEL_KEY));
+        assertEquals(true, KeyChangeUsers.method(user, CODE).getBoolean("oldKeyMissing"));
     }
 
     /** The persons are more than a name, so only the user may give them up. */
