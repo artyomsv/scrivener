@@ -35,7 +35,13 @@ Once a day the service compares the bucket `vault` with the database. `object_ga
 | `not_released` | The deletion stands still, and nobody has looked yet. The reason is an earlier stop, a restore, or that the installation is older than this function | Look for an earlier line with another code. If there is one, do its row of this table. If there is none, do the steps below: they are the check before the first deletion |
 | `list_failed` | S3 or the database gave no complete answer | See "Nobody could count" below. The service tries again after 1 hour |
 
-**Before you turn on the flag for the first time,** read `object_garbage_counted` of some weeks. With the flag on, the line `object_garbage_stopped` with `not_released` comes each day until you start `release-garbage`. Only a new installation has no such stop.
+**Do not turn on the flag before all three are true** (artyomsv/scrivener#331):
+
+1. The service waits 7 days from the day when the row of a file is missing. Today it looks only at the age of the file, so an old document that loses its row goes in the next round.
+2. A person hears of a stop: the alarm of artyomsv/scrivener#641 works.
+3. Somebody has seen a deletion by age in a real S3.
+
+Then read `object_garbage_counted` of some weeks first. With the flag on, the line `object_garbage_stopped` with `not_released` comes each day until you start `release-garbage`. Only a new installation has no such stop.
 
 Steps for `too_many`, `no_rows`, `row_came` and `not_released`:
 
