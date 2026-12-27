@@ -636,7 +636,7 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 | Rule | Value |
 |---|---|
 | File types | Only those that Playwright writes: `trace.zip`, pictures, `error-context.md`, `.last-run.json`, and in a trace its known folders. No link. The HTML report is not permitted: it holds many foreign addresses |
-| Size | Folder max 50 MB (T), unpacked max 200 MB (T) |
+| Size | Folder max 80 MB (T), unpacked max 200 MB (T). Measured on 27.12.2026: 49 to 54 MB, nearly all of it the pictures in `pictures/`; the evening before it was 36 MB. Only the content of ZIP files counts as unpacked, and a green run has none. A trace of a red test had 0.6 MB, unpacked 0.8 MB |
 | Secrets | No line of a file in the secrets folder of the stack. A secret with less than 8 characters stops the check. A line of 6 digits is a one-time code: it is searched only as a whole word in `error-context.md`, because the numbers of a trace can hold the same digits |
 | Vault codes | No text with the form of a vault code or a recovery key: 9 groups of 4 characters with `-` between them (01, section 7.1), or only the first 8 groups, also without a sign between them, as on a sheet. These 8 groups are the whole secret. No file holds such a code, so nothing else is known of it. A picture and single keys in a trace are not found |
 | Addresses | Only `*.localhost`, also when the address is written in JSON or in a query. Three fixed texts are permitted, because they are in pages and scripts: `http://www.w3.org` (names of XML languages), `https://react.dev` (error texts of React) and the error page of Chromium |
@@ -647,7 +647,7 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 
 **Log of the job:** when `ci/browser-tests.sh` knows the secrets folder, it shows the output of Playwright only at the end and through `ci/hide-secrets.sh`. Each line with a secret of 6 characters or more is replaced, and the run is red.
 
-`ci/report-guard.sh` prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result: the step then shows a warning, and the upload runs only when the check was green. The check is also not green when it could not run.
+`ci/report-guard.sh` prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result, and the upload runs only when the check was green. The check is also not green when it could not run. `ci/report-upload.sh` starts it and writes the size of the folder into the summary of the job, and without an upload the reason and a warning. When only the size stops the upload, it deletes the folder `pictures`, where also green tests write, and the guard checks the rest again. So the trace and the last picture of a red test still arrive. The upload leaves out hidden files. So a green run that is too big uploads nothing, and the summary says that only pictures were there.
 
 ---
 
