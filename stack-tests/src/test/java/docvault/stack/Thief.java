@@ -5,12 +5,12 @@ import docvault.crypto.NotOpened;
 import docvault.stack.LockedRecord.Kind;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Queue;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Tries values on locked records: each value itself and the keys that the labels of part 01 make of
@@ -31,31 +31,22 @@ final class Thief {
         Set<String> opened = new TreeSet<>();
         List<byte[]> next = values.all().toList();
         while (!next.isEmpty()) {
-            Queue<Found> found = new ConcurrentLinkedQueue<>();
+            Map<LockedRecord, byte[]> found = new ConcurrentHashMap<>();
             next.parallelStream().forEach(value -> tryAll(value, found));
             next = new ArrayList<>();
-            for (Found one : found) {
-                if (opened.add(one.record().name()) && one.record().kind().isKey()) {
-                    next.add(one.content());
+            for (Map.Entry<LockedRecord, byte[]> one : found.entrySet()) {
+                if (opened.add(one.getKey().name()) && one.getKey().kind().isKey()) {
+                    next.add(one.getValue());
                 }
             }
         }
         return opened;
     }
 
-    // holds content
-    private record Found(LockedRecord record, byte[] content) {
-
-        @Override
-        public String toString() {
-            return record.name();
-        }
-    }
-
-    private void tryAll(byte[] value, Queue<Found> found) {
+    private void tryAll(byte[] value, Map<LockedRecord, byte[]> found) {
         for (LockedRecord record : records) {
             for (byte[] key : keysOf(value, record)) {
-                opened(record, key).ifPresent(content -> found.add(new Found(record, content)));
+                opened(record, key).ifPresent(content -> found.put(record, content));
             }
         }
     }
