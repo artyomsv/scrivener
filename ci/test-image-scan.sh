@@ -187,6 +187,10 @@ for row in "base-jre java" "docproc-base python"; do
   printf 'base  %s\ntest-b  TEST-other  TEST-row\n' "$row" >"$tree/ci/image-programs"
   scan "an image on $base without its row" 2 warn
   holds "an image on $base without its row" "test-b has no row for ${row#* }"
+  # A tab is as good as a space. Else nobody would look at the row.
+  printf 'base\t%s\t%s\ntest-b\tTEST-other\tTEST-row\n' "$base" "${row#* }" >"$tree/ci/image-programs"
+  scan "a row of $base with tabs" 2 warn
+  holds "a row of $base with tabs" "test-b has no row for ${row#* }"
   bake test-a test-b
   scan "$base without an image" 2 warn
   holds "$base without an image" "no image stands on the base '$base'"
