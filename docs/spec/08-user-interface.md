@@ -915,6 +915,7 @@ Content and rules of the pack: [07](07-tax-pack-zurich.md). The core draws it fr
 |---|---|
 | Empty | "No year yet. A year is added when you confirm the year of a document, or you add it here." |
 | `contentDamaged` | In place of the year: "This year cannot be read." The row has no numbers and no link, and it is the last one. Below the table: "The other years are not affected. Contact the operator." |
+| `oldKeyMissing` | In place of the year: "This year cannot be read now. Nothing was deleted. Contact the operator." ("Dieses Jahr kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber.") The row has no numbers and no link, and it stands with the last ones. Delete stays |
 | `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." There is no "Add as archive": a year with `ARCHIVE_ONLY` is added directly with "Add" |
 | Others | Common |
 
@@ -1216,6 +1217,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 | Only one key | The same page: "1 key opens your vault now" ("1 Schlüssel öffnet jetzt Ihren Tresor") |
 | No tested key | The same page: "No key opens your vault now" ("Kein Schlüssel öffnet jetzt Ihren Tresor") |
 | `contentDamaged` | In the row of this method: "The name cannot be read. Give it a new name." ("Der Name kann nicht gelesen werden. Geben Sie einen neuen Namen.") with the button "Give it a name". For the recovery key, no key number is shown: a missing number does not mean 1 here |
+| `oldKeyMissing` | In the row of this method: "The name cannot be read now. Nothing was deleted. Contact the operator." ("Der Name kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber.") There is no button for a new name. For the recovery key, no key number is shown |
 | Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". For the recovery key: "Your new recovery key is not finished. Of your recovery keys, only the old one opens your vault." ("Ihr neuer Wiederherstellungsschlüssel ist nicht fertig. Von Ihren Wiederherstellungsschlüsseln öffnet nur der alte Ihren Tresor.") There is no notice bar when no tested key of the same kind exists |
 | `key_change_running` | All change buttons are off with the reason. If it comes at the test in step 2: "New keys are being set. Try again in a few minutes." The new code stays, and the field stays open |
 | Test failed, mistake in the code, wrong kind | As in P02 |
@@ -1366,6 +1368,7 @@ Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and 
 | Text was sent to an AI provider | "The provider can keep the text for (time)." |
 | Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |
 | Year with `contentDamaged` | "This year cannot be opened. Only the entry of the year and its return are deleted. All documents stay." No year to type, because nobody knows it. The frozen copies as above |
+| Year with `oldKeyMissing` | "This year cannot be read now. The operator can perhaps still save it. If you delete it, nobody can save it any more. Only the entry of the year and its return are deleted. All documents stay." ("Dieses Jahr kann im Moment nicht gelesen werden. Der Betreiber kann es vielleicht noch retten. Wenn Sie es löschen, kann es niemand mehr retten. Es werden nur der Eintrag des Jahres und seine Steuererklärung gelöscht. Alle Dokumente bleiben.") No year to type. The frozen copies as above |
 | Year that is in the list twice | "This year is in the list twice. Only this entry and its return are deleted. All documents stay." Type the year to confirm. The frozen copies as above |
 
 ### 14.7 Error screens
@@ -1542,6 +1545,9 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `vault_setup_incomplete` | Finish the set-up of your vault first. | P02 |
 | `method_list_damaged` | The list of your keys was changed in a wrong way. Nothing was done. Contact the operator. | P03, P23, notice bar |
 | `key_change_running` | New keys are being set. Try again in a few minutes. | P23, also at the test of a new code or key |
+| `key_change_stopped` | The change of the keys has stopped. Nothing was deleted, and your keys work. You cannot change a key now. Contact the operator. | P23, also at the test of a new code or key |
+| `old_key_missing` | This entry cannot be read now, so it cannot be changed. Nothing was deleted. Contact the operator. | P23 |
+| `vault_content_damaged` | The name and the persons of your vault cannot be read. Enter them again and save. Then change the key again. Do not lock the vault before that. | At the test of a new code or key |
 | `used_in_frozen_return` | A frozen return uses this. | `D-DELETE` |
 | `values_not_checked` | Check these values first. | P12 |
 | `account_closing` | Your account is being deleted. | P27 |

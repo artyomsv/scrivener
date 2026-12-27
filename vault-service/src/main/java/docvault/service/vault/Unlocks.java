@@ -4,7 +4,9 @@ import docvault.crypto.KeyBytes;
 import docvault.service.accesslog.AccessAction;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
+import docvault.service.log.AlarmKind;
 import docvault.service.session.OpenVaults;
+import docvault.service.session.VaultKeys;
 import docvault.service.vault.Decision.Permitted;
 import docvault.service.vault.Decision.Refused;
 import docvault.service.vault.dao.DataKeyDao;
@@ -28,8 +30,9 @@ import java.util.Optional;
 @Singleton
 class Unlocks {
 
-    /** What the right key gave. The key is closed at the end of the request. */
-    private record Opened(VaultRow vault, StoredMethod method, KeyBytes vaultKey) {}
+    /** What the right key gave. The keys are closed at the end of the request. */
+    private record Opened(
+            VaultRow vault, StoredMethod method, VaultKeys keys, List<AlarmKind> alarms) {}
 
     private final Sql sql;
     private final UnlockChecks rules;
@@ -39,6 +42,7 @@ class Unlocks {
     private final UnlockMethodDao methods;
     private final DataKeyDao dataKeys;
     private final OpenVaults openVaults;
+    private final OldKeys oldKeys;
 
     @Inject
     Unlocks(
@@ -49,7 +53,8 @@ class Unlocks {
             VaultDao vaults,
             UnlockMethodDao methods,
             DataKeyDao dataKeys,
-            OpenVaults openVaults) {
+            OpenVaults openVaults,
+            OldKeys oldKeys) {
         this.sql = sql;
         this.rules = rules;
         this.ends = ends;
@@ -58,6 +63,7 @@ class Unlocks {
         this.methods = methods;
         this.dataKeys = dataKeys;
         this.openVaults = openVaults;
+        this.oldKeys = oldKeys;
     }
 
     /**
@@ -71,11 +77,14 @@ class Unlocks {
         try {
             Opened opened =
                     CheckEnds.resultOf(sql.asUser(tx -> test(tx, request, body, vaultKeys)));
-            return ends.startSession(
-                    request,
-                    opened.vault().ref(),
-                    opened.vaultKey(),
-                    tx -> use(tx, request, opened));
+            CheckView view =
+                    ends.startSession(
+                            request,
+                            opened.vault().ref(),
+                            opened.keys(),
+                            tx -> use(tx, request, opened));
+            OldKeys.tell(opened.alarms());
+            return view;
         } finally {
             vaultKeys.forEach(KeyBytes::close);
         }
@@ -130,10 +139,19 @@ class Unlocks {
                         vaults.proof(tx, vault.ref()),
                         dataKeys.one(tx, vault.ref(), VaultKeyTests.contentOf(vault)));
         if (!isRight || openVaults.hasOtherKey(vault.ref(), vaultKey)) {
-            return ends.fail(
-                    tx, request, AccessAction.SECURITY_ALARM, ErrorCode.METHOD_LIST_DAMAGED);
+            return damaged(tx, request);
         }
-        return new Permitted<>(new Opened(vault, method, vaultKey));
+        OldKeys.Found old = oldKeys.find(tx, vault.ref(), vaultKey);
+        old.key().ifPresent(vaultKeys::add);
+        if (!old.isComplete()) {
+            return damaged(tx, request);
+        }
+        return new Permitted<>(
+                new Opened(vault, method, new VaultKeys(vaultKey, old.key()), old.alarms()));
+    }
+
+    private Decision<Opened> damaged(Tx tx, KeyRequest request) {
+        return ends.fail(tx, request, AccessAction.SECURITY_ALARM, ErrorCode.METHOD_LIST_DAMAGED);
     }
 
     /** What belongs to the row of the new session. */
@@ -143,6 +161,7 @@ class Unlocks {
         if (opened.method().kind() == MethodKind.RECOVERY_KEY) {
             ends.add(tx, AccessAction.RECOVERY_KEY_USED);
         }
+        opened.alarms().forEach(kind -> ends.add(tx, AccessAction.SECURITY_ALARM));
         return view;
     }
 }

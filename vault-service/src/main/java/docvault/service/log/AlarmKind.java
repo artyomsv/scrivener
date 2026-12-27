@@ -11,7 +11,16 @@ public enum AlarmKind {
     METHOD_LIST_DAMAGED,
 
     /** The right cookie does not open the locked vault key in the row of its session. */
-    SESSION_ROW_DAMAGED;
+    SESSION_ROW_DAMAGED,
+
+    /** A locked vault key of an older epoch is there, and no key change needs it. */
+    OLD_KEY_LEFT,
+
+    /** A data key has an epoch whose vault key is gone. Its record cannot be opened. */
+    OLD_ROW_UNREADABLE,
+
+    /** The vault in memory has another epoch than the database, and no key change runs. */
+    VAULT_EPOCH_WRONG;
 
     @Override
     public String toString() {

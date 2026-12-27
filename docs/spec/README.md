@@ -746,7 +746,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `KeyChangeRun` | while the vault is open | Relock or re-encrypt in batches |
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s | Next steps of deletion tasks |
-| `ObjectPurge` | at the start, then daily | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
+| `ObjectPurge` | at the start, then daily; failed writes every 60 s | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
 
@@ -797,6 +797,9 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 409 | `vault_setup_incomplete` | First run is not finished |
 | 409 | `method_list_damaged` | The check value of the method list is wrong. Alarm |
 | 409 | `key_change_running` | Wait for the key change |
+| 409 | `key_change_stopped` | A key change cannot start or go on. The operator must look |
+| 409 | `old_key_missing` | The vault key for this record is gone, so nobody may write over it |
+| 409 | `vault_content_damaged` | The content of the vault row does not open, so no key change starts |
 | 409 | `used_in_frozen_return` | Needs `confirm=frozen` |
 | 409 | `values_not_checked` | A value is not checked (FR-81) |
 | 409 | `consent_outdated` | The consent text or the provider data changed |
@@ -943,7 +946,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L12 | Pages per file | 200 | `upload.max-pages` | `SCAN` |
 | L13 | Files per upload action | 100 | `upload.max-files` | UI, `vault-service` |
 | L14 | Parallel upload streams per user | 3 | `upload.parallel` | `vault-service` |
-| L15 | Original files per vault | 5 GB (padded size) | `upload.max-vault-bytes` | `vault-service` |
+| L15 | Original files per vault | 5 GB (padded size). With files on their way and failed ones, max 3 files of 50 MB more (L14, L11; part 05, section 3.2). Old files after "lost or stolen" (L74) come on top | `upload.max-vault-bytes` | `vault-service` |
 | L16 | Documents and pages per vault | 5,000 and 25,000 | `upload.max-documents`, `upload.max-vault-pages` | `vault-service` |
 | L17 | Part size of the file encryption | 1 MiB | fixed in suite 1 | `vault-crypto` |
 | L18 | Unfinished upload is deleted after | 1 h | `upload.unfinished` | `vault-service` |
