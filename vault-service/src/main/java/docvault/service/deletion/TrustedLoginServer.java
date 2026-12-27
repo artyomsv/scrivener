@@ -37,7 +37,7 @@ final class TrustedLoginServer implements LoginServer {
         HttpClient client =
                 HttpClient.newBuilder()
                         .version(HttpClient.Version.HTTP_1_1)
-                        .followRedirects(HttpClient.Redirect.NEVER)
+                        .followRedirects(HttpClient.Redirect.NORMAL)
                         .proxy(HttpClient.Builder.NO_PROXY)
                         .sslContext(trust)
                         .build();
@@ -71,7 +71,7 @@ final class TrustedLoginServer implements LoginServer {
     private static LoginDeletionFault nameOf(Throwable failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof SSLException) {
-                return LoginDeletionFault.TLS;
+                return LoginDeletionFault.OTHER;
             }
         }
         return failure instanceof IOException

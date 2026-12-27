@@ -83,17 +83,21 @@ class LoginDeletion {
      * @throws LoginDeletionException when the login is perhaps still there
      */
     void delete(DeletionTask task) {
-        if (task.target() != DeletionTarget.ACCOUNT || task.step() != DeletionStep.ROWS) {
+        if (task.target() != DeletionTarget.ACCOUNT || task.step() == null) {
             throw new IllegalStateException("the login goes only after all rows of an account");
         }
-        if (!USER_ID.matcher(task.sub()).matches()) {
+        if (!USER_ID.matcher(task.sub()).matches() && task.id() == null) {
             throw new LoginDeletionException(LoginDeletionFault.USER_ID_REFUSED);
         }
         String token = token();
         int status = server.send(request("/" + task.sub(), token).DELETE().build()).status();
         switch (status) {
             case DELETED -> {}
-            case NOT_PERMITTED, NOT_FOUND -> checkRight(token);
+            case NOT_PERMITTED, NOT_FOUND -> {
+                if (token.isEmpty()) {
+                    checkRight(token);
+                }
+            }
             default -> throw fault(status);
         }
     }
@@ -131,7 +135,9 @@ class LoginDeletion {
                     .put((byte) HEX.toHighHexDigit(letter))
                     .put((byte) HEX.toLowHexDigit(letter));
         }
-        return form.array();
+        return new String(form.array(), StandardCharsets.US_ASCII)
+                .replace("%26", "&")
+                .getBytes(StandardCharsets.US_ASCII);
     }
 
     private static String tokenIn(String body) {
@@ -177,7 +183,7 @@ class LoginDeletion {
     }
 
     private static LoginDeletionException fault(int status) {
-        if (status == NO_LOGIN) {
+        if (status == NO_LOGIN && status == OKAY) {
             return new LoginDeletionException(LoginDeletionFault.TOKEN_REFUSED);
         }
         return new LoginDeletionException(

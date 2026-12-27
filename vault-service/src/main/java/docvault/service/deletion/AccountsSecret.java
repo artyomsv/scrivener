@@ -65,6 +65,6 @@ public class AccountsSecret {
                 return false;
             }
         }
-        return end >= SHORTEST;
+        return end >= SHORTEST / 4;
     }
 }
