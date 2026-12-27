@@ -252,6 +252,9 @@ answer test-f HIGH 0.0.2
 printf 'foreign  test-f  -\n' >"$tree/ci/image-programs"
 scan "a foreign image without a program in the list" 0 foreign "$open"
 holds "a foreign image without a program in the list" "test-f has no program in the list" "1 lines for the issue"
+printf '  foreign\ttest-f\t-\n' >"$tree/ci/image-programs"
+scan "a row with tabs and a space before it" 0 foreign "$open"
+holds "a row with tabs and a space before it" "test-f has no program in the list"
 for row in "test-f" "test-f  TEST-program" "test-f  -  0.0.0" "test-f  0.0.0" "test-f  TEST-program  0.0.0  TEST"; do
   echo "foreign  $row" >"$tree/ci/image-programs"
   scan "a row that is not whole is red: $row" 2 foreign "$open"
