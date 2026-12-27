@@ -53,6 +53,11 @@ public enum LogEvent {
     /** Some files are left. The next round tries them again. */
     OBJECT_PURGE_FAILED,
 
+    /**
+     * A write failed, and its row could not be marked. If it is still WRITING, the purge takes it.
+     */
+    OBJECT_GIVE_UP_FAILED,
+
     /** How many files of the bucket have no row. */
     OBJECT_GARBAGE_COUNTED,
 
