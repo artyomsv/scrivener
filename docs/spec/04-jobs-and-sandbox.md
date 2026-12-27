@@ -1233,11 +1233,11 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 | Crypto | Tink for Python 1.16.1, in one file `docproc/crypto.py`. The rules for it are in [01, section 5](01-keys-and-sessions.md#5-envelopes) |
 | Models | In the image under `/models`, listed in `models.lock` with source, licence and SHA-256. The build fails if a hash is different |
 | Not in the image | A shell, a package manager, the public certificates (section 9.2, rule 3: only the certificate of the gateway counts), the programs curl, wget and git, a compiler, test files |
-| In the image, although it can use a network | The library `libcurl`. ClamAV of Debian needs it. Only the program `curl` is forbidden. The wall against the network is section 17, not this list |
+| Character sets | All tables of the C library (folder `gconv`). ClamAV changes a text into UTF-8 with them before it looks for a virus. The file names its own character set, so an attacker chooses the table. A short list would be a way around the scan |
 
-**How a file comes into the image.** The image starts empty. `deploy/images/docproc-root.py` runs in the build and copies Python, our packages, the German locale and two users. It asks the loader of Debian which libraries these programs need, and copies them with the entry and the licence text of their package. A new Python package, for example for OCR, is one row in `docproc/requirements.txt`. The libraries that it needs are found and copied, but only from packages that are in the stage `docproc-system` of `bases.Dockerfile`: so a new one of Debian is added there. When it is not there, the build stops and names it. A program of Debian, for example ClamAV, is one more package in this stage and one path in the list `PROGRAMS`. Models are a layer of their own. A library that no file names, because a program loads it later by its name, is found by the tests that run inside of the image.
+**How a file comes into the image.** The image starts empty. `deploy/images/docproc-root.py` runs in the build and copies Python, our packages, `clamscan`, the tables for character sets, the German locale and two users. It asks the loader of Debian which libraries these programs need, and copies them with the entry and the licence text of their package. A new Python package, for example for OCR, is one row in `docproc/requirements.txt`. The libraries that it needs are found and copied, but only from packages that are in the stage `docproc-system` of `bases.Dockerfile`: so a new one of Debian is added there. When it is not there, the build stops and names it. A program of Debian, like ClamAV, is one more package in this stage and one path in the list `PROGRAMS`. Models are a layer of their own. A library that no file names, because a program loads it later by its name, is found by the tests that run inside of the image.
 
-**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. It also has pypdfium2, but no job uses it yet. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
+**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. With ClamAV and pypdfium2 it has all steps of `SCAN`. It has no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. Nobody looks for a bank statement yet, so `statementFound` is always `false`. The work of `OCR` is written and tested with stand-ins, but the program does not start it: the page images and the engine are missing. The second check of the type (20.3) comes with them. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
 
 Fixed environment in the image: `DOCLING_ARTIFACTS_PATH=/models`, `HF_HUB_OFFLINE=1`, `OMP_NUM_THREADS=4`, `HOME=/work/home`, `TMPDIR=/work/tmp`, `PYTHONDONTWRITEBYTECODE=1`. RapidOCR uses ONNX Runtime, so also `ORT_DISABLE_TELEMETRY=1`: its telemetry is on by default and wrote a device ID and an event store to `HOME` and `TMPDIR`. With this value it wrote nothing. The remote services of docling stay off (its default). docling can [run without a network](https://docling-project.github.io/docling/faq/) if the models are present. The tools also run with a read-only root file system and the settings of 15.2, without a network ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641), 5 clean pages). Not verified: gVisor, 40 pages, hostile files.
 
@@ -1250,7 +1250,8 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
  +- ocr worker       layout and OCR, one page after the other
 ```
 
-- `main` never parses the file. A worker gets a path in `/work` and gives back JSON over a pipe. `main` checks this JSON with the schema.
+- `main` never parses the file. A worker gets a path in `/work` and gives back lines over a pipe: first the word `ready`, then JSON. `main` checks this JSON before it uses it, and the whole result with the schema.
+- A worker is a new program, not a copy of `main`. So its memory never had a key. It is given no variable of `main` and no open file. `main` ends the worker with all processes that it started.
 - Workers get no keys. `main` overwrites the packet and the data keys after the inputs are open, as well as Python permits. All processes have the same user, so this is a help, not a wall. The wall is the sandbox.
 - `main` makes itself not readable (`PR_SET_DUMPABLE` 0) before it asks for the packet and before it starts a worker. A worker that a file took over then gets a refusal for `/proc/<pid>/mem`, `/proc/<pid>/environ`, `ptrace` and `process_vm_readv`. If the setting does not work, the program ends with exit code 1. It does **not** stop these:
   - A worker can send a signal to `main` and end it. The job then fails.
@@ -1265,7 +1266,7 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 - `main` closes standard output and error **before** it asks for the packet. Workers start with both on `/dev/null`. So no tool message with content can reach a container log.
 - The inputs are the files `/work/in/<number>`, with the numbers of the packet.
 - The scan and the OCR never run at the same time in one container. In the trial at the same time, one scan took up to 52.9 s ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)).
-- Each worker has a time limit and a memory limit of its own. A dead worker is started again for the next page; the page gets `source: "NONE"`.
+- Each worker has a time limit and a memory limit of its own. A dead worker is started again for the next page. A page that ends the worker of the text layer goes to the engine. One that ends the engine gets `source: "NONE"`.
 
 ### 20.3 Steps
 
@@ -1276,7 +1277,7 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 | Type | Steps |
 |---|---|
 | `SCAN` | Date of `daily.cvd` -> virus scan with a known marker in the same run -> real type from the first bytes -> password, damage, page count, page size -> text layer per page -> search for a bank statement. Order and checks: [05, section 5](05-documents-and-search.md) |
-| `OCR` | Check the type again -> per page: image (L19), text layer or OCR, layout -> text layout -> lock outputs one by one and send them at once, so that memory stays small |
+| `OCR` | Check the type again -> per page: image (L19), text layer or OCR, layout -> text layout. After the last page: lock the outputs one by one and send them. The page set is output 1 and holds the hash of each picture, so nothing can go out earlier. The pictures wait as files in `/work` |
 | `STATEMENT_IMPORT` | Read all segments -> none missing -> unpack with a size limit -> XML parser without DTD, entities and network -> official schema -> values |
 
 4. Send the result or a failure code. End.
@@ -1288,31 +1289,68 @@ The virus scan is not repeated in `OCR` and `STATEMENT_IMPORT`: they open the sa
 ```text
 clamscan --database=/signatures/current/ --tempdir=/work/clam --no-summary
          --max-filesize=100M --max-scansize=400M --max-recursion=17 --max-scantime=300000
-         --alert-exceeds-max=yes --fail-if-cvd-older-than=7 /work/marker /work/in/1
+         --max-htmlnormalize=100M --max-htmlnotags=100M --max-scriptnormalize=100M --max-embeddedpe=100M
+         --alert-exceeds-max=yes --alert-encrypted-doc=yes --alert-encrypted-archive=yes
+         --fail-if-cvd-older-than=7 --official-db-only=yes /work/marker /work/in/1
 ```
 
-**Self-test in the same run.** An empty answer proves nothing. So each run also scans a small file with a known marker, the EICAR text. The program makes this file at run time in `/work/marker`; it is not in the image. Without `--infected`, clamscan ([manual](https://manpages.debian.org/unstable/clamav/clamscan.1.en.html)) writes one line per file. The program reads these lines and not the exit code, because the exit code is 1 in each good run.
+**Self-test in the same run.** An empty answer proves nothing. So each run also scans a small file with a known marker, the EICAR text. The program makes this file at run time in `/work/marker`; it is not in the image. Without `--infected`, clamscan ([manual](https://manpages.debian.org/unstable/clamav/clamscan.1.en.html)) writes one line per file. The program reads these lines. The exit code alone says nothing, because it is 1 in each good run. But another one, a crash or no end after 320 s (T) is `internal_error`, also when all lines are good. The scan has max 2 GiB of memory (T).
 
 | Line of the marker | Lines of the file | Meaning | Job |
 |---|---|---|---|
 | `FOUND` | Only `OK` | Clean | Continue |
-| `FOUND` | `FOUND`, and each name starts with `Heuristics.Limits` | A limit was reached, so the file was not scanned completely | `file_damaged` |
+| `FOUND` | `FOUND`, and each name starts with `Heuristics.Encrypted` | clamscan cannot unlock the file, or a packed file inside of it, so it saw only locked bytes | `file_has_password` |
+| `FOUND` | `FOUND`, and each name starts with `Heuristics.Limits` or `Heuristics.Encrypted` | A limit was reached, so the file was not scanned completely | `file_damaged` |
 | `FOUND` | `FOUND`, another name | Virus | `virus_found`. The name is not reported |
 | All other cases: no `FOUND` for the marker, no line for the file, another text | | The scan did not work | `internal_error` |
 
 This form also sees a missing file and a folder without signatures ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
 
-`--alert-exceeds-max` is important: without it, a file over a limit is skipped and counts as clean.
+**Messages.** clamscan writes its faults to another channel (stderr). The program puts both channels together, so such a message is "another text" and gives `internal_error`. This is needed: without memory, for example, clamscan goes on with a part of the file and says `OK`. In a normal run it says nothing there: not one message for 1,452 PDF files, many of them damaged on purpose ([run](https://github.com/artyomsv/scrivener/actions/runs/52020360698)). With 100 MiB of memory and two small rules, it wrote "cannot reallocate memory" and `OK` for a file with the test word ([run](https://github.com/artyomsv/scrivener/actions/runs/52024356842)).
+
+**An empty file** is not our fault. It gives `file_type_refused` before clamscan starts.
+
+**Limits.** `--alert-exceeds-max` is important: without it, a file over a limit is skipped and counts as clean. But not each limit gives this alert (source code of 1.4.6):
+
+| Limit | Over it |
+|---|---|
+| `--max-filesize`, `--max-scansize`, `--max-files` (10,000), `--max-recursion`, `--max-scantime` | Alert, so `file_damaged` |
+| `--max-htmlnormalize` (40 MB), `--max-htmlnotags` (8 MB), `--max-scriptnormalize` (20 MB), `--max-embeddedpe` (40 MB) | **Silent.** Our value is the one of `--max-filesize`, so the alert comes first |
+| `--max-ziptypercg` (1 MB) | No effect in 1.4.6: a packed file never gets this step |
+| `--max-partitions` (50), `--max-iconspe` (100), `--max-rechwp3` (16) | Silent. Only for images of disks, the icons of a Windows program and HWP documents. Not changed |
+| `--pcre-match-limit` (100,000), `--pcre-recmatch-limit` (2,000), `--bytecode-timeout` (10 s) | Silent. One rule stops, the others go on. Not changed: a larger value gives a hostile file more time |
+
+**No locked PDF passes.** A PDF can be locked and still open without a password. clamscan does not see each such lock, or it unlocks a content and then scans the locked bytes (source code of 1.4.6). Then it says `OK` and gives no alert. Four ways are known: a content without a filter; `/Encrypt` more than 2,048 bytes before the end; another spelling of this name, for example `/Encr#79pt`; `/XRef` in the words of a content. So the pdf worker opens each PDF with a random password, after clamscan. PDFium asks for a password only when the file is locked, and refuses the wrong one. With one kind of lock it does not ask: only the attachments are locked. So the worker also looks for the lock in the copy that PDFium writes for the count of the pages. Each locked PDF gives `file_has_password`. In two public sets with 1,449 test files, 33 locked ones changed to this code, and the answer of each other file stayed the same ([run](https://github.com/artyomsv/scrivener/actions/runs/52039795172)).
+
+The price: a PDF that only its owner can change is refused too, and many real papers are like this. The person saves it without the lock and sends it again. artyomsv/scrivener#1183 scans an unlocked copy together with the original. It comes before the first real papers.
+
+**What this scan does not see.** In these cases clamscan says `OK`:
+
+1. A picture in a PDF (`/Image`) that is not a JPEG. It is not unpacked.
+2. A content of a PDF that is packed only with LZW or run-length. It is unpacked only when it belongs to a page or is an attachment.
+3. A locked PDF inside of another file, for example an attachment, with one of the four ways above.
+4. A packed file with a password that does not stand at the start of a content, for example behind a picture. At the start, `--alert-encrypted-archive` finds it.
+5. A RAR file. Debian has the program for it in another package, which is not in the image ([run](https://github.com/artyomsv/scrivener/actions/runs/52024356842)).
+6. A hostile file that takes over `clamscan` itself. It can write its own good lines, and it can change the file before the next step reads it. Against that only the sandbox helps.
+
+A new way can exist that nobody has found. So "clean" never means that a file is safe. The next steps parse each file in the sandbox.
 
 **The slash at the end of `/signatures/current/` is important.** `current` is a link. With `--fail-if-cvd-older-than`, clamscan 1.4.6 skips a link, loads no signature and says nothing. Then each file counts as clean, with exit code 0. With the slash, or with the path of the real folder, it found the marker, also with the official signatures ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
 
 **Date of the signatures.** The answer of clamscan is no proof of the age. An empty folder also gives exit code 2 and the text "older than 7 days". And the option takes the youngest file of the folder: the full set passed with a `main.cvd` of 372 days. So the program reads the date of `daily.cvd` itself, before the scan:
 
 1. The first 512 bytes of the file are its header, with fields between `:`. The ninth field is the time when the file was made, in seconds since 1970.
-2. Older than L40: `signatures_too_old`. No `daily.cvd`, or no number in this field: `internal_error`.
+2. Older than L40: `signatures_too_old`. No `daily.cvd`, no number in this field, or a date more than one day in the future (T): `internal_error`.
 3. A changed date does not help an attacker: clamscan refused an official file with a new date in its header ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
 
 The age option stays as a second check.
+
+**Only a complete official set.** `clamscan` loads each file of the folder that it knows, also one that nobody signed, and one such file can switch a signature off. So before the scan the program opens the link `current` once, uses only the real folder from then on, and checks it:
+
+1. It holds exactly `main.cvd`, `daily.cvd` and `bytecode.cvd`. Another name, a missing one, a link or a folder: `internal_error`.
+2. The makers sign the content of a file but not its name. So the first name in its packed content after the licence must fit, for example `daily` for `daily.cvd`. Else an old set could stand there under another name: `internal_error`.
+
+`clamscan` checks the signature of the makers itself. With one changed bit in any of the three files, or a changed date, the job ends with `internal_error`. `--official-db-only` is a second wall: with it, `clamscan` does not load rules that nobody signed. The three names and the two options stand in one file, `signature_set.py`. The tests with small rules lay another list over it, so a test of the image compares the shipped list. No word of the start, no variable and no field of a job changes the list. The product also never mounts anything over the program or gives it a `PYTHONPATH` (T-ARC-46).
 
 **The age option needs dated files.** Do not use `--fail-if-cvd-older-than` with a folder that has no dated `.cvd` or `.cld` file. Loose signature files have no date, so the option compares a value that was never set.
 
@@ -1326,11 +1364,15 @@ Measured with ClamAV 1.4.6, the official signatures and the settings of 15.2 on 
 | Scan, then OCR of 5 pages in one container of 4 GiB | | 1,849 MiB with the memory folders |
 | Scan and OCR of 5 pages at the same time in one container of 4 GiB | one scan up to 52.9 s | 2,870 MiB with the memory folders |
 
+With the larger limits, a page of 95 MB that is packed in a PDF needs 12.4 s and 252 MB in the memory folder. No file needed more than 1,112 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/52020360698)).
+
 So memory does not force two jobs. `SCAN` stays one job per upload because of time: a scan with each page range would cost up to 23 s again.
 
 Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.7.
 
-**Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into a date file. The runner reads this file and reports the age. If the age is over 7 days (L40), the runner asks for no `SCAN` job.
+**Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into the date file `signatures-at` in the root of the volume, as one line like `1970-01-01T00:00:00Z`. It writes the file after the move of the link, so a date is never younger than the set in use. The runner reads this file and reports the age. If the age is over 7 days (L40) or the file is missing, it asks for no `SCAN` job.
+
+**Who can write into this volume decides what counts as a virus.** `clamscan` also loads files without the signature of the makers, and such a file can switch a signature off. So the wall is: only the job `signatures` can write there. `docproc` also refuses each set that is not complete and official, and looks at the names, the sizes and the times of the last change of the files and the folder again after the scan. The time of the folder also shows a file that came and went.
 
 ### 20.5 Hostile files
 
@@ -1608,7 +1650,10 @@ Timers are switched off in tests. The test calls the sweep method itself.
 | `keytool` as a child process in the runner image | Slice 6 |
 | docling, RapidOCR and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
 | Core dump limit 1: no page content on the host disk after a crash. Works on Docker, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: a pod, where the first process sets the limit; how a Java program in an image without a shell sets it; the crash of a Java process | E02-13; slices 6 and 18 |
-| `clamscan` with the command of 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
+| `clamscan` with the command of 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7, which repairs faults that let a hostile file stop the scan of 1.4.6. Debian does not have it yet for our release, and brings new versions as normal updates. Its `libxml2` also has open faults. artyomsv/scrivener#1158 has the list: no `SCAN` job for real papers before that. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | artyomsv/scrivener#1158; E02-13; slice 10 |
+| What `clamscan` does not see: some pictures and contents of a PDF, a locked PDF inside of another file, some packed files (20.4 has the list). And locked PDF files are all refused | artyomsv/scrivener#1183; the rest: artyomsv/scrivener#1158 |
+| The virus scan of `docproc` with the official signatures in the full run (20.4): a changed bit, a changed date, another file as `daily.cvd` and half a set are never clean. Works in a trial of the same scripts, 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/52012903651)). Open: the first run of `nightly.yml` | The first green full run |
+| T-UPL-05: the state `BLOCKED`, where only delete is possible. `docproc` gives `virus_found`, also for the EICAR text in a PDF, but nothing starts a `SCAN` job yet | artyomsv/scrivener#378 |
 | The test port of the runner on the first address of each unit network, when the runner is a container | Slice 7 |
 | Tink for Python in the product: HPKE and streaming with the same bytes as Java. Works in the trial with Tink 1.16.1 for Python and 1.24.0 for Java, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code, the real packet, other processors than x86-64 | Test T4 of part 01, slice 9 |
 | Memory of the gateway with an 8 MiB request in its real container of 192 MiB (L39). The installed program without a container stays under it (T-GTW-02) | The first gateway image |

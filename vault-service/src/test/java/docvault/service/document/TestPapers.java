@@ -113,6 +113,17 @@ final class TestPapers {
                     Optional.of(new Attribute<>(Optional.of(1970), ValueState.CHECKED, true)));
         }
 
+        Paper differingType() {
+            return withType(
+                    Optional.of(
+                            new Attribute<>(Optional.of("TEST-type"), ValueState.CHECKED, true)));
+        }
+
+        Paper differingPerson() {
+            return withPerson(
+                    Optional.of(new Attribute<>(Optional.of(id(1)), ValueState.CHECKED, true)));
+        }
+
         Paper ofPerson(int person) {
             return withPerson(found(id(person), ValueState.CHECKED));
         }

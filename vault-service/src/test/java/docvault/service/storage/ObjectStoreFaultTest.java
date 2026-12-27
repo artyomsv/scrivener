@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -146,6 +147,29 @@ class ObjectStoreFaultTest {
         }
     }
 
+    @Test
+    void aListThatBreaksAtItsSecondPageIsNoEnd() throws IOException, GeneralSecurityException {
+        StandInStore.Answer first =
+                StandInStore.text(
+                        200, unfinishedList("<Contents><Key>o/" + NAME + "</Key></Contents>"));
+        AtomicInteger requests = new AtomicInteger();
+        StandInStore.Answer firstThenNone =
+                exchange ->
+                        (requests.incrementAndGet() == 1
+                                        ? first
+                                        : StandInStore.refusal(503, "SlowDown"))
+                                .give(exchange);
+        AtomicInteger pages = new AtomicInteger();
+        try (StandInStore server = new StandInStore(firstThenNone);
+                S3ObjectStore store = server.open()) {
+            assertFault(
+                    StoreFault.OTHER,
+                    () -> store.fileList().visit(1, page -> pages.incrementAndGet() > 0));
+
+            assertEquals(1, pages.get());
+        }
+    }
+
     private static String unfinishedList(String content) {
         return "<ListBucketResult><IsTruncated>true</IsTruncated>"
                 + content
@@ -194,11 +218,15 @@ class ObjectStoreFaultTest {
         Path wrongCa = Path.of(other.start().get("docvault.tls.certificate"));
         try (StandInStore server = new StandInStore(StandInStore.text(200, ""));
                 S3ObjectStore distrusting =
-                        S3ObjectStore.open(
-                                server.settings(wrongCa), StandInStore.HostOfThisMachine.LOOKUP);
+                        TestObjectStore.opened(
+                                S3ObjectStore.open(
+                                        server.settings(wrongCa),
+                                        StandInStore.HostOfThisMachine.LOOKUP));
                 S3ObjectStore toLoopback =
-                        S3ObjectStore.open(
-                                server.settings(wrongCa), TestObjectStore.only("127.0.0.1"))) {
+                        TestObjectStore.opened(
+                                S3ObjectStore.open(
+                                        server.settings(wrongCa),
+                                        TestObjectStore.only("127.0.0.1")))) {
             assertFault(StoreFault.TLS, () -> distrusting.put(NAME, 100, new TestText(100)));
             assertFault(
                     StoreFault.ADDRESS_REFUSED, () -> toLoopback.put(NAME, 100, new TestText(100)));

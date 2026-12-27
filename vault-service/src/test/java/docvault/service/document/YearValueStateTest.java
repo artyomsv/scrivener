@@ -19,6 +19,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** With which state a value comes into the facts (docs/spec/05, section 12.1). */
 @Covers({"FR-26", "FR-27", "FR-87"})
@@ -101,15 +102,21 @@ class YearValueStateTest {
 
     /** A newer reading is not equal, and the user must decide. */
     @Test
-    void anOpenDifferenceIsNotChecked() {
-        Value value = TestPapers.value(20, ValueState.CHECKED, false);
-
+    void anOpenDifferenceOfTheValueIsNotChecked() {
         assertEquals(
                 ValueState.MACHINE,
                 stateIn(ONE, new Paper(10).with(TestPapers.differing(20)).entry()));
-        assertEquals(
-                ValueState.MACHINE,
-                stateIn(ONE, new Paper(10).with(value).differingYear().entry()));
+    }
+
+    static List<Paper> papersWithADifference() {
+        Paper paper = new Paper(10).with(TestPapers.value(20, ValueState.CHECKED, false));
+        return List.of(paper.differingType(), paper.differingYear(), paper.differingPerson());
+    }
+
+    @ParameterizedTest
+    @MethodSource("papersWithADifference")
+    void anOpenDifferenceOfThePaperIsNotChecked(Paper paper) {
+        assertEquals(ValueState.MACHINE, stateIn(TWO, paper.entry()));
     }
 
     /** Nobody could read it. The pack sees that there is a value, and the year does not fail. */

@@ -131,13 +131,20 @@ export async function writeQrText(
 }
 
 /**
- * Some programs make a long dash of "-" at a paste. Only a-z: toUpperCase alone turns other letters into two
- * that are valid.
+ * Some programs and phones make a long dash of "-". The minus sign, the soft hyphen and the space without a
+ * width are in neither of the two groups of characters, and nobody sees the last two.
  */
+const GAPS = /[\s\p{Dash_Punctuation}\u2212\u00AD\u200B]/gu;
+
+export function withoutGaps(entered: string): string {
+  return entered.replaceAll(GAPS, "");
+}
+
+/** Only a-z: toUpperCase alone turns other letters into two that are valid. */
 function normalize(entered: string): string[] {
-  const text = entered
-    .replaceAll(/[\s\p{Dash_Punctuation}]/gu, "")
-    .replaceAll(/[a-z]/g, (letter) => letter.toUpperCase());
+  const text = withoutGaps(entered).replaceAll(/[a-z]/g, (letter) =>
+    letter.toUpperCase(),
+  );
   return Array.from(text, (character) => READ_AS[character] ?? character);
 }
 

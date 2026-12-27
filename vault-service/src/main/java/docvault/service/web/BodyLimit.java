@@ -1,5 +1,6 @@
 package docvault.service.web;
 
+import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.vertx.http.runtime.RouteConstants;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.ext.web.Router;
@@ -8,10 +9,11 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Locale;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
- * Refuses a body whose announced length is over L20, before a byte of it is read. JsonBody counts
- * the bytes of a body without a length.
+ * Refuses a body whose announced length is over L20, before a byte of it is read. For a raw body
+ * the limit is L11. JsonBody counts the bytes of a body without a length.
  */
 @Singleton
 class BodyLimit {
@@ -23,10 +25,14 @@ class BodyLimit {
     private static final String RAW = "application/octet-stream";
 
     private final long limit;
+    private final long rawLimit;
 
     @Inject
-    BodyLimit(WebLimits limits) {
+    BodyLimit(
+            WebLimits limits,
+            @ConfigProperty(name = "quarkus.http.limits.max-body-size") MemorySize rawLimit) {
         this.limit = limits.maxJson().asLongValue();
+        this.rawLimit = rawLimit.asLongValue();
     }
 
     void addFilter(@Observes Router router) {
@@ -38,7 +44,7 @@ class BodyLimit {
         String type = context.request().getHeader(HttpHeaders.CONTENT_TYPE);
         boolean raw = type != null && type.toLowerCase(Locale.ROOT).startsWith(RAW);
         // Vert.x refuses a length that is no number before this handler.
-        if (length != null && !raw && Long.parseLong(length) > limit) {
+        if (length != null && Long.parseLong(length) > (raw ? rawLimit : limit)) {
             ErrorMapper.answer(context, new Refusal(ErrorCode.FILE_TOO_LARGE));
         } else {
             context.next();

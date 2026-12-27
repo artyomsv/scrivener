@@ -49,7 +49,7 @@ public class YearFactsBuilder {
     static YearPapers build(List<CatalogueEntry> all, List<Person> persons, int year) {
         List<CatalogueEntry> usable =
                 all.stream().filter(paper -> paper.readingState() != ReadingState.BLOCKED).toList();
-        PaperCopies copies = new PaperCopies(usable);
+        PaperCopies copies = new PaperCopies(all);
         List<CatalogueEntry> ofYear =
                 usable.stream()
                         .filter(paper -> valueOf(paper.year()).equals(Optional.of(year)))

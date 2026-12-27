@@ -17,18 +17,18 @@ const WORDS = {
     read: "I have read this",
     show: "Show my vault code",
     later: "Stop and continue later",
-    keep: "Keep the code that you saved until the app shows you a new one.",
+    keep: "Keep the code that you saved until a new code has passed its test.",
     showKey: "Show my recovery key",
-    keepKey: "Keep the paper until the app shows you a new key.",
+    keepKey: "Keep the paper until a new key has passed its test.",
   },
   de: {
     read: "Ich habe das gelesen",
     show: "Meinen Tresorcode anzeigen",
     later: "Aufhören und später weitermachen",
-    keep: "Behalten Sie den gespeicherten Code, bis die App Ihnen einen neuen zeigt.",
+    keep: "Behalten Sie den gespeicherten Code, bis ein neuer Code die Prüfung bestanden hat.",
     showKey: "Meinen Wiederherstellungsschlüssel anzeigen",
     keepKey:
-      "Behalten Sie das Papier, bis die App Ihnen einen neuen Schlüssel zeigt.",
+      "Behalten Sie das Papier, bis ein neuer Schlüssel die Prüfung bestanden hat.",
   },
 };
 
@@ -73,7 +73,9 @@ test(
     await turnOnSetup(page);
     // With 204 the browser stays on the page, and for the page the logout still runs. A request that
     // waits is no way: Playwright does not look at a page while it opens another one.
+    let calls = 0;
     await page.route("**/api/auth/logout", async (route) => {
+      calls += 1;
       await route.fulfill({ status: 204 });
     });
     await page.goto("/setup");
@@ -89,6 +91,38 @@ test(
     );
     await page.keyboard.press("Escape");
     await expect(dialog).toBeVisible();
+    expect(calls).toBe(1);
+  },
+);
+
+test(
+  "a slow logout that has ended the login opens the welcome page",
+  { tag: ["@pr", "@NFR-65"] },
+  async ({ page }) => {
+    await page.clock.install();
+    await new VaultPaths().start(page);
+    await turnOnSetup(page);
+    await page.route("**/api/auth/logout", (route) =>
+      route.fulfill({ status: 204 }),
+    );
+    await page.goto("/setup");
+    await press(page, WORDS.en.later);
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("link", { name: "Log out", exact: true }).click();
+    await expect(
+      dialog.getByRole("button", { name: /^Logging you out/ }),
+    ).toBeVisible();
+    // The cookie is gone, but the next page does not come.
+    await page.route("**/api/me", (route) =>
+      route.fulfill({
+        json: { appState: "ANONYMOUS", roles: [], version: "TEST-0.0.1" },
+      }),
+    );
+    await page.clock.runFor("05");
+    await expect(page).toHaveURL(/\/setup$/);
+    await page.clock.runFor("06");
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(dialog).toHaveCount(0);
   },
 );
 

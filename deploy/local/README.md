@@ -57,6 +57,8 @@ docker compose -f deploy/local/compose.yml ps --all
 
 Without `down`, the containers start again together with Docker.
 
+**The look of the login pages.** Keycloak reads this setting only at its first start. A stack that was made before the login pages had our look keeps the old one, with a dark picture and blue buttons, and works as before. For the new look, make the stack new: `down --volumes`, then `up -d` and `create-user.sh`. **This deletes its test vault, its documents and all logins.**
+
 ## Start on Windows with Docker Desktop
 
 You need Docker Desktop with the WSL 2 engine, and Git for Windows. You install nothing else and change no setting. `ci/build.sh` uses programs for Linux, so it runs in a container here. Do all steps in Git Bash:
@@ -134,8 +136,8 @@ What a person can take for a fault, and what is right:
 
 | You see | It means |
 |---|---|
-| A dark login page with the name "DOCVAULT", in English also after "Deutsch" | This is the login of the app. It has no own look yet (artyomsv/scrivener#1079) |
-| "Mobile Authenticator Setup" | Scan the picture with the app for one-time codes, then type its code below. "Device Name" can stay empty |
+| A dark login page with the name "DOCVAULT" | This stack was made before the login pages had our look. See "The look of the login pages" above |
+| "Set up the one-time code" | Scan the picture with an app for one-time codes, then type its code below. The name of the phone can stay empty |
 | "The operator has not named the country yet." | Right on your own computer |
 | "Home" with "This page is not ready yet.", and "Vault open" at the lower left | The set-up worked. The other pages come later |
 | Only a picture of a lock, and not "Lock now" | The window is small. The picture is the same button |
@@ -176,6 +178,25 @@ docker compose -f "$REPOSITORY/deploy/local/compose.yml" run --rm log-clean
 ```
 
 It prints how many lines it deleted. The time of 12 months stands in the database, so the job has no setting for it.
+
+## Virus signatures
+
+The job `signatures` loads the virus signatures of ClamAV, about 113 MB. It then asks for new ones once a day. A plain `up` does not start it, because nothing uses the signatures yet:
+
+```bash
+docker compose -f deploy/local/compose.yml --profile sandbox up -d signatures
+docker compose -f deploy/local/compose.yml logs signatures
+```
+
+| Line in the log | Meaning |
+|---|---|
+| `new_set` | Good. The date is the one of the newest signatures |
+| `unchanged` | No newer files came. With a date of today or yesterday this is good. With an older date it can also mean "too many requests": only the date shows it |
+| `WARNING signatures_old`, `ERROR signatures_old` | The set is 3 or 6 days old. From 7 days on it is no longer used |
+| `ERROR load_failed`, `load_too_long` | No connection, more than 30 minutes, or the servers refused. The old set stays. The job tries again after 4 hours |
+| `ERROR file_damaged`, `file_missing`, `date_wrong`, `older_than_before` | The new files are not good. The old set stays |
+
+Do not start the job again and again: the servers block an address that asks too often.
 
 ## Add the CA to the browser
 

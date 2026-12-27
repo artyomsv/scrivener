@@ -8,6 +8,9 @@ temurin-jre 25.0.5.1_2-jre-alpine docker.io/library/eclipse-temurin@sha256:69c2a
 # The base of the image "docproc". Its number is the one of Python in ci/tools.lock.
 python 3.13.18-slim-trixie docker.io/library/python@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 seaweedfs 4.58 docker.io/chrislusf/seaweedfs@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+# freshclam and sigtool for the job "signatures" (part 09, section 14.4). We only start this image and never
+# pass it on. Each digest of this tag is a new build with newer packages.
+clamav 1.4.7_base-debian13-slim docker.io/clamav/clamav@sha256:9ec5f7d67eb9b87ae9b1dcb207dd3bdfeadc2cd024122e6d289cd0bef4ae1241
 # Testcontainers starts it to remove the containers of a test run.
 ryuk 0.14.0 docker.io/testcontainers/ryuk@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
 # ci/semgrep.sh starts it to look at our code.
@@ -20,8 +23,8 @@ keycloak 26.7.0 quay.io/keycloak/keycloak@sha256:0f198be292568439d700cdbfb893e69
 # The computers of the test cluster (ci/test-cluster.sh). The digest is the one on the page of the release
 # of kind in ci/tools.lock, not the one of the tag: another release of kind can write the tag again.
 kind-node 1.37.0 docker.io/kindest/node@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
-# The network of the test cluster. ci/test-cluster.sh writes these digests into the file "calico" of
-# ci/tools.lock, so all have one version.
+# The network of the test cluster. ci/test-cluster.sh writes these digests into ci/calico.yaml, so all have
+# one version.
 calico 3.33.1 quay.io/calico/calico@sha256:fc7c26a079896ada2bea3b0bd7732430e0b095a9af726ed2150fe0894d748d4b
 calico-node 3.33.1 quay.io/calico/node@sha256:1820b229f4aa6192bd2fc73930fcebd724387e6b8ff944c45061e81529bbd337
 calico-cni-plugins 3.33.1 quay.io/calico/third-party-cni-plugins@sha256:3e1f07559df83c36cc3ff6db7d288e8893893ea9517434d5d9cf1e326737b6f3

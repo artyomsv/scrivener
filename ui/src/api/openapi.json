@@ -1,6 +1,53 @@
 {
   "components": {
     "schemas": {
+      "AccountChange": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "monthLimitMicros": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AccountState": {
+        "enum": [
+          "ACTIVE",
+          "CLOSING"
+        ],
+        "type": "string"
+      },
+      "AccountView": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "maxMonthLimitMicros": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "monthLimitMicros": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AccountState"
+          }
+        },
+        "required": [
+          "language",
+          "monthLimitMicros",
+          "maxMonthLimitMicros",
+          "state"
+        ],
+        "type": "object"
+      },
       "AppState": {
         "enum": [
           "ANONYMOUS",
@@ -1030,6 +1077,50 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account": {
+      "get": {
+        "operationId": "accountGet",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "L"
+      },
+      "patch": {
+        "operationId": "accountChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "L"
+      }
+    },
     "/api/ai/providers": {
       "get": {
         "operationId": "aiProviderList",
@@ -1062,6 +1153,29 @@
     "/api/auth/login": {
       "get": {
         "operationId": "loginStart",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "prompt",
+            "schema": {
+              "enum": [
+                "login"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ui_locales",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "302": {
             "description": "The browser opens another page"
@@ -1355,6 +1469,53 @@
         "x-needs": "V"
       }
     },
+    "/api/uploads/{uploadId}/content": {
+      "put": {
+        "operationId": "uploadContentSend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uploadId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "file_too_large",
+          "file_type_refused",
+          "not_found",
+          "size_mismatch",
+          "state_conflict",
+          "vault_full"
+        ],
+        "x-needs": "V"
+      }
+    },
     "/api/vault": {
       "get": {
         "operationId": "vaultGet",
@@ -1613,6 +1774,10 @@
           "state_conflict",
           "vault_capacity_reached",
           "vault_locked"
+        ],
+        "x-fresh-check": [
+          "REPLACE_VAULT_CODE",
+          "REPLACE_RECOVERY_KEY"
         ],
         "x-idempotent": true,
         "x-needs": "S"

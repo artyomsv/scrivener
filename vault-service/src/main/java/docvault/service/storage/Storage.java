@@ -5,6 +5,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Optional;
 
 /** The two buckets that the service uses, with the key "app" (docs/spec/02, section 12). */
@@ -63,6 +64,16 @@ public class Storage {
     /** In the bucket "control". */
     public DeleteList deleteList() {
         return deleteList;
+    }
+
+    /** Of the same bucket. */
+    FileList fileList() {
+        return files.fileList();
+    }
+
+    /** Both, with their markers. */
+    List<MarkedBucket> buckets() {
+        return List.of(files.marked(), deleteList.marked());
     }
 
     @PreDestroy

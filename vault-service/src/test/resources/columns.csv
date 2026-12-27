@@ -174,6 +174,13 @@ vault.document,locked_content,LOCKED,Document,Pages
 vault.document,format_version,READABLE,Document,format version
 vault.document,created_at,READABLE,Document,times
 vault.document,updated_at,READABLE,Document,times
+vault.value_set,id,READABLE,Value set (one record holds all values of a document),ID
+vault.value_set,vault_id,READABLE,Value set (one record holds all values of a document),vault ID
+vault.value_set,document_id,READABLE,Value set (one record holds all values of a document),document ID
+vault.value_set,version,READABLE,Value set (one record holds all values of a document),version
+vault.value_set,locked_content,LOCKED,Value set (one record holds all values of a document),Fields
+vault.value_set,format_version,READABLE,Value set (one record holds all values of a document),format version
+vault.value_set,created_at,READABLE,Value set (one record holds all values of a document),time
 vault.index_snapshot,vault_id,READABLE,Search index,Vault ID
 vault.index_snapshot,version,READABLE,Search index,version
 vault.index_snapshot,padded_bytes,READABLE,Search index,padded size
@@ -190,3 +197,7 @@ vault.deletion_task,state,READABLE,Deletion task,state
 vault.deletion_task,created_at,READABLE,Deletion task,times
 vault.deletion_task,due_at,READABLE,Deletion task,times
 vault.deletion_task,finished_at,READABLE,Deletion task,times
+ops.installation,only_one,READABLE,Installation,one row
+ops.installation,id,READABLE,Installation,ID
+ops.installation,marked_at,READABLE,Installation,time of the marker
+ops.installation,made_for,READABLE,Installation,server of the ID

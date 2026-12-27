@@ -120,7 +120,7 @@ Two requests at the same time must not both take the last place. So the transact
 ```
 
 1. Check the vault state, the fields, the type and L11, in this order. A size of 0 gives `invalid_field` with `sizeBytes: too_small`. The type is one of the three texts of 3.1, letter by letter.
-2. Clean the name: Unicode NFC; remove control and direction characters, line ends and halves of a character; keep only the text after the last `/` or `\`; no space at the start and the end; cut after L23. A name is never refused. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
+2. Clean the name: Unicode NFC; remove all signs that nobody sees (Unicode kinds "control" and "format", so also the signs without width and those that turn the direction of the text), line ends and halves of a character; keep only the text after the last `/` or `\`; each kind of space becomes a normal one; no space at the start and the end; cut after L23. `.` and `..` count as empty. The joiner U+200D is a sign of the kind "format" and goes too: a few pictures and scripts look different then, but the file is the same. A name is never refused. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
 3. In one transaction: lock the row of the vault, check L13, then L16 and L15, insert the upload in state `RECEIVING` with its data key, and a deletion task `PLANNED` for this upload, due after L18. A repeated request with the same key checks no limit again.
 
 Why a deletion task: the state of an upload is locked, so a background job cannot see which uploads are unfinished. The planned task is readable and holds the `sub` that the deletion needs.
@@ -129,7 +129,7 @@ One request announces one file. So one bad file never stops the others.
 
 ### 3.4 Step 2: send the content
 
-`PUT /api/uploads/{uploadId}/content`, `Content-Type: application/octet-stream`, `Content-Length` must be there and equal to `sizeBytes`.
+`PUT /api/uploads/{uploadId}/content`, `Content-Type: application/octet-stream`, `Content-Length` must be there and equal to `sizeBytes`. Before the first byte is read, the service checks L14, L11, the state of the upload and this length, in this order. A missing or other length gives `size_mismatch`.
 
 ```text
 request body
@@ -150,11 +150,13 @@ Rules:
 - No multipart, no temporary file, no `Files.*` call. The proxy must not buffer the body on disk: `proxy_request_buffering off` for this path (09).
 - Before the PUT to S3, a short transaction inserts the row in `vault.stored_object` as "not finished". So an object without an owner is always known, and `ObjectPurge` deletes it.
 - No database transaction is open while the stream runs.
+- A body without a new byte for 30 seconds, or one that needs more than 15 minutes, counts as a browser that stopped (part 03, section 7.3).
+- L14 is counted in the memory of the one instance (TD3).
 
 After the last byte, one transaction:
 
-1. Check the session row, lock the upload row, check that the state is `RECEIVING`, and check L15 again.
-2. Cancel the planned deletion task. If it already runs: `state_conflict`.
+1. Check the session row. Lock the row of the vault (`Vaults.holdRow` in `StoredObjects`), and only then the data key and the row of the upload (rule R4). With a new key of the vault: `vault_locked`. Check that the state is `RECEIVING`, and check L15 again.
+2. Cancel the planned deletion task in this same transaction, so a finished upload is never deleted by its old task. If it already runs, or if the upload is gone: `state_conflict`.
 3. Store the data key of the file, mark the stored object as finished.
 4. Write the upload content with hash, true size and state.
 5. Insert one document over all pages (8.1).
@@ -167,7 +169,7 @@ Then the service adds the document to the index and the change feed.
 |---|---|
 | Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | The vault is full at the end (L15) | `vault_full`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
-| Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once |
+| Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once, but only while it is still `RECEIVING` |
 | Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
 | Second PUT after success | `state_conflict` |
 | Two PUTs at the same time | The first end wins; the second gets `state_conflict` |
@@ -232,6 +234,8 @@ public interface ObjectStore {
 /** The bucket "control". */
 public interface DeleteList {
     void add(LocalDate day, UUID name, byte[] entry);
+    List<DeleteListFile> before(LocalDate day, Optional<DeleteListFile> after, int max);
+    void delete(DeleteListFile file);                        // all versions, confirmed by a list
 }
 ```
 
@@ -247,7 +251,10 @@ public interface DeleteList {
 - Each page image is bound to its page: the page set holds its object ID, size and SHA-256. After opening, the service compares the hash. So two locked images of one page set cannot change places without notice. A difference gives `internal_error` and `SECURITY_ALARM`.
 - Job outputs are locked with the key of the attempt. The intake opens each image, locks it with a new data key and stores it as a new object. One image at a time is in memory.
 - Faults have fixed names without the text of the server (`StoreFault`). All of them become `service_unavailable` for the browser. Exception: `source_broken` says that the stream of the caller broke or had another length, so the caller gives its own code (3.4). S3 never gets a complete request for such a stream, so no object is made.
+- `wrong_bucket` is no fault of S3: it answered, but the marker of the bucket is missing or is not ours. `put`, `deleteAllVersions` and each write or deletion of the delete list give this fault and send nothing (02, section 12.4).
+- The guard also closes for the fault of one lost answer of S3, for about 5 s until the next question. An upload in this time gets 503 `service_unavailable` with `Retry-After: 5` before its first byte is read. Its row stays `RECEIVING`, so the browser may send the bytes again.
 - Each request is sent once. Time limits: connect 5 s, each wait for an answer 10 s, a whole call 15 s, a whole `put` 30 min (T). The browser sends the bytes of a `put` at the same time, and L18 is longer.
+- **Connections.** Each client of S3 has max 50 connections at the same time, the default of the AWS library 2.61.1. A `put` holds one as long as the browser sends, so 50 slow uploads of all users together take all of them. The next call waits max 10 s for a free one, and then it is `service_unavailable`.
 - Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
 - `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
 - `deleteAllVersions` asks for the versions again after the deletion. It ends only when the list is empty.
@@ -277,11 +284,26 @@ Order. Each step stops the job on an error:
 1. Open the locked file into memory. Cut the padding by the true size.
 2. Age of the virus signatures, by the date of `daily.cvd` (04, section 20.4): older than L40 gives `signatures_too_old`.
 3. ClamAV scans a known marker and the file in one run. The file is clean only if the marker is `FOUND` and the file is `OK` (04, section 20.4). A hit in the file gives `virus_found`. The name of the virus is not sent, because it is not in the fixed list of codes.
-4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`.
-5. PDF: open it. A password that is needed for reading gives `file_has_password`. A structure that cannot be read gives `file_damaged`.
+4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`. An empty file has no type and gives the same code, already before step 3. A PDF begins with `%PDF-` in its first 1,024 bytes, with nothing but white space, zero bytes or a byte order mark before it. So a program or a packed file with a PDF in it is refused.
+5. PDF: open it. Each locked PDF gives `file_has_password`, also when only the owner has a password and nobody needs it for reading: the virus scan does not see each file of this kind (04, section 20.4). artyomsv/scrivener#1183 changes this before the first real papers. A structure that cannot be read, a PDF without a page and a picture without a size in its header give `file_damaged`.
 6. Count the pages: more than L12 gives `too_many_pages`.
-7. Page size: a side above 5,000 mm (T), or a picture above 100 million pixels (L47), gives `page_too_large`. The test uses the size in the header, before the picture is unpacked.
+7. Page size: a side above 5,000 mm (T), or a picture above 100 million pixels (L47), gives `page_too_large`. The test uses the size in the header, before the picture is unpacked. A side of exactly 5,000 mm is permitted. The entry `UserUnit` of a PDF does not count, because PDFium does not use it.
 8. Per page: test the text layer (6.1). Look for a bank tax statement (attachment or barcode on the first pages) and report only "found" or "not found".
+
+Steps 4 to 8 run in the pdf worker (04, section 20.2). It gives type, pages and sizes first, and then one line per page. `main` ends it when one of these times (T) is over: 20 s for its start, 20 s for the first answer, 10 s for each page, 50 s for the file. It may use 2 GiB of address space, half of the memory of the sandbox (L38).
+
+- A worker says that it is ready before it opens the file. Without this word the fault is ours: `internal_error`.
+- No first answer after it, or a worker that dies before it: `file_damaged`.
+- A page that takes too long or ends the worker has no usable text layer, so OCR reads its picture. A new worker goes on with the next page.
+- When the time of the file is over, all pages that nobody looked at count as pages without a text layer.
+- A blank page counts as usable, because it needs no OCR.
+- An answer that breaks the form or a limit gives `internal_error`. So does a new worker that says something else about the file than the first one.
+
+PDFium believes the number of pages in the file. A file with more pages than its number would lose a part of a paper, and nobody would know. So the worker also counts the pages itself, in a copy without the numbers. More pages than the number: `file_damaged`.
+
+PDFium gives 0 for about a million pages or more, and this is `file_damaged` too.
+
+**Known limit.** A page whose content cannot be unpacked looks blank to PDFium, or shows only its first part, and its text then counts as complete. Nobody gets a warning. The picture of the page misses the same part.
 
 Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
 
@@ -327,7 +349,7 @@ How the tests count (`docproc/docproc/text_layer.py`):
 
 - Only the visible part of the page counts (crop box).
 - PDFium gives one sign for a hyphen at a line end. It becomes `-` and a line end, as on the page. The index joins the word later (15.2).
-- A page with too much on it needs OCR, and nobody looks at each part: more than 200,000 characters or 50,000 words, or more than 200,000 parts (pieces of text, lines, areas, pictures and forms), or more than 10,000 fields, notes and links (T). With too many parts the page counts as covered by one picture, so 300 characters still save it from OCR.
+- A page with too much on it needs OCR, and nobody looks at each part: more than 200,000 characters, 50,000 words or 5,000 blocks (L75), or more than 200,000 parts (pieces of text, lines, areas, pictures and forms), or more than 10,000 fields, notes and links (T). With too many parts the page counts as covered by one picture, so 300 characters still save it from OCR.
 - **No number is guessed.** When a number has two readings, the page gives no text and goes to OCR. The reading says why. This is so in these cases:
   - Two digits of one text have a gap of more than 0.05 of the smaller size between them, and the other gaps of the number are smaller. For two texts any gap from 0.05 to 0.15 is enough.
   - A number ends at its point and more digits come right behind it (`1'234.` and `50`).
@@ -339,7 +361,7 @@ How the tests count (`docproc/docproc/text_layer.py`):
   - 1 to 3 digits and then 3 digits have a gap that is as wide as a letter, and the file has no space there. `1 000.00` and a quantity beside its price look the same then.
   - A number stands a little beside its line and fits to another line too, or it touches a text of another line. Or a large number stands beside two lines of small text.
   - A number is not straight. There are no gaps to measure.
-- **What this reader guarantees, and what not.** It does not join, tear or move a number in the cases above and in all pages that our tests make. It is no proof for each strange page. Known limit: two single digits with a gap of 3.0 or more stay two numbers, also when they are one number in very wide boxes. A new strange shape becomes a ticket. The real protection is the check by the person beside the picture, and the comparison of sums.
+- **What this reader guarantees, and what not.** It does not join, tear or move a number in the cases above and in all pages that our tests make. It is no proof for each strange page. Known limit: two single digits with a gap of 3.0 or more stay two numbers, also when they are one number in very wide boxes. So do two boxes with white space of the file between them: the texts `1 ` and `2 ` give `1 2`. White space does not help when three digits stand alone. A new strange shape becomes a ticket. The real protection is the check by the person beside the picture, and the comparison of sums.
 - **What stays in parts.** A minus can stand apart from its number: `- 100.00` and `100.00 -`. So can the begin of a number with a gap behind its sign for thousands: `1' 234.50` stays two words. A program that reads values must look at the word before and behind a number. When it is not sure, it asks the person.
 - Text in another direction than the page passes the same checks, as if the page is turned to it.
 - **Words come from the places of the letters.** White space in the file ends a word. So does a letter that stands more than 0.1 of the size of the text higher or lower, or more than 0.15 of it before the begin of the last letter. So `100` with a raised `2` of a note becomes `100 2` and not `1002`.
@@ -376,6 +398,9 @@ A hostile or bad PDF can still show one number and hold another in the text laye
 - RapidOCR runs without its step that turns single lines by 180 degrees (`use_cls` off). With this step it read some lines upside down and lost their digits.
 - The page is first made upright. All places belong to the upright page.
 - Each page has a time limit of 120 s (L46). A page that fails is stored with `source: "NONE"` and its image. The other pages continue. If all pages of the job fail, the job ends with `ocr_failed`.
+- `ocrPages` of the packet are not read again as a text layer. Each other page is: if it needs OCR after all, or its worker dies, it goes to the engine too. The text comes from a worker of its own, with 2 GiB of address space, max 30 s (T) and 8 MiB for each page. All steps of a page share its 120 s: the engine gets what the text layer left, and the picture gets what the engine left.
+- `main` checks each answer: the fields with the schema, and the words with the same rules in our own code, because the schema needs about 14 s for 50,000 words. `firstPage` to `lastPage` must be 1 to 40 pages and hold all `ocrPages`, else `packet_invalid`.
+- **A bad answer or a bad page.** An answer with a bad form (it breaks the schema, a limit or a rule of 6.4, or it is for another page) ends the whole job with `internal_error`. So does a picture with another turn than its text, and a worker that does not start. The reason: a worker is broken, or a file has taken it over. This holds for the text worker and for the engine. A page that nobody can read, or whose worker dies or needs too long, costs only this page.
 - Models come from the image, pinned by hash. Nothing is downloaded.
 
 ### 6.3 Page images
@@ -443,9 +468,9 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 
 Blocks are in reading order: from above to below. A picture comes before the first block that begins below its upper edge. Text in another direction than the page comes last, with its lines from above to below in its own direction.
 
-**What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the two limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
+**What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the three limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
-**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a word leaves the text; words are not in ascending order; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters or 50,000 words (T).
+**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a word leaves the text; words are not in ascending order; a block leaves the text; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters, 50,000 words or 5,000 blocks (T).
 
 **Repeatable intake.** A page set is unique by upload and number (`1` for pages 1 to 40). A second intake of the same work writes the next version and never a second row.
 
@@ -528,7 +553,7 @@ An **attribute** has the same marks as a value: `{ "value": ..., "state": "MACHI
 
 ### 8.2 Name
 
-At upload, the name is the file name without the ending. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
+At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
 
 ### 8.3 Intake rules for attributes
 
@@ -574,10 +599,10 @@ A value set holds all values of one document. Fields of one value:
 | `origin` | text | `EXTRACT`, `STATEMENT_IMPORT`, `PERSON`, `CALCULATION` |
 | `confidence` | int, optional | Lowest confidence of the words under the quote |
 | `machine` | object, optional | `text`, `money`, `quote`, `place` of the reading before a correction |
-| `corrected`, `dismissed` | boolean | README 9.6 |
+| `corrected`, `dismissed` | boolean, always there | README 9.6 |
 | `differs` | object, optional | A newer reading that is not equal: `text`, `money`, `place`, `readAt` |
 | `steps` | list, optional | Only for `CALCULATED`: the `Step` list of the pack |
-| `checkedAt`, `checkedBy` | time, `sub` | Only for `CHECKED` |
+| `checkedAt`, `checkedBy` | time, `sub` | Both for `CHECKED`, and never for another state |
 
 The set also holds `packId`, `packVersion`, the version of the extraction instructions, the model name and the job ID.
 
@@ -706,7 +731,16 @@ document type | year | folded issuer | normal form of each field in duplicateFie
 
 **While the question is open, the later document is not in the facts of its year.** Else one invoice could be deducted twice. The user must see this: the document is `TO_CHECK`, and all answers that use facts carry the number `openDuplicates`. A return with an open question of its year must not be frozen (`values_not_checked`, 07).
 
-**If the first document is deleted, exactly one of its copies counts:** the oldest by its upload time, then by its ID. Only copies that can count are asked: not `DIFFERENT`, not `BLOCKED`. All others stay out and are open questions again, also after `SAME`: this answer was about the paper that is gone. Else two copies would count, and an amount twice. The deletion moves the marks in this way (19.2). The facts give the same result before and after that move. A first document in `BLOCKED` is like a deleted one, because it never counts.
+**A mark names the first paper of its group, never a copy.** If a new document fits several documents, it names the one of them that has no mark, or the one that their marks name. So there are no chains. A document with the decision `DIFFERENT` is no copy: it is the first paper of its own group.
+
+**The first paper can go away:** it is deleted, or it is `BLOCKED` and never counts. Then the marks move, in the same transaction:
+
+1. If the paper itself has a mark that is not `DIFFERENT`, its copies name the paper of that mark.
+2. Else one copy takes its place and loses its mark. The marks of the other copies name this copy. Of the copies that can count (not `DIFFERENT`, not `BLOCKED`), one whose upload is `READ` goes before one whose upload is not `READ`, then the older upload time, then the smaller ID. If it was never read (`SAME_FILE`), its reading starts.
+
+A mark that moved has no decision, also after `SAME`: this answer was about the paper that is gone. So the other copies stay out of the facts and are open questions, and the next answer is about the paper that counts now. If the marks were only cleared, two copies would count, and an amount twice.
+
+The facts do not wait for this move. They follow a mark through a `BLOCKED` paper, take the same copy for a first paper that is gone, and stand a chain or a circle of marks: of each group, at most one paper counts. Only a deleted copy with copies of its own cannot be seen by them, so rule 1 belongs to the transaction of the deletion (19.2).
 
 ---
 
@@ -718,8 +752,8 @@ document type | year | folded issuer | normal form of each field in duplicateFie
 
 | Rule | Reason |
 |---|---|
-| Only documents with this `year` value. A document whose year nobody knows is in no year. It is counted in each year: `withoutYear`. It is not counted if a person said that it has no year, or that it is the same paper as another one | It can be of this year, so no paper goes away in silence |
-| Without documents with `duplicate.decision = SAME` or an open duplicate question. The open ones are counted: `openDuplicates` | 11.3 |
+| Only documents with this `year` value. A document whose year nobody knows is in no year. It is counted in each year: `withoutYear`. It is not counted if a person said that it has no year and no newer reading says something else, or if a person said that it is the same paper as another one | It can be of this year, so no paper goes away in silence |
+| Without documents with `duplicate.decision = SAME` or an open duplicate question. The open ones are counted: `openDuplicates`. Exception: if the first paper is gone or `BLOCKED`, one copy counts, also after `SAME` | 11.3 |
 | Without documents that have no type. They are counted: `withoutType`. A document with an open duplicate question is only in the other number | A pack has no rule for them. The page shows the number, so no paper goes away in silence |
 | Without uploads in `BLOCKED` | - |
 | Without dismissed values | README 9.6 |
@@ -786,7 +820,7 @@ The list comes from the **document catalogue**: a map in memory with one entry p
 |---|---|
 | IDs and versions: document, upload, value set | records |
 | Name, type, year, person, issuer, with states and the mark of an open `differs` | document |
-| Values: ID, field, type, normal form, money, state, dismissed, open `differs`, person, row. Only an `UNCLEAR` value can have no text | value set |
+| Values: ID, field, type, normal form, money, state, dismissed, open `differs`, person, row. Only an `UNCLEAR` value can have no text. A type or an issuer without a text is missing, never an empty text | value set |
 | `readingState`, `problem`, file hash, page range, upload time | upload |
 | Duplicate mark, compare key, review state | calculated |
 
@@ -794,7 +828,7 @@ The list comes from the **document catalogue**: a map in memory with one entry p
 
 | Filter | Rule |
 |---|---|
-| `years`, `noYear` | One of the years; `noYear: true` adds documents without a year |
+| `years`, `noYear` | One of the years; `noYear: true` adds the documents that `withoutYear` counts (12.1). So the list of the link in P11 is as long as its number |
 | `documentTypeIds`, `noType` | One of the types |
 | `personIds`, `noPerson` | One of the persons |
 | `issuers` | Equal after the fold of 15.1 |
@@ -1170,8 +1204,8 @@ Package `deletion`. The SQL is in 02. Order for all targets: **keys, rows, files
 ### 19.2 Steps for a document
 
 1. Check the version and the frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
-2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
-3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. Move the marks in other documents (11.3): the oldest copy loses its mark, and the marks of the others name this copy, without a decision. It never clears all of them. Run 12.4 for the year.
+2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; move the marks of its copies (11.3), and start the reading of a copy that takes its place and was never read; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
+3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. The marks in other documents moved in step 2. Run 12.4 for the year.
 4. `DeletionRun`: delete the S3 objects with all versions. Write vault ID, record ID and time to the delete list. Then `DONE`.
 
 After step 2 the content cannot be opened on the live system, even if step 4 waits for the storage. The worker repeats step 4 until it works. Each step can run twice.
@@ -1193,7 +1227,7 @@ Codes are from README section 11. Texts are in 08.
 | Situation | Code | What helps |
 |---|---|---|
 | Wrong file type | `file_type_refused` | Send PDF, JPEG or PNG |
-| PDF with password | `file_has_password` | Save it without a password and send it again |
+| PDF with password, or locked against changes | `file_has_password` | Save it without a password and send it again |
 | Virus | `virus_found` | Only delete |
 | Damaged file | `file_damaged` | Send the file again |
 | Too long | `too_many_pages` | Cut the scan into two files |

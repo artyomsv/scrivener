@@ -1,5 +1,8 @@
 package docvault.service.document.dao;
 
+import docvault.service.db.Binder;
+import docvault.service.db.ChangeKind;
+import docvault.service.db.RecordChange;
 import docvault.service.db.Tx;
 import docvault.service.document.DocumentId;
 import docvault.service.document.LockedDocument;
@@ -53,7 +56,11 @@ public class DocumentDao {
              WHERE vault_id = ? AND id = ? AND version = ?
             """;
 
-    private static final String DELETE = "DELETE FROM vault.document WHERE vault_id = ? AND id = ?";
+    private static final String DELETE =
+            "DELETE FROM vault.document WHERE vault_id = ? AND id = ? RETURNING id, version";
+
+    private static final String DELETE_OF_UPLOAD =
+            "DELETE FROM vault.document WHERE vault_id = ? AND upload_id = ? RETURNING id, version";
 
     /** Adds a document with the version 1. An upload that is not in this vault is a fault. */
     public void add(Tx tx, VaultRef vault, DocumentId id, UploadId upload, byte[] lockedContent) {
@@ -65,6 +72,7 @@ public class DocumentDao {
                     statement.setObject(3, upload.value());
                     statement.setBytes(4, lockedContent);
                 });
+        tx.changed(ChangeKind.DOCUMENT, id.value(), 1);
     }
 
     public Optional<LockedDocument> one(Tx tx, VaultRef vault, DocumentId id) {
@@ -122,17 +130,37 @@ public class DocumentDao {
                             ? ErrorCode.VERSION_CONFLICT
                             : ErrorCode.NOT_FOUND);
         }
+        tx.changed(ChangeKind.DOCUMENT, id.value(), version + 1);
     }
 
     /** Its data key stays, and its upload too. */
     public boolean delete(Tx tx, VaultRef vault, DocumentId id) {
-        return tx.update(
-                        DELETE,
-                        statement -> {
-                            statement.setObject(1, vault.id().value());
-                            statement.setObject(2, id.value());
-                        })
-                == 1;
+        return delete(tx, DELETE, vault, id.value()) == 1;
+    }
+
+    /** All documents of this upload. Their data keys stay, and the upload too. */
+    public void deleteOfUpload(Tx tx, VaultRef vault, UploadId upload) {
+        delete(tx, DELETE_OF_UPLOAD, vault, upload.value());
+    }
+
+    /** Each deleted document tells the browsers its last version. Gives their number. */
+    private static int delete(Tx tx, String sql, VaultRef vault, UUID id) {
+        Binder binder =
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setObject(2, id);
+                };
+        List<RecordChange> gone =
+                tx.list(
+                        sql,
+                        binder,
+                        row ->
+                                new RecordChange(
+                                        ChangeKind.DOCUMENT,
+                                        row.getObject("id", UUID.class),
+                                        row.getInt("version")));
+        gone.forEach(document -> tx.changed(document.kind(), document.id(), document.version()));
+        return gone.size();
     }
 
     /** Nobody can open a document without its key again, so this is a fault and no empty answer. */

@@ -135,10 +135,25 @@ class CatalogueEntryTest {
         }
     }
 
+    /** A pack refuses an empty text, and one paper would stop the whole year. */
+    @Test
+    void aPropertyOrAFieldIsNeverAnEmptyText() {
+        for (String empty : List.of("", " ")) {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> new Attribute<>(Optional.of(empty), ValueState.UNCLEAR, false));
+            assertThrows(IllegalArgumentException.class, () -> value(empty, ValueState.UNCLEAR));
+        }
+    }
+
     private static Value valueWithoutText(ValueState state) {
+        return value("TEST-field", state);
+    }
+
+    private static Value value(String fieldId, ValueState state) {
         return new Value(
                 VALUE,
-                "TEST-field",
+                fieldId,
                 ValueType.TEXT,
                 "",
                 Optional.empty(),

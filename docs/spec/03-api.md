@@ -2,7 +2,7 @@
 
 Status: design phase, 23.12.2026. No code exists. (T) marks a target that we propose and did not measure.
 
-This part owns: bodies of all `/api` paths, headers, paging, idempotency, version conflicts, the error mapper, response headers, the polling path, the OpenAPI file and the endpoint list for the isolation test. Paths, states, error codes and limits (L01 to L74) come from [README.md](README.md). Bodies of `/internal` and `/job` belong to [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md); section 15 gives only the outer rules.
+This part owns: bodies of all `/api` paths, headers, paging, idempotency, version conflicts, the error mapper, response headers, the polling path, the OpenAPI file and the endpoint list for the isolation test. Paths, states, error codes and limits (L01 to L78) come from [README.md](README.md). Bodies of `/internal` and `/job` belong to [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md); section 15 gives only the outer rules.
 
 Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6 Versions. 7 Errors. 8 Shared types. 9 Login, account, vault. 10 Uploads and documents. 11 Search and export. 12 Jobs and changes. 13 AI and corpus. 14 Periods, returns, log, administration. 15 Internal and sandbox paths. 16 OpenAPI and TypeScript types. 17 API changes. 18 Isolation test. 19 Not verified. 20 Build slices.
 
@@ -17,7 +17,7 @@ Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6
 | Known field with a bad value | 400 `invalid_field` with `fields`. A word that is not in its list is `not_allowed`; another form of an ID, a day or a time is `wrong_format` |
 | Missing value | The field is left out. In `PATCH`, a missing field means "no change" and `null` means "remove the value" |
 | Text | Trimmed, Unicode NFC, no control characters except line feed in notes and questions. Empty after the trim = missing |
-| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
+| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login` and `ui_locales=de` or `ui_locales=en`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
 | Compression | No compression of answers. A mix of secret and chosen text in one compressed answer can leak by its size |
 | Other origins | No CORS headers. A preflight `OPTIONS` gets 405 |
 | Request rate | Max 20 requests per second per user, short peak 60 (L24). Then 429 with `Retry-After`. Section 7.3 lists the other limits |
@@ -65,7 +65,7 @@ Steps 5 to 9 are one filter. It reads the annotation `@Needs` of the REST method
 
 Step 8 stands before step 11: a locked vault answers the same for each ID, real or not.
 
-A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row. `POST /api/vault` makes no user row. Without one it answers 401 `login_required`, and the page starts again with `GET /api/me`.
+A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row. `POST /api/vault` and the paths of `/api/account` make no user row. Without one they answer 401 `login_required`, and the page starts again with `GET /api/me`.
 
 After an account deletion, the login cookie of the browser can still be valid for a short time. The service keeps the `sub` in memory for 10 minutes (T, longer than the 5 minutes of the access token). In this time it makes no new row for it, ends the local login and answers as `ANONYMOUS`. After that, a renewal fails, because the Keycloak user is gone.
 
@@ -196,7 +196,7 @@ The endpoint tables name only the **special** codes. These are always possible:
 | `POST /api/uploads` | L13: 100 announced and not finished | 422 `too_many_files` |
 | `GET /api/exports/{exportId}/parts/{part}` | 1 at the same time (T) | 429, `Retry-After: 30` |
 | JSON answer | Max 60 s (T) | 503 |
-| Upload stream | No byte for 30 s, or 15 min in total (T) | connection closed, upload stays `RECEIVING` |
+| Upload stream | No byte for 30 s, or 15 min in total (T) | `size_mismatch` if an answer is still possible, upload stays `RECEIVING` |
 
 How L24 counts:
 
@@ -285,12 +285,12 @@ interface SessionView {
 |---|---|---|---|---|
 | GET `/api/public-config` | A | - | `PublicConfig` | - |
 | GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | `login_service_unavailable`, also without a login, after a login that Keycloak did not answer |
-| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | `origin_refused`, only with `prompt=login` from another site |
+| GET `/api/auth/login` | A | `prompt=login` for a fresh login; `ui_locales`, `de` or `en`, for the language of Keycloak. Only in this order, each other query is 400 `malformed_request` (01, section 12.1) | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | `origin_refused`, only with `prompt=login` from another site |
 | GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback. Without Keycloak to `/welcome` | - |
 | GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Without Keycloak directly to `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |
 | GET `/api/account` | L | - | `AccountView` | - |
-| PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default | `AccountView` | - |
+| PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default. A field that is not there changes nothing, and neither does `language: null`, because the language has no default to go back to. The answer shows the limit that counts now, so never more than the maximum | `AccountView` | - |
 | POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
 | POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
@@ -348,7 +348,7 @@ interface NewMethod {
 - The call first deletes an unfinished method of the same kind (`UNTESTED` or `ENROLLED`). If it was `ENROLLED`, this starts a key change `RELOCK`, because its code or paper could exist. So a kind never has more than 2 rows (L09).
 - In `SETUP` the call works also with a closed vault. Three things need the vault key, so they give `vault_locked` then: a `label`, the end of an `ENROLLED` method, and the end of a recovery key with a stored number, which the new key takes over.
 - `keyNumber` is in the answer when the vault is open. If it is missing for a recovery key of an open vault, and `contentDamaged` is missing too, the number is 1.
-- A damaged content (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200, and this method has `contentDamaged: true` and no `label` and no `keyNumber`. All other methods are as usual. The technical log gets `method_content_damaged` with the method ID. PATCH writes the content again, and it works also when another one is damaged. A damaged recovery key can also be replaced (01, section 7.1).
+- A damaged content (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200, and this method has `contentDamaged: true` and no `label` and no `keyNumber`. All other methods are as usual. The technical log gets `method_content_damaged` with the method ID. PATCH writes the content again, and it works also when another one is damaged. An unknown format is no damage (01, section 5): `GET /api/vault` and a PATCH of this method answer `internal_error`, and the content stays as it is. If it is a recovery key, a new recovery key is refused in the same way, because the number of the old one is not known. A damaged recovery key can also be replaced (01, section 7.1).
 - The `ACTIVE` method works until the new one passes `TEST_METHOD`. If a key change still runs at that moment, the answer is `key_change_running`, the check stays unused, and the browser tries again later.
 - No path removes a method alone. One `ACTIVE` vault code and one `ACTIVE` recovery key must always stay (FR-04).
 
@@ -542,6 +542,7 @@ Contract: README, section 12. Details:
 - **Memory.** When all feeds together are above L68, the feed with the most records loses its oldest one. There are max 1,000 feeds (T). For one more, the feed that nobody read for the longest time goes away.
 - **Order.** The service adds the item after the commit of the change. So a browser that reads the record finds the new data. A transaction that rolls back adds nothing. When the connection breaks during the commit, nobody knows if the change is stored. Then the feed of this user goes away, and the next answer has `reset: true`. One rare gap stays: the browser reads its data again at once, and only after that PostgreSQL ends the commit. Then this browser shows the old data and no item tells it. The next change of the same record, or the next time that the browser reads all its data, brings the new data.
 - **Several changes** of one record since the cursor give one item with the newest version.
+- **A deleted record** is sent with its last version. An upload takes its documents with it, and each of them is an item of its own.
 - **`version`** is missing for kinds without a version: `job`, `consent`, `ai_use`, `account`, `unlock_method`, `vault_session`, `key_change`, `frozen_filing`.
 - **`id`** for `ai_use`, `account` and `key_change` is the vault ID; without a vault these kinds are not sent.
 - **When.** `account`: also when the state of the vault changes, because `appState` changes with it. A new start of the set-up deletes the old vault: `vault` with its last version and `account`, both with the old ID, then the two of the new vault. `unlock_method`: also after an unlock, because of `lastUsedAt`. `vault_session`: start and end, not each move of the idle end. `GET /api/vault` shows the unlock methods, so the browser reads it again for `vault`, `unlock_method` and `key_change`.
@@ -819,7 +820,7 @@ Rules for the Java side:
 
 1. Each request and answer is a record in the `web`-facing package of its feature, never a DAO row or a pack record with behaviour.
 2. Each resource method has an operation ID in the form `<feature><Action>`, for example `documentQuery`. IDs are unique.
-3. Each method names its state with one annotation: `@Needs(State.V)`, and if needed `@FreshCheck(CheckPurpose.EXPORT)`, `@Idempotent`, `@Versioned`. The filters read these annotations. The OpenAPI file gets them as `x-needs`, `x-fresh-check`, `x-idempotent`. A method without `@Needs` stops the build (test in `arch`).
+3. Each method names its state with one annotation: `@Needs(State.V)`, and if needed `@FreshCheck(CheckPurpose.EXPORT)`, `@Idempotent`, `@Versioned`. `@FreshCheck` can name more than one purpose, if the body decides. The filters read these annotations. The OpenAPI file gets them as `x-needs`, `x-fresh-check` (a list), `x-idempotent`. A method without `@Needs` stops the build (test in `arch`).
 4. Enums become text unions. An optional field is not in `required`. No field is `nullable`, except in PATCH bodies and in `CompareView`.
 5. The special error codes stand in `@SpecialErrors` and in the file as `x-errors`. A test calls the mapper for each code of README, section 11, and compares the status.
 6. Raw paths have `format: binary`, and the client has own functions for them.
@@ -865,6 +866,7 @@ uploadList:
 | `class` | `ID`, `BODY_ID`, `LIST`, `SELF`, `ROLE` or `PUBLIC` (part 10, section 6.2). It decides which requests are sent and which answers are right |
 | `path` | A value for each variable of the path. `{document}` stands for the ID of a new record of this kind. Not needed for `ROLE` |
 | `body` | A valid body, with such an ID in each field of the type UUID, also in a field that may be missing. Another field with the name of an ID needs a value, for example `documentTypeId` |
+| `mayChange` | Only for `SELF`: each field of the answer that is new in each call, for example a time or a new ID, with its reason. The test is red for a field that changes and is not here, and for a field that is here and does not change. Nobody compares the field itself, so the route also needs a test with two people: each answer has what belongs to its own person |
 
 No other field is permitted. A body that leaves out an ID fails, and also a route with an ID in its query (section 1). A new route needs its entry, and only a new kind of record needs code: `IsolationTest` makes the records of A and B.
 

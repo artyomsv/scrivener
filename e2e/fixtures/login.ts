@@ -36,12 +36,22 @@ export async function expectStartPage(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-/** The start page after a login. The cookies are secret values of the user. */
+/** The start page of an open vault. The cookies are secret values of the user. */
+export async function expectOpened(page: Page, user: TestUser): Promise<void> {
+  await expectStartPage(page);
+  addCookies(user, await page.context().cookies());
+}
+
+/**
+ * The app after a login. A user without a vault goes from the start page to the set-up at once, and a
+ * browser can be faster than the test. The cookies are secret values of the user.
+ */
 export async function expectSignedIn(
   page: Page,
   user: TestUser,
 ): Promise<void> {
-  await expectStartPage(page);
+  await expect.poll(() => placeOf(page)).toMatch(/^app \/(?:setup)?$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   addCookies(user, await page.context().cookies());
 }
 
@@ -70,29 +80,68 @@ export function codeOf(user: TestUser, key = user.key): string {
   return code;
 }
 
+/** The words of the login pages (part 09, section 11.3). */
+export const LOGIN_WORDS = {
+  en: {
+    user: "User name",
+    password: "Password",
+    code: "One-time code",
+    logIn: "Log in",
+    next: "Continue",
+  },
+  de: {
+    user: "Benutzername",
+    password: "Passwort",
+    code: "Einmalcode",
+    logIn: "Anmelden",
+    next: "Weiter",
+  },
+} as const;
+
+export type LoginLanguage = keyof typeof LOGIN_WORDS;
+
 /** The form of the password, which is the first page of a login. */
-export function passwordField(page: Page): Locator {
-  return page.getByLabel("Password", { exact: true });
+export function passwordField(
+  page: Page,
+  language: LoginLanguage = "en",
+): Locator {
+  return page.getByLabel(LOGIN_WORDS[language].password, { exact: true });
 }
 
-/** The form that comes after the right password. */
-export function codeField(page: Page): Locator {
-  return page.getByRole("textbox", { name: "One-time code", exact: true });
+/** The form that comes after the right password, and the set-up of the second factor. */
+export function codeField(page: Page, language: LoginLanguage = "en"): Locator {
+  const { code } = LOGIN_WORDS[language];
+  return page.getByRole("textbox", { name: code, exact: true });
 }
 
-export async function sendPassword(page: Page, user: TestUser): Promise<void> {
-  await page.goto("/api/auth/login");
+/**
+ * With a click, as a person does it. Firefox writes a warning about a site that sends a person to another
+ * one without a click.
+ */
+export async function sendPassword(
+  page: Page,
+  user: TestUser,
+  language: LoginLanguage = "en",
+): Promise<void> {
+  const words = LOGIN_WORDS[language];
+  await page.goto("/");
+  if (language === "de") {
+    await page.getByRole("button", { name: "Deutsch", exact: true }).click();
+  }
+  await page.getByRole("link", { name: words.logIn, exact: true }).click();
   await enter(
-    page.getByRole("textbox", { name: "Username", exact: true }),
+    page.getByRole("textbox", { name: words.user, exact: true }),
     user.name,
   );
-  await enter(passwordField(page), user.password);
-  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await enter(passwordField(page, language), user.password);
+  await page.getByRole("button", { name: words.logIn, exact: true }).click();
 }
 
 export async function sendCode(page: Page, code: string): Promise<void> {
   await enter(codeField(page), code);
-  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await page
+    .getByRole("button", { name: LOGIN_WORDS.en.logIn, exact: true })
+    .click();
 }
 
 export async function signIn(page: Page, user: TestUser): Promise<void> {
@@ -122,7 +171,7 @@ export async function signInAgain(
 
 /** What the picture on the page holds for the authenticator app. No text of the page shows it. */
 async function keyOfThePicture(send: Locator): Promise<string> {
-  const key = await send.evaluate((button: HTMLInputElement) => {
+  const key = await send.evaluate((button: HTMLButtonElement) => {
     const value = new FormData(button.form ?? undefined).get("totpSecret");
     return typeof value === "string" ? value : "";
   });
@@ -135,11 +184,13 @@ export async function setUpSecondFactor(
   page: Page,
   user: TestUser,
 ): Promise<void> {
-  const send = page.getByRole("button", { name: "Submit", exact: true });
+  const send = page.getByRole("button", {
+    name: LOGIN_WORDS.en.next,
+    exact: true,
+  });
   const key = await keyOfThePicture(send);
   user.secrets.add(key);
-  // The fields of this page have no name for a screen reader. The first one is for the code.
-  await enter(page.getByRole("textbox").first(), codeOf(user, key));
+  await enter(codeField(page), codeOf(user, key));
   await send.click();
 }
 

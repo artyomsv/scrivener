@@ -59,6 +59,9 @@ public record CatalogueEntry(
         public Attribute {
             Objects.requireNonNull(value);
             Objects.requireNonNull(state);
+            if (value.filter(found -> found instanceof String text && text.isBlank()).isPresent()) {
+                throw new IllegalArgumentException("a missing property is empty and no empty text");
+            }
         }
 
         @Override
@@ -97,6 +100,9 @@ public record CatalogueEntry(
             Objects.requireNonNull(text);
             Objects.requireNonNull(money);
             Objects.requireNonNull(state);
+            if (fieldId.isBlank()) {
+                throw new IllegalArgumentException("a value has a field");
+            }
             if (text.isBlank() && state != ValueState.UNCLEAR) {
                 throw new IllegalArgumentException("only an unclear value can have no text");
             }

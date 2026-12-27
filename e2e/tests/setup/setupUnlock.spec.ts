@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expectSignedIn, me, signIn } from "../../fixtures/login.ts";
+import { expectOpened, me, signIn, signInAgain } from "../../fixtures/login.ts";
 import { expectRefusal } from "../../fixtures/listeners.ts";
 import type { TestUser } from "../../fixtures/users.ts";
 import { expect, lockInService, test } from "../../fixtures/vaultUser.ts";
@@ -74,7 +74,7 @@ async function openNewVault(page: Page, user: TestUser): Promise<void> {
     .getByRole("checkbox", { name: "I understand this" })
     .press("Space");
   await press(page, "Open my vault");
-  await expectSignedIn(page, user);
+  await expectOpened(page, user);
   expect((await me(page)).appState).toBe("OPEN");
 }
 
@@ -147,7 +147,7 @@ test(
         await enterOtherCode(page, "Unlock", REFUSED);
         await vaultCode.enter(field, "password app", which);
         await press(page, "Unlock");
-        await expectSignedIn(page, user);
+        await expectOpened(page, user);
         expect((await me(page)).appState).toBe("OPEN");
         expect(await vaultCode.places()).toEqual([]);
       });
@@ -202,6 +202,44 @@ test(
       await expect(stepHeading(page, KEY_STEP)).toBeFocused();
     });
 
+    const onlyOne =
+      "Only one vault code opens your vault now: the one that passed its test.";
+    await test.step("an older code in a second tab opens nothing, and no page calls it the right one", async () => {
+      await expect(page.getByRole("main")).toContainText(onlyOne);
+      const second = await page.context().newPage();
+      const main = second.getByRole("main");
+      const other = second.getByLabel("Vault code", { exact: true });
+      await second.goto("/setup");
+      await expect(
+        stepHeading(second, "Continue with your set-up"),
+      ).toBeVisible();
+      await vaultCode.enter(other, "password app", savedCode);
+      await sendRefused(second, "Unlock", REFUSED);
+      await expect(main).not.toContainText("Delete");
+      await vaultCode.enter(other, "password app", newCode);
+      await second
+        .getByRole("button", { name: /^(?:Unlock|Try again)$/ })
+        .click();
+      await expect(stepHeading(second, KEY_STEP)).toBeVisible();
+      await expect(main).toContainText(onlyOne);
+      await second.close();
+      await page.bringToFront();
+    });
+
+    await test.step("after a new login, step 4 says it again", async () => {
+      await press(page, "Stop and continue later");
+      await page
+        .getByRole("dialog")
+        .getByRole("link", { name: "Log out", exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/welcome$/);
+      await signInAgain(page, user, "/setup");
+      await vaultCode.enter(field, "password app", newCode);
+      await press(page, "Unlock");
+      await expect(stepHeading(page, KEY_STEP)).toBeFocused();
+      await expect(page.getByRole("main")).toContainText(onlyOne);
+    });
+
     await test.step("a saved recovery key ends only after a fresh check", async () => {
       await press(page, "Show my recovery key");
       await vaultCode.readSheet(keySheet(page));
@@ -249,7 +287,7 @@ test(
       await sendRefused(page, "Unlock", REFUSED);
       await vaultCode.enter(field, "password app");
       await press(page, "Unlock");
-      await expectSignedIn(page, user);
+      await expectOpened(page, user);
       expect((await me(page)).appState).toBe("OPEN");
       expect(await vaultCode.places()).toEqual([]);
     });

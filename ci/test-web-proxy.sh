@@ -256,8 +256,9 @@ start_one_worker() {
 
 # A new container of the service has another address, and web stays. Both run for a moment, so Docker
 # cannot give the old address again. Nobody asks web in this moment, so it never learns both.
+# 7 s: web keeps the old address for max 3 s, a last request to it can wait 2 s, and 2 s are room.
 test_new_address() {
-  local answers=no
+  local answers=no start
   docker rm --force "${services[@]}" >/dev/null 2>&1 || true
   start_one_worker
   answer "no service" 502 "$no_store" "" /api/TEST app.localhost
@@ -266,7 +267,9 @@ test_new_address() {
   same "web finds a service that starts later" yes "$answers"
   start_service "$network-2"
   docker rm --force "$network-1" >/dev/null
-  if service_answers 30; then answers=yes; else answers=no; fi
+  start=${EPOCHREALTIME/./}
+  if service_answers 7; then answers=yes; else answers=no; fi
+  echo "time until web finds the new address: $(((${EPOCHREALTIME/./} - start) / 1000)) ms"
   same "web finds the new address of the service" yes "$answers"
 }
 
@@ -281,7 +284,7 @@ within_5_seconds() { # title. The status is 502 or 504, both show the same scree
 }
 
 # The container without a CPU still takes the connection, but nobody answers. A stopped one has no address,
-# and web still knows the old one for some seconds.
+# and web can still know the old one for 2 to 3 seconds.
 test_outage() {
   start_all
   docker pause "${services[-1]}" >/dev/null
@@ -291,7 +294,7 @@ test_outage() {
   same "the service answers again after it hung" 200 "$status"
   docker stop --time 1 "${services[-1]}" >/dev/null
   within_5_seconds "a service that was stopped a moment ago"
-  sleep 11
+  sleep 4
   within_5_seconds "a stopped service, and web forgot its address"
   docker start "${services[-1]}" >/dev/null
 }
@@ -332,6 +335,40 @@ send() {
   ask "$upload" app.localhost "${slowly[@]}" --upload-file "$work/large"
 }
 
+# Prints each file of the container with a marker, and each one that grep cannot read. It first plants two
+# files with a marker, so an empty answer means that the search did not run. The user of web cannot open
+# some folders of root, and web cannot write there.
+look='for file; do
+  [ -r "$file" ] || continue
+  grep -qF CANARY- "$file"
+  case $? in 0) echo "$file" ;; 1) ;; *) echo "not searched: $file" ;; esac
+done'
+marked_files() {
+  docker exec --env "LOOK=$look" "$container" sh -c '
+    for place in /dev/shm /tmp; do echo CANARY-control >"$place/TEST-control"; done
+    find / /dev/shm \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type f -exec sh -c "$LOOK" sh {} + 2>/dev/null
+    rm /dev/shm/TEST-control /tmp/TEST-control' | LC_ALL=C sort
+}
+
+test_marked_files() {
+  same "no file of the container has the marker, only the two planted ones" $'/dev/shm/TEST-control\n/tmp/TEST-control' \
+    "$(marked_files)"
+}
+
+# A search that cannot run must turn the case red, and not look like "nothing found".
+plant_search() { # title, sed command for the functions, word for the log
+  (
+    look=$(sed "$2" <<<"$look")
+    eval "$(declare -f marked_files | sed "$2")"
+    test_marked_files
+  ) >"$work/log" 2>&1
+  if ! grep -q '^FAIL no file of the container has the marker' "$work/log" || ! grep -qF -- "$3" "$work/log"; then
+    cat "$work/log"
+    fail "a planted fault was not found: $1"
+  fi
+  echo "ok   planted fault: $1"
+}
+
 test_stream() {
   start_all
   watched "50 MB from the service" download
@@ -340,8 +377,7 @@ test_stream() {
     "$status $(stat -c %s "$work/large") $(grep -c '^CANARY-body ' "$work/large")"
   watched "50 MB to the service" send
   same "50 MB to the service arrive" "200 $max_bytes $(sha256sum <"$work/large" | cut -d ' ' -f 1)" "$status $(<"$work/body")"
-  same "no file of the container has the marker" "" "$(docker exec "$container" sh -c '
-    find / /dev/shm \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type f -exec grep -lF CANARY- {} + 2>/dev/null')"
+  test_marked_files
 }
 
 send_key() {
@@ -370,6 +406,9 @@ run() { # function...
 
 test_planted_faults() {
   plant_early_end
+  plant_search "the search for a marker does not start" 's/"$container"/TEST-missing/' TEST-missing
+  plant_search "the search for a marker cannot read a file" 's/grep -qF/grep --TEST/' "not searched: /"
+  plant_search "a third file has a marker" 's|for place in|echo CANARY- >/tmp/TEST-third; &|' /tmp/TEST-third
   plant "50 MB to the service: no file while it runs" 's/proxy_request_buffering off/proxy_request_buffering on/' test_stream
   plant "32 bytes to the service: no file while it runs" \
     's/proxy_request_buffering off;/proxy_request_buffering on; client_body_in_file_only clean;/' test_small_body
@@ -379,7 +418,8 @@ test_planted_faults() {
     's/proxy_ssl_verify on/proxy_ssl_verify off/' test_certificate
   plant "a service with another name" 's/proxy_ssl_name \$proxy_host/proxy_ssl_name app.localhost/' test_certificate
   plant "a service with another name: no body" '/error_page 413/d' test_certificate
-  plant "web finds the new address of the service" 's/ valid=10s//' test_new_address
+  plant "web finds the new address of the service" 's/ valid=2s//' test_new_address
+  plant "web finds the new address of the service" 's/ valid=2s/ valid=20s/' test_new_address
   plant "a service that hangs: an error after at most 5 s" '/proxy_connect_timeout/d' test_outage
   plant "32 bytes to the service arrive" 's/proxy_connect_timeout 2s;/& proxy_read_timeout 2s;/' test_small_body
   plant $'one byte over the limit\none byte over the limit without a length' \

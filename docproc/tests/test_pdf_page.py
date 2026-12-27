@@ -412,7 +412,7 @@ def test_only_the_worker_imports_the_reader() -> None:
     users = [
         path.name
         for path in Path(ROOT, "docproc", "docproc").glob("*.py")
-        if "pypdfium2" in path.read_text("utf-8") or "import pdf_page" in path.read_text("utf-8")
+        if any(name in path.read_text("utf-8") for name in ("pypdfium2", "pdf_page import"))
     ]
 
-    assert users == ["pdf_page.py"]
+    assert sorted(users) == ["page_worker.py", "pdf_page.py", "scan_worker.py"]

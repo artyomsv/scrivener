@@ -21,6 +21,12 @@ public enum LogEvent {
     STORAGE_AWAY,
 
     STORAGE_BACK,
+
+    /** The three of the command "mark-storage". */
+    STORAGE_MARKER_SEEN,
+
+    STORAGE_MARKED,
+    STORAGE_MARK_FAILED,
     REQUEST_ENDED,
 
     /** Only for a fault of our own, with the class of its cause. */
@@ -41,6 +47,18 @@ public enum LogEvent {
     /** Some deletions of a round did not get on. The next round tries them again. */
     DELETION_RUN_FAILED,
 
+    /** The number of files that the daily work deleted. Without one there is no line. */
+    OBJECT_PURGE_ENDED,
+
+    /** Some files are left. The next round tries them again. */
+    OBJECT_PURGE_FAILED,
+
+    /** How many files of the bucket have no row. Nothing is deleted. */
+    OBJECT_GARBAGE_COUNTED,
+
+    /** A person must look first: too many files have no row, or nobody could count them. */
+    OBJECT_GARBAGE_STOPPED,
+
     /** After a logout, or in SessionSweep. The rows stay, and a later round of it deletes them. */
     SESSION_END_FAILED,
 
@@ -57,6 +75,9 @@ public enum LogEvent {
 
     /** A year cannot be opened. The other years of the vault can. */
     PERIOD_CONTENT_DAMAGED,
+
+    /** An alarm: a newer build wrote a record, or somebody changed it. Nothing is written over. */
+    RECORD_FORMAT_UNKNOWN,
 
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;

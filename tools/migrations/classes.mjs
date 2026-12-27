@@ -125,6 +125,10 @@ const RULES = [
   [shape("alter table (NAME) (.+)"), checkTable],
   [shape("create policy NAME on (NAME) .+"), onNew(OLD_TABLE)],
   [
+    shape("insert into (NAME) default values"),
+    onNew("a new row in an older table"),
+  ],
+  [
     shape("create trigger NAME (?:before|after) [a-z0-9_ ,]+? on (NAME) .+"),
     onNew(OLD_TABLE),
   ],
