@@ -331,7 +331,7 @@ jobs:
         run: ./gradlew "$TASK" -PservicesPart="$PART" --console=plain
       - name: Show the tests that ran
         if: ${{ !cancelled() }}
-        run: grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+")?' ./*/build/test-results/testServices/*.xml
+        run: grep -rh TRIAL ./*/build/test-results/testServices/ || true; grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+")?' ./*/build/test-results/testServices/*.xml
       # Before the next step, which starts one class again.
       - name: Which test classes ran
         id: classes
