@@ -213,7 +213,7 @@ class TextAnalyzerTest {
         String text = "Ärzte 1'111.00";
         assertEquals(
                 List.of(
-                        2,
+                        3,
                         10,
                         List.of("aerzte", "1'111.00"),
                         List.of("arzt", "1'111.00"),

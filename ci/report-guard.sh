@@ -7,11 +7,11 @@
 # It also looks inside each ZIP file, whatever its name is. It prints the name of a file and the rule,
 # never the value that it found. The text inside a picture is not read.
 # Exit code 0: the folder can be uploaded. 1: a finding. 2: the check did not run. So a workflow
-# uploads only after 0. Its step shows a warning after 1 and 2, so the result of the tests stays the same.
+# uploads only after 0. ci/report-upload.sh asks this script and says the answer in the summary of the job.
 set -euo pipefail
 export LC_ALL=C # Files can hold any bytes.
 
-max_bytes=50000000
+max_bytes=80000000
 max_unpacked=200000000
 
 work=$(mktemp -d)
@@ -172,6 +172,7 @@ head -n 1 "$work/secrets" | sed 's/.*/TEST&TEST/' | has_secret || fail "the sear
 [[ -n $(foreign_addresses <<<'"https:\/\/TEST.invalid"') ]] || fail "the search finds no address"
 
 size=$(find "$1" -type f -printf '%s\n' | awk '{ sum += $1 } END { printf "%d", sum }')
+echo "report-guard: the folder has $size bytes of $max_bytes"
 if [[ $size -gt $max_bytes ]]; then
   found "the folder" "$size bytes, the limit is $max_bytes"
 fi

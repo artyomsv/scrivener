@@ -52,7 +52,8 @@ open=$(git -C "$here" ls-remote --heads origin 'refs/heads/release/v*' | sed 's|
 
 # The copy has the hooks of the newest master, and your name for the commit.
 copy=$work/copy
-git clone --quiet --shared --no-checkout "$(git -C "$here" rev-parse --show-toplevel)" "$copy"
+# No clean-up in the background, because this copy is deleted at the end.
+git clone --config maintenance.auto=false --quiet --shared --no-checkout "$(git -C "$here" rev-parse --show-toplevel)" "$copy"
 git -C "$copy" checkout --quiet --detach "$master"
 git -C "$copy" update-ref refs/remotes/origin/master "$master"
 for name in user.name user.email; do
