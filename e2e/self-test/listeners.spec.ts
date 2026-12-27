@@ -1,4 +1,5 @@
 import {
+  endRefusals,
   expect,
   expectRefusal,
   type Refusal,
@@ -82,6 +83,25 @@ for (const [title, wanted, times] of REFUSALS) {
     }
   });
 }
+
+test(
+  "planted fault answer after the last wanted one",
+  {
+    annotation: {
+      type: FINDING,
+      description: "console at /TEST-refused.html",
+    },
+  },
+  async ({ page }) => {
+    expectRefusal(page, REFUSED);
+    expectRefusal(page, REFUSED);
+    await page.goto("/TEST-refused.html");
+    await expect(page).toHaveTitle("TEST refused");
+    await endRefusals(page);
+    await page.goto("/TEST-refused.html");
+    await expect(page).toHaveTitle("TEST refused");
+  },
+);
 
 test("clean page", async ({ page }) => {
   await page.goto("/TEST-clean.html");

@@ -272,7 +272,7 @@ The green run of a pull request is the proof of its tree. The night run of `ci.y
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack`, in three parts (`ci/local-parts.list`) | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
-| `docproc` | Install from `requirements.txt` and `dev/requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
+| `docproc` | Install from `requirements.txt` and `dev/requirements.txt` with hashes, Ruff, mypy, pytest. It first plants a package without a hash, a format error, a fault of Ruff and a type error, and each must be found | Test, or empty OCR language |
 | `build-test` | `ci/test-build.sh` | The build reads a document, takes a wrong JDK or Node, or does its work two times |
 
 **`images.yml`**
@@ -481,7 +481,7 @@ http {
   proxy_ssl_verify               on;
   proxy_ssl_trusted_certificate  /run/tls/ca.crt;
   proxy_ssl_name                 $proxy_host;         # the name of DOCVAULT_UPSTREAM
-  resolver ${DOCVAULT_RESOLVER} valid=10s;            # the name server of the container
+  resolver ${DOCVAULT_RESOLVER} valid=2s;             # the name server of the container
   resolver_timeout          2s;
   proxy_connect_timeout     2s;           # only until the TLS connection is there
   proxy_next_upstream_timeout 2s;         # then no try with a second address
@@ -522,7 +522,7 @@ http {
 - The service trusts the forward headers of `web`. So `web` also drops `Forwarded`, `X-Forwarded-Port`, `X-Forwarded-Prefix` and `X-Forwarded-Ssl` of a client.
 - A request with another host name gets 421 from a second server block. The host is required, not optional.
 - No `proxy_set_header` inside a `location`: nginx then drops all outer ones.
-- **Address of the service:** the name is in a variable, so nginx looks for it at a request and not at the start. `web` starts without the service, and finds a new container after max 10 seconds. Without `valid=10s`, Docker lets it keep the old address for 10 minutes.
+- **Address of the service:** the name is in a variable, so nginx looks for it at a request and not at the start. `web` starts without the service, and forgets the old address after max 3 seconds (T): nginx counts in full seconds. A request just before the end can wait 2 seconds more for the old address. **The price:** a name server that is away for more than 3 seconds gives 502, also when the service runs. Without `valid=2s`, Docker lets it keep the old address for 10 minutes. Each worker process of nginx keeps the address for itself. So in the first 3 seconds after the return of the service, one request can work and the next one can still get 502. In the local stack this also happens when the address stays the same: while the container is away, the name server of the host can answer with 127.0.0.1 for a `*.localhost` name (seen on the machines of GitHub), and then `web` asks itself. It refuses its own certificate, because the name is wrong.
 - **A service that is away:** `web` gives 502 or 504 after at most 4 seconds (T): 2 for the name and 2 for the connection with its TLS part. So screen X2 comes after at most 5 seconds (T). This limit does not count for an upload or a long answer. `ci/test-web-proxy.sh` stops the service and also lets it hang.
 - `client_max_body_size` is the exact limit of L11. A larger body gives 413; the UI maps a 413 without a JSON body to `file_too_large`.
 - Errors of `web` itself on the way to the service (413, 429, 502, 504) have no body. A 429 has `Retry-After: 1`.
