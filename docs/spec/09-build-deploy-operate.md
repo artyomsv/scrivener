@@ -359,7 +359,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | `sandbox-runner` | same | 10011 | yes | `/tmp` in memory, 64 MB (T) |
 | `gateway` | small image with glibc, CA files and an own Java runtime from `jlink`. Also holds `sandbox-probe` | 10002 | **no** | `/tmp` in memory, 16 MiB (T) |
 | `agent` | same base as `gateway` | 10001 | **no** | `/work`, `/tmp` in memory |
-| `docproc` | empty; only the files that the program needs, taken from Python slim. Content: part 04, section 20 | 10001 | **no**; also no package manager, no program curl, wget or git, no compiler. The library `libcurl` comes with ClamAV (part 04, 20.1) | `/work`, `/tmp` in memory |
+| `docproc` | empty; only the files that the program needs, taken from Python slim. Content: part 04, section 20 | 10001 | **no**; also no package manager, no program curl, wget or git, no compiler. ClamAV is only the program `clamscan` | `/work`, `/tmp` in memory |
 | `ops-tools` | PostgreSQL 18 client, `rclone`, `age` | 10012 | yes | `/tmp` in memory |
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
