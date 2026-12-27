@@ -16,6 +16,7 @@ import docvault.service.vault.KeyChangeState;
 import docvault.service.vault.OldVaultKey;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -48,7 +49,7 @@ class KeyChangeDaoTest {
         String user = vaults.add();
 
         assertEquals(Optional.empty(), vaults.with(user, DAO::newest));
-        assertEquals(Optional.empty(), vaults.with(user, DAO::oldKey));
+        assertEquals(List.of(), vaults.with(user, DAO::oldKeys));
         assertFalse(vaults.holds(user, (tx, vault) -> DAO.addDone(tx, vault, 1)));
         assertFalse(vaults.holds(user, DAO::deleteOldKey));
         assertFalse(vaults.holds(user, DAO::finishRelock));
@@ -60,7 +61,7 @@ class KeyChangeDaoTest {
         start(user, KeyChangeKind.RELOCK);
 
         assertChange(user, KeyChangeState.KEY_CHANGED, 0);
-        OldVaultKey old = vaults.with(user, DAO::oldKey).orElseThrow();
+        OldVaultKey old = vaults.with(user, DAO::oldKeys).getFirst();
         assertEquals(1, old.oldEpoch());
         assertEquals(2, old.newEpoch());
         assertArrayEquals(OLD_KEY, old.lockedKey());
@@ -72,7 +73,7 @@ class KeyChangeDaoTest {
         assertTrue(vaults.holds(user, DAO::deleteOldKey));
         assertTrue(vaults.holds(user, DAO::finishRelock));
         assertChange(user, KeyChangeState.DONE, 3);
-        assertEquals(Optional.empty(), vaults.with(user, DAO::oldKey));
+        assertEquals(List.of(), vaults.with(user, DAO::oldKeys));
         assertFalse(vaults.holds(user, (tx, vault) -> DAO.addDone(tx, vault, 1)));
         assertFalse(vaults.holds(user, DAO::finishRelock));
     }
@@ -105,7 +106,7 @@ class KeyChangeDaoTest {
         start(user, KeyChangeKind.RELOCK);
 
         assertFalse(vaults.holds(user, DAO::deleteOldKey));
-        assertTrue(vaults.with(user, DAO::oldKey).isPresent());
+        assertEquals(1, vaults.with(user, DAO::oldKeys).size());
 
         assertTrue(vaults.holds(user, (tx, vault) -> DATA_KEYS.delete(tx, vault, name)));
         assertTrue(vaults.holds(user, DAO::deleteOldKey));
@@ -136,7 +137,7 @@ class KeyChangeDaoTest {
 
         vaults.asUser(a, tx -> start(tx, keepOldKey(tx, vaultOfA), KeyChangeKind.RELOCK));
         assertEquals(Optional.empty(), vaults.asUser(b, tx -> DAO.newest(tx, vaultOfA)));
-        assertEquals(Optional.empty(), vaults.asUser(b, tx -> DAO.oldKey(tx, vaultOfA)));
+        assertEquals(List.of(), vaults.asUser(b, tx -> DAO.oldKeys(tx, vaultOfA)));
         assertFalse(vaults.holds(b, vaultOfA, (tx, vault) -> DAO.addDone(tx, vault, 1)));
         assertFalse(vaults.holds(b, vaultOfA, (tx, vault) -> DAO.deleteOldKey(tx, vault)));
         assertFalse(vaults.holds(b, vaultOfA, (tx, vault) -> DAO.finishRelock(tx, vault)));

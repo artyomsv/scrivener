@@ -1,6 +1,53 @@
 {
   "components": {
     "schemas": {
+      "AccountChange": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "monthLimitMicros": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AccountState": {
+        "enum": [
+          "ACTIVE",
+          "CLOSING"
+        ],
+        "type": "string"
+      },
+      "AccountView": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "maxMonthLimitMicros": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "monthLimitMicros": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AccountState"
+          }
+        },
+        "required": [
+          "language",
+          "monthLimitMicros",
+          "maxMonthLimitMicros",
+          "state"
+        ],
+        "type": "object"
+      },
       "AppState": {
         "enum": [
           "ANONYMOUS",
@@ -460,6 +507,9 @@
           "lastUsedAt": {
             "$ref": "#/components/schemas/Instant"
           },
+          "oldKeyMissing": {
+            "type": "boolean"
+          },
           "state": {
             "$ref": "#/components/schemas/MethodState"
           }
@@ -611,6 +661,9 @@
           },
           "id": {
             "$ref": "#/components/schemas/UUID"
+          },
+          "oldKeyMissing": {
+            "type": "boolean"
           },
           "packId": {
             "type": "string"
@@ -1030,6 +1083,50 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account": {
+      "get": {
+        "operationId": "accountGet",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "L"
+      },
+      "patch": {
+        "operationId": "accountChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "L"
+      }
+    },
     "/api/ai/providers": {
       "get": {
         "operationId": "aiProviderList",
@@ -1279,6 +1376,9 @@
             "description": "OK"
           }
         },
+        "x-errors": [
+          "old_key_missing"
+        ],
         "x-needs": "V"
       }
     },
@@ -1608,12 +1708,15 @@
         },
         "x-errors": [
           "check_expired",
+          "key_change_running",
+          "key_change_stopped",
           "method_list_damaged",
           "method_test_failed",
           "not_found",
           "state_conflict",
           "unlock_failed",
           "vault_capacity_reached",
+          "vault_content_damaged",
           "vault_locked"
         ],
         "x-needs": "S"
@@ -1678,6 +1781,7 @@
         "x-errors": [
           "fresh_check_required",
           "key_change_running",
+          "key_change_stopped",
           "method_list_damaged",
           "not_found",
           "state_conflict",
@@ -1728,7 +1832,8 @@
           }
         },
         "x-errors": [
-          "not_found"
+          "not_found",
+          "old_key_missing"
         ],
         "x-needs": "V"
       }

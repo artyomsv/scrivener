@@ -169,6 +169,17 @@ describe("an open vault", () => {
     expect(details().textContent).not.toContain("no. 1");
   });
 
+  it("offers no new name when the operator can perhaps save the old one", async () => {
+    vault(CODE, { ...KEY, keyNumber: undefined, oldKeyMissing: true });
+    await show();
+    const key = (await rows())[1];
+    expect(key?.textContent).toContain("The name cannot be read now.");
+    expect(key?.textContent).not.toContain("no. 1");
+    press(/^Recovery key/);
+    expect(details().textContent).toContain("Contact the operator.");
+    expect(screen.queryByRole("button", { name: /name/i })).toBeNull();
+  });
+
   it.each(["UNTESTED", "ENROLLED"])("a new code in %s", async (state) => {
     const next = { ...CODE, id: "TEST-new", state, lastUsedAt: undefined };
     vault(CODE, next, KEY);

@@ -102,7 +102,7 @@ record BetweenCheckAndWrite(UnlockUsers users, User user) {
                 });
     }
 
-    private static void waitUntilOneWaits() throws Exception {
+    static void waitUntilOneWaits() throws Exception {
         Instant end = Instant.now().plus(LIMIT);
         while (RowLocks.waiting() == 0) {
             assertTrue(Instant.now().isBefore(end), "the request does not wait");

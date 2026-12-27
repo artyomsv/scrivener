@@ -216,7 +216,10 @@ class DamagedAfterRestartTest {
                                 Future<?> other =
                                         threads.submit(() ->
                                                 vaults.open(
-                                                        vault, user, SessionProbe.KEY, () -> {}));
+                                                        vault,
+                                                        user,
+                                                        VaultKeys.only(SessionProbe.KEY),
+                                                        () -> {}));
                                 done(other::get);
                                 return sent;
                             });

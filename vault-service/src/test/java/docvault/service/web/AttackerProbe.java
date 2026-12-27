@@ -17,6 +17,7 @@ import jakarta.ws.rs.core.MediaType;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /**
@@ -31,6 +32,9 @@ public class AttackerProbe {
     private final IsolationProbe records;
     private final CurrentUser user;
     private final SecurityIdentity identity;
+
+    /** What the last caller of "/earlier-self" should have got. */
+    private final AtomicReference<Map<String, Integer>> last = new AtomicReference<>();
 
     @Inject
     AttackerProbe(IsolationProbe records, CurrentUser user, SecurityIdentity identity) {
@@ -123,6 +127,26 @@ public class AttackerProbe {
         records.make(user.requireSub());
         selection.recordIds().forEach(records::own);
         return Map.of("count", selection.recordIds().size());
+    }
+
+    /** Each caller gets the setting of the caller before. It is no name and no ID. */
+    @GET
+    @Needs(State.L)
+    @Path("/earlier-self")
+    @Operation(operationId = "testEarlierSelfGet")
+    public Map<String, Integer> earlierSelf() {
+        Map<String, Integer> own = Map.of("setting", user.requireSub().hashCode());
+        Map<String, Integer> before = last.getAndSet(own);
+        return before == null ? own : before;
+    }
+
+    /** It has no fault, but the ID is new in each answer. */
+    @GET
+    @Needs(State.L)
+    @Path("/new-self")
+    @Operation(operationId = "testNewSelfGet")
+    public Map<String, String> newSelf() {
+        return Map.of("sub", user.requireSub(), "id", UUID.randomUUID().toString());
     }
 
     /** It has no fault, but it needs an open vault. */
