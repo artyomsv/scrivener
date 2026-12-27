@@ -9,7 +9,7 @@ import { GroupField } from "../design/primitives/GroupField";
 import { useField } from "../design/primitives/useField";
 import { useText } from "../i18n/useText";
 import styles from "./RecoveryKeyInput.module.css";
-import { groupsOf } from "./unlockSecret";
+import { groupsOf, withoutGaps } from "./unlockSecret";
 
 export const GROUPS = 9;
 export const GROUP_SIZE = 4;
@@ -92,7 +92,7 @@ export function RecoveryKeyInput({
   function type(field: number, input: HTMLInputElement): void {
     onEdit();
     const { value } = input;
-    const clean = value.replaceAll(/[\s-]/g, "");
+    const clean = withoutGaps(value);
     if (clean !== value) input.value = clean;
     // Not after a change in the middle of the group.
     const isAtEnd = input.selectionStart === GROUP_SIZE;

@@ -26,12 +26,14 @@ export function codeField(page: Page, name = "Vault code"): Locator {
 }
 
 /** From the field of the vault code to the 9 fields of the recovery key. */
-export async function openKeyFields(page: Page): Promise<Locator> {
-  await page
-    .getByRole("button", { name: "Use the recovery key", exact: true })
-    .click();
+export async function openKeyFields(
+  page: Page,
+  button = "Use the recovery key",
+  group = "Recovery key",
+): Promise<Locator> {
+  await page.getByRole("button", { name: button, exact: true }).click();
   const fields = page
-    .getByRole("group", { name: "Recovery key", exact: true })
+    .getByRole("group", { name: group, exact: true })
     .getByRole("textbox");
   await expect(fields.first()).toBeFocused();
   return fields;
