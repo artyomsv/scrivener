@@ -120,6 +120,47 @@ test("a self-test in two jobs, also of two workflows", () => {
   ]);
 });
 
+test("a self-test that makes a repository", () => {
+  const text = (makes, reads) =>
+    check({
+      "ci/test-a.sh": `ci/a.sh\n${reads}\n${makes}\n`,
+      "ci/quiet-git.sh": "",
+    });
+  const reads = '. "$(dirname "$0")/quiet-git.sh"';
+  const red = [1, "ci/test-a.sh makes a repository without ci/quiet-git.sh"];
+  assert.deepEqual(text("git init -q .", reads), [0]);
+  assert.deepEqual(text("git init -q .", ""), red);
+  assert.deepEqual(text("git init -q .", `# ${reads}`), red);
+  assert.deepEqual(text('  git -C "$copy" init -q', ""), red);
+  assert.deepEqual(text("git clone -q a b", ""), red);
+  assert.deepEqual(text("git init", ""), red);
+  assert.deepEqual(text("(cd x && git init)", ""), red);
+  assert.deepEqual(text("git status -q", ""), [0]);
+});
+
+test("a commit with ci/quiet-git.sh starts no clean-up of Git", () => {
+  const commit = (start) => {
+    const script = `${start}
+      git init -q "$2"
+      git -C "$2" -c user.name=TEST -c user.email=TEST@invalid commit -q --allow-empty -m TEST`;
+    const { status, stderr } = spawnSync(
+      "bash",
+      [
+        "-c",
+        script,
+        "TEST",
+        path.join(CI, "quiet-git.sh").replaceAll("\\", "/"),
+        fs.mkdtempSync(path.join(work, "git-")).replaceAll("\\", "/"),
+      ],
+      { encoding: "utf8", env: { ...process.env, GIT_TRACE: "1" } },
+    );
+    assert.equal(status, 0, stderr);
+    return /maintenance|\bgc\b/.test(stderr);
+  };
+  assert.equal(commit("true"), true, "without the file Git starts it");
+  assert.equal(commit('. "$1"'), false);
+});
+
 test("a job without a self-test", () => {
   const empty = `${GOOD[CI_FILE]}  self-tests-three:\n${JOB}true\n`;
   assert.deepEqual(check({ [CI_FILE]: empty }), [

@@ -18,6 +18,7 @@ import docvault.pack.api.ValueFact;
 import docvault.pack.api.ValueState;
 import docvault.pack.api.ValueType;
 import docvault.pack.api.YearFacts;
+import docvault.service.document.YearPapers;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -75,7 +76,10 @@ class ChecklistEngineTest {
 
         Checklist list =
                 ChecklistEngine.build(
-                        pack, FACTS, Optional.empty(), marked ? Set.of(ITEM) : Set.of(), 0);
+                        pack,
+                        new YearPapers(FACTS, 0, 0, 0),
+                        Optional.empty(),
+                        marked ? Set.of(ITEM) : Set.of());
 
         assertEquals(List.of(shown), list.items().stream().map(ChecklistItem::state).toList());
     }
@@ -177,14 +181,19 @@ class ChecklistEngineTest {
     void aMarkWithoutAnItemHasNoEffectAndTheOpenQuestionsAreCounted() {
         Checklist list =
                 ChecklistEngine.build(
-                        new AnsweringPack(), FACTS, Optional.empty(), Set.of(id("old")), 2);
+                        new AnsweringPack(),
+                        new YearPapers(FACTS, 2, 3, 4),
+                        Optional.empty(),
+                        Set.of(id("old")));
 
         assertEquals(List.of(), list.items());
         assertEquals(2, list.openDuplicates());
+        assertEquals(3, list.documentsWithoutType());
+        assertEquals(4, list.documentsWithoutYear());
     }
 
     static Checklist build(AnsweringPack pack, YearFacts facts, Optional<YearFacts> previous) {
-        return ChecklistEngine.build(pack, facts, previous, Set.of(), 0);
+        return ChecklistEngine.build(pack, new YearPapers(facts, 0, 0, 0), previous, Set.of());
     }
 
     static String id(String name) {

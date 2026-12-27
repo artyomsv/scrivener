@@ -262,12 +262,12 @@ class TwoEarnersTest {
         }
     }
 
-    /** The paper can be about work of its own. */
+    /** The paper can be about work of its own. The note of the open line says why. */
     @Test
     void anOpenIncomeLeavesTheLineOpen() {
         AssetYear year = rest("7000").paper("unsupported_tax_paper");
         for (String line : BOTH) {
-            assertDoubt(year, line, "part_missing");
+            assertDoubt(year, line, "topic_unclear");
             assertEquals("-", year.amountOf(line), line);
         }
     }

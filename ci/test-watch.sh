@@ -4,6 +4,8 @@
 # a copy of the scripts must turn the named case red. The planted faults run at the same time.
 # shellcheck disable=SC2016 # Marks of Markdown and the sed commands of the planted faults.
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 scripts=${SCRIPTS:-$(dirname "$self")}
