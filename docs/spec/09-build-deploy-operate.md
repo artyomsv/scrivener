@@ -665,7 +665,7 @@ networks:
   ai-out: { name: docvault-ai-out }
 ```
 
-- A service gets a secret when its code reads it. `oidc_accounts` comes with its function.
+- A service gets a secret when its code reads it.
 - The health check asks `/q/health/ready` on port 9000 with `openssl s_client` and wants our CA and the right name. The small `wget` of the image cannot check a CA.
 - `web` has no health check: its image has no client for TLS. It starts last, so `up` ends when the app is ready.
 
@@ -726,19 +726,19 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 - Keycloak cannot separate the deletion from a new password. A second permission that refuses `reset-password` also stops the deletion ([measurement](https://github.com/artyomsv/scrivener/actions/runs/51727443136), no test).
 - After the deletion, Keycloak answers 403 for this ID, not 404, because the client must not learn which IDs exist. The role `query-users` would give 404, but as a fixed entry of the client it also lists all users (same measurement). So the service sends `POST /admin/realms/docvault/users` with the body `{}` after a 403: 400 means that the right is there, so the user is gone and the step is done. 403 means that the right is missing, so the step failed. This request makes no user.
 
-**How the service deletes a login.** Only the step `LOGIN` of an account deletion (part 02, section 14.2) does it, with the `sub` of its task. No request can name a user. The service takes a new token for each deletion, trusts only the CA of `docvault.login.ca`, and follows no redirect. Each question has a limit of 10 seconds (T). The paths for users are at the same server as `docvault.login.url`, below `/admin/realms/`. Only two answers mean "gone": 204, and 403 or 404 when the test request then gives 400. Else the task waits, with one of these codes:
+**How the service deletes a login.** Only the step `LOGIN` of an account deletion (part 02, section 14.2) does it, with the `sub` of its task. No request can name a user. The service takes a new token for each deletion, trusts only the CA of `docvault.login.ca`, and follows no redirect. Each question has a limit of 10 seconds (T). The paths for users are at the same server as `docvault.login.url`, below `/admin/realms/`. Only two answers mean "gone": 204, and 403 or 404 when the test request then gives 400 **and a second deletion gives 204, 403 or 404 again**. Without the second one, a right that somebody gives back between the two questions would make a login "gone" that is still there. Else the task waits, with one of these codes:
 
 | Code | Meaning |
 |---|---|
-| `unreachable` | No answer in time, or a status of 500 or more |
+| `unreachable` | No answer in time, a status of 500 or more, or an answer of more than 64 KB (T) |
 | `tls` | The certificate is not trusted |
 | `client_refused` | The realm does not take the secret. So another realm at this address cannot say that a user is gone |
-| `right_missing` | The client may not delete a user. Repair: the permission `manage` for all users of the realm, for `docvault-accounts` |
-| `token_refused` | The realm gave a token, but the paths for users answer 401. Repair: give `docvault-accounts` the scope `kc-admin-api`. Keycloak wants it since 26.8.2, and a realm that exists does not get it by itself (artyomsv/scrivener#1311) |
+| `right_missing` | The client may not delete a user. Repair: the permission `manage` for all users of the realm, for `docvault-accounts`. A proxy that blocks `/admin` for the service gives the same answer: look at it first when the permission is there |
+| `token_refused` | The realm gave a token, but the paths for users answer 401. Two reasons are known. The client has no scope `kc-admin-api`: Keycloak wants it since 26.8.2, and a realm that exists does not get it by itself (artyomsv/scrivener#1311). Repair: give it the scope. Or Keycloak sees another public address for these paths than the one in the token: then the scope is no help. Repair: `docvault.login.url` and `KC_HOSTNAME` of Keycloak must name the same address |
 | `user_id_refused` | The `sub` has not the form of an ID of Keycloak. Nothing was sent |
 | `other` | Any other answer |
 
-Two cases stay open. A new and empty Keycloak with the same realm and the same secret says "gone" for each user: this is true there, and the old login is only in the backup. And when two stages have the same secret and the address leads to the wrong one, the login in the right one stays. So each stage has its own secret.
+Three cases stay open. **No second permission for a user may exist in the realm.** One that refuses the deletion of a single user gives 403 for this user, and the test request still gives 400. So the service would say "gone", and the login would stay. The client cannot read permissions, so the service cannot see this. A test permits only the one permission in the template (T-ARC-19), and nobody looks at the realm of a stage that an operator has changed. A new and empty Keycloak with the same realm and the same secret says "gone" for each user: this is true there, and the old login is only in the backup. And when two stages have the same secret and the address leads to the wrong one, the login in the right one stays. So each stage has its own secret.
 
 A thief of the `docvault-accounts` secret who knows the ID of a user can delete this login, or take it over with a new password and an own second factor. This includes the login of an operator. He still cannot open a vault. This is written in the [risk list](../policies/README.md#risk-list).
 
@@ -872,6 +872,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 17 | `docvault.storage.*` is complete: no value is missing (only `ca` may be), the address of S3 is `https`, the buckets `vault` and `control` have different names, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
 | 18 | `docvault.upload.unfinished` (L18) is at least two times the longest write to S3 (30 min, part 05, section 4) | `upload_limit_not_valid` |
 | 21 | The file of `docvault.accounts.secret-file` holds the secret of the client `docvault-accounts` (section 11.1): 32 or more characters, no space. Else nobody sees the fault before the first deletion of an account waits for its end | `accounts_secret_not_valid` |
+| 22 | `docvault.login.url` is `https` and is the address of a realm: it ends with `/realms/<name>`, without a slash after it. The service sends the secrets of its clients to this address | `login_address_not_valid` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate`, `mark-storage` or `release-garbage` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 

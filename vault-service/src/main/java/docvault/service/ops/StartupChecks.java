@@ -94,6 +94,9 @@ class StartupChecks {
                 new Check(
                         StartFault.LOG_LEVEL_REFUSED,
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
+                new Check(
+                        StartFault.LOGIN_ADDRESS_NOT_VALID,
+                        () -> StartRules.isRealm(config.loginAddress())),
                 new Check(StartFault.ACCOUNTS_SECRET_NOT_VALID, accountsSecret::isValid),
                 new Check(StartFault.CORPUS_KEY_NOT_VALID, corpusKeys::load),
                 new Check(StartFault.PACK_NOT_VALID, packs::open),

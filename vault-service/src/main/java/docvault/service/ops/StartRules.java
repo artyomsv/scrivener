@@ -19,6 +19,10 @@ final class StartRules {
                     "https://[a-z0-9]+(?:-+[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-+[a-z0-9]+)*)*"
                             + "(?::(?<port>[1-9][0-9]{0,4}))?");
 
+    /** The paths of the realm and of its administration are made from it (section 11.1). */
+    private static final Pattern REALM =
+            Pattern.compile("https://[A-Za-z0-9.:\\[\\]-]+(?:/[\\w.~-]+)*/realms/[\\w.~-]+");
+
     private static final int MAX_PORT = 65_535;
 
     /** A browser leaves this port out of the header "Origin". */
@@ -58,6 +62,11 @@ final class StartRules {
         String port = origin.group("port");
         return port == null
                 || (Integer.parseInt(port) <= MAX_PORT && Integer.parseInt(port) != DEFAULT_PORT);
+    }
+
+    /** Without TLS, each one on the way could read the secrets of our clients. */
+    static boolean isRealm(String address) {
+        return REALM.matcher(address).matches();
     }
 
     /** Without a login there is no cookie. With one, the default of Quarkus is not good enough. */

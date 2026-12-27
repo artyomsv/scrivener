@@ -3,6 +3,7 @@ package docvault.service.deletion;
 import static java.net.http.HttpResponse.BodyHandlers.discarding;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import com.sun.net.httpserver.HttpServer;
 import docvault.arch.Covers;
@@ -15,14 +16,16 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import javax.net.ssl.SSLContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** What the client refuses. KeycloakDeletedLoginTest has TLS, the time limit and no connection. */
+/** What the client refuses. KeycloakDeletedLoginTest has TLS and no connection. */
 @Covers("FR-16")
 class TrustedLoginServerTest {
 
@@ -95,6 +98,39 @@ class TrustedLoginServerTest {
         LoginDeletionException refused =
                 assertThrows(LoginDeletionException.class, () -> send("/large"));
         assertEquals(LoginDeletionFault.UNREACHABLE, refused.fault());
+    }
+
+    /** The start of the answer comes at once, and its end never does. */
+    @Test
+    void anAnswerWithoutAnEndIsNotWaitedFor() throws Exception {
+        CountDownLatch end = new CountDownLatch(1);
+        server.createContext(
+                "/slow",
+                exchange -> {
+                    try (exchange) {
+                        exchange.sendResponseHeaders(200, 2);
+                        exchange.getResponseBody().write('T');
+                        exchange.getResponseBody().flush();
+                        end.await();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+        TrustedLoginServer slow =
+                new TrustedLoginServer(SSLContext.getDefault(), Duration.ofSeconds(1));
+        HttpRequest request = HttpRequest.newBuilder(address("/slow")).build();
+        try {
+            LoginDeletionException refused =
+                    assertTimeoutPreemptively(
+                            Duration.ofSeconds(20),
+                            () ->
+                                    assertThrows(
+                                            LoginDeletionException.class,
+                                            () -> slow.send(request)));
+            assertEquals(LoginDeletionFault.UNREACHABLE, refused.fault());
+        } finally {
+            end.countDown();
+        }
     }
 
     private static HttpServer local() throws IOException {

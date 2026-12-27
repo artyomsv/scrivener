@@ -90,12 +90,21 @@ class LoginDeletion {
             throw new LoginDeletionException(LoginDeletionFault.USER_ID_REFUSED);
         }
         String token = token();
-        int status = server.send(request("/" + task.sub(), token).DELETE().build()).status();
-        switch (status) {
-            case DELETED -> {}
-            case NOT_PERMITTED, NOT_FOUND -> checkRight(token);
-            default -> throw fault(status);
+        if (!isDeleted(task, token)) {
+            checkRight(token);
+            // The right can have come back after the first answer. Then the login is still there.
+            isDeleted(task, token);
         }
+    }
+
+    /** False when Keycloak says that the login is not there, or that we may not delete it. */
+    private boolean isDeleted(DeletionTask task, String token) {
+        int status = server.send(request("/" + task.sub(), token).DELETE().build()).status();
+        return switch (status) {
+            case DELETED -> true;
+            case NOT_PERMITTED, NOT_FOUND -> false;
+            default -> throw fault(status);
+        };
     }
 
     /** The realm must know our secret. So another realm at this address cannot say "gone". */

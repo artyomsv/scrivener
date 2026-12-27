@@ -26,9 +26,15 @@ final class TrustedLoginServer implements LoginServer {
     private static final int LARGEST_ANSWER = 64 * 1024;
 
     private final SSLContext trust;
+    private final Duration limit;
 
     TrustedLoginServer(SSLContext trust) {
+        this(trust, LIMIT);
+    }
+
+    TrustedLoginServer(SSLContext trust, Duration limit) {
         this.trust = trust;
+        this.limit = limit;
     }
 
     /** Each question has an own connection. A kept one could be closed at the other end. */
@@ -54,9 +60,9 @@ final class TrustedLoginServer implements LoginServer {
         }
     }
 
-    private static HttpResponse<String> answerOf(CompletableFuture<HttpResponse<String>> answer) {
+    private HttpResponse<String> answerOf(CompletableFuture<HttpResponse<String>> answer) {
         try {
-            return answer.get(LIMIT.toMillis(), TimeUnit.MILLISECONDS);
+            return answer.get(limit.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException _) {
             throw new LoginDeletionException(LoginDeletionFault.UNREACHABLE);
         } catch (InterruptedException _) {

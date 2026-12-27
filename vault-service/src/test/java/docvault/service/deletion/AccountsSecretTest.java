@@ -23,9 +23,10 @@ class AccountsSecretTest {
 
     @TempDir Path folder;
 
-    @Test
-    void theSecretIsReadWithoutTheEndOfTheLine() throws IOException {
-        AccountsSecret secret = of(SHORTEST + "\n");
+    @ParameterizedTest
+    @ValueSource(strings = {"", "\n", "\r\n"})
+    void theSecretIsReadWithoutTheEndOfTheLine(String end) throws IOException {
+        AccountsSecret secret = of(SHORTEST + end);
 
         assertTrue(secret.isValid());
         assertEquals(SHORTEST, new String(secret.bytes(), StandardCharsets.US_ASCII));

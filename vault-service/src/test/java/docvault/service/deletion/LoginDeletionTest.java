@@ -1,5 +1,7 @@
 package docvault.service.deletion;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -28,8 +30,8 @@ class LoginDeletionTest {
 
     private static final String USER = "00000000-0000-4000-8000-000000000001";
     private static final String USERS = "https://localhost:1/TEST/admin/realms/TEST-realm/users";
-    private static final String ASK_TOKEN =
-            "POST https://localhost:1/TEST/realms/TEST-realm/protocol/openid-connect/token";
+    private static final String REALM = "https://localhost:1/TEST/realms/TEST-realm";
+    private static final String ASK_TOKEN = "POST " + REALM + "/protocol/openid-connect/token";
     private static final String DELETE = "DELETE " + USERS + "/" + USER;
     private static final String ASK_RIGHT = "POST " + USERS;
 
@@ -50,9 +52,55 @@ class LoginDeletionTest {
     @ParameterizedTest
     @ValueSource(strings = {"403", "404"})
     void aLoginThatIsNotThereIsGoneWhenTheRightIsThere(String status) {
-        assertEquals("gone", delete(TOKEN, status, "400"));
+        assertEquals("gone", delete(TOKEN, status, "400", status));
 
-        assertEquals(List.of(ASK_TOKEN, DELETE, ASK_RIGHT), asked);
+        assertEquals(List.of(ASK_TOKEN, DELETE, ASK_RIGHT, DELETE), asked);
+    }
+
+    /**
+     * An operator gives the missing right back between the first two questions. So the first answer
+     * was about the right, and the login is still there.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "204, gone",
+        "403, gone",
+        "404, gone",
+        "503, unreachable",
+        "401, token_refused",
+        "200, other"
+    })
+    void aRightThatComesBackDeletesTheLogin(String again, String result) {
+        assertEquals(result, delete(TOKEN, "403", "400", again));
+
+        assertEquals(List.of(ASK_TOKEN, DELETE, ASK_RIGHT, DELETE), asked);
+    }
+
+    /** The memory of the process could go to a disk. The body is read again after the use. */
+    @Test
+    void theSecretAndTheFormAreOverwritten() {
+        byte[] secret = "TEST-secret".getBytes(StandardCharsets.US_ASCII);
+        byte[] form = LoginDeletion.form(secret);
+        List<HttpRequest> sent = new ArrayList<>();
+        LoginDeletion logins =
+                new LoginDeletion(
+                        REALM,
+                        () -> secret,
+                        request -> {
+                            sent.add(request);
+                            assertArrayEquals(form, RequestBody.of(request));
+                            return new Answer(503, "");
+                        });
+
+        assertThrows(LoginDeletionException.class, () -> logins.delete(task(USER)));
+
+        assertAll(
+                () -> assertArrayEquals(new byte[secret.length], secret, "the secret"),
+                () ->
+                        assertArrayEquals(
+                                new byte[form.length],
+                                RequestBody.of(sent.getFirst()),
+                                "the form"));
     }
 
     /** Each of them could also come while the login is still there. */
@@ -143,6 +191,10 @@ class LoginDeletionTest {
         assertFalse(new Answer(200, "CANARY-token").toString().contains("CANARY"));
     }
 
+    private static DeletionTask task(String sub) {
+        return TestLoginDeletion.task(sub, DeletionTarget.ACCOUNT, DeletionStep.ROWS);
+    }
+
     private void assertRefused(DeletionTask task) {
         LoginDeletion logins = with(TOKEN, "204");
 
@@ -157,7 +209,7 @@ class LoginDeletionTest {
     private String deleteUser(String sub, String... answers) {
         LoginDeletion logins = with(answers);
         try {
-            logins.delete(TestLoginDeletion.task(sub, DeletionTarget.ACCOUNT, DeletionStep.ROWS));
+            logins.delete(task(sub));
             return "gone";
         } catch (LoginDeletionException e) {
             return e.fault().toString();
@@ -168,7 +220,7 @@ class LoginDeletionTest {
     private LoginDeletion with(String... answers) {
         Deque<String> next = new ArrayDeque<>(Arrays.asList(answers));
         return new LoginDeletion(
-                "https://localhost:1/TEST/realms/TEST-realm",
+                REALM,
                 () -> "TEST-secret".getBytes(StandardCharsets.US_ASCII),
                 request -> {
                     remember(request);

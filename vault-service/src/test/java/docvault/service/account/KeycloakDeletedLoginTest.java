@@ -23,6 +23,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /**
  * The end of a deletion of an account at the real Keycloak (docs/spec/09, section 11.1). The realm
@@ -85,7 +86,9 @@ class KeycloakDeletedLoginTest {
                 "Keycloak still takes the password of the other one");
     }
 
+    /** The silent server costs 10 seconds. Without this limit the test would never end. */
     @Test
+    @Timeout(120)
     void whileKeycloakIsAwayTheLoginStaysAndGoesLater() throws Exception {
         String sub = sub(logIn("TEST-user-26"));
 
