@@ -1,6 +1,6 @@
 import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { holdPolling } from "../api/changes";
 import { clearAtLock } from "../api/openedData";
 import { makeQueryClient } from "../api/queryClient";
@@ -175,29 +175,23 @@ class TestStepError extends Error {
   override readonly name = "TestStepError";
 }
 
-/** One part of the app cannot clear its data. Returns what the part after it does, and the end. */
+/** Until the end of the test, one part of the app cannot clear its data. Returns the part after it. */
 function breakOneStep() {
   const next = vi.fn();
-  const ends = [
+  onTestFinished(
     clearAtLock(() => {
       throw new TestStepError("CANARY-2");
     }),
-    clearAtLock(next),
-  ];
-  return {
-    next,
-    stop: () => {
-      for (const each of ends) each();
-    },
-  };
+  );
+  onTestFinished(clearAtLock(next));
+  return next;
 }
 
 it("a step that fails stops no other step of a lock", async () => {
   const lines = watchConsole();
-  const { next, stop } = breakOneStep();
+  const next = breakOneStep();
   const { signal } = openPeriod();
   lockPage(client, "USER_LOCK");
-  stop();
   expect(next).toHaveBeenCalledOnce();
   expect(signal.aborted).toBe(true);
   expect(record()).toBeUndefined();
@@ -316,9 +310,8 @@ it("a page that the browser keeps is empty, and it is loaded again at Back", () 
 });
 
 it("a page that the browser keeps is empty, also when one step fails", () => {
-  const { next, stop } = breakOneStep();
+  const next = breakOneStep();
   go("pagehide", true);
-  stop();
   expect(next).toHaveBeenCalledOnce();
   expect(record()).toBeUndefined();
   expect(lockedPage()).toEqual({ isLocked: false, isAway: true });

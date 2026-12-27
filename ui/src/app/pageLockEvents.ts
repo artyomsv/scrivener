@@ -98,7 +98,7 @@ export function listenForLocks(client: QueryClient): () => void {
     if (persisted) loadAgain();
   }
 
-  // Screen X4 then names the class of the fault, and nothing of its message.
+  // Keeps the class of the fault in memory, and nothing of its message. No screen shows it.
   onClearFault(ROOT_HANDLERS.onCaughtError);
   const end = onTabMessage(hear);
   window.addEventListener("pagehide", hide);

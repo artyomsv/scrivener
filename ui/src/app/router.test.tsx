@@ -8,7 +8,15 @@ import {
 } from "@testing-library/react";
 import { StrictMode } from "react";
 import { createMemoryRouter } from "react-router";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { apiFetch } from "../api/apiFetch";
 import { clearAtLock } from "../api/openedData";
 import { makeQueryClient } from "../api/queryClient";
@@ -434,13 +442,14 @@ describe("the shell", () => {
     const client = makeQueryClient();
     await open(DOCUMENT, {}, client);
     await heading("Document");
-    const stop = clearAtLock(() => {
-      throw new TypeError("CANARY-1");
-    });
+    onTestFinished(
+      clearAtLock(() => {
+        throw new TypeError("CANARY-1");
+      }),
+    );
     act(() => {
       lockPage(client, "OTHER_TAB");
     });
-    stop();
     expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
     await heading(UNLOCK);
     expect(lines).toEqual([]);
