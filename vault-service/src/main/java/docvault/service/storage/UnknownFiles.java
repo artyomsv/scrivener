@@ -8,11 +8,10 @@ import docvault.service.log.NumberField;
 import docvault.service.log.SafeLog;
 import docvault.service.storage.dao.FileCheckDao;
 import docvault.service.storage.dao.InstallationDao;
+import docvault.service.storage.dao.UnknownObjectDao;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -31,12 +30,6 @@ public class UnknownFiles {
     /** The most files of one page. S3 gives not more. */
     static final int PAGE = 1_000;
 
-    /** L76. */
-    static final Duration WAIT = Duration.ofDays(7);
-
-    /** L77. */
-    static final Duration AFTER_MARKER = Duration.ofDays(35);
-
     /** L78. */
     static final int ALWAYS_PERMITTED = 3;
 
@@ -49,28 +42,11 @@ public class UnknownFiles {
     /** L79. */
     static final Duration COUNT_LATE = Duration.ofDays(3);
 
+    /** L80. Longer without a full count, and nobody knows what was in between. */
+    static final Duration COUNT_GAP = Duration.ofDays(2);
+
     /** With so many the brake stops anyway, so the rest is not looked at a second time. */
     private static final int LOOKED_AT_TWICE = 5 * MOST_PERMITTED;
-
-    /** The numbers of one round. */
-    private static final class Count {
-        private long files;
-        private long withoutRow;
-        private long due;
-        private long otherKeys;
-
-        /** True when the work ended before the last page. Then the numbers say nothing. */
-        private boolean isCut;
-
-        /**
-         * The answer before the list. The first upload of all can end while it is read, and then an
-         * empty list is no fault.
-         */
-        private boolean hadStored;
-
-        /** Not more than one page. The next round takes the others. */
-        private final List<ObjectName> old = new ArrayList<>();
-    }
 
     private final GarbageRows rows;
     private final Supplier<FileList> bucket;
@@ -81,9 +57,14 @@ public class UnknownFiles {
 
     /** The start checks open the storage later, so each round asks for it. */
     @Inject
-    UnknownFiles(Sql sql, FileCheckDao check, InstallationDao installation, Storage storage) {
+    UnknownFiles(
+            Sql sql,
+            FileCheckDao check,
+            InstallationDao installation,
+            UnknownObjectDao unknown,
+            Storage storage) {
         this(
-                new GarbageRows.InDatabase(sql, check, installation),
+                new GarbageRows.InDatabase(sql, check, installation, unknown),
                 storage::fileList,
                 storage::files);
     }
@@ -110,22 +91,22 @@ public class UnknownFiles {
     }
 
     private boolean round(boolean mayDelete, BooleanSupplier mayWork) {
-        Count count = new Count();
         try {
             if (isStopOwed) {
                 keepStop();
             }
-            count.hadStored = rows.hasStored();
-            read(count, mayWork);
+            // The first upload of all can end during the list. Then an empty list is no fault.
+            boolean hadStored = rows.hasStored();
+            UnknownCount count = read(mayWork);
             if (count.isCut || !mayWork.getAsBoolean()) {
                 return false;
             }
-            Optional<UnknownStop> stop = stop(count, mayDelete);
+            Optional<UnknownStop> stop = stop(count, hadStored, mayDelete);
             write(count, stop);
             if (stop.isPresent()) {
                 keepStop();
             }
-            rows.setCounted();
+            rows.setCounted(count.withoutRow(), count.kept(), count.fresh());
             return stop.isPresent() || !mayDelete || delete(count, mayWork);
         } catch (RuntimeException e) {
             if (mayWork.getAsBoolean()) {
@@ -157,10 +138,11 @@ public class UnknownFiles {
         }
     }
 
-    private void read(Count count, BooleanSupplier mayWork) {
+    /** A stop does not end the wait of a file, but a gap between two counts starts it anew. */
+    private UnknownCount read(BooleanSupplier mayWork) {
         FileList list = bucket.get();
-        Instant now = rows.now();
-        boolean isMarkerOld = list.markedAt().isBefore(now.minus(AFTER_MARKER));
+        UnknownCount count =
+                new UnknownCount(rows.now(), list.markedAt(), rows.remembered(COUNT_GAP));
         list.visit(
                 PAGE,
                 page -> {
@@ -168,17 +150,10 @@ public class UnknownFiles {
                         count.isCut = true;
                         return false;
                     }
-                    for (ListedFile file : withoutRow(list, count, page)) {
-                        count.withoutRow++;
-                        if (isMarkerOld && file.changed().isBefore(now.minus(WAIT))) {
-                            count.due++;
-                            if (count.old.size() < PAGE) {
-                                count.old.add(file.name().orElseThrow());
-                            }
-                        }
-                    }
+                    withoutRow(list, count, page).forEach(count::add);
                     return true;
                 });
+        return count;
     }
 
     /**
@@ -186,7 +161,7 @@ public class UnknownFiles {
      * read, and a running upload always has its row. A deletion takes the file first and then its
      * row. So a file without a row is looked at again: it can be gone since the page was read.
      */
-    private List<ListedFile> withoutRow(FileList list, Count count, List<ListedFile> page) {
+    private List<ListedFile> withoutRow(FileList list, UnknownCount count, List<ListedFile> page) {
         List<ListedFile> ours = page.stream().filter(file -> file.name().isPresent()).toList();
         count.files += ours.size();
         count.otherKeys += page.size() - ours.size();
@@ -197,27 +172,27 @@ public class UnknownFiles {
                 rows.known(ours.stream().map(file -> file.name().orElseThrow()).toList());
         List<ListedFile> unknown =
                 ours.stream().filter(file -> !known.contains(file.name().orElseThrow())).toList();
-        return count.withoutRow + unknown.size() > LOOKED_AT_TWICE
+        return count.withoutRow() + unknown.size() > LOOKED_AT_TWICE
                 ? unknown
                 : unknown.stream().filter(file -> list.isThere(file.name().orElseThrow())).toList();
     }
 
     /**
-     * Files that still wait count too, so for new files the line comes days before a deletion. Not
-     * for old ones: the wait is the age of the file, not the time since its row is missing.
+     * Files that still wait count too, so the line comes days before a deletion could start.
      *
+     * @param hadStored the answer before the list was read
      * @param mayDelete while it is false, an earlier stop has nothing to stop. So it gives no line
      */
-    private Optional<UnknownStop> stop(Count count, boolean mayDelete) {
+    private Optional<UnknownStop> stop(UnknownCount count, boolean hadStored, boolean mayDelete) {
         GarbageState state = rows.state();
-        boolean isNormal = count.withoutRow <= permitted(count.files);
+        boolean isNormal = count.withoutRow() <= permitted(count.files);
         Optional<UnknownStop> stop = Optional.empty();
         boolean hasStored = rows.hasStored();
-        if (count.files == 0 && count.hadStored && hasStored) {
+        if (count.files == 0 && hadStored && hasStored) {
             stop = Optional.of(UnknownStop.STORAGE_EMPTY);
-        } else if (count.withoutRow > 0 && !hasStored) {
+        } else if (count.withoutRow() > 0 && !hasStored) {
             stop = Optional.of(UnknownStop.NO_ROWS);
-        } else if (!isNormal && count.withoutRow > state.permitted()) {
+        } else if (!isNormal && count.withoutRow() > state.permitted()) {
             stop = Optional.of(UnknownStop.TOO_MANY);
         }
         if (stop.isPresent()) {
@@ -225,7 +200,7 @@ public class UnknownFiles {
         }
         if (state.permitted() > 0) {
             // It shrinks with the files, and a typing error of the person lasts only until here.
-            rows.lowerPermission(isNormal ? 0 : (int) count.withoutRow);
+            rows.lowerPermission(isNormal ? 0 : (int) count.withoutRow());
         }
         return state.isStopped() && mayDelete
                 ? Optional.of(UnknownStop.NOT_RELEASED)
@@ -236,11 +211,11 @@ public class UnknownFiles {
      * The database is asked again directly before each file. A file with a fault of its own does
      * not stop the others.
      */
-    private boolean delete(Count count, BooleanSupplier mayWork) {
+    private boolean delete(UnknownCount count, BooleanSupplier mayWork) {
         long gone = 0;
         ObjectStoreException fault = null;
         try {
-            for (ObjectName name : count.old) {
+            for (ObjectName name : count.due()) {
                 if (!mayWork.getAsBoolean()) {
                     return false;
                 }
@@ -283,12 +258,13 @@ public class UnknownFiles {
         return Math.clamp(files * PERCENT / 100, ALWAYS_PERMITTED, MOST_PERMITTED);
     }
 
-    private static void write(Count count, Optional<UnknownStop> stop) {
+    private static void write(UnknownCount count, Optional<UnknownStop> stop) {
         Field[] numbers = {
             new NumberField(NumberField.Name.FILES, count.files),
-            new NumberField(NumberField.Name.WITHOUT_ROW, count.withoutRow),
-            new NumberField(NumberField.Name.DUE, count.due),
-            new NumberField(NumberField.Name.OTHER_KEYS, count.otherKeys)
+            new NumberField(NumberField.Name.WITHOUT_ROW, count.withoutRow()),
+            new NumberField(NumberField.Name.DUE, count.due().size()),
+            new NumberField(NumberField.Name.OTHER_KEYS, count.otherKeys),
+            new NumberField(NumberField.Name.LEFT_OUT, count.leftOut())
         };
         if (stop.isEmpty()) {
             SafeLog.info(LogEvent.OBJECT_GARBAGE_COUNTED, numbers);

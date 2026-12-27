@@ -356,7 +356,8 @@ Rules for the second wall:
 | Deletion task | ID, vault ID, `sub`, target type and ID, step, state, times | (nothing) |
 | Idempotency key | `sub`, hash of the key, check value of the request, route name, record ID, end time | (nothing) |
 | Mail queue (later) | ID, `sub`, message code, state, times | (nothing) |
-| Installation | ID, one row, time of the marker, server of the ID, stop of a deletion, number of files that a person permitted, time of the last count of the bucket | (nothing) |
+| Installation | ID, one row, time of the marker, server of the ID, stop of a deletion, number of files that a person permitted, time of the last count of the bucket, number of files without a row | (nothing) |
+| File without a row | Random name of the file, time since its row is missing | (nothing) |
 | Runner state | Runner ID, version, times, age of the virus signatures, number of sandboxes | (nothing) |
 | Access log | Number, time, random log ID of the user, action, reason of a lock, record ID, session ID | (no content) |
 | Corpus | All: it is public. Also who approved and when | The approval signs the file hash and all fields of FR-51. The signing key is a server secret. It protects against a changed database, not against a stolen server secret |
@@ -438,4 +439,4 @@ Deleting an account (FR-16), in this order. Each step can be repeated:
 
 **Delete list:** it is stored outside the database backup: vault ID, record or method ID, time; for 40 days (T). After a restore it is applied before any login. If an unlock method was replaced after the backup, the old one is refused, and the key change runs again at the next unlock with the other method. The user then makes the missing method new. The restore test proves this.
 
-Deleting one document deletes its data keys first, then the file. The original file of a split scan stays until the last of its documents is deleted.
+Deleting one document deletes its data keys and rows first, then writes its entry in the delete list, then deletes the file. So a restore does not bring it back while the file waits. The original file of a split scan stays until the last of its documents is deleted.

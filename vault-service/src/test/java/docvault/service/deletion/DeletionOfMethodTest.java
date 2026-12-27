@@ -9,7 +9,9 @@ import docvault.service.storage.StoreFault;
 import io.vertx.core.json.JsonObject;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -55,8 +57,14 @@ class DeletionOfMethodTest {
 
         LogLines.of(() -> test.run().round());
 
-        assertEquals(1, test.list.entries.size());
-        assertTrue(test.list.entries.values().iterator().next().contains(method.toString()));
+        assertEquals(
+                Set.of(method.toString(), upload.toString()),
+                test.list.entries.values().stream()
+                        .map(entry -> new JsonObject(entry).getString("targetId"))
+                        .collect(Collectors.toSet()));
+        assertEquals(
+                List.of("LISTED DONE", "LISTED RUNNING"),
+                test.states(user).stream().sorted().toList());
     }
 
     /** After a restore, the method list still needs the row. Only a key change may delete it. */

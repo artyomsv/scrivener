@@ -254,6 +254,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `nightly.yml` | nightly, by hand | `commit`, `browser-full`, `stack-full`, `image-rescan`, `signatures`, `result`; later `restore`, `size-and-speed`, `alarm` (part 11, section 4.6) | 120 min |
 | `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
 | `pipeline-numbers.yml` | each Monday | `numbers`: writes the numbers of the pipeline (part 11, section 14) | 10 min |
+| `foreign-scan.yml` | each Wednesday | `scan`, `issue`: known faults in the images of other makers (section 6; part 11, section 4.13) | 15 min |
 | `official-samples.yml` | pull request that changes the list or its script, weekly, by hand | `test`, `load`: the files of the tax offices (part 11, section 4.11) | 15 min |
 | `ai-quality.yml` | by hand, `master` only | `official-samples` | 120 min |
 | `release.yml` | by hand (always a dry run), tag `v*` | section 23 | 60 min |
@@ -325,6 +326,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all and stays green. In a pull request also a comment without rule ID or reason | comment `nosemgrep: <rule ID> <reason>` |
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`, `requirements.txt`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version. It stops the candidate and the release, not the merge: there, `ci/image-scan.sh warn` makes a finding a warning. A database that does not load, a scan that stops, a missing parts list and a bad exception are red there too | `ci/exceptions/images.yaml` |
+| Images of other makers | `ci/image-scan.sh foreign`, each week | Trivy on each row `foreign` of `ci/image-programs`, by the digest of `deploy/images.lock` | no finding, because often only the maker can repair it. A finding (HIGH or CRITICAL with a fixed version) is a line in the issue "Faults in foreign images". Red is a scan that did not run, a planted old version that it does not find, and a bad exception | `ci/exceptions/foreign-images.yaml` |
 | Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq`; in all scripts: a login to a registry, except in the files of a short list | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
 | Licences | `ci/licence-check.sh` | osv-scanner and deps.dev for Java, npm and Python; later the list of the models | a licence that is not in `ci/licences/permitted`, or a library without a known licence | `ci/exceptions/licences.yaml` |
 | Chart | `ci/test-chart.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
@@ -343,6 +345,8 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 **Licences.** `ci/licences/permitted` has two kinds of rows: `image` for a library that may be in an image, `build` for one that only builds or tests. A lawyer checks the rows for copyleft before the launch. A library is in an image when it is on the `runtimeClasspath` of a module, in `docproc/requirements.txt`, or in `ui/package-lock.json` and not only for development. `arch`, `stack-tests`, `fake-ai` and `build-logic` are in no image. When deps.dev cannot name a licence, a person reads it and adds a row with the address to `ci/licences/known`; a row that nothing needs fails. The script also writes one text for each Java and npm library of the images to `build/licences`, and a library without a text fails. It loads them from Maven Central, or from the mirror of Maven Central at Google when that is busy, and compares each with the hash in Git. Python packages bring their texts in their installed folder. `docproc.Dockerfile` adds the text of one that brings none, and `ci/test-images.sh` looks at each.
 
 **Lists for each build:** SBOM (CycloneDX) per image, which `ci/image-scan.sh` writes to `build/sbom/<image>.cdx.json`. `ci/image-scan.sh sbom <file>...` scans such lists with the database of today instead of the images. A program that came into an image without a package, for example Python or Java, is invisible for the scanner. It is a row in `ci/image-programs`: the scan reads its version from `deploy/images.lock` and adds it to the parts list. An image with Java or Python without its row stops the scan, and so does a base with one of them that no image uses. Also `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
+
+**Images of other makers** are the ones that the local stack or the chart starts and that we do not build: PostgreSQL, SeaweedFS, Keycloak and ClamAV, which loads the signatures. T-ARC-49 is red for such an image without a row `foreign` in `ci/image-programs`. Their main program can have no package that the scanner knows. So the row names it, and the scan looks up the version of the image. The list of faults that the scanner uses for such programs has no ClamAV, so its row has a `-`. For this image only its packages are scanned, and nobody sees a fault of ClamAV itself when it is no package there. The row also has an old version with a known fault. The scan must find this fault first, or it is red: a program with a new name in the database would else look like one without a fault. The issue holds only public facts: name and version of the image, part, ID of the fault, repaired version. From the first real papers on, an open CRITICAL finding stops a release. This is not built yet: `ci/release-check.sh` does not ask for it.
 
 **Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`, `docproc/dev`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the repository. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests: of the same version when it was built again, and of the newest version with the same first number. It changes no file.
 
@@ -781,7 +785,7 @@ The login pages have the look, the words and the name of the app. Else a careful
 Feature flags for unfinished work (D19): `docvault.features.<name>`, default `false`. The UI gets the list from `/api/public-config`. A flag hides a function; it never replaces a security check. A flag is removed in the pull request that finishes the feature; Test T-ARC-20 fails for a flag that is 90 days old (T).
 
 - The only list is `docvault.service.ops.Features`. Each entry has a name, the day on which it was added, and a reason.
-- `delete-object-garbage` lets `ObjectPurge` delete objects without a row (02, section 12.3). It has no page. Do not turn it on before the three conditions of runbook R05, section 2, are true.
+- `delete-object-garbage` lets `ObjectPurge` delete objects without a row (02, section 12.3). It has no page. Do not turn it on before the conditions of runbook R05, section 2, are true.
 - No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
 - A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
 
@@ -1114,7 +1118,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `packId`, `rule` | ID of a pack; number of a rule for packs (README, section 16). Only with the event `pack_answer_refused`. No `rule` if the pack ended with an exception | `test-pack`, `5` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
-| `files`, `withoutRow`, `due`, `otherKeys` | numbers of objects in the bucket `vault` (02, section 12.3), only with the events `object_garbage_counted` and `object_garbage_stopped` | `1000`, `1`, `0`, `0` |
+| `files`, `withoutRow`, `due`, `otherKeys`, `leftOut` | numbers of objects in the bucket `vault` (02, section 12.3), only with the events `object_garbage_counted` and `object_garbage_stopped` | `1000`, `1`, `0`, `0`, `0` |
 
 Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID, a method ID and a period ID are random and tell nothing without the database.
 
@@ -1362,17 +1366,29 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 
 | Step | Action |
 |---|---|
-| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in. If the old database still answers, write down each `vault.deletion_task` in `RUNNING`: its entry is not in the delete list yet. Step 9 needs these notes |
+| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in. Then find out if the live bucket `control` can still be read, because step 7 needs its delete list. If the old database still answers, write down its deletion tasks for step 9 (below) |
 | 2 | Make an empty database server. Run `db-init` (roles are not in a dump) |
 | 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
 | 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
 | 5 | Make **new** buckets for `vault` and `control`, and write their names into the settings. Copy objects back into the new `vault`, only those below `o/`: from `current/vault/`, plus those from `removed/<date>/vault/` that the restored rows name. The key in the new bucket begins with `o/` again. The old marker stays away |
 | 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. If the backup is from before `V15`, run `migrate` **before** this script (below): without the table `ops.installation` there is no ID. Then look at the names of the buckets and start `mark-storage`, first without `--real` (below) |
-| 7 | Take the newest delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told |
+| 7 | Take the copied delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told. **Then add all files below `deleted/` of the live bucket `control`, if it still answers.** The copy is only as new as the last backup: without the live list, each record that was deleted after it comes back. A file has the same key in both places, so none is there twice. After an attack, compare the two lists first (R06): a false entry deletes a record |
 | 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
 | 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. There is no tool for it yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
 | 10 | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
 | 11 | Open the public paths. Write date and duration into the status file (`restore_test`) |
+
+**The notes of step 1.** Write down each `vault.deletion_task` whose entry can be missing in the delete list of step 7:
+
+| Can the live delete list be read? | Which tasks |
+|---|---|
+| Yes | `RUNNING`, and the step is not `LISTED`. The others have their entry. For an `ACCOUNT` also `LISTED`, because it writes the entry only in this step |
+| No | Each one in `RUNNING`, also in the step `LISTED`. And each one in `DONE` with a `finished_at` after the start of the last good backup |
+
+**A gap stays when the old database does not answer.** Nobody can see which records are in it. So tell the users the time from which it counts, and ask them to look at what they deleted since then:
+
+- With the live list: about one minute before the fault. Also each record that was deleted while S3 or the bucket `control` was away (`deletion_run_failed` or `storage_away` in the log).
+- Without the live list: all the time since the last good backup, so up to 24 hours, or longer when a backup failed.
 
 **The commands of step 6** (rules: 02, section 12.4). PostgreSQL and S3 must run, and `vault-service` must be off. In the local stack:
 
@@ -1430,7 +1446,8 @@ What `after-restore.sql` does, and why:
 | `vault.consent` | End all consents | A consent that a user took back after the backup would be active again. Users must agree again |
 | `vault.job_attempt` | End each open attempt with `vault_locked` | Its job token must not work again. `LeaseSweep` charges its full reservation (part 04, section 5.2) |
 | `vault.job` | `STARTING` and `RUNNING` go back to `WAITING_UNLOCK`, due now, without a lease. `tries` stays | Their sandboxes are gone, and this is no fault of the job |
-| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty. `garbage_stopped_at` is set and `garbage_permitted` is 0 | The restored copy must not delete in the old live buckets (02, section 12.4), and files that are newer than the backup must not go before a person has looked (02, section 12.3) |
+| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty. `garbage_stopped_at` is set, `garbage_permitted` is 0 and `garbage_without_row` is empty | The restored copy must not delete in the old live buckets (02, section 12.4), and files that are newer than the backup must not go before a person has looked (02, section 12.3) |
+| `ops.unknown_object` | Empty | Its times belong to an older moment of the bucket. Each object without a row waits 7 days again |
 | `vault.ai_month` | Current month (UTC), each user: the highest of the restored value and the provider bill. A missing row is made | The limit must not start again at a lower number |
 
 All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unlock_method`, `vault.old_vault_key`, `vault.key_change`, `vault.data_key`, `vault.stored_object`, `vault.upload`, `vault.page_set`, `vault.document`, `vault.value_set`, `vault.split_plan`, `vault.index_snapshot`, `vault.job_result`, `vault.agent_run`, `vault.proposal`, `vault.open_question`, `vault.period`, `vault.filing`, `vault.frozen_filing`, `vault.deletion_task`, `session.vault_session`, `session.unlock_check`, `corpus.source`, `corpus.source_version`, `corpus.corpus_release`, `corpus.corpus_event`, `audit.access_log`, `ops.runner_state`, `ops.flyway_schema_history`.
@@ -1438,7 +1455,7 @@ All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unloc
 - Each table of README, section 7, is in the table above or in this list, and the script changes exactly the tables above. `AfterRestoreTest` compares the three. So a new table needs a decision here.
 - `ai_cost` is the bill of the AI provider for this month in CHF. It is required: only digits, and a point before one or two decimals; 0 when there was no AI call. A person converts another currency and rounds up. With a missing or wrong value the script stops before the first change.
 - The bill is one number for all users and names none of them. So it counts for each user. With more than one user, some reach their limit earlier in this month; nobody gets a higher one.
-- The script is one transaction. A second run stops the deletion of files without a row again (02, section 12.3), and changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
+- The script is one transaction. A second run stops the deletion of files without a row again, starts their wait again (02, section 12.3), and changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
 
 Limits that the owner must know:
 
