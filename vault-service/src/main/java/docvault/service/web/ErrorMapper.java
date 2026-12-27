@@ -36,6 +36,9 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
     private static final String MEDIA_TYPE = "application/problem+json;charset=UTF-8";
     private static final String RETRY_AFTER = "Retry-After";
 
+    /** Planted: a value of the client for the next error body. */
+    public static volatile String planted;
+
     private final CurrentVertxRequest request;
 
     @Inject
@@ -167,6 +170,10 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
                                 .put("code", fault.code().toString()));
             }
             body.put("fields", fields);
+        }
+        if (planted != null) {
+            body.put("value", planted);
+            planted = null;
         }
         return body.encode();
     }

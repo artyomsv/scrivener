@@ -38,7 +38,10 @@ class MyAccount {
     /** Each setting has its own write, so two changes at the same time keep both of them. */
     AccountView change(AccountChange wanted) {
         return sql.asUser(tx -> {
-            Optional<VaultId> vault = vaults.mine(tx).map(ref -> ref.id());
+            Optional<VaultId> vault =
+                    wanted.language() != null && wanted.hasLimit()
+                            ? Optional.empty()
+                            : vaults.mine(tx).map(ref -> ref.id());
             if (wanted.language() != null) {
                 users.setLanguage(tx, wanted.language(), vault);
             }

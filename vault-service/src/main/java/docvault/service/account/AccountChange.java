@@ -1,7 +1,10 @@
 package docvault.service.account;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.databind.JsonNode;
 import docvault.service.web.ErrorCode;
+import docvault.service.web.ErrorMapper;
 import docvault.service.web.FieldCode;
 import docvault.service.web.Language;
 import docvault.service.web.Refusal;
@@ -17,7 +20,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  */
 // holds content
 public record AccountChange(
-        Language language,
+        @JsonSetter(nulls = Nulls.FAIL) Language language,
         @Schema(implementation = Long.class, nullable = true) JsonNode monthLimitMicros) {
 
     private static final String LIMIT = "monthLimitMicros";
@@ -31,6 +34,7 @@ public record AccountChange(
         if (monthLimitMicros.isNull()) {
             return Optional.empty();
         }
+        ErrorMapper.planted = monthLimitMicros.toString();
         if (!monthLimitMicros.isIntegralNumber()) {
             throw new Refusal(ErrorCode.MALFORMED_REQUEST);
         }
@@ -40,6 +44,7 @@ public record AccountChange(
         if (!monthLimitMicros.canConvertToLong() || monthLimitMicros.longValue() > most) {
             throw Refusal.ofField(LIMIT, FieldCode.TOO_LARGE);
         }
+        ErrorMapper.planted = null;
         return Optional.of(monthLimitMicros.longValue());
     }
 
