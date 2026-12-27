@@ -1,5 +1,7 @@
 package docvault.service.document;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import docvault.service.account.TestUsers;
 import docvault.service.db.Tx;
 import docvault.service.deletion.DeletionTarget;
@@ -13,6 +15,7 @@ import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultRef;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,6 +56,18 @@ public final class UploadRows {
                                         statement -> statement.setString(1, upload),
                                         row -> row.getString(1))
                                 .orElseThrow());
+    }
+
+    /** Some states come a moment after the answer, or after the end of the connection. */
+    static void waitFor(TestUsers users, String sub, String upload, String expected)
+            throws InterruptedException {
+        Instant end = Instant.now().plus(Duration.ofSeconds(10));
+        String state = state(users, sub, upload);
+        while (!state.equals(expected) && Instant.now().isBefore(end)) {
+            Thread.sleep(50);
+            state = state(users, sub, upload);
+        }
+        assertEquals(expected, state);
     }
 
     /** An announced upload of the user of this transaction. It takes {@link #CONTENT}. */
