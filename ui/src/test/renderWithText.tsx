@@ -9,7 +9,7 @@ export async function renderWithText(
   element: ReactElement,
   language: Language,
 ): Promise<RenderResult> {
-  await loadTexts(["unlock", "setup"]);
+  await loadTexts(["unlock", "setup", "settings"]);
   await switchLanguage(language);
   return render(<LanguageProvider>{element}</LanguageProvider>);
 }
