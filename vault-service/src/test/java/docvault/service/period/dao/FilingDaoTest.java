@@ -220,7 +220,7 @@ class FilingDaoTest {
                         Optional.empty(),
                         Optional.of("CANARY-note"));
         return new FilingContentV1(
-                UUID.randomUUID(), "CANARY-version", List.of(entry), Optional.empty());
+                new UUID(0, 1), "CANARY-version", List.of(entry), Optional.empty());
     }
 
     private static byte[] withoutALock(byte[] opened) {
