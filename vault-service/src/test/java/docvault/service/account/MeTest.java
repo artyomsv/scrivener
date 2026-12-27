@@ -78,11 +78,14 @@ class MeTest {
                         """
                         {"appState": "NO_VAULT", "roles": [], "language": "en", "version": "local"}
                         """);
-        assertEquals(expected, browser.me());
+        JsonObject first = browser.me();
         String logUserId = users.logUserIdOf(sub);
-        assertEquals(expected, browser.me());
-        assertEquals(
-                expected, TestBrowser.open().logIn(TestBrowser.person(sub, "TEST-sid-2"), "").me());
+        assertEquals(first, browser.me());
+        JsonObject otherLogin =
+                TestBrowser.open().logIn(TestBrowser.person(sub, "TEST-sid-2"), "").me();
+        assertNotEquals(takeMark(first), takeMark(otherLogin));
+        assertEquals(expected, first);
+        assertEquals(expected, otherLogin);
 
         assertEquals(List.of("en ACTIVE"), users.rowsOf(sub));
         assertEquals(logUserId, users.logUserIdOf(sub));
@@ -220,6 +223,8 @@ class MeTest {
                 new JsonObject(
                         TestBrowser.okay(
                                 browserOfB.get(ME, "sub", a, "X-Forwarded-User", a, "X-User", a)));
+        // The mark is of B's own login.
+        assertNotEquals(before.getString("loginMark"), takeMark(answer));
 
         assertEquals(
                 new JsonObject(
@@ -232,6 +237,13 @@ class MeTest {
         assertEquals(List.of("de ACTIVE"), users.rowsOf(a));
         assertEquals(List.of("en ACTIVE"), users.rowsOf(b));
         assertNotEquals(users.logUserIdOf(a), users.logUserIdOf(b));
+    }
+
+    /** The rest of the answer is then the same for each login. */
+    private static String takeMark(JsonObject me) {
+        String mark = (String) me.remove("loginMark");
+        assertTrue(mark.matches("[A-Za-z0-9_-]{22}"), "16 bytes");
+        return mark;
     }
 
     private static TestBrowser logIn(String sub) throws Exception {
