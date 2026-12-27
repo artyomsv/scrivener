@@ -124,13 +124,13 @@ export function useNewCode(onRestarted: () => void): NewCode {
 
   async function makeVault(restart: boolean): Promise<void> {
     // A restart deletes the old vault with its session.
-    const endHold = holdActivity();
+    holdActivity();
     const { id } = await apiFetch("/api/vault", {
       method: "POST",
       json: restart ? { restart } : {},
       userAction: true,
       idempotencyKey: vaultKeys.current[restart ? "restart" : "make"],
-    }).finally(endHold);
+    });
     vaultKeys.current = { make: newKey(), restart: newKey() };
     methodKey.current = newKey();
     isMade.current = true;

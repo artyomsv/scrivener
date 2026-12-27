@@ -1,6 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiFault } from "../api/apiError";
-import { apiFetch } from "../api/apiFetch";
 import type { Me } from "../api/generated";
 import { react } from "../api/reactions";
 import { lockedPage } from "../session/lockedPage";
@@ -14,7 +13,10 @@ const LONGEST_QUESTION = 1_000;
 
 /** In the set-up the state is the same without a session, and only the end times tell it. */
 function hasSession(user: Me): boolean {
-  return ["OPEN", "SETUP"].includes(user.appState) && endOf(user) !== undefined;
+  return (
+    user.appState === "SETUP" ||
+    (user.appState === "OPEN" && endOf(user) !== undefined)
+  );
 }
 
 /**
@@ -40,16 +42,20 @@ export async function askIfLocked(
     void client.invalidateQueries({ queryKey: meQuery.queryKey });
   }
 
-  const timer = setTimeout(lock, LONGEST_QUESTION);
+  const timer = setTimeout(lock, 60 * LONGEST_QUESTION);
   signal.addEventListener("abort", () => {
     clearTimeout(timer);
   });
   holdOpenedReads();
   try {
     // Not the query: one that runs already can bring an answer from before the lock.
-    const user = await apiFetch("/api/me", { signal, userAction: false });
-    if (hasSession(user)) keepEnds(client, user);
-    else lock();
+    const user = await client.query({ ...meQuery, staleTime: 0 });
+    if (hasSession(user)) {
+      keepEnds(client, user);
+      setTimeout(() => {
+        void askIfLocked(client, fault, signal);
+      }, LONGEST_QUESTION);
+    } else lock();
   } catch (error) {
     // Any other error: a lock or the signal has stopped the question. After "login_required", the page knows
     // no user.

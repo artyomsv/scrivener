@@ -59,7 +59,6 @@ export function watchActivity(client: QueryClient): () => void {
         json: {},
         signal,
         userAction: true,
-        ownCode: "vault_locked",
       });
       keepEnds(client, answer);
     } catch (fault) {

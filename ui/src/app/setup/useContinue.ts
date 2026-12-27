@@ -18,15 +18,9 @@ export function useContinue({ goTo, readAgain }: NewCode): Continue {
   const [isRunning, setRunning] = useState(false);
   const endHold = useRef<() => void>(undefined);
   function end(): void {
-    endHold.current?.();
     setRunning(false);
   }
-  useEffect(
-    () => () => {
-      endHold.current?.();
-    },
-    [],
-  );
+  useEffect(() => () => undefined, []);
   return {
     isRunning,
     startCheck: (methodKind) => {
