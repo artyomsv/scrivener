@@ -56,6 +56,7 @@ class MarkStorageTest {
         assertEquals(2, lines.getLast().getInteger("count"));
         assertTrue(vault.isMarkerOf(installation.id) && control.isMarkerOf(installation.id));
         assertTrue(installation.isMarked);
+        assertTrue(installation.isStopped, "the database is empty, and the bucket is not");
 
         run("--real");
         assertEquals(2, vault.writes + control.writes, "a good marker stays");

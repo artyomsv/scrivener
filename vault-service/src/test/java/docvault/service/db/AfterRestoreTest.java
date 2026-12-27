@@ -46,6 +46,14 @@ class AfterRestoreTest {
 
     private static final String MONTH = "date_trunc('month', now() AT TIME ZONE 'UTC')::date";
 
+    private static final String INSTALLATION =
+            "SELECT id, marked_at IS NULL, garbage_stopped_at IS NULL, garbage_permitted"
+                    + " FROM ops.installation";
+
+    private static final String UNKNOWN =
+            "SELECT count(o), max(garbage_without_row) FROM ops.installation"
+                    + " LEFT JOIN ops.unknown_object o ON true";
+
     private static final String COSTS =
             "SELECT string_agg(concat_ws(' ', sub, month = "
                     + MONTH
@@ -126,20 +134,42 @@ class AfterRestoreTest {
     /** Else a restored copy could delete in the old live buckets (part 02, section 12.4). */
     @Test
     void aRestoredDatabaseIsANewInstallation() throws Exception {
-        String old = database.ask("SELECT id, marked_at IS NULL FROM ops.installation");
-        assertTrue(old.endsWith("|t"), old);
+        // As after the first marker of a new installation.
+        database.ask("UPDATE ops.installation SET garbage_stopped_at = NULL");
+        String old = database.ask(INSTALLATION);
+        assertTrue(old.endsWith("|t|t|0"), old);
 
         assertWorks(database.runScript("-v", "ai_cost=0"));
-
-        String restored = database.ask("SELECT id, marked_at IS NULL FROM ops.installation");
-        assertTrue(restored.endsWith("|f"), "the service never writes the marker by itself");
+        String restored = database.ask(INSTALLATION);
+        assertTrue(restored.endsWith("|f|f|0"), "a person must do the rest");
         assertNotEquals(id(old), id(restored));
 
         // The dump of a restored database holds the number of its server.
         database.ask("UPDATE ops.installation SET made_for = 'TEST-other', marked_at = 'epoch'");
+        database.ask("UPDATE ops.installation SET garbage_permitted = 5");
         assertWorks(database.runScript("-v", "ai_cost=0"));
         assertNotEquals(id(restored), database.ask("SELECT id FROM ops.installation"));
         assertEquals("t", database.ask("SELECT marked_at = 'epoch' FROM ops.installation"));
+        assertTrue(database.ask(INSTALLATION).endsWith("|f|f|0"));
+    }
+
+    /** The second backup can hold the name of this database and the release of a person. */
+    @Test
+    void aSecondRestoreIntoTheSameDatabaseStopsTheDeletionAgain() throws Exception {
+        assertWorks(database.runScript("-v", "ai_cost=0"));
+        String restored = database.ask(INSTALLATION);
+        String madeFor = database.ask("SELECT made_for FROM ops.installation");
+        assertEquals("0|", database.ask(UNKNOWN));
+        database.addRows();
+        database.ask(
+                "UPDATE ops.installation SET garbage_stopped_at = NULL, garbage_permitted = 5,"
+                        + " marked_at = 'epoch', made_for = '%s', id = '%s'"
+                                .formatted(madeFor, id(restored)));
+        assertEquals("1|7", database.ask(UNKNOWN));
+        assertWorks(database.runScript("-v", "ai_cost=0"));
+
+        assertEquals(id(restored) + "|f|f|0", database.ask(INSTALLATION));
+        assertEquals("0|", database.ask(UNKNOWN), "each wait starts again");
     }
 
     private static String id(String row) {
