@@ -5,14 +5,24 @@ import docvault.crypto.KeyBytes;
 import docvault.crypto.LockContext;
 import docvault.crypto.NotOpened;
 import docvault.crypto.Suite1;
+import docvault.service.content.ContentRefusedException;
 import docvault.service.content.RecordFormat;
 import docvault.service.db.Tx;
+import docvault.service.log.Field;
+import docvault.service.log.IdField;
+import docvault.service.log.LogEvent;
+import docvault.service.log.RecordField;
+import docvault.service.log.RecordType;
+import docvault.service.log.SafeLog;
 import docvault.service.session.OpenVault;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -34,17 +44,88 @@ public class LockedRecords {
 
     /** A record that does not open is a fault of the storage, and no answer says more. */
     public <T> T open(OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        if (record.lockedKey() == null) {
+            throw new Refusal(ErrorCode.INTERNAL_ERROR);
+        }
         DataKeyName name = name(format, record.id(), record.version());
         LockedDataKey row =
                 new LockedDataKey(record.id(), name, record.keyEpoch(), record.lockedKey());
         byte[] envelope = record.lockedContent();
+        byte[] opened = new byte[0];
         try (KeyBytes key = vault.openDataKey(row)) {
-            byte[] opened = SUITE.open(key, envelope, context(vault, name));
+            opened = SUITE.open(key, envelope, context(vault, name));
             return format.read(envelope[0], opened);
         } catch (NotOpened e) {
             Refusal refusal = new Refusal(ErrorCode.INTERNAL_ERROR);
             refusal.initCause(e);
-            throw refusal;
+            throw reported(refusal, format, record);
+        } catch (Refusal | ContentRefusedException e) {
+            // The open vault refuses like this when the data key does not open.
+            throw reported(e, format, record);
+        } finally {
+            Arrays.fill(opened, (byte) 0);
+        }
+    }
+
+    /** An unknown format is an alarm (docs/spec/02, section 10). */
+    private static RuntimeException reported(
+            RuntimeException fault, RecordFormat<?> format, LockedRecord record) {
+        if (isUnknownFormat(fault)) {
+            RecordField type =
+                    new RecordField(
+                            RecordField.Name.RECORD_TYPE, new RecordType(format.recordType()));
+            Field[] fields =
+                    idOf(format, record)
+                            .map(id -> new Field[] {type, id})
+                            .orElseGet(() -> new Field[] {type});
+            SafeLog.error(LogEvent.RECORD_FORMAT_UNKNOWN, null, fields);
+        }
+        return fault;
+    }
+
+    private static boolean isUnknownFormat(RuntimeException fault) {
+        if (fault instanceof ContentRefusedException refused) {
+            return refused.reason() == ContentRefusedException.Reason.UNKNOWN_VERSION;
+        }
+        return fault.getCause() instanceof NotOpened cause
+                && cause.reason() == NotOpened.Reason.UNKNOWN_FORMAT;
+    }
+
+    /** The log names no document and no vault (docs/spec/09, section 16.1). */
+    private static Optional<Field> idOf(RecordFormat<?> format, LockedRecord record) {
+        return switch (format.recordType()) {
+            case "unlock_method" -> Optional.of(new IdField(IdField.Name.METHOD_ID, record.id()));
+            case "period" -> Optional.of(new IdField(IdField.Name.PERIOD_ID, record.id()));
+            default -> Optional.empty();
+        };
+    }
+
+    /**
+     * For a list in which one damaged record must not hide the others.
+     *
+     * <p>It knows only the current vault key. A data key of an older epoch does not open and looks
+     * damaged, so a key change in batches must add the old key here first.
+     *
+     * @return empty when the content or its data key is damaged or lost
+     */
+    public <T> Optional<T> openIfWhole(
+            OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        if (record.lockedKey() == null) {
+            return Optional.empty();
+        }
+        // The vault got a new key after this transaction looked at it. Nothing is damaged.
+        if (record.keyEpoch() > vault.epoch()) {
+            throw new Refusal(ErrorCode.VAULT_LOCKED);
+        }
+        try {
+            return Optional.of(open(vault, format, record));
+        } catch (Refusal e) {
+            // An older build does not know a newer format. Such a record is whole.
+            if (e.getCause() instanceof NotOpened fault
+                    && fault.reason() == NotOpened.Reason.NOT_OPENED) {
+                return Optional.empty();
+            }
+            throw e;
         }
     }
 
@@ -57,6 +138,28 @@ public class LockedRecords {
      */
     public <T> boolean write(
             Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
+        if (!lock(tx, ref, vault, next, row)) {
+            return false;
+        }
+        if (next.version() > 1) {
+            keys.delete(tx, ref, name(next.format(), next.recordId(), next.version() - 1));
+        }
+        return true;
+    }
+
+    /**
+     * The same after a damage. It takes away each data key of the record, because the one of the
+     * version before can be lost.
+     */
+    <T> boolean writeAgain(
+            Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
+        String type = next.format().recordType();
+        keys.deleteAll(tx, ref, List.of(new RecordName(type, next.recordId())));
+        return lock(tx, ref, vault, next, row);
+    }
+
+    private <T> boolean lock(
+            Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
         DataKeyName name = name(next.format(), next.recordId(), next.version());
         try (KeyBytes key = KeyBytes.random()) {
             byte[] content = next.format().write(next.content());
@@ -64,9 +167,6 @@ public class LockedRecords {
                 return false;
             }
             keys.add(tx, ref, name, vault.lockDataKey(name, key));
-        }
-        if (next.version() > 1) {
-            keys.delete(tx, ref, name(next.format(), next.recordId(), next.version() - 1));
         }
         return true;
     }

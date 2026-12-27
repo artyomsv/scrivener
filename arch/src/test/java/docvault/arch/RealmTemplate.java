@@ -81,6 +81,7 @@ record RealmTemplate(YamlNode root) {
         checkRoles(problems);
         checkClients(problems);
         checkPermissions(problems);
+        problems.addAll(RealmLevels.problems(root));
         return problems;
     }
 
@@ -221,6 +222,13 @@ record RealmTemplate(YamlNode root) {
         }
         if (!name.equals("account") && !client.has("publicClient", "false")) {
             problems.add("it needs no secret");
+        }
+        // FreshLogins needs "acr", and with "offline_access" a renewed token would keep the nonce.
+        // Without a list, Keycloak takes the one of the realm.
+        if (login
+                && !(client.has("defaultClientScopes", "[acr, basic, profile, roles]")
+                        && client.has("optionalClientScopes", "[]"))) {
+            problems.add("other scopes than acr, basic, profile and roles");
         }
         if (!addresses(client).equals(login ? addressesOfTheApp() : Map.of())) {
             problems.add("other addresses than those of the app");

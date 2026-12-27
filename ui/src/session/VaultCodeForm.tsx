@@ -35,12 +35,18 @@ export interface CodeToSave {
 interface CommonProps {
   /** "appName" of GET /api/public-config. */
   appName: string;
-  /** The words on the button, and the words while the check runs. */
-  submitLabel: string;
-  busyLabel: string;
+  /**
+   * The words on the button, and the words while the check runs. Without them the button stands outside of the
+   * form and names "formId", as in the footer of a dialog.
+   */
+  submitLabel?: string;
+  busyLabel?: string;
+  formId?: string;
   submitIcon?: IconName;
   /** Starts the check on the server. It gets the kind and never the code. */
   startCheck: CheckStarter;
+  /** The person sends the text. "onPassed" or "onStopped" is the end. */
+  onSubmit?: () => void;
   onPassed: (kind: SecretKind, answer: unknown) => void;
   /** The sentence for what a call threw, for example an ApiFault. Null: the page shows it itself. */
   faultText: (fault: unknown) => string | null;
@@ -113,8 +119,10 @@ export function VaultCodeForm({
   appName,
   submitLabel,
   busyLabel,
+  formId,
   submitIcon,
   startCheck,
+  onSubmit,
   onPassed,
   faultText,
   isPageStart = false,
@@ -175,6 +183,7 @@ export function VaultCodeForm({
   return (
     <form
       className={classes(styles["form"], look === "step" && styles["step"])}
+      {...(formId === undefined ? {} : { id: formId })}
       method="post"
       noValidate
       onSubmit={(event) => {
@@ -182,6 +191,7 @@ export function VaultCodeForm({
         if (isBusy || isBlocked) return;
         setBusy(true);
         setProblem(null);
+        onSubmit?.();
         void check(takeText());
       }}
     >
@@ -216,17 +226,19 @@ export function VaultCodeForm({
         />
         {below}
       </div>
-      <div className={styles["actions"]}>
-        <Button
-          kind="primary"
-          type="submit"
-          busy={isBusy}
-          {...(submitIcon === undefined ? {} : { icon: submitIcon })}
-        >
-          {isBusy ? busyLabel : submitLabel}
-        </Button>
-        {children}
-      </div>
+      {submitLabel !== undefined && (
+        <div className={styles["actions"]}>
+          <Button
+            kind="primary"
+            type="submit"
+            busy={isBusy}
+            {...(submitIcon === undefined ? {} : { icon: submitIcon })}
+          >
+            {isBusy ? (busyLabel ?? submitLabel) : submitLabel}
+          </Button>
+          {children}
+        </div>
+      )}
     </form>
   );
 }

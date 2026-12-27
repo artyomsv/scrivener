@@ -12,6 +12,7 @@ import docvault.service.ops.BuiltService;
 import docvault.service.ops.TestCertificate;
 import docvault.service.storage.S3ObjectStore;
 import docvault.service.storage.TestObjectStore;
+import docvault.service.storage.dao.InstallationDao;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.http.HttpClient;
@@ -51,6 +52,8 @@ class DeletionAtStartTest {
                 TestDeletions test = new TestDeletions(new OneConnection(database.pools(), 2))) {
             String user = test.users.add();
             Rows gone = test.upload(user, 1);
+            // As after the first start. A bucket with a file and no marker needs a person.
+            server.mark(test.users.asWorker(tx -> new InstallationDao().read(tx)).id());
             files.put(gone.name(), FILE.length, new ByteArrayInputStream(FILE));
             test.plan(user, DeletionTarget.UPLOAD, gone.upload().value());
             String port = Integer.toString(BuiltService.freePort());

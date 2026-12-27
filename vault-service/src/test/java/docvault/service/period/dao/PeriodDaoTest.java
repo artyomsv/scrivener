@@ -3,6 +3,7 @@ package docvault.service.period.dao;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -107,15 +108,16 @@ class PeriodDaoTest {
         assertEquals(2, vaults.with(user, DAO::all).size());
     }
 
-    /** A lost key is a fault. The user must not hear that the period does not exist. */
+    /** The list still names it. The user must not hear that the period does not exist. */
     @Test
-    void aPeriodWithoutItsKeyIsAFault() {
+    void aPeriodWithoutItsKeyIsStillThere() {
         String user = vaults.add();
         PeriodId id = add(user);
         assertTrue(vaults.holds(user, (tx, vault) -> KEYS.delete(tx, vault, name(id, 1))));
 
-        assertThrows(IllegalStateException.class, () -> one(user, id));
-        assertThrows(IllegalStateException.class, () -> vaults.with(user, DAO::all));
+        LockedRecord left = one(user, id).orElseThrow();
+        assertEquals(id.value(), left.id());
+        assertNull(left.lockedKey());
     }
 
     /** User B holds the proof of the vault of A, which no code can really do. */

@@ -1,5 +1,10 @@
 import type { Page } from "@playwright/test";
 import { axeFaults } from "../fixtures/axe.ts";
+import {
+  COLUMN_WIDTHS,
+  TEXT_SIZES,
+  wordsOutside,
+} from "../fixtures/columnWords.ts";
 import { expect, test } from "../fixtures/listeners.ts";
 import { openScreen, saveComparison, serveMock, VIEWS } from "./page.ts";
 
@@ -86,6 +91,33 @@ for (const width of [320, 390, 640, 768, 1024]) {
           expect(await tooWide(page)).toEqual([]);
         }
       }
+    },
+  );
+}
+
+for (const language of ["en", "de"]) {
+  test(
+    `the left column of the shell holds its words: ${language}`,
+    NFR,
+    async ({ page }) => {
+      const found: Record<string, string[]> = {};
+      for (const id of ["shell-open", "shell-soon", "shell-locked"]) {
+        await openScreen(page, id, { language });
+        // A phone has no left column.
+        for (const width of COLUMN_WIDTHS.filter((each) => each >= 640)) {
+          await page.setViewportSize({ width, height: 800 });
+          for (const size of TEXT_SIZES) {
+            const words = await wordsOutside(
+              page.getByRole("navigation"),
+              size,
+            );
+            if (words.length > 0) {
+              found[`${id}, ${String(width)} px, ${String(size)} %`] = words;
+            }
+          }
+        }
+      }
+      expect(found).toEqual({});
     },
   );
 }

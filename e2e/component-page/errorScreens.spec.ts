@@ -124,7 +124,7 @@ test("X4 names the facts for support and says when the lock failed", async ({
   ]);
   await page.getByRole("button", { name: "Lock now" }).click();
   await expect(page.getByRole("alert")).toContainText(
-    "Your vault could not be locked.",
+    "Not sure if your vault is locked.",
   );
 });
 

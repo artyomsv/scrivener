@@ -23,15 +23,18 @@ import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * The real Keycloak with the realm template, in the place of the TestIssuer. Three things differ: a
- * token lives only some seconds, the service waits less long for an answer, and there are people,
- * who already have their second factor. How a person sets it up is a case of
- * ci/test-keycloak-realm.sh and of LoginTest in stack-tests.
+ * The real Keycloak with the realm template, in the place of the TestIssuer. Four things differ: a
+ * token lives only some seconds, a login is fresh only for some seconds, the service waits less
+ * long for an answer, and there are people, who already have their second factor. How a person sets
+ * it up is a case of ci/test-keycloak-realm.sh and of LoginTest in stack-tests.
  */
 public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
 
     /** The template has 5 minutes. */
     static final Duration TOKEN_LIFE = Duration.ofSeconds(5);
+
+    /** L06 is 5 minutes. */
+    static final Duration FRESH = Duration.ofSeconds(12);
 
     static final String PASSWORD = "test.keycloak.password";
     static final String KEY = "test.keycloak.key";
@@ -48,8 +51,11 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     /** Somebody takes the connection and then says nothing. */
     static final String SILENT = "silent";
 
+    /** This person has no second factor yet. */
+    static final String NEW_PERSON = "TEST-new";
+
     /** Each test has its own person, because Keycloak takes a one-time code only once. */
-    private static final int PEOPLE = 15;
+    private static final int PEOPLE = 21;
 
     private static final Path TEMPLATES = Path.of("../deploy/keycloak");
     private static final String LIFE = "\"accessTokenLifespan\": 300,";
@@ -89,6 +95,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
         settings.put("docvault.login.url", "https://localhost:" + door.port() + "/realms/docvault");
         // The service has 10 seconds, and MeTest looks at that value.
         settings.put("quarkus.tls.login.handshake-timeout", "3S");
+        settings.put("docvault.checks.fresh-login", FRESH.toString());
         settings.put(PASSWORD, password);
         settings.put(KEY, key);
         return settings;
@@ -178,11 +185,12 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
                         .mapToObj(number -> person("TEST-user-" + number, ""))
                         .collect(Collectors.joining(","));
         String changed =
-                "\"accessTokenLifespan\": %d, \"users\": [%s, %s],"
+                "\"accessTokenLifespan\": %d, \"users\": [%s, %s, %s],"
                         .formatted(
                                 TOKEN_LIFE.toSeconds(),
                                 people,
-                                person("TEST-editor", "\"corpus-editor\""));
+                                person("TEST-editor", "\"corpus-editor\""),
+                                person(NEW_PERSON, "", ""));
         return template.replace(LIFE, changed)
                 .replace("@PUBLIC_HOST_PORT@", "localhost:8443")
                 .replace("@OIDC_WEB@", secret)
@@ -191,22 +199,28 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     }
 
     private String person(String name, String roles) {
+        String secondFactor =
+                """
+                , {
+                  "type": "otp",
+                  "secretData": "{\\"value\\": \\"%s\\"}",
+                  "credentialData":
+                    "{\\"subType\\": \\"totp\\", \\"digits\\": 6, \\"counter\\": 0, \\"period\\": 30, \\"algorithm\\": \\"HmacSHA1\\"}"
+                }
+                """
+                        .formatted(key);
+        return person(name, roles, secondFactor);
+    }
+
+    private String person(String name, String roles, String secondFactor) {
         return """
         {
           "username": "%s",
           "enabled": true,
           "realmRoles": [%s],
-          "credentials": [
-            { "type": "password", "value": "%s" },
-            {
-              "type": "otp",
-              "secretData": "{\\"value\\": \\"%s\\"}",
-              "credentialData":
-                "{\\"subType\\": \\"totp\\", \\"digits\\": 6, \\"counter\\": 0, \\"period\\": 30, \\"algorithm\\": \\"HmacSHA1\\"}"
-            }
-          ]
+          "credentials": [{ "type": "password", "value": "%s" }%s]
         }
         """
-                .formatted(name, roles, password, key);
+                .formatted(name, roles, password, secondFactor);
     }
 }

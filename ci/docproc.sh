@@ -3,6 +3,11 @@
 # and runs the tests. A package without a hash, with another hash or without a ready file stops the
 # install. The tests also start Java: the code of vault-crypto and job-contract (T-CRY-03), and the
 # installed gateway. So JAVA_HOME must be the JDK of ci/tools.lock. Needs openssl.
+#
+#   ci/docproc.sh         all of this, with the Python of ci/tools.lock
+#   ci/docproc.sh image   only the tests, inside of the image "docproc:local": with its Python, its packages,
+#                         its libraries and its program. So a library that the small image lacks is red
+#                         here. The tools for the tests come from outside and are only readable
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,6 +18,74 @@ cd "$(dirname "$0")/.."
 python=$(ci/load-tool.sh python)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+make_java() { # sets the places of the Java programs
+  mkdir "$work/classpath"
+  CLASSPATH_FOLDER=$work/classpath ./gradlew --console=plain \
+    --init-script docproc/tests/java/classpath.init.gradle.kts \
+    :vault-crypto:writeClasspath :job-contract:writeClasspath :gateway:installDist
+  classpath=$(<"$work/classpath/vault-crypto"):$(<"$work/classpath/job-contract")
+  gateway=$PWD/gateway/build/install/gateway/lib
+}
+
+# The tree of the tests in the container is /test. Its program and its schemas are links into the image.
+test_image() {
+  local tree=$work/test part place parts=()
+  local contract=job-contract/src/main/resources/contract samples=job-contract/src/test/resources
+  local vectors=vault-crypto/src/test/vectors made=testdata/made
+  make_java
+  mkdir -p "$tree/docproc" "$tree/$contract" "$tree/$samples" "$tree/java" "$tree/$vectors" "$tree/$made"
+  cp -R docproc/tests docproc/pyproject.toml "$tree/docproc/"
+  cp -R "$samples/samples" "$tree/$samples/"
+  cp -R "$vectors/." "$tree/$vectors/"
+  cp -R "$made/." "$tree/$made/"
+  cp -R "$gateway" "$tree/gateway"
+  ln -s /app/docproc "$tree/docproc/docproc"
+  ln -s /app/contract/v1 "$tree/$contract/v1"
+  IFS=: read -r -a parts <<<"$classpath"
+  classpath=""
+  for part in "${parts[@]}"; do
+    if [[ ! -e $part ]]; then continue; fi
+    place=java/$((${#classpath}))-$(basename "$part")
+    cp -R "$part" "$tree/$place"
+    classpath+=:/test/$place
+  done
+  "$python" -m pip install --quiet --disable-pip-version-check --no-cache-dir --no-deps --only-binary :all: \
+    --require-hashes --target "$tree/tools" --requirement docproc/dev/requirements.txt
+  chmod -R a+rX "$tree"
+  in_image -m pytest --override-ini=verbosity_test_cases=1
+  # The control: Docker lays an empty file over one library of Debian. The tests must see it, and for this reason.
+  if in_image --volume /dev/null:/usr/lib/x86_64-linux-gnu/libstdc++.so.6:ro -- -m pytest >"$work/log" 2>&1 ||
+    ! grep -q 'libstdc++.so.6: file too short' "$work/log"; then
+    tail -n 40 "$work/log"
+    echo "docproc: the tests did not see that a library is missing" >&2
+    exit 1
+  fi
+  echo "ok   planted fault: the tests see a missing library"
+}
+
+# The image has no openssl program. The one of this machine works with the libraries of the image.
+in_image() { # [word of docker run... --] word of Python...
+  local tree=$work/test more=()
+  if [[ $1 == --volume ]]; then
+    while [[ $1 != -- ]]; do
+      more+=("$1")
+      shift
+    done
+    shift
+  fi
+  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 2g \
+    --tmpfs /tmp:size=512m,mode=1777,noexec,nosuid,nodev --volume "$tree:/test:ro" --volume "$JAVA_HOME:/jdk:ro" \
+    --volume "$(command -v openssl):/usr/local/bin/openssl:ro" --workdir /test/docproc \
+    --env TMPDIR=/tmp --env HOME=/tmp --env JAVA_HOME=/jdk --env PYTHONPATH=/test/tools \
+    --env "DOCVAULT_TEST_CLASSPATH=${classpath#:}" --env DOCVAULT_TEST_GATEWAY=/test/gateway \
+    ${more[@]+"${more[@]}"} --entrypoint python docproc:local "$@"
+}
+
+if [[ ${1:-} == image ]]; then
+  test_image
+  exit
+fi
 
 "$python" -m venv "$work/venv"
 python=$work/venv/bin/python
@@ -42,13 +115,8 @@ install docproc/requirements.txt
 install docproc/dev/requirements.txt
 "$python" -m pip check --disable-pip-version-check
 
-mkdir "$work/classpath"
-CLASSPATH_FOLDER=$work/classpath ./gradlew --console=plain \
-  --init-script docproc/tests/java/classpath.init.gradle.kts \
-  :vault-crypto:writeClasspath :job-contract:writeClasspath :gateway:installDist
-DOCVAULT_TEST_CLASSPATH=$(<"$work/classpath/vault-crypto"):$(<"$work/classpath/job-contract")
-DOCVAULT_TEST_GATEWAY=$PWD/gateway/build/install/gateway/bin/gateway
-export DOCVAULT_TEST_CLASSPATH DOCVAULT_TEST_GATEWAY PYTHONDONTWRITEBYTECODE=1
+make_java
+export DOCVAULT_TEST_CLASSPATH=$classpath DOCVAULT_TEST_GATEWAY=$gateway PYTHONDONTWRITEBYTECODE=1
 
 cd docproc
 red=0
@@ -82,10 +150,13 @@ planted "format error" "would be reformatted" "x  =  1" ruff format --no-cache -
 planted "fault of Ruff" "F401" "import os" ruff check --no-cache
 planted "type error" "[assignment]" 'x: int = "TEST"' mypy --cache-dir /dev/null
 
+# It builds the image and is in no package. The settings are those of docproc.
+builder=../deploy/images/docproc-root.py
 # Each check runs, also after a red one. pytest ends with an error when it finds no test.
-check "format of Python" ruff format --no-cache --check .
-check "faults that Ruff knows" ruff check --no-cache .
+check "format of Python" ruff format --config pyproject.toml --no-cache --check . "$builder"
+check "faults that Ruff knows" ruff check --config pyproject.toml --no-cache . "$builder"
 check "types of Python" mypy --cache-dir /dev/null
+check "types of the program that builds the image" mypy --cache-dir /dev/null "$builder"
 # The name of each test, but no page of bytes for a red one.
 check "tests of docproc" pytest --override-ini=verbosity_test_cases=1
 exit "$red"

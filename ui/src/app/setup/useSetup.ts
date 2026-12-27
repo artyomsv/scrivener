@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { VaultView } from "../../api/generated";
 import { FLAGS, navigationOf } from "../flags";
+import { useFreshCheck } from "../freshCheck/useFreshCheck";
 import { PAGES } from "../pages";
 import { meQuery } from "../startQueries";
 import { LOADING } from "./SetupFrame";
@@ -11,6 +12,7 @@ import { useEnding } from "./useEnding";
 import { useKeyCheck } from "./useKeyCheck";
 import { type Reason, useNewCode } from "./useNewCode";
 import { useNewKey } from "./useNewKey";
+import { useWait } from "./useWait";
 import { codeOf, vaultQuery } from "./vaultQuery";
 
 export type Part = "PRIVACY" | typeof LOADING | SetupPart;
@@ -36,7 +38,8 @@ function partOf(vault: VaultView, reason: Reason | null): Part {
 export function useSetup() {
   const client = useQueryClient();
   const { data: user } = useQuery(meQuery);
-  const newCode = useNewCode();
+  const wait = useWait();
+  const newCode = useNewCode(wait.forget);
   const hasVault = user?.appState === "SETUP";
   const isBack = hasVault && newCode.part === null;
   const vault = useQuery({ ...vaultQuery, enabled: isBack });
@@ -49,12 +52,14 @@ export function useSetup() {
       : partOf(vault.data, newCode.reason);
   }
 
+  const readVault = () => client.query(vaultQuery);
   const codeCheck: CodeCheck = useCodeCheck({
     methodId: () => newCode.savedId() ?? codeOf(vault.data)?.id ?? "",
+    readVault,
     newCode,
   });
-  const readVault = () => client.query(vaultQuery);
-  const newKey = useNewKey({ readVault, newCode });
+  const freshCheck = useFreshCheck();
+  const newKey = useNewKey({ readVault, newCode, freshCheck });
   const keyCheck = useKeyCheck({
     methodId: newKey.madeId,
     readVault,
@@ -69,11 +74,13 @@ export function useSetup() {
   return {
     part: partNow(),
     newCode,
-    codeCheck,
+    codeCheck: wait.watch(codeCheck),
     newKey,
-    keyCheck,
+    asked: freshCheck.asked,
+    keyCheck: wait.watch(keyCheck),
     ending,
-    continued,
+    continued: wait.watch(continued),
+    wait,
     /** The vault is ready and open, and this page did not do it. */
     isOver: user?.appState === "OPEN" && newCode.part === null,
     hasVault,
