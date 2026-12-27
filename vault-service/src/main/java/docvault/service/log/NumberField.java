@@ -9,6 +9,16 @@ public record NumberField(Name name, long number) implements Field {
         /** A rule for packs of the specification README, section 16. */
         RULE("rule"),
         COUNT("count"),
+
+        /**
+         * The files of a bucket, those that no row names, and of these the ones old enough to go.
+         */
+        FILES("files"),
+        WITHOUT_ROW("withoutRow"),
+        DUE("due"),
+
+        /** The files whose key has not our form. */
+        OTHER_KEYS("otherKeys"),
         BYTES("bytes");
 
         private final String key;
