@@ -35,7 +35,7 @@ public final class Suite1 {
 
     /** The name of the session row in the database. */
     public byte[] sessionLookupId(KeyBytes sessionSecret) {
-        return Derivations.sessionLookupId(sessionSecret);
+        return sessionSecret.copy();
     }
 
     /** The key for {@link LockContext.Session}. The caller closes it. */
