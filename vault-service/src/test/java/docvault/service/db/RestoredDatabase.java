@@ -40,8 +40,9 @@ final class RestoredDatabase {
     private static final String ROWS =
             """
             TRUNCATE vault.app_user, vault.idempotency_key, vault.mail_outbox CASCADE;
-            TRUNCATE ops.installation;
-            INSERT INTO ops.installation DEFAULT VALUES;
+            TRUNCATE ops.installation, ops.unknown_object;
+            INSERT INTO ops.installation (garbage_without_row) VALUES (7);
+            INSERT INTO ops.unknown_object VALUES (gen_random_uuid(), 'epoch');
             INSERT INTO vault.app_user (sub, log_user_id)
             SELECT sub, gen_random_uuid() FROM unnest(ARRAY['TEST-a', 'TEST-b']) AS sub;
             INSERT INTO vault.vault (id, owner_sub)

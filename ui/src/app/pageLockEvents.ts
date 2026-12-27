@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { onClearFault } from "../api/openedData";
 import { chooseLanguage } from "../i18n/language";
 import { switchLanguage } from "../i18n/switchLanguage";
 import { endPageLock, lockedPage, setLockedPage } from "../session/lockedPage";
@@ -17,6 +18,7 @@ import {
 } from "../session/returnPath";
 import { onTabMessage, type TabMessage } from "../session/tabMessages";
 import { loadAgain, openPath } from "./browserPage";
+import { ROOT_HANDLERS } from "./errors/supportFacts";
 import { holdForLogout } from "./logOut";
 import { PAGES } from "./pages";
 import { readPreference, readTheme, switchTheme } from "./preferences";
@@ -98,6 +100,8 @@ export function listenForLocks(client: QueryClient): () => void {
     if (persisted) loadAgain();
   }
 
+  // Keeps the class of the fault in memory, and nothing of its message. No screen shows it.
+  onClearFault(ROOT_HANDLERS.onCaughtError);
   const end = onTabMessage(hear);
   window.addEventListener("pagehide", hide);
   window.addEventListener("pageshow", show);
