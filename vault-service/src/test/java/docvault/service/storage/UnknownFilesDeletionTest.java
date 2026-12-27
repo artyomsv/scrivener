@@ -21,7 +21,7 @@ class UnknownFilesDeletionTest {
 
     private static final Duration OLD = Duration.ofDays(8);
     private static final Duration YOUNG = Duration.ofDays(6);
-    private static final BooleanSupplier HELD = () -> true;
+    private static final BooleanSupplier HELD = Boolean.TRUE::booleanValue;
 
     private final MemoryFileList bucket = new MemoryFileList();
     private final MemoryGarbageRows rows = new MemoryGarbageRows();

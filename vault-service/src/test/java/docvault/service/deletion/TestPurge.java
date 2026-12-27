@@ -83,9 +83,17 @@ final class TestPurge implements AutoCloseable {
         return deletions.upload(user, 1);
     }
 
+    /** A write that failed. The purge may take its file in so many minutes. */
+    Rows failed(String user, int minutes) {
+        return mark(user, unfinished(user, 0), minutes);
+    }
+
     /** A file that somebody marked, and whose time comes in so many minutes. */
     Rows marked(String user, int minutes) {
-        Rows upload = stored(user);
+        return mark(user, stored(user), minutes);
+    }
+
+    private Rows mark(String user, Rows upload, int minutes) {
         users.asUser(
                 user,
                 tx ->

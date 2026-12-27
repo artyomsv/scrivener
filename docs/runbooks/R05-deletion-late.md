@@ -6,7 +6,7 @@ Rules: [part 02, section 12.3](../spec/02-data-model.md) and [part 09, section 1
 
 ## 1. The log has `object_purge_failed`
 
-The daily work could not delete some old files. `count` is the number of faults, `failureCode` is the first one. Nothing is lost: the rows stay, and the service tries again after 1 hour. The next good round does all of it.
+The daily work, or the small round every 60 s for failed uploads, could not delete some old files. `count` is the number of faults, `failureCode` is the first one. Nothing is lost: the rows stay. The service tries the daily work again after 1 hour, and the small round after 5 minutes. The next good round does all of it.
 
 | `failureCode` | What to do |
 |---|---|
@@ -18,9 +18,9 @@ The daily work could not delete some old files. `count` is the number of faults,
 | `other` | Look at the log of S3 at this time |
 | no code | A fault of the service or of the database. Look at the lines before this one |
 
-It is good again when 1 hour passed without a new line. `object_purge_ended` comes only when a file was deleted.
+It is good again when `object_purge_ended` came after it and no new `object_purge_failed` came for 1 hour. **No new line alone does not mean that it is good:** a long fault of the small round has a line only at its start, when its `failureCode` changes, and at its end. `object_purge_ended` comes when a file was deleted and at the end of a fault, there also with `count` 0.
 
-If the line comes for more than 24 hours, deleted files are still in the storage. Tell the owner of the system: the time limit for deletions (NFR-55) runs.
+If the fault is there for more than 24 hours, deleted files are still in the storage. Tell the owner of the system: the time limit for deletions (NFR-55) runs.
 
 ## 2. The log has `object_garbage_stopped` or `object_garbage_not_counted`
 
@@ -37,7 +37,7 @@ Once a day the service compares the bucket `vault` with the database. `object_ga
 
 **Do not turn on the flag before all three are true** (artyomsv/scrivener#331):
 
-1. The service waits 7 days from the day when the row of a file is missing. Today it looks only at the age of the file, so an old document that loses its row goes in the next round.
+1. The service waits 7 days from the day when the row of a file is missing. Today it looks only at the age of the file, so an old document that loses its row goes in the next round. And `release-garbage` refuses a number that is higher than the one of the last count.
 2. A person hears of a stop: the alarm of artyomsv/scrivener#641 works.
 3. Somebody has seen a deletion by age in a real S3.
 
@@ -73,7 +73,7 @@ Steps for `too_many`, `no_rows`, `row_came` and `not_released`:
 
 These steps are a must. Without them the service can take an old database for the right one.
 
-1. Run `deploy/ops/after-restore.sql` before the first start of the service ([part 09, section 21](../spec/09-build-deploy-operate.md), step 6). It gives the database a new ID. **Without it, the marker of the bucket stays old, and the wait of 35 days for files without a row does not start.**
+1. Run `deploy/ops/after-restore.sql` before the first start of the service ([part 09, section 21](../spec/09-build-deploy-operate.md), step 6). It gives the database a new ID. **Without it, the marker of the bucket stays old, and the wait of 35 days for files without a row does not start.** If this database was restored before, set `made_for` in `ops.installation` to empty first. Else the script can keep the old ID (part 02, section 12.4).
 2. Do not start `release-garbage`. The script has stopped the deletion of files without a row, and it stays stopped until step 4. Without the script this stop is missing: then turn off the flag `delete-object-garbage` first.
 3. Start the service and read the line `object_garbage_counted` or `object_garbage_stopped`. Compare `files` with the number of objects that you copied back, and look at `withoutRow`.
 4. Only when a person has compared both and the database is the right one, start `release-garbage` as in section 2.

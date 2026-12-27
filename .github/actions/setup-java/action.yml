@@ -2,6 +2,11 @@ name: Set up Java
 description: The JDK of ci/tools.lock, the cache of Gradle and the copy of Maven Central
 
 inputs:
+  restore-cache:
+    description: >-
+      "false" for a job that publishes or decides about a release. The archive of a cache can write a file
+      at any place of the machine, before Gradle compares a hash (part 11, section 4.10)
+    default: "true"
   write-cache:
     description: >-
       "true" for the one job that writes the cache on master, with ci.yml. All jobs have the same key
@@ -58,6 +63,7 @@ runs:
           echo "newest=$NEWEST" >>"$GITHUB_OUTPUT"
         fi
     - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.restore-cache == 'true'
       with:
         path: |
           ~/.gradle/caches

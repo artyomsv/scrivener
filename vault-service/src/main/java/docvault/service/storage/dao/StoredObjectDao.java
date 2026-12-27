@@ -7,12 +7,15 @@ import docvault.service.storage.ObjectId;
 import docvault.service.storage.ObjectKind;
 import docvault.service.storage.ObjectName;
 import docvault.service.storage.StoredObject;
+import docvault.service.storage.WaitingFile;
 import docvault.service.vault.DataKeyName;
 import docvault.service.vault.LockedDataKey;
 import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Singleton;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -52,6 +55,18 @@ public class StoredObjectDao {
             """
             SELECT coalesce(sum(padded_bytes), 0)::bigint FROM vault.stored_object
              WHERE vault_id = ? AND kind = 'UPLOAD_FILE' AND state = 'STORED'
+            """;
+
+    /** A file that was never complete has no stored_at. Only one in WRITING has no delete_after. */
+    private static final String NEVER_COMPLETE =
+            """
+            SELECT padded_bytes,
+                   greatest(0, ceil(extract(epoch FROM
+                     coalesce(delete_after, created_at + make_interval(secs => ?))
+                       - now())))::bigint AS seconds
+              FROM vault.stored_object
+             WHERE vault_id = ? AND kind = 'UPLOAD_FILE' AND stored_at IS NULL
+             ORDER BY seconds
             """;
 
     /** The data key of a file. A file never changes, so it has only one version. */
@@ -108,6 +123,24 @@ public class StoredObjectDao {
                         statement -> statement.setObject(1, vault.id().value()),
                         row -> row.getLong(1))
                 .orElseThrow();
+    }
+
+    /**
+     * The original files of the vault that were never complete, the first that goes comes first.
+     *
+     * @param longest a write that is older than this is given up
+     */
+    public List<WaitingFile> neverComplete(Tx tx, VaultRef vault, Duration longest) {
+        return tx.list(
+                NEVER_COMPLETE,
+                statement -> {
+                    statement.setDouble(1, (double) longest.toSeconds());
+                    statement.setObject(2, vault.id().value());
+                },
+                row ->
+                        new WaitingFile(
+                                row.getLong("padded_bytes"),
+                                Duration.ofSeconds(row.getLong("seconds"))));
     }
 
     /** Nobody can open a file without its key again, so this is a fault and no empty answer. */

@@ -30,10 +30,7 @@ public class Features {
 
     /** Read by the daily work of the deletion. */
     public static final Feature DELETE_OBJECT_GARBAGE =
-            new Feature(
-                    "delete-object-garbage",
-                    "2026-12-27",
-                    "Nobody has seen the numbers of a real bucket for some weeks yet");
+            new Feature("delete-object-garbage", "2026-12-27", "Three conditions of R05 are open");
 
     /**
      * The only list of flags. T-ARC-20 reads it as text and fails when an entry is 90 days old. The

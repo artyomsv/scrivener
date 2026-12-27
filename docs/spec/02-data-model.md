@@ -1486,7 +1486,8 @@ A new try writes a new object with a new name. No object is ever overwritten.
 | Case | Found by | Time |
 |---|---|---|
 | Deleted record | `DELETE_PENDING`, tried directly after the commit, then by `DeletionRun` every 60 s | minutes |
-| Broken write | `WRITING` and older than L18 | `ObjectPurge`, daily |
+| Failed write | `DELETE_PENDING` without `stored_at`, `delete_after = now() + 30 minutes` (12.2) | `ObjectPurge`, every 60 s |
+| Broken write | `WRITING` and older than L18 | `ObjectPurge`, every 60 s |
 | Old index files, results after the intake | `DELETE_PENDING`, `delete_after = now()` | minutes |
 | Old files after "lost or stolen" | `DELETE_PENDING`, `delete_after = now() + 35 days` (L74) | `ObjectPurge`, daily |
 | Object in S3 without a row | List of the bucket, compared with `object_name` (below) | Counted daily by `ObjectPurge`. Deleted only with the flag `delete-object-garbage` |
@@ -1496,13 +1497,14 @@ The row is deleted only after S3 confirmed the deletion. "Not there" counts as d
 Rules for `ObjectPurge`:
 
 - It runs at the start and then daily, only with the worker role and only while the instance has the lock. After a fault it tries again after 1 hour (T).
+- Between two daily rounds, a small round comes every 60 s (T). It takes only failed and broken writes, because their files count for the room of the vault (part 05, section 3.2). It deletes max 500 files, the oldest first. If 500 files have a fault of their own, newer ones wait for the daily round. Two indexes hold only the rows in `DELETE_PENDING` and in `WRITING`, so it does not read the whole table. After a fault the next small round comes after 5 minutes (T). The small rounds also go on in the hour after a fault of the daily round. The time that the small rounds work comes on top of the day, so the daily round can come a little later.
 - The database says which object goes, and its clock says when. Only the case without a row asks the list of the bucket.
 - A broken write first goes to `DELETE_PENDING` in a transaction of its own. So a write that is still running after L18 is refused in transaction B (12.2), and never complete without its object. A `PutObject` ends after max 30 minutes (part 05, section 4). The service does not start when L18 is shorter than two times this limit (part 09, section 13, check 18). So a running upload is never that old. The age counts from `created_at`: the database sets it when the write begins.
 - No transaction is open while S3 works. Each row goes alone, directly after its object. After a stop or a fault the row is still there, and the next round does the rest.
 - Two instances can do the same object at the same time. Both deletions in S3 are good, and only one finds the row.
 - "Not there" counts as deleted only in our own bucket. While the guard of the bucket is closed (12.4), S3 gets no deletion and the row stays.
 - One object with a fault does not stop the others. When the fault is one of the whole storage, the work in this bucket ends.
-- The log gets `object_purge_ended` with the number of deleted files, when there was one, and `object_purge_failed` with the number of faults and the code of the first one.
+- The log gets `object_purge_ended` with the number of deleted files, when there was one or when a fault is over, and `object_purge_failed` with the number of faults and the code of the first one. A long fault of the small rounds gives one line at its start, one when its code changes and one at its end. The last one has the number of all files deleted since the start.
 
 **Objects without a row.** S3 finished a write after its row was gone, or somebody restored an old database: then all newer objects look like garbage. The second case is dangerous, so this work comes in two steps. The first one only counts and writes the numbers to the log. The second one also deletes the old ones, behind the feature flag `delete-object-garbage` (part 09, section 12.1), which is off by default.
 
@@ -1536,7 +1538,7 @@ Rules for `ObjectPurge`:
 - **`list_failed` does not wait for a person.** It says nothing about the rows. Its round deletes nothing, and the next full count starts from zero.
 - **Only the command `release-garbage <number>` of `vault-service` ends a stop.** It has the login of the worker role. The person repeats the number `withoutRow` of the log. The brake then permits so many objects without a row until their number is normal again (L78). One more stops it again. Each count lowers the permission to the number that it found. So it shrinks while objects go, and a number that was typed too high lasts only until the next count. That count can still delete, so read the number twice. No number permits `no_rows` or `storage_empty`. Without a stop the command changes nothing, so nobody can switch off the brake in advance.
 - The command writes `object_garbage_released` with the number, or `object_garbage_release_failed` with `command_not_valid`, `database_config_not_valid`, `database_refused` or `not_stopped`. The exit code is 0 or 1.
-- **After a restore it is stopped:** `after-restore.sql` sets the stop together with the new ID. The migration `V17` sets it for each database, so also for a backup from before it. It ends without a person only at the first start of a new installation (12.4): the service itself has just seen that both buckets are unused, and the database knows no object. An empty database with a full bucket stays stopped, because it can be the wrong one. `mark-storage` never ends the stop.
+- **After a restore it is stopped:** `after-restore.sql` sets the stop at each run. The migration `V17` sets it for each database, so also for a backup from before it. It ends without a person only at the first start of a new installation (12.4): the service itself has just seen that both buckets are unused, and the database knows no object. An empty database with a full bucket stays stopped, because it can be the wrong one. `mark-storage` never ends the stop.
 - Old versions and delete marks of an object without a row are not in the count.
 - **A gap stays:** between the question to the database and the deletion in S3, a row could come. The names are random, so only a restore into the running system can do this. `vault-service` must be off during a restore (part 09, section 21).
 
@@ -1613,6 +1615,7 @@ The first and the last row need `after-restore.sql`. Without it the restored dat
 **Limits**
 
 - A copy of the database that starts without `after-restore.sql` has the ID of the original. The same holds for a copy of the disk of a database server on which the script ran once: `made_for` is the same there, so the script changes nothing. For such a copy, a person first sets `made_for` to empty. Without this, the copy works in the live buckets: an upload that is `WRITING` in the copy and complete in the live system loses its file when the copy starts, because `ObjectPurge` takes each old write.
+- **Restored a second time into the same database with the same old bucket:** the backup can hold the `made_for` of this database. Then the script keeps the ID and the marker stays old, so the 35 days (L77) do not start. The stop comes, because each run sets it. For a new ID, a person first sets `made_for` to empty and then runs the script. The script does not give a new ID at each run: else a second run would close the guards of a system that is right.
 - The marker of such a copy also stays old. So the 35 days (L77) do not protect objects without a row there (12.3). Only the 7 days (L76) and the brake (L78) do: up to 3 objects, or up to 20 in a big bucket, could go when the deletion is on. The stop of `after-restore.sql` is missing too. So `after-restore.sql` is a must after each restore (R05).
 - The guard has the last answer. When somebody puts another bucket behind the same name while the service runs, the guard stays open until the next question: 10 s (T), and longer when S3 is slow.
 - Two instances at the first start need a storage that knows `If-None-Match`. A storage that ignores it takes the later marker. Both have the same ID, so this harms only two different installations that start at the same moment with the same empty buckets.
@@ -1972,7 +1975,7 @@ What this means:
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | Size assumptions of section 17. Page images and text are measured with 40 scanned pages (spike 2, [record](../spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
-| The deletion of objects without a row, by their age, in a real S3 (section 12.3). S3 sets the time of an object itself, so no test can have one that is older than 7 days. The tests use a list and a storage in memory. The list, the time of an object and the deletion with all versions each run alone against a real S3 | artyomsv/scrivener#331, before anybody turns on the flag `delete-object-garbage` |
+| The deletion of objects without a row, by their age, in a real S3 (section 12.3). S3 sets the time of an object itself, so no test can have one that is older than 7 days. The tests use a list and a storage in memory. The list, the time of an object and the deletion with all versions each run alone against a real S3 | artyomsv/scrivener#331, before anybody turns on the flag `delete-object-garbage`. This is one of three conditions, see [R05, section 2](../runbooks/R05-deletion-late.md) |
 | A deletion goes on after the process is killed in the middle of a step (section 14.1). The tests throw an error at six places and start again, on a real PostgreSQL with a storage in memory (`DeletionStopTest`). Open: a real process that is killed | A test of the running stack kills `vault-service` in a deletion |
 
 ---
