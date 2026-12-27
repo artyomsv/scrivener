@@ -19,15 +19,21 @@ export function LeavingGate({
       exit.isHeld(),
   );
   useEffect(() => {
-    if (blocker.state !== "blocked") return;
-    exit.ask(
+    if (blocker.state !== "blocked") return undefined;
+    // Another jump can end this one, also a link to the page that is open. The router throws at a late answer.
+    let isOver = false;
+    const forget = exit.ask(
       () => {
-        blocker.proceed();
+        if (!isOver) blocker.proceed();
       },
       () => {
-        blocker.reset();
+        if (!isOver) blocker.reset();
       },
     );
+    return () => {
+      isOver = true;
+      forget();
+    };
   }, [blocker, exit]);
   return <PageExitContext value={exit}>{children}</PageExitContext>;
 }

@@ -2,9 +2,15 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { ApiFault, NO_CONNECTION } from "../api/apiError";
 import { RecordForm } from "../design/forms/RecordForm";
 import { useRecordForm } from "../design/forms/useRecordForm";
 import { TextField } from "../design/primitives/TextField";
+import {
+  endPageLock,
+  setLockedPage,
+  useLockedPage,
+} from "../session/lockedPage";
 import { renderWithText } from "../test/renderWithText";
 import { LeavingGate } from "./LeavingGate";
 
@@ -24,8 +30,14 @@ function FormPage(): ReactElement {
   );
 }
 
+/** A lock takes the form out of the page. */
+function LockablePage(): ReactElement {
+  return useLockedPage().isLocked ? <p>TEST locked</p> : <FormPage />;
+}
+
 /** The form is the second page, so "Back" leads to the first one. */
 async function show() {
+  endPageLock();
   const router = createMemoryRouter(
     [
       {
@@ -36,7 +48,7 @@ async function show() {
         ),
         children: [
           { path: "/before", element: <p>TEST before</p> },
-          { path: "/form", element: <FormPage /> },
+          { path: "/form", element: <LockablePage /> },
           { path: "/next", element: <p>TEST next</p> },
         ],
       },
@@ -145,3 +157,73 @@ describe("a jump of the app itself", () => {
     expect(question()).toBeNull();
   });
 });
+
+describe("a second jump, to the page that is open", () => {
+  async function saveSlowly(go: (router: Router) => Promise<void>) {
+    const answerOfServer = Promise.withResolvers<null>();
+    save.mockReturnValueOnce(answerOfServer.promise);
+    const router = await show();
+    type("TEST other");
+    await answer("TEST save");
+    await act(() => go(router));
+    expect(screen.getByText(/^This is saved first/)).toBeDefined();
+    await act(() => router.navigate("/form"));
+    expect(screen.queryByText(/^This is saved first/)).toBeNull();
+    return { router, ...answerOfServer };
+  }
+
+  it.each(WAYS)("ends the way of %s that waits", async (_, go) => {
+    const { router, resolve } = await saveSlowly(go);
+    await act(async () => {
+      resolve(null);
+      await Promise.resolve();
+    });
+    expect(field().value).toBe("TEST other");
+    expect(router.state.location.pathname).toBe("/form");
+    // The next way is free again.
+    await act(() => router.navigate("/next"));
+    expect(await screen.findByText("TEST next")).toBeDefined();
+  });
+
+  it.each(WAYS)("asks nothing for %s after a refusal", async (_, go) => {
+    const { router, reject } = await saveSlowly(go);
+    await act(async () => {
+      reject(new ApiFault(NO_CONNECTION, "PATCH"));
+      await Promise.resolve();
+    });
+    expect(question()).toBeNull();
+    expect(field().value).toBe("TEST other");
+    // The text is still not saved, so the next way asks, and "Leave" works.
+    await act(() => router.navigate("/next"));
+    await answer("Leave");
+    expect(await screen.findByText("TEST next")).toBeDefined();
+  });
+
+  it("takes an open question away", async () => {
+    const router = await show();
+    type("TEST other");
+    await act(() => router.navigate("/next"));
+    expect(question()).not.toBeNull();
+    await act(() => router.navigate("/form"));
+    expect(question()).toBeNull();
+    expect(field().value).toBe("TEST other");
+  });
+});
+
+it.each(WAYS)(
+  "a lock takes the text and the question of %s away, and the next jump works",
+  async (_, go) => {
+    const router = await show();
+    type("TEST other");
+    await act(() => go(router));
+    expect(question()).not.toBeNull();
+    act(() => {
+      setLockedPage({ isLocked: true });
+    });
+    expect(screen.getByText("TEST locked")).toBeDefined();
+    expect(question()).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await act(() => router.navigate("/next"));
+    expect(await screen.findByText("TEST next")).toBeDefined();
+  },
+);

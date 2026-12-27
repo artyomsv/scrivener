@@ -56,3 +56,40 @@ test(
     await expect(question).toHaveCount(0);
   },
 );
+
+test(
+  "the browser asks at a reload with a typed name, but not at a logout",
+  { tag: ["@pr", "@NFR-67"] },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const vault = new KeysVault();
+    vault.state = "named";
+    await vault.start(page);
+    await page.route("**/api/auth/logout", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>TEST logout</h1>" }),
+    );
+    const asked: string[] = [];
+    page.on("dialog", (dialog) => {
+      asked.push(dialog.type());
+      void dialog.accept();
+    });
+    const field = page.getByRole("textbox", { name: /^Name/ });
+    async function typeName(): Promise<void> {
+      await page.getByRole("button", { name: "Change the name" }).click();
+      await field.fill("TEST box");
+    }
+
+    await openKeys(page);
+    await typeName();
+    // Shows that this test sees the question of the browser.
+    await page.reload();
+    expect(asked).toEqual(["beforeunload"]);
+
+    await typeName();
+    await page.getByRole("link", { name: "Log out", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "TEST logout" }),
+    ).toBeVisible();
+    expect(asked).toEqual(["beforeunload"]);
+  },
+);

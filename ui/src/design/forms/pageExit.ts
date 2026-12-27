@@ -1,7 +1,7 @@
 import { createContext } from "react";
 
-/** Asks the person, and then calls one of the two. */
-type Ask = (go: () => void, stay: () => void) => void;
+/** Asks the person, and then calls one of the two. The answer takes the question back. */
+type Ask = (go: () => void, stay: () => void) => () => void;
 
 /** Between the forms and the router, because "design" does not know the pages. */
 export interface PageExit {
@@ -25,8 +25,9 @@ export function makePageExit(): PageExit {
     ask: (go, stay) => {
       const last = [...held].at(-1);
       // A lock can take the form away in between.
-      if (last === undefined) go();
-      else last(go, stay);
+      if (last !== undefined) return last(go, stay);
+      go();
+      return () => undefined;
     },
   };
 }

@@ -53,8 +53,8 @@ function askBrowser(event: BeforeUnloadEvent): void {
 
 /**
  * "Leave without saving?" (part 08, section 16), for the buttons of the form and for each way to another
- * page. For a reload or a closed tab, the browser asks with
- * its own words. A lock takes the form out of the page, and with it both questions.
+ * page. For a reload or a closed tab, the browser asks with its own words. A lock takes the form out of
+ * the page, and with it both questions.
  *
  * While the form is saved, nobody knows if the input will be lost. So the way out waits for the answer.
  */
@@ -72,10 +72,17 @@ export function useLeaving({
   useEffect(() => {
     if (!isUnsaved) return undefined;
     return exit?.hold((run, stop) => {
+      const asked: Task = { run, stop };
       if (isSaving) {
-        waiting.current = { run, stop };
+        waiting.current = asked;
         setWaiting(true);
-      } else setTask({ run, stop });
+      } else setTask(asked);
+      return () => {
+        setTask((task) => (task === asked ? null : task));
+        if (waiting.current !== asked) return;
+        waiting.current = null;
+        setWaiting(false);
+      };
     });
   }, [exit, isSaving, isUnsaved]);
 
