@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
+import { clearStorages, store, storedTexts } from "../test/browserStorage";
 import { contentCalls, runningCalls, fakeUploads } from "../test/fakeUploads";
 import { watchConsole } from "../test/watchConsole";
 import { endPageLock, setLockedPage } from "./lockedPage";
@@ -579,15 +580,6 @@ describe("a lock", () => {
   });
 });
 
-function storedTexts(): string[] {
-  return [localStorage, sessionStorage].flatMap((storage) =>
-    Array.from({ length: storage.length }, (_none, index) => {
-      const key = storage.key(index) ?? "";
-      return `${key}=${storage.getItem(key) ?? ""}`;
-    }),
-  );
-}
-
 it("NFR-67: the name of a file is only in the body of its announcement", async () => {
   const lines = watchConsole();
   const file = new File(["TEST"], "CANARY-name.pdf");
@@ -614,10 +606,10 @@ it("NFR-67: the name of a file is only in the body of its announcement", async (
   // The search finds a name at each of these places.
   for (const plant of [
     () => {
-      localStorage.setItem("TEST-key", "CANARY-planted");
+      store("local", "TEST-key", "CANARY-planted");
     },
     () => {
-      sessionStorage.setItem("CANARY-planted", "TEST");
+      store("session", "CANARY-planted", "TEST");
     },
     () => {
       server("/api/CANARY-planted", {});
@@ -628,8 +620,7 @@ it("NFR-67: the name of a file is only in the body of its announcement", async (
   ]) {
     plant();
     expect(seen().join("\n")).toContain("CANARY-planted");
-    localStorage.clear();
-    sessionStorage.clear();
+    clearStorages();
     server.mockClear();
     window.history.replaceState(null, "", "/");
     expect(seen().join("\n")).not.toContain("CANARY-");
