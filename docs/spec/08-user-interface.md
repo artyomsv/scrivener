@@ -811,7 +811,7 @@ The line between the panes can be moved with pointer and keys. Its place is save
 | Failed | Reason, "Read again", "Download original", "Add a value" |
 | Blocked | No image, no download. "Virus found." Button "Delete" |
 | All checked | "All values are checked." Button "Next document to check" |
-| Page image missing | In the viewer only: "This page cannot be shown." The values work |
+| Page image missing, or `drawn` of the page is `false` | In the viewer only: "This page cannot be shown." The values work |
 | Locked, error, not found | Common |
 
 **Phone:** the page shows the image and the values one below the other (NFR-65). The image takes max 45% of the height and stays visible while the values scroll. If a value is chosen, the image zooms to its place. The bar with "Check" and "Correct" is at the bottom.
@@ -937,7 +937,7 @@ A year appears only after a person confirmed the year of a document or added it 
 
 ### P11 Checklist, `/years/:periodId/checklist` (FR-30)
 
-**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. `salary_again` stands under `salary` of the same person, and `bank_again` under `bank`, as one entry with the name of the employer or the bank, so one missing paper is not shown and counted as two. Its text says that no paper with this name was found, not that the paper is surely missing: a paper without an issuer can be the one. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. The same line stands on P10 and P12.
+**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. `salary_again` stands under `salary` of the same person, and `bank_again` under `bank`, as one entry with the name of the employer or the bank, so one missing paper is not shown and counted as two. Its text says that no paper with this name was found, not that the paper is surely missing: a paper without an issuer can be the one. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. If `documentsWithoutType` is not 0: "0 papers are not counted, because their type is not known", with a link to P05 with the filter "no type". If `documentsWithoutYear` is not 0: "0 papers of your vault are in no year, because their year is not known", with a link to P05 with the filter "no year". The same three lines stand on P10 and P12.
 
 **Calls:** `GET .../checklist`, `PATCH .../checklist`.
 

@@ -131,6 +131,7 @@ extra ci/tls-cases.sh              local-init
 extra ci/test-signatures.sh        local-init
 extra ci/signatures-in-container.sh  local-init
 extra ci/planted-faults.sh         local-init
+extra ci/quiet-git.sh              local-init
 extra ci/tls/                      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
@@ -154,6 +155,7 @@ extra .github/workflows/security.yml  dependency-scan licence-check scan-tests
 # The self-tests of the scripts, in three jobs. A row is here for each file that a test starts, copies or
 # reads. ci/self-tests.mjs is red when a row for a file in ci/ or tools/ is missing.
 extra ci/planted-faults.sh         self-tests-checks self-tests-runs self-tests-release
+extra ci/quiet-git.sh              self-tests-checks self-tests-runs self-tests-release
 extra ci/load-tool.sh              self-tests-checks self-tests-runs self-tests-release
 extra ci/tools.lock                self-tests-checks self-tests-runs self-tests-release
 # checks
@@ -178,6 +180,7 @@ extra ci/foreign-images.sh         self-tests-checks local-init cluster chart-in
 extra ci/test-foreign-images.sh    self-tests-checks
 extra ci/code-in-log.*             self-tests-checks
 extra ci/report-guard.sh           self-tests-checks
+extra ci/report-upload.sh          self-tests-checks
 extra ci/test-report-guard.sh      self-tests-checks
 # runs. The daily look, the alarm and the check of the settings read the real workflows.
 extra .github/workflows/           self-tests-runs

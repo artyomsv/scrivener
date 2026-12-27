@@ -69,10 +69,13 @@ class ObjectPurgeAtStartTest {
             UUID kept = UUID.randomUUID();
             list.add(today.minusDays(62), UUID.randomUUID(), FILE);
             list.add(today.minusDays(50), kept, FILE);
+            // Else the stop of the migration would hide the one of the service.
+            test.users.asWorker(tx -> new InstallationDao().releaseGarbage(tx, 0));
             // As after the first start. A bucket with a file and no marker needs a person.
             server.mark(test.users.asWorker(tx -> new InstallationDao().read(tx)).id());
+            Map<String, String> environment = environment(database, server);
 
-            try (BuiltService service = BuiltService.start(environment(database, server))) {
+            try (BuiltService service = BuiltService.start(environment)) {
                 waitFor(service, "\"event\":\"object_purge_ended\"");
                 waitFor(service, ONE_WITHOUT_ROW);
                 assertEquals("2 0 2 1 0", test.counts(user));
@@ -82,8 +85,36 @@ class ObjectPurgeAtStartTest {
                 assertEquals(
                         List.of("deleted/" + today.minusDays(50) + "/" + kept + ".json"),
                         server.names(TestObjectStore.CONTROL, "deleted/"));
-                assertFalse(
-                        service.outputNow().contains("object_purge_failed"), service.allOutput());
+                assertNoFault(service);
+            }
+            assertRelease(environment, 0, "\"event\":\"object_garbage_released\",\"count\":1");
+            assertRelease(environment, 1, "\"failureCode\":\"not_stopped\"");
+        }
+    }
+
+    /**
+     * No test can make a file in S3 that is old enough to go. But only with the flag an earlier
+     * stop has something to stop, so its line shows whether the service obeys the flag.
+     */
+    @Test
+    void onlyTheFlagSwitchesTheDeletionOfUnknownFilesOn() throws Exception {
+        try (OwnDatabase database = new OwnDatabase();
+                TestObjectStore server = TestObjectStore.start();
+                S3ObjectStore files = server.open(TestObjectStore.VAULT);
+                TestDeletions test = new TestDeletions(new OneConnection(database.pools(), 2))) {
+            Rows known = test.upload(test.users.add(), 1);
+            files.put(known.name(), FILE.length, new ByteArrayInputStream(FILE));
+            InstallationDao installation = new InstallationDao();
+            server.mark(test.users.asWorker(installation::read).id());
+            test.users.asWorker(installation::stopGarbage);
+            Map<String, String> environment = environment(database, server);
+
+            try (BuiltService service = BuiltService.start(environment)) {
+                waitFor(service, "\"event\":\"object_garbage_counted\"");
+            }
+            environment.put("DOCVAULT_FEATURES_DELETE_OBJECT_GARBAGE", "true");
+            try (BuiltService service = BuiltService.start(environment)) {
+                waitFor(service, "\"failureCode\":\"not_released\"");
             }
         }
     }
@@ -97,6 +128,19 @@ class ObjectPurgeAtStartTest {
         environment.put("DOCVAULT_UPLOAD_UNFINISHED", "2h");
         environment.put("DOCVAULT_RETENTION_DELETE_LIST", "60d");
         return environment;
+    }
+
+    /** The stop is in the database, so the command finds it after the end of the service. */
+    private static void assertRelease(Map<String, String> environment, int exitCode, String text)
+            throws Exception {
+        try (BuiltService command = BuiltService.start(environment, "release-garbage", "1")) {
+            assertEquals(exitCode, command.exitCode(), command.allOutput());
+            assertTrue(command.output().contains(text), command.allOutput());
+        }
+    }
+
+    private static void assertNoFault(BuiltService service) throws Exception {
+        assertFalse(service.outputNow().contains("object_purge_failed"), service.allOutput());
     }
 
     private static void waitFor(BuiltService service, String text) throws Exception {

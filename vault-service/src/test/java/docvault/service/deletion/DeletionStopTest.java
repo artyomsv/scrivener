@@ -11,6 +11,7 @@ import docvault.service.document.TestUploads.Rows;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.dao.FileDeletionDao;
 import docvault.service.vault.dao.VaultRef;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BrokenBarrierException;
@@ -47,6 +48,9 @@ class DeletionStopTest {
     private static final class Stopped extends Error {
         private static final long serialVersionUID = 1;
     }
+
+    private static final String STATE =
+            "SELECT state FROM vault.stored_object WHERE object_name = ?";
 
     private final TestDeletions test = new TestDeletions();
 
@@ -105,6 +109,31 @@ class DeletionStopTest {
 
         assertEquals(List.of("LISTED DONE"), test.states(user));
         assertEquals(1, test.list.entries.size());
+    }
+
+    /**
+     * Else UnknownFiles could find an empty bucket and a complete file in the database, when a user
+     * deletes the last document (docs/spec/02, section 12.3).
+     */
+    @Test
+    void noRowIsStoredWhenItsFileGoes() {
+        String user = test.users.add();
+        Rows upload = test.upload(user, 1);
+        test.plan(user, DeletionTarget.UPLOAD, upload.upload().value());
+        List<String> states = new ArrayList<>();
+        test.store.beforeDelete =
+                name ->
+                        states.addAll(
+                                test.users.asWorker(tx ->
+                                        tx.list(
+                                                STATE,
+                                                statement -> statement.setObject(1, name.value()),
+                                                row -> row.getString(1))));
+
+        test.run().round();
+
+        assertEquals(List.of("DELETE_PENDING"), states);
+        assertTrue(test.store.files.isEmpty());
     }
 
     /** The lock of the instance can move while the old one still works. */
