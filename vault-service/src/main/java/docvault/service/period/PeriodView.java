@@ -12,6 +12,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * @param support what the pack can do for this year now
  * @param filing its return, if there is one
  * @param contentDamaged true when the year and its pack cannot be opened, else not in the JSON
+ * @param oldKeyMissing true when the vault key for them is gone. Never together with contentDamaged
  */
 // holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -23,7 +24,8 @@ public record PeriodView(
         String packId,
         YearSupport support,
         PeriodFiling filing,
-        Boolean contentDamaged) {
+        Boolean contentDamaged,
+        Boolean oldKeyMissing) {
 
     /** The return of the year. */
     @Schema(requiredProperties = {"id", "state"})

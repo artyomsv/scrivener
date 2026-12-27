@@ -1,13 +1,13 @@
 import { ApiFault, type Method, NO_CONNECTION } from "./apiError";
 
-/** Then the page says that the server does not answer. */
+/** For a call that somebody waits for. After it, the page counts the server as away. */
 const LIMIT_MILLISECONDS = 10_000;
 
 /**
- * For a call that a person waits for. Throws "network" when the time is over: nobody knows then if the
- * server did the work. A call that a lock stopped still gives its AbortError.
+ * Without an answer in time, the call has the fault of a lost connection. A call that another signal has
+ * stopped keeps its AbortError.
  */
-export async function withTimeLimit<Result>(
+export async function callInTime<Result>(
   method: Method,
   call: (signal: AbortSignal) => Promise<Result>,
 ): Promise<Result> {

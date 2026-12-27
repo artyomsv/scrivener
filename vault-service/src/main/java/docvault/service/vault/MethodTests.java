@@ -34,6 +34,7 @@ class MethodTests {
     private final UnlockMethodDao methods;
     private final VaultContents contents;
     private final AccessLog log;
+    private final Replacements replacements;
 
     @Inject
     MethodTests(
@@ -43,7 +44,8 @@ class MethodTests {
             VaultDao vaults,
             UnlockMethodDao methods,
             VaultContents contents,
-            AccessLog log) {
+            AccessLog log,
+            Replacements replacements) {
         this.openVaults = openVaults;
         this.ends = ends;
         this.lists = lists;
@@ -51,6 +53,7 @@ class MethodTests {
         this.methods = methods;
         this.contents = contents;
         this.log = log;
+        this.replacements = replacements;
     }
 
     /**
@@ -59,6 +62,9 @@ class MethodTests {
      * @param body as it came. The caller overwrites it
      */
     CheckView test(KeyRequest request, byte[] body) {
+        if (replacements.isMeant(request)) {
+            return replacements.test(request, body);
+        }
         return openVaults.run(
                 request,
                 (tx, vault, check, open) -> test(tx, request, vault, check.method(), body, open));
@@ -74,7 +80,7 @@ class MethodTests {
             if (lists.check(tx, vault, all, open).isEmpty()) {
                 return listIsDamaged(tx, request);
             }
-            // The end of a replacement needs a key change, and no code can do one yet.
+            // The end of a replacement needs a key change, and that is behind its flag.
             return new Refused<>(ErrorCode.STATE_CONFLICT);
         }
         Optional<KeyBytes> found;

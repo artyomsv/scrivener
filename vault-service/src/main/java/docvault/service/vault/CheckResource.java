@@ -93,6 +93,9 @@ public class CheckResource {
         ErrorCode.METHOD_TEST_FAILED,
         ErrorCode.METHOD_LIST_DAMAGED,
         ErrorCode.VAULT_CAPACITY_REACHED,
+        ErrorCode.KEY_CHANGE_RUNNING,
+        ErrorCode.KEY_CHANGE_STOPPED,
+        ErrorCode.VAULT_CONTENT_DAMAGED,
         ErrorCode.STATE_CONFLICT
     })
     @Consumes(MediaType.APPLICATION_OCTET_STREAM)

@@ -62,6 +62,13 @@ public final class AllRows {
         return TestDatabase.shared().asSuperuser(ALL);
     }
 
+    /**
+     * The same, with each byte of a locked value as two hex digits. So bytes can be found in it.
+     */
+    public static String textWithBytes() throws IOException, InterruptedException {
+        return TestDatabase.shared().asSuperuser("SET xmlbinary = 'hex'; " + ALL);
+    }
+
     /** The rows that belong to this user, always in the same order. */
     public static List<StoredRow> of(OneConnection connection, String sub) {
         return connection.asUser(

@@ -745,7 +745,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `KeyChangeRun` | while the vault is open | Relock or re-encrypt in batches |
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s | Next steps of deletion tasks |
-| `ObjectPurge` | at the start, then daily | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
+| `ObjectPurge` | at the start, then daily; failed writes every 60 s | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
 
@@ -796,6 +796,9 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 409 | `vault_setup_incomplete` | First run is not finished |
 | 409 | `method_list_damaged` | The check value of the method list is wrong. Alarm |
 | 409 | `key_change_running` | Wait for the key change |
+| 409 | `key_change_stopped` | A key change cannot start or go on. The operator must look |
+| 409 | `old_key_missing` | The vault key for this record is gone, so nobody may write over it |
+| 409 | `vault_content_damaged` | The content of the vault row does not open, so no key change starts |
 | 409 | `used_in_frozen_return` | Needs `confirm=frozen` |
 | 409 | `values_not_checked` | A value is not checked (FR-81) |
 | 409 | `consent_outdated` | The consent text or the provider data changed |
@@ -942,7 +945,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L12 | Pages per file | 200 | `upload.max-pages` | `SCAN` |
 | L13 | Files per upload action | 100 | `upload.max-files` | UI, `vault-service` |
 | L14 | Parallel upload streams per user | 3 | `upload.parallel` | `vault-service` |
-| L15 | Original files per vault | 5 GB (padded size) | `upload.max-vault-bytes` | `vault-service` |
+| L15 | Original files per vault | 5 GB (padded size). With files on their way and failed ones, max 3 files of 50 MB more (L14, L11; part 05, section 3.2). Old files after "lost or stolen" (L74) come on top | `upload.max-vault-bytes` | `vault-service` |
 | L16 | Documents and pages per vault | 5,000 and 25,000 | `upload.max-documents`, `upload.max-vault-pages` | `vault-service` |
 | L17 | Part size of the file encryption | 1 MiB | fixed in suite 1 | `vault-crypto` |
 | L18 | Unfinished upload is deleted after | 1 h | `upload.unfinished` | `vault-service` |
@@ -1006,6 +1009,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L76 | An S3 object without a row is due after | 7 days | - | `vault-service` |
 | L77 | No S3 object without a row is due after a new marker of the bucket for | 35 days | - | `vault-service` |
 | L78 | S3 objects without a row that are no reason to stop | 3, or 1% of all objects, but not more than 20 | - | `vault-service` |
+| L79 | A broken count of the S3 objects gets a log line of its own when the last full count is older than | 3 days | - | `vault-service` |
 
 ---
 
@@ -1173,7 +1177,7 @@ Rules:
 12. A line with two columns (state tax and federal tax) is two guide fields. Their IDs end in `.state` and `.federal`.
 13. If the current corpus release has no approved source for a `sourceNeedId` of a `READY` field, the package `period` lowers the field to `NEEDS_CHECK`.
 14. A pack uses only `java.lang`, `java.math`, `java.text`, `java.time`, `java.util` with `function`, `regex` and `stream`, and `docvault.pack`. T-ARC-35 finds each other package, and also what breaks the first sentence of this section inside of these, for example `now()`, `Random`, `System` or the default language and time zone of the computer.
-15. The records refuse a wrong form with an `IllegalArgumentException`, and its text never holds a value: an empty text, a currency that is not three capital letters, a `YearFacts.year` outside 1900 to 2100, an unknown `Finding.kind` or `PersonFact.role`, an `Operand` against rule 10, `money` in a `ValueFact` that is not `MONEY`, a number of unchecked values below 0, a `SourceNeed` that ends before it starts, a `ListRow` with a receiver and a `nameKey`, a `ListRow` with a document that its `Attachment` does not name. They copy each list. The core checks all else (rule 5).
+15. The records refuse a wrong form with an `IllegalArgumentException`, and its text never holds a value: an empty text (only an `UNCLEAR` value can have none, because nobody could read it), a currency that is not three capital letters, a `YearFacts.year` outside 1900 to 2100, an unknown `Finding.kind` or `PersonFact.role`, an `Operand` against rule 10, `money` in a `ValueFact` that is not `MONEY`, a number of unchecked values below 0, a `SourceNeed` that ends before it starts, a `ListRow` with a receiver and a `nameKey`, a `ListRow` with a document that its `Attachment` does not name. They copy each list. The core checks all else (rule 5).
 16. `ownEntries(year)` lists each own entry that a return of this year can hold, each by its full ID. The core learns the valid IDs only from this list. It compares two things with it: the entries of `PATCH /api/filings/{filingId}` (03, section 14) and a proposal `OWN_ENTRY` (06, section 14.2). `money` = true: the entry holds an amount and no text. False: a text and no amount. No ID is twice in the list or also in `fields()`. A year without a return gives an empty list.
 17. The core does not know which words or numbers a text of an own entry may hold. The pack treats a text that it cannot read like a missing entry, so the line is `NEEDS_CHECK`.
 18. A new version of a pack can drop an own entry. A stored entry with an ID that is no longer in the list stays in the return, but `guide` does not get it. The return is not `READY` until the user removes it. So no typed amount disappears in silence.

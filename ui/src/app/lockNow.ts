@@ -1,9 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiFault } from "../api/apiError";
 import { apiFetch } from "../api/apiFetch";
+import { callInTime } from "../api/callLimit";
 import type { LockScope } from "../api/generated";
 import { serverNow } from "../api/serverClock";
-import { withTimeLimit } from "../api/timeLimit";
 import {
   type LockCall,
   lockedPage,
@@ -34,7 +34,7 @@ function endOf(
 
 /** Rejects also when the time is over. A call that the next lock has stopped gives an AbortError. */
 async function callServer(scope: LockScope): Promise<void> {
-  await withTimeLimit("POST", (signal) =>
+  await callInTime("POST", (signal) =>
     apiFetch("/api/vault/lock", {
       method: "POST",
       json: { scope },
@@ -50,9 +50,8 @@ export async function lockNow(
   scope: LockScope = "THIS",
 ): Promise<void> {
   const totalEnd = client.getQueryData(meQuery.queryKey)?.totalEndsAt;
-  lockPage(client, "USER_LOCK");
   const running: LockCall = { state: "RUNNING" };
-  setLockedPage({ ...lockedPage(), call: running });
+  lockPage(client, "USER_LOCK", running);
   // False after another lock, or when another tab has opened the vault again.
   const isLast = () => lockedPage().call === running;
   try {

@@ -6,6 +6,7 @@ import docvault.pack.api.ItemState;
 import docvault.pack.api.Pack;
 import docvault.pack.api.PersonFact;
 import docvault.pack.api.YearFacts;
+import docvault.service.document.YearPapers;
 import docvault.service.log.LogEvent;
 import docvault.service.log.NumberField;
 import docvault.service.log.PackField;
@@ -38,15 +39,13 @@ final class ChecklistEngine {
     /**
      * The papers in the order of what the user has to do.
      *
+     * @param papers those of the year of the list
      * @param previous the facts of exactly the year before. Without a document they say nothing
      * @param notNeeded the IDs of the items that the user marked
      */
     static Checklist build(
-            Pack pack,
-            YearFacts current,
-            Optional<YearFacts> previous,
-            Set<String> notNeeded,
-            int openDuplicates) {
+            Pack pack, YearPapers papers, Optional<YearFacts> previous, Set<String> notNeeded) {
+        YearFacts current = papers.facts();
         if (previous.filter(facts -> facts.year() != current.year() - 1).isPresent()) {
             throw new IllegalArgumentException("these are not the facts of the year before");
         }
@@ -59,7 +58,12 @@ final class ChecklistEngine {
                         .map(item -> with(item, state(item, checked, notNeeded)))
                         .sorted(Comparator.comparingInt(ChecklistEngine::group))
                         .toList();
-        return new Checklist(known.isPresent(), items, openDuplicates);
+        return new Checklist(
+                known.isPresent(),
+                items,
+                papers.openDuplicates(),
+                papers.withoutType(),
+                papers.withoutYear());
     }
 
     /** The message of an exception can hold content, so only its class and place are in the log. */

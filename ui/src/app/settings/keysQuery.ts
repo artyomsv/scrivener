@@ -2,7 +2,7 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { apiFetch } from "../../api/apiFetch";
 import type { MethodView } from "../../api/generated";
 import { keys } from "../../api/queryKeys";
-import { withTimeLimit } from "../../api/timeLimit";
+import { callInTime } from "../../api/callLimit";
 import { meQuery } from "../startQueries";
 
 export interface KeyList {
@@ -36,7 +36,7 @@ export async function renameKey(
   methodId: string,
   label: string,
 ): Promise<void> {
-  const renamed = await withTimeLimit("PATCH", (signal) =>
+  const renamed = await callInTime("PATCH", (signal) =>
     apiFetch("/api/vault/methods/{methodId}", {
       method: "PATCH",
       ids: { methodId },
