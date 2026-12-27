@@ -1,6 +1,5 @@
 package docvault.service.vault;
 
-import docvault.crypto.KeyBytes;
 import docvault.service.accesslog.AccessAction;
 import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
@@ -10,6 +9,7 @@ import docvault.service.log.AlarmKind;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import docvault.service.session.VaultKeys;
 import docvault.service.session.VaultSessions;
 import docvault.service.vault.Decision.Permitted;
 import docvault.service.vault.Decision.Refused;
@@ -23,6 +23,7 @@ import jakarta.inject.Singleton;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** How a check ends when its unlock key came: it is used or it failed. */
 @Singleton
@@ -71,14 +72,41 @@ class CheckEnds {
         };
     }
 
-    /** A damaged list is also an alarm in the log. */
+    /** A damaged list and an old key that is left are also an alarm in the log. */
     static Refusal refusal(ErrorCode code) {
-        if (code == ErrorCode.METHOD_LIST_DAMAGED) {
-            SafeLog.warn(
-                    LogEvent.SECURITY_ALARM,
-                    new CodeField(CodeField.Name.FAILURE_CODE, AlarmKind.METHOD_LIST_DAMAGED));
-        }
+        alarmOf(code)
+                .ifPresent(kind ->
+                        SafeLog.warn(
+                                LogEvent.SECURITY_ALARM,
+                                new CodeField(CodeField.Name.FAILURE_CODE, kind)));
         return UnlockChecks.refusal(code);
+    }
+
+    private static Optional<AlarmKind> alarmOf(ErrorCode code) {
+        return switch (code) {
+            case METHOD_LIST_DAMAGED -> Optional.of(AlarmKind.METHOD_LIST_DAMAGED);
+            case KEY_CHANGE_STOPPED -> Optional.of(AlarmKind.OLD_KEY_LEFT);
+            default -> Optional.empty();
+        };
+    }
+
+    /**
+     * For work that throws its refusals. Then all of it is rolled back, and the alarm must stay.
+     * The caller is in no transaction.
+     */
+    <T> T withAlarm(Supplier<T> work) {
+        try {
+            return work.get();
+        } catch (Refusal refusal) {
+            if (alarmOf(refusal.code()).isEmpty()) {
+                throw refusal;
+            }
+            sql.asUser(tx -> {
+                add(tx, AccessAction.SECURITY_ALARM);
+                return true;
+            });
+            throw refusal(refusal.code());
+        }
     }
 
     /**
@@ -87,14 +115,14 @@ class CheckEnds {
      * @param write what else belongs to the row of the new session. It can run twice
      */
     CheckView startSession(
-            KeyRequest request, VaultRef vault, KeyBytes vaultKey, Function<Tx, CheckView> write) {
+            KeyRequest request, VaultRef vault, VaultKeys keys, Function<Tx, CheckView> write) {
         AtomicReference<CheckView> used = new AtomicReference<>();
         try {
             sessions.start(
                     request.context(),
                     request.login(),
                     vault,
-                    vaultKey,
+                    keys,
                     tx -> used.set(write.apply(tx)));
         } catch (Refusal refusal) {
             if (refusal.code() == ErrorCode.VAULT_CAPACITY_REACHED) {

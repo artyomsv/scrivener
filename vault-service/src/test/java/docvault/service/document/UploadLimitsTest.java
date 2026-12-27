@@ -153,7 +153,10 @@ class UploadLimitsTest {
         answer(201, browser.announce(file("TEST-a", next - 1, PDF)));
     }
 
-    /** Page images, and a file that nobody has ended, are no original files. */
+    /**
+     * Page images, and a file that nobody has ended, are no original files. The unfinished file
+     * counts before the first byte of a content: {@link UploadRoomTest}.
+     */
     @Test
     void onlyCompleteOriginalFilesCount() throws Exception {
         users.asUser(sub, tx -> FilledVault.addFile(tx, "PAGE_IMAGE", "STORED", 5_000_000_000L));

@@ -49,6 +49,7 @@ public class MethodResource {
         ErrorCode.FRESH_CHECK_REQUIRED,
         ErrorCode.NOT_FOUND,
         ErrorCode.KEY_CHANGE_RUNNING,
+        ErrorCode.KEY_CHANGE_STOPPED,
         ErrorCode.METHOD_LIST_DAMAGED,
         ErrorCode.STATE_CONFLICT,
         ErrorCode.VAULT_LOCKED,
@@ -73,7 +74,7 @@ public class MethodResource {
     @PATCH
     @Path("/{methodId}")
     @Needs(State.V)
-    @SpecialErrors(ErrorCode.NOT_FOUND)
+    @SpecialErrors({ErrorCode.NOT_FOUND, ErrorCode.OLD_KEY_MISSING})
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(operationId = "methodChange")
     public MethodView change(@PathParam("methodId") UUID methodId, MethodChange wanted) {
