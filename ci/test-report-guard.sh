@@ -229,6 +229,18 @@ test_equal() {
     "$(find "$report" -name '*.png' -printf '%f\n' | sort | xargs)"
   ask_upload "no list of the pictures" yes "may be uploaded. No picture is left out: there is no list of master." "$work/no-list"
   same "without a list the picture stays" yes "$([[ -f $report/pictures/p02-test.png ]] && echo yes)"
+  # It deleted one picture and then stopped.
+  fresh
+  mkdir "$report/pictures"
+  truncate -s 3000 "$report/pictures/p01-test.png" "$report/pictures/p02-test.png"
+  mv "$work/small/picture-list.sh" "$work/small/picture-list.good"
+  printf '#!/bin/sh\nrm "$2/p01-test.png"\nexit 2\n' >"$work/small/picture-list.sh"
+  chmod +x "$work/small/picture-list.sh"
+  ask_upload "a list script that stops does not stop the upload" yes \
+    "may be uploaded. The comparison with the pictures on master stopped, so some can be missing." "$list"
+  same "the picture of the red test stays also then" "p02-test.png test-failed-1.png" \
+    "$(find "$report" -name '*.png' -printf '%f\n' | sort | xargs)"
+  mv "$work/small/picture-list.good" "$work/small/picture-list.sh"
   rm -rf "$report"
   put "$report/.last-run.json" '{"status":"passed"}'
   mkdir "$report/pictures"
@@ -366,7 +378,9 @@ if [[ -z ${GUARD:-}${UPLOAD:-} ]]; then
   plant "a green run that is too big has nothing for the upload" 's/! has_file "$2"; then reason="size/false; then reason="size/' upload
   plant "a folder with only hidden files" "s/ -name '\\.\\*' -prune -o//" upload
   plant "the pictures cannot be deleted" 's/^  if rm -rf "$2.pictures"; then/  rm -rf "$2\/pictures"\n  if true; then/' upload
-  plant "equal pictures do not count for the size" 's/\$# -eq 4/$# -eq 9/' upload
+  plant "equal pictures do not count for the size" 's/^if \[\[ $# -eq 4/if [[ $# -eq 9/' upload
+  plant "a list script that stops does not stop the upload" 's/^    note=" The comparison .*/    exit 1/' upload
+  plant "the picture of the red test stays also then" 's/^    note=" The comparison .*/&; rm -r "$2\/TEST-case"/' upload
   plant "a green run with only equal pictures" 's/^  reason=equal$/  reason=TEST/' upload
   plant "this is no warning" 's/^  reason=""$/  reason="TEST"/' upload
   plant "a finding is not the size" 's/PIPESTATUS\[0\]/PIPESTATUS[1]/' upload

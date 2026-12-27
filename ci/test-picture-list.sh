@@ -9,7 +9,8 @@ script=${PICTURES:-$(dirname "$self")/picture-list.sh}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 list=$work/build/list
-folder=$work/pictures
+folder=$work/report/pictures
+red_test=$work/report/TEST-case
 cases=0
 red=0
 
@@ -31,7 +32,7 @@ all="login-code-de-dark login-code-en-phone login-password-de-dark p02-words-320
 fresh() { # The folder of the pull request, equal to the one of master
   local name
   rm -rf "$folder"
-  mkdir "$folder"
+  mkdir -p "$folder"
   for name in $all; do echo "TEST $name" >"$folder/$name.png"; done
 }
 
@@ -43,7 +44,10 @@ drop() { # title, exit code, the names that must stay
 
 fresh
 same "a list of master" "picture-list: wrote 7 pictures" "$(GITHUB_RUN_ID=12345 "$script" write "$folder" "$list")"
+mkdir "$red_test"
+touch "$red_test/test-failed-1.png" "$red_test/trace.zip"
 drop "equal pictures are deleted" 0 ""
+same "the trace and the last picture of a red test stay" "test-failed-1.png trace.zip" "$(find "$red_test" -type f -printf '%f\n' | LC_ALL=C sort | xargs)"
 same "the summary has the number and the run" \
   "7 of 7 pictures belong to pages that are equal on master, so they are left out. They are in [this run](https://github.com/artyomsv/scrivener/actions/runs/12345)." \
   "$(<"$work/out")"
@@ -123,6 +127,8 @@ find_fault() { # as for "plant"
 
 if [[ -z ${PICTURES:-} ]]; then
   plant "equal pictures are deleted" 's/do rm "$folder/do true "$folder/'
+  plant "the trace and the last picture of a red test stay" 's/do rm "$folder\/$name"/do rm -rf "$folder\/..\/TEST-case" "$folder\/$name"/'
+  plant "a picture with another form of name stays" 's/^    while read -r name; do rm /    rm -f "$folder"\/*" "*.png\n&/'
   plant "one different picture keeps its page, also dark" 's/differs\[page($2)\] = 1/differs[$2] = 1/'
   plant "a page without a number is its name" 's/^        while (sub.*//'
   plant "a new picture keeps its page" 's/!($2 in theirs) || /($2 in theirs) \&\& /'
