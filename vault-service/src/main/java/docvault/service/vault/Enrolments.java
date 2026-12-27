@@ -8,6 +8,7 @@ import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.session.MethodSealer;
 import docvault.service.session.VaultKeySealer;
+import docvault.service.session.VaultKeys;
 import docvault.service.vault.Decision.Permitted;
 import docvault.service.vault.Decision.Refused;
 import docvault.service.vault.MethodLists.OurList;
@@ -90,7 +91,7 @@ class Enrolments {
             return ends.startSession(
                     request,
                     vault,
-                    vaultKey,
+                    VaultKeys.only(vaultKey),
                     tx -> {
                         CheckView used = ends.use(tx, request);
                         MethodId id = new MethodId(used.methodId());

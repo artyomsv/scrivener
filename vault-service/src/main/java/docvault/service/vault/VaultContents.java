@@ -2,6 +2,7 @@ package docvault.service.vault;
 
 import docvault.service.db.Tx;
 import docvault.service.session.OpenVault;
+import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.vault.dao.VaultRow;
@@ -24,11 +25,13 @@ class VaultContents {
 
     private final VaultDao vaults;
     private final LockedRecords records;
+    private final DataKeyDao dataKeys;
 
     @Inject
-    VaultContents(VaultDao vaults, LockedRecords records) {
+    VaultContents(VaultDao vaults, LockedRecords records, DataKeyDao dataKeys) {
         this.vaults = vaults;
         this.records = records;
+        this.dataKeys = dataKeys;
     }
 
     /**
@@ -40,6 +43,27 @@ class VaultContents {
                 ? vaults.content(tx, ref)
                         .flatMap(record -> records.openIfWhole(open, FORMAT, record))
                 : Optional.of(NOTHING);
+    }
+
+    boolean isThereAndWhole(Tx tx, VaultRef ref, OpenVault open) {
+        return isThere(tx, ref) && open(tx, ref, open).isPresent();
+    }
+
+    /**
+     * Gives the data key of the content the new vault key at once, because each unlock tests that
+     * the content opens. A damaged content stops the key change: only the user can write it again.
+     *
+     * @param current the vault with its new epoch
+     */
+    void lockAgain(Tx tx, VaultRow current, OpenVault old, OpenVault next) {
+        VaultRef ref = current.ref();
+        Optional<LockedDataKey> row =
+                dataKeys.one(tx, ref, VaultKeyTests.contentOf(current))
+                        .filter(key -> isThereAndWhole(tx, ref, old));
+        if (row.isEmpty()) {
+            throw new Refusal(ErrorCode.VAULT_CONTENT_DAMAGED);
+        }
+        dataKeys.lockAgain(tx, ref, List.of(next.lockAgain(row.get(), old)));
     }
 
     private boolean isThere(Tx tx, VaultRef ref) {

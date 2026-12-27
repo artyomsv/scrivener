@@ -106,6 +106,11 @@ export function KeyRows({ methods, choice }: KeyRowsProps): ReactElement {
               }}
             />
           )}
+          {choice !== undefined && method.oldKeyMissing === true && (
+            <div className={styles["damaged"]}>
+              <p>{text("keys.name_missing")}</p>
+            </div>
+          )}
         </li>
       ))}
     </ul>

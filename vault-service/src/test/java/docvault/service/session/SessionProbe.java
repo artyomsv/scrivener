@@ -69,7 +69,12 @@ public class SessionProbe {
     @Needs(State.S)
     public String start() {
         VaultRef vault = sql.asUser(tx -> vaults.mine(tx).orElseThrow());
-        sessions.start(request.getCurrent(), user.login().orElseThrow(), vault, KEY, alsoWrite);
+        sessions.start(
+                request.getCurrent(),
+                user.login().orElseThrow(),
+                vault,
+                VaultKeys.only(KEY),
+                alsoWrite);
         return "TEST-started";
     }
 

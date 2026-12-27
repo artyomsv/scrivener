@@ -63,7 +63,7 @@ public class VaultSessions {
      * Opens the vault for this browser and gives it a new cookie. The old session of the browser
      * ends. After a failure there is no new session and no cookie.
      *
-     * <p>The caller has tested the key, is in no transaction, and closes its own key.
+     * <p>The caller has tested the keys, is in no transaction, and closes its own ones.
      *
      * @param login the login of this request
      * @param vault loaded for the same user
@@ -75,7 +75,7 @@ public class VaultSessions {
             RoutingContext context,
             Login login,
             VaultRef vault,
-            KeyBytes vaultKey,
+            VaultKeys keys,
             Consumer<Tx> alsoWrite) {
         Optional<SessionName> old = SessionName.sentBy(context, login);
         DeviceType device = DeviceType.of(context.request().getHeader("User-Agent"));
@@ -89,11 +89,11 @@ public class VaultSessions {
                         sql.asUser(tx -> {
                             alsoWrite.accept(tx);
                             old.ifPresent(name -> lock.end(tx, name, LockReason.USER_LOCK));
-                            return add(tx, vault, login, device, sessionSecret, vaultKey);
+                            return add(tx, vault, login, device, sessionSecret, keys.current());
                         });
                     };
             try {
-                vaults.open(vault, login.sub(), vaultKey, write);
+                vaults.open(vault, login.sub(), keys, write);
             } catch (RuntimeException | Error failure) {
                 if (mayHaveRow.get()) {
                     deleteAfter(failure, new SessionName(lookupId, login.sid()), vault.id());
