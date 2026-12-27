@@ -29,7 +29,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** T-DOC-12: a person deletes a document or an upload over HTTP (docs/spec/05, section 19.2). */
+/**
+ * T-DOC-12: a person deletes a document or an upload over HTTP (docs/spec/05, section 19.2). The
+ * cases for a year, a split part and the search come with these functions.
+ */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
