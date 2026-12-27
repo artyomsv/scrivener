@@ -128,7 +128,7 @@ class TotalRulesTest {
                         .amount("line_280", "1")
                         .paper("unsupported_tax_paper");
         for (String line : List.of(INCOME, DEDUCTIONS, "deductions.299.federal", NET)) {
-            assertDoubt(both, line, "part_missing");
+            assertDoubt(both, line, "topic_unclear");
             assertEquals("-", both.amountOf(line), line);
         }
     }
