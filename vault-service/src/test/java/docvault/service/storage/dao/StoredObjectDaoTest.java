@@ -18,6 +18,7 @@ import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -103,9 +104,9 @@ class StoredObjectDaoTest {
                             return state(tx, complete);
                         }));
         assertEquals(
-                "DELETE_PENDING t",
+                "DELETE_PENDING f",
                 vaults.asWorker(tx -> {
-                    PURGE.giveUp(tx, broken);
+                    PURGE.giveUp(tx, broken, Duration.ofMinutes(1));
                     return state(tx, broken);
                 }));
     }
@@ -166,7 +167,7 @@ class StoredObjectDaoTest {
     }
 
     private static boolean giveUp(ObjectId id) {
-        return vaults.asWorker(tx -> PURGE.giveUp(tx, id));
+        return vaults.asWorker(tx -> PURGE.giveUp(tx, id, Duration.ofMinutes(1)));
     }
 
     /** With the key, as the last transaction of a write. */

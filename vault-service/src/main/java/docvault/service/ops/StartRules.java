@@ -3,6 +3,7 @@ package docvault.service.ops;
 import docvault.service.db.RoleRights;
 import docvault.service.db.RowSecurity;
 import docvault.service.db.SchemaAge;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -76,6 +77,13 @@ final class StartRules {
     static boolean areLogLevelsPermitted(List<String> levels) {
         return levels.stream()
                 .allMatch(level -> LOG_LEVELS.contains(level.strip().toUpperCase(Locale.ROOT)));
+    }
+
+    /**
+     * The daily work deletes an unfinished write after this time, so no write may still run then.
+     */
+    static boolean isLongerThanEachWrite(Duration unfinished, Duration longestWrite) {
+        return unfinished.compareTo(longestWrite.multipliedBy(2)) >= 0;
     }
 
     /** An answer without one of the two roles proves nothing, so it is refused. */
