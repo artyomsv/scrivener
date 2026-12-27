@@ -5,12 +5,13 @@ import { type ErrorFacts, errorText } from "../../i18n/codeText";
 import type { TextFunction } from "../../i18n/useText";
 import { VaultCodeForm } from "../../session/VaultCodeForm";
 import type { SetupFrameProps } from "./SetupFrame";
-import { type CodeCheck, isTestFailed } from "./useCodeCheck";
+import { isTestFailed } from "./testFaults";
+import type { CodeCheck } from "./useCodeCheck";
 import type { NewCode } from "./useNewCode";
 import type { Wait } from "./useWait";
 import { WaitStep } from "./WaitStep";
 
-export type Shown = Omit<SetupFrameProps, "part" | "adminPath">;
+export type Shown = Omit<SetupFrameProps, "part" | "adminPath" | "onLeaving">;
 
 export function factsOf(fault: unknown): ErrorFacts {
   return fault instanceof ApiFault ? fault : { code: "internal_error" };

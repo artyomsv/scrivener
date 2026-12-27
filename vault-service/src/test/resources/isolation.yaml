@@ -76,6 +76,11 @@ sessionKeepOpen:
   body: {}
 sessionList:
   class: LIST
+# UploadContentTest shows that the content comes in with the same bytes.
+uploadContentSend:
+  class: ID
+  path: { uploadId: "{upload}" }
+  raw: "%PDF-TEST"
 # UploadLimitsTest shows that the files of A do not count for B.
 uploadCreate:
   class: SELF

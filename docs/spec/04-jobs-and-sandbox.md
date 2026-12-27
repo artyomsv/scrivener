@@ -1237,7 +1237,7 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 
 **How a file comes into the image.** The image starts empty. `deploy/images/docproc-root.py` runs in the build and copies Python, our packages, the German locale and two users. It asks the loader of Debian which libraries these programs need, and copies them with the entry and the licence text of their package. A new Python package, for example for OCR, is one row in `docproc/requirements.txt`. The libraries that it needs are found and copied, but only from packages that are in the stage `docproc-system` of `bases.Dockerfile`: so a new one of Debian is added there. When it is not there, the build stops and names it. A program of Debian, for example ClamAV, is one more package in this stage and one path in the list `PROGRAMS`. Models are a layer of their own. A library that no file names, because a program loads it later by its name, is found by the tests that run inside of the image.
 
-**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. It also has pypdfium2, but no job uses it yet. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
+**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. With pypdfium2 it has the steps of `SCAN` behind the virus scan. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. `SCAN` ends with `internal_error` too as long as the virus scan is missing: no file counts as clean without one. Nobody looks for a bank statement yet, so `statementFound` is always `false`. The work of `OCR` is written and tested with stand-ins, but the program does not start it: the page images and the engine are missing. The second check of the type (20.3) comes with them. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
 
 Fixed environment in the image: `DOCLING_ARTIFACTS_PATH=/models`, `HF_HUB_OFFLINE=1`, `OMP_NUM_THREADS=4`, `HOME=/work/home`, `TMPDIR=/work/tmp`, `PYTHONDONTWRITEBYTECODE=1`. RapidOCR uses ONNX Runtime, so also `ORT_DISABLE_TELEMETRY=1`: its telemetry is on by default and wrote a device ID and an event store to `HOME` and `TMPDIR`. With this value it wrote nothing. The remote services of docling stay off (its default). docling can [run without a network](https://docling-project.github.io/docling/faq/) if the models are present. The tools also run with a read-only root file system and the settings of 15.2, without a network ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641), 5 clean pages). Not verified: gVisor, 40 pages, hostile files.
 
@@ -1250,7 +1250,8 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
  +- ocr worker       layout and OCR, one page after the other
 ```
 
-- `main` never parses the file. A worker gets a path in `/work` and gives back JSON over a pipe. `main` checks this JSON with the schema.
+- `main` never parses the file. A worker gets a path in `/work` and gives back lines over a pipe: first the word `ready`, then JSON. `main` checks this JSON before it uses it, and the whole result with the schema.
+- A worker is a new program, not a copy of `main`. So its memory never had a key. It is given no variable of `main` and no open file. `main` ends the worker with all processes that it started.
 - Workers get no keys. `main` overwrites the packet and the data keys after the inputs are open, as well as Python permits. All processes have the same user, so this is a help, not a wall. The wall is the sandbox.
 - `main` makes itself not readable (`PR_SET_DUMPABLE` 0) before it asks for the packet and before it starts a worker. A worker that a file took over then gets a refusal for `/proc/<pid>/mem`, `/proc/<pid>/environ`, `ptrace` and `process_vm_readv`. If the setting does not work, the program ends with exit code 1. It does **not** stop these:
   - A worker can send a signal to `main` and end it. The job then fails.
@@ -1265,7 +1266,7 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 - `main` closes standard output and error **before** it asks for the packet. Workers start with both on `/dev/null`. So no tool message with content can reach a container log.
 - The inputs are the files `/work/in/<number>`, with the numbers of the packet.
 - The scan and the OCR never run at the same time in one container. In the trial at the same time, one scan took up to 52.9 s ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)).
-- Each worker has a time limit and a memory limit of its own. A dead worker is started again for the next page; the page gets `source: "NONE"`.
+- Each worker has a time limit and a memory limit of its own. A dead worker is started again for the next page. A page that ends the worker of the text layer goes to the engine. One that ends the engine gets `source: "NONE"`.
 
 ### 20.3 Steps
 
@@ -1276,7 +1277,7 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 | Type | Steps |
 |---|---|
 | `SCAN` | Date of `daily.cvd` -> virus scan with a known marker in the same run -> real type from the first bytes -> password, damage, page count, page size -> text layer per page -> search for a bank statement. Order and checks: [05, section 5](05-documents-and-search.md) |
-| `OCR` | Check the type again -> per page: image (L19), text layer or OCR, layout -> text layout -> lock outputs one by one and send them at once, so that memory stays small |
+| `OCR` | Check the type again -> per page: image (L19), text layer or OCR, layout -> text layout. After the last page: lock the outputs one by one and send them. The page set is output 1 and holds the hash of each picture, so nothing can go out earlier. The pictures wait as files in `/work` |
 | `STATEMENT_IMPORT` | Read all segments -> none missing -> unpack with a size limit -> XML parser without DTD, entities and network -> official schema -> values |
 
 4. Send the result or a failure code. End.
@@ -1330,7 +1331,9 @@ So memory does not force two jobs. `SCAN` stays one job per upload because of ti
 
 Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.7.
 
-**Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into a date file. The runner reads this file and reports the age. If the age is over 7 days (L40), the runner asks for no `SCAN` job.
+**Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into the date file `signatures-at` in the root of the volume, as one line like `1970-01-01T00:00:00Z`. It writes the file after the move of the link, so a date is never younger than the set in use. The runner reads this file and reports the age. If the age is over 7 days (L40) or the file is missing, it asks for no `SCAN` job.
+
+**Who can write into this volume decides what counts as a virus.** `clamscan` also loads files without the signature of the makers, and such a file can switch a signature off. So the wall is: only the job `signatures` can write there.
 
 ### 20.5 Hostile files
 

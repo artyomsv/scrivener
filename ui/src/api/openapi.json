@@ -1153,6 +1153,29 @@
     "/api/auth/login": {
       "get": {
         "operationId": "loginStart",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "prompt",
+            "schema": {
+              "enum": [
+                "login"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ui_locales",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "302": {
             "description": "The browser opens another page"
@@ -1446,6 +1469,53 @@
         "x-needs": "V"
       }
     },
+    "/api/uploads/{uploadId}/content": {
+      "put": {
+        "operationId": "uploadContentSend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uploadId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "file_too_large",
+          "file_type_refused",
+          "not_found",
+          "size_mismatch",
+          "state_conflict",
+          "vault_full"
+        ],
+        "x-needs": "V"
+      }
+    },
     "/api/vault": {
       "get": {
         "operationId": "vaultGet",
@@ -1704,6 +1774,10 @@
           "state_conflict",
           "vault_capacity_reached",
           "vault_locked"
+        ],
+        "x-fresh-check": [
+          "REPLACE_VAULT_CODE",
+          "REPLACE_RECOVERY_KEY"
         ],
         "x-idempotent": true,
         "x-needs": "S"

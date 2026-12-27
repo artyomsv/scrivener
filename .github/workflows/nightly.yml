@@ -137,12 +137,33 @@ jobs:
       - name: Scan the images with the newest list of faults
         run: ci/image-scan.sh
 
+  # The only job of CI that asks the real servers of ClamAV: once a night, as the job of the stack does.
+  signatures:
+    needs: commit
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.commit.outputs.commit }}
+          persist-credentials: false
+      # The servers want that nobody loads the same file twice. The job checks each file again.
+      - name: Take the signatures of the last night
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/signatures
+          key: signatures-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: signatures-
+      - name: The job loads the real signatures and finds the test marker
+        run: ci/test-signatures.sh internet "$RUNNER_TEMP/signatures"
+
   result:
     needs:
       - commit
       - browser-full
       - stack-full
       - image-rescan
+      - signatures
     if: always() && github.repository == 'artyomsv/scrivener'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5

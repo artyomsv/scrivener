@@ -37,6 +37,8 @@ export function hiddenKeyStep(text: TextFunction, newKey: NewKey): Shown {
     children: (
       <>
         <p>{text("setup.key_about")}</p>
+        {/* It names no code as the right one: with two tabs, the person can have entered another one last. */}
+        <p>{text("setup.older_code")}</p>
         <ShowButton
           work={newKey}
           empty={{ icon: "paper-key", words: text("setup.key_not_made") }}
@@ -93,7 +95,7 @@ export function shownKeyStep(
 
 /** The sentence below the field. The unlock page also names the recovery key, and here none is tested. */
 function sentenceOf(text: TextFunction, fault: unknown): string {
-  const { title, help } = noticeOf(text, fault);
+  const { title, help } = noticeOf(text, fault, "VAULT_CODE");
   const isRefused = fault instanceof ApiFault && fault.code === "unlock_failed";
   return `${title} ${isRefused ? text("setup.newest_code") : help}`.trim();
 }
@@ -112,7 +114,7 @@ export function continueStep(
     <Disclosure title={text("setup.code_lost")}>
       <div className={styles["lost"]}>
         <p>{text("setup.code_lost_text")}</p>
-        <p>{text("setup.code_lost_old")}</p>
+        <p>{text("setup.old_code")}</p>
         {/* Else the vault could open after it was deleted. */}
         {!isRunning && (
           <Button busy={isBusy} onPress={() => void startAgain(true)}>

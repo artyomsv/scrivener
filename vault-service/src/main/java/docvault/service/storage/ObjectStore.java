@@ -1,14 +1,26 @@
 package docvault.service.storage;
 
 import java.io.InputStream;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * The locked files in S3 (docs/spec/05, section 4). Each fault is an {@link ObjectStoreException}
- * with a fixed name. No call is repeated here.
+ * with a fixed name. No call is repeated here. A write or a deletion sends nothing while the bucket
+ * is not known as ours (docs/spec/02, section 12.4).
  */
 public interface ObjectStore {
+
+    /** Has the fault that each write has now. It asks nobody, so a caller can do it early. */
+    void requireOpen();
+
+    /**
+     * The time limit of one whole {@link #put}. The browser sends the bytes at the same time, so a
+     * slow line counts too. L18 is at least two times longer (docs/spec/09, section 13). So nobody
+     * deletes an object that is still written.
+     */
+    Duration LONGEST_WRITE = Duration.ofMinutes(30);
 
     /**
      * Writes one new file. The stream is read once and stays open. When it breaks, or is shorter or

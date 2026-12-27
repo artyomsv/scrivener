@@ -21,12 +21,16 @@ public final class RowLocks {
         return Integer.parseInt(TestDatabase.shared().asSuperuser(WAITING));
     }
 
-    /** Each question runs a program in the container of the database, so this is no busy loop. */
     public static void untilOneWaits() {
+        untilSoManyWait(1);
+    }
+
+    /** Each question runs a program in the container of the database, so this is no busy loop. */
+    public static void untilSoManyWait(int transactions) {
         Instant end = Instant.now().plus(LIMIT);
         try {
-            while (waiting() == 0) {
-                assertTrue(Instant.now().isBefore(end), "nobody waits for the other transaction");
+            while (waiting() < transactions) {
+                assertTrue(Instant.now().isBefore(end), "too few wait for the other transaction");
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

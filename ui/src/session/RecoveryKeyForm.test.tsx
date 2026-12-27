@@ -5,6 +5,7 @@ import { isHeldByReact } from "../test/heldByReact";
 import { renderWithText } from "../test/renderWithText";
 import { RecoveryKeyForm } from "./RecoveryKeyForm";
 import { sendUnlockKey } from "./unlockKey";
+import type { RecoveryKeyUse } from "./recoveryKey";
 import type { CheckStarter } from "./vaultCode";
 
 vi.mock("./unlockKey", () => ({ sendUnlockKey: vi.fn() }));
@@ -28,12 +29,13 @@ beforeEach(() => {
   vi.mocked(sendUnlockKey).mockReset().mockResolvedValue("TEST answer");
 });
 
-function show(language: Language = "en") {
+function show(language: Language = "en", use: RecoveryKeyUse = "TEST") {
   return renderWithText(
     <RecoveryKeyForm
+      use={use}
       submitLabel="TEST go"
       busyLabel="TEST busy"
-      startCheck={() => startCheck("RECOVERY_KEY")}
+      startCheck={startCheck}
       onPassed={onPassed}
       onStopped={onStopped}
       faultText={() => "TEST fault"}
@@ -113,6 +115,38 @@ describe("the fields", () => {
     expect(field(1).value).toBe("000g");
     fireEvent.keyDown(field(1), { key: "Backspace" });
     expect(document.activeElement).toBe(field(1));
+  });
+
+  // Hyphen, the hyphen that keeps a line together, en dash, em dash, minus, soft hyphen, invisible space.
+  it.each(["-", "\u2011", "\u2013", "\u2014", "\u2212", "\u00AD", "\u200B"])(
+    "give no place to a typed dash: %j",
+    async (dash) => {
+      await show();
+      field(1).focus();
+      type(1, `00${dash}0`);
+      expect(field(1).value).toBe("000");
+      expect(document.activeElement).toBe(field(1));
+      type(1, "000g");
+      expect(document.activeElement).toBe(field(2));
+    },
+  );
+
+  it("stay as they are while a phone keyboard builds a word", async () => {
+    await show();
+    field(1).focus();
+    fireEvent.input(field(1), {
+      target: { value: "00-" },
+      isComposing: true,
+    });
+    expect(field(1).value).toBe("00-");
+    fireEvent.compositionEnd(field(1));
+    expect(field(1).value).toBe("00");
+
+    fireEvent.input(field(1), {
+      target: { value: "000g" },
+      isComposing: true,
+    });
+    expect(document.activeElement).toBe(field(2));
   });
 
   it.each([RECOVERY_KEY, RECOVERY_KEY.toLowerCase().replaceAll("-", " ")])(
@@ -237,6 +271,26 @@ describe("T-VCO-04 a mistake stops before the check", () => {
     );
     expect(startCheck).not.toHaveBeenCalled();
   });
+});
+
+it("T-VCO-04 a typing error stops an unlock before the check too", async () => {
+  await show("en", "UNLOCK");
+  typeAll(RECOVERY_KEY.replace("E209", "E208"));
+  submit();
+  await screen.findByText(/^One of the groups has a typing error\./);
+  expect(startCheck).not.toHaveBeenCalled();
+  expect(onStopped).toHaveBeenCalledOnce();
+});
+
+it("T-VCO-04 an unlock goes on with a vault code, and it does not stay in the fields", async () => {
+  await show("en", "UNLOCK");
+  typeAll(VAULT_CODE);
+  submit();
+  await waitFor(() => {
+    expect(onPassed).toHaveBeenCalledOnce();
+  });
+  expect(startCheck.mock.calls).toEqual([["VAULT_CODE"]]);
+  expect(values().every((each) => each === "")).toBe(true);
 });
 
 it("empties the fields as soon as the check starts", async () => {

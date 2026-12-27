@@ -3,7 +3,8 @@ import { ApiFault } from "../../api/apiError";
 import type { VaultView } from "../../api/generated";
 import { startUnlockCheck } from "../../session/startCheck";
 import type { StartedCheck, VaultCodeProblem } from "../../session/vaultCode";
-import { CHANGED, isTestFailed } from "./useCodeCheck";
+import { CHANGED, isTestFailed } from "./testFaults";
+import { isAnswerLost, useLostAnswer } from "./useLostAnswer";
 import type { NewCode } from "./useNewCode";
 import { methodOf } from "./useNewKey";
 
@@ -21,6 +22,8 @@ interface KeyCheckInput {
   methodId: () => string;
   readVault: () => Promise<VaultView>;
   newCode: NewCode;
+  /** The logout runs. */
+  isLeaving: boolean;
 }
 
 /** Step 7 of part 01, section 9. It never gets the key. */
@@ -28,32 +31,35 @@ export function useKeyCheck({
   methodId,
   readVault,
   newCode: { goTo, readAgain },
+  isLeaving,
 }: KeyCheckInput): KeyCheck {
   const [hasFailed, setFailed] = useState(false);
   const [isRunning, setRunning] = useState(false);
 
   /** The service can have taken the key, and only its answer got lost. */
-  async function hasPassed(): Promise<boolean> {
-    try {
-      const vault = await readVault();
-      const key = methodOf(vault, "RECOVERY_KEY");
-      const isTested = key?.id === methodId() && key.state === "ACTIVE";
-      return vault.state === "ACTIVE" && isTested;
-    } catch {
-      return false;
-    }
+  function hasPassed(vault: VaultView): boolean {
+    const key = methodOf(vault, "RECOVERY_KEY");
+    const isTested = key?.id === methodId() && key.state === "ACTIVE";
+    return vault.state === "ACTIVE" && isTested;
   }
 
   async function lookAgain(): Promise<void> {
-    if (await hasPassed()) goTo("WARNING");
+    const vault = await readVault().catch(() => null);
+    if (vault !== null && hasPassed(vault)) goTo("WARNING");
     else readAgain("CHANGED");
     setRunning(false);
   }
+
+  const goOn = (vault: VaultView) => {
+    if (hasPassed(vault)) goTo("WARNING");
+  };
+  const lost = useLostAnswer(readVault, goOn, isLeaving);
 
   return {
     hasFailed,
     isRunning,
     startCheck: () => {
+      lost.forget();
       setRunning(true);
       setFailed(false);
       return startUnlockCheck({
@@ -76,8 +82,10 @@ export function useKeyCheck({
       setRunning(false);
       setFailed(isTestFailed(fault));
       if (code === "vault_locked") goTo("KEY_ENDED");
+      if (problem.mistake === "FAULT" && isAnswerLost(fault)) lost.look();
     },
     makeNewKey: () => {
+      lost.forget();
       setFailed(false);
       goTo("KEY_HIDDEN");
     },

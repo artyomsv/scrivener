@@ -33,7 +33,7 @@ import java.util.function.Supplier;
  * finds the task.
  */
 @Singleton
-public class DeletionSteps {
+public class DeletionSteps implements DeletionRun.Steps {
 
     /** The most files between two transactions (docs/spec/02, section 14.2). */
     static final int PART = 500;
@@ -81,7 +81,8 @@ public class DeletionSteps {
      *
      * @throws ObjectStoreException when S3 did not confirm something. Then the task stays
      */
-    void run(DeletionTask task) {
+    @Override
+    public void run(DeletionTask task) {
         if (task.step() == DeletionStep.NEW && !deleteRows(task)) {
             return;
         }
@@ -89,6 +90,13 @@ public class DeletionSteps {
             return;
         }
         addToList(task);
+    }
+
+    @Override
+    public void runRows(DeletionTask task) {
+        if (task.step() == DeletionStep.NEW) {
+            deleteRows(task);
+        }
     }
 
     /** False when the task was cancelled, or when another thread has done this step. */

@@ -46,6 +46,38 @@ msgid "setup.later"
 msgstr "Aufhören und später weitermachen"
 
 #. js-lingui-explicit-id
+msgid "setup.stop_title"
+msgstr "Aufhören und später weitermachen?"
+
+#. js-lingui-explicit-id
+msgid "setup.stop_text"
+msgstr "Damit melden Sie sich ab. Wenn Sie zurückkommen, brauchen Sie Ihr Passwort und einen Einmalcode."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_goes_on"
+msgstr "Dann geht die Einrichtung weiter."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_with_code"
+msgstr "Dann geht die Einrichtung weiter. Sie brauchen auch Ihren Tresorcode."
+
+#. js-lingui-explicit-id
+msgid "setup.logging_out"
+msgstr "Sie werden abgemeldet..."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_code"
+msgstr "Wenn Ihr Tresorcode die Prüfung nicht bestanden hat, macht die App beim nächsten Mal einen neuen Code. Behalten Sie den gespeicherten Code, bis ein neuer Code die Prüfung bestanden hat."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_key"
+msgstr "Ihr Tresorcode bleibt, und Sie brauchen ihn dann auch. Wenn Ihr Wiederherstellungsschlüssel die Prüfung nicht bestanden hat, macht die App beim nächsten Mal einen neuen Schlüssel. Behalten Sie das Papier, bis ein neuer Schlüssel die Prüfung bestanden hat."
+
+#. js-lingui-explicit-id
+msgid "setup.stop_ready"
+msgstr "Ihr Tresor ist bereit. Sie öffnen ihn dann mit Ihrem Tresorcode."
+
+#. js-lingui-explicit-id
 msgid "setup.what_happens"
 msgstr "Was mit Ihren Unterlagen geschieht"
 
@@ -163,7 +195,7 @@ msgstr "Die App hat einen Tresorcode nur einmal gezeigt und nicht behalten. Begi
 
 #. js-lingui-explicit-id
 msgid "setup.old_code"
-msgstr "Ein Code, den Sie vorher gespeichert haben, nützt jetzt nichts mehr. Löschen Sie ihn dort, wo Sie ihn gespeichert haben."
+msgstr "Haben Sie vorher einen Code gespeichert? Behalten Sie ihn, bis ein neuer Code die Prüfung bestanden hat."
 
 #. js-lingui-explicit-id
 msgid "setup.start_again"
@@ -218,40 +250,16 @@ msgid "setup.ended_text"
 msgstr "Ihr Code wurde nicht geprüft und öffnet den Tresor deshalb nicht. Beginnen Sie neu: Das löscht den leeren Tresor und macht einen neuen. Kein Dokument geht verloren, denn der Tresor ist leer."
 
 #. js-lingui-explicit-id
-msgid "recovery_key.name"
-msgstr "Wiederherstellungsschlüssel"
-
-#. js-lingui-explicit-id
-msgid "recovery_key.sheet"
-msgstr "{app} Wiederherstellungsschlüssel"
-
-#. js-lingui-explicit-id
-msgid "recovery_key.number"
-msgstr "Schlüssel Nr. {number}, {day}"
-
-#. js-lingui-explicit-id
-msgid "recovery_key.check_group"
-msgstr "Prüfgruppe:"
-
-#. js-lingui-explicit-id
-msgid "recovery_key.qr"
-msgstr "QR-Code des Wiederherstellungsschlüssels"
-
-#. js-lingui-explicit-id
-msgid "recovery_key.show_qr"
-msgstr "QR-Code zeigen"
-
-#. js-lingui-explicit-id
-msgid "recovery_key.keep"
-msgstr "Dieser Schlüssel öffnet Ihren Tresor. Bewahren Sie ihn dort auf, wo Sie Ihren Pass aufbewahren."
-
-#. js-lingui-explicit-id
 msgid "setup.key_for"
 msgstr "Ihr Wiederherstellungsschlüssel öffnet den Tresor, wenn der Code verloren ist"
 
 #. js-lingui-explicit-id
 msgid "setup.key_about"
 msgstr "Sie brauchen ihn, wenn Sie den Tresorcode verlieren. Die App zeigt ihn nur einmal. Seien Sie allein vor dem Bildschirm."
+
+#. js-lingui-explicit-id
+msgid "setup.older_code"
+msgstr "Nur ein Tresorcode öffnet jetzt Ihren Tresor: der Code, der die Prüfung bestanden hat. Löschen Sie einen älteren erst, wenn Sie den Tresor mit dem Code geöffnet haben, den Sie behalten."
 
 #. js-lingui-explicit-id
 msgid "setup.key_not_made"
@@ -299,7 +307,7 @@ msgstr "Im Druckfenster können Sie auch als PDF speichern. Dann öffnet die Dat
 
 #. js-lingui-explicit-id
 msgid "setup.paper_by_hand"
-msgstr "Kein Drucker? Schreiben Sie den Schlüssel von Hand ab. Er hat 36 Zeichen."
+msgstr "Kein Drucker? Schreiben Sie den Schlüssel von Hand ab. Er hat 36 Zeichen. Schreiben Sie auch die Nummer und den Tag auf das Papier."
 
 #. js-lingui-explicit-id
 msgid "setup.continue"
@@ -342,10 +350,6 @@ msgid "setup.why_new_key_text"
 msgstr "Die App zeigt einen Wiederherstellungsschlüssel nie ein zweites Mal. Ein Schlüssel, den Sie nicht geprüft haben, wird verworfen."
 
 #. js-lingui-explicit-id
-msgid "setup.code_lost_old"
-msgstr "Dann nützt der alte Code nichts mehr. Löschen Sie ihn dort, wo Sie ihn gespeichert haben."
-
-#. js-lingui-explicit-id
 msgid "setup.changed"
 msgstr "Der Tresor hat sich geändert."
 
@@ -359,7 +363,7 @@ msgstr "Ein älteres Papier mit einem Wiederherstellungsschlüssel funktioniert 
 
 #. js-lingui-explicit-id
 msgid "setup.old_paper_text"
-msgstr "Vernichten Sie es."
+msgstr "Verwechseln Sie es nicht mit dem neuen."
 
 #. js-lingui-explicit-id
 msgid "setup.type_key"
@@ -438,53 +442,25 @@ msgid "setup.key_tested"
 msgstr "Wiederherstellungsschlüssel auf Papier, geprüft."
 
 #. js-lingui-explicit-id
+msgid "setup.keep_paper"
+msgstr "Behalten Sie das Papier «{paper}»."
+
+#. js-lingui-explicit-id
+msgid "setup.older_papers"
+msgstr "Nur dieser Wiederherstellungsschlüssel öffnet jetzt Ihren Tresor. Vernichten Sie ein älteres Papier, wenn seine Nummer kleiner ist."
+
+#. js-lingui-explicit-id
+msgid "setup.same_day"
+msgstr "Ein älteres Papier kann denselben Tag haben, aber es öffnet nichts."
+
+#. js-lingui-explicit-id
+msgid "setup.keep_both"
+msgstr "Behalten Sie ein Papier ohne Nummer, bis Sie Ihren Tresor mit einem Ihrer Papiere geöffnet haben. Wenn zwei Papiere gleich aussehen, behalten Sie beide, bis eines Ihren Tresor geöffnet hat."
+
+#. js-lingui-explicit-id
 msgid "setup.key_number_tested"
 msgstr "Wiederherstellungsschlüssel Nr. {number} auf Papier, geprüft."
 
 #. js-lingui-explicit-id
-msgid "recovery_key.group"
-msgstr "Gruppe {number}"
-
-#. js-lingui-explicit-id
-msgid "recovery_key.group_of"
-msgstr "Gruppe {number} von {count}"
-
-#. js-lingui-explicit-id
-msgid "recovery_key.last_group"
-msgstr "Prüfgruppe"
-
-#. js-lingui-explicit-id
-msgid "recovery_key.last_group_of"
-msgstr "Prüfgruppe, Gruppe {count} von {count}"
-
-#. js-lingui-explicit-id
-msgid "recovery_key.type_help"
-msgstr "Gross- und Kleinbuchstaben sind gleich. Sie können den ganzen Schlüssel einfügen."
-
-#. js-lingui-explicit-id
-msgid "recovery_key.empty"
-msgstr "Geben Sie den Wiederherstellungsschlüssel ein."
-
-#. js-lingui-explicit-id
-msgid "recovery_key.too_short"
-msgstr "{count, plural, one {# Zeichen fehlt} other {# Zeichen fehlen}}. Der Schlüssel hat 36 Zeichen."
-
-#. js-lingui-explicit-id
-msgid "recovery_key.too_long"
-msgstr "{count, plural, one {# Zeichen} other {# Zeichen}} zu viel. Der Schlüssel hat 36 Zeichen."
-
-#. js-lingui-explicit-id
-msgid "recovery_key.mistake"
-msgstr "Eine der Gruppen hat einen Tippfehler. Vergleichen Sie jede Gruppe mit dem Papier."
-
-#. js-lingui-explicit-id
-msgid "recovery_key.wrong_check_group"
-msgstr "Die Prüfgruppe hat ein falsches Zeichen."
-
-#. js-lingui-explicit-id
-msgid "recovery_key.is_vault_code"
-msgstr "Das ist Ihr Tresorcode, nicht Ihr Wiederherstellungsschlüssel."
-
-#. js-lingui-explicit-id
 msgid "setup.want_new_key"
-msgstr "Sie möchten einen neuen Wiederherstellungsschlüssel erstellen. Der auf dem älteren Papier öffnet dann nichts mehr."
+msgstr "Sie möchten einen neuen Wiederherstellungsschlüssel erstellen. Behalten Sie ein älteres Papier, bis der neue Schlüssel die Prüfung bestanden hat."

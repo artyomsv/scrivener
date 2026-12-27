@@ -5,28 +5,39 @@ import docvault.service.web.Idempotent;
 import docvault.service.web.Needs;
 import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
+import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import java.io.InputStream;
+import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
-/** The paths of uploads. Only the announcement exists yet. */
+/** The paths of uploads: the announcement, and then the content. */
 @Path("/api/uploads")
 @Produces(MediaType.APPLICATION_JSON)
 public class UploadResource {
 
     private final Announcements announcements;
+    private final UploadContents contents;
+    private final CurrentVertxRequest request;
 
     @Inject
-    UploadResource(Announcements announcements) {
+    UploadResource(
+            Announcements announcements, UploadContents contents, CurrentVertxRequest request) {
         this.announcements = announcements;
+        this.contents = contents;
+        this.request = request;
     }
 
     @POST
@@ -48,5 +59,30 @@ public class UploadResource {
         return Response.status(Response.Status.CREATED)
                 .entity(announcements.announce(wanted))
                 .build();
+    }
+
+    /** The body is the file itself. It is read while it comes, and never as a whole. */
+    @PUT
+    @Path("/{uploadId}/content")
+    @Needs(State.V)
+    @SpecialErrors({
+        ErrorCode.FILE_TOO_LARGE,
+        ErrorCode.FILE_TYPE_REFUSED,
+        ErrorCode.NOT_FOUND,
+        ErrorCode.SIZE_MISMATCH,
+        ErrorCode.STATE_CONFLICT,
+        ErrorCode.VAULT_FULL
+    })
+    @Consumes(MediaType.APPLICATION_OCTET_STREAM)
+    @Operation(operationId = "uploadContentSend")
+    @APIResponse(
+            responseCode = "200",
+            description = "OK",
+            content = @Content(schema = @Schema(implementation = UploadView.class)))
+    public UploadView sendContent(@PathParam("uploadId") UUID uploadId, InputStream body) {
+        String length = request.getCurrent().request().getHeader(HttpHeaders.CONTENT_LENGTH);
+        // Vert.x refuses a length that is no number before this method.
+        return contents.receive(
+                new UploadId(uploadId), length == null ? -1 : Long.parseLong(length), body);
     }
 }
