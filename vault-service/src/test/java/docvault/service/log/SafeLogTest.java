@@ -144,6 +144,16 @@ class SafeLogTest {
     }
 
     @Test
+    void aWarningWithoutACauseIsStillWritten() {
+        Exception none = null;
+
+        JsonObject line = onlyLine(() -> SafeLog.warn(LogEvent.JOB_ENDED, none));
+
+        assertEquals("WARN", line.getString("level"));
+        assertEquals(Set.of("ts", "level", "service", "version", "event"), line.fieldNames());
+    }
+
+    @Test
     void anErrorWithoutACauseIsStillWritten() {
         JsonObject line = onlyLine(() -> SafeLog.error(LogEvent.JOB_ENDED, null));
 

@@ -41,11 +41,9 @@ public final class SafeLog {
         write(line(Level.WARN, event, fields));
     }
 
-    /** For a fault that the service repairs by itself. It writes as little of it as an error. */
+    /** For a fault that the service repairs by itself. The cause is written as in an error. */
     public static void warn(LogEvent event, Throwable cause, Field... fields) {
-        JsonObject line = line(Level.WARN, event, fields);
-        addCause(line, cause);
-        write(line);
+        write(withCause(line(Level.WARN, event, fields), cause));
     }
 
     /**
@@ -53,11 +51,7 @@ public final class SafeLog {
      * may be null, as {@link Throwable#getCause()} gives it. Then the line has neither of the two.
      */
     public static void error(LogEvent event, Throwable cause, Field... fields) {
-        JsonObject line = line(Level.ERROR, event, fields);
-        if (cause != null) {
-            addCause(line, cause);
-        }
-        write(line);
+        write(withCause(line(Level.ERROR, event, fields), cause));
     }
 
     /** A line for a record of a library. There is no parameter for its message. */
@@ -67,19 +61,20 @@ public final class SafeLog {
                         && logger.length() <= MOST_LOGGER_NAME
                         && LOGGER_NAME.matcher(logger).matches();
         JsonObject line = line(level, LogEvent.LIBRARY).put("logger", known ? logger : "other");
-        if (cause != null) {
-            addCause(line, cause);
-        }
-        write(line);
+        write(withCause(line, cause));
     }
 
-    private static void addCause(JsonObject line, Throwable cause) {
+    private static JsonObject withCause(JsonObject line, Throwable cause) {
+        if (cause == null) {
+            return line;
+        }
         line.put("errorClass", cause.getClass().getName());
         Arrays.stream(cause.getStackTrace())
                 .filter(frame -> frame.getClassName().startsWith("docvault."))
                 .findFirst()
                 .map(frame -> frame.getClassName() + ":" + frame.getLineNumber())
                 .ifPresent(place -> line.put("errorAt", place));
+        return line;
     }
 
     private static JsonObject line(Level level, LogEvent event, Field... fields) {

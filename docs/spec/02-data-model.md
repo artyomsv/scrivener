@@ -1498,7 +1498,7 @@ Rules for `ObjectPurge`:
 - Two instances can do the same object at the same time. Both deletions in S3 are good, and only one finds the row.
 - "Not there" counts as deleted only in our own bucket. While the guard of the bucket is closed (12.4), S3 gets no deletion and the row stays.
 - One object with a fault does not stop the others. When the fault is one of the whole storage, the work in this bucket ends.
-- The log gets `object_purge_ended` with the number of deleted files, when there was one or when a fault is over, and `object_purge_failed` with the number of faults and the code of the first one. A long fault of the small rounds gives one line at its start, one when its code changes and one at its end. The last one has the number of all files deleted since the start.
+- The log gets `object_purge_ended` with the number of deleted files, when there was one or when a fault is over, and `object_purge_failed` with the number of faults and the code of the first one. A long fault of the small rounds gives one line at its start, one when its code changes and one at its end. While a fault of the small round lasts, deleted files have no line. The line at its end has their number.
 
 **Objects without a row.** S3 finished a write after its row was gone, or somebody restored an old database: then all newer objects look like garbage. The second case is dangerous, so this work comes in two steps. The first one only counts and writes the numbers to the log. The second one deletes, behind a feature flag that is off by default.
 
