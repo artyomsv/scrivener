@@ -885,7 +885,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 
 | Group | Content | Part |
 |---|---|---|
-| `docvault.brand.name` | Product name in the UI | 08 |
+| `docvault.brand.name` | Product name in the UI and on the login pages | 08, 09 |
 | `docvault.public-origin` | Origin of the app | 01 |
 | `docvault.session.*`, `docvault.checks.*` | Times of sessions and checks. `session.login-max`: longest Keycloak login | 01 |
 | `docvault.key-change.*` | Batch size. `reencrypt-enabled`: "lost or stolen", `false` until the gate step | 01 |
