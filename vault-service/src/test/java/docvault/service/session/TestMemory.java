@@ -105,7 +105,7 @@ public final class TestMemory implements AutoCloseable {
         VaultRef vault = users.load(user);
         owners.put(vault.id(), user);
         try (KeyBytes key = KeyBytes.random()) {
-            vaults.open(vault, user, key, () -> addSession(user, IDLE));
+            vaults.open(vault, user, VaultKeys.only(key), () -> addSession(user, IDLE));
         }
         return vault;
     }

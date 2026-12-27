@@ -161,7 +161,7 @@ class MyVault {
     }
 
     private VaultView view(
-            Tx tx, VaultRow vault, Map<MethodId, Optional<UnlockMethodContentV1>> known) {
+            Tx tx, VaultRow vault, Map<MethodId, OpenedRecord<UnlockMethodContentV1>> known) {
         return VaultView.closed(
                 vault,
                 methods.all(tx, vault.ref()).stream()

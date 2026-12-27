@@ -63,6 +63,7 @@ public class UploadResource {
     @GET
     @Path("/{uploadId}")
     @Needs(State.V)
+    @SpecialErrors(ErrorCode.OLD_KEY_MISSING)
     @Operation(operationId = "uploadGet")
     public UploadView read(@PathParam("uploadId") UUID uploadId) {
         return uploads.read(new UploadId(uploadId));

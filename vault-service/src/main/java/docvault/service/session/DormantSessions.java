@@ -15,6 +15,7 @@ import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
 import docvault.service.session.dao.SessionKeyDao;
 import docvault.service.session.dao.VaultSessionDao;
+import docvault.service.vault.OldKeys;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.VaultProofs;
 import docvault.service.vault.dao.VaultRef;
@@ -40,8 +41,9 @@ class DormantSessions {
     /** What the tests say. After {@link Failed} the row of the session is gone. */
     private sealed interface Outcome {}
 
-    /** The key is closed at the end of the request. */
-    private record Right(VaultRef vault, KeyBytes vaultKey) implements Outcome {}
+    /** The keys are closed at the end of the request. */
+    private record Right(VaultRef vault, VaultKeys keys, List<AlarmKind> alarms)
+            implements Outcome {}
 
     private record Failed(VaultId vault, Optional<AlarmKind> alarm) implements Outcome {}
 
@@ -50,6 +52,7 @@ class DormantSessions {
 
     private final Sql sql;
     private final VaultProofs proofs;
+    private final OldKeys oldKeys;
     private final VaultSessionDao sessions;
     private final SessionKeyDao keys;
     private final OpenVaults vaults;
@@ -60,6 +63,7 @@ class DormantSessions {
     DormantSessions(
             Sql sql,
             VaultProofs proofs,
+            OldKeys oldKeys,
             VaultSessionDao sessions,
             SessionKeyDao keys,
             OpenVaults vaults,
@@ -67,6 +71,7 @@ class DormantSessions {
             AccessLog log) {
         this.sql = sql;
         this.proofs = proofs;
+        this.oldKeys = oldKeys;
         this.sessions = sessions;
         this.keys = keys;
         this.vaults = vaults;
@@ -86,7 +91,10 @@ class DormantSessions {
         try (KeyBytes sessionSecret =
                 VaultCookie.read(context).orElseThrow(() -> new Refusal(ErrorCode.VAULT_LOCKED))) {
             switch (sql.asUser(tx -> test(tx, login, name, sessionSecret, vaultKeys))) {
-                case Right(VaultRef vault, KeyBytes vaultKey) -> open(vault, login, vaultKey);
+                case Right(VaultRef vault, VaultKeys keys, List<AlarmKind> alarms) -> {
+                    OldKeys.tell(alarms);
+                    open(vault, login, keys);
+                }
                 case Failed(VaultId vault, Optional<AlarmKind> alarm) -> afterFailure(vault, alarm);
                 case NothingToDo() -> {}
             }
@@ -127,12 +135,28 @@ class DormantSessions {
         if (found.isEmpty()) {
             return alarm(tx, ref, name, session.get(), AlarmKind.SESSION_ROW_DAMAGED);
         }
-        KeyBytes vaultKey = found.get();
-        vaultKeys.add(vaultKey);
+        vaultKeys.add(found.get());
+        return testKey(tx, ref, name, session.get(), found.get(), vaultKeys);
+    }
+
+    private Outcome testKey(
+            Tx tx,
+            VaultRef ref,
+            SessionName name,
+            StoredSession session,
+            KeyBytes vaultKey,
+            List<KeyBytes> vaultKeys) {
         // Another request can open the vault after the look above.
-        return proofs.isRight(tx, vaultKey) && !vaults.hasOtherKey(ref, vaultKey)
-                ? new Right(ref, vaultKey)
-                : alarm(tx, ref, name, session.get(), AlarmKind.METHOD_LIST_DAMAGED);
+        if (!proofs.isRight(tx, vaultKey) || vaults.hasOtherKey(ref, vaultKey)) {
+            return alarm(tx, ref, name, session, AlarmKind.METHOD_LIST_DAMAGED);
+        }
+        OldKeys.Found old = oldKeys.find(tx, ref, vaultKey);
+        old.key().ifPresent(vaultKeys::add);
+        if (!old.isComplete()) {
+            return alarm(tx, ref, name, session, AlarmKind.METHOD_LIST_DAMAGED);
+        }
+        old.alarms().forEach(kind -> log.add(tx, alarmLine(session.id().value())));
+        return new Right(ref, new VaultKeys(vaultKey, old.key()), old.alarms());
     }
 
     /**
@@ -166,9 +190,9 @@ class DormantSessions {
     }
 
     /** The session has its row already. Two requests at the same time open the vault once. */
-    private void open(VaultRef vault, Login login, KeyBytes vaultKey) {
+    private void open(VaultRef vault, Login login, VaultKeys keys) {
         try {
-            vaults.open(vault, login.sub(), vaultKey, () -> {});
+            vaults.open(vault, login.sub(), keys, () -> {});
         } catch (Refusal refusal) {
             // The session ended or the key changed since the tests. The caller finds that too.
             if (refusal.code() != ErrorCode.VAULT_LOCKED) {

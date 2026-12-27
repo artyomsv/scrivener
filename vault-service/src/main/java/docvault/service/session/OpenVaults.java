@@ -3,6 +3,8 @@ package docvault.service.session;
 import docvault.crypto.KeyBytes;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
+import docvault.service.log.AlarmKind;
+import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
 import docvault.service.ops.InstanceGuard;
@@ -117,16 +119,16 @@ public class OpenVaults {
     }
 
     /**
-     * Puts a vault into memory. The caller has tested the key, is in no transaction, and closes its
-     * own key.
+     * Puts a vault into memory. The caller has tested the keys, is in no transaction, and closes
+     * its own ones.
      *
      * @param sub the user of the vault
      * @param startSession writes the session row in an own transaction, or does nothing when there
      *     is one. It runs only when there is a place. If this method fails after it, the caller
      *     deletes the row
      */
-    void open(VaultRef ref, String sub, KeyBytes vaultKey, Runnable startSession) {
-        OpenVault vault = new OpenVault(ref, sub, vaultKey);
+    void open(VaultRef ref, String sub, VaultKeys keys, Runnable startSession) {
+        OpenVault vault = new OpenVault(ref, sub, keys);
         boolean placed = false;
         boolean listed = false;
         // The end of this vault waits until all observers know that it is open.
@@ -203,9 +205,19 @@ public class OpenVaults {
     private VaultRef currentOrDrop(Tx tx, OpenVault vault) {
         return sessions.current(tx, vault)
                 .orElseThrow(() -> {
+                    tellWrongEpoch(tx, vault);
                     drop(vault);
                     return locked();
                 });
+    }
+
+    /** A key change ends in the memory before the next use. So somebody changed the database. */
+    private void tellWrongEpoch(Tx tx, OpenVault vault) {
+        if (sessions.hasOtherEpoch(tx, vault)) {
+            SafeLog.warn(
+                    LogEvent.SECURITY_ALARM,
+                    new CodeField(CodeField.Name.FAILURE_CODE, AlarmKind.VAULT_EPOCH_WRONG));
+        }
     }
 
     private void requireAnySession(Tx tx, VaultRef ref, OpenVault vault) {
