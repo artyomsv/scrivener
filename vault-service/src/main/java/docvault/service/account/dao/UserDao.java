@@ -3,8 +3,13 @@ package docvault.service.account.dao;
 import docvault.service.account.LogUserId;
 import docvault.service.account.UserState;
 import docvault.service.db.Binder;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
+import docvault.service.vault.VaultId;
+import docvault.service.web.Language;
 import jakarta.inject.Singleton;
+import java.sql.Types;
+import java.util.Locale;
 import java.util.Optional;
 
 /** The table vault.app_user (docs/spec/02, section 5). */
@@ -13,7 +18,7 @@ public class UserDao {
 
     private static final String MINE =
             """
-            SELECT language, state FROM vault.app_user
+            SELECT language, month_limit_micros, state FROM vault.app_user
              WHERE sub = current_setting('docvault.sub')
             """;
 
@@ -25,6 +30,18 @@ public class UserDao {
             ON CONFLICT (sub) DO NOTHING
             """;
 
+    private static final String SET_LANGUAGE =
+            """
+            UPDATE vault.app_user SET language = ?, updated_at = now()
+             WHERE sub = current_setting('docvault.sub')
+            """;
+
+    private static final String SET_MONTH_LIMIT =
+            """
+            UPDATE vault.app_user SET month_limit_micros = ?, updated_at = now()
+             WHERE sub = current_setting('docvault.sub')
+            """;
+
     /** The row of the user of this transaction. */
     public Optional<UserRow> mine(Tx tx) {
         return tx.one(
@@ -33,11 +50,32 @@ public class UserDao {
                 row ->
                         new UserRow(
                                 row.getString("language"),
+                                Optional.ofNullable(
+                                        row.getObject("month_limit_micros", Long.class)),
                                 UserState.valueOf(row.getString("state"))));
     }
 
     /** Makes the row of the user of this transaction, if there is none. */
     public void create(Tx tx, LogUserId logUserId) {
         tx.update(CREATE, statement -> statement.setObject(1, logUserId.value()));
+    }
+
+    /**
+     * Changes nothing when the user has no row.
+     *
+     * @param vault the change feed names the account by its vault. Without one it says nothing
+     */
+    public void setLanguage(Tx tx, Language language, Optional<VaultId> vault) {
+        String code = language.name().toLowerCase(Locale.ROOT);
+        tx.update(SET_LANGUAGE, statement -> statement.setString(1, code));
+        vault.ifPresent(id -> tx.changed(ChangeKind.ACCOUNT, id.value()));
+    }
+
+    /** The same for the limit of the AI cost. Empty for the default. */
+    public void setMonthLimit(Tx tx, Optional<Long> micros, Optional<VaultId> vault) {
+        tx.update(
+                SET_MONTH_LIMIT,
+                statement -> statement.setObject(1, micros.orElse(null), Types.BIGINT));
+        vault.ifPresent(id -> tx.changed(ChangeKind.ACCOUNT, id.value()));
     }
 }

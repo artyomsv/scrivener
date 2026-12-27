@@ -3,6 +3,8 @@ package docvault.service.document;
 import static docvault.service.document.UploadCall.answer;
 import static docvault.service.document.UploadCall.assertRefused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestUsers;
@@ -13,6 +15,7 @@ import docvault.service.deletion.DeletionSteps;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
+import docvault.service.storage.ObjectName;
 import docvault.service.storage.StoreFault;
 import docvault.service.storage.TestStorage;
 import docvault.service.vault.TestUnlock;
@@ -92,6 +95,30 @@ class UnfinishedUploadTest {
         assertEquals(GONE, state(id));
     }
 
+    /** S3 finishes the file after the deletion of the upload, and that one must not miss it. */
+    @Test
+    void aFileThatComesLateGoesWithThePlannedDeletion() throws Exception {
+        String id = browser.announced(9);
+        afterMinutes(45);
+        failToWrite(id);
+
+        afterMinutes(15);
+
+        assertALateFileGoes(id, "");
+    }
+
+    /** The next try has a wrong type, and this deletes the upload at once. */
+    @Test
+    void aFileThatComesLateGoesWithTheRefusedUpload() throws Exception {
+        String id = browser.announced(9);
+        failToWrite(id);
+        assertRefused(422, "file_type_refused", browser.put(id, new byte[9]));
+
+        afterMinutes(0);
+
+        assertALateFileGoes(id, "CANCELLED+");
+    }
+
     /** The transaction that stores the file also cancels its deletion. */
     @Test
     void aFinishedUploadStays() throws Exception {
@@ -103,9 +130,31 @@ class UnfinishedUploadTest {
         assertEquals("v2, 1, CANCELLED, STORED", state(id));
     }
 
+    private void failToWrite(String id) throws Exception {
+        storage.memory.faultOfWrite = Optional.of(StoreFault.UNREACHABLE);
+        assertRefused(503, "service_unavailable", browser.put(id, UploadRows.content()));
+        storage.memory.faultOfWrite = Optional.empty();
+    }
+
+    /**
+     * A round has come, and the upload is gone. The row of its file waits.
+     *
+     * @param planned the state of the planned deletion when another one took its place
+     */
+    private void assertALateFileGoes(String id, String planned) {
+        assertEquals("gone, 0, " + planned + "RUNNING, DELETE_PENDING", state(id));
+        ObjectName name = UploadRows.fileName(users, sub, id);
+        storage.memory.files.put(name, new byte[1]);
+
+        afterMinutes(30);
+
+        assertEquals("gone, 0, " + planned + "DONE", state(id));
+        assertFalse(storage.memory.files.containsKey(name));
+    }
+
     private void afterMinutes(int minutes) {
         int tasks = users.asUser(sub, tx -> DeletionRound.letPass(tx, minutes));
-        assertEquals(1, tasks);
+        assertTrue(tasks > 0);
         DeletionRound.run(sql, steps);
     }
 

@@ -1519,7 +1519,7 @@ Rules for `ObjectPurge`:
 
 Rules for the second step: it asks the database again directly before each deletion. After a stop it stays stopped until a person has looked. It is off during a restore until a person has compared the database with the bucket (part 09, section 21). Old versions and delete marks of an object without a row are not in this count.
 
-"Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references.
+"Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references. The second row also gets the `stored_at` of the file: without it a deletion would wait for this object (14.1).
 
 If a provider forces versioning, the client deletes each version by its version ID. Part 09 tests this per provider.
 
@@ -1721,7 +1721,7 @@ If one of them changes 0 rows, the transaction rolls back, and the record is rea
 One transaction with the application role:
 
 1. Delete the rows in `vault.data_key` for all records of the target: upload, page sets, documents, all value set versions, split plan, and all their stored objects.
-2. Set the stored objects to `DELETE_PENDING`, `delete_after = now()`.
+2. Set the stored objects to `DELETE_PENDING`, `delete_after = now()`. An object of a failed write keeps its later time (see the rules).
 3. Cancel open jobs of the target. The service knows them from the locked content.
 4. Delete the owner rows. The foreign keys remove page sets, documents, value sets and split plans.
 5. Insert a `deletion_task` (`target_type`, `target_id`, step `ROWS`, state `RUNNING`).
@@ -1734,6 +1734,9 @@ The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of
 - The transaction locks the upload first, then changes the task. The end of an upload has the same order (part 05, section 3.4). So either the planned task is cancelled and the upload stays, or the upload is gone.
 - After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
 - An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
+- An object of a failed write waits 30 minutes, because S3 can still finish it (12.2). A deletion does not make this time shorter: it keeps `delete_after` of a row in `DELETE_PENDING` without `stored_at`. The task waits for this row too. This is the same for a deletion of the user, a planned one (L18) and an upload that goes for its wrong type.
+- A complete object has a `stored_at`, and S3 has all of it. So it goes at once, also when it waited for a later day (L74).
+- The user does not see this wait. The upload is gone after `ROWS`, and a failed write never had a data key, so nobody can open its object. A write fails after max 30 minutes, so the wait ends about 1 hour after the start of the write. When the service died, it ends at L18. This is far below the 24 hours of the alarm "Deletion late" (part 09, section 19.1).
 - A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
 - A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list. The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
@@ -1759,7 +1762,7 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 |---|---|
 | `LOCKED_OUT` | `app_user.state` and `vault.state` = `CLOSING`; delete all rows in `session.*` of the user; cancel all jobs; drop the open vault |
 | `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data |
-| `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T) |
+| `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). An object of a failed write keeps its time (14.1), so this step waits for it |
 | `ROWS` | Delete `job` rows, then `vault.vault` (cascade), `ai_month`, `consent`, `idempotency_key` |
 | `LOGIN` | Delete the Keycloak user (already gone = done; part 09, section 11.1 says how the service sees this). Then in one transaction: log line `ACCOUNT_DELETED`, delete `app_user` |
 | `LISTED` | Write the delete list, then delete the task row |
