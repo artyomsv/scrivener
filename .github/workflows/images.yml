@@ -106,11 +106,22 @@ jobs:
         run: >-
           ci/timed.sh "The browser tests are green in the real stack and find planted faults"
           ci/browser-set.sh "$RUNNER_TEMP/browser-set"
-      # Part 11, section 7.8. Also the pictures of the start page (part 10, section 14.3).
+      # Part 11, section 7.8: a pull request uploads only the pages that differ from master. The key is never
+      # there, so this takes the newest list. No job on master restores it.
+      - name: Load the list of the pictures on master
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name == 'pull_request' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/browser-pictures.txt
+          key: browser-pictures-none
+          restore-keys: browser-pictures-
+      # Also the pictures of the start page (part 10, section 14.3).
       - name: Check the reports of the browser tests before the upload
         id: browser-reports
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ci/report-upload.sh "Reports of the browser tests" e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"
+        run: >-
+          ci/report-upload.sh "Reports of the browser tests" e2e/test-results
+          "$RUNNER_TEMP/browser-set/deploy/local/secrets" build/browser-pictures.txt
       - name: Keep the reports of the browser tests
         if: ${{ !cancelled() && steps.browser-reports.outputs.upload == 'yes' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -119,6 +130,16 @@ jobs:
           path: e2e/test-results/
           retention-days: 7
           if-no-files-found: error
+      # Only after the upload, because the list says that this run has the pictures.
+      - name: Write the list of the pictures
+        if: github.ref == 'refs/heads/master' && steps.browser-reports.outputs.upload == 'yes'
+        run: ci/picture-list.sh write e2e/test-results/pictures build/browser-pictures.txt
+      - name: Keep the list of the pictures for the pull requests
+        if: github.ref == 'refs/heads/master' && hashFiles('build/browser-pictures.txt') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/browser-pictures.txt
+          key: browser-pictures-${{ github.run_id }}-${{ github.run_attempt }}
       # The stack of the browser tests still runs.
       - name: The smoke test is green in the real stack and finds planted faults
         id: smoke

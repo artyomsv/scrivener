@@ -397,6 +397,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 | Gradle | Dependencies and build cache. `actions/cache` in `.github/actions/setup-java`. The cache of `setup-gradle` is off: it saves after a red job too, and its faster one is only a free preview for private repositories. The job that writes takes only a cache with the same build files, else it starts empty. Each other job takes the newest one of `master` then, and Gradle loads only what is missing. **Only a green `java-fast` saves:** the cache of a red one had 135 MB and not 591 MB, and all later jobs took it because it was the newest | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Virus signatures | The three files of ClamAV, about 113 MB, and the file in which `freshclam` remembers how long to wait. Written only by the full run | `nightly.yml` | 0.1 GB for each night, GitHub deletes them after 7 days |
+| List of the pictures | Name and SHA-256 of each picture of the browser set, for section 7.8. Only a pull request restores it | `images.yml` on `master` | 15 KB for each run |
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
 | Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request, and for the self-tests of the job `ui` also the full Chromium. Only the full run loads Firefox and WebKit, and their packages of Ubuntu. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
 | Layers of the light images | **Not cached** | - | - |
@@ -638,6 +639,8 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 | CI with the throw-away stack | Trace and screenshot only after a failure (`retain-on-failure`), no video, kept 7 days. The component page and the comparison with the reference (10, section 14.3) also keep pictures of a green run. All users, keys and papers are made in this run and die with it |
 | Stage `test` | Off. Only test name and result |
 | Production | Never |
+
+**A pull request uploads only the pictures of the pages that differ from `master`.** Each run of `images.yml` on `master` uploads all of them, and `ci/picture-list.sh` keeps their names and hashes in a small list. On a pull request it deletes the pictures of each page that is equal to the newest list, and the summary of the job says how many and which run has them. A page is all pictures with the same number, for example `p02`, so dark and phone stay together. When one picture is new, missing or different, all of its page stay. Without a list, or when the list is broken or older than 5 days, all stay. The list decides about no gate. The night run always uploads all. Measured on 27.12.2026 with two runs of the same pages: 22 of 152 pictures stayed, with 2.0 MB and not 48.7 MB. They differ in each run, because they show a new name or a new order.
 
 `ci/report-guard.sh` checks the folder before each upload, and also the content of each ZIP file in it:
 
