@@ -380,6 +380,9 @@ print(*sorted(os.listdir("/licenses/libraries")), sep="\n")'
     "Python $(sed -nE 's/^python .*cpython-([0-9.]+)%2B.*/\1/p' ci/tools.lock)" "$(in_image docproc python --version)"
   same "docproc: nobody can install a package" "/opt/venv/bin/python: No module named pip" "$(in_image docproc python -m pip)"
   same "docproc: no installer of the base is left" "" "$(in_image docproc python -c "$installer")"
+  # Pillow can be built with these two. The first is under the GPL and the second under the LGPL.
+  same "docproc: Pillow has no part under the GPL" "False False True" \
+    "$(in_image docproc python -c "from PIL import features; print(*map(features.check, ('libimagequant', 'fribidi', 'libjpeg_turbo')))")"
   # An engine for scripts would be a word in this list.
   same "docproc: PDFium starts and runs no script" "()" \
     "$(in_image docproc python -c "import pypdfium2; print(pypdfium2.PDFIUM_INFO.flags)")"
@@ -390,7 +393,7 @@ print(os.environ["LANG"], locale.setlocale(locale.LC_ALL, "") and locale.nl_lang
   same "docproc: no public certificate is in the image" 0 \
     "$(in_image docproc python -c 'import ssl; print(len(ssl.create_default_context().get_ca_certs()))')"
   # The packages without a licence text in their folder. "docproc.Dockerfile" adds the text of each.
-  same "docproc: each package has its licence text" $'10 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
+  same "docproc: each package has its licence text" $'11 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
     "$(in_image docproc python -c "$licences")"
 
   # With another list, a file could switch a signature off. The tests have such a list.
@@ -398,6 +401,13 @@ print(os.environ["LANG"], locale.setlocale(locale.LC_ALL, "") and locale.nl_lang
     "('main.cvd', 'daily.cvd', 'bytecode.cvd') daily.cvd ('--fail-if-cvd-older-than=7', '--official-db-only=yes')" \
     "$(in_image docproc python -c 'from docproc.signature_set import *; print(NAMES, DATED, OPTIONS)')"
 
+  same "docproc: the worker of the pictures draws a page" '["image/png", 1414, 2000, 0]' \
+    "$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --memory-swap 1g \
+      --volume "$PWD/testdata/made:/files:ro" --entrypoint python docproc:local -c "import json, subprocess, sys
+words = ['/files/TEST-letter.pdf', '1', '-1', '100000000', '2000', str(2**31)]
+done = subprocess.run([sys.executable, '-m', 'docproc.image_worker', *words], capture_output=True, check=True)
+found = json.loads(done.stdout.splitlines()[1])
+print(json.dumps([found['type'], found['width'], found['height'], found['turned']]))" 2>&1 || true)"
   # The worker that parses is a process of its own, so it must also start in the image.
   same "docproc: the pdf worker reads a file" '["application/pdf", 2, [true, true]]' \
     "$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --memory-swap 1g \
