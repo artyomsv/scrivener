@@ -10,8 +10,8 @@ const LONGEST_LOGOUT = 20_000;
 
 /**
  * Before the page itself ends the login. A poll that starts after the end of the login can get an error,
- * and the browser writes it to the console. No event says that a page load has failed or was stopped, only this page is
- * still there after some time. Then it asks again, because it must hear of a lock.
+ * and the browser writes it to the console. No event says that a page load has failed or was stopped, only
+ * this page is still there after some time. Then it asks again, because it must hear of a lock.
  */
 export function holdForLogout(): void {
   setTimeout(holdPolling(), LONGEST_LOGOUT);
