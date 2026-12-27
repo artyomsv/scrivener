@@ -45,6 +45,23 @@ class UnknownFilesWaitTest {
         assertEquals(1, bucket.files.size());
     }
 
+    /** Somebody wrote the file again, so the wait of its name says too little. */
+    @Test
+    void aFileYoungerThanSevenDaysStaysAlsoWhenItsRowIsMissingForLonger() {
+        ObjectName paper = add();
+        round();
+        bucket.files.put(paper, rows.now.plus(Duration.ofDays(2)));
+        days(7);
+
+        rows.now = rows.now.plus(Duration.ofDays(1));
+        assertEquals("1 0 0", round());
+        assertTrue(bucket.files.containsKey(paper), "8 days without a row, but only 6 days old");
+
+        rows.now = rows.now.plus(Duration.ofDays(1)).plusSeconds(1);
+        assertEquals("1 1 0", round());
+        assertFalse(bucket.files.containsKey(paper));
+    }
+
     @Test
     void aRowThatComesBackEndsTheWait() {
         ObjectName paper = add();
