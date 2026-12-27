@@ -200,6 +200,7 @@ open=$work/open
 digest=test.example/test-f@sha256:$(printf '%064d' 0)
 printf 'foreign  test-f  TEST-program  0.0.0\n' >"$tree/ci/image-programs"
 printf 'test-f 0.1-TEST %s\n' "$digest" >"$tree/deploy/images.lock"
+# shellcheck disable=SC2016 # Text of the stand-in.
 printf '#!/usr/bin/env bash\necho "$*" >"%s"\nexit "$(cat "%s")"\n' "$work/loaded" "$work/pull-code" >"$tree/ci/foreign-images.sh"
 chmod +x "$tree/ci/foreign-images.sh"
 echo 0 >"$work/pull-code"
