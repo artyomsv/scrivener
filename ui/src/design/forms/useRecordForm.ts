@@ -9,6 +9,7 @@ import {
   isUnsaved,
 } from "./fieldRules";
 import { faultOf, type FormFault, isStopped, type Refusal } from "./refusal";
+import { useAfterPress } from "./useAfterPress";
 import { type Leaving, useLeaving, useNextTask } from "./useLeaving";
 
 /** A record as the person sees it in the form. */
@@ -183,6 +184,7 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [isSaving, setSaving] = useState(false);
   const runNext = useNextTask();
+  const afterPress = useAfterPress();
   const { values, errors, show, change, check, refuse } = useInput(
     start.values,
     rules,
@@ -249,7 +251,10 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
       required,
       onBlur: () => {
         // The lock of the form can take the focus out of a field.
-        if (!isSaving) check(name);
+        if (isSaving) return;
+        afterPress(() => {
+          check(name);
+        });
       },
     };
   }

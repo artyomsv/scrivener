@@ -156,6 +156,19 @@ describe("the checks", () => {
     expect(screen.queryByRole("group", { name: /./ })).toBeNull();
   });
 
+  it("wait for the end of a press, so no button moves away under it", async () => {
+    await show();
+    type("Label", "");
+    fireEvent.pointerDown(saveButton());
+    leaveField("Label");
+    expect(field("Label").getAttribute("aria-invalid")).toBeNull();
+    await act(async () => {
+      fireEvent.pointerUp(saveButton());
+      await nextTask();
+    });
+    expect(field("Label").getAttribute("aria-invalid")).toBe("true");
+  });
+
   it("stop the submit, and the summary gets the focus", async () => {
     await show();
     type("Label", "");
