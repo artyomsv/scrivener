@@ -63,12 +63,13 @@ fi
 mkdir "$work/out"
 code=0
 # The own user, so that the shell can delete the copy later. --x-ignore-semgrepignore-files also
-# switches off the built-in list, which leaves out each folder with the name "test".
+# switches off the built-in list, which leaves out each folder with the name "test". ci/calico.yaml is not our
+# code: ci/test-cluster.sh compares it with its hash, and only the test cluster of CI gets it.
 docker run --rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
   --volume "$work/code:/code" --volume "$folder/semgrep:/rules:ro" --volume "$work/out:/out" --workdir /code \
   --env HOME=/tmp --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' \
   "$image" semgrep scan --metrics off --disable-version-check --oss-only --quiet \
-  --config p/default --config p/secrets --config /rules --x-ignore-semgrepignore-files --exclude /design \
+  --config p/default --config p/secrets --config /rules --x-ignore-semgrepignore-files --exclude /design --exclude /ci/calico.yaml \
   --json --output /out/result.json "${options[@]}" . >"$work/log" 2>&1 || code=$?
 if [[ $code -ne 0 || ! -s $work/out/result.json ]]; then
   cat "$work/log" >&2

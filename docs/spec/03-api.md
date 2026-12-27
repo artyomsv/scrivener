@@ -2,7 +2,7 @@
 
 Status: design phase, 23.12.2026. No code exists. (T) marks a target that we propose and did not measure.
 
-This part owns: bodies of all `/api` paths, headers, paging, idempotency, version conflicts, the error mapper, response headers, the polling path, the OpenAPI file and the endpoint list for the isolation test. Paths, states, error codes and limits (L01 to L74) come from [README.md](README.md). Bodies of `/internal` and `/job` belong to [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md); section 15 gives only the outer rules.
+This part owns: bodies of all `/api` paths, headers, paging, idempotency, version conflicts, the error mapper, response headers, the polling path, the OpenAPI file and the endpoint list for the isolation test. Paths, states, error codes and limits (L01 to L78) come from [README.md](README.md). Bodies of `/internal` and `/job` belong to [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md); section 15 gives only the outer rules.
 
 Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6 Versions. 7 Errors. 8 Shared types. 9 Login, account, vault. 10 Uploads and documents. 11 Search and export. 12 Jobs and changes. 13 AI and corpus. 14 Periods, returns, log, administration. 15 Internal and sandbox paths. 16 OpenAPI and TypeScript types. 17 API changes. 18 Isolation test. 19 Not verified. 20 Build slices.
 
@@ -196,7 +196,7 @@ The endpoint tables name only the **special** codes. These are always possible:
 | `POST /api/uploads` | L13: 100 announced and not finished | 422 `too_many_files` |
 | `GET /api/exports/{exportId}/parts/{part}` | 1 at the same time (T) | 429, `Retry-After: 30` |
 | JSON answer | Max 60 s (T) | 503 |
-| Upload stream | No byte for 30 s, or 15 min in total (T) | connection closed, upload stays `RECEIVING` |
+| Upload stream | No byte for 30 s, or 15 min in total (T) | `size_mismatch` if an answer is still possible, upload stays `RECEIVING` |
 
 How L24 counts:
 
@@ -542,6 +542,7 @@ Contract: README, section 12. Details:
 - **Memory.** When all feeds together are above L68, the feed with the most records loses its oldest one. There are max 1,000 feeds (T). For one more, the feed that nobody read for the longest time goes away.
 - **Order.** The service adds the item after the commit of the change. So a browser that reads the record finds the new data. A transaction that rolls back adds nothing. When the connection breaks during the commit, nobody knows if the change is stored. Then the feed of this user goes away, and the next answer has `reset: true`. One rare gap stays: the browser reads its data again at once, and only after that PostgreSQL ends the commit. Then this browser shows the old data and no item tells it. The next change of the same record, or the next time that the browser reads all its data, brings the new data.
 - **Several changes** of one record since the cursor give one item with the newest version.
+- **A deleted record** is sent with its last version. An upload takes its documents with it, and each of them is an item of its own.
 - **`version`** is missing for kinds without a version: `job`, `consent`, `ai_use`, `account`, `unlock_method`, `vault_session`, `key_change`, `frozen_filing`.
 - **`id`** for `ai_use`, `account` and `key_change` is the vault ID; without a vault these kinds are not sent.
 - **When.** `account`: also when the state of the vault changes, because `appState` changes with it. A new start of the set-up deletes the old vault: `vault` with its last version and `account`, both with the old ID, then the two of the new vault. `unlock_method`: also after an unlock, because of `lastUsedAt`. `vault_session`: start and end, not each move of the idle end. `GET /api/vault` shows the unlock methods, so the browser reads it again for `vault`, `unlock_method` and `key_change`.

@@ -11,6 +11,7 @@ import docvault.service.document.TestUploads;
 import docvault.service.document.TestUploads.Rows;
 import docvault.service.ops.BuiltService;
 import docvault.service.ops.TestCertificate;
+import docvault.service.storage.ObjectName;
 import docvault.service.storage.S3DeleteList;
 import docvault.service.storage.S3ObjectStore;
 import docvault.service.storage.TestObjectStore;
@@ -22,6 +23,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,10 @@ class ObjectPurgeAtStartTest {
     private static final Duration LIMIT = Duration.ofMinutes(1);
 
     private static final byte[] FILE = {1};
+
+    /** The end of the line "object_garbage_stopped". */
+    private static final String ONE_WITHOUT_ROW =
+            "\"files\":2,\"withoutRow\":1,\"due\":0,\"otherKeys\":0,\"failureCode\":\"no_rows\"";
 
     private final TestCertificate certificate = new TestCertificate();
 
@@ -54,8 +60,10 @@ class ObjectPurgeAtStartTest {
             String user = test.users.add();
             Rows old = TestUploads.addUnfinished(test.users, user, 121);
             Rows young = TestUploads.addUnfinished(test.users, user, 90);
-            for (Rows upload : List.of(old, young)) {
-                files.put(upload.name(), FILE.length, new ByteArrayInputStream(FILE));
+            // No row names it. The service says so and leaves it there.
+            ObjectName unknown = ObjectName.random();
+            for (ObjectName name : List.of(old.name(), young.name(), unknown)) {
+                files.put(name, FILE.length, new ByteArrayInputStream(FILE));
             }
             LocalDate today = LocalDate.now(ZoneOffset.UTC);
             UUID kept = UUID.randomUUID();
@@ -63,18 +71,14 @@ class ObjectPurgeAtStartTest {
             list.add(today.minusDays(50), kept, FILE);
             // As after the first start. A bucket with a file and no marker needs a person.
             server.mark(test.users.asWorker(tx -> new InstallationDao().read(tx)).id());
-            Map<String, String> environment =
-                    BuiltService.environment(certificate.start(), database.pools());
-            environment.putAll(server.environment());
-            // With the defaults, 1 hour and 40 days, the younger file and entry would go too.
-            environment.put("DOCVAULT_UPLOAD_UNFINISHED", "2h");
-            environment.put("DOCVAULT_RETENTION_DELETE_LIST", "60d");
 
-            try (BuiltService service = BuiltService.start(environment)) {
-                waitForTheEnd(service);
+            try (BuiltService service = BuiltService.start(environment(database, server))) {
+                waitFor(service, "\"event\":\"object_purge_ended\"");
+                waitFor(service, ONE_WITHOUT_ROW);
                 assertEquals("2 0 2 1 0", test.counts(user));
                 assertEquals(
-                        List.of("o/" + young.name()), server.names(TestObjectStore.VAULT, "o/"));
+                        Set.of("o/" + young.name(), "o/" + unknown),
+                        Set.copyOf(server.names(TestObjectStore.VAULT, "o/")));
                 assertEquals(
                         List.of("deleted/" + today.minusDays(50) + "/" + kept + ".json"),
                         server.names(TestObjectStore.CONTROL, "deleted/"));
@@ -84,9 +88,20 @@ class ObjectPurgeAtStartTest {
         }
     }
 
-    private static void waitForTheEnd(BuiltService service) throws Exception {
+    private Map<String, String> environment(OwnDatabase database, TestObjectStore server)
+            throws Exception {
+        Map<String, String> environment =
+                BuiltService.environment(certificate.start(), database.pools());
+        environment.putAll(server.environment());
+        // With the defaults, 1 hour and 40 days, the younger file and entry would go too.
+        environment.put("DOCVAULT_UPLOAD_UNFINISHED", "2h");
+        environment.put("DOCVAULT_RETENTION_DELETE_LIST", "60d");
+        return environment;
+    }
+
+    private static void waitFor(BuiltService service, String text) throws Exception {
         Instant end = Instant.now().plus(LIMIT);
-        while (!service.outputNow().contains("\"event\":\"object_purge_ended\"")) {
+        while (!service.outputNow().contains(text)) {
             assertTrue(Instant.now().isBefore(end), service.allOutput());
             Thread.sleep(200);
         }

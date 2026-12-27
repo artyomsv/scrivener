@@ -12,7 +12,8 @@ import docvault.service.vault.dao.VaultRef;
 public interface OwnerWork {
 
     /**
-     * Does the work.
+     * Does the work. The transaction holds the row of the vault, so what the work counts stays as
+     * it is. It does nothing slow, because the other writers of the vault wait.
      *
      * @param vault only for this work and only in this thread
      */

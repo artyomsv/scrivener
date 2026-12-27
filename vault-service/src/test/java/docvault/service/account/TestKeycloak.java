@@ -193,6 +193,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
                                 person(NEW_PERSON, "", ""));
         return template.replace(LIFE, changed)
                 .replace("@PUBLIC_HOST_PORT@", "localhost:8443")
+                .replace("@BRAND_NAME@", "TEST-app")
                 .replace("@OIDC_WEB@", secret)
                 .replace("@OIDC_RUNNER@", UUID.randomUUID().toString())
                 .replace("@OIDC_ACCOUNTS@", UUID.randomUUID().toString());
