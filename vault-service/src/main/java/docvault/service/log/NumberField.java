@@ -19,6 +19,9 @@ public record NumberField(Name name, long number) implements Field {
 
         /** The files whose key has not our form. */
         OTHER_KEYS("otherKeys"),
+
+        /** Files without a row whose wait has not begun, because too many wait already. */
+        LEFT_OUT("leftOut"),
         BYTES("bytes");
 
         private final String key;

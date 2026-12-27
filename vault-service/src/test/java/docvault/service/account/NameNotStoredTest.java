@@ -2,6 +2,7 @@ package docvault.service.account;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -54,6 +55,8 @@ class NameNotStoredTest {
             JsonObject me = browser.me();
             assertEquals(NAME, me.getString("name"));
             assertEquals(EMAIL, me.getString("email"));
+            String mark = me.getString("loginMark");
+            assertNotNull(mark);
             sendUntilTheRefusal(browser);
             service.askToStop();
             service.exitCode();
@@ -63,10 +66,12 @@ class NameNotStoredTest {
             assertTrue(log.contains("\"status\":429"), log);
             assertFalse(log.contains("CANARY-"), log);
             assertFalse(log.contains(sub), log);
+            assertFalse(log.contains(mark), log);
             String rows = AllRows.text();
             // The search finds what is there.
             assertTrue(rows.contains(sub));
             assertFalse(rows.contains("CANARY-"));
+            assertFalse(rows.contains(mark));
         }
     }
 

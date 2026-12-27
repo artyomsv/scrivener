@@ -37,11 +37,10 @@ Once a day the service compares the bucket `vault` with the database. `object_ga
 | `not_released` | The deletion stands still, and nobody has looked yet. The reason is an earlier stop, a restore, or that the installation is older than this function | Look for an earlier line with another code. If there is one, do its row of this table. If there is none, do the steps below: they are the check before the first deletion |
 | `list_failed` | S3 or the database gave no complete answer | See "Nobody could count" below. The service tries again after 1 hour |
 
-**Do not turn on the flag before all three are true** (artyomsv/scrivener#331):
+**Do not turn on the flag before both are true** (artyomsv/scrivener#331):
 
-1. The service waits 7 days from the day when the row of a file is missing. Today it looks only at the age of the file, so an old document that loses its row goes in the next round. And `release-garbage` refuses a number that is higher than the one of the last count.
-2. A person hears of a stop: the alarm of artyomsv/scrivener#641 works.
-3. Somebody has seen a deletion by age in a real S3.
+1. A person hears of a stop: the alarm of artyomsv/scrivener#641 works.
+2. Somebody has seen a deletion by age in a real S3.
 
 Then read `object_garbage_counted` of some weeks first. With the flag on, the line `object_garbage_stopped` with `not_released` comes each day until you start `release-garbage`. Only a new installation has no such stop.
 
@@ -50,15 +49,23 @@ Steps for `too_many`, `no_rows`, `row_came` and `not_released`:
 1. Ask who restored a database or changed a setting of `docvault.db.*` or `docvault.storage.*` in the last days.
 2. If the database is an old one, stop the service. Do not delete a file. The files without a row can belong to newer documents, and a newer backup can still name them.
 3. If the database is the right one, write down `files` and `withoutRow` of the last days. A number that grows each day is a fault of the service: report it with these lines.
-4. Only when the database is the right one and you know why the files have no row, end the stop. Give the number `withoutRow` of the last line:
+4. Look at the names before you end the stop. **The wait goes on during a stop, so files that wait for more than 7 days can go directly after it.** The log has no names. This query has them, with the login of the worker or of the superuser in the database `docvault`:
+
+   ```sql
+   SELECT object_name, since, since < now() - interval '7 days' AS can_go_now
+     FROM ops.unknown_object ORDER BY since;
+   ```
+
+   In the bucket `vault` the key of such a file is `o/<object_name>`. S3 shows its date and size, but nobody can open it. The table holds max 1,000 names. `leftOut` in the log says how many more there are.
+5. Only when the database is the right one and you know why the files have no row, end the stop. Give the number `withoutRow` of the last line:
 
    ```bash
    docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service release-garbage 0
    ```
 
-   Replace `0` with this number. With the flag on, **the next round deletes the old ones of these files for ever.** One file more than this number stops it again. The answer `not_stopped` means that nothing was stopped, and nothing has changed.
+   Replace `0` with this number. With the flag on, **the next round deletes the old ones of these files for ever.** One file more than this number stops it again. The answer `not_stopped` means that nothing was stopped, and nothing has changed. The answer `higher_than_count` means that your number is higher than the one of the last count. Then nothing has changed either: read the number again.
 
-**The end of `storage_empty`.** It stops the deletion too. When its cause is gone and the database is the right one, do step 4.
+**The end of `storage_empty`.** It stops the deletion too. When its cause is gone and the database is the right one, do steps 4 and 5.
 
 **Nobody could count (`list_failed`).** One line alone is no danger for the files, and you do not need `release-garbage` for it. If it comes again after 1 hour:
 
@@ -67,7 +74,9 @@ Steps for `too_many`, `no_rows`, `row_came` and `not_released`:
 3. For S3, look at the rights of the key of the service first. The count needs the right to **list the objects** of the bucket `vault` (`s3:ListBucket`). The deletions need only the right to list the versions (`s3:ListBucketVersions`), so they can go on while the count fails.
 4. Then look at the log of S3 at this time. It shows the refused or broken list.
 
-**Nobody could count for 3 days (`object_garbage_not_counted`).** It comes together with `list_failed` when the last full count is older than 3 days. Until a count works, nobody sees whether files and rows still fit together, and no file without a row goes. Do the four steps above on the same day. It is good again when `object_garbage_counted` comes. When the database gives no answer at all, this line cannot come: then look for `database_fault`.
+**Nobody could count for 3 days (`object_garbage_not_counted`).** It comes together with `list_failed` when the last full count is older than 3 days. Until a count works, nobody sees whether files and rows still fit together, and no file without a row goes. Do the steps above on the same day, but not the last one. It is good again when `object_garbage_counted` comes. When the database gives no answer at all, this line cannot come: then look for `database_fault`.
+
+**All waits start again** when the last full count is older than 2 days. So after a longer fault no file goes for 7 days.
 
 `object_garbage_counted` is the good line. `withoutRow` up to 3 is no fault. `otherKeys` should be 0: another number means that somebody else writes into this bucket.
 
@@ -85,3 +94,13 @@ These steps are a must. Without them the service can take an old database for th
 `docvault.upload.unfinished` is shorter than 1 hour. The daily work deletes a write that is older than this time, so a shorter time could delete an upload that still runs.
 
 Set it to 1 hour or more, or remove it: the default is 1 hour. Then start the service again.
+
+## 5. The log has `deletion_run_failed` with `VaultBusyException`
+
+A deletion is due for more than 24 hours, and its vault was busy again in this round. `count` is the number of all tasks with a fault in this round. The line can come each minute until the deletion works. The other deletions go on.
+
+The line names only the first fault of the round. So another fault can hide this one.
+
+1. Wait 10 minutes. A key change can hold a vault for a short time. When the line stops, nothing is left to do.
+2. If it goes on, look for a key change of this vault that still runs or was stopped. It takes the vault again and again in many short transactions, and this is more likely than one long one. Then look in PostgreSQL at `pg_stat_activity` for a transaction that is open for a long time.
+3. Restart the service. This ends its transactions, and the next round does the deletion.

@@ -28,7 +28,8 @@ class FrozenFilingFormatTest {
     private static final FrozenFilingFormat FORMAT = new FrozenFilingFormat();
 
     private static final String SMALLEST =
-            "{\"year\":1970,\"packId\":\"TEST-pack\",\"packVersion\":\"TEST-version\","
+            "{\"filingId\":\"00000000-0000-4000-8000-000000000012\","
+                    + "\"year\":1970,\"packId\":\"TEST-pack\",\"packVersion\":\"TEST-version\","
                     + "\"sourceVersionIds\":[],\"filedOn\":\"1970-01-01\",\"persons\":[],"
                     + "\"guide\":{\"formNameKey\":\"TEST-form\",\"sections\":[]},\"texts\":{},"
                     + "\"values\":[],\"constants\":[],\"ownEntries\":[],\"attachments\":[],"
@@ -38,6 +39,7 @@ class FrozenFilingFormatTest {
     void aFieldWithoutAValueIsNotWritten() throws NotOpened {
         FrozenFilingContentV1 content =
                 new FrozenFilingContentV1(
+                        TestContents.id(12),
                         1970,
                         "TEST-pack",
                         "TEST-version",
@@ -61,6 +63,7 @@ class FrozenFilingFormatTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
+                "\"filingId\":\"00000000-0000-4000-8000-000000000012\",|",
                 "\"year\":1970,|",
                 "1970,|\"1970\",",
                 "\"packVersion\":\"TEST-version\",|",
