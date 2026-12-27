@@ -644,6 +644,12 @@ Code finds them, not the AI model (FR-66). Order: missing paper, large change, p
 
 A finding is a question, not advice: "Did you pay into pillar 3a?" The text never names a saving in francs.
 
+- **A missing paper** has the ID of its checklist item, with `find.missing_` in place of `check.`. So a page can show it beside the item. The text key has no hash: one question per row of 8.2. `documentIds` names the papers that the year before had for this item. A paper that nobody saw before has none to name.
+- The pack does not know the mark "not needed" of the user. So `findings` has a missing paper also then, and `period` must leave it out.
+- **A change** needs two sections in which each value is checked and in the total. A half checked sum would only ask about its missing half. `valueIds` and `documentIds` name the values and papers of both years.
+- **New or gone** means that the other year has no value at all in this section. A value that waits for a check is not "gone".
+- A year without a value in any section is not compared. Else a year with only its tax return would make each sum "new".
+
 ---
 
 ## 10. Fill guide

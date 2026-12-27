@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.pack.chzhtax.rules.ChecklistRules;
+import docvault.pack.chzhtax.rules.FindingRules;
 import docvault.pack.chzhtax.rules.RuleSets;
 import docvault.pack.contract.PackContract;
 import java.io.IOException;
@@ -30,13 +31,14 @@ class UiTextsTest {
 
     /**
      * With the lines that have no rule and the rows of the checklist: the pack shows them only for
-     * some facts.
+     * some facts. The same holds for the questions about a year.
      */
     private static final Set<String> KEYS =
             Stream.of(
                             PackContract.textKeys(PACK),
                             RuleSets.germanTexts().keySet(),
-                            ChecklistRules.nameKeys())
+                            ChecklistRules.nameKeys(),
+                            FindingRules.textKeys())
                     .flatMap(Set::stream)
                     .collect(Collectors.toUnmodifiableSet());
 
@@ -44,7 +46,7 @@ class UiTextsTest {
     private static final Pattern FIXED =
             Pattern.compile(
                     "ch-zh-tax\\.(?:name"
-                            + "|(?:type|field|src|sec|line|own|note|step|att|check|ov)\\..+)");
+                            + "|(?:type|field|src|sec|line|own|note|step|att|check|ov|find)\\..+)");
 
     /** A number or letter of the form. The official name below the text still has it. */
     private static final Pattern FORM_NUMBER = Pattern.compile("^(?:[A-G]|\\d+(?:\\.\\d+)?) ");
@@ -98,6 +100,23 @@ class UiTextsTest {
         });
 
         assertEquals(List.of(), otherWords(UiTexts.read("de"), UiTexts.read("en")));
+    }
+
+    /** docs/spec/07, section 9.3: a question, never advice, and no word about a saving. */
+    @ParameterizedTest
+    @ValueSource(strings = {"de", "en"})
+    void eachFindingIsAQuestionWithoutASaving(String language) throws IOException {
+        Pattern saving = Pattern.compile("CHF|Frank|franc|spar|sav(?:e|ing)|sollt|should|[0-9]{2}");
+        Map<String, String> texts = UiTexts.read(language);
+
+        assertEquals(
+                List.of(),
+                FindingRules.textKeys().stream()
+                        .filter(key ->
+                                !texts.get(key).endsWith("?")
+                                        || saving.matcher(texts.get(key)).find())
+                        .sorted()
+                        .toList());
     }
 
     /** The planted faults. */
