@@ -79,8 +79,8 @@ commit() { # prints its ID
 }
 run() { # argument...; prints the exit code and the last line. The whole output is in the file "all"
   local out code=0
-  rm -f "$work/server/log"
-  out=$(PATH="$work/bin:$PATH" SERVER="$work/server" bash "$repo/ci/official-samples.sh" "$@" 2>&1) || code=$?
+  rm -f "$work/server/log" "$work/summary"
+  out=$(PATH="$work/bin:$PATH" SERVER="$work/server" GITHUB_STEP_SUMMARY="$work/summary" bash "$repo/ci/official-samples.sh" "$@" 2>&1) || code=$?
   echo "$out" >"$work/all"
   echo "$code ${out##*$'\n'}"
 }
@@ -173,6 +173,71 @@ test_base() {
     "official-samples: c.pdf: no answer from the server (curl 28), so the hash was not compared"
 }
 
+# A pull request that changes the script asks for all files. The row of the silent server did not change.
+test_silent() {
+  local base text="no answer from the server (curl 28), so the hash was not compared"
+  list "$silent_a" "$good_b"
+  base=$(commit)
+  echo "# TEST" >>"$repo/ci/official-samples.sh"
+  same "a silent server of an unchanged row is no fault" "0 ok   1 files loaded, 1 not loaded" "$(run load "$work/out" "$base")"
+  says "a silent server of an unchanged row is a warning" "::warning title=Official samples::a.pdf: $text"
+  same "the summary names the file of the silent server" "- Warning: a.pdf: $text. Its row did not change." \
+    "$(cat "$work/summary" 2>/dev/null || true)"
+  rows "${silent_a/| 2 |/| 4 |}" "$good_b"
+  same "a silent server of a changed row is red" "1 official-samples: 1 of 2 files have a fault" "$(run load "$work/out" "$base")"
+
+  list "$silent_a" "${good_b/$hash_b/$hash_a}"
+  base=$(commit)
+  echo "# TEST" >>"$repo/ci/official-samples.sh"
+  same "a wrong hash of an unchanged row is red" "1 official-samples: 1 of 2 files have a fault" "$(run load "$work/out" "$base")"
+
+  list "$silent_a" "${silent_a/a.pdf\`/c.pdf\`}"
+  base=$(commit)
+  echo "# TEST" >>"$repo/ci/official-samples.sh"
+  same "no answer from any server is red" "1 official-samples: no server gave an answer" "$(run load "$work/out" "$base")"
+}
+
+# The server of a.pdf is silent, and a person checked its file.
+test_by_hand() {
+  local base old today
+  today=$(date -u +%F)
+  marked() { echo "${silent_a/%> |/>, by hand$1 |}"; }
+  list "$(marked " $today")" "$good_b"
+  same "a check by hand is good for a silent server" "0 ok   1 files loaded, 1 not loaded" "$(run load "$work/out")"
+  same "the server of a check by hand is not asked" "b.pdf" "$(asked)"
+  same "the summary has the date of the check by hand" "- a.pdf: its server was not asked. Checked by hand on $today." \
+    "$(cat "$work/summary" 2>/dev/null || true)"
+  list "$(marked " $(date -u -d "89 days ago" +%F)")" "$good_b"
+  same "a check by hand is good for 90 days" "0 ok   1 files loaded, 1 not loaded" "$(run load "$work/out")"
+  old=$(date -u -d "91 days ago" +%F)
+  list "$(marked " $old")" "$good_b"
+  same "an old check by hand is red" "1 official-samples: 1 checks by hand have a fault" "$(run load "$work/out")"
+  says "an old check by hand is named" "official-samples: a.pdf: the check by hand of $old is older than 90 days"
+  list "$(marked "")"
+  same "a check by hand needs a date" '1 official-samples: a.pdf: "by hand" has no date' "$(run check)"
+  list "$(marked " 1970-02-31")"
+  same "a check by hand needs a real date" '1 official-samples: a.pdf: "by hand" has no date' "$(run check)"
+  list "$(marked " $(date -u -d "2 days" +%F)")"
+  same "a check by hand is not in the future" '1 official-samples: a.pdf: the date of "by hand" is in the future' "$(run check)"
+
+  old=$(date -u -d "3 days ago" +%F)
+  list "$(marked " $old")" "$good_b"
+  base=$(commit)
+  rows "$(marked " $old" | sed "s/$hash_a/$hash_b/")" "$good_b"
+  same "a new hash needs a new check by hand" "1 official-samples: 1 checks by hand have a fault" "$(run load "$work/out" "$base")"
+  rows "$(marked " $today")" "$good_b"
+  same "a new date is a new check by hand" "0 ok   0 files loaded, 2 not loaded" "$(run load "$work/out" "$base")"
+
+  list "$good_a" "${good_b/$hash_b/$hash_a}"
+  same "the command by hand prints the mark" "0 ok   a.pdf: the hash is right. Write behind its address: , by hand $today" \
+    "$(run by-hand "$work/out" a.pdf)"
+  same "the command by hand asks for one file" "a.pdf" "$(asked)"
+  same "a wrong hash by hand is red" "1 official-samples: b.pdf: different SHA-256, expected $hash_a, actual $hash_b" \
+    "$(run by-hand "$work/out" b.pdf)"
+  same "the command by hand needs a file of the list" "1 official-samples: TEST.pdf is not in the list" \
+    "$(run by-hand "$work/out" TEST.pdf)"
+}
+
 # Each case must ask the silent server too.
 test_all_rows() {
   local base
@@ -217,16 +282,33 @@ test_list
 test_git
 test_load
 test_base
+test_silent
+test_by_hand
 test_all_rows
 if [[ -z ${SCRIPT:-} ]]; then
   plant "a different hash is red" 's/\$actual != /$actual == TEST \&\& $actual != /'
   plant "a changed hash is red" 's/\$actual != /$actual == TEST \&\& $actual != /'
   plant "only the good file stays" 's/rm -f "\$file.part"/true/'
   plant "a file that the server does not have is red" 's/ || code=\$?$/ || return 0/'
-  plant "a silent server is no wrong hash" 's/^      5 | 6 .*) echo.*/      28) echo "$name: different SHA-256" ;;/'
+  plant "a silent server is no wrong hash" 's/echo "$name: no answer from the server .*/echo "$name: different SHA-256"/'
   plant "a silent server does not hide a wrong hash" 's/^      faults=.*/&; break/'
   plant "without a base the same list is red" 's/^      faults=.*/      true/'
   plant "a new row without an answer is red" 's/^      faults=.*/      true/'
+  plant "a silent server of an unchanged row is no fault" 's/\$code -eq 3 /$code -eq 4 /'
+  plant "the summary names the file of the silent server" '/GITHUB_STEP_SUMMARY/d'
+  plant "a silent server of a changed row is red" 's/\$code -eq 3 \]\] && grep .*; then/$code -eq 3 ]]; then/'
+  plant "a wrong hash of an unchanged row is red" 's/\[\[ \$code -eq 3 \]\] && //'
+  plant "without a base the same list is red" 's/^    echo "there is no base.*/&; cp "$list" "$2"/'
+  plant "no answer from any server is red" 's/ || stop 1 "no server gave.*/ || true/'
+  plant "the server of a check by hand is not asked" 's/if \[\[ -n ${by_hand\[i\]} \]\]/if false/'
+  plant "the summary has the date of the check by hand" '/its server was not asked/d'
+  plant "an old check by hand is red" 's/ -gt $max_days / -gt 999999 /'
+  plant "a check by hand is good for 90 days" 's/^max_days=90/max_days=9/'
+  plant "a check by hand needs a date" 's/^      if \[\[ ! $mark =~ .*/      if false; then/'
+  plant "a check by hand needs a real date" 's/ || ! date -u -d "$mark" .*/; then/'
+  plant "a check by hand is not in the future" 's/ || stop 1 .* is in the future"/ || true/'
+  plant "a new hash needs a new check by hand" 's/if \[\[ $before == .*/if false; then/'
+  plant "a wrong hash by hand is red" 's/\(fault=$(load_one "$number" "$1")\) ||.*/\1 || true/'
   plant "a new row is loaded" 's/ \&\& grep -qxF .*; then/; then/'
   plant "an unchanged list loads nothing" 's/if \[\[ -z \$why \]\] \&\&/if false \&\&/'
   plant "a row that is not loaded is named" '/echo "not loaded: /d'

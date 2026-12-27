@@ -27,7 +27,9 @@ import org.junit.jupiter.api.Test;
 @Covers({"FR-21", "NFR-02"})
 class StoredObjectRaceTest {
 
-    private static final List<String> GIVEN_UP = List.of("DELETE_PENDING t");
+    /** Not yet: S3 could still finish the file. */
+    private static final List<String> GIVEN_UP = List.of("DELETE_PENDING f");
+
     private static final long SIZE = 100_000;
 
     private static final String TAKE =
@@ -155,7 +157,7 @@ class StoredObjectRaceTest {
                 ErrorCode.SERVICE_UNAVAILABLE,
                 () -> test.write(owner, SIZE, content, TestFiles.NOTHING));
 
-        assertEquals(GIVEN_UP, test.rows(owner));
+        assertEquals(List.of("DELETE_PENDING t"), test.rows(owner));
     }
 
     private static int take(Tx tx, Owner owner) {
@@ -179,7 +181,7 @@ class StoredObjectRaceTest {
 
         assertRefused(ErrorCode.STATE_CONFLICT, () -> test.write(owner, SIZE, content, onlyOne));
 
-        assertEquals(List.of("DELETE_PENDING t", "STORED key 1"), test.rows(owner));
+        assertEquals(List.of("DELETE_PENDING f", "STORED key 1"), test.rows(owner));
         assertArrayEquals(new TestText(300).readAllBytes(), test.read(owner, winner[0]));
         assertEquals(2, test.store.files.size());
     }
