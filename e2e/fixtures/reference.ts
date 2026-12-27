@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { takePicture } from "./picture.ts";
 
 // T-REF-01: the reference design on the left, the built page on the right (part 10, section 14.3).
@@ -69,6 +69,32 @@ function dataAddress(type: string, picture: Buffer): string {
 }
 
 /**
+ * After a new window size the page can still have the old one for a moment, and its height can still change.
+ * Then a dialog stood 28 px too low in the picture, or a page had empty space at its end.
+ */
+async function resizeTo(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  const sizes: string[] = [];
+  await expect
+    .poll(
+      async () => {
+        const [size, room] = await page.evaluate(() => {
+          const { scrollWidth, scrollHeight } = document.documentElement;
+          return [
+            [window.innerWidth, window.innerHeight].join(),
+            [scrollWidth, scrollHeight].join(),
+          ] as const;
+        });
+        sizes.push(size === [width, height].join() ? room : "old window");
+        const last = sizes.slice(-3);
+        return last.length === 3 && last.every((each) => each === room);
+      },
+      { intervals: [50], message: "the page rests in its new window" },
+    )
+    .toBe(true);
+}
+
+/**
  * A bar that sticks to the lower edge of the window lies over the content of a longer page. Only in a
  * window as high as the page does it stand at its own place.
  */
@@ -77,12 +103,11 @@ export async function showWholePage(page: Page): Promise<void> {
     width: window.innerWidth,
     height: Math.max(window.innerHeight, document.documentElement.scrollHeight),
   }));
-  await page.setViewportSize({ width, height });
+  await resizeTo(page, width, height);
 }
 
 /** A theme that the person chose wins over the one of the system. Then the picture would lie. */
 async function showIn(page: Page, { theme, width, height }: Picture) {
-  await page.setViewportSize({ width, height });
   // Without motion, as in the reference.
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
   const shown = await page.evaluate(async () => {
@@ -92,6 +117,7 @@ async function showIn(page: Page, { theme, width, height }: Picture) {
   if (shown !== theme) {
     throw new Error(`The page shows the theme "${shown}" and not "${theme}".`);
   }
+  await resizeTo(page, width, height);
 }
 
 /** A new tab, so the built page stays open. */

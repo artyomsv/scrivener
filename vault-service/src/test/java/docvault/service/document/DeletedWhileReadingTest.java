@@ -76,7 +76,7 @@ class DeletedWhileReadingTest {
 
         List<DocumentView> seen = new ArrayList<>();
         List<String> events =
-                LogLines.ofRequests(() ->
+                LogLines.of(() ->
                                 seen.addAll(
                                         vaults.withVault(
                                                 vault.id(),
