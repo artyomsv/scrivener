@@ -97,7 +97,6 @@ public class DeletionSteps implements DeletionRun.Steps {
                 // The log shows one fault. Without its entry a record can come back, so this one.
                 unlisted.ifPresent(fault -> {
                     fault.addSuppressed(e);
-                    throw fault;
                 });
                 throw e;
             }
@@ -117,7 +116,7 @@ public class DeletionSteps implements DeletionRun.Steps {
             return Optional.empty();
         } catch (ObjectStoreException e) {
             // Each call for a file would wait for the same time limit.
-            if (e.fault() == StoreFault.UNREACHABLE) {
+            if (e.fault() == StoreFault.UNREACHABLE || e.fault() == StoreFault.ACCESS_DENIED) {
                 throw e;
             }
             return Optional.of(e);

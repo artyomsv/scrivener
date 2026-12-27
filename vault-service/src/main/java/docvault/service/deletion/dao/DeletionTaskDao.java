@@ -88,8 +88,8 @@ public class DeletionTaskDao {
             """
             UPDATE vault.deletion_task
                SET step = 'LISTED',
-                   state = CASE step WHEN 'OBJECTS' THEN 'DONE' ELSE 'RUNNING' END,
-                   finished_at = CASE step WHEN 'OBJECTS' THEN now() END
+                   state = 'DONE',
+                   finished_at = now()
             """
                     + OF_MINE
                     + " AND state = 'RUNNING' AND step IN ('ROWS', 'OBJECTS')";
