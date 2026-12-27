@@ -18,7 +18,7 @@ The daily work, or the small round every 60 s for failed uploads, could not dele
 | `other` | Look at the log of S3 at this time |
 | no code | A fault of the service or of the database. Look at the lines before this one |
 
-It is good again when `object_purge_ended` came after it and no new `object_purge_failed` came for 1 hour. **No new line alone does not mean that it is good:** a long fault of the small round has a line only at its start and at its end. `object_purge_ended` comes when a file was deleted and at the end of a fault, there also with `count` 0.
+It is good again when `object_purge_ended` came after it and no new `object_purge_failed` came for 1 hour. **No new line alone does not mean that it is good:** a long fault of the small round has a line only at its start, when its `failureCode` changes, and at its end. `object_purge_ended` comes when a file was deleted and at the end of a fault, there also with `count` 0.
 
 If the fault is there for more than 24 hours, deleted files are still in the storage. Tell the owner of the system: the time limit for deletions (NFR-55) runs.
 

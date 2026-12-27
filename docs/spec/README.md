@@ -942,7 +942,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L12 | Pages per file | 200 | `upload.max-pages` | `SCAN` |
 | L13 | Files per upload action | 100 | `upload.max-files` | UI, `vault-service` |
 | L14 | Parallel upload streams per user | 3 | `upload.parallel` | `vault-service` |
-| L15 | Original files per vault | 5 GB (padded size). With files on their way and failed ones, max 3 files of 50 MB more (L14, L11; part 05, section 3.2) | `upload.max-vault-bytes` | `vault-service` |
+| L15 | Original files per vault | 5 GB (padded size). With files on their way and failed ones, max 3 files of 50 MB more (L14, L11; part 05, section 3.2). Old files after "lost or stolen" (L74) come on top | `upload.max-vault-bytes` | `vault-service` |
 | L16 | Documents and pages per vault | 5,000 and 25,000 | `upload.max-documents`, `upload.max-vault-pages` | `vault-service` |
 | L17 | Part size of the file encryption | 1 MiB | fixed in suite 1 | `vault-crypto` |
 | L18 | Unfinished upload is deleted after | 1 h | `upload.unfinished` | `vault-service` |
