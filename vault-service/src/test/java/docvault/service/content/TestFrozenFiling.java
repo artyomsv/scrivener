@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /** A frozen copy with a value in each field, as in testdata/formats/frozen_filing/v1.bin. */
 public final class TestFrozenFiling {
@@ -116,6 +117,7 @@ public final class TestFrozenFiling {
 
     public static final FrozenFilingContentV1 CONTENT =
             new FrozenFilingContentV1(
+                    TestContents.id(12),
                     1970,
                     "TEST-pack",
                     "TEST-version",
@@ -158,4 +160,25 @@ public final class TestFrozenFiling {
                     List.of(LIST));
 
     private TestFrozenFiling() {}
+
+    /** The same copy for another return. */
+    public static FrozenFilingContentV1 of(UUID filing) {
+        return new FrozenFilingContentV1(
+                filing,
+                CONTENT.year(),
+                CONTENT.packId(),
+                CONTENT.packVersion(),
+                CONTENT.corpusReleaseId(),
+                CONTENT.sourceVersionIds(),
+                CONTENT.filedOn(),
+                CONTENT.receiptDocumentId(),
+                CONTENT.persons(),
+                CONTENT.guide(),
+                CONTENT.texts(),
+                CONTENT.values(),
+                CONTENT.constants(),
+                CONTENT.ownEntries(),
+                CONTENT.attachments(),
+                CONTENT.lists());
+    }
 }

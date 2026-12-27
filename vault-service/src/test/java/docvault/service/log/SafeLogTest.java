@@ -52,6 +52,7 @@ class SafeLogTest {
                     "withoutRow",
                     "due",
                     "otherKeys",
+                    "leftOut",
                     "bytes",
                     "bucket",
                     "marker",

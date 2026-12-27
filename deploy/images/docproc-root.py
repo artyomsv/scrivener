@@ -72,12 +72,20 @@ UNUSED = (
     "lib-dynload/readline*",
     "lib-dynload/xx*",
 )
-# In the folder of our packages: a file for Git, the start programs and tests of the packages.
+# In the folder of our packages: a file for Git, the start programs of the packages with the code that
+# only they use, and tests.
 UNUSED_PACKAGES = (
     ".gitignore",
     "bin/[!p]*",
+    "bin/pypdfium2",
+    "lib/python3.13/site-packages/PIL/__main__.py",
+    "lib/python3.13/site-packages/PIL/report.py",
+    "lib/python3.13/site-packages/jsonschema/__main__.py",
     "lib/python3.13/site-packages/jsonschema/benchmarks",
+    "lib/python3.13/site-packages/jsonschema/cli.py",
     "lib/python3.13/site-packages/jsonschema/tests",
+    "lib/python3.13/site-packages/pypdfium2/__main__.py",
+    "lib/python3.13/site-packages/pypdfium2_cli",
 )
 USERS = ("root", "docproc")
 # The first bytes of a program for this kind of machine (64 bits, x86). Byte 18 is the machine.

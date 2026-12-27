@@ -67,6 +67,7 @@ jobs:
         with:
           restore-cache: "false"
       - name: Build the outputs and the images
+        id: build
         run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
           "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
@@ -75,10 +76,14 @@ jobs:
         run: |
           (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit)
           ci/component-page.sh "$RUNNER_TEMP/component-page" firefox webkit
+      # A red step before it hides no result of the full set.
       - name: Start the stack and run the set of a pull request
+        id: stack
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ci/browser-set.sh "$RUNNER_TEMP/browser-set"
       - name: Run all browser tests
         id: full
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
           code=0
           ci/full-browser-set.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" "$RUNNER_TEMP/unstable" || code=$?

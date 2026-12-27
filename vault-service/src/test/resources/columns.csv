@@ -205,3 +205,6 @@ ops.installation,made_for,READABLE,Installation,server of the ID
 ops.installation,garbage_stopped_at,READABLE,Installation,stop of a deletion
 ops.installation,garbage_permitted,READABLE,Installation,number of files that a person permitted
 ops.installation,garbage_counted_at,READABLE,Installation,time of the last count of the bucket
+ops.installation,garbage_without_row,READABLE,Installation,number of files without a row
+ops.unknown_object,object_name,READABLE,File without a row,Random name of the file
+ops.unknown_object,since,READABLE,File without a row,time since its row is missing

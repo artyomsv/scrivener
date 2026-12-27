@@ -2,8 +2,10 @@ package docvault.service.storage;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -13,6 +15,9 @@ final class MemoryGarbageRows implements GarbageRows {
     static final Instant NOW = Instant.EPOCH.plus(Duration.ofDays(100));
 
     final Set<ObjectName> names = new HashSet<>();
+    final Map<ObjectName, Instant> since = new HashMap<>();
+    Instant now = NOW;
+    long withoutRow;
     boolean hasStored = true;
     GarbageState state = new GarbageState(false, 0);
     Instant countedAt = NOW;
@@ -21,7 +26,7 @@ final class MemoryGarbageRows implements GarbageRows {
 
     @Override
     public Instant now() {
-        return NOW;
+        return now;
     }
 
     @Override
@@ -52,13 +57,21 @@ final class MemoryGarbageRows implements GarbageRows {
     }
 
     @Override
-    public void setCounted() {
-        countedAt = NOW;
+    public Map<ObjectName, Instant> remembered(Duration gap) {
+        return isCountLate(gap) ? Map.of() : Map.copyOf(since);
+    }
+
+    @Override
+    public void setCounted(long number, List<ObjectName> kept, List<ObjectName> fresh) {
+        countedAt = now;
+        withoutRow = number;
+        since.keySet().retainAll(kept);
+        fresh.forEach(name -> since.putIfAbsent(name, now));
     }
 
     @Override
     public boolean isCountLate(Duration age) {
-        return countedAt.isBefore(NOW.minus(age));
+        return countedAt.isBefore(now.minus(age));
     }
 
     /** As the command "release-garbage" does. */
