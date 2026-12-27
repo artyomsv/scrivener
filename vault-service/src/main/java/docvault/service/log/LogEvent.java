@@ -73,6 +73,9 @@ public enum LogEvent {
     /** An alarm: a newer build wrote a record, or somebody changed it. Nothing is written over. */
     RECORD_FORMAT_UNKNOWN,
 
+    /** An alarm: somebody put a record below another row in the database. */
+    RECORD_MOVED,
+
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;
 

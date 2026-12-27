@@ -219,7 +219,8 @@ class FilingDaoTest {
                         Optional.of(new Money(new BigDecimal("0.01"), "CHF")),
                         Optional.empty(),
                         Optional.of("CANARY-note"));
-        return new FilingContentV1("CANARY-version", List.of(entry), Optional.empty());
+        return new FilingContentV1(
+                UUID.randomUUID(), "CANARY-version", List.of(entry), Optional.empty());
     }
 
     private static byte[] withoutALock(byte[] opened) {

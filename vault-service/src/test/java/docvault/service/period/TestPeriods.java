@@ -1,5 +1,6 @@
 package docvault.service.period;
 
+import docvault.pack.api.OwnEntry;
 import docvault.service.content.TestFrozenFiling;
 import docvault.service.db.Tx;
 import docvault.service.pack.ReadingPack;
@@ -12,6 +13,7 @@ import docvault.service.vault.dao.VaultRef;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 /** Really locked records of the user of a transaction. A vault of TestUnlock opens them. */
 public final class TestPeriods {
@@ -34,14 +36,21 @@ public final class TestPeriods {
 
     /** A return without entries in a new period. */
     public static FilingId addFiling(Tx tx) {
-        return addFiling(tx, new FilingContentV1("TEST-1", List.of(), Optional.empty()));
+        return addFiling(tx, content("TEST-1", List.of(), Optional.empty()));
     }
 
-    static FilingId addFiling(Tx tx, FilingContentV1 content) {
+    /** The content of a return, for the period that it gets. */
+    static Function<PeriodId, FilingContentV1> content(
+            String packVersion, List<OwnEntry> entries, Optional<String> fingerprint) {
+        return period -> new FilingContentV1(period.value(), packVersion, entries, fingerprint);
+    }
+
+    static FilingId addFiling(Tx tx, Function<PeriodId, FilingContentV1> content) {
         VaultRef vault = TestVaults.mine(tx);
         PeriodId period = add(tx);
         FilingId id = new FilingId(UUID.randomUUID());
-        byte[] locked = TestKeys.lockNew(tx, vault, new FilingFormat(), id.value(), content);
+        byte[] locked =
+                TestKeys.lockNew(tx, vault, new FilingFormat(), id.value(), content.apply(period));
         if (!new FilingDao().add(tx, vault, id, period, locked)) {
             throw new IllegalStateException("the new period has a return already");
         }
@@ -53,7 +62,11 @@ public final class TestPeriods {
         FrozenFilingId id = new FrozenFilingId(UUID.randomUUID());
         byte[] locked =
                 TestKeys.lockNew(
-                        tx, vault, new FrozenFilingFormat(), id.value(), TestFrozenFiling.CONTENT);
+                        tx,
+                        vault,
+                        new FrozenFilingFormat(),
+                        id.value(),
+                        TestFrozenFiling.of(filing.value()));
         new FrozenFilingDao().add(tx, vault, id, filing, locked);
         return id;
     }

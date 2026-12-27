@@ -26,6 +26,7 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -172,8 +173,8 @@ class FilingCallTest {
     @Test
     void aFrozenCopyStaysAsItIs() throws Exception {
         String fingerprint = "0".repeat(64);
-        FilingContentV1 content =
-                new FilingContentV1("TEST-1", List.of(), Optional.of(fingerprint));
+        Function<PeriodId, FilingContentV1> content =
+                TestPeriods.content("TEST-1", List.of(), Optional.of(fingerprint));
         FilingId id = users.asUser(sub, tx -> TestPeriods.addFiling(tx, content));
         FrozenFilingId copy = users.asUser(sub, tx -> TestPeriods.addFrozenCopy(tx, id));
         List<String> before = rows(FROZEN);
@@ -197,7 +198,8 @@ class FilingCallTest {
                         Optional.empty(),
                         Optional.of("TEST-old"),
                         Optional.empty());
-        FilingContentV1 content = new FilingContentV1("TEST-0", List.of(old), Optional.empty());
+        Function<PeriodId, FilingContentV1> content =
+                TestPeriods.content("TEST-0", List.of(old), Optional.empty());
         UUID id = users.asUser(sub, tx -> TestPeriods.addFiling(tx, content)).value();
         JsonObject text = text(old.fieldId(), "TEST-old");
 
@@ -207,6 +209,17 @@ class FilingCallTest {
         JsonObject removed = answer(200, browser.change(id, remove(1, old.fieldId())));
         assertEquals(new JsonArray(), removed.getJsonArray("entries"));
         assertEquals("TEST-0", removed.getString("packVersion"));
+    }
+
+    /** The content names another year, as after a change of the readable column. */
+    @Test
+    void aReturnBelowAnotherYearIsRefused() throws Exception {
+        UUID other = UUID.randomUUID();
+        FilingContentV1 content = new FilingContentV1(other, "TEST-1", List.of(), Optional.empty());
+        UUID id = users.asUser(sub, tx -> TestPeriods.addFiling(tx, period -> content)).value();
+
+        assertRefused(500, "internal_error", browser.get(id));
+        assertRefused(500, "internal_error", browser.change(id, remove(1, "TEST-a")));
     }
 
     @Test

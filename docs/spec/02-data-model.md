@@ -843,7 +843,7 @@ Two writers of values: both insert `version = n + 1`. The unique constraint `val
 
 The app role has no right to change a row of `value_set`. The background step for an old format (section 10) brings the right for `locked_content` with it, when it comes. Each version is a row with its own ID, and its data key has this ID and this version (part `values`). The insert locks the row of the document with `FOR KEY SHARE`, and a deletion locks it with `FOR UPDATE` before it reads the value sets. So the data key of values that somebody writes at the same time never stays behind.
 
-Only the service `ValueSets` writes and opens values. It takes the version once, and the document from the content. It locks the row of the vault first (rule R4), because the trigger of `data_key` wants this row after the document is locked. After opening, it compares `documentId` of the content with the column `document_id`. If they differ, somebody moved the row to another document, and the answer is `internal_error`, as for each damaged record.
+Only the service `ValueSets` writes and opens values. It takes the version once, and the document from the content. It locks the row of the vault first (rule R4), because the trigger of `data_key` wants this row after the document is locked. After opening, it compares `documentId` of the content with the column `document_id`. If they differ, somebody moved the row to another document (section 10.1).
 
 ### 6.12 `V5__corpus_tables.sql`
 
@@ -1258,6 +1258,7 @@ interface PageSetContentV1 {
 // CHECKED without a value: a person said that there is none, for example "no year" (05, section 8.3)
 interface Attribute<T> { value?: T; state: 'MACHINE' | 'UNCLEAR' | 'CHECKED'; place?: Place; differs?: { value: T; place?: Place } }
 interface DocumentContentV1 {
+  uploadId: string;                            // the row above: section 10.1
   firstPage?: number; lastPage?: number;       // missing before SCAN
   name: string; namedByPerson: boolean;
   type?: Attribute<string>; year?: Attribute<number>; person?: Attribute<string>; issuer?: Attribute<string>;
@@ -1268,7 +1269,7 @@ interface DocumentContentV1 {
 // vault.value_set
 interface Reading { text: string; money?: Money; quote?: string; place?: Place }
 interface ValueSetContentV1 {
-  documentId: string;                          // the same as the readable column, else internal_error: section 6.11
+  documentId: string;                          // the row above: section 10.1
   packId: string; packVersion: string; instructionsVersion?: string; modelName?: string; jobId?: string;
   values: (Reading & {
     valueId: string; fieldId: string; type: string; personId?: string; row?: number;
@@ -1336,12 +1337,14 @@ interface PeriodContentV1 {
 }
 // vault.filing
 interface FilingContentV1 {
+  periodId: string;                            // the row above: section 10.1
   packVersion: string;
   entries: { fieldId: string; amount?: Money; text?: string; note?: string }[];     // each fieldId once
   frozenFingerprint?: string;                  // SHA-256 of the guide that was frozen last, hex
 }
 // vault.frozen_filing
 interface FrozenFilingContentV1 {
+  filingId: string;                            // the row above: section 10.1
   year: number; packId: string; packVersion: string;
   corpusReleaseId?: string; sourceVersionIds: string[];
   filedOn: string; receiptDocumentId?: string;
@@ -1392,6 +1395,8 @@ public interface RecordFormat<T> {
     /** Reads any known version. Old forms go through the steps v1 -> v2 -> v3. */
     T read(int formatVersion, byte[] openedContent);
     byte[] write(T content);
+    /** The ID of the row above, as the content names it. Empty when only the vault is above it. */
+    Optional<UUID> parentOf(T content);
 }
 ```
 
@@ -1406,6 +1411,21 @@ public interface RecordFormat<T> {
 | Remove a reader | Only when `SELECT count(*) ... WHERE format_version = ?` is 0 in each table, and 35 days (L72) have passed, so no backup needs it |
 
 CI holds one `TEST-` sample of each version of each type, with a fixed test key, and opens it (NFR-56). The files are in `testdata/formats/<record type>/v<n>.bin` (part 09, section 2). `read` and `write` work with the padded content (section 11).
+
+### 10.1 The row above a record
+
+The check data of a record name its vault, type, ID, part and version. They do not name the row above it. So somebody who can write to the database could move a record to another row of the same vault, and it would still open. **A locked record with another row than the vault above it holds the ID of that row in its content:**
+
+| Record | Row above | Field |
+|---|---|---|
+| `document` | `upload` | `uploadId` |
+| `value_set` | `document` | `documentId` |
+| `filing` | `period` | `periodId` |
+| `frozen_filing` | `filing` | `filingId` |
+
+- Such a record opens only with `LockedRecords.openBelow`, which gets the ID of the readable column. If the two differ, the answer is `internal_error`, and the log has one line `record_moved` with the type (part 09, section 16.1). Nothing is written.
+- `vault`, `upload`, `period`, `unlock_method` and `index_snapshot` have only the vault above them, and the check data name the vault.
+- A new table with `locked_content` below another row follows this rule. A test reads the foreign keys of the database and is red until the format names the row.
 
 ---
 
