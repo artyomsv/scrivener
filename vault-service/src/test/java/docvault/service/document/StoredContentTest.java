@@ -110,23 +110,23 @@ class StoredContentTest {
         assertEquals(MediaType.JPEG, upload.mediaType());
         assertEquals(ReadingState.STORED, upload.readingState());
         assertTrue(upload.objectId().isPresent());
-        DocumentContentV1 content =
-                vaults.withVault(
-                        vault.id(),
-                        (tx, ref, open) ->
-                                records.openBelow(
-                                        open,
-                                        new DocumentFormat(),
-                                        documents
-                                                .one(
-                                                        tx,
-                                                        ref,
-                                                        new DocumentId(UUID.fromString(document)))
-                                                .orElseThrow()
-                                                .record(),
-                                        UUID.fromString(id)));
+        DocumentContentV1 content = documentOf(vault, id, document);
         assertEquals("TEST-letter", content.name());
         assertEquals(Optional.empty(), content.firstPage());
+    }
+
+    private DocumentContentV1 documentOf(VaultRef vault, String id, String document) {
+        return vaults.withVault(
+                vault.id(),
+                (tx, ref, open) ->
+                        records.openBelow(
+                                open,
+                                new DocumentFormat(),
+                                documents
+                                        .one(tx, ref, new DocumentId(UUID.fromString(document)))
+                                        .orElseThrow()
+                                        .record(),
+                                UUID.fromString(id)));
     }
 
     /** The storage of this test keeps what S3 would get. The hash is a secret too. */

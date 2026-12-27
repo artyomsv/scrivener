@@ -99,7 +99,7 @@ record BelowRow<T>(
     Row row(Tx tx, UUID id) {
         return tx.one(
                         """
-                        SELECT record.%2$s, record.version, record.locked_content,
+                        SELECT record.%2$s, key.version, record.locked_content,
                                key.locked_key, key.epoch
                           FROM vault.%1$s record
                           JOIN vault.data_key key
