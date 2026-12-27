@@ -5,6 +5,7 @@
 #   path    a value for each variable of the path. "{document}" stands for the ID of a document
 #   body    a valid body, with such an ID in each field for one, also in a field that may be missing
 #   raw     the same as a text, for a path that takes bytes and no JSON
+#   mayChange  only for SELF: each field that is new in each answer, with the reason
 #
 # IsolationTest makes the records: "{document}" needs its kind "document" there. The attacks come from the
 # class, so an entry holds no user and no expected answer.
@@ -68,12 +69,16 @@ sessionEnd:
 sessionKeepOpen:
   class: SELF
   body: {}
+  mayChange: { idleEndsAt: Each call moves the end of the session }
 sessionList:
   class: LIST
 # UploadLimitsTest shows that the files of A do not count for B.
 uploadCreate:
   class: SELF
   body: { name: TEST-letter.pdf, sizeBytes: 1, mediaType: application/pdf }
+  mayChange:
+    id: Each call makes a new upload
+    createdAt: The time of the new upload
 # The new record is version 1 of the content of the vault, with only this person.
 vaultChange:
   class: BODY_ID
