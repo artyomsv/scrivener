@@ -11,10 +11,11 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.api.Test;
 
 /**
  * T-UPL-06: a large body that the service refuses, through "web". Each caller gets the answer of
@@ -25,28 +26,56 @@ import org.junit.jupiter.params.provider.CsvSource;
 @Covers("NFR-24")
 class RefusedBodyTest {
 
+    private static final String MARK = "X-Docvault-Request: 1";
+
     private static final int TRIES = 50;
 
     private static final long SIZE = 5_000_000;
 
-    /** It needs no login, so only the rule of the body or of the origin can refuse. */
-    private static final String PATH = "/api/public-config";
+    private static final String OPEN = "/api/public-config";
 
-    private static final String TOO_MANY = "429 -";
+    /** Cookies of a person who has no vault. */
+    private static String login = "";
 
-    @ParameterizedTest
-    @CsvSource({
-        "403 origin_refused, https://canary.localhost, application/octet-stream",
-        "413 file_too_large, " + Stack.APP + ", application/json"
-    })
-    void eachCallerGetsTheAnswer(String expected, String origin, String type) throws Exception {
-        List<String> headers =
-                List.of("X-Docvault-Request: 1", "Origin: " + origin, "Content-Type: " + type);
+    @BeforeAll
+    static void logIn() throws Exception {
+        try (Browser browser = new Browser()) {
+            String file = "login-refused";
+            FirstLogin.of(browser, Stack.ofLogin(file, "Name"), Stack.ofLogin(file, "Password"));
+            login =
+                    browser.cookiesOfTheApp().entrySet().stream()
+                            .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
+                            .collect(Collectors.joining("; ", "Cookie: ", ""));
+        }
+    }
+
+    @Test
+    void aBodyFromAnotherOrigin() throws Exception {
+        eachCallerGets(
+                "403 origin_refused",
+                OPEN,
+                List.of(
+                        MARK,
+                        "Origin: https://canary.localhost",
+                        "Content-Type: application/octet-stream"));
+    }
+
+    /** Each path that takes JSON needs a login. */
+    @Test
+    void aBodyOverTheLimitOfJson() throws Exception {
+        eachCallerGets(
+                "413 file_too_large",
+                "/api/vault",
+                List.of(MARK, "Origin: " + Stack.APP, "Content-Type: application/json", login));
+    }
+
+    private static void eachCallerGets(String expected, String path, List<String> headers)
+            throws Exception {
         Map<String, Integer> refused = new TreeMap<>();
         Map<Integer, Integer> next = new TreeMap<>();
         try (HttpClient another = Stack.client()) {
             for (int i = 0; i < TRIES; i++) {
-                refused.merge(refuse(headers), 1, Integer::sum);
+                refused.merge(refuse(path, headers), 1, Integer::sum);
                 next.merge(ask(another), 1, Integer::sum);
             }
         }
@@ -55,18 +84,18 @@ class RefusedBodyTest {
         assertEquals(Map.of(200, TRIES), next);
     }
 
-    private static String refuse(List<String> headers) throws Exception {
-        String answer = LargeBody.send(PATH, SIZE, headers).summary();
-        while (answer.equals(TOO_MANY)) {
+    private static String refuse(String path, List<String> headers) throws Exception {
+        String answer = LargeBody.send(path, SIZE, headers).summary();
+        while (answer.startsWith("429 ")) {
             waitAsAsked();
-            answer = LargeBody.send(PATH, SIZE, headers).summary();
+            answer = LargeBody.send(path, SIZE, headers).summary();
         }
         return answer;
     }
 
     private static int ask(HttpClient client) throws Exception {
         HttpRequest request =
-                HttpRequest.newBuilder(URI.create(Stack.APP + PATH)).timeout(Stack.LIMIT).build();
+                HttpRequest.newBuilder(URI.create(Stack.APP + OPEN)).timeout(Stack.LIMIT).build();
         int status = client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
         while (status == 429) {
             waitAsAsked();
@@ -75,7 +104,7 @@ class RefusedBodyTest {
         return status;
     }
 
-    /** The "Retry-After" of the open paths (docs/spec/03, section 7.3). */
+    /** Both rates say "Retry-After: 1" (docs/spec/03, section 7.3). */
     private static void waitAsAsked() throws InterruptedException {
         Thread.sleep(Duration.ofSeconds(1));
     }
