@@ -169,7 +169,7 @@ A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`).
 
 ### 2.6 Feature flags
 
-The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). A flag never turns off a security rule.
+The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). The flag `account-deletion` hides only the button "Delete my account" of P27 and not the page, because a person can cancel only there. A flag never turns off a security rule.
 
 ---
 
@@ -1262,7 +1262,7 @@ The word to type is translated ("LÖSCHEN"). **Calls:** `POST /api/account/delet
 
 | State | Display |
 |---|---|
-| `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". All other pages except those of 2.3 lead here |
+| `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". It asks for no vault code, because the vault is locked. All other pages except those of 2.3 lead here |
 | `CLOSING`, running | "The deletion runs. It cannot be stopped." |
 | `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login&ui_locales=…` with the language of the page (01, section 12.2). The return path brings the user back to this page |
 | Without a vault | Only the way with the new login |

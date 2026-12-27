@@ -15,6 +15,13 @@
 accountChange:
   class: SELF
   body: { language: de }
+# Each user has one account, so the second request of the same user gets state_conflict. The next route
+# takes all of it back, and the routes after it need open accounts. So their order is important.
+accountDelete:
+  class: SELF
+  body: {}
+accountDeletionCancel:
+  class: SELF
 accountGet:
   class: SELF
 aiProviderList:

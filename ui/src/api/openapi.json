@@ -16,6 +16,28 @@
         },
         "type": "object"
       },
+      "AccountDeletion": {
+        "properties": {
+          "dueAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AccountDeletionState"
+          }
+        },
+        "required": [
+          "state",
+          "dueAt"
+        ],
+        "type": "object"
+      },
+      "AccountDeletionState": {
+        "enum": [
+          "PLANNED",
+          "RUNNING"
+        ],
+        "type": "string"
+      },
       "AccountState": {
         "enum": [
           "ACTIVE",
@@ -25,6 +47,9 @@
       },
       "AccountView": {
         "properties": {
+          "deletion": {
+            "$ref": "#/components/schemas/AccountDeletion"
+          },
           "language": {
             "$ref": "#/components/schemas/Language"
           },
@@ -553,6 +578,9 @@
           "amount",
           "currency"
         ],
+        "type": "object"
+      },
+      "NewAccountDeletion": {
         "type": "object"
       },
       "NewFiling": {
@@ -1127,6 +1155,76 @@
             "description": "OK"
           }
         },
+        "x-needs": "L"
+      }
+    },
+    "/api/account/deletion": {
+      "delete": {
+        "operationId": "accountDeletionCancel",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "state_conflict"
+        ],
+        "x-needs": "L"
+      },
+      "post": {
+        "operationId": "accountDelete",
+        "parameters": [
+          {
+            "description": "A passed check. With it, the deletion does not wait",
+            "in": "header",
+            "name": "X-Docvault-Check",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAccountDeletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "x-errors": [
+          "fresh_check_required",
+          "fresh_login_required",
+          "method_list_damaged",
+          "not_found",
+          "state_conflict",
+          "vault_capacity_reached",
+          "vault_locked"
+        ],
+        "x-fresh-check": [
+          "DELETE_ACCOUNT"
+        ],
+        "x-idempotent": true,
         "x-needs": "L"
       }
     },

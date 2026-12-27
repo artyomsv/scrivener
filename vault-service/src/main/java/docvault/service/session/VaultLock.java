@@ -65,7 +65,7 @@ public class VaultLock {
 
     /** Ends all sessions of this user, in each browser. */
     public void lockAll(RoutingContext context) {
-        dropAfter(sql.asUser(tx -> logged(tx, sessions.deleteAll(tx))));
+        dropAfter(sql.asUser(tx -> logged(tx, sessions.deleteAll(tx, LockReason.USER_LOCK_ALL))));
         VaultCookie.delete(context);
     }
 
@@ -113,6 +113,11 @@ public class VaultLock {
     /** Ends each session of a vault whose methods all go away. The caller drops the vault. */
     public void endAll(Tx tx, VaultRef vault) {
         logged(tx, keys.deleteAll(tx, vault));
+    }
+
+    /** Ends each session of a user whose account closes. The caller drops the vault. */
+    public void endAllOfClosing(Tx tx) {
+        logged(tx, sessions.deleteAll(tx, LockReason.ACCOUNT_CLOSING));
     }
 
     /** The key leaves the memory when the vault has no session or is gone. */

@@ -3,6 +3,7 @@ package docvault.service.vault;
 import docvault.service.accesslog.AccessAction;
 import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
+import docvault.service.account.AccountStates;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.log.LogEvent;
@@ -39,6 +40,7 @@ class MyVault {
     private final MethodLabels labels;
     private final VaultContents contents;
     private final SetUpRestart restart;
+    private final AccountStates accounts;
 
     @Inject
     MyVault(
@@ -52,7 +54,8 @@ class MyVault {
             BrowserSession browser,
             MethodLabels labels,
             VaultContents contents,
-            SetUpRestart restart) {
+            SetUpRestart restart,
+            AccountStates accounts) {
         this.sql = sql;
         this.idempotency = idempotency;
         this.vaults = vaults;
@@ -64,6 +67,7 @@ class MyVault {
         this.labels = labels;
         this.contents = contents;
         this.restart = restart;
+        this.accounts = accounts;
     }
 
     /** A new vault in SETUP. Its key comes with the first unlock method. */
@@ -144,6 +148,10 @@ class MyVault {
                     vaults.mine(tx).isPresent()
                             ? ErrorCode.VAULT_EXISTS
                             : ErrorCode.LOGIN_REQUIRED);
+        }
+        // The new row waited for a deletion of the account that began before it.
+        if (accounts.isClosing(tx)) {
+            throw new Refusal(ErrorCode.ACCOUNT_CLOSING);
         }
         log.add(tx, AccessEvent.of(AccessAction.VAULT_CREATED, id.value()));
         return find(tx, id).orElseThrow();
