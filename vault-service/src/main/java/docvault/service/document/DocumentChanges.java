@@ -45,13 +45,13 @@ class DocumentChanges {
         return vault.with((tx, ref, open) -> {
             // Before the document is read. A second change waits here and then sees the version of
             // the first one, and a deletion takes the vault first too (docs/spec/02, rule R4).
-            if (!vaults.holdRow(tx, ref)) {
+            if (vaults.mine(tx).isEmpty()) {
                 throw new Refusal(ErrorCode.VAULT_LOCKED);
             }
             LockedDocument stored =
                     documents.one(tx, ref, id).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
             // Before the content is opened: a person with an old page reads the document again.
-            if (stored.record().version() != wanted.version()) {
+            if (stored.record().version() < wanted.version()) {
                 throw new Refusal(ErrorCode.VERSION_CONFLICT);
             }
             DocumentContentV1 now = views.content(open, stored);

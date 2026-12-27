@@ -2,7 +2,6 @@ package docvault.service.document;
 
 import docvault.service.web.FieldCode;
 import docvault.service.web.Refusal;
-import docvault.service.web.Texts;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
@@ -20,7 +19,7 @@ public record DocumentChange(Integer version, String name) {
         if (version == null) {
             throw Refusal.ofField("version", FieldCode.REQUIRED);
         }
-        return Texts.line("name", name)
+        return java.util.Optional.ofNullable(name)
                 .orElseThrow(() -> Refusal.ofField("name", FieldCode.REQUIRED));
     }
 

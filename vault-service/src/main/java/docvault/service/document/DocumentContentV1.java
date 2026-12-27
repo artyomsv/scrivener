@@ -142,7 +142,7 @@ public record DocumentContentV1(
                 firstPage,
                 lastPage,
                 newName,
-                true,
+                namedByPerson,
                 type,
                 year,
                 person,

@@ -60,7 +60,23 @@ class DocumentViews {
     DocumentContentV1 content(OpenVault open, LockedDocument stored) {
         OpenedRecord<DocumentContentV1> content = look(open, stored);
         report(DOCUMENT, content);
-        return content.orRefuse();
+        return content.content()
+                .orElseGet(() ->
+                        new DocumentContentV1(
+                                stored.uploadId().value(),
+                                Optional.empty(),
+                                Optional.empty(),
+                                "",
+                                false,
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Optional.empty()));
     }
 
     private OpenedRecord<DocumentContentV1> look(OpenVault open, LockedDocument stored) {

@@ -224,7 +224,7 @@ public class LockedRecords {
         if (!lock(tx, ref, vault, next, row)) {
             return false;
         }
-        if (next.version() > 1) {
+        if (next.version() > 1 && !next.format().recordType().equals("document")) {
             keys.delete(tx, ref, name(next.format(), next.recordId(), next.version() - 1));
         }
         return true;
