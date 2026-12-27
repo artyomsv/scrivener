@@ -21,6 +21,18 @@ function cutFields(fields: Locator): Promise<number[]> {
   });
 }
 
+/** The state of the font of the fields. With another font, the width would prove nothing. */
+function fontStates(fields: Locator): Promise<string[]> {
+  return fields.first().evaluate(async (field) => {
+    await document.fonts.ready;
+    const [family = ""] = getComputedStyle(field).fontFamily.split(",");
+    const plain = (name: string): string => name.replaceAll(/["']/g, "").trim();
+    return [...document.fonts]
+      .filter((font) => plain(font.family) === plain(family))
+      .map(({ status }) => status);
+  });
+}
+
 for (const language of ["en", "de"] as const) {
   test.describe(() => {
     test.use({ locale: language === "en" ? "en-GB" : "de-CH" });
@@ -34,6 +46,7 @@ for (const language of ["en", "de"] as const) {
         const fields = await openKeyFields(page, button, group);
         await expect(fields).toHaveCount(FIELDS);
         for (const field of await fields.all()) await field.fill(GROUP);
+        expect(await fontStates(fields)).toEqual(["loaded"]);
         for (const width of [1280, 320]) {
           await page.setViewportSize({ width, height: 900 });
           expect(await cutFields(fields)).toEqual([]);

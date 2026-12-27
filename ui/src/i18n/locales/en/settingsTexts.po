@@ -139,3 +139,11 @@ msgstr "Your new recovery key is not finished."
 #. js-lingui-explicit-id
 msgid "keys.old_key_opens"
 msgstr "Of your recovery keys, only the old one opens your vault."
+
+#. js-lingui-explicit-id
+msgid "keys.not_read_again"
+msgstr "The keys could not be read again."
+
+#. js-lingui-explicit-id
+msgid "keys.old_list"
+msgstr "This list can be old."

@@ -41,7 +41,10 @@ export async function renameKey(
     json: { label },
     userAction: true,
   });
-  client.setQueryData(keysQuery(true).queryKey, (old) =>
+  const { queryKey } = keysQuery(true);
+  // A read that began before the save would bring the old name back.
+  await client.cancelQueries({ queryKey });
+  client.setQueryData(queryKey, (old) =>
     old === undefined
       ? undefined
       : {

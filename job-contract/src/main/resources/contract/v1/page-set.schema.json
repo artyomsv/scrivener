@@ -94,7 +94,11 @@
           "maxItems": 50000,
           "items": { "$ref": "#/$defs/word" }
         },
-        "blocks": { "type": "array", "items": { "$ref": "#/$defs/block" } }
+        "blocks": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": { "$ref": "#/$defs/block" }
+        }
       }
     },
     "image": {

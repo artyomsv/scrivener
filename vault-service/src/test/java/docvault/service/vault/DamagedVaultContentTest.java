@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -136,9 +137,9 @@ class DamagedVaultContentTest {
         List<String> before = user.texts(STORED);
         assertEquals(1, before.size());
 
-        assertRefused(500, "internal_error", user.browser.browser().get(PATH));
         String text = new JsonObject().put("name", "TEST-new").put("version", version).encode();
-        assertRefused(500, "internal_error", send(user, text));
+        assertAlarm(user, () -> user.browser.browser().get(PATH));
+        assertAlarm(user, () -> send(user, text));
 
         assertEquals(before, user.texts(STORED));
     }
@@ -158,6 +159,24 @@ class DamagedVaultContentTest {
                 log.stream()
                         .filter(line -> "vault_content_damaged".equals(line.getString("event")))
                         .count());
+    }
+
+    /** One line for the operator. It names the type and not the vault (docs/spec/02, 10). */
+    private static void assertAlarm(User user, Callable<HttpResponse<String>> call) {
+        List<HttpResponse<String>> answers = new ArrayList<>();
+        List<JsonObject> alarms =
+                LogLines.ofRequests(() -> answers.add(UnlockUsers.done(call))).stream()
+                        .filter(line -> "record_format_unknown".equals(line.getString("event")))
+                        .toList();
+
+        assertRefused(500, "internal_error", answers.getFirst());
+        assertEquals(List.of("vault"), alarms.stream().map(DamagedVaultContentTest::type).toList());
+        String vault = user.texts("SELECT id::text FROM vault.vault").getFirst();
+        assertFalse(alarms.getFirst().encode().contains(vault));
+    }
+
+    private static String type(JsonObject line) {
+        return line.getString("recordType");
     }
 
     private static JsonObject read(User user) throws IOException, InterruptedException {
