@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import type { VaultView } from "../../api/generated";
 import { FLAGS, navigationOf } from "../flags";
 import { useFreshCheck } from "../freshCheck/useFreshCheck";
@@ -39,6 +40,7 @@ export function useSetup() {
   const client = useQueryClient();
   const { data: user } = useQuery(meQuery);
   const wait = useWait();
+  const [isLeaving, setLeaving] = useState(false);
   const newCode = useNewCode(wait.forget);
   const hasVault = user?.appState === "SETUP";
   const isBack = hasVault && newCode.part === null;
@@ -64,6 +66,7 @@ export function useSetup() {
     methodId: () => newCode.savedId() ?? codeOf(vault.data)?.id ?? "",
     readVault,
     newCode,
+    isLeaving,
   });
   const freshCheck = useFreshCheck();
   const newKey = useNewKey({ readVault, newCode, freshCheck });
@@ -71,6 +74,7 @@ export function useSetup() {
     methodId: newKey.madeId,
     readVault,
     newCode,
+    isLeaving,
   });
   const ending = useEnding();
   const continued = useContinue(newCode);
@@ -92,6 +96,11 @@ export function useSetup() {
     isOver: user?.appState === "OPEN" && newCode.part === null,
     hasVault,
     vault,
+    onLeaving: (isNow: boolean, isLate = false) => {
+      setLeaving(isNow);
+      // A slow logout can have ended the login. Then the guard opens the welcome page.
+      if (isLate) void client.invalidateQueries({ queryKey: meQuery.queryKey });
+    },
     adminPath: admin?.path as `/${string}` | undefined,
     toCode: () => {
       newCode.goTo("HIDDEN");

@@ -1,0 +1,1 @@
+- `docproc` has the work of an `OCR` job for pages with a text layer. The program does not start it yet, because the page images and the OCR engine are missing.

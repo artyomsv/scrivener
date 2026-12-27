@@ -29,6 +29,15 @@ test(
       expect(files).toContain(`reference-p02-${shown}-desktop-light.png`);
     }
 
+    /** In German, also on a phone. Only the first step of the reference has a picture of a phone. */
+    async function compareGerman(shown: string, words: string) {
+      await page.getByRole("button", { name: "Deutsch" }).click();
+      await expect(page.getByRole("main")).toContainText(words);
+      const files = await compareWithReference(page, "p02", "ready", shown);
+      expect(files).toContain(`reference-p02-${shown}-phone-light.png`);
+      await page.getByRole("button", { name: "English" }).click();
+    }
+
     async function type(key: string): Promise<void> {
       await keyFields(page).first().focus();
       await page.keyboard.type(key);
@@ -49,6 +58,10 @@ test(
     await expect(page.getByRole("main")).toContainText("An older paper");
     await compare("code-shown", "old-paper");
     await compare("ready", "old-paper-views");
+    await compareGerman(
+      "old-paper-de",
+      "Verwechseln Sie es nicht mit dem neuen.",
+    );
     await press(page, "I have the key on paper");
 
     await type(TESTED_CODE);
@@ -62,5 +75,9 @@ test(
     await expect(stepHeading(page, /^If you lose all keys/)).toBeVisible();
     await compare("step6");
     await compare("ready", "step6-views");
+    await compareGerman(
+      "step6-de",
+      "Behalten Sie das Papier «Schlüssel Nr. 2, 01.01.1970».",
+    );
   },
 );

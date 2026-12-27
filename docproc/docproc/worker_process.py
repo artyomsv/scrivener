@@ -29,9 +29,12 @@ class WorkerDied(Exception):
 class Worker:
     """One process. Each line has its own time, and "close" ends the process in each case."""
 
-    def __init__(self, module: str, *words: object, max_bytes: int) -> None:
+    def __init__(
+        self, module: str, *words: object, max_bytes: int, max_line: int | None = None
+    ) -> None:
         self._left = max_bytes
-        self._waiting = b""
+        self._max_line = max_line or max_bytes
+        self._waiting = bytearray()
         self._process = subprocess.Popen(
             [sys.executable, "-B", "-m", module, *map(str, words)],
             cwd="/",
@@ -50,16 +53,19 @@ class Worker:
     def line(self, seconds: float) -> bytes | None:
         """None: the worker ended well."""
         end = time.monotonic() + seconds
-        while b"\n" not in self._waiting:
+        seen = 0
+        while (size := self._waiting.find(b"\n", seen)) < 0:
+            seen = len(self._waiting)
             data = self._read(end)
             if not data:
                 self._check_end(end)
                 return None
             self._left -= len(data)
-            if self._left < 0:
+            if self._left < 0 or seen + len(data) > self._max_line + _CHUNK:
                 raise WorkerDied
             self._waiting += data
-        line, _, self._waiting = self._waiting.partition(b"\n")
+        line = bytes(self._waiting[:size])
+        del self._waiting[: size + 1]
         return line
 
     def _read(self, end: float) -> bytes:
