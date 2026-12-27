@@ -137,6 +137,7 @@ public class LockedRecords {
      */
     public <T> boolean write(
             Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
+        requireKept(next, false);
         if (!lock(tx, ref, vault, next, row)) {
             return false;
         }
@@ -152,7 +153,15 @@ public class LockedRecords {
      */
     public <T> boolean writeBeside(
             Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
+        requireKept(next, true);
         return lock(tx, ref, vault, next, row);
+    }
+
+    /** The wrong method would leave an old data key, or would look for one that is not there. */
+    private static void requireKept(NewVersion<?> next, boolean isKept) {
+        if (next.format().keepsVersions() != isKept) {
+            throw new IllegalArgumentException("not the way to write this record type");
+        }
     }
 
     /**

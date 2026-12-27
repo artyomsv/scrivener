@@ -33,7 +33,8 @@ class ValueSetContentTest {
                     + "\"corrected\":false,\"dismissed\":false}";
 
     private static final String VALUES =
-            "{\"packId\":\"TEST-pack\",\"packVersion\":\"TEST-version\",\"values\":["
+            "{\"documentId\":\"00000000-0000-4000-8000-000000000009\",\"packId\":\"TEST-pack\","
+                    + "\"packVersion\":\"TEST-version\",\"values\":["
                     + VALUE
                     + "]}";
 
@@ -59,6 +60,7 @@ class ValueSetContentTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
+                "\"documentId\":\"00000000-0000-4000-8000-000000000009\",|",
                 "\"packId\":\"TEST-pack\",|",
                 "\"TEST-version\"|null",
                 "\"values\":|\"CANARY\":1,\"values\":",

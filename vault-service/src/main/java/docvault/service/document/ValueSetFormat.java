@@ -19,6 +19,11 @@ public final class ValueSetFormat implements RecordFormat<ValueSetContentV1> {
     }
 
     @Override
+    public boolean keepsVersions() {
+        return true;
+    }
+
+    @Override
     public int newest() {
         return 1;
     }

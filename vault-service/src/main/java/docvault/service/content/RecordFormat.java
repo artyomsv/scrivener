@@ -19,6 +19,14 @@ public interface RecordFormat<T> {
         return ContentPart.CONTENT;
     }
 
+    /**
+     * True for a type of which each version is a row of its own that stays with its data key (part
+     * 02, rule K4). All others lose the data key of the version before.
+     */
+    default boolean keepsVersions() {
+        return false;
+    }
+
     /** The version that {@link #write} makes. */
     int newest();
 

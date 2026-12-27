@@ -13,6 +13,8 @@ import java.util.UUID;
 /**
  * All values of one document (part 02, section 9; part 05, section 9.1).
  *
+ * @param documentId the document of the values. The readable column of the row must name the same
+ *     one, else somebody could give the values of one document to another one
  * @param packId the pack that names the fields
  * @param instructionsVersion of the reading instructions
  * @param modelName the model that read the values
@@ -20,6 +22,7 @@ import java.util.UUID;
  */
 // holds content
 public record ValueSetContentV1(
+        UUID documentId,
         String packId,
         String packVersion,
         Optional<String> instructionsVersion,
@@ -148,6 +151,7 @@ public record ValueSetContentV1(
     }
 
     public ValueSetContentV1 {
+        Objects.requireNonNull(documentId);
         Objects.requireNonNull(packId);
         Objects.requireNonNull(packVersion);
         Objects.requireNonNull(instructionsVersion);

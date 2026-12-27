@@ -5,6 +5,7 @@ import docvault.pack.api.Operand;
 import docvault.pack.api.Step;
 import docvault.pack.api.ValueState;
 import docvault.pack.api.ValueType;
+import docvault.service.document.DocumentId;
 import docvault.service.document.Place;
 import docvault.service.document.ValueSetContentV1;
 import docvault.service.document.ValueSetContentV1.NewerReading;
@@ -103,6 +104,7 @@ public final class TestValueSet {
 
     public static final ValueSetContentV1 CONTENT =
             new ValueSetContentV1(
+                    id(9),
                     "TEST-pack",
                     "TEST-version",
                     Optional.of("TEST-instructions"),
@@ -113,6 +115,7 @@ public final class TestValueSet {
     /** The next version, in which only the calculated value is left. */
     public static final ValueSetContentV1 NEXT =
             new ValueSetContentV1(
+                    id(9),
                     "TEST-pack",
                     "TEST-version",
                     Optional.empty(),
@@ -121,6 +124,18 @@ public final class TestValueSet {
                     List.of(CALCULATED));
 
     private TestValueSet() {}
+
+    /** The same values for another document. */
+    public static ValueSetContentV1 of(DocumentId document, ValueSetContentV1 content) {
+        return new ValueSetContentV1(
+                document.value(),
+                content.packId(),
+                content.packVersion(),
+                content.instructionsVersion(),
+                content.modelName(),
+                content.jobId(),
+                content.values());
+    }
 
     private static Step step() {
         Operand value =

@@ -843,6 +843,8 @@ Two writers of values: both insert `version = n + 1`. The unique constraint `val
 
 The app role has no right to change a row of `value_set`. The background step for an old format (section 10) brings the right for `locked_content` with it, when it comes. Each version is a row with its own ID, and its data key has this ID and this version (part `values`). The insert locks the row of the document with `FOR KEY SHARE`, and a deletion locks it with `FOR UPDATE` before it reads the value sets. So the data key of values that somebody writes at the same time never stays behind.
 
+Only the service `ValueSets` writes and opens values. It takes the version once, and the document from the content. It locks the row of the vault first (rule R4), because the trigger of `data_key` wants this row after the document is locked. After opening, it compares `documentId` of the content with the column `document_id`. If they differ, somebody moved the row to another document, and the answer is `internal_error`, as for each damaged record.
+
 ### 6.12 `V5__corpus_tables.sql`
 
 ```sql
@@ -1206,7 +1208,7 @@ PostgreSQL counts the 12 months in the time zone of the connection. Another zone
 | K1 | Each version of a locked record has its own data key: a row in `vault.data_key` with record type, record ID, part and version |
 | K2 | Each S3 object is its own record: type `stored_object`, ID = `stored_object.id`, part `content`, version always 1. So a new name of an upload does not touch the file, and a job gets only the keys of the objects that it needs |
 | K3 | Part `values` is used only for `value_set`. All other records use `content` |
-| K4 | An update writes the new content and the new key row, and deletes the old key row, in one transaction. Only `value_set` keeps its old versions |
+| K4 | An update writes the new content and the new key row, and deletes the old key row, in one transaction. Only `value_set` keeps its old versions: `keepsVersions()` of its `RecordFormat` says so, and `LockedRecords` refuses the wrong way to write for each type |
 | K5 | `version` goes up only when the locked content changes. A change of a readable state alone does not change it |
 | K6 | Tables without a `version` column (`unlock_method`, `frozen_filing`, `job`) take the version from the key row. `frozen_filing` and `job` always have 1 |
 | K7 | `index_snapshot` uses the vault ID as record ID |
@@ -1266,6 +1268,7 @@ interface DocumentContentV1 {
 // vault.value_set
 interface Reading { text: string; money?: Money; quote?: string; place?: Place }
 interface ValueSetContentV1 {
+  documentId: string;                          // the same as the readable column, else internal_error: section 6.11
   packId: string; packVersion: string; instructionsVersion?: string; modelName?: string; jobId?: string;
   values: (Reading & {
     valueId: string; fieldId: string; type: string; personId?: string; row?: number;
