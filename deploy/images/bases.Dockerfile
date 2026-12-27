@@ -54,7 +54,7 @@ FROM ${FOREIGN_PYTHON} AS docproc-system
 # hadolint ignore=DL3005,DL3008,DL3009
 RUN apt-get update \
   && apt-get upgrade --yes \
-  && apt-get install --yes --no-install-recommends locales \
+  && apt-get install --yes --no-install-recommends clamav locales \
   && echo "de_DE.UTF-8 UTF-8" >/etc/locale.gen \
   && locale-gen \
   && groupadd --gid 10001 docproc \
