@@ -708,7 +708,7 @@ Rules:
 | `virus_found` | no | The file has a virus |
 | `signatures_too_old` | yes | The virus scan is not ready |
 | `file_type_refused` | no | Not a PDF, JPEG or PNG |
-| `file_has_password` | no | The PDF has a password, or it is locked against changes |
+| `file_has_password` | no | The PDF, or a file inside it, has a password or is locked against changes |
 | `file_damaged` | no | The file cannot be read |
 | `too_many_pages` | no | More pages than the limit |
 | `page_too_large` | no | A page is too large |

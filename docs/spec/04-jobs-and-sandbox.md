@@ -1335,7 +1335,10 @@ The price: a PDF that only its owner can change is refused too, and many real pa
 
 **A lock that is none.** When `/Encrypt` points to something that is no dictionary, PDFium reads the file as open. So the worker does not refuse it.
 
-**Known limit for the unlocked copy** (artyomsv/scrivener#1183): PDFium can leave an object out of the copy. When ClamAV cannot unlock the original either, nobody scans this object. We accept this: PDFium leaves out what it does not use, and the later steps read the file with the same PDFium. The original goes back only to its own owner.
+**Known limit for the unlocked copy** (artyomsv/scrivener#1183): PDFium can leave an object out of the copy. When ClamAV cannot unlock the original either, or says `OK` without an alert in one of the four ways above, nobody scans this object. We accept this with two conditions:
+
+- PDFium leaves out what it does not use. So each later step that reads the PDF uses PDFium, or gets only our pictures and our text. Today this is true for the text layer and the page pictures. It is a condition for what does not exist yet: the use of docling and the import of a bank statement.
+- The original goes back only to its own owner. The person can open the original in another program. That program can use this object, and nobody scanned it.
 
 A new way can exist that nobody has found. So "clean" never means that a file is safe. The next steps parse each file in the sandbox.
 

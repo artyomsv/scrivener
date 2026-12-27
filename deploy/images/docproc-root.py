@@ -78,6 +78,8 @@ UNUSED_PACKAGES = (
     ".gitignore",
     "bin/[!p]*",
     "bin/pypdfium2",
+    "lib/python3.13/site-packages/PIL/__main__.py",
+    "lib/python3.13/site-packages/PIL/report.py",
     "lib/python3.13/site-packages/jsonschema/__main__.py",
     "lib/python3.13/site-packages/jsonschema/benchmarks",
     "lib/python3.13/site-packages/jsonschema/cli.py",
