@@ -1,0 +1,1 @@
+- Before a document goes, the marks of its copies move to the paper that counts next. No code writes such a mark yet, so nobody can notice it.

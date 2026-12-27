@@ -765,8 +765,15 @@ document type | year | folded issuer | normal form of each field in duplicateFie
 
 1. If the paper itself has a mark that is not `DIFFERENT`, its copies name the paper of that mark.
 2. Else one copy takes its place and loses its mark. The marks of the other copies name this copy. Of the copies that can count (not `DIFFERENT`, not `BLOCKED`), one whose upload is `READ` goes before one whose upload is not `READ`, then the older upload time, then the smaller ID. If it was never read (`SAME_FILE`), its reading starts.
+3. If no copy can count, their marks stay. The facts take one of them as soon as it can count.
+4. A `DIFFERENT` mark that names the paper goes away.
+5. When several papers of one group go in one call, for example with their upload, a mark never moves to one of them.
 
 A mark that moved has no decision, also after `SAME`: this answer was about the paper that is gone. So the other copies stay out of the facts and are open questions, and the next answer is about the paper that counts now. If the marks were only cleared, two copies would count, and an amount twice.
+
+The move opens all documents of the vault, because no other place knows the marks. A document or an upload that does not open is left out: its mark stays, the deletion goes on, and the log gets one line with a number (`document_marks_not_read`). If somebody repairs such a copy later, it counts beside the new first paper until the user decides. After a restore this move does not happen: the delete list takes the paper away without an open vault. So a chain that somebody made by hand can count twice then.
+
+**No reading exists yet, and nothing sets `BLOCKED` for a document.** The tickets that build them add the start of rule 2 and the same move for a paper that gets `BLOCKED`.
 
 The facts do not wait for this move. They follow a mark through a `BLOCKED` paper, take the same copy for a first paper that is gone, and stand a chain or a circle of marks: of each group, at most one paper counts. Only a deleted copy with copies of its own cannot be seen by them, so rule 1 belongs to the transaction of the deletion (19.2).
 
@@ -1233,7 +1240,7 @@ Package `deletion`. The SQL is in 02. Order: **keys, rows, delete list, files.**
 
 1. Hold the row of the vault (02, rule R4). Compare what the person saw with what is there (03, section 6): the version, and whether the scan goes too. Then ask for frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
 2. In the same transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; move the marks of its copies (11.3), and start the reading of a copy that takes its place and was never read; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
-3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. The marks in other documents moved in step 2. Run 12.4 for the year.
+3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. The marks in other documents moved in step 2, before the rows went. Run 12.4 for the year.
 4. `DeletionRun` starts at once: write vault ID, record ID and time to the delete list, directly after the commit of step 2. Then delete the S3 objects with all versions. Then `DONE`. With this order a restore does not bring the document back while S3 is slow (02, section 14.1).
 
 After step 2 the content cannot be opened on the live system, even if step 4 waits for the storage. The worker repeats step 4 until it works. Each step can run twice.

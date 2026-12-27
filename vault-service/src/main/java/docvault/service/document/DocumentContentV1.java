@@ -129,6 +129,24 @@ public record DocumentContentV1(
         Objects.requireNonNull(packVersion);
     }
 
+    /** The same content with this mark, or without one. */
+    DocumentContentV1 withDuplicate(Optional<Duplicate> next) {
+        return new DocumentContentV1(
+                firstPage,
+                lastPage,
+                name,
+                namedByPerson,
+                type,
+                year,
+                person,
+                issuer,
+                personText,
+                documentDate,
+                next,
+                packId,
+                packVersion);
+    }
+
     @Override
     public String toString() {
         return "DocumentContentV1[]";
