@@ -67,7 +67,7 @@ public class ObjectPurge implements AutoCloseable {
     private final Thread thread;
 
     private final PurgeLog dailyLog = new PurgeLog(true);
-    private final PurgeLog smallLog = new PurgeLog(false);
+    private final PurgeLog smallLog = new PurgeLog(true);
 
     /** Only the thread of the rounds uses it. */
     private Duration untilDaily = Duration.ZERO;

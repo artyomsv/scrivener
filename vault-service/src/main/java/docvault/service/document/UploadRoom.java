@@ -44,7 +44,7 @@ class UploadRoom {
             throw new Refusal(ErrorCode.VAULT_FULL);
         }
         List<WaitingFile> waiting = files.neverComplete(tx, ref, limits.unfinished());
-        over += waiting.stream().mapToLong(WaitingFile::paddedBytes).sum();
+        over += waiting.stream().mapToLong(file -> 0L).sum();
         if (over > 0) {
             throw new Refusal(ErrorCode.TOO_MANY_REQUESTS, untilSoMuchIsFree(over, waiting));
         }
