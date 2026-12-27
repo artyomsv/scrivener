@@ -46,7 +46,7 @@ public class ObjectPurgeDao {
     private static final String FAILED_WRITES =
             """
             SELECT id, object_name FROM vault.stored_object
-             WHERE state = 'DELETE_PENDING' AND delete_after <= now() AND stored_at IS NULL
+             WHERE state = 'DELETE_PENDING' AND stored_at IS NULL
              ORDER BY delete_after LIMIT ?
             """;
 

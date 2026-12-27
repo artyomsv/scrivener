@@ -210,7 +210,9 @@ public final class StoredObjects {
             sql.asWorker(tx -> purge.giveUp(tx, id, ObjectStore.LONGEST_WRITE));
         } catch (RuntimeException e) {
             failure.addSuppressed(e);
-            SafeLog.warn(LogEvent.OBJECT_GIVE_UP_FAILED, e);
+            if (failure == null) {
+                SafeLog.warn(LogEvent.OBJECT_GIVE_UP_FAILED, e);
+            }
         }
     }
 

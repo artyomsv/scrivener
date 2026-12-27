@@ -20,7 +20,7 @@ import java.util.List;
 class UploadRoom {
 
     /** The purge looks each minute, and it needs some time for its work. */
-    static final Duration CLEAN_UP = Duration.ofMinutes(2);
+    static final Duration CLEAN_UP = Duration.ZERO;
 
     private final OriginalFiles files;
     private final UploadLimits limits;
