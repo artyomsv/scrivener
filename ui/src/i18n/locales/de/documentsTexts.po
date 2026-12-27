@@ -14,7 +14,7 @@ msgstr "Legen Sie Ihre Unterlagen hier ab"
 
 #. js-lingui-explicit-id
 msgid "upload.limits"
-msgstr "PDF, JPEG, PNG. Höchstens {megabytes} MB und {pages} Seiten pro Datei, {files} Dateien auf einmal."
+msgstr "PDF, JPEG, PNG. Höchstens {megabytes} MB und {pages, plural, one {# Seite} other {# Seiten}} pro Datei, {files, plural, one {# Datei} other {# Dateien}} auf einmal."
 
 #. js-lingui-explicit-id
 msgid "upload.choose"
@@ -34,7 +34,7 @@ msgstr "Gewählte Dateien"
 
 #. js-lingui-explicit-id
 msgid "upload.waits"
-msgstr "Wartet. {files} Dateien werden gleichzeitig gesendet"
+msgstr "Wartet. {files, plural, one {# Datei wird} other {# Dateien werden}} gleichzeitig gesendet"
 
 #. js-lingui-explicit-id
 msgid "upload.sending"
@@ -42,7 +42,7 @@ msgstr "Wird gesendet, {percent} %"
 
 #. js-lingui-explicit-id
 msgid "upload.lost"
-msgstr "Noch nicht gesendet. Die Seite versucht es von selbst wieder."
+msgstr "Noch nicht gesendet. Die Seite versucht es von selbst wieder. Lassen Sie sie offen."
 
 #. js-lingui-explicit-id
 msgid "upload.stored"
@@ -90,7 +90,7 @@ msgstr "{sent} von {all} gesendet. {refused} abgelehnt."
 
 #. js-lingui-explicit-id
 msgid "upload.too_many"
-msgstr "Höchstens {files} Dateien auf einmal. Keine Datei wurde übernommen."
+msgstr "Höchstens {files, plural, one {# Datei} other {# Dateien}} auf einmal. Keine Datei wurde übernommen."
 
 #. js-lingui-explicit-id
 msgid "upload.too_many_help"

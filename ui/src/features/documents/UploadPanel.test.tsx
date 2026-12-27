@@ -47,13 +47,16 @@ afterEach(() => {
   dropPendingFiles();
 });
 
-async function open(language: Language = "en"): Promise<void> {
+async function open(
+  language: Language = "en",
+  limits: PublicLimits = LIMITS,
+): Promise<void> {
   await renderWithText(
     <LiveRegions>
       <UploadPanel
         isOpen
         onClose={onClose}
-        limits={LIMITS}
+        limits={limits}
         loginMark="TEST-mark"
       />
     </LiveRegions>,
@@ -89,6 +92,35 @@ it("FR-20: shows the limits of the service before the first file", async () => {
   );
   expect(rows()).toEqual([]);
 });
+
+it.each([
+  [
+    "en",
+    "PDF, JPEG, PNG. Max 50 MB and 1 page per file, 1 file at once.",
+    "Waits. 1 file is sent at the same time",
+    "Max 1 file at once. No file was taken.",
+  ],
+  [
+    "de",
+    "PDF, JPEG, PNG. Höchstens 50 MB und 1 Seite pro Datei, 1 Datei auf einmal.",
+    "Wartet. 1 Datei wird gleichzeitig gesendet",
+    "Höchstens 1 Datei auf einmal. Keine Datei wurde übernommen.",
+  ],
+] as const)(
+  "has the right words for a limit of 1: %s",
+  async (language, limits, waits, tooMany) => {
+    const one = { filePages: 1, filesPerUpload: 1, parallelUploads: 1 };
+    await open(language, { ...LIMITS, ...one });
+    screen.getByText(limits);
+    // The page itself always sends 3 at the same time, so the fourth one waits.
+    for (const number of [1, 2, 3, 4]) {
+      await choose(pdf(`TEST-${String(number)}.pdf`));
+    }
+    await screen.findByText(waits);
+    await choose(pdf("TEST-5.pdf"), pdf("TEST-6.pdf"));
+    await screen.findByText(tooMany);
+  },
+);
 
 it("sends good files, and each bad one stays with one reason", async () => {
   await open();

@@ -14,7 +14,7 @@ msgstr "Put your papers here"
 
 #. js-lingui-explicit-id
 msgid "upload.limits"
-msgstr "PDF, JPEG, PNG. Max {megabytes} MB and {pages} pages per file, {files} files at once."
+msgstr "PDF, JPEG, PNG. Max {megabytes} MB and {pages, plural, one {# page} other {# pages}} per file, {files, plural, one {# file} other {# files}} at once."
 
 #. js-lingui-explicit-id
 msgid "upload.choose"
@@ -34,7 +34,7 @@ msgstr "Chosen files"
 
 #. js-lingui-explicit-id
 msgid "upload.waits"
-msgstr "Waits. {files} files are sent at the same time"
+msgstr "Waits. {files, plural, one {# file is} other {# files are}} sent at the same time"
 
 #. js-lingui-explicit-id
 msgid "upload.sending"
@@ -42,7 +42,7 @@ msgstr "Sending, {percent}%"
 
 #. js-lingui-explicit-id
 msgid "upload.lost"
-msgstr "Not sent yet. The page tries again by itself."
+msgstr "Not sent yet. The page tries again by itself. Keep it open."
 
 #. js-lingui-explicit-id
 msgid "upload.stored"
@@ -90,7 +90,7 @@ msgstr "{sent} of {all} sent. {refused} refused."
 
 #. js-lingui-explicit-id
 msgid "upload.too_many"
-msgstr "Max {files} files at once. No file was taken."
+msgstr "Max {files, plural, one {# file} other {# files}} at once. No file was taken."
 
 #. js-lingui-explicit-id
 msgid "upload.too_many_help"
