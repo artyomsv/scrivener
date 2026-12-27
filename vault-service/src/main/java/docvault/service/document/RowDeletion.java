@@ -72,7 +72,6 @@ public class RowDeletion {
      * new vault key the deletion still goes on: it opens nothing.
      */
     public void lock(Tx tx, VaultRef vault, UploadId upload) {
-        vaults.holdRow(tx, vault);
         rows.lockUpload(tx, vault, upload);
     }
 
