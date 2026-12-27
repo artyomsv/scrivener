@@ -415,4 +415,4 @@ def test_only_the_worker_imports_the_reader() -> None:
         if any(name in path.read_text("utf-8") for name in ("pypdfium2", "pdf_page import"))
     ]
 
-    assert sorted(users) == ["pdf_page.py", "scan_worker.py"]
+    assert sorted(users) == ["page_worker.py", "pdf_page.py", "scan_worker.py"]

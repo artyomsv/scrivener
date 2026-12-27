@@ -36,11 +36,14 @@ load() { # name, image
   container=""
 }
 
-search() { # folder. The end of its log shows if it is complete
+# The end of its log shows if it is complete. A fault here stops nothing at once, also not one of "git add".
+# But then the search does not find the planted value, and the report is red.
+search() { # folder
   (
     cd "$1"
     git init -q .
-    git -c core.autocrlf=false add --force .
+    # Git holds these texts only for the search, so it need not compress them.
+    git -c core.autocrlf=false -c core.looseCompression=0 add --force .
     "$scan" --staged
   ) >"$1.log" 2>&1 || true
 }

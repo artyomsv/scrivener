@@ -44,11 +44,13 @@ same() { # title, expected, actual
 # shellcheck source=ci/planted-faults.sh
 . "$root/ci/planted-faults.sh"
 
-inner_cases() { # folder with the files of the job
+# Docker sends the results and the errors of a tool on two ways. In one file, half an error can stand before
+# "FAIL" in the same line. So the caller writes the errors to their own place.
+inner_cases() { # folder with the files of the job, file with the cases if it is not the real one
   # The small programs stand in /tmp, and Docker forbids programs in a tmpfs without the word "exec".
   docker run "${walls[@]}" --network none --tmpfs /tmp:size=64m,mode=1777,exec --tmpfs /var/tmp:size=64m,mode=1777 \
-    --volume "$1:/docvault/signatures:ro" --volume "$root/ci/signatures-in-container.sh:/cases.sh:ro" \
-    --entrypoint timeout "$image" --kill-after 5 180 bash /cases.sh /docvault/signatures/signatures.sh 2>&1
+    --volume "$1:/docvault/signatures:ro" --volume "${2:-$root/ci/signatures-in-container.sh}:/cases.sh:ro" \
+    --entrypoint timeout "$image" --kill-after 5 180 bash /cases.sh /docvault/signatures/signatures.sh
 }
 
 compose_files() {
@@ -99,7 +101,7 @@ good_addresses="DNSDatabaseInfo current.cvd.clamav.net,DatabaseMirror https://da
 
 plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, sed command for signatures.sh
 
-find_fault() { # as for "plant"
+find_fault() { # as for "plant", and a file with cases if it is not the real one
   local copy
   copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$root"/deploy/signatures/* "$copy"
@@ -109,8 +111,19 @@ find_fault() { # as for "plant"
     echo "the sed command changed nothing"
     return
   fi
-  inner_cases "$copy" >"$copy/output" || true
-  if grep -qxF "FAIL $1" "$copy/output"; then echo found; else tail -n 40 "$copy/output"; fi
+  inner_cases "$copy" "${3:-}" >"$copy/output" 2>"$copy/errors" || true
+  if grep -qxF "FAIL $1" "$copy/output"; then echo found; else cat "$copy/output" "$copy/errors"; fi
+}
+
+# Half a line of a tool stands in the errors when the case turns red. The second gives it time to arrive.
+plant_error() {
+  local noisy=$work/noisy.sh title="an error of a tool in the same moment hides no red case"
+  sed 's/^    red=$((red + 1))$/&\n    printf "TEST-error without an end" >\&2\n    sleep 1/' "$root/ci/signatures-in-container.sh" >"$noisy"
+  if cmp -s "$noisy" "$root/ci/signatures-in-container.sh"; then
+    same "planted fault: $title" found "the sed command changed nothing"
+    return
+  fi
+  fault_later "$title" find_fault "the set before stays" '/then link previous/d' "$noisy"
 }
 
 plant_setting() { # title, sed command for compose.yml
@@ -123,8 +136,9 @@ plant_setting() { # title, sed command for compose.yml
 
 test_offline() {
   local output count
-  output=$(inner_cases "$root/deploy/signatures") || true
+  output=$(inner_cases "$root/deploy/signatures" 2>"$work/errors") || true
   printf '%s\n' "$output"
+  cat "$work/errors"
   count=$(sed -nE '$s/^([1-9][0-9]*) cases, 0 red$/\1/p' <<<"$output")
   same "all cases in the container are green" yes "$([[ -n $count ]] && echo yes || echo no)"
   cases=$((cases + ${count:-0}))
@@ -168,6 +182,7 @@ test_faults() {
   plant "a changed clock does not stop the job" 's/ && pause <= day//'
   plant "after a fault the job waits four hours" 's/^retry=[0-9]*/retry=60/'
   plant "the output has no message of a tool" 's/ >\/dev\/null 2>&1 9>&-//'
+  plant_error
   fault_results
 
   plant_setting "a port on the host" 's/^  signatures:$/&\n    ports: ["127.0.0.1::80"]/'

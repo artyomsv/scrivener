@@ -708,7 +708,7 @@ Rules:
 | `virus_found` | no | The file has a virus |
 | `signatures_too_old` | yes | The virus scan is not ready |
 | `file_type_refused` | no | Not a PDF, JPEG or PNG |
-| `file_has_password` | no | The PDF has a password |
+| `file_has_password` | no | The PDF has a password, or it is locked against changes |
 | `file_damaged` | no | The file cannot be read |
 | `too_many_pages` | no | More pages than the limit |
 | `page_too_large` | no | A page is too large |
@@ -745,7 +745,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `KeyChangeRun` | while the vault is open | Relock or re-encrypt in batches |
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s | Next steps of deletion tasks |
-| `ObjectPurge` | at the start, then daily | Delete old S3 objects and old files of the delete list |
+| `ObjectPurge` | at the start, then daily | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
 
@@ -860,7 +860,7 @@ GET /api/changes?after=00000000-0000-4000-8000-000000000000-0
 }
 ```
 
-- An item says only that a record changed. It holds no content. The browser then reads the record again.
+- An item says only that a record changed. It holds no content. `id` is the ID of the record. For `value_set` it is the ID of the document, because no answer names the ID of a value set. The browser then reads the record again.
 - `kind`: `vault`, `unlock_method`, `vault_session`, `key_change`, `upload`, `document`, `value_set`, `split_plan`, `job`, `agent_run`, `proposal`, `open_question`, `period`, `filing`, `frozen_filing`, `consent`, `ai_use`, `account`.
 - `idleEndsAt` and `totalEndsAt` are there only while this browser has a vault session, also in `SETUP`.
 - The feed is in the memory of `vault-service`: the last 1,000 changed records per user (L67) and 20,000 of all users (L68). It goes away when no browser of the user asked for one hour (L69). A cursor is an opaque text. If it is not known (first request, restart, too old, of another user), the answer has `reset: true` and the browser reads all its data again.
@@ -885,7 +885,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 
 | Group | Content | Part |
 |---|---|---|
-| `docvault.brand.name` | Product name in the UI | 08 |
+| `docvault.brand.name` | Product name in the UI and on the login pages | 08, 09 |
 | `docvault.public-origin` | Origin of the app | 01 |
 | `docvault.session.*`, `docvault.checks.*` | Times of sessions and checks. `session.login-max`: longest Keycloak login | 01 |
 | `docvault.key-change.*` | Batch size. `reencrypt-enabled`: "lost or stolen", `false` until the gate step | 01 |
@@ -1002,6 +1002,10 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L72 | Backups are kept | 35 days | part 09 | backup job |
 | L73 | Delete list is kept | 40 days | `retention.delete-list` | `vault-service` |
 | L74 | Old S3 objects after "lost or stolen" | 35 days | `retention.old-objects` | `vault-service` |
+| L75 | Blocks of one page | 5,000 | fixed in the schema of the page set | `docproc`, `vault-service` |
+| L76 | An S3 object without a row is due after | 7 days | - | `vault-service` |
+| L77 | No S3 object without a row is due after a new marker of the bucket for | 35 days | - | `vault-service` |
+| L78 | S3 objects without a row that are no reason to stop | 3, or 1% of all objects, but not more than 20 | - | `vault-service` |
 
 ---
 

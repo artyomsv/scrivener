@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -60,25 +61,53 @@ final class S3Keys {
         while (hasMore && names.size() < max) {
             ListObjectsV2Response page = page(last, Math.min(max - names.size(), MOST_NAMES));
             for (S3Object object : page.contents()) {
-                if (last != null && object.key().compareTo(last) <= 0) {
-                    // The server does not go on, so this loop would never end.
-                    throw new ObjectStoreException(StoreFault.OTHER);
-                }
                 last = object.key();
                 read.apply(last).ifPresent(names::add);
             }
             hasMore = Boolean.TRUE.equals(page.isTruncated());
-            if (hasMore && page.contents().isEmpty()) {
-                // It must not look like the end of the list.
-                throw new ObjectStoreException(StoreFault.OTHER);
-            }
         }
         return List.copyOf(names);
     }
 
+    /**
+     * Gives each page to the reader until it says false. The guard is asked before each page. A
+     * fault of S3 gets its name here, so a fault of the reader keeps its own class.
+     *
+     * @param size the most keys of one page
+     */
+    void visit(int size, Predicate<List<S3Object>> reader) {
+        String last = null;
+        boolean hasMore = true;
+        while (hasMore) {
+            guard.requireOpen();
+            String after = last;
+            ListObjectsV2Response page = S3ObjectStore.named(() -> page(after, size));
+            hasMore = reader.test(page.contents()) && Boolean.TRUE.equals(page.isTruncated());
+            last = page.contents().isEmpty() ? last : page.contents().getLast().key();
+        }
+    }
+
     private ListObjectsV2Response page(String after, int max) {
-        return client.listObjectsV2(
-                request -> request.bucket(bucket).prefix(prefix).startAfter(after).maxKeys(max));
+        ListObjectsV2Response page =
+                client.listObjectsV2(request ->
+                        request.bucket(bucket).prefix(prefix).startAfter(after).maxKeys(max));
+        requireProgress(page, after);
+        return page;
+    }
+
+    /** A server that does not go on would make an endless loop or a list that is too short. */
+    private static void requireProgress(ListObjectsV2Response page, String after) {
+        String last = after;
+        for (S3Object object : page.contents()) {
+            if (last != null && object.key().compareTo(last) <= 0) {
+                throw new ObjectStoreException(StoreFault.OTHER);
+            }
+            last = object.key();
+        }
+        if (Boolean.TRUE.equals(page.isTruncated()) && page.contents().isEmpty()) {
+            // It must not look like the end of the list.
+            throw new ObjectStoreException(StoreFault.OTHER);
+        }
     }
 
     /** The last answer of the server is an empty list. So the deletion is confirmed. */

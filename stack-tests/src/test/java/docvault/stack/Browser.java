@@ -14,6 +14,7 @@ import java.security.GeneralSecurityException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -39,7 +40,7 @@ final class Browser implements AutoCloseable {
 
     private static final int LONGEST_WAY = 8;
 
-    private final HttpClient client = Stack.client();
+    private HttpClient client = Stack.client();
 
     private final Map<String, Map<String, String>> cookies = new HashMap<>();
 
@@ -84,6 +85,28 @@ final class Browser implements AutoCloseable {
                                 .header("Origin", Stack.APP));
         page = answer.body();
         return answer.statusCode();
+    }
+
+    /** The same for JSON. Each call is a new action. */
+    int postToTheApp(String path, String json) throws IOException, InterruptedException {
+        return sendToTheApp(
+                "POST",
+                path,
+                BodyPublishers.ofString(json),
+                "Content-Type",
+                "application/json",
+                "Idempotency-Key",
+                UUID.randomUUID().toString());
+    }
+
+    /**
+     * The next request gets a new connection. After an answer before the end of a body, nginx says
+     * "keep-alive" and then closes the connection. The client of Java does not send a POST again
+     * when it meets this end.
+     */
+    void leaveTheConnection() throws IOException, GeneralSecurityException {
+        client.shutdownNow();
+        client = Stack.client();
     }
 
     /** Puts a cookie of before back. */

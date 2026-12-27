@@ -1,5 +1,7 @@
 {
   "realm": "docvault",
+  "displayName": "@BRAND_NAME@",
+  "loginTheme": "docvault",
   "enabled": true,
   "sslRequired": "all",
   "registrationAllowed": false,

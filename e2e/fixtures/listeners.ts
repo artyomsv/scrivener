@@ -77,6 +77,13 @@ export function expectRefusal(page: Page, refusal: Refusal): void {
   wantedRefusals.set(context, [...wanted, refusal]);
 }
 
+/** No answer with a fault is wanted any more. The lines that are on their way still count as wanted. */
+export async function endRefusals(page: Page): Promise<void> {
+  const context = page.context();
+  await Promise.all(context.pages().map(waitForMessages));
+  wantedRefusals.delete(context);
+}
+
 /** Takes the refusal out, so the same line a second time is a finding. */
 function isWanted(context: BrowserContext, message: ConsoleMessage): boolean {
   const { url } = message.location();
