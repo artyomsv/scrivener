@@ -1,5 +1,7 @@
 package docvault.service.deletion;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import docvault.service.db.OneConnection;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
@@ -34,6 +36,19 @@ final class TestDeletions implements AutoCloseable {
 
     private static final String STATES =
             "SELECT concat_ws(' ', step, state) FROM vault.deletion_task ORDER BY created_at";
+
+    /** No role may change an ID, so a copy takes the place of the task. */
+    private static final String LOW_ID =
+            """
+            WITH old AS (DELETE FROM vault.deletion_task
+                         RETURNING sub, vault_id, target_type, target_id, step, state, created_at,
+                                   due_at, finished_at)
+            INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, target_id, step,
+                                             state, created_at, due_at, finished_at)
+            SELECT ('00000000' || substr(gen_random_uuid()::text, 9))::uuid, sub, vault_id,
+                   target_type, target_id, step, state, created_at, due_at, finished_at
+              FROM old
+            """;
 
     /** For several threads. */
     private final OneConnection connections;
@@ -112,6 +127,12 @@ final class TestDeletions implements AutoCloseable {
                     deletions.plan(tx, vault, target, id, wait);
                     return id;
                 });
+    }
+
+    /** The round goes by the ID. So it visits the task of this user before the others. */
+    void visitFirst(String user) {
+        int tasks = users.asUser(user, tx -> tx.update(LOW_ID, statement -> {}));
+        assertEquals(1, tasks);
     }
 
     boolean cancel(String user, DeletionTarget target, UUID id) {

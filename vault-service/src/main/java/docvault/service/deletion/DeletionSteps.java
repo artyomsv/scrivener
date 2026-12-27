@@ -148,9 +148,7 @@ public class DeletionSteps implements DeletionRun.Steps {
                     Optional<VaultRef> vault = vaultOf(tx, task);
                     // A busy vault is not gone. Else the task would end, and the record would stay.
                     if (vault.isPresent() && !vaults.holdFreeRow(tx)) {
-                        if (tasks.isLate(tx, task.id(), LATE)) {
-                            throw new VaultBusyException();
-                        }
+                        requireNotLate(tx, task);
                         return false;
                     }
                     vault.ifPresent(found -> lock(tx, found, task));
@@ -160,6 +158,12 @@ public class DeletionSteps implements DeletionRun.Steps {
                     vault.ifPresent(found -> delete(tx, found, task));
                     return true;
                 });
+    }
+
+    private void requireNotLate(Tx tx, DeletionTask task) {
+        if (tasks.isLate(tx, task.id(), LATE)) {
+            throw new VaultBusyException();
+        }
     }
 
     private void lock(Tx tx, VaultRef vault, DeletionTask task) {
@@ -188,6 +192,8 @@ public class DeletionSteps implements DeletionRun.Steps {
     /**
      * Deletes all marked files of the vault whose time has come. The rows of the target are gone,
      * so nothing says which of them belonged to it. When a file is left, the task stays.
+     *
+     * @throws VaultBusyException when a file is left, the vault is busy, and the deletion is late
      */
     private void deleteFiles(DeletionTask task) {
         boolean more = true;
@@ -205,6 +211,8 @@ public class DeletionSteps implements DeletionRun.Steps {
                                     .isPresent();
                     if (!isLeft) {
                         tasks.setObjectsGone(tx, task.id());
+                    } else if (!vaults.holdFreeRow(tx)) {
+                        requireNotLate(tx, task);
                     }
                     return isLeft;
                 });

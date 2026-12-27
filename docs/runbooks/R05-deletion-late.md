@@ -65,10 +65,10 @@ Set it to 1 hour or more, or remove it: the default is 1 hour. Then start the se
 
 ## 5. The log has `deletion_run_failed` with `VaultBusyException`
 
-A planned deletion is due for more than 24 hours, and its vault was busy again in this round. `count` is the number of all tasks with a fault in this round. The line can come each minute until the deletion works. The other deletions go on.
+A deletion is due for more than 24 hours, and its vault was busy again in this round. `count` is the number of all tasks with a fault in this round. The line can come each minute until the deletion works. The other deletions go on.
 
 The line names only the first fault of the round. So another fault can hide this one.
 
 1. Wait 10 minutes. A key change can hold a vault for a short time. When the line stops, nothing is left to do.
-2. If it goes on, a transaction does not end. Look in PostgreSQL at `pg_stat_activity` for one that is open for a long time.
+2. If it goes on, look for a key change of this vault that still runs or was stopped. It takes the vault again and again in many short transactions, and this is more likely than one long one. Then look in PostgreSQL at `pg_stat_activity` for a transaction that is open for a long time.
 3. Restart the service. This ends its transactions, and the next round does the deletion.
