@@ -724,7 +724,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-29 | S | 05, 07 | T-DOC-14 |
 | FR-30 | M | 07 | T-PAC-02 |
 | FR-31 | C | 05 | later |
-| FR-32 | M | 04, 05, 08 | T-DOC-10, T-UPL-03, T-UPL-05, T-JOB-01, T-JOB-03, T-JOB-05 |
+| FR-32 | M | 04, 05, 08 | T-DOC-10, T-DOC-12, T-UPL-03, T-UPL-05, T-JOB-01, T-JOB-03, T-JOB-05 |
 | FR-33 | M | 05, 07 | T-DOC-08, T-PAC-01 |
 | FR-34 | M | 04, 08 | T-DOC-09, T-JOB-02 |
 | FR-35 | M | 05, 03 | T-DOC-07 |
