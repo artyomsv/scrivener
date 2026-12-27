@@ -19,13 +19,16 @@ public class DeletionPickDao {
 
     /**
      * Only targets whose steps exist. An account and the other records come with their own steps.
-     * The order of the random IDs has no meaning. It only visits each task once.
+     * An unlock method waits in NEW until a key change has deleted its row (docs/spec/01, section
+     * 6.2). The order of the random IDs has no meaning. It only visits each task once.
      */
     private static final String DUE =
             """
             SELECT id, sub, vault_id, target_type, target_id, step FROM vault.deletion_task
              WHERE state IN ('PLANNED', 'RUNNING') AND due_at <= now()
-               AND target_type IN ('UPLOAD', 'DOCUMENT') AND id > ?
+               AND (target_type IN ('UPLOAD', 'DOCUMENT')
+                    OR (target_type = 'UNLOCK_METHOD' AND step <> 'NEW'))
+               AND id > ?
              ORDER BY id LIMIT ?
             """;
 

@@ -75,6 +75,21 @@ class FileDeletionDaoTest {
         assertEquals(List.of(due(rows)), dueFiles(user));
     }
 
+    /** S3 can finish this file until its time comes. */
+    @Test
+    void aFailedWriteKeepsItsTimeWhenItsRecordGoes() {
+        String user = users.add();
+        Rows failed = TestUploads.addUnfinished(users, user, 0);
+        ObjectId id = new ObjectId(failed.file());
+        boolean isGivenUp = users.asWorker(tx -> new ObjectPurgeDao().giveUp(tx, id, HOUR));
+        assertTrue(isGivenUp);
+
+        assertEquals(List.of(id), mark(user, failed));
+
+        assertEquals(List.of(), dueFiles(user));
+        assertTrue(isLeft(user, failed));
+    }
+
     /** The service asks S3 between the list and the deletion of the row. */
     @Test
     void aRowGoesOnlyWhenItIsMarkedAndHasThisName() {
