@@ -105,6 +105,7 @@ public class UnknownFiles {
             write(count, stop);
             if (stop.isPresent()) {
                 keepStop();
+                return true;
             }
             rows.setCounted(count.withoutRow(), count.kept(), count.fresh());
             return stop.isPresent() || !mayDelete || delete(count, mayWork);

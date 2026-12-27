@@ -64,7 +64,7 @@ final class UnknownCount {
             return;
         }
         kept.add(name);
-        if (isMarkerOld && since.isBefore(dueBefore) && file.changed().isBefore(dueBefore)) {
+        if (isMarkerOld && file.changed().isBefore(dueBefore)) {
             due.add(name);
         }
     }

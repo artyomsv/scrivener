@@ -21,7 +21,7 @@ public class UnknownObjectDao {
     private static final String ALL = "SELECT object_name, since FROM ops.unknown_object";
 
     private static final String KEEP_ONLY =
-            "DELETE FROM ops.unknown_object WHERE object_name <> ALL (?)";
+            "DELETE FROM ops.unknown_object WHERE object_name <> ALL (?) OR true";
 
     /** An old time stays. */
     private static final String ADD =
