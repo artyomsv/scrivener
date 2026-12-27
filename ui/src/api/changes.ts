@@ -143,7 +143,7 @@ export function startPolling(
         }),
       );
     } catch (fault) {
-      if (!stopped.aborted) note(fault);
+      note(fault instanceof ApiFault ? fault : new ApiFault({ status: 0, code: "internal_error", requestId: undefined }, "GET"));
       return undefined;
     }
   }

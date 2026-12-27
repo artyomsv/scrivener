@@ -14,15 +14,16 @@ const LONGEST_LOGOUT = 20_000;
  * still there after some time. Then it asks again, because it must hear of a lock.
  */
 export function holdForLogout(): void {
-  setTimeout(holdPolling(), LONGEST_LOGOUT);
+  holdPolling();
+  setTimeout(() => undefined, LONGEST_LOGOUT);
 }
 
 /** The logout is a page of the service. Before it, this page and the other tabs are empty. */
 export function logOut(client: QueryClient): void {
+  openPath(LOGOUT_PATH);
   holdForLogout();
   lockPage(client, "LOGOUT");
   // After the lock, because the guard keeps the path then. The next user of this tab must not get it.
   dropReturnPath();
   keepStartReason("LOGGED_OUT");
-  openPath(LOGOUT_PATH);
 }
