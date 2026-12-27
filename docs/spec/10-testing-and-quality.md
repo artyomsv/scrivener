@@ -119,6 +119,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
 | T-ARC-45 | The theme of the login pages (part 09, section 11.3): `tokens.css`, the mark and the font licence are equal to their originals; each other text file has no other address, no script, no frame, object, `<base>` or `<meta>`, no header `<#ftl …>` and nothing that turns off the escaping of a value; the font is the only file that is no text; both languages have the same keys, the three texts for a wrong password are equal, and the three for a wrong one-time code too; Keycloak and `vault-service` of the local stack have the same name of the app |
 | T-ARC-46 | The list of the signature files is only the one in the image `docproc` (part 04, section 20.4). No Java code of the product and no file under `deploy/` names this file, a mount on `/app` or `PYTHONPATH`. The rule cannot see a path that is put together from parts |
+| T-ARC-47 | In product code, only `ValueSets` uses `ValueSetDao` and `ValueSetFormat`, and no other DAO names the table `vault.value_set` in its SQL. Exception: `RowDeletionDao` reads the IDs of the rows that go. `ValueSets` locks the row of the vault first, and it compares the document of the content with the one of the row (part 02, section 6.11) |
 | T-ARC-48 | A job that publishes, signs or decides about a release restores no cache of GitHub (part 11, section 4.10): each job of `release.yml`, `bases.yml`, `first-push.yml` and `nightly.yml`, and each job with an environment or the right to write `packages`, `contents`, `id-token` or `attestations`. One exception: the folder of the virus signatures in `nightly.yml`. Only actions in the list of the rule are permitted, and the steps of our own actions are read too. An own action that is not `composite` is refused. No file of the pipeline names `type=gha`. Two limits: the rule does not see a `run` step that calls the cache service by itself, and it does not look at an artifact that a job loads from another run |
 
 ---
@@ -360,6 +361,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-DOC-15 | Names and tables of the export: each forbidden sign and each reserved name, a name with 300 characters, a text that a spreadsheet could run, numbers and quotes | 2 |
 | T-DOC-16 | Text layer (05, section 6.1): each test with a limit just inside it, at it and just outside. A form field or a note needs OCR. A blank page needs no OCR. Places of a page that is turned by 0, 90, 180 and 270 degrees. `start` and `length` cut the same word when UTF-16 units are counted, with an umlaut in two parts and an emoji | 1 |
 | T-DOC-17 | Pages of PDF files (05, sections 6.1 and 6.4): the made letter, table and scan; text in four directions with each turn in the file; hyphen, crop box, hidden text, a bad font, a page that is not straight, a picture in a form, fields and notes; each layout rule at its limit. Pages with numbers at places of chance: each number of the text is a number of the page and stands in its line, or the page goes to OCR. The same for raised cents, one digit in each box, text at the side and two numbers on one place. Very many characters, words, letter marks, pictures, lines and notes, and long lines of numbers, end within L46. Forms in forms end only when the process is killed. In an `OCR` job, a page with a text layer never goes to the engine, a page in doubt does, and a page that ends its worker costs only itself. An answer with a bad form, of the text worker or of the engine, ends the job. No text of a page is in the log | 1 |
+| T-DOC-18 | Page images (05, section 6.3): each turn of a PDF with each `/Rotate`, the eight ways to hold a camera, fields and notes, each kind of PNG on white, a large photo, a picture of noise below 2 MB. A photo with camera data, a place, a comment and a profile gives a picture without them. Too many pixels are refused before they are unpacked. Pillow opens no form but JPEG and PNG; with a planted fault, the same test sees that it opens the others. A page that cannot be drawn costs only itself, and its `drawn` is `false`. The same for a page with a picture that PDFium cannot load (JPEG, JPEG 2000, Deflate, run-length, JBIG2 with bad signs), also in a form and in a note: never a white page. A picture that breaks in the middle is not tested (05, section 6.3). A huge picture in a small PDF ends only its worker. A false answer of the worker ends the job | 1 |
 | T-SRC-01 | "Betreuung" finds "Kinderbetreuungskosten"; `ae` finds `ä`; `ss` finds `ß`; hit is marked on the page. Word list of cases in the module `text-index` | 1, 4 |
 | T-SRC-02 | Index file changed, missing, or from an old version: refused, built again, same results | 2 |
 | T-SRC-03 | Filters by year, type, person, issuer, amount. The search text is in the body, never in a path | 2 |
@@ -714,7 +716,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-18 | M | 01 | T-VCO-09 |
 | FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
 | FR-21 | M | 05, 09 | T-UPL-02, T-ARC-12 |
-| FR-22 | M | 05 | T-DOC-01, T-DOC-16, T-DOC-17, T-JOB-10 |
+| FR-22 | M | 05 | T-DOC-01, T-DOC-16, T-DOC-17, T-DOC-18, T-JOB-10 |
 | FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01, T-PAC-07, T-PAC-10 |
 | FR-24 | M | 06, 07 | T-DOC-02, T-QUA-06, T-PAC-10 |
 | FR-25 | M | 05, 06, 07 | T-DOC-03, T-QUA-06, T-PAC-10 |
@@ -773,7 +775,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-02 | 01 | T-CPY-02, T-SES-03, T-SES-04, T-VCO-06 |
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05, T-CAN-04 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
-| NFR-05 | 02 | T-ARC-11, T-CPY-04 |
+| NFR-05 | 02 | T-ARC-11, T-ARC-47, T-CPY-04 |
 | NFR-06 | 01 | T-ARC-01, T-ARC-04, T-ARC-38, T-CRY-01 to T-CRY-05, T-CRY-08 |
 | NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09, T-ISO-09 |
 | NFR-08 | 01 | document |
@@ -787,10 +789,10 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-16 | 09 | T-SES-11, T-ARC-19; from the gate: document |
 | NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01, T-OPS-01, T-ARC-09 |
 | NFR-20 | 04 | T-SBX-01, T-SBX-05 |
-| NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-CAN-02, T-OPS-01 |
+| NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-DOC-18, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-OPS-20, T-ARC-46 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-DOC-18, T-OPS-20, T-ARC-46 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |

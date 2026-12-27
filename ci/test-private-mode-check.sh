@@ -3,6 +3,8 @@
 # rules must turn the named case red.
 # shellcheck disable=SC2016 # The text "$/" and the rules of jq are no variables of the shell.
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 scripts=${SCRIPTS:-$(dirname "$self")}

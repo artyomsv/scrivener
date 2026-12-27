@@ -206,7 +206,7 @@ The exact list is `ci/changes.paths`. This table and that file change together.
 **The self-tests have own jobs.** In `static` they needed 10 to 15 minutes, and one run was stopped by its time limit (26.12.2026). They do not depend on the product, so most changes do not need them.
 
 - A self-test runs when its script, its cases or a file that it reads changed, and each night. One change starts the whole job of this test.
-- `ci/self-tests.mjs` runs in `static`, so in each run. It is red when a self-test is in no job or in two, and when a file in `ci/` or `tools/` that a test names or imports has no row for its job in `ci/changes.paths`. It cannot see what a test reads in other folders. These rows are written by hand, and the night run is the net below them.
+- `ci/self-tests.mjs` runs in `static`, so in each run. It is red when a self-test is in no job or in two, and when a file in `ci/` or `tools/` that a test names or imports has no row for its job in `ci/changes.paths`. It cannot see what a test reads in other folders. These rows are written by hand, and the night run is the net below them. It is also red when a self-test in `ci/` makes a Git repository without `ci/quiet-git.sh`. This file switches off the clean-up that Git starts in the background after a commit. Else Git can still write there when the test deletes the folder.
 - The self-test of the job filter and the gate stays in `static`: this filter decides if the other ones run.
 - A job stays below 6 minutes. Above that, a step moves to another job, together with its rows.
 

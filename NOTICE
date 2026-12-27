@@ -24,6 +24,10 @@ The image docproc contains pypdfium2 with PDFium, unchanged. Its licence texts a
 folder of the package. PDFium contains software of The FreeType Project (www.freetype.org), and it is
 based in part on the work of the Independent JPEG Group.
 
+The image docproc contains Pillow with the libraries of its package, unchanged. Its licence texts are in the
+image, in the folder of the package. It contains software of The FreeType Project (www.freetype.org), and it is
+based in part on the work of the Independent JPEG Group.
+
 The files deploy/helm/schemas/*.json describe objects of Kubernetes, Copyright The Kubernetes Authors,
 under the Apache License 2.0. They are unchanged, from github.com/yannh/kubernetes-json-schema,
 commit d1c4696e4196b30341bd6831f1eaead0585ce936. Only a check in CI reads them.
