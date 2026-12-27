@@ -2,8 +2,12 @@ import path from "node:path";
 import { pageFaults } from "../../fixtures/accessibility.ts";
 import { axeFaults } from "../../fixtures/axe.ts";
 import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
+import { takePicture } from "../../fixtures/picture.ts";
 import { compareWithReference } from "../../fixtures/reference.ts";
 import { expectNowhere, ID, openDocument, OpenVault } from "./lock.ts";
+
+// See startPageAxe.spec.ts.
+test.use({ trace: "off" });
 
 /** Among the other pictures in the report of the run. */
 const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
@@ -209,10 +213,10 @@ test(
     await expect(banner).toContainText("Unklar, ob gesperrt");
     // The page comes a moment after its frame, and it brings its title.
     await expect(page.getByLabel("Tresorcode", { exact: true })).toBeVisible();
-    await page.screenshot({ path: `${PICTURES}/not-sure-de-desktop.png` });
+    await takePicture(page, { path: `${PICTURES}/not-sure-de-desktop.png` });
     await page.setViewportSize({ width: 320, height: 700 });
     expect(await pageFaults(page, "P03")).toEqual([]);
-    await page.screenshot({ path: `${PICTURES}/not-sure-de-320.png` });
+    await takePicture(page, { path: `${PICTURES}/not-sure-de-320.png` });
     vault.isBroken = false;
     await page.getByRole("button", { name: "Erneut versuchen" }).click();
     await expect(page.getByRole("main")).not.toContainText("Unklar");

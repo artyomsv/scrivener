@@ -17,10 +17,15 @@ const FORCED = {
   detail:
     'warning: [JavaScript Warning: "Layout was forced before the page was fully loaded. If stylesheets are not yet loaded this may cause a flash of unstyled content." {file: "debugger eval code" line: 401}]',
 };
+const BOUNCE = {
+  kind: "console",
+  detail:
+    'warning: [JavaScript Warning: "“app.localhost” has been classified as a bounce tracker. If it does not receive user activation within the next 3,600 seconds it will have its state purged."]',
+};
 const ALL = [ISOLATED, STYLE_LINE, STYLE_EVENT];
 
 function known(browserName: string, isPicture: boolean) {
-  return [FORCED, ...ALL].filter((line) =>
+  return [FORCED, BOUNCE, ...ALL].filter((line) =>
     isKnownLine(line, { browserName, isPicture }),
   );
 }
@@ -31,7 +36,7 @@ it("knows the lines about a style only while the test takes a picture", () => {
 });
 
 it("knows no line of another browser", () => {
-  expect(known("firefox", true)).toEqual([FORCED]);
+  expect(known("firefox", true)).toEqual([FORCED, BOUNCE]);
   for (const browser of ["chromium", ""]) {
     expect(known(browser, true)).toEqual([]);
   }
@@ -57,4 +62,8 @@ it("finds each planted other line", () => {
   expect(detail).not.toBe(FORCED.detail);
   const inFirefox = { browserName: "firefox", isPicture: false };
   expect(isKnownLine({ ...FORCED, detail }, inFirefox)).toBe(false);
+  // The same warning about another host.
+  const other = BOUNCE.detail.replace("app.localhost", "id.localhost");
+  expect(other).not.toBe(BOUNCE.detail);
+  expect(isKnownLine({ ...BOUNCE, detail: other }, inFirefox)).toBe(false);
 });

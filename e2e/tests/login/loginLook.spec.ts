@@ -11,6 +11,7 @@ import {
   setUpSecondFactor,
   test,
 } from "../../fixtures/login.ts";
+import { takePicture } from "../../fixtures/picture.ts";
 
 // The login pages in our look (part 09, section 11.3), with the real Keycloak. T-A11-01, T-A11-03 and
 // T-A11-05 look at each of them. The pictures are for a person who compares them with the app.
@@ -36,7 +37,7 @@ async function takePictures(page: Page, name: string): Promise<void> {
     await page.setViewportSize({ width, height: 800 });
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await page.evaluate(() => document.fonts.ready.then(() => null));
-    await page.screenshot({
+    await takePicture(page, {
       path: path.join(PICTURES, `${name}-${look}.png`),
       fullPage: true,
       scale: "css",
