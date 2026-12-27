@@ -12,6 +12,7 @@ import { ApiFault } from "../api/apiError";
 import { Button } from "../design/primitives/Button";
 import { ButtonLink } from "../design/primitives/ButtonLink";
 import { NoticeBar } from "../design/primitives/NoticeBar";
+import { useLanguage } from "../i18n/useLanguage";
 import { useText } from "../i18n/useText";
 import {
   dropStartReason,
@@ -106,6 +107,7 @@ function useStart() {
 /** P01. The page is static, and "Log in" works before any answer is there. */
 export function StartPage(): ReactElement {
   const text = useText();
+  const language = useLanguage();
   const noticeId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const { reason, isStillOpen, isLoggedIn, isTrying, isDown, tryAgain } =
@@ -162,7 +164,10 @@ export function StartPage(): ReactElement {
               {text("action.try_again")}
             </Button>
           ) : (
-            <ButtonLink kind="primary" href="/api/auth/login">
+            <ButtonLink
+              kind="primary"
+              href={`/api/auth/login?ui_locales=${language}`}
+            >
               {text("action.log_in")}
             </ButtonLink>
           )}

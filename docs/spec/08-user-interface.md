@@ -508,7 +508,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 5. "You need an account. Accounts are made by the operator." (FR-12)
 6. Footer: language switch, theme switch, Privacy, version.
 
-**Data:** `GET /api/public-config`, `GET /api/me`. Button: page load of `GET /api/auth/login`.
+**Data:** `GET /api/public-config`, `GET /api/me`. Button: page load of `GET /api/auth/login?ui_locales=…` with the language of the page, `de` or `en`.
 
 | State | Display |
 |---|---|
@@ -591,7 +591,7 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 | Vault session ended after the test of the vault code (`vault_locked` in step 4 or 5) | "Continue with your set-up", "Your session ended for safety. Enter your new vault code to continue.", the form for the vault code, and below it "This code is lost" with "Start again" (next row) |
 | The recovery key was shown and is gone: the page was left, loaded again, or kept by the browser for "Back" | "Continue with your set-up", "Your vault code is tested and stays. Enter it. Then the app makes a new recovery key.", with the same form. A recovery key in this field: the text of section 5, and no request |
 | Another tab has changed the vault (`not_found` or `state_conflict` in step 4 or 5, `unlock_failed` in step 5, or a newer key) | The page reads the vault again and goes on with its state. For a newer key this is "Continue with your set-up" with "The vault has changed." above it: the old paper is of no use, and the app makes a new key. If the service has taken the key and only its answer got lost, step 6 comes. While the page looks, the button says "Checking the key..." and no error is shown |
-| `too_many_requests` in step 3, in step 5 or in "Continue with your set-up" | As on P03: "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down, and the field comes back by itself. The focus goes to the heading. At the end the page says "You can try again now.", and the focus goes to the field if it was on a button that is gone. The service counts the tries of the person, so all steps have the same wait. A wait that ends while another step is open is not announced. Exception: a new vault has no failed tries (01, section 8.4), so "Make a new code" and "Start again" end the wait as soon as `POST /api/vault` has worked. "Make a new code", "Make a new key" and "This code is lost" stay. An answer without `Retry-After`: the field stays, with "Too many tries. Wait some minutes." below it |
+| `too_many_requests` in step 3, in step 5 or in "Continue with your set-up" | As on P03: "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down, and the field comes back by itself. The focus goes to the heading. At the end the page says "You can try again now.", and the focus goes to the field if it was on a button that is gone. The service counts the tries of the person, so all steps have the same wait. A wait that ends while another step is open is not announced. Exception: a new vault has no failed tries (01, section 8.4), so "Make a new code" and "Start again" end the wait as soon as `POST /api/vault` has worked. The wait also ends when the page reads the vault again and it has another ID, because another tab has made a new one. "Make a new code", "Make a new key" and "This code is lost" stay. An answer without `Retry-After`: the field stays, with "Too many tries. Wait some minutes." below it |
 | The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. Did you save a code before? Keep it until a new code has passed its test." (de: "… Haben Sie vorher einen Code gespeichert? Behalten Sie ihn, bis ein neuer Code die Prüfung bestanden hat.") The code of another tab can work, and before "Start again" a tested code still works |
 | Error | Common. The step stays. If no code or key was made: "No code was made." or "No key was made.", and the reason |
 
@@ -630,7 +630,7 @@ sequenceDiagram
 | Code of the other kind | The browser sees it from the check group and unlocks with this kind. After a recovery key, the page part of the recovery key is shown. In the fields of the recovery key: the same the other way round |
 | `unlock_failed` | "This key does not open your vault. Is it an older code? Use the newest one, or the recovery key." After a recovery key, in each of the two forms: "This key does not open your vault. Is it an older paper? Use the newest one." The check group tells the kind, and not the field |
 | `check_expired`, or `not_found` for a check of an older login | "The time was over. Enter the code again.", or after a recovery key "Enter the key again." (de: "Geben Sie den Schlüssel noch einmal ein.") The field is empty after each try, and the next try starts a new check |
-| `too_many_requests` | "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down |
+| `too_many_requests` | "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down. At the end the page says "You can try again now.", and the focus goes to the field if it was on the button that is gone |
 | `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes. Your data is not affected." |
 | `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." The field is not there and the button is off: "No button repairs this. The vault stays closed." |
 | Vault opened in another tab | Goes on by itself |
@@ -1244,7 +1244,7 @@ The word to type is translated ("LÖSCHEN"). **Calls:** `POST /api/account/delet
 |---|---|
 | `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". All other pages except those of 2.3 lead here |
 | `CLOSING`, running | "The deletion runs. It cannot be stopped." |
-| `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login` (01, section 12.2). The return path brings the user back to this page |
+| `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login&ui_locales=…` with the language of the page (01, section 12.2). The return path brings the user back to this page |
 | Without a vault | Only the way with the new login |
 
 ---
