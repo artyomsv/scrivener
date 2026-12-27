@@ -1,7 +1,7 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { keptBy } from "../fixtures/codeSearch.ts";
 import { expect, test } from "../fixtures/listeners.ts";
-import { PAGE } from "./page.ts";
+import { PAGE, shownChoice } from "./page.ts";
 
 // T-UIX-03 and T-UIX-04 with the sample "#lock": two real tabs hold a marker, and the answers come from
 // this file. The full run opens it in the other two browsers too.
@@ -213,6 +213,9 @@ test(
     await service.start(context);
     await openRecord(page);
     await page.goto("/?TEST");
+    // WebKit says "loaded" before the page has its texts. "Back" would then stop these files, and WebKit
+    // writes an error for each stopped import.
+    await expect(shownChoice(page)).toBeVisible();
     service.appState = "LOCKED";
     await page.goBack();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
