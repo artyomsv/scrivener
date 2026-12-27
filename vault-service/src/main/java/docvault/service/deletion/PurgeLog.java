@@ -46,8 +46,8 @@ final class PurgeLog {
             writeFault(result);
             code = codeOf(result);
         }
-        isInFault = !result.isGood() || isInFault && !isOver;
-        if (isOver || gone > 0 && (writesEachFault || !isInFault)) {
+        isInFault = !result.isGood() || (isInFault && !isOver);
+        if (isOver || (gone > 0 && (writesEachFault || !isInFault))) {
             SafeLog.info(LogEvent.OBJECT_PURGE_ENDED, count(gone));
             gone = 0;
         }
