@@ -211,7 +211,7 @@ class KeycloakLoginTest {
         assertTrue(after.sid().equals(before.sid()), "the sid is the same");
     }
 
-    /** Else the page takes the next person for the one before (LoginMark). */
+    /** A new login has a new sid. */
     @Test
     void anotherPersonInTheSameBrowserHasAnotherSid() throws Exception {
         KeycloakBrowser browser = logIn("TEST-user-22");

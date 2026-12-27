@@ -9,7 +9,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 /**
  * The answer of GET /api/me (docs/spec/03, section 9). A field without a value is not in the JSON.
  *
- * @param loginMark only with a login, and another one for each login
+ * @param loginMark only with a login. A renewal of the token and a fresh login keep it, another
+ *     login or another person has another one
  * @param idleEndsAt only with a vault session of this browser, as the next one
  */
 // holds content
