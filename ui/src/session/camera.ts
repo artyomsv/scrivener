@@ -76,11 +76,30 @@ export async function watchCamera(
   // The browser has no camera functions on a page without TLS.
   const devices = navigator.mediaDevices as MediaDevices | undefined;
   if (devices === undefined) return "NO_CAMERA";
+  let stream: MediaStream;
+  try {
+    stream = await devices.getUserMedia(WANTED);
+  } catch (fault) {
+    return endOf(fault);
+  }
+
+  const tracks = stream.getTracks();
   const canvas = document.createElement("canvas");
   const end = Promise.withResolvers<CameraEnd>();
   let isOver = false;
-  let limit: ReturnType<typeof setTimeout> | undefined;
   let pause: ReturnType<typeof setTimeout> | undefined;
+  const limit = setTimeout(() => {
+    end.resolve("TIME_OVER");
+  }, CAMERA_TIME_MS);
+  signal.addEventListener("abort", () => {
+    end.resolve("STOPPED");
+  });
+  for (const track of tracks) {
+    // Somebody pulled out the camera or took the permission back.
+    track.addEventListener("ended", () => {
+      end.resolve("FAILED");
+    });
+  }
 
   function readNext(): void {
     if (isOver) return;
@@ -92,28 +111,9 @@ export async function watchCamera(
     }
   }
 
-  let stream: MediaStream;
-  try {
-    stream = await devices.getUserMedia(WANTED);
-  } catch (fault) {
-    return endOf(fault);
-  }
-  // The camera is on. Nothing stands between this line and "try", so no fault can leave it on.
   try {
     // The person stopped it while the browser asked for the permission.
     if (signal.aborted) return "STOPPED";
-    signal.addEventListener("abort", () => {
-      end.resolve("STOPPED");
-    });
-    limit = setTimeout(() => {
-      end.resolve("TIME_OVER");
-    }, CAMERA_TIME_MS);
-    for (const track of stream.getTracks()) {
-      // Somebody pulled out the camera or took the permission back.
-      track.addEventListener("ended", () => {
-        end.resolve("FAILED");
-      });
-    }
     video.muted = true;
     video.srcObject = stream;
     video.play().then(readNext, () => {
@@ -123,10 +123,10 @@ export async function watchCamera(
   } catch {
     return "FAILED";
   } finally {
-    for (const track of stream.getTracks()) track.stop();
     isOver = true;
     clearTimeout(limit);
     clearTimeout(pause);
+    for (const track of tracks) track.stop();
     video.srcObject = null;
     canvas.width = 0;
   }
