@@ -140,10 +140,10 @@ watch() { # Prints the exit code and the faults, and keeps the faults and the gr
     >"$work/faults" 2>/dev/null || code=$?
   echo "exit $code$(sed 's/^/, /' "$work/faults" | tr -d '\n')"
 }
-issue() { # Prints the exit code and what was sent to GitHub
+issue() { # options... Prints the exit code and what was sent to GitHub
   local code=0
   : >"$answers/log"
-  PATH="$work/bin:$PATH" TEST_ANSWERS=$answers "$scripts/watch-issue.sh" "$work/faults" "$work/green" >/dev/null 2>&1 || code=$?
+  PATH="$work/bin:$PATH" TEST_ANSWERS=$answers "$scripts/watch-issue.sh" "$@" "$work/faults" "$work/green" >/dev/null 2>&1 || code=$?
   echo "exit $code$(sed 's/^/, /' "$answers/log" | tr -d '\n')"
 }
 comment() { # Prints if the text is in the last comment
@@ -342,6 +342,23 @@ test_issue() {
   same "the issue names no old fault" no "$(shown "$never")"
 }
 
+# The findings of ci/image-scan.sh foreign have an own issue.
+test_foreign_issue() {
+  local finding="HIGH in \`TEST-image 0.1\`: \`TEST-part 0.0.1+TEST: TEST-ADVISORY-0000, HIGH, fixed in 0.0.2\`"
+  start
+  : >"$work/green"
+  echo "$finding" >"$work/faults"
+  same "a finding in a foreign image opens one issue" "exit 0, POST issues" "$(issue --foreign-images)"
+  same "it has its own title and the finding" "yes yes no" \
+    "$(shown "Faults in foreign images") $(shown "- $finding") $(shown "Pipeline watch")"
+  same "the same finding a week later gives no comment" "exit 0, PATCH issues/7" "$(issue --foreign-images)"
+  echo "CRITICAL in $finding" >>"$work/faults"
+  same "one more finding gives a comment" "exit 0, POST issues/7/comments, PATCH issues/7" "$(issue --foreign-images)"
+  : >"$work/faults"
+  same "the last finding is gone, and the issue stays open" "exit 0, POST issues/7/comments, PATCH issues/7" \
+    "$(issue --foreign-images)"
+}
+
 # Red, red again, green
 test_red_issue() {
   start
@@ -439,6 +456,7 @@ test_results
 test_starts
 test_cache_and_entries
 test_issue
+test_foreign_issue
 test_red_issue
 test_strangers
 if [[ -z ${SCRIPTS:-} ]]; then
@@ -459,6 +477,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a red run of a push is no red scheduled run" watch.sh 's/$4 == "schedule" && $1/$1/'
   plant "a red run opens one issue" watch.sh 's/^    found .* is red in .*/    true/'
   plant "the comment says green again" watch-issue.sh 's/^  if \[\[ -n $again \]\]/  if false/'
+  plant "it has its own title and the finding" watch-issue.sh 's/^  title="Faults in .*/  title="Pipeline watch"/'
   plant "two red runs are not green again" watch.sh 's/^  if \[\[ $result == success \]\]; then/  echo "\\`$1\\` is green in TEST" >>"$green"\n&/'
   plant "a workflow that was not red is not green again" watch-issue.sh 's/if grep -qF -- "- .*; then again/if true; then again/'
   plant "green again does not close the issue" watch-issue.sh 's/^send PATCH .*/& --arg state closed/'

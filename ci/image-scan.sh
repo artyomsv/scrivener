@@ -8,6 +8,10 @@
 #   ci/image-scan.sh warn           the same for a merge: a finding is only a warning
 #   ci/image-scan.sh sbom <file>... these parts lists instead of images. Give all of a release,
 #                                   because an exception that no list needs is a fault
+#   ci/image-scan.sh foreign <file> the images of other makers that we start and do not build: each row
+#                                   "foreign" of ci/image-programs, by the digest of deploy/images.lock.
+#                                   A finding is not red, because often only the maker can repair it. The file
+#                                   gets one line for each open finding, for a public issue
 #
 # A program without a package, for example Python, is a row in ci/image-programs. It is scanned and
 # comes into the parts list like the other parts.
@@ -64,7 +68,7 @@ check_programs() {
   local images image base program found
   images=$(ci/image-names.sh) || exit 2
   while read -r image _; do
-    [[ $image == base ]] || grep -qxF -- "$image" <<<"$images" || fail "ci/image-programs: there is no image '$image'"
+    [[ $image == base || $image == foreign ]] || grep -qxF -- "$image" <<<"$images" || fail "ci/image-programs: there is no image '$image'"
   done <"$work/programs"
   while read -r base program; do
     found=0
@@ -78,20 +82,23 @@ check_programs() {
 }
 
 # Prints a parts list with the programs of an image, or nothing when it has none. Bitnami writes the fourth
-# number of a Java version behind a line: 25.0.5.1 is 25.0.5-1.
+# number of a Java version behind a line: 25.0.5.1 is 25.0.5-1. And 18.7 is 18.7.0 there.
 list_programs() { # name of the image
-  local image name row more version
+  local image name row more version pattern='^([0-9]+\.[0-9]+)(\.[0-9]+)?(\.([0-9]+))?([_-].*)?$'
   while read -r image name row more; do
     if [[ $image != "$1" ]]; then continue; fi
     version=$(awk -v row="$row" '$1 == row { print $2 }' deploy/images.lock)
-    [[ -n $name && -z $more && $version =~ ^([0-9]+\.[0-9]+\.[0-9]+)(\.([0-9]+))?([_-].*)?$ ]] ||
+    [[ -n $name && -z $more && $version =~ $pattern ]] ||
       fail "ci/image-programs: bad row of $1, or deploy/images.lock has no version of '$row'"
-    version=${BASH_REMATCH[1]}${BASH_REMATCH[3]:+-${BASH_REMATCH[3]}}
-    jq --null-input --arg name "$name" --arg version "$version" '"pkg:bitnami/\($name)@\($version)" as $purl
-      | {"bom-ref": $purl, type: "library", $name, $version, $purl}'
-  done <"$work/programs" |
-    jq --slurp 'select(length > 0) | {bomFormat: "CycloneDX", specVersion: "1.6", version: 1, components: .}'
+    program "$name" "${BASH_REMATCH[1]}${BASH_REMATCH[2]:-.0}${BASH_REMATCH[4]:+-${BASH_REMATCH[4]}}"
+  done <"$work/programs" | as_list
 }
+
+program() { # name, version
+  jq --null-input --arg name "$1" --arg version "$2" '"pkg:bitnami/\($name)@\($version)" as $purl
+    | {"bom-ref": $purl, type: "library", $name, $version, $purl}'
+}
+as_list() { jq --slurp 'select(length > 0) | {bomFormat: "CycloneDX", specVersion: "1.6", version: 1, components: .}'; }
 
 scan_image() { # name
   local list=$lists/$1.cdx.json programs=$work/$1-programs.cdx.json
@@ -110,6 +117,33 @@ scan_image() { # name
     mv "$work/list" "$list"
   fi
   echo "image-scan: wrote build/sbom/$1.cdx.json"
+}
+
+scan_foreign() { # name in deploy/images.lock, name of its program, an old version with a known fault
+  local image programs=$work/$1-programs.cdx.json planted=$work/planted-$1
+  # Without this, a program with a new name in the database would look like a program without a fault.
+  program "$2" "$3" | as_list >"$planted.cdx.json"
+  report "$1" "planted-$1" sbom "$planted.cdx.json"
+  jq --exit-status 'any(.blocks)' "$planted.findings" >"$work/good" || fail "$1: the planted old version $3 of $2 is not found"
+  rm "$planted.findings"
+  image=$(awk -v name="$1" '$1 == name { print $3 }' deploy/images.lock)
+  report "$1" "$1" image --image-src docker --scanners vuln "$image"
+  list_programs "$1" >"$programs" || exit 2
+  report "$1" "$1-programs" sbom "$programs"
+}
+
+# The findings without an exception, CRITICAL first. A name of a maker stands in the marks for code, so it can
+# never call a person, and each unknown character is "_".
+write_open() { # file
+  jq --raw-output --rawfile result "$work/result" --rawfile images deploy/images.lock '
+    ($result | split("\n")) as $red
+    | ($images | split("\n") | map(split(" ") | {key: .[0], value: .[1]}) | map(select(.value)) | from_entries) as $version
+    | map(select("RED  \(.where): \(.text)" as $line | $red | index($line)))
+    | map((if .text | test(", CRITICAL, ") then "CRITICAL" else "HIGH" end) as $level
+      | "\($level) in `\(.where) \($version[.where])`: `\(.text | gsub("[^A-Za-z0-9 .,:()_/~@+-]"; "_") | .[:400])`")
+    | unique
+    | if length > 150 then .[:150] + ["\(length - 150) more. The log of the run has all of them"] else . end
+    | .[]' "$work/blocking" >"$1" || fail "cannot write the open findings"
 }
 
 trivy=$(ci/load-tool.sh trivy) || fail "no trivy"
@@ -142,7 +176,20 @@ case $mode in
       report "$name" "$name" sbom "$(realpath "$file")"
     done
     ;;
-  *) fail "usage: $0 [warn|sbom <file>...]" ;;
+  foreign)
+    [[ $# -eq 2 ]] || fail "usage: $0 foreign <file>"
+    exceptions=ci/exceptions/foreign-images.yaml
+    sed -nE 's/^foreign +//p' "$work/programs" >"$work/foreign"
+    names=$(cut -d ' ' -f 1 "$work/foreign")
+    [[ -n $names ]] || fail "ci/image-programs has no row 'foreign'"
+    awk '{ print $1, $2, $1 }' "$work/foreign" >"$work/programs"
+    # shellcheck disable=SC2086 # Each name is one word.
+    ci/foreign-images.sh $names || fail "an image did not load"
+    load --download-db-only
+    load --download-java-db-only
+    while read -r name program old; do scan_foreign "$name" "$program" "$old" </dev/null; done <"$work/foreign"
+    ;;
+  *) fail "usage: $0 [warn|sbom <file>...|foreign <file>]" ;;
 esac
 
 cat "$work"/*.findings | jq --slurp 'add' >"$work/all"
@@ -153,6 +200,13 @@ ci/check-exceptions.sh "$exceptions" "$work/blocking" >"$work/result" || code=$?
 cat "$work/result"
 summary="$(wc -w <<<"$names") images, $(jq length "$work/blocking") blocking findings"
 echo "image-scan: $summary"
+if [[ $mode == foreign ]]; then
+  write_open "$2"
+  echo "image-scan: $(wc -l <"$2") lines for the issue"
+  # Only a bad exception is red.
+  if [[ $code -le 1 ]] && ! grep -qF "RED  $exceptions: " "$work/result"; then exit 0; fi
+  exit "$code"
+fi
 if [[ $mode == warn && $code -eq 1 ]] && ! grep -qF "RED  $exceptions: " "$work/result"; then
   # GitHub shows this line on the page of the run.
   echo "::warning title=Image scan::$summary. They stop a candidate and a release, not this merge"

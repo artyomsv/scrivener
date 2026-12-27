@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Writes the faults that ci/watch.sh found into one issue (part 11, section 4.7).
 #
-#   ci/watch-issue.sh [--numbers] <file with one fault per line> [<file with one green workflow per line>]
+#   ci/watch-issue.sh [--numbers|--foreign-images] <file with one fault per line> [<file with one green workflow per line>]
 #
 #   --numbers  the lines are warnings of ci/pipeline-report.mjs in two weeks in a row (section 14).
 #              They have an own issue, "Pipeline warning"
+#   --foreign-images  the lines are open findings of "ci/image-scan.sh foreign" (part 09, section 6). Their
+#              issue is "Faults in foreign images"
 #
 # A fault `<name>` is red in ... of the issue and a line `<name>` is green in ... of the second file give
 # the comment "Green again".
@@ -25,6 +27,12 @@ if [[ ${1:-} == --numbers ]]; then
   # shellcheck disable=SC2016 # The marks are Markdown.
   about='`pipeline-numbers.yml` writes here each number with a warning in two weeks in a row (part 11, section 14).'
 fi
+if [[ ${1:-} == --foreign-images ]]; then
+  shift
+  title="Faults in foreign images"
+  # shellcheck disable=SC2016 # The marks are Markdown.
+  about='`foreign-scan.yml` looks each week for known faults with a repaired version in the images of other makers in `deploy/images.lock` (part 09, section 6).'
+fi
 # A stranger can open an issue with the same title, but not as this user.
 author="github-actions[bot]"
 
@@ -35,12 +43,12 @@ fail() {
 
 green=${2:-/dev/null}
 [[ ($# -eq 1 || $# -eq 2 && -f $2) && -f $1 ]] ||
-  fail "usage: $0 [--numbers] <file with one fault per line> [<file with one green workflow per line>]"
+  fail "usage: $0 [--numbers|--foreign-images] <file with one fault per line> [<file with one green workflow per line>]"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # A second wall behind ci/watch.sh: a line with any other character never reaches an issue.
-if grep -qvE '^[A-Za-z0-9 .,:()_/~@`-]{1,500}$' "$1" "$green"; then fail "a line holds a character that is not permitted"; fi
+if grep -qvE '^[A-Za-z0-9 .,:()_/~@`+-]{1,500}$' "$1" "$green"; then fail "a line holds a character that is not permitted"; fi
 sed 's/^/- /' "$1" >"$work/points"
 
 send() { # method, address, name of the value and value...

@@ -1,0 +1,61 @@
+# Part 09, section 6. Looks each week for known faults in the images of other makers that we start and do not
+# build. A finding is not red: one issue tells it. The run is red when the scan did not work or an exception is
+# bad, and then watch.yml tells it.
+name: Foreign scan
+
+on:
+  schedule:
+    - cron: "17 5 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foreign-scan
+  cancel-in-progress: false
+
+# With "shell: bash" a red command before a "|" makes the step red.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  scan:
+    # No scheduled job runs in a fork (part 11, section 3, rule 13).
+    if: github.repository == 'artyomsv/scrivener'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    outputs:
+      open: ${{ steps.scan.outputs.open }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan the foreign images with the newest list of faults
+        id: scan
+        run: |
+          ci/image-scan.sh foreign "$RUNNER_TEMP/open"
+          # As JSON it is one line, so no text can add another output.
+          echo "open=$(jq --raw-input --slurp --compact-output . "$RUNNER_TEMP/open")" >>"$GITHUB_OUTPUT"
+
+  # The only job that writes. It runs only on master, so a try on a branch opens no issue.
+  issue:
+    needs: scan
+    if: github.repository == 'artyomsv/scrivener' && github.ref == 'refs/heads/master'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPEN: ${{ needs.scan.outputs.open }}
+        run: |
+          jq --join-output . <<<"$OPEN" >"$RUNNER_TEMP/open"
+          ci/watch-issue.sh --foreign-images "$RUNNER_TEMP/open"
