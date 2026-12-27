@@ -15,9 +15,9 @@ import java.util.UUID;
 
 /** The passed check of an action, from the head of its request (docs/spec/01, section 14). */
 @Singleton
-class FreshChecks {
+public class FreshChecks {
 
-    static final String HEADER = "X-Docvault-Check";
+    public static final String HEADER = "X-Docvault-Check";
 
     private static final String EXPECTED = FreshChecks.class.getName();
     private static final String USED = EXPECTED + ".used";
@@ -40,6 +40,11 @@ class FreshChecks {
         this.checks = checks;
     }
 
+    /** Also for a wrong value, so such a request never counts as one without a check. */
+    public static boolean isNamed(RoutingContext context) {
+        return context.request().headers().contains(HEADER);
+    }
+
     static void expect(RoutingContext context, Expected expected) {
         context.put(EXPECTED, expected);
     }
@@ -54,7 +59,7 @@ class FreshChecks {
      * Idempotency-Key, it belongs into "create" of Idempotency: a repeated request has a used
      * check.
      */
-    void use(Tx tx, CheckPurpose purpose) {
+    public void use(Tx tx, CheckPurpose purpose) {
         RoutingContext context = request.getCurrent();
         Expected expected = context.get(EXPECTED);
         if (expected == null || !expected.purposes().contains(purpose)) {

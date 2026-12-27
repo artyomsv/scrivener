@@ -149,6 +149,48 @@ describe("the fields", () => {
     expect(document.activeElement).toBe(field(2));
   });
 
+  it("go on at the end of a word when 4 characters stay", async () => {
+    await show();
+    field(1).focus();
+    fireEvent.input(field(1), {
+      target: { value: "00-0g" },
+      isComposing: true,
+    });
+    expect(document.activeElement).toBe(field(1));
+    fireEvent.compositionEnd(field(1));
+    expect(field(1).value).toBe("000g");
+    expect(document.activeElement).toBe(field(2));
+  });
+
+  it("are marked by the characters that count", async () => {
+    await show();
+    typeAll(RECOVERY_KEY);
+    fireEvent.input(field(1), {
+      target: { value: "00-0" },
+      isComposing: true,
+    });
+    submit();
+    await waitFor(() => {
+      expect(invalid()).toEqual([1]);
+    });
+  });
+
+  it("take a part of a group at the cursor", async () => {
+    await show();
+    type(1, "ad");
+    field(1).focus();
+    field(1).setSelectionRange(1, 1);
+    paste(1, "b-c");
+    expect(field(1).value).toBe("aBCd");
+    expect(field(1).selectionStart).toBe(3);
+    expect(document.activeElement).toBe(field(1));
+    // Selected text goes away, as in each field.
+    field(1).setSelectionRange(2, 4);
+    paste(1, "EF");
+    expect(field(1).value).toBe("aBEF");
+    expect(document.activeElement).toBe(field(2));
+  });
+
   it.each([RECOVERY_KEY, RECOVERY_KEY.toLowerCase().replaceAll("-", " ")])(
     "take a full key in any field",
     async (key) => {

@@ -97,7 +97,7 @@ class DocumentChangeSecretsTest {
 
     /** The planted fault: a document that nobody locked. The test above would see it. */
     @Test
-    void aReadableNameIsFound() {
+    void aReadableNameIsFound() throws Exception {
         String name = "CANARY-planted-document";
         Ids ids = users.asUser(sub, DocumentRows::add);
         byte[] frame = new DocumentFormat().write(DocumentRows.wholeFile(ids.upload(), name));

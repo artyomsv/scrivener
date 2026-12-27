@@ -1828,11 +1828,13 @@ The index entry is removed in memory at once, and the next `IndexSave` writes it
 
 ### 14.2 Account
 
+POST `/api/account/deletion` does this in one transaction: it locks the rows of the vault and of the user, uses the check or tests the login, inserts the task, sets `app_user.state` = `CLOSING`, deletes all rows of `session.vault_session` of the user (`ACCOUNT_CLOSING`), and writes the log line `ACCOUNT_DELETION_PLANNED`. This line is there also for a deletion at once, whose `due_at` is now. After the commit the open vault leaves the memory. `vault.state` stays as it is until the step `LOCKED_OUT`, so a cancel needs to know nothing about it.
+
 The task has one step after the other. Each step can be repeated. `DeletionRun` finds it with the worker role, and then works with the `sub` of the task.
 
 | Step reached | Work |
 |---|---|
-| `LOCKED_OUT` | `app_user.state` and `vault.state` = `CLOSING`; delete all rows in `session.*` of the user; cancel all jobs; drop the open vault |
+| `LOCKED_OUT` | `vault.state` = `CLOSING`; `app_user.state` is it already; delete all rows in `session.*` of the user; cancel all jobs; drop the open vault |
 | `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data |
 | `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). An object of a failed write keeps its time (14.1), so this step waits for it |
 | `ROWS` | Delete `job` rows, then `vault.vault` (cascade), `ai_month`, `consent`, `idempotency_key` |
@@ -1843,7 +1845,7 @@ After the last step, no row with this `sub` is left, except `corpus.corpus_event
 
 **A gap is open:** the entry comes at the end. A restore of a backup from before the deletion brings the account back when the last step was not reached. The plan is to write the entry directly after the commit of `KEYS`. It must not come earlier: only a planned deletion can be cancelled, and an entry for an account that stays would delete it after a restore. This must be done before the first account deletion runs (artyomsv/scrivener#314).
 
-A planned deletion (L07) has the state `PLANNED` and `due_at = now() + 7 days`. Cancel sets `CANCELLED` and is possible only in `PLANNED`.
+A planned deletion (L07) has the state `PLANNED` and `due_at = now() + 7 days`. Cancel is possible only in `PLANNED`. In one transaction it sets `CANCELLED` and `app_user.state` = `ACTIVE`, and writes the log line `ACCOUNT_DELETION_CANCELLED`. The vault is locked then, and each key still opens it.
 
 ### 14.3 Delete list
 

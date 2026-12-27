@@ -12,7 +12,9 @@ import docvault.service.db.PoolSettings;
 import docvault.service.db.StoredRow;
 import docvault.service.document.DocumentRows;
 import docvault.service.document.UploadRows;
+import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
+import docvault.service.ops.TestFlag;
 import docvault.service.period.TestPeriods;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
@@ -36,6 +38,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -101,6 +104,8 @@ class IsolationTest {
     @Inject TestClock clock;
     @Inject OpenVaults vaults;
 
+    private TestFlag deletion;
+
     @BeforeAll
     static void readTheFiles() throws IOException {
         all = ApiOperation.all();
@@ -108,9 +113,15 @@ class IsolationTest {
         entries = IsolationList.ofTheProduct();
     }
 
+    @BeforeEach
+    void turnTheFlagsOn() {
+        deletion = TestFlag.on(Features.ACCOUNT_DELETION);
+    }
+
     /** Else the tests after this one find no place. */
     @AfterEach
     void closeTheVaults() {
+        deletion.close();
         TestPlaces.free(vaults);
     }
 
