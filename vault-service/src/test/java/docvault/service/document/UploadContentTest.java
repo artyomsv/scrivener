@@ -3,7 +3,6 @@ package docvault.service.document;
 import static docvault.service.document.UploadCall.answer;
 import static docvault.service.document.UploadCall.assertRefused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestUsers;
@@ -26,8 +25,6 @@ import jakarta.inject.Inject;
 import java.io.ByteArrayInputStream;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -286,11 +283,7 @@ class UploadContentTest {
     }
 
     private void waitFor(String id, String expected) throws InterruptedException {
-        Instant end = Instant.now().plus(Duration.ofSeconds(20));
-        while (!state(id).equals(expected)) {
-            assertTrue(Instant.now().isBefore(end), () -> state(id));
-            Thread.sleep(50);
-        }
+        UploadRows.waitFor(users, sub, id, expected);
     }
 
     private String state(String id) {

@@ -145,7 +145,7 @@ spotless = { id = "com.diffplug.spotless", version = "check" }
 errorprone = { id = "net.ltgt.errorprone", version = "check" }
 ```
 
-`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files.
+`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files. `ci/calico.yaml` is a foreign file that nobody changes: each of its images must have its version and digest in `deploy/images.lock`.
 
 **Quarkus stays on 3.40.** It is the newest line with long support: fixes [until 30.09.2027](https://quarkus.io/releases). Quarkus 4.0 has no long support and gets them only until 27.01.2027. So we take each patch of 3.40, and Dependabot offers no version from 3.41 on, for the BOM and the plugin (part 11, section 4.9). The move to a Quarkus 4 with long support is an own piece of work before the end date (section 22). It changes this text, the catalogue and the `ignore` entry together.
 
@@ -359,7 +359,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | `sandbox-runner` | same | 10011 | yes | `/tmp` in memory, 64 MB (T) |
 | `gateway` | small image with glibc, CA files and an own Java runtime from `jlink`. Also holds `sandbox-probe` | 10002 | **no** | `/tmp` in memory, 16 MiB (T) |
 | `agent` | same base as `gateway` | 10001 | **no** | `/work`, `/tmp` in memory |
-| `docproc` | empty; only the files that the program needs, taken from Python slim. Content: part 04, section 20 | 10001 | **no**; also no package manager, no program curl, wget or git, no compiler. The library `libcurl` comes with ClamAV (part 04, 20.1) | `/work`, `/tmp` in memory |
+| `docproc` | empty; only the files that the program needs, taken from Python slim. Content: part 04, section 20 | 10001 | **no**; also no package manager, no program curl, wget or git, no compiler. ClamAV is only the program `clamscan` | `/work`, `/tmp` in memory |
 | `ops-tools` | PostgreSQL 18 client, `rclone`, `age` | 10012 | yes | `/tmp` in memory |
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
@@ -1105,7 +1105,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `recordType` | Table of a locked record, only with the event `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `object_garbage_stopped` it holds the reason (02, section 12.3). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
 | `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
@@ -1113,13 +1113,14 @@ One JSON object per line to standard output. **Only** these fields:
 | `packId`, `rule` | ID of a pack; number of a rule for packs (README, section 16). Only with the event `pack_answer_refused`. No `rule` if the pack ended with an exception | `test-pack`, `5` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
+| `files`, `withoutRow`, `due`, `otherKeys` | numbers of objects in the bucket `vault` (02, section 12.3), only with the events `object_garbage_counted` and `object_garbage_stopped` | `1000`, `1`, `0`, `0` |
 
 Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID, a method ID and a period ID are random and tell nothing without the database.
 
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1411,7 +1412,7 @@ Always look first. **Before `--real`, compare `count`:**
 | The two buckets need two different `--replace` | Take new buckets. Else delete one `installation.json` by hand, and look again |
 | The code is `unreachable`, `access_denied` or another fault of S3 | It is no answer about the marker. Repair the storage, the key or the name first |
 
-**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row, so the weekly clean-up would delete them; only its brake (02, section 12.3) protects them. This brake is not built yet.
+**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row. For now the service only counts them. When it also deletes them, they stay for 35 days after the new marker, and then only the brake protects them (02, section 12.3).
 
 What `after-restore.sql` does, and why:
 

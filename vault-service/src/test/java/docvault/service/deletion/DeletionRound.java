@@ -23,10 +23,21 @@ public final class DeletionRound {
               FROM old
             """;
 
+    private static final String EARLIER_FILES =
+            """
+            UPDATE vault.stored_object SET delete_after = delete_after - make_interval(mins => ?)
+             WHERE state = 'DELETE_PENDING'
+            """;
+
     private DeletionRound() {}
 
-    /** For all tasks of the user of this transaction. */
+    /**
+     * For all tasks and marked files of the user of this transaction.
+     *
+     * @return the number of tasks
+     */
     public static int letPass(Tx tx, int minutes) {
+        tx.update(EARLIER_FILES, statement -> statement.setInt(1, minutes));
         return tx.update(EARLIER, statement -> statement.setInt(1, minutes));
     }
 

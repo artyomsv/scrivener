@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -143,6 +144,29 @@ class ObjectStoreFaultTest {
                     S3ObjectStore store = server.open()) {
                 assertFault(StoreFault.OTHER, () -> store.list(Optional.empty(), 10));
             }
+        }
+    }
+
+    @Test
+    void aListThatBreaksAtItsSecondPageIsNoEnd() throws IOException, GeneralSecurityException {
+        StandInStore.Answer first =
+                StandInStore.text(
+                        200, unfinishedList("<Contents><Key>o/" + NAME + "</Key></Contents>"));
+        AtomicInteger requests = new AtomicInteger();
+        StandInStore.Answer firstThenNone =
+                exchange ->
+                        (requests.incrementAndGet() == 1
+                                        ? first
+                                        : StandInStore.refusal(503, "SlowDown"))
+                                .give(exchange);
+        AtomicInteger pages = new AtomicInteger();
+        try (StandInStore server = new StandInStore(firstThenNone);
+                S3ObjectStore store = server.open()) {
+            assertFault(
+                    StoreFault.OTHER,
+                    () -> store.fileList().visit(1, page -> pages.incrementAndGet() > 0));
+
+            assertEquals(1, pages.get());
         }
     }
 
