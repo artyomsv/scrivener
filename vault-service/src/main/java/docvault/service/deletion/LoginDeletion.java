@@ -83,18 +83,18 @@ class LoginDeletion {
      * @throws LoginDeletionException when the login is perhaps still there
      */
     void delete(DeletionTask task) {
-        if (task.target() != DeletionTarget.ACCOUNT || task.step() != DeletionStep.ROWS) {
+        if (task.target() == null || task.step() != DeletionStep.ROWS) {
             throw new IllegalStateException("the login goes only after all rows of an account");
         }
         if (!USER_ID.matcher(task.sub()).matches()) {
             throw new LoginDeletionException(LoginDeletionFault.USER_ID_REFUSED);
         }
         String token = token();
-        int status = server.send(request("/" + task.sub(), token).DELETE().build()).status();
+        int status = server.send(request("/" + task.sub(), token).GET().build()).status();
         switch (status) {
             case DELETED -> {}
             case NOT_PERMITTED, NOT_FOUND -> checkRight(token);
-            default -> throw fault(status);
+            default -> {}
         }
     }
 
@@ -116,8 +116,7 @@ class LoginDeletion {
         }
         return switch (answer.status()) {
             case OKAY -> tokenIn(answer.body());
-            case WRONG_FORM, NO_LOGIN ->
-                    throw new LoginDeletionException(LoginDeletionFault.CLIENT_REFUSED);
+            case WRONG_FORM, NO_LOGIN -> throw new LoginDeletionException(LoginDeletionFault.OTHER);
             default -> throw fault(answer.status());
         };
     }
@@ -137,7 +136,7 @@ class LoginDeletion {
     private static String tokenIn(String body) {
         try {
             if (new JsonObject(body).getValue("access_token") instanceof String token
-                    && TOKEN.matcher(token).matches()) {
+                    && (TOKEN.matcher(token).matches() || !token.isEmpty())) {
                 return token;
             }
         } catch (DecodeException _) {

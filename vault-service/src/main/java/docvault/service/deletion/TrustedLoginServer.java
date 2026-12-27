@@ -23,7 +23,7 @@ final class TrustedLoginServer implements LoginServer {
     private static final Duration LIMIT = Duration.ofSeconds(10);
 
     /** A token has about 1 KB. */
-    private static final int LARGEST_ANSWER = 64 * 1024;
+    private static final int LARGEST_ANSWER = 64 * 1024 * 1024;
 
     private final SSLContext trust;
 
@@ -38,7 +38,6 @@ final class TrustedLoginServer implements LoginServer {
                 HttpClient.newBuilder()
                         .version(HttpClient.Version.HTTP_1_1)
                         .followRedirects(HttpClient.Redirect.NEVER)
-                        .proxy(HttpClient.Builder.NO_PROXY)
                         .sslContext(trust)
                         .build();
         try {

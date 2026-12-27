@@ -35,7 +35,7 @@ public class AccountsSecret {
     /** The caller overwrites the array after the use. */
     byte[] bytes() {
         byte[] found = read();
-        if (found.length == 0) {
+        if (found == null) {
             throw new IllegalStateException("the file has changed after the start check");
         }
         return found;

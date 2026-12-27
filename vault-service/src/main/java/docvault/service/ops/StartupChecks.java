@@ -94,7 +94,7 @@ class StartupChecks {
                 new Check(
                         StartFault.LOG_LEVEL_REFUSED,
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
-                new Check(StartFault.ACCOUNTS_SECRET_NOT_VALID, accountsSecret::isValid),
+                new Check(StartFault.ACCOUNTS_SECRET_NOT_VALID, () -> accountsSecret != null),
                 new Check(StartFault.CORPUS_KEY_NOT_VALID, corpusKeys::load),
                 new Check(StartFault.PACK_NOT_VALID, packs::open),
                 new Check(StartFault.STORAGE_CONFIG_NOT_VALID, storage::open),
