@@ -105,7 +105,7 @@ public final class TestObjectStore implements AutoCloseable {
     }
 
     /** As in the product: closed for writes until somebody asks for the marker. */
-    S3ObjectStore openUnknown(String bucket) {
+    public S3ObjectStore openUnknown(String bucket) {
         return S3ObjectStore.open(settings(bucket, appKey), lookup());
     }
 
@@ -116,7 +116,7 @@ public final class TestObjectStore implements AutoCloseable {
         return store;
     }
 
-    S3DeleteList openUnknownList(String bucket) {
+    public S3DeleteList openUnknownList(String bucket) {
         return S3DeleteList.open(settings(bucket, appKey), lookup());
     }
 

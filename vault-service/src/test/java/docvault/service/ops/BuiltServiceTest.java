@@ -93,7 +93,7 @@ class BuiltServiceTest {
 
     /**
      * The service of another test can hold the lock of the shared database. That gives a line, and
-     * the missing storage gives one too.
+     * the missing storage gives one for each work that asks it.
      */
     private static List<JsonObject> linesOf(BuiltService service) throws IOException {
         return service.output()
@@ -101,6 +101,7 @@ class BuiltServiceTest {
                 .map(JsonObject::new)
                 .filter(line -> !line.getString("event").startsWith("instance_lock_"))
                 .filter(line -> !line.getString("event").equals("storage_away"))
+                .filter(line -> !line.getString("event").equals("object_purge_failed"))
                 .toList();
     }
 
