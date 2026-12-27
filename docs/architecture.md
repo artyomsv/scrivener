@@ -438,4 +438,4 @@ Deleting an account (FR-16), in this order. Each step can be repeated:
 
 **Delete list:** it is stored outside the database backup: vault ID, record or method ID, time; for 40 days (T). After a restore it is applied before any login. If an unlock method was replaced after the backup, the old one is refused, and the key change runs again at the next unlock with the other method. The user then makes the missing method new. The restore test proves this.
 
-Deleting one document deletes its data keys first, then the file. The original file of a split scan stays until the last of its documents is deleted.
+Deleting one document deletes its data keys and rows first, then writes its entry in the delete list, then deletes the file. So a restore does not bring it back while the file waits. The original file of a split scan stays until the last of its documents is deleted.

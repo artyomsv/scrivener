@@ -43,8 +43,8 @@ class LateFileTest {
 
         test.run().round();
         assertEquals("0 0 0 1 0", test.counts(user));
-        assertEquals(List.of("ROWS RUNNING"), test.states(user));
-        assertTrue(test.list.entries.isEmpty());
+        assertEquals(List.of("LISTED RUNNING"), test.states(user));
+        assertEquals(1, test.list.entries.size());
         test.store.files.put(upload.name(), new byte[1]);
 
         TestPurge.passMinutes(

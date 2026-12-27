@@ -1358,7 +1358,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 
 | Step | Action |
 |---|---|
-| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in. If the old database still answers, write down each `vault.deletion_task` in `RUNNING`: its entry is not in the delete list yet. Step 9 needs these notes |
+| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in. If the old database still answers, write down each `vault.deletion_task` in `RUNNING` whose step is not `LISTED`: its entry is not in the delete list yet. Step 9 needs these notes. **If it does not answer, a gap stays:** a record that a user deleted in the last minute before the fault can come back, and also each one that was deleted while S3 or the bucket `control` was away (`deletion_run_failed` or `storage_away` in the log). Nobody can see which records. So tell the users the time of the fault, and ask them to look at what they deleted shortly before it |
 | 2 | Make an empty database server. Run `db-init` (roles are not in a dump) |
 | 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
 | 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |

@@ -197,8 +197,8 @@ class DeletionStepsTest {
 
         // Nobody can open the file any more, although S3 still has it.
         assertEquals("0 0 0 1 1", test.counts(user));
-        assertEquals(List.of("ROWS RUNNING"), test.states(user));
-        assertTrue(test.list.entries.isEmpty());
+        assertEquals(List.of("LISTED RUNNING"), test.states(user));
+        assertEquals(1, test.list.entries.size());
         assertEquals(1, lines.size());
         assertEquals("deletion_run_failed", lines.getFirst().getString("event"));
         assertEquals("unreachable", lines.getFirst().getString("failureCode"));
@@ -217,6 +217,7 @@ class DeletionStepsTest {
         test.list.fault = Optional.of(StoreFault.ACCESS_DENIED);
         LogLines.of(() -> test.run().round());
         assertEquals(List.of("OBJECTS RUNNING"), test.states(user));
+        assertTrue(test.store.files.isEmpty());
 
         test.list.fault = Optional.empty();
         test.run().round();
@@ -249,7 +250,7 @@ class DeletionStepsTest {
 
         test.run().round();
         assertEquals("0 0 0 1 0", test.counts(user));
-        assertEquals(List.of("ROWS RUNNING"), test.states(user));
+        assertEquals(List.of("LISTED RUNNING"), test.states(user));
 
         // The write ends: it finds no upload and gives its file up.
         test.store.files.put(young.name(), new byte[1]);
