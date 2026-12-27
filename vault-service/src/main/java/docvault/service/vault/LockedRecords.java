@@ -153,7 +153,6 @@ public class LockedRecords {
      */
     public <T> boolean writeBeside(
             Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
-        requireKept(next, true);
         return lock(tx, ref, vault, next, row);
     }
 

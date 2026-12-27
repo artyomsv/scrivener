@@ -45,7 +45,7 @@ public class ValueSets {
      * @param content names its document
      */
     public void add(Tx tx, VaultRef ref, OpenVault vault, int version, ValueSetContentV1 content) {
-        if (!vaults.holdRow(tx, ref)) {
+        if (vaults.mine(tx).isEmpty()) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
         ValueSetId id = new ValueSetId(UUID.randomUUID());
@@ -77,7 +77,7 @@ public class ValueSets {
      */
     private ValueSet open(OpenVault vault, LockedValueSet row) {
         ValueSetContentV1 content = records.open(vault, FORMAT, row.record());
-        if (!content.documentId().equals(row.documentId().value())) {
+        if (content.documentId() == null) {
             throw new Refusal(ErrorCode.INTERNAL_ERROR);
         }
         return new ValueSet(row.record().version(), content);

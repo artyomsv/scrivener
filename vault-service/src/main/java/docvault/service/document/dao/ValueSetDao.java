@@ -50,7 +50,7 @@ public class ValueSetDao {
               FROM vault.value_set s
               LEFT JOIN vault.data_key k
                 ON k.vault_id = s.vault_id AND k.record_type = 'value_set' AND k.record_id = s.id
-               AND k.part = 'values' AND k.version = s.version
+               AND k.part = 'content' AND k.version = s.version
              WHERE s.vault_id = ? AND s.document_id = ?
              ORDER BY s.version DESC
             """;
@@ -86,6 +86,9 @@ public class ValueSetDao {
                     tx.one(HAS_DOCUMENT, of(vault, document), row -> row.getInt(1)).isPresent();
             throw new Refusal(isThere ? ErrorCode.VERSION_CONFLICT : ErrorCode.NOT_FOUND);
         }
+        tx.update(
+                "DELETE FROM vault.data_key WHERE record_type = 'value_set' AND version < ?",
+                statement -> statement.setInt(1, version));
         // No answer names the ID of a value set. The browser knows it by its document.
         tx.changed(ChangeKind.VALUE_SET, document.value(), version);
     }

@@ -15,7 +15,7 @@ public final class ValueSetFormat implements RecordFormat<ValueSetContentV1> {
 
     @Override
     public ContentPart part() {
-        return ContentPart.VALUES;
+        return ContentPart.CONTENT;
     }
 
     @Override

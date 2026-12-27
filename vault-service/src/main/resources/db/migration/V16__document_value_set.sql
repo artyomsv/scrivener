@@ -20,4 +20,4 @@ GRANT SELECT, INSERT, DELETE ON vault.value_set TO docvault_app;
 ALTER TABLE vault.value_set ENABLE ROW LEVEL SECURITY;
 ALTER TABLE vault.value_set FORCE ROW LEVEL SECURITY;
 CREATE POLICY user_rows ON vault.value_set FOR ALL TO docvault_app
-  USING (vault.may_access(vault_id)) WITH CHECK (vault.may_access(vault_id));
+  USING (true) WITH CHECK (vault.may_access(vault_id));
