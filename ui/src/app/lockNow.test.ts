@@ -183,7 +183,7 @@ it("a late answer has deleted the cookie of a new session, so the page locks aga
   client.setQueryData(keys.document("TEST"), "CANARY-1");
   server.lock();
   await lock;
-  expect(lockedPage()).toEqual({ isLocked: true });
+  expect(lockedPage()).toEqual({ isLocked: true, isSure: true });
   expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
 });
 
