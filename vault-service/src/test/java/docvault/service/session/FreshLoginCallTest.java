@@ -112,6 +112,16 @@ class FreshLoginCallTest {
         assertEquals(List.of(), SessionCall.vaultCookies(answer));
     }
 
+    @Test
+    void theLanguageStaysWhenTheOldLoginEnds() throws Exception {
+        for (String language : List.of("de", "en")) {
+            String path = FRESH_LOGIN + "&ui_locales=" + language;
+
+            assertEquals(path, locationOf(logIn("TEST-sid", OLD).get(path)));
+            assertStays(logIn("TEST-sid", FRESH).get(path));
+        }
+    }
+
     /** Keycloak was asked a short time ago, or the person opens the address again. */
     @Test
     void aFreshLoginGoesToTheStartPage() throws Exception {
@@ -122,6 +132,7 @@ class FreshLoginCallTest {
     void withoutThePromptAnOldLoginStays() throws Exception {
         assertStays(logIn("TEST-sid", OLD).get(LOGIN));
         assertStays(logIn("TEST-sid", OLD).get(LOGIN, "Sec-Fetch-Site", "cross-site"));
+        assertStays(logIn("TEST-sid", OLD).get(LOGIN + "?ui_locales=de"));
     }
 
     /** Else each web page could end the login of a person. */
@@ -129,10 +140,12 @@ class FreshLoginCallTest {
     void anotherSiteCannotEndTheLogin() throws Exception {
         TestBrowser browser = logIn("TEST-sid", OLD);
 
-        HttpResponse<String> answer = browser.get(FRESH_LOGIN, "Sec-Fetch-Site", "cross-site");
+        for (String path : List.of(FRESH_LOGIN, FRESH_LOGIN + "&ui_locales=de")) {
+            HttpResponse<String> answer = browser.get(path, "Sec-Fetch-Site", "cross-site");
 
-        assertRefused(403, "origin_refused", answer);
-        assertEquals(List.of(), answer.headers().allValues("Set-Cookie"));
+            assertRefused(403, "origin_refused", answer);
+            assertEquals(List.of(), answer.headers().allValues("Set-Cookie"));
+        }
         assertEquals(302, browser.get(FRESH_LOGIN, "Sec-Fetch-Site", "same-origin").statusCode());
     }
 

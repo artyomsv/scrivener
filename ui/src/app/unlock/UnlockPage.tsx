@@ -27,6 +27,7 @@ import { LOGOUT_PATH } from "../shell/navigation";
 import { isDamaged, noticeOf, secondsToWait } from "./unlockFault";
 import styles from "./UnlockPage.module.css";
 import { useUnlock } from "./useUnlock";
+import { useWaitFocus } from "./useWaitFocus";
 import { WaitToUnlock } from "./WaitToUnlock";
 
 const REASONS: Readonly<Record<LockReason, string>> = {
@@ -118,6 +119,7 @@ function Foot(): ReactElement {
 export function UnlockPage({ appName }: { appName: string }): ReactElement {
   const text = useText();
   const heading = useRef<HTMLHeadingElement>(null);
+  const main = useRef<HTMLDivElement>(null);
   const { isOpen, lastTry, start, opened, stopped } = useUnlock();
   const { number, fault, kind } = lastTry;
   const form = useRef<HTMLDivElement>(null);
@@ -131,8 +133,14 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
 
   // The field is gone, and the focus must not get lost.
   useEffect(() => {
-    if (hasNoField) heading.current?.focus();
-  }, [hasNoField]);
+    if (isOff) heading.current?.focus();
+  }, [isOff]);
+  useWaitFocus({
+    part: "UNLOCK",
+    isWaiting: wait !== undefined,
+    heading,
+    place: main,
+  });
   // The button that the person pressed is gone.
   useEffect(() => {
     if (chosen === undefined) return;
@@ -148,7 +156,7 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
   if (isOpen) return <Navigate to={HOME} replace />;
   return (
     <div className={styles["page"]} data-theme="dark">
-      <div className={styles["main"]}>
+      <div ref={main} className={styles["main"]}>
         <LockWord />
         <h1 ref={heading} tabIndex={-1}>
           {text("unlock.title")}

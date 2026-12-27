@@ -108,6 +108,7 @@ const UNLOCK = "Unlock your vault";
 
 // The first load of a file can take longer than a test waits for a heading.
 beforeAll(async () => {
+  await import("./settings/settings");
   await import("./setup/setup");
   await import("./unlock/unlock");
 });
@@ -127,7 +128,7 @@ describe("the guard", () => {
     ["NO_VAULT", "/documents", "/setup", "Set up your vault"],
     ["LOCKED", "/documents", "/unlock", UNLOCK],
     ["OPEN", "/documents", "/documents", "Documents"],
-    ["CLOSING", "/documents", "/settings/account", "Account"],
+    ["CLOSING", "/documents", "/settings/account", "Settings"],
   ])("in %s, %s shows %s", async (state, path, shown, name) => {
     user(state);
     const router = await open(path);
@@ -261,7 +262,7 @@ describe("the shell", () => {
   it("is not around the privacy page while the account is deleted", async () => {
     user("CLOSING");
     const router = await open("/settings/account");
-    await heading("Account");
+    await heading("Settings");
     await act(() => router.navigate("/privacy"));
     await heading("Privacy");
     expect(router.state.location.pathname).toBe("/privacy");
