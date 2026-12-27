@@ -28,6 +28,7 @@ class SetUpRelock {
     private final KeyChangeStart start;
     private final UnlockMethodDao methods;
     private final MethodLists lists;
+    private final MethodLabels labels;
     private final DataKeyDao dataKeys;
     private final KeyChangeDao changes;
 
@@ -36,11 +37,13 @@ class SetUpRelock {
             KeyChangeStart start,
             UnlockMethodDao methods,
             MethodLists lists,
+            MethodLabels labels,
             DataKeyDao dataKeys,
             KeyChangeDao changes) {
         this.start = start;
         this.methods = methods;
         this.lists = lists;
+        this.labels = labels;
         this.dataKeys = dataKeys;
         this.changes = changes;
     }
@@ -60,9 +63,12 @@ class SetUpRelock {
         list.methods().stream()
                 .filter(method -> method.state() != MethodState.ACTIVE)
                 .forEach(method -> start.remove(tx, vault.ref(), method));
+        OurList staying = list.onlyActive();
+        // The old vault key goes with this transaction, so nobody could open such a key later.
+        labels.deleteKeysOfDamaged(tx, vault.ref(), old, staying.methods());
         VaultRow current = start.nextEpoch(tx, vault.ref());
         VaultRef ref = current.ref();
-        OurList sealed = start.sealAgain(tx, list.onlyActive(), current, next);
+        OurList sealed = start.sealAgain(tx, staying, current, next);
         changes.start(tx, ref, KeyChangeKind.RELOCK, dataKeys.countOld(tx, ref));
         changes.addDone(tx, ref, lockDataKeys(tx, ref, old, next));
         if (!changes.finishRelock(tx, ref)) {
