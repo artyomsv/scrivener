@@ -2,7 +2,6 @@ package docvault.service.job;
 
 import docvault.service.web.ErrorCode;
 import docvault.service.web.ErrorMapper;
-import docvault.service.web.LateClose;
 import docvault.service.web.Refusal;
 import docvault.service.web.RequestLog;
 import io.vertx.core.Future;
@@ -141,11 +140,11 @@ final class InternalServer implements AutoCloseable {
                 throw new IllegalStateException("The handler gave no answer");
             }
             if (!call.body().dropRest()) {
-                LateClose.begin(context);
+                context.request().connection().close();
             }
         } catch (Throwable e) {
             if (!call.body().dropRest()) {
-                LateClose.afterAnswer(context);
+                ErrorMapper.closeAfterAnswer(context);
             }
             context.fail(e);
         }

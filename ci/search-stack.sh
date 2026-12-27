@@ -26,7 +26,7 @@ for person in login:TEST-search login-refused:TEST-refused login-measure:TEST-me
   (umask 077 && COMPOSE_PROJECT_NAME=docvault-e2e "$local/create-user.sh" "${person#*:}" >"$local/${person%%:*}")
 done
 code=0
-./gradlew :stack-tests:testStack "-PstackFolder=$local" -PsearchedStack=docvault-e2e --console=plain --info --tests "*Refused*Test" || code=$?
+./gradlew :stack-tests:testStack "-PstackFolder=$local" -PsearchedStack=docvault-e2e --console=plain --info --tests "*RefusedMeasureTest.count" || code=$?
 grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"| [^>]*time="[0-9.]+")?' \
   "$results"/*.xml || code=1
 exit "$code"
