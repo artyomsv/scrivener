@@ -107,7 +107,8 @@ class VaultIndexLifeTest {
     private VaultRef open(String user) {
         VaultRef vault = rows.users.load(user);
         try (KeyBytes key = KeyBytes.random()) {
-            vaults.open(vault, user, key, () -> rows.addSession(user, TestMemory.IDLE));
+            vaults.open(
+                    vault, user, VaultKeys.only(key), () -> rows.addSession(user, TestMemory.IDLE));
         }
         return vault;
     }

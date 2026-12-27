@@ -10,11 +10,13 @@ export const KEY_ICONS: Readonly<Record<MethodKind, IconName>> = {
 /** "Recovery key no. 1". The number is there only when the vault is open and its content can be read. */
 export function keyTitle(
   text: TextFunction,
-  { kind, keyNumber, contentDamaged = false }: MethodView,
+  { kind, keyNumber, contentDamaged, oldKeyMissing }: MethodView,
   isOpen: boolean,
 ): string {
   if (kind === "VAULT_CODE") return text("keys.vault_code");
-  if (!isOpen || contentDamaged) return text("keys.recovery_key");
+  if (!isOpen || contentDamaged === true || oldKeyMissing === true) {
+    return text("keys.recovery_key");
+  }
   // Part 03, section 9.1: a missing number is 1.
   return text("keys.recovery_key_number", { number: keyNumber ?? 1 });
 }

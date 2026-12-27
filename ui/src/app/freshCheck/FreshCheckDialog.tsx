@@ -22,6 +22,7 @@ const FOR_THE_PAGE = new Set([
   "account_closing",
   "state_conflict",
   "key_change_running",
+  "key_change_stopped",
 ]);
 
 function isForThePage(fault: unknown): fault is Error {

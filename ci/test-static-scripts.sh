@@ -2,6 +2,8 @@
 # Tests ci/format.sh, ci/lint.sh, ci/wrapper-check.sh and ci/load-tool.sh in a copy of this
 # repository: first the clean copy, then planted faults. Needs Java, Node and the network.
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 cd "$(dirname "$0")/.."
 
 work=$(mktemp -d)

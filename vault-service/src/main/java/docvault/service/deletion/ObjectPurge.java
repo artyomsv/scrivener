@@ -2,11 +2,7 @@ package docvault.service.deletion;
 
 import docvault.service.db.Sql;
 import docvault.service.document.UploadLimits;
-import docvault.service.log.CodeField;
-import docvault.service.log.Field;
-import docvault.service.log.LogEvent;
-import docvault.service.log.NumberField;
-import docvault.service.log.SafeLog;
+import docvault.service.ops.Features;
 import docvault.service.ops.InstanceGuard;
 import docvault.service.storage.DeleteList;
 import docvault.service.storage.DeleteListFile;
@@ -34,11 +30,13 @@ import java.util.function.Supplier;
 /**
  * Deletes for ever what is over (docs/spec/02, sections 12.3 and 14.4): marked files of all vaults,
  * writes that never ended, and old files of the delete list. It works at the start and then once a
- * day, only with the worker role and only in the instance with the lock.
+ * day, only with the worker role and only in the instance with the lock. Files of failed writes
+ * take the room of their vault, so a small round looks for them each minute.
  *
  * <p>The database says which stored file goes, and never a list of S3. Its row goes after S3
  * confirmed the deletion. So after a fault or a stop the next round finds the row and does the
- * rest. At the end it lets {@link UnknownFiles} count the files that no row names.
+ * rest. At the end it lets {@link UnknownFiles} count the files that no row names, and delete the
+ * old ones when a flag permits it.
  */
 @Singleton
 public class ObjectPurge implements AutoCloseable {
@@ -49,6 +47,8 @@ public class ObjectPurge implements AutoCloseable {
     static final Duration DAY = Duration.ofDays(1);
     static final Duration PAUSE_AFTER_A_FAULT = Duration.ofHours(1);
     static final Duration PAUSE_WITHOUT_THE_LOCK = Duration.ofMinutes(1);
+    static final Duration MINUTE = Duration.ofMinutes(1);
+    static final Duration PAUSE_AFTER_A_SMALL_FAULT = Duration.ofMinutes(5);
 
     /** L72. A restore of the oldest backup needs each entry since then. */
     static final Duration BACKUPS_KEPT = Duration.ofDays(35);
@@ -59,20 +59,6 @@ public class ObjectPurge implements AutoCloseable {
      */
     record Ages(Duration unfinished, Duration deleteList) {}
 
-    /** What one round did. */
-    private static final class Result {
-        private long gone;
-        private long faults;
-        private RuntimeException first;
-
-        void add(RuntimeException fault) {
-            faults++;
-            if (first == null) {
-                first = fault;
-            }
-        }
-    }
-
     private final Sql sql;
     private final OldFiles files;
     private final Supplier<ObjectStore> store;
@@ -81,6 +67,12 @@ public class ObjectPurge implements AutoCloseable {
     private final Predicate<BooleanSupplier> count;
     private final BooleanSupplier mayWork;
     private final Thread thread;
+
+    private final PurgeLog dailyLog = new PurgeLog(true);
+    private final PurgeLog smallLog = new PurgeLog(false);
+
+    /** Only the thread of the rounds uses it. */
+    private Duration untilDaily = Duration.ZERO;
 
     private volatile boolean closed;
 
@@ -93,6 +85,7 @@ public class ObjectPurge implements AutoCloseable {
             UploadLimits uploads,
             RetentionLimits retention,
             UnknownFiles unknown,
+            Features features,
             InstanceGuard instance) {
         this(
                 sql,
@@ -100,7 +93,10 @@ public class ObjectPurge implements AutoCloseable {
                 storage::files,
                 storage::deleteList,
                 new Ages(uploads.unfinished(), retention.deleteList()),
-                unknown::count,
+                mayWork ->
+                        features.isOn(Features.DELETE_OBJECT_GARBAGE)
+                                ? unknown.countAndDelete(mayWork)
+                                : unknown.count(mayWork),
                 instance::isHeld);
     }
 
@@ -136,28 +132,61 @@ public class ObjectPurge implements AutoCloseable {
     private void repeat() {
         while (!closed) {
             try {
-                Thread.sleep(round());
+                Thread.sleep(step());
             } catch (InterruptedException e) {
                 return;
             }
         }
     }
 
-    /** Works once, and gives the time until the next round. */
+    /**
+     * Does what is due now, the daily round or a small one, and gives the time until the next step.
+     * The small rounds go on while the daily one waits after a fault.
+     */
+    Duration step() {
+        if (untilDaily.isPositive()) {
+            Duration pause = purgeFailedWrites() ? MINUTE : PAUSE_AFTER_A_SMALL_FAULT;
+            untilDaily = untilDaily.minus(pause);
+            return pause;
+        }
+        untilDaily = round().minus(MINUTE);
+        return MINUTE;
+    }
+
+    /** Only one part: the next one comes in a minute. Gives false after a fault. */
+    private boolean purgeFailedWrites() {
+        PurgeResult result = new PurgeResult();
+        withFaults(
+                result,
+                () -> {
+                    giveUpOld();
+                    each(
+                            after ->
+                                    after.isPresent()
+                                            ? List.of()
+                                            : sql.asWorker(tx -> files.failedWrites(tx, PART)),
+                            this::deleteFile,
+                            result);
+                });
+        smallLog.write(result, canWork(), closed);
+        return result.isGood();
+    }
+
+    /** All the work of a day. Gives the time until the next round. */
     Duration round() {
-        Result result = new Result();
+        PurgeResult result = new PurgeResult();
         withFaults(result, () -> purgeFiles(result));
         withFaults(result, () -> purgeList(result));
-        write(result);
+        dailyLog.write(result, canWork(), closed);
         boolean isCounted = canWork() && count.test(this::canWork);
         if (!canWork()) {
             return PAUSE_WITHOUT_THE_LOCK;
         }
-        return result.faults == 0 && isCounted ? DAY : PAUSE_AFTER_A_FAULT;
+        return result.isGood() && isCounted ? DAY : PAUSE_AFTER_A_FAULT;
     }
 
     /** The two buckets have own rights, so a fault of one does not stop the work in the other. */
-    private void withFaults(Result result, Runnable work) {
+    private void withFaults(PurgeResult result, Runnable work) {
         if (!canWork()) {
             return;
         }
@@ -168,12 +197,16 @@ public class ObjectPurge implements AutoCloseable {
         }
     }
 
-    private void purgeFiles(Result result) {
+    private void purgeFiles(PurgeResult result) {
+        giveUpOld();
+        each(after -> sql.asWorker(tx -> files.due(tx, after, PART)), this::deleteFile, result);
+    }
+
+    private void giveUpOld() {
         sql.asWorker(tx -> {
             files.giveUpOld(tx, ages.unfinished());
             return true;
         });
-        each(after -> sql.asWorker(tx -> files.due(tx, after, PART)), this::deleteFile, result);
     }
 
     /** No transaction is open while S3 works. */
@@ -182,7 +215,7 @@ public class ObjectPurge implements AutoCloseable {
         return sql.asWorker(tx -> files.deleteRow(tx, file));
     }
 
-    private void purgeList(Result result) {
+    private void purgeList(PurgeResult result) {
         LocalDate day = firstKept(sql.asWorker(files::today), ages.deleteList());
         each(after -> list.get().before(day, after, PART), this::deleteEntry, result);
     }
@@ -206,7 +239,8 @@ public class ObjectPurge implements AutoCloseable {
      * @param next the next files after this one, not more than {@link #PART}
      * @param delete true when this instance deleted it
      */
-    private <T> void each(Function<Optional<T>, List<T>> next, Predicate<T> delete, Result result) {
+    private <T> void each(
+            Function<Optional<T>, List<T>> next, Predicate<T> delete, PurgeResult result) {
         Optional<T> last = Optional.empty();
         do {
             List<T> part = next.apply(last);
@@ -215,7 +249,7 @@ public class ObjectPurge implements AutoCloseable {
                     return;
                 }
                 try {
-                    result.gone += delete.test(file) ? 1 : 0;
+                    result.addGone(delete.test(file) ? 1 : 0);
                 } catch (ObjectStoreException e) {
                     result.add(e);
                     if (DeletionSteps.isForAll(e)) {
@@ -229,27 +263,6 @@ public class ObjectPurge implements AutoCloseable {
 
     private boolean canWork() {
         return !closed && mayWork.getAsBoolean();
-    }
-
-    /** Only numbers and codes. The end of the service cuts a call, and that is no fault. */
-    private void write(Result result) {
-        if (result.gone > 0) {
-            SafeLog.info(LogEvent.OBJECT_PURGE_ENDED, count(result.gone));
-        }
-        if (result.faults > 0 && !closed) {
-            Field[] fields =
-                    result.first instanceof ObjectStoreException e
-                            ? new Field[] {
-                                count(result.faults),
-                                new CodeField(CodeField.Name.FAILURE_CODE, e.fault())
-                            }
-                            : new Field[] {count(result.faults)};
-            SafeLog.error(LogEvent.OBJECT_PURGE_FAILED, result.first, fields);
-        }
-    }
-
-    private static NumberField count(long number) {
-        return new NumberField(NumberField.Name.COUNT, number);
     }
 
     /** It can cut a step in the middle. The next start does this step again. */

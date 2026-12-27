@@ -1,11 +1,13 @@
 package docvault.service.search;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import docvault.pack.api.Money;
 import docvault.pack.api.ValueState;
+import docvault.pack.api.ValueType;
 import docvault.service.document.DocumentId;
 import docvault.service.document.ReviewState;
 import docvault.service.document.UploadContentV1.ReadingState;
@@ -28,6 +30,8 @@ class CatalogueEntryTest {
     private static final UUID PERSON = UUID.fromString("00000000-0000-4000-8000-000000000003");
     private static final UUID OTHER = UUID.fromString("00000000-0000-4000-8000-000000000004");
 
+    private static final UUID VALUE = UUID.fromString("00000000-0000-4000-8000-000000000005");
+
     /** Each text that a person or a paper gives has the marker. */
     private static final CatalogueEntry FULL =
             new CatalogueEntry(
@@ -39,17 +43,25 @@ class CatalogueEntryTest {
                     Optional.of(1),
                     Optional.of(4),
                     "CANARY-name",
-                    Optional.of(new Attribute<>(Optional.of("CANARY-type"), ValueState.MACHINE)),
-                    Optional.of(new Attribute<>(Optional.empty(), ValueState.CHECKED)),
-                    Optional.of(new Attribute<>(Optional.of(PERSON), ValueState.UNCLEAR)),
-                    Optional.of(new Attribute<>(Optional.of("CANARY-issuer"), ValueState.MACHINE)),
+                    Optional.of(
+                            new Attribute<>(Optional.of("CANARY-type"), ValueState.MACHINE, false)),
+                    Optional.of(new Attribute<>(Optional.empty(), ValueState.CHECKED, true)),
+                    Optional.of(new Attribute<>(Optional.of(PERSON), ValueState.UNCLEAR, false)),
+                    Optional.of(
+                            new Attribute<>(
+                                    Optional.of("CANARY-issuer"), ValueState.MACHINE, false)),
                     List.of(
                             new Value(
+                                    VALUE,
                                     "CANARY-field",
+                                    ValueType.MONEY,
                                     "0.01",
                                     Optional.of(new Money(new BigDecimal("0.01"), "CHF")),
                                     ValueState.CALCULATED,
-                                    true)),
+                                    true,
+                                    false,
+                                    Optional.of(PERSON),
+                                    Optional.of(6))),
                     ReadingState.READ,
                     Optional.of("CANARY-problem"),
                     Optional.of("CANARY-hash"),
@@ -73,17 +85,22 @@ class CatalogueEntryTest {
               "firstPage": 1,
               "lastPage": 4,
               "name": "CANARY-name",
-              "type": {"value": "CANARY-type", "state": "MACHINE"},
-              "year": {"state": "CHECKED"},
-              "person": {"value": "00000000-0000-4000-8000-000000000003", "state": "UNCLEAR"},
-              "issuer": {"value": "CANARY-issuer", "state": "MACHINE"},
+              "type": {"value": "CANARY-type", "state": "MACHINE", "differs": false},
+              "year": {"state": "CHECKED", "differs": true},
+              "person": {"value": "00000000-0000-4000-8000-000000000003", "state": "UNCLEAR", "differs": false},
+              "issuer": {"value": "CANARY-issuer", "state": "MACHINE", "differs": false},
               "values": [
                 {
+                  "valueId": "00000000-0000-4000-8000-000000000005",
                   "fieldId": "CANARY-field",
+                  "type": "MONEY",
                   "text": "0.01",
                   "money": {"amount": 0.01, "currency": "CHF"},
                   "state": "CALCULATED",
-                  "dismissed": true
+                  "dismissed": true,
+                  "differs": false,
+                  "personId": "00000000-0000-4000-8000-000000000003",
+                  "row": 6
                 }
               ],
               "readingState": "READ",
@@ -106,6 +123,45 @@ class CatalogueEntryTest {
         ObjectMapper json = new ObjectMapper();
 
         assertEquals(json.readTree(STORED), json.readTree(CatalogueJson.write(FULL)));
+    }
+
+    /** Else the text would stop the whole year later (docs/spec/05, section 12.1). */
+    @Test
+    void onlyAnUnclearValueCanHaveNoText() {
+        assertEquals("", valueWithoutText(ValueState.UNCLEAR).text());
+        for (ValueState state :
+                List.of(ValueState.MACHINE, ValueState.CALCULATED, ValueState.CHECKED)) {
+            assertThrows(IllegalArgumentException.class, () -> valueWithoutText(state));
+        }
+    }
+
+    /** A pack refuses an empty text, and one paper would stop the whole year. */
+    @Test
+    void aPropertyOrAFieldIsNeverAnEmptyText() {
+        for (String empty : List.of("", " ")) {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> new Attribute<>(Optional.of(empty), ValueState.UNCLEAR, false));
+            assertThrows(IllegalArgumentException.class, () -> value(empty, ValueState.UNCLEAR));
+        }
+    }
+
+    private static Value valueWithoutText(ValueState state) {
+        return value("TEST-field", state);
+    }
+
+    private static Value value(String fieldId, ValueState state) {
+        return new Value(
+                VALUE,
+                fieldId,
+                ValueType.TEXT,
+                "",
+                Optional.empty(),
+                state,
+                false,
+                false,
+                Optional.empty(),
+                Optional.empty());
     }
 
     /** One of the records of T-ARC-13. The rule there reads the code, and this test the text. */
