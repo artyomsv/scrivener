@@ -96,6 +96,15 @@ it("cuts no long upload, only one that does not move for 2 minutes", async () =>
   await expect(end).rejects.toMatchObject({ code: "network" });
 });
 
+it("cuts a call that never moved", async () => {
+  const { end, call } = start();
+  vi.advanceTimersByTime(119_999);
+  expect(call.isOver).toBe(false);
+  vi.advanceTimersByTime(1);
+  expect(call.isOver).toBe(true);
+  await expect(end).rejects.toMatchObject({ code: "network" });
+});
+
 it("a deleted upload has not arrived, and another error says nothing", async () => {
   function refuse(status: number, code: string): void {
     const headers = { "Content-Type": "application/problem+json" };
