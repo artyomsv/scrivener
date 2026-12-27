@@ -860,7 +860,7 @@ GET /api/changes?after=00000000-0000-4000-8000-000000000000-0
 }
 ```
 
-- An item says only that a record changed. It holds no content. The browser then reads the record again.
+- An item says only that a record changed. It holds no content. `id` is the ID of the record. For `value_set` it is the ID of the document, because no answer names the ID of a value set. The browser then reads the record again.
 - `kind`: `vault`, `unlock_method`, `vault_session`, `key_change`, `upload`, `document`, `value_set`, `split_plan`, `job`, `agent_run`, `proposal`, `open_question`, `period`, `filing`, `frozen_filing`, `consent`, `ai_use`, `account`.
 - `idleEndsAt` and `totalEndsAt` are there only while this browser has a vault session, also in `SETUP`.
 - The feed is in the memory of `vault-service`: the last 1,000 changed records per user (L67) and 20,000 of all users (L68). It goes away when no browser of the user asked for one hour (L69). A cursor is an opaque text. If it is not known (first request, restart, too old, of another user), the answer has `reset: true` and the browser reads all its data again.
@@ -1002,6 +1002,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L72 | Backups are kept | 35 days | part 09 | backup job |
 | L73 | Delete list is kept | 40 days | `retention.delete-list` | `vault-service` |
 | L74 | Old S3 objects after "lost or stolen" | 35 days | `retention.old-objects` | `vault-service` |
+| L75 | Blocks of one page | 5,000 | fixed in the schema of the page set | `docproc`, `vault-service` |
 
 ---
 
