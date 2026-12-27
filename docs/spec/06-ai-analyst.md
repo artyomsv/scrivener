@@ -371,7 +371,7 @@ The statement is in 02, section 13.5: it adds the budget to `reserved_micros` on
 - The row lock on `ai_month` makes two parallel jobs wait for each other. So they cannot pass the limit together.
 - `month` is the calendar month in UTC of the claim, by the database clock. The settlement uses the same month, even if the job ends in the next one.
 - Any database error means "no". No AI call starts (FR-92).
-- The user can set a limit from 0 up to L55. Only the operator can raise L55 in the configuration.
+- The user can set a limit from 0 up to L55. Only the operator can change L55 in the configuration: `docvault.ai.month-limit` in CHF, for example `20.00`, with max 2 digits after the point. Another text stops the start. When L55 is smaller than a stored limit, L55 counts.
 
 ### 5.3 Settle
 

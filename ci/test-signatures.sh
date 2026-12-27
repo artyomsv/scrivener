@@ -117,10 +117,13 @@ find_fault() { # as for "plant", and a file with cases if it is not the real one
 
 # Half a line of a tool stands in the errors when the case turns red. The second gives it time to arrive.
 plant_error() {
-  local noisy=$work/noisy.sh
+  local noisy=$work/noisy.sh title="an error of a tool in the same moment hides no red case"
   sed 's/^    red=$((red + 1))$/&\n    printf "TEST-error without an end" >\&2\n    sleep 1/' "$root/ci/signatures-in-container.sh" >"$noisy"
-  if cmp -s "$noisy" "$root/ci/signatures-in-container.sh"; then rm "$noisy"; fi
-  fault_later "an error of a tool in the same moment hides no red case" find_fault "the set before stays" '/then link previous/d' "$noisy"
+  if cmp -s "$noisy" "$root/ci/signatures-in-container.sh"; then
+    same "planted fault: $title" found "the sed command changed nothing"
+    return
+  fi
+  fault_later "$title" find_fault "the set before stays" '/then link previous/d' "$noisy"
 }
 
 plant_setting() { # title, sed command for compose.yml
