@@ -482,6 +482,49 @@ describe("NFR-11: a tab that wakes up before it hears of another login", () => {
     expect(announcements()).toHaveLength(0);
   });
 
+  it("says that a file is not sent after three answers that came too late", async () => {
+    for (let time = 0; time < 3; time += 1) {
+      answerLater({ loginMark: MARK }, 6000);
+    }
+    choose(1);
+    await wait(17_999);
+    expect(states()).toEqual(["SENDING"]);
+    await wait(1);
+    expect(states()).toEqual(["LOST"]);
+    expect(pendingFiles()[0]?.problem?.code).toBe("network");
+    expect(questions()).toBe(3);
+    expect(announcements()).toHaveLength(0);
+    // The line is fast again.
+    await wait(1000);
+    expect(states()).toEqual(["SENDING"]);
+    expect(announcements()).toHaveLength(1);
+  });
+
+  it("one file that hears of another login ends all files", async () => {
+    choose(6);
+    await wait();
+    contentCalls()[0]?.answer(200, {});
+    contentCalls()[1]?.answer(422, { code: "file_type_refused" });
+    await wait(5000);
+    expect(states()).toEqual([
+      "SENT",
+      "REFUSED",
+      "SENDING",
+      "SENDING",
+      "SENDING",
+      "WAITING",
+    ]);
+    // Only this one asks. The other two are on their way, and no message has come.
+    newestCall().lose();
+    logIn("TEST-mark-b");
+    await wait(1000);
+    expect(pendingFiles()).toEqual([]);
+    expect(wereFilesOfOtherLogin()).toBe(true);
+    expect(runningCalls()).toEqual([]);
+    await wait(HOUR);
+    expect(announcements()).toHaveLength(5);
+  });
+
   it("asks again after the question about an old upload", async () => {
     choose(1);
     await wait();
