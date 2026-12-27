@@ -1249,7 +1249,7 @@ Test for MVP point 7: open the parts with a standard ZIP tool, compare all hashe
 
 ## 19. Deletion
 
-Package `deletion`. The SQL is in 02. Order for all targets: **keys, rows, files, delete list.**
+Package `deletion`. The SQL is in 02. Order: **keys, rows, delete list, files.** A deletion of an account writes its entry at the end (02, section 14.2).
 
 ### 19.1 What depends on what
 
@@ -1267,7 +1267,7 @@ Package `deletion`. The SQL is in 02. Order for all targets: **keys, rows, files
 1. Check the version and the frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
 2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; move the marks of its copies (11.3), and start the reading of a copy that takes its place and was never read; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
 3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. The marks in other documents moved in step 2. Run 12.4 for the year.
-4. `DeletionRun`: delete the S3 objects with all versions. Write vault ID, record ID and time to the delete list. Then `DONE`.
+4. `DeletionRun`: write vault ID, record ID and time to the delete list, directly after the commit of step 2. Then delete the S3 objects with all versions. Then `DONE`. With this order a restore does not bring the document back while S3 is slow (02, section 14.1).
 
 After step 2 the content cannot be opened on the live system, even if step 4 waits for the storage. The worker repeats step 4 until it works. Each step can run twice.
 
@@ -1288,7 +1288,7 @@ Codes are from README section 11. Texts are in 08.
 | Situation | Code | What helps |
 |---|---|---|
 | Wrong file type | `file_type_refused` | Send PDF, JPEG or PNG |
-| PDF with password, or locked against changes | `file_has_password` | Save it without a password and send it again |
+| PDF, or a file inside it, with password or locked against changes | `file_has_password` | Save it as a new PDF without this lock and send the new file |
 | Virus | `virus_found` | Only delete |
 | Damaged file | `file_damaged` | Send the file again |
 | Too long | `too_many_pages` | Cut the scan into two files |

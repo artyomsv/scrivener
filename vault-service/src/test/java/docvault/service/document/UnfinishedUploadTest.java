@@ -8,8 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestUsers;
+import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.RowLocks;
 import docvault.service.db.Sql;
+import docvault.service.db.Tx;
 import docvault.service.deletion.DeletionRound;
 import docvault.service.deletion.DeletionSteps;
 import docvault.service.ops.TestCertificate;
@@ -22,7 +25,11 @@ import docvault.service.vault.TestUnlock;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import java.net.http.HttpResponse;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -117,6 +124,37 @@ class UnfinishedUploadTest {
         afterMinutes(0);
 
         assertALateFileGoes(id, "CANCELLED+");
+    }
+
+    /** A key change holds the vault. The deletion waits for it before it holds the upload. */
+    @Test
+    void theDeletionOfARefusedUploadWaitsForTheVault() throws Exception {
+        String id = browser.announced(9);
+        HttpResponse<String> answer;
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            Future<HttpResponse<String>> sent =
+                    users.asUser(
+                            sub,
+                            tx -> {
+                                lock(tx, "vault.vault FOR NO KEY UPDATE");
+                                lock(tx, "vault.data_key FOR UPDATE");
+                                Future<HttpResponse<String>> request =
+                                        thread.submit(() -> browser.put(id, new byte[9]));
+                                RowLocks.untilOneWaits();
+                                lock(tx, "vault.upload FOR UPDATE NOWAIT");
+                                return request;
+                            });
+            answer = sent.get();
+        }
+
+        assertRefused(422, "file_type_refused", answer);
+        assertEquals("gone, 0, CANCELLED+RUNNING", state(id));
+    }
+
+    private static void lock(Tx tx, String rows) {
+        assertFalse(
+                tx.list("SELECT id::text FROM " + rows, Binder.NONE, row -> row.getString(1))
+                        .isEmpty());
     }
 
     /** The transaction that stores the file also cancels its deletion. */

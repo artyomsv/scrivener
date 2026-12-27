@@ -135,6 +135,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `first-push.yml`, until E35-06 | `packages: write` in the job `build` only | none |
 | `nightly.yml` | none. From E35-07 `actions: read` in the job `commit`, which finds the candidate; `issues: write` in the job `alarm` only | none |
 | `watch.yml`, `pipeline-numbers.yml` | `issues: write`, `actions: read` | none |
+| `foreign-scan.yml` | `issues: write` in the job `issue` only | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
 | `release.yml` | `actions: read`; `contents: write` in the job `publish` only | `release` in the job `publish` only |
 
@@ -174,6 +175,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `nightly.yml` | Nightly; by hand for one commit | At night one group; by hand the typed commit, so a release never waits for the night of another commit | no | 90 min | 30 min, later 45 min; one job per area |
 | `watch.yml` | Daily | one group | no | 10 min | 2 min |
 | `pipeline-numbers.yml` | Weekly, Monday 06:41 UTC | one group | no | 10 min | 2 min |
+| `foreign-scan.yml` | Weekly, Wednesday 05:17 UTC; by hand | one group | no | 15 min | Not measured |
 | `official-samples.yml` | Pull request that changes the list or its script, weekly, by hand | Pull request number, else the commit | Pull request only | 15 min | 1 min |
 | `first-push.yml` | By hand, until E35-06 | one group | no | 5 min | 1 min |
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
@@ -324,7 +326,7 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 | Job | Content | From step |
 |---|---|---|
 | `commit` | `ci/full-run-commit.sh`: the commit of the run. A typed one is refused before its checkout if it is not a full ID on `master` | 2a |
-| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6, in the full Chromium, in Firefox and in WebKit. Tests with `@serial` run alone after the others: in the headless shell of Chromium, in Firefox and in WebKit. Before the stack starts, `ci/component-page.sh <new folder> firefox webkit` enters a new vault code in the other two (7.4) | 2a |
+| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6, in the full Chromium, in Firefox and in WebKit. Tests with `@serial` run alone after the others: in the headless shell of Chromium, in Firefox and in WebKit. Before the stack starts, `ci/component-page.sh <new folder> firefox webkit` enters a new vault code in the other two (7.4). When it is red, the job is red and keeps its reports as `full-component-reports`, and the stack and all browser tests still run | 2a |
 | `stack-full` | Full `testStack` set, `crash`, `canary`, `stolen-copy` | 2a, grows |
 | `restore` | Restore test T-OPS-03 | 2f |
 | `cluster` | Update from the last release and way back (T-OPS-06); from step 3a Cilium and the open cluster | 2f |
@@ -353,7 +355,7 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 }
 ```
 
-- The real start of a GitHub schedule can be hours late (measured: planned 03:17, median 12:44 UTC). So no rule depends on the time.
+- The real start of a GitHub schedule can be hours late (measured: planned 03:17, median 12:44 UTC). This is a known limit of GitHub. On 27.12.2026 the full run started 6 h 34 min late, and `ci.yml` and `images.yml` 6 h 46 min. So no rule depends on the time. A red full run still has an owner on the day of its result. A release never waits for the clock: a person starts the full run by hand.
 - A CRITICAL finding of `image-rescan` with a fixed version starts `bases.yml` by hand on the same day.
 
 ### 4.7 `watch.yml`
@@ -395,6 +397,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 | Gradle | Dependencies and build cache. `actions/cache` in `.github/actions/setup-java`. The cache of `setup-gradle` is off: it saves after a red job too, and its faster one is only a free preview for private repositories. The job that writes takes only a cache with the same build files, else it starts empty. Each other job takes the newest one of `master` then, and Gradle loads only what is missing. **Only a green `java-fast` saves:** the cache of a red one had 135 MB and not 591 MB, and all later jobs took it because it was the newest | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Virus signatures | The three files of ClamAV, about 113 MB, and the file in which `freshclam` remembers how long to wait. Written only by the full run | `nightly.yml` | 0.1 GB for each night, GitHub deletes them after 7 days |
+| List of the pictures | Name and SHA-256 of each picture of the browser set, for section 7.8. Only a pull request restores it | `images.yml` on `master` | 15 KB for each run |
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
 | Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request, and for the self-tests of the job `ui` also the full Chromium. Only the full run loads Firefox and WebKit, and their packages of Ubuntu. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
 | Layers of the light images | **Not cached** | - | - |
@@ -432,6 +435,12 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 One image with one `TEST-` file and no foreign part, `ghcr.io/artyomsv/docvault/test-push`, shows that the token, the link to this repository and a read without a login work (9.6). A person starts it by hand on `master`. The job `build` pushes only when the owner has set the repository variable `FIRST_PUSH_PERMITTED` to `yes`; `ci/first-push.sh` checks the same again. Before the login it looks into the image with `ci/push-check.sh`. **The image counts as public at the moment of the push, and nobody can make it private again.** GitHub says that a package takes the visibility of the repository when a workflow makes it with its token ([page](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions)). Another page says that a new package is private at first ([page](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)). So the word of the owner is the only gate, and no step counts on a private time. A second start with the digest reads the image without a login. E35-06 deletes this workflow.
 
 This stops a mistake and not an attack: who can push a branch to this repository can also write a workflow with `packages: write` there. A pull request from a fork has only a token to read.
+
+### 4.13 `foreign-scan.yml`
+
+Each week it looks for known faults in the images of other makers (09, section 6). The job `scan` loads the images by digest and starts `ci/image-scan.sh foreign`. It can only read. The job `issue` gets the findings as one line of JSON and starts `ci/watch-issue.sh --foreign-images`. It opens or updates one issue, "Faults in foreign images", with CRITICAL first. A comment comes only when the findings changed, and a person closes the issue. It runs only on `master`, so a try on a branch writes nothing.
+
+No pull request waits for this scan, and a finding is not red. When the run is red or does not start, `watch.yml` says it (section 4.7).
 
 ---
 
@@ -630,6 +639,8 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 | CI with the throw-away stack | Trace and screenshot only after a failure (`retain-on-failure`), no video, kept 7 days. The component page and the comparison with the reference (10, section 14.3) also keep pictures of a green run. All users, keys and papers are made in this run and die with it |
 | Stage `test` | Off. Only test name and result |
 | Production | Never |
+
+**A pull request uploads only the pictures of the pages that differ from `master`.** Each run of `images.yml` on `master` uploads all of them, and at the end of a green job `ci/picture-list.sh` keeps their names and hashes in a small list. On a pull request it deletes the pictures of each page that is equal to the newest list, and the summary of the job says how many, which run has them, and the name of each picture that is different, new or missing. A page is all pictures with the same number, for example `p02`, so dark and phone stay together. When one picture is new, missing or different, all of its page stay. Without a list, or when the list is broken or older than 5 days, all stay. The list is in the cache of GitHub, so no job needs a new right. Only the job on `master` has a step that saves it. A pull request that changes the workflow could save its own list, but only its own runs would read it. `nightly.yml` and `release.yml` never read it (T-ARC-48). GitHub deletes a cache after 7 days without use, so "no list" is a normal case, and the summary says it. The list is data: each line must have the right form. It decides about no gate, and `ci/report-guard.sh` checks each file that stays. The night run of `images.yml` always uploads all. `nightly.yml` uploads its reports only after a red step. Known limit: when `master` changes a page and a pull request sets it back to the state of an older list, the page is left out until a newer list is there. Measured on 27.12.2026 with two runs of the same pages: 22 of 152 pictures stayed, with 2.0 MB and not 48.7 MB. They differ in each run, because they show a new name or a new order.
 
 `ci/report-guard.sh` checks the folder before each upload, and also the content of each ZIP file in it:
 
@@ -1270,6 +1281,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 40 jobs for the Pro plan, which the account has since 24.12.2026, and 20 for the Free plan. Counted once after the change: 34. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So a job can also wait below the limit. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
 | The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
+| The weekly scan of the images of other makers on GitHub: the scanner sees the Go and Java parts in them, the time fits into 15 minutes, and `github-actions[bot]` opens the issue | First run after the merge |
 | The workflow token can create and link each package without a step by hand. Two pages of GitHub do not agree if a new package of a workflow is public at once or private at first (section 4.12). We count on public at once | The first push (CD17) |
 | Dependabot updates npm: its run of 24.12.2026 stopped at the time limit of 55 minutes. The last command, `npm install typescript@7.0.2 --force`, wrote nothing more after some seconds. The cause is not known ([run](https://github.com/artyomsv/scrivener/actions/runs/51644916537)) | Next run on a Wednesday |
 | Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |

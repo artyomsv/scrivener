@@ -121,6 +121,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-46 | The list of the signature files is only the one in the image `docproc` (part 04, section 20.4). No Java code of the product and no file under `deploy/` names this file, a mount on `/app` or `PYTHONPATH`. The rule cannot see a path that is put together from parts |
 | T-ARC-47 | In product code, only `ValueSets` uses `ValueSetDao` and `ValueSetFormat`, and no other DAO names the table `vault.value_set` in its SQL. Exception: `RowDeletionDao` reads the IDs of the rows that go. `ValueSets` locks the row of the vault first, and it compares the document of the content with the one of the row (part 02, section 6.11) |
 | T-ARC-48 | A job that publishes, signs or decides about a release restores no cache of GitHub (part 11, section 4.10): each job of `release.yml`, `bases.yml`, `first-push.yml` and `nightly.yml`, and each job with an environment or the right to write `packages`, `contents`, `id-token` or `attestations`. One exception: the folder of the virus signatures in `nightly.yml`. Only actions in the list of the rule are permitted, and the steps of our own actions are read too. An own action that is not `composite` is refused. No file of the pipeline names `type=gha`. Two limits: the rule does not see a `run` step that calls the cache service by itself, and it does not look at an artifact that a job loads from another run |
+| T-ARC-49 | Each image with a digest in a YAML file under `deploy/`, so in the local stack and in the chart, has a row `foreign` in `ci/image-programs`. So the weekly scan of the images of other makers looks at it (part 09, section 6). It does not see an image name that is put together from `${NAME}` or `{{ ... }}` when the value stands in another kind of file, and not a repository and a digest in two keys |
 
 ---
 
@@ -180,7 +181,7 @@ If B has a locked vault, a `V` route may answer 423 `vault_locked`; it must be t
 | T-ISO-04 | **Wall 2 alone.** As `docvault_app`, without the DAO filter: `SELECT *` on each V and U table gives 0 rows of A when B is set, and 0 rows when nobody is set. INSERT, UPDATE and DELETE on rows of A change 0 rows or are refused | 2 |
 | T-ISO-05 | Pool with one connection: A, then B, then nobody, also after an error and after a rollback in between | 2 |
 | T-ISO-06 | A new row with the vault ID of A, made as B, is refused by DAO and by the database | 2 |
-| T-ISO-07 | **Wall 3 alone.** A locked record of A, copied by the owner role into the vault of B, does not open. Two exchanged records inside one vault do not open | 2 |
+| T-ISO-07 | **Wall 3 alone.** A locked record of A, copied by the owner role into the vault of B, does not open. Two exchanged records inside one vault do not open. A record that is moved below another row of its vault is refused (part 02, section 10.1) | 2 |
 | T-ISO-08 | `docvault_worker` can read only its named columns; each `locked_` and `sealed_` column is refused. `docvault_app` cannot UPDATE or DELETE `audit.access_log`. `docvault_logclean` can delete only old rows | 2 |
 | T-ISO-09 | `/internal` and `/job` do not answer on the public port, and `/api` not on the internal port. A user token is refused on `/internal`, a runner token on `/api`. A job token reads only the inputs of its own job and attempt | 3 |
 
@@ -235,6 +236,8 @@ The forms of the markers are those of 7.2, step 3. File names of the user and `s
 | Docker | Kubernetes |
 |---|---|
 | Writable layers of all containers, all volumes, container log files, the temporary folders of the host | The same places on the node; all objects of the API server as JSON; the etcd data file; events |
+
+**What runs today:** `ci/test-images.sh` starts the real image with a page that needs no engine, with a start file of the test, because the program does not start `OCR` yet. It searches the log, the writable layer and the settings of its container after the end. The answers to the gateway hold the text only locked. A page that goes to the engine joins with artyomsv/scrivener#400. The other places and the other ends of a job come with artyomsv/scrivener#380.
 
 Also after a killed sandbox, a job at its memory limit, and a timeout. The swap file of the host is outside the test; the start check refuses swap.
 
@@ -395,7 +398,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SBX-04 | Job token: second public key gives `second_key_refused`, stops the job, raises the alarm. The same key again works. Used after 5 min, for another job, for an old attempt: refused |
 | T-SBX-05 | Runner killed in each phase; Docker restarted; node stopped: no unit lives longer than the lease time plus one start of a runner |
 | T-SBX-06 | Limits: memory, processes, full memory folder, endless loop. Each gives the right failure code, and the host stays healthy |
-| T-SBX-07 | Hostile files: ZIP bomb, PDF with 10,000 pages, very large page, XML with outer entities, endless references, script in a PDF, image with a wrong size. Failure code, no network try, time under 60 s (T). The virus scan is never clean with a set that is not complete, has another file or a changed one, when it hangs, crashes or reports a fault, and for a file that it cannot unlock or reads only in part |
+| T-SBX-07 | Hostile files: ZIP bomb, PDF with 10,000 pages, very large page, XML with outer entities, endless references, script in a PDF, image with a wrong size. Failure code, no network try, time under 60 s (T). The virus scan is never clean with a set that is not complete, has another file or a changed one, when it hangs, crashes or reports a fault, and for a file that it cannot unlock or reads only in part. The name of a virus is in no output and no call of the program |
 | T-SBX-08 | A cluster without network rules, a missing runtime class, Docker Engine older than 28: the runner refuses to start |
 | T-SBX-09 | Pod proof and admission policy: other image, command, variable, host alias, extra container, host path, service account or runtime class is refused; a pod with a wrong token gets `pod_proof_invalid`. Gate step |
 | T-SBX-10 | The whole contract test with gVisor on the k3s test system |
@@ -495,7 +498,7 @@ The target is the chosen layout (D20) in [design/reference](../../design/referen
 
 | ID | Test | How |
 |---|---|---|
-| T-REF-01 | For each page, state and dialog that the pull request touches, one picture shows the reference on the left and the built page on the right: desktop light, and for the normal state also desktop dark and phone light | `compareWithReference(page, "p01", "ready")` of `e2e/fixtures/reference.ts` makes the pictures with the sizes of `design/reference/index.json`. A name that is not there is an error. A dialog has the state `dialog`. The test of each page in `e2e/tests` calls it. CI keeps the pictures in the artifact `browser-set-reports` of the run |
+| T-REF-01 | For each page, state and dialog that the pull request touches, one picture shows the reference on the left and the built page on the right: desktop light, and for the normal state also desktop dark and phone light | `compareWithReference(page, "p01", "ready")` of `e2e/fixtures/reference.ts` makes the pictures with the sizes of `design/reference/index.json`. A name that is not there is an error. A dialog has the state `dialog`. The test of each page in `e2e/tests` calls it. CI keeps the pictures in the artifact `browser-set-reports` of the run. On a pull request it holds only the pages that differ from `master` (part 11, section 7.8) |
 
 1. The author opens each picture and the HTML file of the reference. The author checks: order and place of the parts, sizes and spacing, type sizes, icons, colours by meaning, the one primary button, all states.
 2. Each difference is repaired, or it is named in the pull request with a reason. The reviewer looks at the same pictures.
@@ -573,7 +576,7 @@ Rules:
 | T-OPS-16 | Way back (part 11, section 11.6): each kind of statement in a Flyway file gives its class; a breaking file that does not replace `ops.oldest_app_schema()` is red; the older build starts after an added column and refuses after a removed one | 1, 2 |
 | T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
 | T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address; `GET /api/ai/providers` gives only the providers that are on, without price and address | 1, 2 |
-| T-OPS-19 | `after-restore.sql` (part 09, section 21): each change of the list, for all users and no more; a second run changes nothing; a missing or wrong AI cost, another role, another database and a fault in the middle change nothing; row-level security stays forced; a new table without a decision is red | 3 |
+| T-OPS-19 | `after-restore.sql` (part 09, section 21): each change of the list, for all users and no more; a second run changes nothing, but it ends a release of the file deletion; a missing or wrong AI cost, another role, another database and a fault in the middle change nothing; row-level security stays forced; a new table without a decision is red | 3 |
 | T-OPS-20 | Virus signatures (part 09, section 14.4), `ci/test-signatures.sh`. A damaged, half, forged, future or older set never becomes `current`, and a failed load keeps the old set. The link moves only to a complete set. The log warns from 3 days on and shows an error from 6 days on. A new start does not ask the servers again. The job has no secret, no port and no other volume. At night with the real servers | 3 |
 
 ---
@@ -789,7 +792,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-16 | 09 | T-SES-11, T-ARC-19; from the gate: document |
 | NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01, T-OPS-01, T-ARC-09 |
 | NFR-20 | 04 | T-SBX-01, T-SBX-05 |
-| NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-DOC-18, T-CAN-02, T-OPS-01 |
+| NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-07, T-SBX-12, T-DOC-18, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
 | NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-DOC-18, T-OPS-20, T-ARC-46 |
@@ -822,7 +825,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15, T-ARC-28, T-ARC-29 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
-| NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, T-ARC-48, scans of part 09, section 6 |
+| NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, T-ARC-48, T-ARC-49, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-ARC-45, T-PAC-08, T-REF-01 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |

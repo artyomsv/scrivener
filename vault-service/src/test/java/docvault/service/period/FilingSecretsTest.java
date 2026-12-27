@@ -126,7 +126,10 @@ class FilingSecretsTest {
                 new FilingFormat()
                         .write(
                                 new FilingContentV1(
-                                        "TEST-1", List.of(amount, text), Optional.empty()));
+                                        UUID.randomUUID(),
+                                        "TEST-1",
+                                        List.of(amount, text),
+                                        Optional.empty()));
         // The database wants the number of the format in the first byte.
         byte[] readable = ByteBuffer.allocate(frame.length + 1).put((byte) 1).put(frame).array();
 
