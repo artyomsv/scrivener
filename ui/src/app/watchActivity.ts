@@ -8,6 +8,26 @@ const EVENTS = ["keydown", "pointerdown", "wheel", "touchstart"] as const;
 
 const PAUSE_MILLISECONDS = 30_000;
 
+let holds = 0;
+let running = new AbortController();
+
+/**
+ * Before a call that ends the vault session of this browser or puts a new one in its place. An activity call
+ * of the old session would get "vault_locked", and the page would take that for a lock of the new one. So this
+ * stops the call that runs, and starts no other one until the returned function is called.
+ */
+export function holdActivity(): () => void {
+  let isHeld = true;
+  holds += 1;
+  running.abort();
+  running = new AbortController();
+  return () => {
+    if (!isHeld) return;
+    isHeld = false;
+    holds -= 1;
+  };
+}
+
 /**
  * Reading a long page makes no request, so the page itself says that a person is there. Returns the end.
  */
@@ -21,12 +41,13 @@ export function watchActivity(client: QueryClient): () => void {
     isSeen = false;
     const user = userOf(client);
     const isOver = user === undefined || endOf(user) === undefined;
-    if (isOver || lockedPage().isLocked) return;
+    if (isOver || holds > 0 || lockedPage().isLocked) return;
     sentAt = performance.now();
     try {
       const answer = await apiFetch("/api/vault/activity", {
         method: "POST",
         json: {},
+        signal: running.signal,
         userAction: true,
       });
       keepEnds(client, answer);

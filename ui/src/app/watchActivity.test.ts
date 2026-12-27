@@ -1,16 +1,18 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
+import { registerReactions } from "../api/reactions";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock, setLockedPage } from "../session/lockedPage";
 import { meQuery } from "./startQueries";
-import { watchActivity } from "./watchActivity";
+import { holdActivity, watchActivity } from "./watchActivity";
 
 const END = "1970-01-01T00:15:00Z";
 const LATER = "1970-01-01T00:20:00Z";
 
 let client: QueryClient;
 let sent: Headers[];
+let signals: AbortSignal[];
 let hear: Map<string, (event: Event) => void>;
 let stop: () => void;
 
@@ -37,8 +39,10 @@ beforeEach(() => {
   const { signal } = new AbortController();
   connectSession({ openPeriod: () => ({ number: 1, signal }) });
   sent = [];
-  vi.stubGlobal("fetch", (_path: string, { headers }: RequestInit) => {
+  signals = [];
+  vi.stubGlobal("fetch", (_path: string, { headers, signal }: RequestInit) => {
     sent.push(new Headers(headers));
+    if (signal) signals.push(signal);
     return Promise.resolve(Response.json(user(LATER)));
   });
   hear = new Map();
@@ -92,4 +96,47 @@ it("a locked page sends nothing", async () => {
   act("keydown");
   await vi.advanceTimersByTimeAsync(60_000);
   expect(sent).toEqual([]);
+});
+
+it("a hold stops the call that runs, and its late refusal locks nothing", async () => {
+  let answer: (response: Response) => void = () => undefined;
+  vi.stubGlobal("fetch", (_path: string, { signal }: RequestInit) => {
+    if (signal) signals.push(signal);
+    return new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+  });
+  const clear = vi.fn();
+  const endReactions = registerReactions({ clear });
+  act("pointerdown");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+
+  const end = holdActivity();
+  expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
+  answer(Response.json({ code: "vault_locked" }, { status: 423 }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(clear).not.toHaveBeenCalled();
+  end();
+  endReactions();
+});
+
+it("sends nothing during a hold, also for an event from before it", async () => {
+  act("keydown");
+  await vi.advanceTimersByTimeAsync(0);
+  act("wheel");
+  const end = holdActivity();
+  const endOther = holdActivity();
+  await vi.advanceTimersByTimeAsync(30_000);
+  end();
+  // A second call must not end the hold of somebody else.
+  end();
+  act("keydown");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(sent).toHaveLength(1);
+
+  endOther();
+  act("keydown");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(sent).toHaveLength(2);
 });

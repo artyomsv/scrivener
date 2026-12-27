@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { ApiFault } from "../../api/apiError";
 import { startUnlockCheck } from "../../session/startCheck";
 import type { SecretKind } from "../../session/VaultCodeForm";
 import type { StartedCheck, VaultCodeProblem } from "../../session/vaultCode";
+import { holdActivity } from "../watchActivity";
 import type { NewCode } from "./useNewCode";
 
 export interface Continue {
@@ -15,6 +16,8 @@ export interface Continue {
 /** Opens the vault with the tested code, so that the set-up can go on. It never gets the code. */
 export function useContinue({ goTo, readAgain }: NewCode): Continue {
   const [isRunning, setRunning] = useState(false);
+  // The unlock gives this browser a new session. It is the second call, so the hold is there before it.
+  useLayoutEffect(() => (isRunning ? holdActivity() : undefined), [isRunning]);
   return {
     isRunning,
     startCheck: (methodKind) => {
