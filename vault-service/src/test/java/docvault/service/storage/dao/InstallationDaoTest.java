@@ -85,7 +85,6 @@ class InstallationDaoTest {
 
     @Test
     void theTimeOfTheLastCountIsKept() {
-        InstallationDao dao = new InstallationDao();
         try (TestVaults vaults = new TestVaults()) {
             count(vaults, 0);
 
