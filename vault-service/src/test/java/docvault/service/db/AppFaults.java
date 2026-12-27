@@ -21,7 +21,7 @@ public final class AppFaults {
     }
 
     private static final Pattern WRITE = Pattern.compile("^\\s*(INSERT|UPDATE|DELETE)\\b");
-    private static final Pattern NEW_EPOCH = Pattern.compile("SET epoch = epoch \\+ 1");
+    private static final String NEW_EPOCH = "SET epoch = epoch + 1";
 
     /** Of no kind that the service tries again. */
     private static final String FAULT = "XX000";
@@ -31,12 +31,15 @@ public final class AppFaults {
     /** How many writes still work. Below zero: no fault is planted. */
     private final AtomicInteger good = new AtomicInteger(-1);
 
-    private final AtomicReference<LostCommit> lost = new AtomicReference<>();
+    private final AtomicReference<Lost> lost = new AtomicReference<>();
     private final AtomicReference<Foreign> foreign = new AtomicReference<>();
     private final AtomicReference<Later> later = new AtomicReference<>();
 
     /** SQL that comes after these statements, and before the transaction reads again. */
     private record Foreign(List<String> statements, String change) {}
+
+    /** The commit of the transaction that has this statement. */
+    private record Lost(String statement, LostCommit how) {}
 
     /** Work after the commit of the transaction that has this statement. */
     private record Later(String statement, Runnable work) {}
@@ -64,7 +67,12 @@ public final class AppFaults {
 
     /** The next key change does not hear the answer to its commit. */
     public void loseTheCommit(LostCommit how) {
-        lost.set(how);
+        loseTheCommitOf(NEW_EPOCH, how);
+    }
+
+    /** The next transaction with this statement does not hear the answer to its commit. */
+    public void loseTheCommitOf(String statement, LostCommit how) {
+        lost.set(new Lost(statement, how));
     }
 
     /** After this write, the same transaction finds other rows, once. */
@@ -126,8 +134,10 @@ public final class AppFaults {
         if (!isWrite) {
             change(real, seen);
         }
-        if (NEW_EPOCH.matcher(sql).find()) {
-            seen.lost = lost.getAndSet(null);
+        Lost next = lost.get();
+        if (next != null && sql.contains(next.statement())) {
+            lost.set(null);
+            seen.lost = next.how();
         }
         Foreign after = foreign.get();
         if (after != null && sql.contains(after.statements().getFirst())) {
@@ -135,10 +145,10 @@ public final class AppFaults {
             foreign.set(left.isEmpty() ? null : new Foreign(left, after.change()));
             seen.change = left.isEmpty() ? after.change() : null;
         }
-        Later next = later.get();
-        if (next != null && sql.contains(next.statement())) {
+        Later work = later.get();
+        if (work != null && sql.contains(work.statement())) {
             later.set(null);
-            seen.work = next.work();
+            seen.work = work.work();
         }
         if (isWrite && good.getAndUpdate(left -> Math.max(left - 1, -1)) == 0) {
             throw new SQLException("TEST-fault", FAULT);

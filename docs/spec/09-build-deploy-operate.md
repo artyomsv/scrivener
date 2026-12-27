@@ -1102,10 +1102,12 @@ One JSON object per line to standard output. **Only** these fields:
 | `bucket`, `marker`, `markerBucket`, `otherFiles` | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen` | `vault`, `ours`, `vault`, `delete_list` |
 | `methodId` | UUID of an unlock method, only with the events `method_content_damaged`, `old_key_missing` and `record_format_unknown` | |
 | `periodId` | UUID of a year, only with the events `period_content_damaged`, `old_key_missing` and `record_format_unknown` | |
-| `recordType` | Table of a locked record, only with the event `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
+| `dataKeyId` | UUID of a data key that does not open, only during a key change, with the events `security_alarm` and `record_format_unknown`. The operator needs it for runbook R11 | |
+| `step` | Part of a key change, only with the event `key_change_step_ended` (01, section 16.1) | `batch`, `round`, `look`, `end` |
+| `recordType` | Table of a locked record. With the event `security_alarm`: a data key that does not open during a key change. With the event `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method, a year or a data key. For another kind it has no ID, because the log names no vault and no document | `period` |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `object_garbage_stopped` it holds the reason (02, section 12.3). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `object_garbage_stopped` it holds the reason (02, section 12.3), and with `key_change_stopped` too (runbook R11). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
 | `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
@@ -1115,12 +1117,12 @@ One JSON object per line to standard output. **Only** these fields:
 | `count`, `bytes` | number | |
 | `files`, `withoutRow`, `due`, `otherKeys` | numbers of objects in the bucket `vault` (02, section 12.3), only with the events `object_garbage_counted` and `object_garbage_stopped` | `1000`, `1`, `0`, `0` |
 
-Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID, a method ID and a period ID are random and tell nothing without the database.
+Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID, a method ID, a period ID and the ID of a data key are random and tell nothing without the database.
 
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, KEY_CHANGE_STEP_ENDED, KEY_CHANGE_STEP_FAILED, KEY_CHANGE_STOPPED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1245,7 +1247,8 @@ Made in `vault-service`. Counting per user happens in memory. The metric and the
 | `session_mismatch` | Vault cookie with another `sub` or `sid` |
 | `session_row_damaged` | The right cookie does not open `locked_vault_key` of its session row, and the epoch is not old (01, section 11.3) |
 | `old_key_left` | A row of `vault.old_vault_key` is there, and no key change needs it |
-| `old_row_unreadable` | A data key has an epoch whose vault key is gone, so its record cannot be opened. Once for each unlock |
+| `old_row_unreadable` | A data key does not open with the vault key of its epoch. At an unlock: this vault key is gone. Once for each unlock. During a key change: no key opens the row, or its epoch was a wrong one and the service has saved it. One line for each row, with `dataKeyId` and `recordType`, max 500 lines in a run, then one line with the `count` of the others. The access log gets one line for each step |
+| `key_change_stopped` | A key change cannot end, so the old vault key stays. Or it runs for more than 24 hours and has not stopped. Once for each unlock (01, section 16.1) |
 | `vault_epoch_wrong` | The vault in memory has another epoch than the database, and no key change runs |
 | `corpus_signature_wrong` | A release or source version does not match its signature |
 | `object_changed` | A page image does not match the hash in its page set (05, section 4) |
@@ -1509,6 +1512,7 @@ Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in `/api/publi
 | R08 | New node or new cluster | Set-up |
 | R09 | New user, lost second factor | Request |
 | R10 | Update and way back | Each release |
+| R11 | A key change has stopped or does not end | Alarm |
 | `release.md` | Make a release, repair in a hurry, new release key (part 11, section 10) | Each release |
 
 R09 warns: a reset of the login never opens a vault, and an operator must not ask for a vault code or a recovery key.

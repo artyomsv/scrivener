@@ -44,6 +44,7 @@ An alarm says its kind and the time, no user. The user is in the access log, as 
 | `session_row_damaged` | Fault in a release that changes the session rows | Somebody wrote to the database. Stop `vault-service`, section 4 |
 | `old_key_left` | A fault in our code at the end of a key change | Somebody wrote to the database. Do not delete the row. Stop `vault-service`, section 4 |
 | `old_row_unreadable` | A fault in our code during a key change | Somebody wrote to the database. Delete nothing, make a backup, section 4 |
+| `key_change_stopped` | A fault in our code, or the user opens the vault only for a short time | Do the steps of [R11](R11-key-change-stopped.md). Somebody wrote to the database: section 4 |
 | `vault_epoch_wrong` | None | Somebody wrote to the database. Stop `vault-service`, section 4 |
 | `corpus_signature_wrong` | A release was signed with a new key that the service does not know | Somebody changed the corpus. Change the database passwords |
 | `object_changed` | Damaged disk | Somebody wrote to the file storage. Change the S3 keys, section 4 |

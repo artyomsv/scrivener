@@ -15,6 +15,7 @@ import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
@@ -30,6 +31,10 @@ public final class OpenVault implements KnownUser, MethodSealer {
     private static final Suite1 SUITE = new Suite1();
 
     private final VaultId id;
+
+    /** Another one after each unlock with a closed vault, and after each key change. */
+    private final UUID opening = UUID.randomUUID();
+
     private final String sub;
     private final int epoch;
     private final KeyBytes vaultKey;
@@ -57,6 +62,14 @@ public final class OpenVault implements KnownUser, MethodSealer {
 
     public VaultId id() {
         return id;
+    }
+
+    /**
+     * The name of this object. Work with many uses compares it, because it must not keep the object
+     * itself.
+     */
+    public UUID opening() {
+        return opening;
     }
 
     /** The user of the vault. */
@@ -180,6 +193,16 @@ public final class OpenVault implements KnownUser, MethodSealer {
 
     /** True when these stored bytes give the key of the epoch before. */
     public boolean opensOldKey(OpenVault old, byte[] locked) {
+        old.requireUse();
+        return opensTo(old.vaultKey, locked);
+    }
+
+    /** The same for the old key that this vault still has. False when it has none. */
+    public boolean opensItsOldKey(byte[] locked) {
+        return hasOldKey() && opensTo(oldKey.orElseThrow(), locked);
+    }
+
+    private boolean opensTo(KeyBytes expected, byte[] locked) {
         requireUse();
         byte[] opened;
         try {
@@ -188,7 +211,7 @@ public final class OpenVault implements KnownUser, MethodSealer {
             return false;
         }
         try (KeyBytes key = KeyBytes.copyOf(opened)) {
-            return old.hasKey(key);
+            return expected.isSameAs(key);
         } finally {
             Arrays.fill(opened, (byte) 0);
         }
@@ -203,6 +226,17 @@ public final class OpenVault implements KnownUser, MethodSealer {
         requireUse();
         old.requireUse();
         oldKey = Optional.of(VaultKeys.copyOf(old.vaultKey));
+    }
+
+    /** Waits for the end of all uses. No row needs this key any more. */
+    void forgetOldKey() {
+        uses.writeLock().lock();
+        try {
+            oldKey.ifPresent(KeyBytes::close);
+            oldKey = Optional.empty();
+        } finally {
+            uses.writeLock().unlock();
+        }
     }
 
     /** The same vault with the key of the next epoch. */

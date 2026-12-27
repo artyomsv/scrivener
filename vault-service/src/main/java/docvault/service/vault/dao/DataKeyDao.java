@@ -9,6 +9,7 @@ import jakarta.inject.Singleton;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -51,8 +52,18 @@ public class DataKeyDao {
     private static final String LOCK_OLD =
             SELECT
                     + """
-                     WHERE vault_id = ? AND epoch = ? - 1 ORDER BY id LIMIT ? FOR UPDATE
+                     WHERE vault_id = ? AND epoch = ? - 1 AND id > ? ORDER BY id LIMIT ? FOR UPDATE
                     """;
+
+    /** No lock: it only looks. */
+    private static final String OF_NOW =
+            SELECT + " WHERE vault_id = ? AND epoch = ? AND id > ? ORDER BY id LIMIT ?";
+
+    private static final String LOCK_THESE =
+            SELECT + " WHERE vault_id = ? AND id = ANY (?) ORDER BY id FOR UPDATE";
+
+    /** Before each random ID. */
+    public static final UUID FIRST = new UUID(0, 0);
 
     private static final String COUNT_OLD =
             "SELECT count(*) FROM vault.data_key WHERE vault_id = ? AND epoch = ? - 1";
@@ -104,12 +115,42 @@ public class DataKeyDao {
      * of a still older epoch stay: no vault key opens them.
      */
     public List<LockedDataKey> lockOld(Tx tx, VaultRef vault, int most) {
+        return lockOld(tx, vault, FIRST, most);
+    }
+
+    /**
+     * @param after the last row of the part before, or {@link #FIRST}
+     */
+    public List<LockedDataKey> lockOld(Tx tx, VaultRef vault, UUID after, int most) {
+        return part(tx, LOCK_OLD, vault, after, most);
+    }
+
+    /** The next keys with the epoch of the vault. */
+    public List<LockedDataKey> ofNow(Tx tx, VaultRef vault, UUID after, int most) {
+        return part(tx, OF_NOW, vault, after, most);
+    }
+
+    private static List<LockedDataKey> part(
+            Tx tx, String sql, VaultRef vault, UUID after, int most) {
         return tx.list(
-                LOCK_OLD,
+                sql,
                 statement -> {
                     statement.setObject(1, vault.id().value());
                     statement.setInt(2, vault.epoch());
-                    statement.setInt(3, most);
+                    statement.setObject(3, after);
+                    statement.setInt(4, most);
+                },
+                DataKeyDao::read);
+    }
+
+    /** Those of these rows that are still there, with any epoch. */
+    public List<LockedDataKey> lockThese(Tx tx, VaultRef vault, Collection<UUID> ids) {
+        return tx.list(
+                LOCK_THESE,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setArray(
+                            2, statement.getConnection().createArrayOf("uuid", ids.toArray()));
                 },
                 DataKeyDao::read);
     }

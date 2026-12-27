@@ -8,17 +8,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.crypto.ContentPart;
+import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.vault.DataKeyName;
 import docvault.service.vault.KeyChange;
 import docvault.service.vault.KeyChangeKind;
 import docvault.service.vault.KeyChangeState;
 import docvault.service.vault.OldVaultKey;
+import docvault.service.vault.RunningRelock;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -51,7 +54,7 @@ class KeyChangeDaoTest {
         assertEquals(Optional.empty(), vaults.with(user, DAO::newest));
         assertEquals(List.of(), vaults.with(user, DAO::oldKeys));
         assertFalse(vaults.holds(user, (tx, vault) -> DAO.addDone(tx, vault, 1)));
-        assertFalse(vaults.holds(user, DAO::deleteOldKey));
+        assertFalse(vaults.holds(user, KeyChangeDaoTest::deleteOldKey));
         assertFalse(vaults.holds(user, DAO::finishRelock));
     }
 
@@ -70,7 +73,7 @@ class KeyChangeDaoTest {
         assertTrue(vaults.holds(user, (tx, vault) -> DAO.addDone(tx, vault, 1)));
         assertChange(user, KeyChangeState.RELOCKING, 3);
 
-        assertTrue(vaults.holds(user, DAO::deleteOldKey));
+        assertTrue(vaults.holds(user, KeyChangeDaoTest::deleteOldKey));
         assertTrue(vaults.holds(user, DAO::finishRelock));
         assertChange(user, KeyChangeState.DONE, 3);
         assertEquals(List.of(), vaults.with(user, DAO::oldKeys));
@@ -86,7 +89,7 @@ class KeyChangeDaoTest {
         assertRefused(ErrorCode.KEY_CHANGE_RUNNING, () -> start(user, KeyChangeKind.RELOCK));
         assertEquals(2, vaults.load(user).epoch(), "the refused change left a new epoch");
 
-        vaults.with(user, DAO::deleteOldKey);
+        vaults.with(user, KeyChangeDaoTest::deleteOldKey);
         vaults.with(user, DAO::finishRelock);
         start(user, KeyChangeKind.RELOCK);
         assertEquals(3, vaults.with(user, DAO::newest).orElseThrow().newEpoch());
@@ -105,11 +108,76 @@ class KeyChangeDaoTest {
                 });
         start(user, KeyChangeKind.RELOCK);
 
-        assertFalse(vaults.holds(user, DAO::deleteOldKey));
+        assertFalse(vaults.holds(user, KeyChangeDaoTest::deleteOldKey));
         assertEquals(1, vaults.with(user, DAO::oldKeys).size());
+        assertTrue(isDeletedWith(user, 1), "one row that does not open is permitted");
 
         assertTrue(vaults.holds(user, (tx, vault) -> DATA_KEYS.delete(tx, vault, name)));
-        assertTrue(vaults.holds(user, DAO::deleteOldKey));
+        assertTrue(vaults.holds(user, KeyChangeDaoTest::deleteOldKey));
+    }
+
+    /** The caller has tried this number of rows. The transaction is rolled back. */
+    private static boolean isDeletedWith(String user, int most) {
+        AtomicBoolean isDeleted = new AtomicBoolean();
+        assertThrows(
+                IllegalStateException.class,
+                () ->
+                        vaults.with(
+                                user,
+                                (tx, vault) -> {
+                                    isDeleted.set(DAO.deleteOldKey(tx, vault, most));
+                                    throw new IllegalStateException("TEST-rollback");
+                                }));
+        return isDeleted.get();
+    }
+
+    /** New rows, a stop and the end all begin the test of the rows again. */
+    @Test
+    void thePlaceOfTheTestGoesWithEachChange() {
+        String user = vaults.add();
+        UUID row = UUID.randomUUID();
+        start(user, KeyChangeKind.RELOCK);
+        assertEquals(new RunningRelock(Optional.empty(), 0, false), running(user));
+
+        assertTrue(vaults.holds(user, (tx, vault) -> DAO.moveTestPlace(tx, vault, row)));
+        assertTrue(vaults.holds(user, (tx, vault) -> DAO.addDone(tx, vault, 0)));
+        assertEquals(new RunningRelock(Optional.of(row), 0, false), running(user));
+
+        assertTrue(vaults.holds(user, (tx, vault) -> DAO.addDone(tx, vault, 2)));
+        assertEquals(new RunningRelock(Optional.empty(), 2, false), running(user));
+
+        vaults.holds(user, (tx, vault) -> DAO.moveTestPlace(tx, vault, row));
+        assertTrue(vaults.holds(user, DAO::stop));
+        assertEquals(new RunningRelock(Optional.empty(), 2, false), running(user));
+
+        vaults.holds(user, (tx, vault) -> DAO.moveTestPlace(tx, vault, row));
+        assertTrue(vaults.holds(user, KeyChangeDaoTest::deleteOldKey));
+        assertTrue(vaults.holds(user, DAO::finishRelock));
+        assertEquals(Optional.empty(), vaults.with(user, DAO::running));
+        assertFalse(vaults.holds(user, (tx, vault) -> DAO.moveTestPlace(tx, vault, row)));
+        assertFalse(vaults.holds(user, DAO::stop));
+    }
+
+    private static RunningRelock running(String user) {
+        return vaults.with(user, DAO::running).orElseThrow();
+    }
+
+    /** A stopped change has its own alarm already. */
+    @Test
+    void aChangeIsLateAfterADayWithoutAStop() {
+        String user = vaults.add();
+        start(user, KeyChangeKind.RELOCK);
+        vaults.asUser(
+                user,
+                tx ->
+                        tx.update(
+                                "UPDATE vault.key_change"
+                                        + " SET started_at = now() - interval '25 hours'",
+                                Binder.NONE));
+
+        assertTrue(running(user).isLate());
+        vaults.with(user, DAO::stop);
+        assertFalse(running(user).isLate());
     }
 
     @Test
@@ -139,9 +207,20 @@ class KeyChangeDaoTest {
         assertEquals(Optional.empty(), vaults.asUser(b, tx -> DAO.newest(tx, vaultOfA)));
         assertEquals(List.of(), vaults.asUser(b, tx -> DAO.oldKeys(tx, vaultOfA)));
         assertFalse(vaults.holds(b, vaultOfA, (tx, vault) -> DAO.addDone(tx, vault, 1)));
-        assertFalse(vaults.holds(b, vaultOfA, (tx, vault) -> DAO.deleteOldKey(tx, vault)));
+        assertFalse(vaults.holds(b, vaultOfA, KeyChangeDaoTest::deleteOldKey));
         assertFalse(vaults.holds(b, vaultOfA, (tx, vault) -> DAO.finishRelock(tx, vault)));
+        assertFalse(vaults.holds(b, vaultOfA, (tx, vault) -> DAO.stop(tx, vault)));
+        assertFalse(
+                vaults.holds(
+                        b,
+                        vaultOfA,
+                        (tx, vault) -> DAO.moveTestPlace(tx, vault, UUID.randomUUID())));
+        assertEquals(Optional.empty(), vaults.asUser(b, tx -> DAO.running(tx, vaultOfA)));
         assertChange(a, KeyChangeState.KEY_CHANGED, 0);
+    }
+
+    private static boolean deleteOldKey(Tx tx, VaultRef vault) {
+        return DAO.deleteOldKey(tx, vault, 0);
     }
 
     /** The database part of step 1 (docs/spec/01, section 16.1). */

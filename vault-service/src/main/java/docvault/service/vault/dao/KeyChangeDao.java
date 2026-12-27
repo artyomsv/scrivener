@@ -7,12 +7,14 @@ import docvault.service.vault.KeyChange;
 import docvault.service.vault.KeyChangeKind;
 import docvault.service.vault.KeyChangeState;
 import docvault.service.vault.OldVaultKey;
+import docvault.service.vault.RunningRelock;
 import jakarta.inject.Singleton;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The tables vault.key_change and vault.old_vault_key (docs/spec/01, section 16). The {@link
@@ -47,23 +49,52 @@ public class KeyChangeDao {
 
     private static final String ADD_DONE =
             """
-            UPDATE vault.key_change SET state = 'RELOCKING', done_rows = done_rows + ?
+            UPDATE vault.key_change
+               SET state = 'RELOCKING', done_rows = done_rows + ?,
+                   cursor_key = CASE WHEN ? > 0 THEN NULL ELSE cursor_key END
              WHERE vault_id = ? AND new_epoch = ? AND state IN ('KEY_CHANGED', 'RELOCKING')
             """;
 
-    /** Without the old key, nobody could open a data key of the old epoch again. */
+    /**
+     * Without the old key, nobody could open a data key of the old epoch again. So the database
+     * counts these rows itself.
+     */
     private static final String DELETE_OLD_KEY =
             """
             DELETE FROM vault.old_vault_key o
              WHERE o.vault_id = ? AND o.new_epoch = ?
-               AND NOT EXISTS (SELECT 1 FROM vault.data_key k
-                                WHERE k.vault_id = o.vault_id AND k.epoch < o.new_epoch)
+               AND (SELECT count(*) FROM vault.data_key k
+                     WHERE k.vault_id = o.vault_id AND k.epoch = o.new_epoch - 1) <= ?
+            """;
+
+    /** The clock of the database also says if the operator must look (docs/spec/01, 16.1). */
+    private static final String RUNNING =
+            """
+            SELECT cursor_key, done_rows,
+                   stopped_at IS NULL AND started_at < now() - interval '24 hours' AS is_late
+              FROM vault.key_change
+             WHERE vault_id = ? AND new_epoch = ? AND kind = 'RELOCK'
+               AND state IN ('KEY_CHANGED', 'RELOCKING')
+            """;
+
+    /** A REENCRYPT uses this column for its own place, but only in its own state. */
+    private static final String MOVE_TEST_PLACE =
+            """
+            UPDATE vault.key_change SET cursor_key = ?
+             WHERE vault_id = ? AND new_epoch = ? AND state IN ('KEY_CHANGED', 'RELOCKING')
+            """;
+
+    private static final String STOP =
+            """
+            UPDATE vault.key_change SET stopped_at = now(), cursor_key = NULL
+             WHERE vault_id = ? AND new_epoch = ? AND state IN ('KEY_CHANGED', 'RELOCKING')
             """;
 
     /** A REENCRYPT does not end here: it still has to go through all records. */
     private static final String FINISH_RELOCK =
             """
-            UPDATE vault.key_change SET state = 'DONE', finished_at = now()
+            UPDATE vault.key_change
+               SET state = 'DONE', finished_at = now(), stopped_at = NULL, cursor_key = NULL
              WHERE vault_id = ? AND new_epoch = ? AND kind = 'RELOCK'
                AND state IN ('KEY_CHANGED', 'RELOCKING')
             """;
@@ -116,7 +147,10 @@ public class KeyChangeDao {
                                 row.getBytes("locked_key")));
     }
 
-    /** Adds the rows of one batch. False when no key change locks rows again now. */
+    /**
+     * Adds the rows of one batch. After new rows, all rows are tested again from the first one.
+     * False when no key change locks rows again now.
+     */
     public boolean addDone(Tx tx, VaultRef vault, int rows) {
         return changesOne(
                 tx,
@@ -124,14 +158,55 @@ public class KeyChangeDao {
                 ADD_DONE,
                 statement -> {
                     statement.setInt(1, rows);
-                    statement.setObject(2, vault.id().value());
-                    statement.setInt(3, vault.epoch());
+                    statement.setInt(2, rows);
+                    statement.setObject(3, vault.id().value());
+                    statement.setInt(4, vault.epoch());
                 });
     }
 
-    /** False when the old key is gone already, or when a data key still needs it. */
-    public boolean deleteOldKey(Tx tx, VaultRef vault) {
-        return tx.update(DELETE_OLD_KEY, change(vault)) == 1;
+    /**
+     * False when the old key is gone already, or when more data keys have the old epoch.
+     *
+     * @param most so many data keys of the old epoch were tried now, and the old key did not open
+     *     them
+     */
+    public boolean deleteOldKey(Tx tx, VaultRef vault, int most) {
+        return tx.update(
+                        DELETE_OLD_KEY,
+                        statement -> {
+                            change(vault).bind(statement);
+                            statement.setInt(3, most);
+                        })
+                == 1;
+    }
+
+    /** The RELOCK that has made the epoch of the vault. Empty after its end. */
+    public Optional<RunningRelock> running(Tx tx, VaultRef vault) {
+        return tx.one(
+                RUNNING,
+                change(vault),
+                row ->
+                        new RunningRelock(
+                                Optional.ofNullable(row.getObject("cursor_key", UUID.class)),
+                                row.getLong("done_rows"),
+                                row.getBoolean("is_late")));
+    }
+
+    /** After a restart, the test of all rows goes on behind this row. False when no RELOCK runs. */
+    public boolean moveTestPlace(Tx tx, VaultRef vault, UUID row) {
+        return tx.update(
+                        MOVE_TEST_PLACE,
+                        statement -> {
+                            statement.setObject(1, row);
+                            statement.setObject(2, vault.id().value());
+                            statement.setInt(3, vault.epoch());
+                        })
+                == 1;
+    }
+
+    /** The old key and all rows stay. The next unlock tries again. */
+    public boolean stop(Tx tx, VaultRef vault) {
+        return changesOne(tx, vault, STOP, change(vault));
     }
 
     /** Sets a RELOCK to DONE. False when none runs. */
