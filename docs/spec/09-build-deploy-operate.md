@@ -781,7 +781,7 @@ The login pages have the look, the words and the name of the app. Else a careful
 Feature flags for unfinished work (D19): `docvault.features.<name>`, default `false`. The UI gets the list from `/api/public-config`. A flag hides a function; it never replaces a security check. A flag is removed in the pull request that finishes the feature; Test T-ARC-20 fails for a flag that is 90 days old (T).
 
 - The only list is `docvault.service.ops.Features`. Each entry has a name, the day on which it was added, and a reason.
-- `delete-object-garbage` lets `ObjectPurge` delete objects without a row (02, section 12.3). It has no page. A person turns it on only after they have seen the numbers of some weeks.
+- `delete-object-garbage` lets `ObjectPurge` delete objects without a row (02, section 12.3). It has no page. Do not turn it on before the three conditions of runbook R05, section 2, are true.
 - No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
 - A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
 
@@ -1435,7 +1435,7 @@ All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unloc
 - Each table of README, section 7, is in the table above or in this list, and the script changes exactly the tables above. `AfterRestoreTest` compares the three. So a new table needs a decision here.
 - `ai_cost` is the bill of the AI provider for this month in CHF. It is required: only digits, and a point before one or two decimals; 0 when there was no AI call. A person converts another currency and rounds up. With a missing or wrong value the script stops before the first change.
 - The bill is one number for all users and names none of them. So it counts for each user. With more than one user, some reach their limit earlier in this month; nobody gets a higher one.
-- The script is one transaction, and a second run changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
+- The script is one transaction. A second run stops the deletion of files without a row again (02, section 12.3), and changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
 
 Limits that the owner must know:
 

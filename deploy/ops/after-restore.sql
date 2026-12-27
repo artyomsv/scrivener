@@ -7,8 +7,9 @@
 -- one or two decimals. 0 when there was no AI call. Never guess it.
 --
 -- The superuser goes around row-level security: each statement reaches the rows of all users. All
--- changes are one transaction, and a second run changes nothing more. A table of a later migration is
--- left out while it does not exist. A new table needs a line in section 21 of the specification.
+-- changes are one transaction. A second run stops the deletion of files without a row again, and changes
+-- nothing more. A table of a later migration is left out while it does not exist. A new table needs a
+-- line in section 21 of the specification.
 
 \set ON_ERROR_STOP on
 \set VERBOSITY terse
