@@ -82,13 +82,14 @@ check_programs() {
 }
 
 # Prints a parts list with the programs of an image, or nothing when it has none. Bitnami writes the fourth
-# number of a Java version behind a line: 25.0.5.1 is 25.0.5-1. And 18.7 is 18.7.0 there.
+# number of a Java version behind a line: 25.0.5.1 is 25.0.5-1. And 18.7 of an
+# image of another maker is 18.7.0 there. A version of ours always has three numbers.
 list_programs() { # name of the image
   local image name row more version pattern='^([0-9]+\.[0-9]+)(\.[0-9]+)?(\.([0-9]+))?([_-].*)?$'
   while read -r image name row more; do
     if [[ $image != "$1" ]]; then continue; fi
     version=$(awk -v row="$row" '$1 == row { print $2 }' deploy/images.lock)
-    [[ -n $name && -z $more && $version =~ $pattern ]] ||
+    [[ -n $name && -z $more && $version =~ $pattern && (-n ${BASH_REMATCH[2]} || $mode == foreign) ]] ||
       fail "ci/image-programs: bad row of $1, or deploy/images.lock has no version of '$row'"
     program "$name" "${BASH_REMATCH[1]}${BASH_REMATCH[2]:-.0}${BASH_REMATCH[4]:+-${BASH_REMATCH[4]}}"
   done <"$work/programs" | as_list
@@ -119,30 +120,43 @@ scan_image() { # name
   echo "image-scan: wrote build/sbom/$1.cdx.json"
 }
 
-scan_foreign() { # name in deploy/images.lock, name of its program, an old version with a known fault
+scan_foreign() { # name in deploy/images.lock, name of its program or nothing, an old version with a known fault
   local image programs=$work/$1-programs.cdx.json planted=$work/planted-$1
+  image=$(awk -v name="$1" '$1 == name { print $3 }' deploy/images.lock)
+  report "$1" "$1" image --image-src docker --scanners vuln "$image"
+  if [[ -z $2 ]]; then
+    echo "image-scan: $1 has no program in the list, so only its packages are scanned"
+    return
+  fi
+  [[ -n $3 ]] || fail "ci/image-programs: $1 has no old version of $2"
   # Without this, a program with a new name in the database would look like a program without a fault.
   program "$2" "$3" | as_list >"$planted.cdx.json"
   report "$1" "planted-$1" sbom "$planted.cdx.json"
   jq --exit-status 'any(.blocks)' "$planted.findings" >"$work/good" || fail "$1: the planted old version $3 of $2 is not found"
   rm "$planted.findings"
-  image=$(awk -v name="$1" '$1 == name { print $3 }' deploy/images.lock)
-  report "$1" "$1" image --image-src docker --scanners vuln "$image"
   list_programs "$1" >"$programs" || exit 2
   report "$1" "$1-programs" sbom "$programs"
 }
 
 # The findings without an exception, CRITICAL first. A name of a maker stands in the marks for code, so it can
-# never call a person, and each unknown character is "_".
+# never call a person, and each unknown character is "_". GitHub takes 65536 characters, so a longer text is cut.
 write_open() { # file
   jq --raw-output --rawfile result "$work/result" --rawfile images deploy/images.lock '
     ($result | split("\n")) as $red
     | ($images | split("\n") | map(split(" ") | {key: .[0], value: .[1]}) | map(select(.value)) | from_entries) as $version
-    | map(select("RED  \(.where): \(.text)" as $line | $red | index($line)))
+    | def is_open: "RED  \(.where): \(.text)" as $line | any($red[]; . == $line);
+      def is_accepted: "ok   \(.where): \(.text). Exception until " as $line | any($red[]; startswith($line));
+    if all(.[]; is_open or is_accepted) then . else error("a finding is not in the result") end
+    | map(select(is_open))
     | map((if .text | test(", CRITICAL, ") then "CRITICAL" else "HIGH" end) as $level
       | "\($level) in `\(.where) \($version[.where])`: `\(.text | gsub("[^A-Za-z0-9 .,:()_/~@+-]"; "_") | .[:400])`")
     | unique
-    | if length > 150 then .[:150] + ["\(length - 150) more. The log of the run has all of them"] else . end
+    | . as $all
+    | reduce .[] as $line ({lines: [], size: 0}; .size += ($line | length) + 3
+        | if .size <= 60000 then .lines += [$line] else . end)
+    | .lines + (if (.lines | length) < ($all | length)
+        then ["\(($all | length) - (.lines | length)) more lines are missing here. The log of the run has all of them"]
+        else [] end)
     | .[]' "$work/blocking" >"$1" || fail "cannot write the open findings"
 }
 

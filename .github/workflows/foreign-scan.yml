@@ -57,5 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OPEN: ${{ needs.scan.outputs.open }}
         run: |
+          # Also without a finding it holds two quotation marks. Empty is a lost output.
+          [[ -n $OPEN ]] || { echo "the findings did not arrive" >&2 && exit 1; }
           jq --join-output . <<<"$OPEN" >"$RUNNER_TEMP/open"
           ci/watch-issue.sh --foreign-images "$RUNNER_TEMP/open"

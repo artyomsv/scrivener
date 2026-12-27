@@ -166,6 +166,8 @@ holds "a program without a package" "RED  test-b: TEST-part 0.0.1" "image-scan: 
 same "the program is in the parts list of its image" "TEST-part pkg:bitnami/TEST-program@0.0.1-2" \
   "$(jq --raw-output '[.components[] | .purl // .name] | join(" ")' "$tree/build/sbom/test-b.cdx.json")"
 same "the program is not in the list of another image" 1 "$(jq '.components | length' "$tree/build/sbom/test-a.cdx.json")"
+echo 'TEST-row 0.1-TEST TEST' >"$tree/deploy/images.lock"
+scan "a program of ours with a version of two numbers" 2 warn
 echo 'TEST-other 0.0.1 TEST' >"$tree/deploy/images.lock"
 scan "a program without a version" 2 warn
 holds "a program without a version" "no version of 'TEST-row'"
@@ -236,6 +238,22 @@ echo "[]" >"$foreign"
 answer test-f HIGH '0.0.2 @TEST-person\`<TEST>'
 scan "a text with foreign signs" 0 foreign "$open"
 same "a text with foreign signs cannot leave the marks for code" 4 "$(tr -cd '\140' <"$open" | wc -c)"
+answer test-f HIGH $'0.0.2\n::error::TEST'
+scan "a text with a line break" 0 foreign "$open"
+same "a text with a line break is one line" "1 0" "$(wc -l <"$open") $(grep -c '^::' <<<"$out" || true)"
+jq '.Results[0].Vulnerabilities = [range(1000) as $n | .Results[0].Vulnerabilities[0] | .VulnerabilityID = "TEST-\($n)"]' \
+  "$work/test-f.answer" >"$work/many"
+mv "$work/many" "$work/test-f.answer"
+scan "more findings than an issue can hold" 0 foreign "$open"
+same "a long text is cut and says how many lines are missing" "yes 1000" \
+  "$([[ $(wc -c <"$open") -lt 65000 ]] && echo yes) $(tail -n 1 "$open" | awk -v lines="$(wc -l <"$open")" '/more lines are missing/ { print $1 + lines - 1 }')"
+answer test-f HIGH 0.0.2
+printf 'foreign  test-f\n' >"$tree/ci/image-programs"
+scan "a foreign image without a program in the list" 0 foreign "$open"
+holds "a foreign image without a program in the list" "test-f has no program in the list" "1 lines for the issue"
+printf 'foreign  test-f  TEST-program\n' >"$tree/ci/image-programs"
+scan "a program without an old version is red" 2 foreign "$open"
+printf 'foreign  test-f  TEST-program  0.0.0\n' >"$tree/ci/image-programs"
 answer planted-test-f "" ""
 scan "a planted old version that is not found is red" 2 foreign "$open"
 holds "a planted old version that is not found is red" "test-f: the planted old version 0.0.0 of TEST-program is not found"
