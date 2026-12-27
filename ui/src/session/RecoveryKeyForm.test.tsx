@@ -117,6 +117,20 @@ describe("the fields", () => {
     expect(document.activeElement).toBe(field(1));
   });
 
+  // Hyphen, the hyphen that keeps a line together, en dash and em dash.
+  it.each(["-", "\u2011", "\u2013", "\u2014"])(
+    "give no place to a typed dash: %j",
+    async (dash) => {
+      await show();
+      field(1).focus();
+      type(1, `00${dash}0`);
+      expect(field(1).value).toBe("000");
+      expect(document.activeElement).toBe(field(1));
+      type(1, "000g");
+      expect(document.activeElement).toBe(field(2));
+    },
+  );
+
   it.each([RECOVERY_KEY, RECOVERY_KEY.toLowerCase().replaceAll("-", " ")])(
     "take a full key in any field",
     async (key) => {
