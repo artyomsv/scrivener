@@ -9,6 +9,8 @@
 //    the test names or imports, also through another script. ci/changes.sh answers, so its table
 //    ci/changes.paths decides.
 //    What a test reads elsewhere is not checked. For this there are rows by hand and the night run.
+// 3. Each test-*.sh that makes a Git repository reads ci/quiet-git.sh. Else Git can still write into the
+//    repository when the test deletes it.
 //
 // It reads the layout that Prettier writes, see ci/format.sh.
 // Exit code 0: good. 1: findings. 2: it found no tests or no jobs, so it checked nothing.
@@ -19,6 +21,7 @@ import { fileURLToPath } from "node:url";
 
 const PREFIX = "self-tests-";
 const SCANS = "ci/test-scans.sh";
+const QUIET = "quiet-git.sh";
 const WORKFLOWS = ".github/workflows";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -102,6 +105,10 @@ function isStartedByScript(test) {
     .some((file) => wordsOf(file).includes(name));
 }
 
+const makesRepository = (test) =>
+  test.endsWith(".sh") &&
+  code(test).some((line) => /\bgit\b[^|;&]*\s(init|clone)\b/.test(line));
+
 /** The files in ci/ and tools/ that a test needs: itself, what it names, and what it imports. */
 function filesOf(test) {
   const files = new Set([test]);
@@ -172,6 +179,8 @@ for (const test of tests) {
     findings.push(`${test} is in more than one job: ${shown}`);
   if (places.length === 0 && !isStartedByScript(test))
     findings.push(`${test} is in no job`);
+  if (makesRepository(test) && !wordsOf(test).includes(QUIET))
+    findings.push(`${test} makes a repository without ci/${QUIET}`);
 }
 for (const job of own) {
   if (job.tests.length === 0)

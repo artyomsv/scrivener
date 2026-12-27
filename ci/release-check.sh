@@ -73,7 +73,8 @@ check_tag() { # tag
 # A dry run works in a copy, where it makes the release commit of the next version.
 make_release_commit() {
   tree=$work/copy
-  git clone --quiet --shared --no-checkout . "$tree"
+  # No clean-up in the background, because this copy is deleted at the end.
+  git clone --config maintenance.auto=false --quiet --shared --no-checkout . "$tree"
   git -C "$tree" checkout --quiet --detach "$commit"
   version=$(node "$tree/tools/changelog/changelog.mjs" next) || fail "there is no next version"
   quiet node "$tree/tools/changelog/changelog.mjs" release "$version" || fail "the changelog cannot be written"
