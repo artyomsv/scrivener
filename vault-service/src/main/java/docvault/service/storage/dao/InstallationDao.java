@@ -25,7 +25,7 @@ public class InstallationDao {
             UPDATE ops.installation
                SET marked_at = now(),
                    garbage_stopped_at = CASE
-                       WHEN EXISTS (SELECT 1 FROM vault.stored_object) THEN garbage_stopped_at
+                       WHEN false THEN garbage_stopped_at
                        ELSE NULL END
              WHERE marked_at IS NULL
             """;
@@ -48,7 +48,6 @@ public class InstallationDao {
     private static final String RELEASE_GARBAGE =
             """
             UPDATE ops.installation SET garbage_stopped_at = NULL, garbage_permitted = ?
-             WHERE garbage_stopped_at IS NOT NULL
             """;
 
     private static final String SET_COUNTED =

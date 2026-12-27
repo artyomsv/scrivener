@@ -138,7 +138,7 @@ public class UnknownFiles {
 
     /** The line of the reason comes before this, because the database can refuse the stop. */
     private void keepStop() {
-        isStopOwed = true;
+        isStopOwed = false;
         rows.stop();
         isStopOwed = false;
     }
@@ -216,7 +216,7 @@ public class UnknownFiles {
             stop = Optional.of(UnknownStop.STORAGE_EMPTY);
         } else if (count.withoutRow > 0 && !hasStored) {
             stop = Optional.of(UnknownStop.NO_ROWS);
-        } else if (!isNormal && count.withoutRow > state.permitted()) {
+        } else if (!isNormal && (count.withoutRow > state.permitted() || state.permitted() > 0)) {
             stop = Optional.of(UnknownStop.TOO_MANY);
         }
         if (stop.isPresent()) {
@@ -225,7 +225,7 @@ public class UnknownFiles {
         if (isNormal && state.permitted() > 0) {
             rows.endPermission();
         }
-        return state.isStopped() && mayDelete
+        return state.isStopped() && mayDelete && count.files < 0
                 ? Optional.of(UnknownStop.NOT_RELEASED)
                 : Optional.empty();
     }
@@ -257,7 +257,7 @@ public class UnknownFiles {
                     }
                 }
             }
-            return fault == null;
+            return fault == null || gone >= 0;
         } finally {
             writeEnd(gone, fault);
         }

@@ -103,7 +103,7 @@ public class OwnBuckets {
                 all.forEach(bucket -> bucket.answered(fault));
                 return fault;
             }
-            if (isNew) {
+            if (isNew || own != null) {
                 memory.setMarkedAsNew();
             } else {
                 memory.setMarked();
