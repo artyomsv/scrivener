@@ -522,7 +522,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 **Phone:** one column, the button is visible without scrolling at 320 x 568 px. **Keyboard:** the first Tab after the skip link is "Log in".
 
-The login page itself belongs to Keycloak. Its theme uses the same tokens (see 09).
+The login page itself belongs to Keycloak. Its theme uses the same tokens, words and name ([09, section 11.3](09-build-deploy-operate.md#113-look-of-the-login-pages)).
 
 ### P02 First run, `/setup` (FR-02, FR-03, FR-05, FR-11, FR-17)
 
@@ -1173,7 +1173,7 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 
 1. The FR-05 sentence.
 2. List of the two methods: icon and kind, label, made on, last use, state. For the recovery key: key number and date. Above it, how many keys open the vault now; only a tested key counts. A press on a method shows its details beside the list, on a phone in place of it. The vault code or the key itself is never shown: "The app cannot show this code." / "The app cannot show this key."
-   - **Name:** the button "Change the name" ("Namen ändern"), or "Give it a name" ("Namen geben") when there is none, opens a form with one field, 1 to 200 characters. Help: "For example where you keep it. Never write the code or the key itself here." ("Zum Beispiel, wo Sie ihn aufbewahren. Schreiben Sie hier nie den Code oder den Schlüssel selbst.") `PATCH /api/vault/methods/{methodId}`. After it: "The name is saved." ("Der Name ist gespeichert.") There is no version, so the last change wins. When somebody else has changed the name, the details show the new name and the field keeps the typed one. After an error the typed name stays too. At a lock, the names and the typed name go away at once.
+   - **Name:** the button "Change the name" ("Namen ändern"), or "Give it a name" ("Namen geben") when there is none, opens a form with one field, 1 to 200 characters. Help: "For example where you keep it. Never write the code or the key itself here." ("Zum Beispiel, wo Sie ihn aufbewahren. Schreiben Sie hier nie den Code oder den Schlüssel selbst.") `PATCH /api/vault/methods/{methodId}`. After it: "The name is saved." ("Der Name ist gespeichert.") There is no version, so the last change wins. When somebody else has changed the name, the details show the new name and the field keeps the typed one. After an error the typed name stays too. At a lock, the names and the typed name go away at once. When a new list no longer has the key whose form is open, the form stays with its typed name until the person closes it.
 3. "Replace the vault code", "New recovery key". Nothing can be added or removed alone. One replacement runs at a time, because a key change also deletes an unfinished method of the other kind (01, section 15).
 4. "Lost or stolen" (from the gate step), in this order: lock everywhere; replace the lost code or key; "Encrypt all data again" (`D-FRESH-CHECK` with `LOST_METHOD`, `POST /api/vault/key-change`), which gives all data new keys. Text: "A person who has the lost key **and** an old copy of our database can still read what was stored then."
 5. During a key change: progress "0 of 0 done. You can go on working. It continues at the next unlock."
@@ -1193,11 +1193,13 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 | State | Display |
 |---|---|
 | Locked | Kinds and states are shown, labels and the key number are not: "Unlock to see names and change keys." |
-| Loading, error | The heading and the topics stay. Error: "The keys cannot be shown." ("Die Schlüssel können nicht angezeigt werden.") with "Try again" |
+| Loading, error | The heading and the topics stay. Error: "The keys cannot be shown." ("Die Schlüssel können nicht angezeigt werden.") with "Try again". When a later read fails, the list stays, and a notice bar says: "The keys could not be read again. This list can be old." ("Die Schlüssel konnten nicht neu gelesen werden. Diese Liste kann veraltet sein.") with "Try again" |
+| The content of a key has a form that this build does not know (01, section 5) | `internal_error`, so the display is the one of an error. No key is shown as damaged, and none can get a name |
 | `UNTESTED`, `ENROLLED` | "Not finished" ("Nicht fertig"). Such a key does not open the vault and does not count |
 | Only one key | The same page: "1 key opens your vault now" ("1 Schlüssel öffnet jetzt Ihren Tresor") |
+| No tested key | The same page: "No key opens your vault now" ("Kein Schlüssel öffnet jetzt Ihren Tresor") |
 | `contentDamaged` | In the row of this method: "The name cannot be read. Give it a new name." ("Der Name kann nicht gelesen werden. Geben Sie einen neuen Namen.") with the button "Give it a name". For the recovery key, no key number is shown: a missing number does not mean 1 here |
-| Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". The same for the recovery key |
+| Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". For the recovery key: "Your new recovery key is not finished. Of your recovery keys, only the old one opens your vault." ("Ihr neuer Wiederherstellungsschlüssel ist nicht fertig. Von Ihren Wiederherstellungsschlüsseln öffnet nur der alte Ihren Tresor.") There is no notice bar when no tested key of the same kind exists |
 | `key_change_running` | All change buttons are off with the reason. If it comes at the test in step 2: "New keys are being set. Try again in a few minutes." The new code stays, and the field stays open |
 | Test failed, mistake in the code, wrong kind | As in P02 |
 
@@ -1431,11 +1433,11 @@ No form library. A small hook `useRecordForm` does the same for each form. It is
 
 1. Start values from the record and its `version`. It knows if the input differs ("unsaved").
 2. Checks in the browser: needed, length (L23), format, limits. Limits come from `GET /api/public-config`. The server is still the judge.
-3. Errors show after leaving a field or at submit, not while typing. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
+3. Errors show after leaving a field or at submit, not while typing. If a press on another part takes the focus out of the field, the error comes after the press: else it moves a button away under the pointer, and the press does nothing. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
 4. After a refused submit: a summary at the top with links to the fields gets the focus. The typed input stays.
 5. `invalid_field` from the server goes to the field by `fields[].name`. An unknown name goes to the summary. If no field is marked, the summary says "The server refused an entry."
 6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key. After a refused or lost call the key stays the same, and after a good answer the form has a new one.
-7. Leaving with unsaved input asks: "Leave without saving?" For a reload or a closed tab, the browser asks with its own words. A lock does not ask.
+7. Leaving with unsaved input asks: "Leave without saving?" For a reload or a closed tab, the browser asks with its own words. A lock does not ask. While the form is saved, the way out waits for the answer: after a good one it goes on without a question, and after a refused one it asks.
 
 There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5). Each text field, search field, text area and combo box has `spellcheck="false"`, because the spell check of some browsers sends the typed text to the vendor of the browser.
 

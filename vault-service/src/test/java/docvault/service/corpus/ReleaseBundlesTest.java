@@ -64,6 +64,11 @@ class ReleaseBundlesTest {
         private long lastLimit;
 
         @Override
+        public void requireOpen() {
+            // It is always open.
+        }
+
+        @Override
         public void put(ObjectName name, long length, InputStream locked) {
             try {
                 byte[] file = locked.readAllBytes();
