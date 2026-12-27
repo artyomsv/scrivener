@@ -45,6 +45,8 @@ export interface NewCode {
    */
   startAgain: (isTested?: boolean) => Promise<void>;
   startCheck: () => Promise<StartedCheck>;
+  /** The vault that was made here. Undefined: the page has read it. */
+  vaultId: () => string | undefined;
   /** The method that was made here. Undefined: the vault names it. */
   savedId: () => string | undefined;
   goTo: (part: SetupPart) => void;
@@ -82,6 +84,7 @@ export function useNewCode(onRestarted: () => void): NewCode {
   const sheet = useRef<CodeSheet>(null);
   const form = useRef<CodeToSave>(null);
   const isMade = useRef(false);
+  const madeVaultId = useRef<string>(undefined);
   const methodId = useRef<string>(undefined);
   // The same key at a second try, so a lost answer makes no second vault and no second method.
   // One for each kind of request: the service refuses a key that comes again with another body.
@@ -108,6 +111,7 @@ export function useNewCode(onRestarted: () => void): NewCode {
   }, [part, setPart]);
 
   function readAgain(why: Reason): void {
+    madeVaultId.current = undefined;
     methodId.current = undefined;
     forgetFault();
     void client.resetQueries({ queryKey: vaultQuery.queryKey });
@@ -118,7 +122,7 @@ export function useNewCode(onRestarted: () => void): NewCode {
   }
 
   async function makeVault(restart: boolean): Promise<void> {
-    await apiFetch("/api/vault", {
+    const { id } = await apiFetch("/api/vault", {
       method: "POST",
       json: restart ? { restart } : {},
       userAction: true,
@@ -127,6 +131,7 @@ export function useNewCode(onRestarted: () => void): NewCode {
     vaultKeys.current = { make: newKey(), restart: newKey() };
     methodKey.current = newKey();
     isMade.current = true;
+    madeVaultId.current = id;
     methodId.current = undefined;
     void client.invalidateQueries({ queryKey: READS["/api/me"] });
   }
@@ -192,6 +197,7 @@ export function useNewCode(onRestarted: () => void): NewCode {
         throw error;
       }
     },
+    vaultId: () => madeVaultId.current,
     savedId: () => methodId.current,
     goTo: (next) => {
       forgetFault();
