@@ -191,6 +191,14 @@ for row in "base-jre java" "docproc-base python"; do
   printf 'base\t%s\t%s\ntest-b\tTEST-other\tTEST-row\n' "$base" "${row#* }" >"$tree/ci/image-programs"
   scan "a row of $base with tabs" 2 warn
   holds "a row of $base with tabs" "test-b has no row for ${row#* }"
+  # As it was before: the row is dropped, and the scan goes on without a word.
+  sed -i "s/^  done < <(awk '\$1 == \"base\".*/  done < <(sed -nE 's|^base +||p' \"\$work\/programs\")/" "$tree/ci/image-scan.sh"
+  same "planted fault: a row of $base that is read only with spaces" "changed" \
+    "$(cmp -s ci/image-scan.sh "$tree/ci/image-scan.sh" && echo equal || echo changed)"
+  out=$("$tree/ci/image-scan.sh" warn 2>&1) || true
+  same "planted fault: a row of $base that is read only with spaces is dropped in silence" "goes on, says nothing" \
+    "$(grep -qF "image-scan: test-a has " <<<"$out" && echo "goes on"), $(grep -qF "has no row" <<<"$out" && echo "names it" || echo "says nothing")"
+  cp ci/image-scan.sh "$tree/ci/image-scan.sh"
   bake test-a test-b
   scan "$base without an image" 2 warn
   holds "$base without an image" "no image stands on the base '$base'"
