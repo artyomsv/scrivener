@@ -149,6 +149,19 @@ class AfterRestoreTest {
         assertTrue(database.ask(INSTALLATION).endsWith("|f|f|0"));
     }
 
+    /** The second backup can hold the name of this database and the release of a person. */
+    @Test
+    void aSecondRestoreIntoTheSameDatabaseStopsTheDeletionAgain() throws Exception {
+        assertWorks(database.runScript("-v", "ai_cost=0"));
+        String restored = database.ask(INSTALLATION);
+        database.ask(
+                "UPDATE ops.installation SET garbage_stopped_at = NULL, garbage_permitted = 5");
+
+        assertWorks(database.runScript("-v", "ai_cost=0"));
+
+        assertEquals(id(restored) + "|f|f|0", database.ask(INSTALLATION));
+    }
+
     private static String id(String row) {
         return row.substring(0, row.indexOf('|'));
     }
