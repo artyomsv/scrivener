@@ -3,6 +3,7 @@ package docvault.service.deletion;
 import docvault.service.db.KnownUser;
 import docvault.service.deletion.dao.TaskRow;
 import docvault.service.vault.VaultId;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -26,7 +27,8 @@ final class DeletionTask implements KnownUser {
         return row.sub();
     }
 
-    VaultId vault() {
+    /** Empty for the account of a user who never had a vault. */
+    Optional<VaultId> vault() {
         return row.vault();
     }
 

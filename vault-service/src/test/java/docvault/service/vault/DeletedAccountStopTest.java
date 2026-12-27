@@ -1,0 +1,276 @@
+package docvault.service.vault;
+
+import static docvault.service.vault.AccountCall.answerOf;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import docvault.arch.Covers;
+import docvault.crypto.ContentPart;
+import docvault.service.db.Binder;
+import docvault.service.db.PoolSettings;
+import docvault.service.db.RowLocks;
+import docvault.service.db.Tx;
+import docvault.service.deletion.AccountRound;
+import docvault.service.deletion.DeletionRound;
+import docvault.service.log.LogLines;
+import docvault.service.ops.Features;
+import docvault.service.ops.TestCertificate;
+import docvault.service.ops.TestFlag;
+import docvault.service.session.OpenVaults;
+import docvault.service.session.TestPlaces;
+import docvault.service.storage.StoreFault;
+import docvault.service.storage.TestStorage;
+import docvault.service.vault.UnlockUsers.User;
+import docvault.service.vault.dao.DataKeyDao;
+import docvault.service.vault.dao.VaultClosingDao;
+import docvault.service.vault.dao.VaultDao;
+import docvault.service.vault.dao.VaultRef;
+import io.quarkus.test.common.WithTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonObject;
+import jakarta.inject.Inject;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** A stop, a fault and other work during the steps LOCKED_OUT and KEYS of a deleted account. */
+@QuarkusTest
+@WithTestResource(TestCertificate.class)
+@WithTestResource(PoolSettings.class)
+@Covers({"FR-16", "NFR-55"})
+class DeletedAccountStopTest {
+
+    /** No code of the service catches it, so what is left is the same as after the end. */
+    private static final class Stopped extends Error {
+        private static final long serialVersionUID = 1;
+    }
+
+    /** The state of the user and of the task at one moment. */
+    private static final String BOTH =
+            """
+            SELECT concat_ws(' ', u.state, t.step, t.state)
+              FROM vault.app_user u JOIN vault.deletion_task t ON t.sub = u.sub
+            """;
+
+    private static UnlockUsers users;
+
+    @Inject OpenVaults vaults;
+    @Inject TestStorage storage;
+    @Inject AccountRound round;
+
+    private TestFlag flag;
+    private ClosingAccount account;
+    private User user;
+
+    @BeforeAll
+    static void connect() {
+        users = new UnlockUsers();
+    }
+
+    @AfterAll
+    static void close() {
+        users.close();
+    }
+
+    @BeforeEach
+    void turnTheFlagOn() throws Exception {
+        flag = TestFlag.on(Features.ACCOUNT_DELETION);
+        account = ClosingAccount.add(users, storage.deleted);
+        user = account.user();
+    }
+
+    @AfterEach
+    void closeTheVaults() {
+        storage.deleted.fault = Optional.empty();
+        storage.deleted.before = () -> {};
+        flag.close();
+        TestPlaces.free(vaults);
+    }
+
+    /** The run has read the task before the cancel is in the database. */
+    @Test
+    void aCancelAtTheSameTimeWins() throws Exception {
+        account.askAndWait();
+
+        whileARoundWaits(tx ->
+                change(
+                        tx,
+                        "UPDATE vault.deletion_task SET state = 'CANCELLED', finished_at = now()"));
+
+        account.assertNothingHappened("NEW CANCELLED");
+    }
+
+    /**
+     * Without a vault, only the row of the task is between them. PostgreSQL gives a row to the one
+     * that waited first.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void withoutAVaultTheStartOrTheCancelWins(boolean isStartFirst) throws Exception {
+        String sub = users.users.add();
+        AccountCall browser = AccountCall.withAFreshLogin(sub);
+        answerOf(202, browser.delete());
+        users.connection.asUser(sub, tx -> DeletionRound.letPass(tx, ClosingAccount.WAIT));
+        Callable<Integer> start =
+                () -> {
+                    round.run(sub);
+                    return 0;
+                };
+        Callable<Integer> cancel = () -> browser.cancel().statusCode();
+
+        List<Integer> answers =
+                isStartFirst ? bothWait(sub, start, cancel) : bothWait(sub, cancel, start);
+
+        assertEquals(isStartFirst ? List.of(0, 409) : List.of(200, 0), answers);
+        assertEquals(
+                List.of(isStartFirst ? "CLOSING KEYS RUNNING" : "ACTIVE NEW CANCELLED"),
+                users.connection.asUser(
+                        sub, tx -> tx.list(BOTH, Binder.NONE, row -> row.getString(1))));
+    }
+
+    /** Else a data key could come after the step that says that none is left. */
+    @Test
+    void theStepsWaitForWorkThatAddsAKey() throws Exception {
+        account.askAndWait();
+
+        whileARoundWaits(tx -> {
+            VaultRef vault = new VaultDao().mine(tx).orElseThrow();
+            DataKeyName name =
+                    new DataKeyName("vault", vault.id().value(), ContentPart.CONTENT, 99);
+            new DataKeyDao().add(tx, vault, name, new byte[61]);
+        });
+
+        account.assertKeysAreGone();
+    }
+
+    @Test
+    void aStopBeforeTheKeysIsMadeGood() throws Exception {
+        account.askAndWait();
+        VaultClosing stopping =
+                new VaultClosing(new VaultClosingDao()) {
+                    @Override
+                    public void deleteKeys(Tx tx, VaultRef vault) {
+                        super.deleteKeys(tx, vault);
+                        throw new Stopped();
+                    }
+                };
+
+        assertThrows(Stopped.class, () -> round.run(user.sub, stopping));
+        account.assertNothingHappened("LOCKED_OUT RUNNING");
+
+        round.run(user.sub);
+        account.assertKeysAreGone();
+        account.entry();
+    }
+
+    /** Without the entry, a restore would bring the account back. */
+    @Test
+    void aStopBetweenTheKeysAndTheEntryIsMadeGood() throws Exception {
+        account.askAndWait();
+        storage.deleted.before = DeletedAccountStopTest::stop;
+
+        assertThrows(Stopped.class, () -> round.run(user.sub));
+        account.assertKeysAreGone();
+        assertFalse(account.hasEntry());
+
+        storage.deleted.before = () -> {};
+        round.run(user.sub);
+        account.entry();
+        account.assertKeysAreGone();
+    }
+
+    @Test
+    void withoutS3TheKeysGoAndTheEntryComesLater() throws Exception {
+        account.askAndWait();
+        String vault = user.vault().id().value().toString();
+        storage.deleted.fault = Optional.of(StoreFault.UNREACHABLE);
+
+        List<JsonObject> lines = LogLines.of(() -> round.run(user.sub));
+
+        account.assertKeysAreGone();
+        assertFalse(account.hasEntry());
+        JsonObject line =
+                lines.stream()
+                        .filter(found -> "deletion_run_failed".equals(found.getString("event")))
+                        .findFirst()
+                        .orElseThrow();
+        assertEquals("unreachable", line.getString("failureCode"));
+        String text = lines.toString();
+        assertFalse(text.contains(user.sub) || text.contains(vault), "no ID of the person");
+
+        storage.deleted.fault = Optional.empty();
+        round.run(user.sub);
+        account.entry();
+    }
+
+    @Test
+    void twoWorkersDoEachStepOnce() throws Exception {
+        account.askAndWait();
+
+        round.runTwice(user.sub);
+
+        account.assertKeysAreGone();
+        account.entry();
+    }
+
+    private static void stop() {
+        throw new Stopped();
+    }
+
+    /** The round waits for the open transaction of "work", and goes on after its end. */
+    private void whileARoundWaits(Consumer<Tx> work) throws Exception {
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            Future<?> running =
+                    users.connection.asUser(
+                            user.sub,
+                            tx -> {
+                                work.accept(tx);
+                                Future<?> started = thread.submit(() -> round.run(user.sub));
+                                RowLocks.untilOneWaits();
+                                return started;
+                            });
+            running.get(1, TimeUnit.MINUTES);
+        }
+    }
+
+    /** Both wait for the row of the task, one after the other. Gives their results. */
+    private static List<Integer> bothWait(
+            String sub, Callable<Integer> first, Callable<Integer> second) throws Exception {
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            List<Future<Integer>> running =
+                    users.connection.asUser(
+                            sub,
+                            tx -> {
+                                tx.list(
+                                        "SELECT id FROM vault.deletion_task FOR UPDATE",
+                                        Binder.NONE,
+                                        row -> row.getString(1));
+                                Future<Integer> one = threads.submit(first);
+                                RowLocks.untilOneWaits();
+                                Future<Integer> two = threads.submit(second);
+                                RowLocks.untilSoManyWait(2);
+                                return List.of(one, two);
+                            });
+            return List.of(
+                    running.getFirst().get(1, TimeUnit.MINUTES),
+                    running.getLast().get(1, TimeUnit.MINUTES));
+        }
+    }
+
+    private static void change(Tx tx, String sql) {
+        assertEquals(1, tx.update(sql, Binder.NONE), sql);
+    }
+}

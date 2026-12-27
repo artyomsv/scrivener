@@ -1,0 +1,43 @@
+package docvault.service.vault;
+
+import docvault.service.db.Tx;
+import docvault.service.vault.dao.VaultClosingDao;
+import docvault.service.vault.dao.VaultRef;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import java.util.Optional;
+
+/** The end of a vault whose account is deleted (docs/spec/02, section 14.2). */
+@Singleton
+public class VaultClosing {
+
+    private final VaultClosingDao dao;
+
+    @Inject
+    VaultClosing(VaultClosingDao dao) {
+        this.dao = dao;
+    }
+
+    /**
+     * Holds the own vault until the transaction ends, and waits for all work that still adds rows
+     * to it. Empty when this user has none.
+     */
+    public Optional<VaultRef> hold(Tx tx) {
+        return dao.hold(tx);
+    }
+
+    /**
+     * No work starts with this vault any more, and no check is left. The caller holds the vault.
+     */
+    public void close(Tx tx, VaultRef vault) {
+        dao.close(tx, vault);
+    }
+
+    /**
+     * Deletes each locked copy of the vault key and all data keys. After the commit, nobody can
+     * open the content again. The caller holds the vault.
+     */
+    public void deleteKeys(Tx tx, VaultRef vault) {
+        dao.deleteKeys(tx, vault);
+    }
+}

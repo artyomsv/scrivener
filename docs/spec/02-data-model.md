@@ -1764,12 +1764,18 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 
 | Step reached | Work |
 |---|---|
-| `LOCKED_OUT` | `vault.state` = `CLOSING`; `app_user.state` is it already; delete all rows in `session.*` of the user; cancel all jobs; drop the open vault |
-| `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data |
+| `LOCKED_OUT` | The start of a planned deletion too: only a task in `PLANNED` whose `due_at` is over goes to `RUNNING`, so a cancel that came first wins. `vault.state` = `CLOSING`; `app_user.state` is it already; delete all rows in `session.*` of the user; cancel all jobs. After the commit, drop the open vault |
+| `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data. After the commit, and before any object goes: **write the delete list** (14.3) |
 | `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). An object of a failed write keeps its time (14.1), so this step waits for it |
 | `ROWS` | Delete `job` rows, then `vault.vault` (cascade), `ai_month`, `consent`, `idempotency_key` |
 | `LOGIN` | Delete the Keycloak user (already gone = done; part 09, section 11.1 says how the service sees this). Then in one transaction: log line `ACCOUNT_DELETED`, delete `app_user` |
-| `LISTED` | Write the delete list, then delete the task row |
+| `LISTED` | Check that the entry is in the delete list, then delete the task row |
+
+**The entry in the delete list comes directly after `KEYS`.** Later, a restore could bring the account back while S3 or Keycloak is away. Earlier, it could name an account that stays, because a planned deletion can be cancelled. A stop between the two is made good: the task stands at `KEYS`, and the next run writes the entry before it does anything else. While the storage of the list is away, the keys still go, and all later steps wait.
+
+`LOCKED_OUT` and `KEYS` lock the row of the vault first, with `FOR UPDATE`. So they wait for each transaction that still adds a row to the vault, and no data key comes after `KEYS`. The row of the user needs no lock here: these steps do not change it, and a cancel must change the same row of the task.
+
+Today the steps up to the entry exist. No table for jobs exists yet, so its two parts (cancel all jobs, `locked_result_secret`) come with that table. The other steps come with artyomsv/scrivener#314 and artyomsv/scrivener#315, and until then the flag `account-deletion` is only for tests (part 09, section 12.1).
 
 After the last step, no row with this `sub` is left, except `corpus.corpus_event` if the person was a corpus editor. The privacy notice must say this.
 
@@ -1788,14 +1794,15 @@ One small JSON file per deletion in the bucket `control`:
 }
 ```
 
+- The entry of an account has no `targetId`. A user without a vault has no vault ID, and nothing else could find this account after a restore. So only this entry holds the `sub` in the field `sub`, in the place of `vaultId`. The `sub` is a random ID of Keycloak and no name. It stays for the time of the list (L73, 40 days).
 - The name of the file is the ID of the task, and the day is the one of `at`. So a second try on the same day replaces the file. On the next day it adds one, which does no harm.
-- `at` is the time of the database after the rows were gone, with its parts of a second. A rounded time could lie before a backup that still has the rows.
+- `at` is the time of the database after the rows were gone, for an account after the keys were gone, with its parts of a second. A rounded time could lie before a backup that still has the rows.
 
 After a restore, and before the first login is possible, a command of `vault-service` reads all files whose time is after the backup:
 
 | `targetType` | Action |
 |---|---|
-| `ACCOUNT` | Run the steps of 14.2 again |
+| `ACCOUNT` | Run the steps of 14.2 again. The entry names the vault, or the user if there was no vault |
 | `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable |
 | `PERIOD` | Delete the period row with its return and frozen copies, and the data keys of all of them. Its documents have own entries, written in the same deletion |
 | `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` in step `NEW`, and `DeletionRun` skips it there. The key change that deletes the row sets it to `DONE`. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it |

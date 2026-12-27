@@ -235,7 +235,7 @@ public class DeletionSteps implements DeletionRun.Steps {
     /** Empty when the vault is gone, and with it each row that the task could delete. */
     private Optional<VaultRef> vaultOf(Tx tx, DeletionTask task) {
         Optional<VaultRef> vault = vaults.mine(tx);
-        if (vault.isPresent() && !vault.get().id().equals(task.vault())) {
+        if (vault.isPresent() && !vault.map(VaultRef::id).equals(task.vault())) {
             throw new IllegalStateException("a deletion task names the vault of another user");
         }
         return vault;

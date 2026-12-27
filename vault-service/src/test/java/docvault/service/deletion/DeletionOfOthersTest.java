@@ -13,6 +13,7 @@ import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.Refusal;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -97,7 +98,7 @@ class DeletionOfOthersTest {
                             new TaskRow(
                                     UUID.randomUUID(),
                                     b,
-                                    vaultOfA,
+                                    Optional.of(vaultOfA),
                                     DeletionTarget.UPLOAD,
                                     ofA.upload().value(),
                                     step));

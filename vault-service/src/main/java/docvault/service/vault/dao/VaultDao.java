@@ -302,7 +302,7 @@ public class VaultDao {
                 ref(row), VaultState.valueOf(row.getString("state")), row.getInt("version"));
     }
 
-    private static VaultRef ref(ResultSet row) throws SQLException {
+    static VaultRef ref(ResultSet row) throws SQLException {
         return new VaultRef(new VaultId(row.getObject("id", UUID.class)), row.getInt("epoch"));
     }
 }

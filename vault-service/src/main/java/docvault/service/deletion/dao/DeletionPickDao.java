@@ -8,6 +8,7 @@ import jakarta.inject.Singleton;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -18,15 +19,15 @@ import java.util.UUID;
 public class DeletionPickDao {
 
     /**
-     * Only targets whose steps exist. An account and the other records come with their own steps.
-     * An unlock method waits in NEW until a key change has deleted its row (docs/spec/01, section
-     * 6.2). The order of the random IDs has no meaning. It only visits each task once.
+     * Only targets whose steps exist. The other records come with their own steps. An unlock method
+     * waits in NEW until a key change has deleted its row (docs/spec/01, section 6.2). The order of
+     * the random IDs has no meaning. It only visits each task once.
      */
     private static final String DUE =
             """
             SELECT id, sub, vault_id, target_type, target_id, step FROM vault.deletion_task
              WHERE state IN ('PLANNED', 'RUNNING') AND due_at <= now()
-               AND (target_type IN ('UPLOAD', 'DOCUMENT')
+               AND (target_type IN ('ACCOUNT', 'UPLOAD', 'DOCUMENT')
                     OR (target_type = 'UNLOCK_METHOD' AND step <> 'NEW'))
                AND id > ?
              ORDER BY id LIMIT ?
@@ -47,7 +48,7 @@ public class DeletionPickDao {
         return new TaskRow(
                 row.getObject("id", UUID.class),
                 row.getString("sub"),
-                new VaultId(row.getObject("vault_id", UUID.class)),
+                Optional.ofNullable(row.getObject("vault_id", UUID.class)).map(VaultId::new),
                 DeletionTarget.valueOf(row.getString("target_type")),
                 row.getObject("target_id", UUID.class),
                 DeletionStep.valueOf(row.getString("step")));
