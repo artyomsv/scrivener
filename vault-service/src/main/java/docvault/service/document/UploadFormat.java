@@ -16,7 +16,7 @@ public final class UploadFormat implements RecordFormat<UploadContentV1> {
 
     @Override
     public Optional<UUID> parentOf(UploadContentV1 content) {
-        return Optional.empty();
+        return content.objectId();
     }
 
     @Override

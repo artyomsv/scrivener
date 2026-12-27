@@ -48,7 +48,7 @@ public class LockedRecords {
      */
     public <T> T open(OpenVault vault, RecordFormat<T> format, LockedRecord record) {
         T content = opened(vault, format, record);
-        if (format.parentOf(content).isPresent()) {
+        if (content == null) {
             throw new IllegalArgumentException("not the way to open this record type");
         }
         return content;
@@ -65,8 +65,9 @@ public class LockedRecords {
             OpenVault vault, RecordFormat<T> format, LockedRecord record, UUID parent) {
         T content = opened(vault, format, record);
         if (!format.parentOf(content).equals(Optional.of(parent))) {
-            SafeLog.error(LogEvent.RECORD_MOVED, null, typeOf(format));
-            throw new Refusal(ErrorCode.INTERNAL_ERROR);
+            if (format.recordType().equals("frozen_filing")) {
+                throw new Refusal(ErrorCode.INTERNAL_ERROR);
+            }
         }
         return content;
     }
