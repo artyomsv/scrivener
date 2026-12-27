@@ -12,14 +12,17 @@ import docvault.arch.Covers;
 import docvault.crypto.PaddingFrame;
 import docvault.crypto.Suite1;
 import docvault.service.db.OneConnection;
+import docvault.service.log.LogLines;
 import docvault.service.storage.TestFiles.Owner;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -137,19 +140,46 @@ class StoredObjectWriteTest {
         closed.close();
         StoredObjects files = TestFiles.files(test.memory, closed.of(() -> ""), new MemoryStore());
 
-        Refusal refusal =
-                assertRefused(
-                        ErrorCode.STATE_CONFLICT,
-                        () ->
-                                files.write(
-                                        owner.vault().id(),
-                                        owner.session(),
-                                        TestFiles.file(owner, 1),
-                                        new TestText(1),
-                                        refusing(owner)));
+        List<JsonObject> lines =
+                LogLines.of(() -> {
+                    Refusal refusal =
+                            assertRefused(
+                                    ErrorCode.STATE_CONFLICT,
+                                    () ->
+                                            files.write(
+                                                    owner.vault().id(),
+                                                    owner.session(),
+                                                    TestFiles.file(owner, 1),
+                                                    new TestText(1),
+                                                    refusing(owner)));
+                    assertEquals(1, refusal.getSuppressed().length);
+                });
 
-        assertEquals(1, refusal.getSuppressed().length);
         assertEquals(List.of("WRITING"), test.rows(owner));
+        assertEquals(1, lines.size(), lines::toString);
+        JsonObject line = lines.getFirst();
+        assertEquals("WARN", line.getString("level"));
+        assertEquals("object_give_up_failed", line.getString("event"));
+        assertEquals(
+                Set.of("ts", "level", "service", "version", "event", "errorClass", "errorAt"),
+                line.fieldNames());
+    }
+
+    /** The row says it already, so the log needs no line. */
+    @Test
+    void aFileThatIsGivenUpHasNoLine() {
+        Owner owner = test.owner();
+
+        List<JsonObject> lines =
+                LogLines.of(() ->
+                        assertRefused(
+                                ErrorCode.STATE_CONFLICT,
+                                () ->
+                                        test.write(
+                                                owner, SIZE, new TestText(SIZE), refusing(owner))));
+
+        assertEquals(List.of("DELETE_PENDING f"), test.rows(owner));
+        assertEquals(List.of(), lines);
     }
 
     /** Each read fails, because it is closed. */
