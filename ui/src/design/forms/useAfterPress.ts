@@ -26,7 +26,8 @@ export function useAfterPress(): (task: () => void) => void {
     }
     // The end of a press can get lost: another window takes it, or a menu of the browser.
     function lose(event: FocusEvent): void {
-      if (event.target === window) end();
+      // A field that loses the focus is a part of the page. The window is none.
+      if (!(event.target instanceof Node)) end();
     }
     function type(): void {
       if (isPressed.current) end();
