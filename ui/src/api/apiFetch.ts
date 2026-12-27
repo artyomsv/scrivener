@@ -16,6 +16,20 @@ import { openPeriod } from "./sessionPort";
 /** As the specification writes it, with the names of the IDs: "/api/documents/{documentId}". */
 export type ApiPath = `/api/${string}`;
 
+/** What goes to the server. */
+export interface CallRequest {
+  method: Method;
+  headers: Headers;
+  body: string | Uint8Array<ArrayBuffer> | Blob | null;
+  signal: AbortSignal;
+}
+
+/** Rejects if there was no answer. */
+export type Transport = (
+  address: string,
+  request: CallRequest,
+) => Promise<Response>;
+
 export interface CallOptions<Name extends Method = Method> {
   method?: Name;
   /** A value for each name in the path. */
@@ -31,6 +45,8 @@ export interface CallOptions<Name extends Method = Method> {
   checkId?: string;
   /** Needed for creating POST calls. Made once per form opening, not per click. */
   idempotencyKey?: string;
+  /** Instead of fetch, which gives no progress for a body. Only api/upload.ts needs it. */
+  transport?: Transport;
 }
 
 interface Outcome {
@@ -110,7 +126,7 @@ export async function apiFetch<
       : AbortSignal.any([period.signal, options.signal]);
   const body =
     options.json === undefined ? options.raw : JSON.stringify(options.json);
-  const request: RequestInit = {
+  const request = {
     method,
     headers: headersOf(method, options),
     body: body ?? null,
@@ -118,12 +134,13 @@ export async function apiFetch<
     cache: "no-store",
     credentials: "same-origin",
     redirect: "error",
-  };
+  } satisfies RequestInit;
+  const transport: Transport = options.transport ?? fetch;
 
   if (period.mayRead !== undefined && isOpenedRead(method, path)) {
     await period.mayRead;
   }
-  const { answer, error } = await fetch(addressOf(path, options), request)
+  const { answer, error } = await transport(addressOf(path, options), request)
     .then(readAnswer)
     .catch((): Outcome => ({ error: NO_CONNECTION }));
 

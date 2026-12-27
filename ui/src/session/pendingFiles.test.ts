@@ -1,0 +1,348 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeQueryClient } from "../api/queryClient";
+import { READS } from "../api/queryKeys";
+import { connectSession } from "../api/sessionPort";
+import { contentCalls, runningCalls, fakeUploads } from "../test/fakeUploads";
+import { watchConsole } from "../test/watchConsole";
+import { endPageLock } from "./lockedPage";
+import { lockPage } from "./lockPage";
+import { openPeriod } from "./openPeriod";
+import {
+  countUnsent,
+  dropPendingFiles,
+  pendingFiles,
+  removeFile,
+  sendFiles,
+} from "./pendingFiles";
+
+const HOUR = 60 * 60_000;
+const client = makeQueryClient();
+
+/** What the service got with fetch: the announcements, and the questions about one upload. */
+const server = vi.fn<(address: string, request: RequestInit) => Response>();
+
+function problem(status: number, code: string, headers = {}): Response {
+  return new Response(JSON.stringify({ code }), {
+    status,
+    headers: { "Content-Type": "application/problem+json", ...headers },
+  });
+}
+
+function announcements() {
+  return server.mock.calls
+    .filter(([address]) => address === "/api/uploads")
+    .map(([, request]) => ({
+      headers: new Headers(request.headers),
+      body: typeof request.body === "string" ? request.body : "",
+    }));
+}
+
+function keysOfCalls(): (string | null)[] {
+  return announcements().map(({ headers }) => headers.get("Idempotency-Key"));
+}
+
+function states(): string[] {
+  return pendingFiles().map(({ state }) => state);
+}
+
+function choose(count: number): void {
+  sendFiles(
+    Array.from({ length: count }, (_none, index) => ({
+      file: new File(["TEST"], `TEST-${String(index + 1)}.pdf`),
+      mediaType: "application/pdf",
+    })),
+  );
+}
+
+/** Lets all answers arrive, and the time go on. */
+async function wait(milliseconds = 0): Promise<void> {
+  await vi.advanceTimersByTimeAsync(milliseconds);
+}
+
+function newestCall() {
+  const call = contentCalls().at(-1);
+  if (call === undefined) throw new Error("There was no PUT");
+  return call;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  fakeUploads();
+  connectSession({ openPeriod });
+  client.setQueryData(READS["/api/me"], { appState: "OPEN" });
+  endPageLock();
+  let number = 0;
+  server.mockReset();
+  server.mockImplementation(() => {
+    number += 1;
+    return Response.json({ id: `TEST-upload-${String(number)}` });
+  });
+  vi.stubGlobal("fetch", (address: string, request: RequestInit) =>
+    Promise.resolve().then(() => server(address, request)),
+  );
+});
+
+afterEach(async () => {
+  dropPendingFiles();
+  await wait();
+  vi.useRealTimers();
+});
+
+describe("the queue", () => {
+  it("FR-20: sends three of four files, and the fourth one after an end", async () => {
+    choose(4);
+    await wait();
+    expect(states()).toEqual(["SENDING", "SENDING", "SENDING", "WAITING"]);
+    expect(runningCalls()).toHaveLength(3);
+    // Each file is announced shortly before it goes, because the service keeps it for one hour only.
+    expect(announcements()).toHaveLength(3);
+    expect(JSON.parse(announcements()[0]?.body ?? "")).toEqual({
+      name: "TEST-1.pdf",
+      sizeBytes: 4,
+      mediaType: "application/pdf",
+    });
+
+    contentCalls()[1]?.answer(200, {});
+    await wait();
+    expect(states()).toEqual(["SENDING", "SENT", "SENDING", "SENDING"]);
+    expect(runningCalls()).toHaveLength(3);
+    expect(new Set(keysOfCalls()).size).toBe(4);
+  });
+
+  it("only the first request of an import counts as an action of the user", async () => {
+    choose(4);
+    await wait();
+    contentCalls()[0]?.answer(200, {});
+    await wait();
+    const activity = [...announcements(), ...contentCalls()].map(
+      ({ headers }) => headers.get("X-Docvault-Activity"),
+    );
+    expect(activity).toEqual(["user", ...Array<null>(7).fill(null)]);
+  });
+
+  it("an import that must wait counts at no later time", async () => {
+    choose(3);
+    choose(1);
+    await wait();
+    contentCalls()[0]?.answer(200, {});
+    await wait();
+    expect(announcements()).toHaveLength(4);
+    expect(announcements()[3]?.headers.has("X-Docvault-Activity")).toBe(false);
+  });
+
+  it("a refused file keeps its reason and stops no other one", async () => {
+    choose(4);
+    await wait();
+    contentCalls()[0]?.answer(422, { code: "file_type_refused" });
+    await wait();
+    expect(states()).toEqual(["REFUSED", "SENDING", "SENDING", "SENDING"]);
+    expect(pendingFiles()[0]?.problem?.code).toBe("file_type_refused");
+    expect(countUnsent(pendingFiles())).toBe(3);
+  });
+
+  it("a removed file stops, and the next one starts", async () => {
+    choose(4);
+    await wait();
+    contentCalls()[0]?.move(2);
+    expect(pendingFiles()[0]?.sentBytes).toBe(2);
+    removeFile(pendingFiles()[0]?.id ?? "");
+    await wait();
+    expect(contentCalls()[0]?.isOver).toBe(true);
+    expect(states()).toEqual(["SENDING", "SENDING", "SENDING"]);
+    expect(runningCalls()).toHaveLength(3);
+  });
+});
+
+describe("a try that did not work", () => {
+  it("FR-20: sends the same content again after a lost connection", async () => {
+    choose(1);
+    await wait();
+    newestCall().move(2);
+    newestCall().lose();
+    await wait();
+    expect(pendingFiles()[0]).toMatchObject({
+      state: "LOST",
+      sentBytes: 0,
+      problem: { code: "network" },
+    });
+    await wait(999);
+    expect(contentCalls()).toHaveLength(1);
+    await wait(1);
+    expect(contentCalls()).toHaveLength(2);
+    expect(newestCall().address).toBe(contentCalls()[0]?.address);
+    expect(announcements()).toHaveLength(1);
+    expect(pendingFiles()[0]).toMatchObject({ state: "SENDING" });
+    expect(pendingFiles()[0]?.problem).toBeUndefined();
+  });
+
+  it("repeats a lost announcement with the same key", async () => {
+    server.mockImplementationOnce(() => {
+      throw new TypeError("TEST");
+    });
+    choose(1);
+    await wait(1000);
+    const [first, second] = keysOfCalls();
+    expect(second).toBe(first);
+    expect(contentCalls()).toHaveLength(1);
+    // The person did it once.
+    expect(announcements()[1]?.headers.has("X-Docvault-Activity")).toBe(false);
+  });
+
+  it("the pauses grow, and never end before the time of the service", async () => {
+    choose(1);
+    await wait();
+    for (const seconds of [1, 2, 4, 8, 16, 30, 30]) {
+      const before = contentCalls().length;
+      newestCall().lose();
+      await wait(seconds * 1000 - 1);
+      expect(contentCalls()).toHaveLength(before);
+      await wait(1);
+      expect(contentCalls()).toHaveLength(before + 1);
+    }
+    newestCall().answer(
+      429,
+      { code: "too_many_requests" },
+      { "Retry-After": "90" },
+    );
+    await wait(89_999);
+    expect(pendingFiles()[0]?.problem?.retryAfterSeconds).toBe(90);
+    expect(runningCalls()).toHaveLength(0);
+    await wait(1);
+    expect(runningCalls()).toHaveLength(1);
+  });
+
+  it("a content that is there already has arrived", async () => {
+    choose(1);
+    await wait();
+    newestCall().lose();
+    await wait(1000);
+    server.mockImplementationOnce(() =>
+      Response.json({ readingState: "STORED" }),
+    );
+    newestCall().answer(409, { code: "state_conflict" });
+    await wait();
+    expect(server.mock.lastCall?.[0]).toBe("/api/uploads/TEST-upload-1");
+    expect(states()).toEqual(["SENT"]);
+  });
+
+  it("a file that changed on the device is refused, and not sent for ever", async () => {
+    const file = new File(["TEST"], "TEST-1.pdf");
+    vi.spyOn(file, "slice").mockImplementation(() => {
+      throw new DOMException("CANARY-name", "NotReadableError");
+    });
+    sendFiles([{ file, mediaType: "application/pdf" }]);
+    await wait();
+    newestCall().lose();
+    await wait(HOUR);
+    expect(states()).toEqual(["REFUSED"]);
+    expect(pendingFiles()[0]?.problem?.code).toBe("file_changed");
+    expect(contentCalls()).toHaveLength(1);
+  });
+});
+
+describe("a lock", () => {
+  it("NFR-67: stops all files, and after the unlock they go on by themselves", async () => {
+    choose(4);
+    await wait();
+    contentCalls()[0]?.answer(200, {});
+    await wait();
+    contentCalls()[1]?.move(3);
+    lockPage(client, "USER_LOCK");
+    expect(runningCalls()).toHaveLength(0);
+    await wait(HOUR / 2);
+    // The sent one is data of the vault now.
+    expect(states()).toEqual(["WAITING", "WAITING", "WAITING"]);
+    expect(pendingFiles().map(({ sentBytes }) => sentBytes)).toEqual([0, 0, 0]);
+    expect(countUnsent(pendingFiles())).toBe(3);
+    expect(contentCalls()).toHaveLength(4);
+
+    endPageLock();
+    await wait();
+    expect(states()).toEqual(["SENDING", "SENDING", "SENDING"]);
+    // The same uploads, and nobody clicked.
+    expect(announcements()).toHaveLength(4);
+    const again = contentCalls().slice(4);
+    expect(again.map(({ address }) => address)).toEqual(
+      contentCalls()
+        .slice(1, 4)
+        .map(({ address }) => address),
+    );
+  });
+
+  it("ends the pause of a lost file too", async () => {
+    choose(1);
+    await wait();
+    newestCall().lose();
+    await wait();
+    lockPage(client, "OTHER_TAB");
+    await wait(HOUR / 2);
+    expect(states()).toEqual(["WAITING"]);
+    expect(contentCalls()).toHaveLength(1);
+  });
+
+  it("announces a file again when the service has deleted the old upload", async () => {
+    choose(1);
+    await wait();
+    lockPage(client, "USER_LOCK");
+    await wait(HOUR);
+    endPageLock();
+    await wait();
+    const [first, second] = keysOfCalls();
+    expect(second).toBeDefined();
+    expect(second).not.toBe(first);
+    expect(newestCall().address).toBe("/api/uploads/TEST-upload-2/content");
+  });
+
+  it("announces it again also when the hour ends during the call", async () => {
+    choose(1);
+    await wait();
+    for (let minute = 0; minute < 60; minute += 1) {
+      newestCall().move(1);
+      await wait(60_000);
+    }
+    newestCall().answer(404, { code: "not_found" });
+    await wait();
+    expect(announcements()).toHaveLength(2);
+    expect(states()).toEqual(["SENDING"]);
+    // A young one was deleted by a person.
+    newestCall().answer(404, { code: "not_found" });
+    await wait();
+    expect(states()).toEqual(["REFUSED"]);
+  });
+
+  it("a logout drops all files", async () => {
+    choose(4);
+    await wait();
+    dropPendingFiles();
+    expect(runningCalls()).toHaveLength(0);
+    endPageLock();
+    await wait(HOUR);
+    expect(pendingFiles()).toEqual([]);
+    expect(contentCalls()).toHaveLength(3);
+  });
+});
+
+it("NFR-67: the name of a file is only in the body of its announcement", async () => {
+  const lines = watchConsole();
+  const file = new File(["TEST"], "CANARY-name.pdf");
+  sendFiles([{ file, mediaType: "application/pdf" }]);
+  await wait();
+  newestCall().lose();
+  await wait(1000);
+  newestCall().answer(500, { code: "internal_error", detail: "CANARY-name" });
+  await wait();
+  const [announcement] = announcements();
+  expect(announcement?.body).toContain("CANARY-name");
+  const seen = [
+    ...server.mock.calls.map(([address]) => address),
+    ...contentCalls().map(({ address }) => address),
+    ...[...announcements(), ...contentCalls()].flatMap(({ headers }) => [
+      ...headers.values(),
+    ]),
+    JSON.stringify(pendingFiles()[0]?.problem),
+    document.title,
+    window.location.href,
+  ];
+  expect(seen.join("\n")).not.toContain("CANARY-");
+  expect(lines).toEqual([]);
+});

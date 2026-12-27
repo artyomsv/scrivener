@@ -6,6 +6,7 @@ import { connectSession } from "../api/sessionPort";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
 import { openPeriod } from "../session/openPeriod";
+import { pendingFiles, sendFiles } from "../session/pendingFiles";
 import {
   dropStartReason,
   keepReturnPath,
@@ -161,11 +162,16 @@ it.each(["SETUP", "NO_VAULT", "CLOSING"])(
 
 it("a logout in another tab opens the welcome page without the wanted page", async () => {
   keepReturnPath("/documents", ["/documents"]);
+  // It has no end, so the file is still on its way.
+  vi.stubGlobal("fetch", () => new Promise(() => undefined));
+  const file = new File(["TEST"], "TEST-1.pdf");
+  sendFiles([{ file, mediaType: "application/pdf" }]);
   otherTab.postMessage({ type: "logged-out" });
   await vi.waitFor(() => {
     expect(openPath).toHaveBeenCalledExactlyOnceWith("/welcome");
   });
   expect(record()).toBeUndefined();
+  expect(pendingFiles()).toEqual([]);
   expect(takeReturnPath(["/documents"])).toBeNull();
   expect(readStartReason()).toBe("LOGIN_ENDED");
 });

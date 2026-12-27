@@ -50,7 +50,8 @@ export function endPageLock(): void {
   setLockedPage({ isLocked: false });
 }
 
-function watch(tell: () => void): () => void {
+/** Returns the end of the watch. */
+export function watchLockedPage(tell: () => void): () => void {
   watchers.add(tell);
   return () => {
     watchers.delete(tell);
@@ -74,5 +75,5 @@ export function lockCallEnd(): Promise<void> {
 }
 
 export function useLockedPage(): LockedPage {
-  return useSyncExternalStore(watch, lockedPage);
+  return useSyncExternalStore(watchLockedPage, lockedPage);
 }
