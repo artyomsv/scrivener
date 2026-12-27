@@ -118,6 +118,7 @@ Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
 | The limit of 95 for amounts (L28). Preliminary: spike 2 had only six wrong amounts with the first setting and two with the chosen one | More scans, T-QUA-01 |
 | Text layers of real programs with faults. Spike 2 used planted faults, 12 pages of official forms and made pages (section 6.1) | Official samples |
 | A second OCR of the amounts against a PDF that shows one number and holds another (section 6.1). The time is known: 0.57 s per page. Open: the decision, and a test with such a PDF | Owner; slice 9 |
+| The request directly after a refused file reaches the service. nginx says `keep-alive` in the early answer and then closes the connection. Chromium, Firefox and WebKit on Linux lost and doubled 0 of 450 requests each, 27.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/52036520312/job/160895140712)). But Chromium sent only 2 of them on the connection of the refused file, and for the other two browsers this was not recorded. Open: this case in each browser, Safari on an iPhone, and a slow network between browser and `web` | artyomsv/scrivener#1143 |
 | Phone browsers and HEIC | Test with real phones |
 | Number of value set versions in real use | Count on the owner system |
 
