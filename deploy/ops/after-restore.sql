@@ -86,7 +86,11 @@ DELETE FROM vault.idempotency_key;
 -- can bring a backup that already holds the name of this database.
 \if :has_garbage_stop
   UPDATE ops.installation
-     SET garbage_stopped_at = coalesce(garbage_stopped_at, now()), garbage_permitted = 0;
+     SET garbage_stopped_at = coalesce(garbage_stopped_at, now()), garbage_permitted = 0
+    FROM (SELECT s.system_identifier || '/' || d.oid AS name
+            FROM pg_control_system() AS s, pg_database AS d
+           WHERE d.datname = current_database()) AS here
+   WHERE made_for IS DISTINCT FROM here.name;
 \endif
 
 -- A new ID, so this copy never deletes in the old live buckets. "made_for" is the number of the server

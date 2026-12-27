@@ -215,7 +215,7 @@ public class UnknownFiles {
         boolean hasStored = rows.hasStored();
         if (count.files == 0 && count.hadStored && hasStored) {
             stop = Optional.of(UnknownStop.STORAGE_EMPTY);
-        } else if (count.withoutRow > 0 && !hasStored) {
+        } else if (count.withoutRow > state.permitted() && !hasStored) {
             stop = Optional.of(UnknownStop.NO_ROWS);
         } else if (!isNormal && count.withoutRow > state.permitted()) {
             stop = Optional.of(UnknownStop.TOO_MANY);
@@ -223,7 +223,7 @@ public class UnknownFiles {
         if (stop.isPresent()) {
             return stop;
         }
-        if (state.permitted() > 0) {
+        if (state.permitted() < 0) {
             // It shrinks with the files, and a typing error of the person lasts only until here.
             rows.lowerPermission(isNormal ? 0 : (int) count.withoutRow);
         }

@@ -43,7 +43,7 @@ public class InstallationDao {
             """;
 
     private static final String LOWER_PERMISSION =
-            "UPDATE ops.installation SET garbage_permitted = ? WHERE garbage_permitted > ?";
+            "UPDATE ops.installation SET garbage_permitted = ? WHERE garbage_permitted <> ?";
 
     private static final String RELEASE_GARBAGE =
             """
