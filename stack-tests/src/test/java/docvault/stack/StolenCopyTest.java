@@ -2,6 +2,7 @@ package docvault.stack;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
@@ -16,6 +17,7 @@ import java.util.Base64;
 import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -101,7 +103,6 @@ class StolenCopyTest {
     void nothingOfTheServerOpensARecord() {
         List<LockedRecord> both = new ArrayList<>(LockedRecord.of(locked, rows));
         both.addAll(LockedRecord.of(open, rows));
-        System.out.println("values: " + values.count() + ", locked records: " + both.size());
 
         assertEquals(EnumSet.allOf(Kind.class), kindsOf(both));
         assertTrue(values.count() > 500, () -> "values: " + values.count());
@@ -133,13 +134,32 @@ class StolenCopyTest {
         List<LockedRecord> records = LockedRecord.of(locked, rows);
         byte[] key = unlockKey(locked, "RECOVERY_KEY", CODE);
 
-        for (String form :
+        List<String> forms =
                 List.of(
                         "\\x" + HexFormat.of().formatHex(key),
                         "TEST_KEY=" + HexFormat.of().withUpperCase().formatHex(key) + "\nTEST=1",
                         "{\"value\":\"" + Base64.getEncoder().encodeToString(key) + "\"}",
-                        base64(key))) {
-            assertEquals(namesOf(records), openedAndTheOtherMethod(records, only(form)));
+                        "TEST_KEY=" + Base64.getEncoder().encodeToString(key),
+                        base64(key));
+        for (int form = 0; form < forms.size(); form++) {
+            assertEquals(
+                    namesOf(records),
+                    openedAndTheOtherMethod(records, only(forms.get(form))),
+                    "form " + form);
+        }
+    }
+
+    /** A new table or column cannot be forgotten. */
+    @Test
+    void bytesThatNobodyKnowsAreAFault() {
+        for (String column : List.of("locked_test", "test_key")) {
+            StolenRow row =
+                    new StolenRow(
+                            "vault.test",
+                            1,
+                            Map.of("vault_id", locked.toString(), column, "\\x01"));
+
+            assertThrows(AssertionError.class, () -> LockedRecord.of(locked, List.of(row)));
         }
     }
 

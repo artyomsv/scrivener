@@ -209,7 +209,7 @@ After a full flow with `TEST-` data (section 7.2): a dump of the databases `docv
 - With the vault code, the same program opens each locked record of the locked vault. A column with bytes that the program does not know is a fault, so a new table cannot be forgotten.
 - With the cookie, the session copy of the open vault opens, and with it the rest of the vault.
 - A key that is planted as hexadecimal or Base64 text is found in each form. No message holds a value.
-- Not in it yet: files in the storage, results of jobs, the raw data folder, and the search for markers in what opened (T-CPY-01, T-CPY-03).
+- Not in it yet: records of periods and documents, files in the storage, results of jobs, the raw data folder, and the search for markers in what opened (T-CPY-01, T-CPY-03).
 
 **What T-CPY-05 does today** (`BackupCopyTest` in `stack-tests`, part of `ci/search-stack.sh`, section 8). It writes one row of an open session into the running stack, a normal row into each database and an object, and sends the markers of section 8 without a login. Then it runs the backup job and copies the backup place.
 

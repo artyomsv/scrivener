@@ -28,6 +28,9 @@ final class StolenValues {
 
     private static final Pattern NO_WORD = Pattern.compile("[^A-Za-z0-9+/=_-]+");
 
+    /** In a line "NAME=value" the value begins after this sign, and Base64 can end with it. */
+    private static final Pattern NAME_OR_END = Pattern.compile("=+");
+
     private static final Pattern NO_HEX = Pattern.compile("[-_:]|^\\\\x");
 
     private final Set<ByteBuffer> values = new HashSet<>();
@@ -49,7 +52,11 @@ final class StolenValues {
 
     void add(String text) {
         addForms(text.strip());
-        NO_WORD.splitAsStream(text).forEach(this::addForms);
+        NO_WORD.splitAsStream(text)
+                .forEach(word -> {
+                    addForms(word);
+                    NAME_OR_END.splitAsStream(word).forEach(this::addForms);
+                });
     }
 
     private void addForms(String text) {
