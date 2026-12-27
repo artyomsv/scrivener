@@ -15,6 +15,7 @@ from docproc import leftovers, program
 from docproc.channel import Channel
 from docproc.job import JobFailed, Result, Send
 from docproc.packet import Packet
+from docproc.worker_process import Worker
 from tests.samples import SCHEMAS
 
 # Of the kernel module Yama, which else refuses a child that wants to hold its parent.
@@ -26,7 +27,8 @@ def printing(given: Packet, files: Mapping[int, Path], send: Send) -> Result:
     text = files[1].read_text(encoding="utf-8")
     print(text)
     print(text, file=sys.stderr, flush=True)
-    os.system(f"echo {text}")
+    # A program that the worker starts has the same outputs. The image has no shell, so it is Python.
+    subprocess.run([sys.executable, "-c", "import sys; print(sys.argv[1])", text], check=True)
     os.write(1, text.encode())
     raise JobFailed("ocr_failed")
 
@@ -42,11 +44,10 @@ def peeping(given: Packet, files: Mapping[int, Path], send: Send) -> Result:
 
 def leaving(given: Packet, files: Mapping[int, Path], send: Send) -> Result:
     del given, files, send
-    words = [sys.executable, "-B", "-m", "tests.leaving_worker"]
-    done = subprocess.run(words, stdout=subprocess.PIPE, timeout=20, check=True)
-    left = [Path("/proc", number.decode()) for number in done.stdout.split()]
+    worker = Worker("tests.leaving_worker", KIND.partition("-")[0], max_bytes=1000)
+    left = [Path("/proc", number.decode()) for number in (worker.line(20) or b"").split()]
     before = [one.exists() for one in left]
-    leftovers.end_leftovers()
+    worker.close()
     Path(sys.argv[2]).write_text(json.dumps([before, [one.exists() for one in left]]))
     raise JobFailed("ocr_failed")
 
@@ -62,7 +63,13 @@ class WatchedChannel(Channel):
             Path(sys.argv[2]).write_text(json.dumps({"outputs": outputs, "readable": readable}))
 
 
-WORK = {"peep": peeping, "peep-open": peeping, "leave": leaving, "leave-stay": leaving}
+WORK = {
+    "peep": peeping,
+    "peep-open": peeping,
+    "leave": leaving,
+    "leave-stay": leaving,
+    "hold": leaving,
+}
 KIND = sys.argv[1]
 vars(program)["Channel"] = WatchedChannel
 if KIND == "peep-open":

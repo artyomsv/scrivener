@@ -11,8 +11,9 @@ import { LANGUAGES } from "./language";
 const SOURCE = path.resolve(import.meta.dirname, "..");
 
 const GROUPS = {
-  unlock: /^(?:unlock|vault_code|fresh)\./,
-  setup: /^(?:setup|recovery_key|stepper)\./,
+  unlock: /^(?:unlock|vault_code|recovery_key|fresh)\./,
+  setup: /^(?:setup|stepper)\./,
+  settings: /^(?:settings|keys)\./,
 };
 const IMPORT = /\bfrom "(\.[^"]+)"|^import "(\.[^"]+)"/gm;
 /** The first characters of a key in quotes, also of one that the code puts together. */
@@ -56,11 +57,11 @@ function foreignKeys(code: string, group: RegExp): string[] {
 
 describe.each(LANGUAGES)("the files in %s", (language) => {
   it("have the keys of their group only", () => {
-    const { unlock, setup } = GROUPS;
     const start = keysOf(`${language}.po`);
-    expect(start.filter((key) => unlock.test(key) || setup.test(key))).toEqual(
-      [],
-    );
+    const groups = Object.values(GROUPS);
+    expect(
+      start.filter((key) => groups.some((group) => group.test(key))),
+    ).toEqual([]);
     for (const [name, group] of Object.entries(GROUPS)) {
       const keys = keysOf(`${language}/${name}Texts.po`);
       expect(keys.length).toBeGreaterThan(0);
@@ -82,6 +83,7 @@ describe("a text is there before a page shows it", () => {
     );
     expect(start).not.toContain("app/setup/SetupPage.tsx");
     expect(start).not.toContain("app/unlock/UnlockPage.tsx");
+    expect(start).not.toContain("app/settings/SettingsPage.tsx");
     expect(chunkOf("app/setup/setup.ts")).toContain(
       "session/RecoveryKeySheet.tsx",
     );
@@ -89,7 +91,17 @@ describe("a text is there before a page shows it", () => {
 
   it.each([
     ["the start", start, Object.values(GROUPS)],
-    ["the unlock page", chunkOf("app/unlock/unlock.ts"), [GROUPS.setup]],
+    [
+      "the unlock page",
+      chunkOf("app/unlock/unlock.ts"),
+      [GROUPS.setup, GROUPS.settings],
+    ],
+    ["the set-up", chunkOf("app/setup/setup.ts"), [GROUPS.settings]],
+    [
+      "the settings",
+      chunkOf("app/settings/settings.ts"),
+      [GROUPS.unlock, GROUPS.setup],
+    ],
   ])("in %s", (_title, files, groups) => {
     const found = files.flatMap((file) =>
       groups.flatMap((group) =>

@@ -99,24 +99,20 @@ class AccessLogTableTest {
 
         assertEquals(
                 CHANGES,
-                MigratedDatabase.whileChanged(
+                TableRights.whileChanged(
                         "GRANT UPDATE, DELETE, TRUNCATE ON audit.access_log TO docvault_app",
-                        "REVOKE UPDATE, DELETE, TRUNCATE ON audit.access_log FROM docvault_app",
                         () -> permitted(CHANGES)));
     }
 
-    /** The right on the whole table is the planted fault. To take it back takes the columns too. */
+    /** The right on the whole table is the planted fault. */
     @Test
     void theAppCannotChooseTheTimeOrTheNumberOfALine() throws SQLException {
         assertEquals(List.of(), permitted(FALSE_LINES));
 
         assertEquals(
                 FALSE_LINES,
-                MigratedDatabase.whileChanged(
+                TableRights.whileChanged(
                         "GRANT INSERT ON audit.access_log TO docvault_app",
-                        "REVOKE INSERT ON audit.access_log FROM docvault_app; GRANT INSERT"
-                                + " (log_user_id, action, reason, record_id, session_id)"
-                                + " ON audit.access_log TO docvault_app",
                         () -> permitted(FALSE_LINES)));
         assertEquals(List.of(), permitted(FALSE_LINES));
     }

@@ -17,7 +17,7 @@ Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6
 | Known field with a bad value | 400 `invalid_field` with `fields`. A word that is not in its list is `not_allowed`; another form of an ID, a day or a time is `wrong_format` |
 | Missing value | The field is left out. In `PATCH`, a missing field means "no change" and `null` means "remove the value" |
 | Text | Trimmed, Unicode NFC, no control characters except line feed in notes and questions. Empty after the trim = missing |
-| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
+| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login` and `ui_locales=de` or `ui_locales=en`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
 | Compression | No compression of answers. A mix of secret and chosen text in one compressed answer can leak by its size |
 | Other origins | No CORS headers. A preflight `OPTIONS` gets 405 |
 | Request rate | Max 20 requests per second per user, short peak 60 (L24). Then 429 with `Retry-After`. Section 7.3 lists the other limits |
@@ -258,6 +258,7 @@ interface VaultView {
   id: Uuid; state: 'SETUP' | 'ACTIVE' | 'CLOSING'; version: number;
   methods: MethodView[]; keyChange?: KeyChangeView;
   name?: string; jurisdiction?: string; persons?: Person[];      // only if the vault is open
+  contentDamaged?: true;                                         // only if the vault is open: name and persons cannot be opened
 }
 interface Person {
   personId?: Uuid;                                                // missing = new person
@@ -284,7 +285,7 @@ interface SessionView {
 |---|---|---|---|---|
 | GET `/api/public-config` | A | - | `PublicConfig` | - |
 | GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | `login_service_unavailable`, also without a login, after a login that Keycloak did not answer |
-| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | `origin_refused`, only with `prompt=login` from another site |
+| GET `/api/auth/login` | A | `prompt=login` for a fresh login; `ui_locales`, `de` or `en`, for the language of Keycloak. Only in this order, each other query is 400 `malformed_request` (01, section 12.1) | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | `origin_refused`, only with `prompt=login` from another site |
 | GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback. Without Keycloak to `/welcome` | - |
 | GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Without Keycloak directly to `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |
@@ -294,13 +295,23 @@ interface SessionView {
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
 | POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
 | GET `/api/vault` | S | - | `VaultView` | `method_list_damaged`, `vault_capacity_reached` (both only when it opens the vault again after a restart, step 8 of the checks) |
-| PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `state_conflict` (a removed person is still used by a document) |
+| PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `not_found` (a `personId` is no person of this vault), `state_conflict` (a removed person is still used by a document, see below) |
 | GET `/api/vault/key-change` | V | - | `KeyChangeView` of the newest change | `not_found` |
 | POST `/api/vault/key-change` | V, F `LOST_METHOD` | `{}`. The user replaces the lost method first; this call then gives all data new keys and removes no method | 202 `KeyChangeView`, `REENCRYPT`. All other vault sessions end | `key_change_running`, `method_list_damaged` |
 | POST `/api/vault/lock` | L | `{ scope: 'THIS' \| 'ALL' }` | 204, deletes the cookie. Also 204 if nothing is open | - |
 | POST `/api/vault/activity` | V | `{}` with `X-Docvault-Activity: user` | `Me` | - |
 | GET `/api/vault/sessions` | L | - | `Items<SessionView>`, the newest one first. Without the sessions that are over | - |
 | DELETE `/api/vault/sessions/{sessionId}` | L | - | 204. Also deletes the cookie, if it is the session of this browser. A second end of the same session is `not_found`, and the page treats it as "already ended" | `not_found` |
+
+- **PATCH `/api/vault`.** `null` takes the stored value away (section 1). For `persons`, an empty list does the same. A request that changes none of the three is `name` / `required`.
+- `jurisdiction` has the form of the sources (02, section 6.12), for example `CH` or `CH-ZH`. The core does not know which packs exist, so it checks only the form.
+- A person needs `name` and `role`. `birthYear` is a year (section 8). A `personId` that stands twice is `persons` / `not_allowed`. More than 20 persons are `persons` / `too_large`. A new person gets a random ID.
+- The version is compared before the persons: an old `version` with an unknown `personId` gives `version_conflict`. If the vault got a new key while the request waited, the answer is `vault_locked` (02, rule R4).
+- A record that names a person stops the removal of this person (`state_conflict`). A feature with such records holds the row of the vault before it reads the persons and writes the record (02, rule R4). T-ARC-44 has the list of these records.
+- An own entry of a return can name a person too (07, section 4.2). It does not stop the removal, because it is only a text for the core. After the removal, the return asks for a check of this entry: the lines that use it are `NEEDS_CHECK`, and the return is `DRAFT`. For `child_upkeep` this is not built yet (07, section 4.2).
+- The PATCH works also in `SETUP` while the vault is open. The first content is then written before the set-up ends.
+- An open vault has `persons` in `VaultView`, also as an empty list.
+- A damaged content of the vault row (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200 with `contentDamaged: true` and without `name`, `jurisdiction` and `persons`. The technical log gets `vault_content_damaged`, without an ID. PATCH writes the content again, with only what the request sends. The old persons are lost, so each old `personId` gives `not_found`, and nobody can say whether a document uses one. Before the repair no new unlock works (01, section 6.2), so the open vault is the last chance. A content or a data key in the format of a newer build is **not** damaged (02, section 10): GET and PATCH give 500 `internal_error`, and nothing is written.
 
 ### 9.1 Unlock methods and checks
 
@@ -337,7 +348,7 @@ interface NewMethod {
 - The call first deletes an unfinished method of the same kind (`UNTESTED` or `ENROLLED`). If it was `ENROLLED`, this starts a key change `RELOCK`, because its code or paper could exist. So a kind never has more than 2 rows (L09).
 - In `SETUP` the call works also with a closed vault. Three things need the vault key, so they give `vault_locked` then: a `label`, the end of an `ENROLLED` method, and the end of a recovery key with a stored number, which the new key takes over.
 - `keyNumber` is in the answer when the vault is open. If it is missing for a recovery key of an open vault, and `contentDamaged` is missing too, the number is 1.
-- A damaged content (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200, and this method has `contentDamaged: true` and no `label` and no `keyNumber`. All other methods are as usual. The technical log gets `method_content_damaged` with the method ID. PATCH writes the content again, and it works also when another one is damaged. A damaged recovery key can also be replaced (01, section 7.1).
+- A damaged content (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200, and this method has `contentDamaged: true` and no `label` and no `keyNumber`. All other methods are as usual. The technical log gets `method_content_damaged` with the method ID. PATCH writes the content again, and it works also when another one is damaged. An unknown format is no damage (01, section 5): `GET /api/vault` and a PATCH of this method answer `internal_error`, and the content stays as it is. If it is a recovery key, a new recovery key is refused in the same way, because the number of the old one is not known. A damaged recovery key can also be replaced (01, section 7.1).
 - The `ACTIVE` method works until the new one passes `TEST_METHOD`. If a key change still runs at that moment, the answer is `key_change_running`, the check stays unused, and the browser tries again later.
 - No path removes a method alone. One `ACTIVE` vault code and one `ACTIVE` recovery key must always stay (FR-04).
 
@@ -806,7 +817,7 @@ Rules for the Java side:
 
 1. Each request and answer is a record in the `web`-facing package of its feature, never a DAO row or a pack record with behaviour.
 2. Each resource method has an operation ID in the form `<feature><Action>`, for example `documentQuery`. IDs are unique.
-3. Each method names its state with one annotation: `@Needs(State.V)`, and if needed `@FreshCheck(CheckPurpose.EXPORT)`, `@Idempotent`, `@Versioned`. The filters read these annotations. The OpenAPI file gets them as `x-needs`, `x-fresh-check`, `x-idempotent`. A method without `@Needs` stops the build (test in `arch`).
+3. Each method names its state with one annotation: `@Needs(State.V)`, and if needed `@FreshCheck(CheckPurpose.EXPORT)`, `@Idempotent`, `@Versioned`. `@FreshCheck` can name more than one purpose, if the body decides. The filters read these annotations. The OpenAPI file gets them as `x-needs`, `x-fresh-check` (a list), `x-idempotent`. A method without `@Needs` stops the build (test in `arch`).
 4. Enums become text unions. An optional field is not in `required`. No field is `nullable`, except in PATCH bodies and in `CompareView`.
 5. The special error codes stand in `@SpecialErrors` and in the file as `x-errors`. A test calls the mapper for each code of README, section 11, and compares the status.
 6. Raw paths have `format: binary`, and the client has own functions for them.

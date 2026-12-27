@@ -234,6 +234,8 @@ public interface ObjectStore {
 /** The bucket "control". */
 public interface DeleteList {
     void add(LocalDate day, UUID name, byte[] entry);
+    List<DeleteListFile> before(LocalDate day, Optional<DeleteListFile> after, int max);
+    void delete(DeleteListFile file);                        // all versions, confirmed by a list
 }
 ```
 
@@ -249,6 +251,8 @@ public interface DeleteList {
 - Each page image is bound to its page: the page set holds its object ID, size and SHA-256. After opening, the service compares the hash. So two locked images of one page set cannot change places without notice. A difference gives `internal_error` and `SECURITY_ALARM`.
 - Job outputs are locked with the key of the attempt. The intake opens each image, locks it with a new data key and stores it as a new object. One image at a time is in memory.
 - Faults have fixed names without the text of the server (`StoreFault`). All of them become `service_unavailable` for the browser. Exception: `source_broken` says that the stream of the caller broke or had another length, so the caller gives its own code (3.4). S3 never gets a complete request for such a stream, so no object is made.
+- `wrong_bucket` is no fault of S3: it answered, but the marker of the bucket is missing or is not ours. `put`, `deleteAllVersions` and each write or deletion of the delete list give this fault and send nothing (02, section 12.4).
+- The guard also closes for the fault of one lost answer of S3, for about 5 s until the next question. An upload in this time gets 503 `service_unavailable` with `Retry-After: 5` before its first byte is read. Its row stays `RECEIVING`, so the browser may send the bytes again.
 - Each request is sent once. Time limits: connect 5 s, each wait for an answer 10 s, a whole call 15 s, a whole `put` 30 min (T). The browser sends the bytes of a `put` at the same time, and L18 is longer.
 - **Connections.** Each client of S3 has max 50 connections at the same time, the default of the AWS library 2.61.1. A `put` holds one as long as the browser sends, so 50 slow uploads of all users together take all of them. The next call waits max 10 s for a free one, and then it is `service_unavailable`.
 - Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
@@ -280,11 +284,26 @@ Order. Each step stops the job on an error:
 1. Open the locked file into memory. Cut the padding by the true size.
 2. Age of the virus signatures, by the date of `daily.cvd` (04, section 20.4): older than L40 gives `signatures_too_old`.
 3. ClamAV scans a known marker and the file in one run. The file is clean only if the marker is `FOUND` and the file is `OK` (04, section 20.4). A hit in the file gives `virus_found`. The name of the virus is not sent, because it is not in the fixed list of codes.
-4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`.
-5. PDF: open it. A password that is needed for reading gives `file_has_password`. A structure that cannot be read gives `file_damaged`.
+4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`. A PDF begins with `%PDF-` in its first 1,024 bytes, with nothing but white space, zero bytes or a byte order mark before it. So a program or a packed file with a PDF in it is refused.
+5. PDF: open it. A password that is needed for reading gives `file_has_password`. A structure that cannot be read, a PDF without a page and a picture without a size in its header give `file_damaged`. A password that only the owner needs is no reason to refuse.
 6. Count the pages: more than L12 gives `too_many_pages`.
-7. Page size: a side above 5,000 mm (T), or a picture above 100 million pixels (L47), gives `page_too_large`. The test uses the size in the header, before the picture is unpacked.
+7. Page size: a side above 5,000 mm (T), or a picture above 100 million pixels (L47), gives `page_too_large`. The test uses the size in the header, before the picture is unpacked. A side of exactly 5,000 mm is permitted. The entry `UserUnit` of a PDF does not count, because PDFium does not use it.
 8. Per page: test the text layer (6.1). Look for a bank tax statement (attachment or barcode on the first pages) and report only "found" or "not found".
+
+Steps 4 to 8 run in the pdf worker (04, section 20.2). It gives type, pages and sizes first, and then one line per page. `main` ends it when one of these times (T) is over: 20 s for its start, 20 s for the first answer, 10 s for each page, 50 s for the file. It may use 2 GiB of address space, half of the memory of the sandbox (L38).
+
+- A worker says that it is ready before it opens the file. Without this word the fault is ours: `internal_error`.
+- No first answer after it, or a worker that dies before it: `file_damaged`.
+- A page that takes too long or ends the worker has no usable text layer, so OCR reads its picture. A new worker goes on with the next page.
+- When the time of the file is over, all pages that nobody looked at count as pages without a text layer.
+- A blank page counts as usable, because it needs no OCR.
+- An answer that breaks the form or a limit gives `internal_error`. So does a new worker that says something else about the file than the first one.
+
+PDFium believes the number of pages in the file. A file with more pages than its number would lose a part of a paper, and nobody would know. So the worker also counts the pages itself, in a copy without the numbers. More pages than the number: `file_damaged`.
+
+PDFium gives 0 for about a million pages or more, and this is `file_damaged` too.
+
+**Known limit.** A page whose content cannot be unpacked looks blank to PDFium, or shows only its first part, and its text then counts as complete. Nobody gets a warning. The picture of the page misses the same part.
 
 Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
 
@@ -342,7 +361,7 @@ How the tests count (`docproc/docproc/text_layer.py`):
   - 1 to 3 digits and then 3 digits have a gap that is as wide as a letter, and the file has no space there. `1 000.00` and a quantity beside its price look the same then.
   - A number stands a little beside its line and fits to another line too, or it touches a text of another line. Or a large number stands beside two lines of small text.
   - A number is not straight. There are no gaps to measure.
-- **What this reader guarantees, and what not.** It does not join, tear or move a number in the cases above and in all pages that our tests make. It is no proof for each strange page. Known limit: two single digits with a gap of 3.0 or more stay two numbers, also when they are one number in very wide boxes. A new strange shape becomes a ticket. The real protection is the check by the person beside the picture, and the comparison of sums.
+- **What this reader guarantees, and what not.** It does not join, tear or move a number in the cases above and in all pages that our tests make. It is no proof for each strange page. Known limit: two single digits with a gap of 3.0 or more stay two numbers, also when they are one number in very wide boxes. So do two boxes with white space of the file between them: the texts `1 ` and `2 ` give `1 2`. White space does not help when three digits stand alone. A new strange shape becomes a ticket. The real protection is the check by the person beside the picture, and the comparison of sums.
 - **What stays in parts.** A minus can stand apart from its number: `- 100.00` and `100.00 -`. So can the begin of a number with a gap behind its sign for thousands: `1' 234.50` stays two words. A program that reads values must look at the word before and behind a number. When it is not sure, it asks the person.
 - Text in another direction than the page passes the same checks, as if the page is turned to it.
 - **Words come from the places of the letters.** White space in the file ends a word. So does a letter that stands more than 0.1 of the size of the text higher or lower, or more than 0.15 of it before the begin of the last letter. So `100` with a raised `2` of a note becomes `100 2` and not `1002`.

@@ -278,6 +278,30 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  # Part 09, section 14.4: loads the virus signatures once a day. With edge it reaches the internet. It
+  # has no secret, and no other volume than its own.
+  signatures:
+    <<: *hard
+    image: docker.io/clamav/clamav@sha256:9ec5f7d67eb9b87ae9b1dcb207dd3bdfeadc2cd024122e6d289cd0bef4ae1241
+    profiles: [sandbox]
+    entrypoint: [bash, /docvault/signatures/signatures.sh]
+    command: [daily]
+    volumes:
+      # As for s3: only /var/tmp has a mode with which each user can write into a new volume.
+      - clam-signatures:/var/tmp
+      - ../signatures:/docvault/signatures:ro
+    tmpfs:
+      - /tmp:size=512m,mode=1777,noexec,nosuid
+    networks: [edge]
+    # The first load needs some minutes. The one of the image asks for a server that does not run here.
+    healthcheck:
+      test: [CMD, bash, /docvault/signatures/signatures.sh, check]
+      interval: 5m
+      timeout: 10s
+      retries: 3
+      start_period: 15m
+      start_interval: 10s
+
   # Part 09, section 11. The first start makes the tables of Keycloak and loads the realm.
   keycloak:
     <<: *hard
@@ -420,6 +444,8 @@ services:
 volumes:
   postgres-data: {}
   s3-data: {}
+  # The runner mounts it by this name into each unit A, read-only (part 04, section 22).
+  clam-signatures: { name: clam-signatures }
 
 networks:
   edge: {}

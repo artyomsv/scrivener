@@ -147,7 +147,7 @@ Each feature package holds its REST resource, service and records. Its SQL is in
 | `agent` | Runs, checker, proposals, open questions | 06 |
 | `corpus` | Sources, versions, releases, signature | 06 |
 | `period` | Periods, checklist, overview, returns, frozen returns | 07 |
-| `deletion` | Deletion tasks, delete list | 05 |
+| `deletion` | Deletion tasks, delete list, `ObjectPurge` | 05 |
 | `accesslog` | Access log | 02 |
 | `ops` | Operator data, runner state, start-up checks | 09 |
 
@@ -326,6 +326,7 @@ Access column: **V** = row-level security by vault. **U** = row-level security b
 | `corpus.corpus_event` | `corpus` | P | Who uploaded, approved or withdrew, and when |
 | `audit.access_log` | `accesslog` | U by `LogUserId`, insert only | Access log |
 | `ops.runner_state` | `ops` | S | Last sign of life, version and signature age of each runner |
+| `ops.installation` | `storage` | S | The ID of this installation, for the marker of each bucket. One row, no user content, so no row-level security |
 | `ops.flyway_schema_history` | `db` | S | Flyway |
 
 Database roles:
@@ -346,9 +347,9 @@ S3 buckets (names from the configuration):
 
 | Bucket | Content |
 |---|---|
-| `vault` | Locked objects of all vaults |
+| `vault` | Locked objects of all vaults, and the marker `installation.json` |
 | `corpus` | Official files and their text. Readable |
-| `control` | Delete list and the state of the last backup (`ops/backup-status.json`), and the request for an extra backup (`ops/backup-request.json`). Not in the normal backup |
+| `control` | The marker `installation.json`, the delete list and the state of the last backup (`ops/backup-status.json`), and the request for an extra backup (`ops/backup-request.json`). Not in the normal backup |
 | `audit` | Daily copy of the access log, write-once. From the gate step |
 
 ---
@@ -377,16 +378,16 @@ An ID of another user always gives 404 `not_found`.
 |---|---|---|
 | GET `/api/public-config` | App name, limits, languages, version | A |
 | GET `/api/me` | Login state, roles, language, app state (9.1), remaining session times. Never extends a session | A |
-| GET `/api/auth/login` | Start the login. `?prompt=login` asks Keycloak for a fresh login and ends an old login at the app first; refused when `Sec-Fetch-Site` is `cross-site` | A |
+| GET `/api/auth/login` | Start the login. `ui_locales=de` or `ui_locales=en` gives Keycloak the language of the app. `?prompt=login` asks Keycloak for a fresh login and ends an old login at the app first; refused when `Sec-Fetch-Site` is `cross-site` | A |
 | GET `/api/auth/callback` | Return from Keycloak | A |
 | GET `/api/auth/logout` | End the login and all vault sessions of this login. With the fresh login, the only GET with an effect; refused when `Sec-Fetch-Site` is `cross-site` | A |
 | POST `/api/auth/backchannel-logout` | Signed logout message from Keycloak. No CSRF header; the token signature is checked | A |
 | GET `/api/account` | Settings and account state | L |
 | PATCH `/api/account` | Change language or monthly AI limit | L |
-| POST `/api/account/deletion` | Delete the account. With a fresh check: at once. With only a fresh Keycloak login: after the waiting time | L |
+| POST `/api/account/deletion` | Delete the account. With a fresh check: at once. With only a fresh Keycloak login: after the waiting time | L, or V+F to delete at once |
 | DELETE `/api/account/deletion` | Cancel a deletion that still waits | L |
 | POST `/api/vault` | Create the vault in state `SETUP`. Field `restart`: first delete the own vault that is still in `SETUP` | L |
-| GET `/api/vault` | State, unlock methods (labels only if the vault is open), key change state | S |
+| GET `/api/vault` | State, unlock methods, key change state. Labels, the name and the persons only if the vault is open | S |
 | PATCH `/api/vault` | Vault name, persons of the household | V |
 | POST `/api/vault/checks` | Start a check for one purpose (9.4). Returns the IDs that the browser needs to make the unlock key | S |
 | PUT `/api/vault/checks/{checkId}/unlock-key` | Raw, 32 bytes. Opens the vault key. Purpose `UNLOCK` creates the vault session | S |
@@ -744,7 +745,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `KeyChangeRun` | while the vault is open | Relock or re-encrypt in batches |
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s | Next steps of deletion tasks |
-| `ObjectPurge` | daily | Delete old S3 objects |
+| `ObjectPurge` | at the start, then daily | Delete old S3 objects and old files of the delete list |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
 
@@ -923,7 +924,7 @@ Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8
 
 ## 14. Limits
 
-All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. "Checked by" names the place that refuses; the UI also shows the limit.
+All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. The service does not start when L18 is shorter than two times the longest write to S3 (part 09, section 13, check 18). "Checked by" names the place that refuses; the UI also shows the limit.
 
 | No. | Limit | Value | Key `docvault.` | Checked by |
 |---|---|---|---|---|

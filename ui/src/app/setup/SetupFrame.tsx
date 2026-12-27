@@ -4,8 +4,9 @@ import { Link } from "../../design/primitives/Link";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { Stepper } from "../../design/primitives/Stepper";
 import { useText } from "../../i18n/useText";
-import { LOGOUT_PATH } from "../shell/navigation";
+import { useWaitFocus } from "../unlock/useWaitFocus";
 import styles from "./SetupFrame.module.css";
+import { StopSetup } from "./StopSetup";
 
 /** The six steps of part 08, page P02, in their order. */
 const STEPS = [
@@ -65,9 +66,6 @@ export function SetupFrame({
   const spoken = `${count}: ${text(STEPS[step - 1] ?? "")}`;
   const shown = useRef({ step, part });
   const section = useRef<HTMLElement>(null);
-  /** The part that waits for a new try. */
-  const waiting = useRef<string>(null);
-  const waitOver = text("unlock.again_now");
 
   useEffect(() => {
     const before = shown.current;
@@ -84,23 +82,7 @@ export function SetupFrame({
     if (before.step !== step) announce(spoken);
   }, [step, part, spoken, title, announce]);
 
-  // The field goes away and comes back, and the focus must not get lost.
-  useEffect(() => {
-    const before = waiting.current;
-    waiting.current = isWaiting ? part : null;
-    if (isWaiting) {
-      if (before !== part) heading.current?.focus();
-      return;
-    }
-    // Another step is open now, so the end of the wait is no news.
-    if (before !== part) return;
-    announce(waitOver);
-    // The focus was on a button that is gone.
-    if (document.activeElement !== document.body) return;
-    section.current
-      ?.querySelector<HTMLInputElement>("form input:not([readonly])")
-      ?.focus();
-  }, [isWaiting, part, announce, waitOver]);
+  useWaitFocus({ part, isWaiting, heading, place: section });
 
   return (
     <div className={styles["setup"]}>
@@ -108,7 +90,7 @@ export function SetupFrame({
         <h1>{text("page.setup.title")}</h1>
         <Stepper steps={STEPS.map((key) => text(key))} current={step} />
         <div className={styles["leave"]}>
-          <Link href={LOGOUT_PATH}>{text("setup.later")}</Link>
+          <StopSetup part={part} />
           {adminPath !== undefined && (
             <Link href={adminPath}>{text("nav.admin")}</Link>
           )}

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expectSignedIn, me, signIn } from "../../fixtures/login.ts";
+import { expectOpened, me, signIn } from "../../fixtures/login.ts";
 import { expectRefusal } from "../../fixtures/listeners.ts";
 import type { TestUser } from "../../fixtures/users.ts";
 import { expect, lockInService, test } from "../../fixtures/vaultUser.ts";
@@ -74,7 +74,7 @@ async function openNewVault(page: Page, user: TestUser): Promise<void> {
     .getByRole("checkbox", { name: "I understand this" })
     .press("Space");
   await press(page, "Open my vault");
-  await expectSignedIn(page, user);
+  await expectOpened(page, user);
   expect((await me(page)).appState).toBe("OPEN");
 }
 
@@ -147,7 +147,7 @@ test(
         await enterOtherCode(page, "Unlock", REFUSED);
         await vaultCode.enter(field, "password app", which);
         await press(page, "Unlock");
-        await expectSignedIn(page, user);
+        await expectOpened(page, user);
         expect((await me(page)).appState).toBe("OPEN");
         expect(await vaultCode.places()).toEqual([]);
       });
@@ -249,7 +249,7 @@ test(
       await sendRefused(page, "Unlock", REFUSED);
       await vaultCode.enter(field, "password app");
       await press(page, "Unlock");
-      await expectSignedIn(page, user);
+      await expectOpened(page, user);
       expect((await me(page)).appState).toBe("OPEN");
       expect(await vaultCode.places()).toEqual([]);
     });

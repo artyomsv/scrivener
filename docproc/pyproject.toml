@@ -13,6 +13,7 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "C4", "PT", "RUF", "T20"
 "tests/start.py" = ["T20"]
 "tests/image_gateway.py" = ["T20"]
 "tests/read_page.py" = ["T20"]
+"tests/odd_worker.py" = ["T20"]
 
 [tool.mypy]
 strict = true

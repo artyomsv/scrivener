@@ -84,7 +84,7 @@ quarkus:
       java-script-auto-redirect: false
       cookie-same-site: lax
       cookie-force-secure: true
-      forward-params: prompt
+      forward-params: prompt,ui_locales
       session-age-extension: 60M
     roles:
       source: accesstoken
