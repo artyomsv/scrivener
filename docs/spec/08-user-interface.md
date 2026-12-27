@@ -303,11 +303,11 @@ FR-06, FR-15, NFR-67.
 
 **`lockPage(reason)`, in this order, in one synchronous step up to 6:**
 
-1. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`).
-2. Abort the signal of the open period and raise its number. Late answers are thrown away.
-3. Abort running uploads. The files that were not sent stay in `pendingFiles`, without a name on the screen.
-4. Reset and remove all queries with the key `open` (without the reset, a page that stays keeps its last data), and clear the mutation cache.
-5. Revoke all `blob:` URLs. Clear the memory store, the toasts and the texts for a screen reader.
+1. Abort the signal of the open period and raise its number. Late answers are thrown away.
+2. Abort running uploads. The files that were not sent stay in `pendingFiles`, without a name on the screen.
+3. Reset and remove all queries with the key `open` (without the reset, a page that stays keeps its last data), and clear the mutation cache.
+4. Revoke all `blob:` URLs. Clear the memory store, the toasts and the texts for a screen reader.
+5. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`). This comes after the steps 1 to 4: the locked page can ask for something while it is drawn (for example P03 for `/api/public-config` and P23 for `/api/vault`). That call belongs to the new period, and no step may stop it. **Each step runs, also when one before it fails:** the page is always removed, and the other tabs always hear of the lock. The app keeps only the class name of such a fault, and only in memory. No screen shows it.
 6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`. Not at the end time of the local timer: another tab can know a later end, so each tab decides for itself. It then asks `/api/me`, and if the vault is still open, the lock of the page ends. A message `locked` that comes in the meantime wins: then the lock stays. If this one question fails, the page stays locked until an unlock, also when a later poll says `OPEN`. That is safe, and the page says "Not sure if locked".
 7. If the page needs V: go to `/unlock` with `replace`. If the page needs only L or S (for example P21), it stays.
 
@@ -319,7 +319,7 @@ The answer of the lock call deletes the vault cookie. So an unlock waits in this
 
 After a lock, the page counts as locked until an unlock in this tab or the message `opened`, also when `/api/me` still says `OPEN`. A reload ends this: then only the answer of the server counts. In `SETUP` nothing is locked in the page: the data goes away, and the set-up goes on.
 
-**Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 2, 4 and 5. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
+**Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 1, 3 and 4. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
 
 **Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
 
@@ -951,7 +951,7 @@ A year appears only after a person confirmed the year of a document or added it 
 
 ### P11 Checklist, `/years/:periodId/checklist` (FR-30)
 
-**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. `salary_again` stands under `salary` of the same person, and `bank_again` under `bank`, as one entry with the name of the employer or the bank, so one missing paper is not shown and counted as two. Its text says that no paper with this name was found, not that the paper is surely missing: a paper without an issuer can be the one. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. The same line stands on P10 and P12.
+**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. `salary_again` stands under `salary` of the same person, and `bank_again` under `bank`, as one entry with the name of the employer or the bank, so one missing paper is not shown and counted as two. Its text says that no paper with this name was found, not that the paper is surely missing: a paper without an issuer can be the one. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. If `documentsWithoutType` is not 0: "0 papers are not counted, because their type is not known", with a link to P05 with the filter "no type". If `documentsWithoutYear` is not 0: "0 papers of your vault are in no year, because their year is not known", with a link to P05 with the filter "no year". The same three lines stand on P10 and P12.
 
 **Calls:** `GET .../checklist`, `PATCH .../checklist`.
 
@@ -1574,7 +1574,7 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `virus_found` | A virus was found. The file can only be deleted. | Delete |
 | `signatures_too_old` | The virus scan is not ready. The app tries again by itself. | - |
 | `file_type_refused` | The content is not PDF, JPEG or PNG. | Delete |
-| `file_has_password` | The PDF has a password. Save it without a password and send it again. | Upload |
+| `file_has_password` | The PDF, or a file inside it, has a password or is locked against changes. Save it as a new PDF without this lock and send the new file. | Upload |
 | `file_damaged` | The file cannot be read. Try to open it on your computer. | Download original |
 | `too_many_pages` | The file has more than 200 pages. Cut it into smaller files. | Upload |
 | `page_too_large` | One page is too large. Scan it with a smaller size. | Upload |

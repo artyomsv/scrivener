@@ -75,15 +75,9 @@ public class ValueSets {
         return values.all(tx, ref, document).stream().map(row -> open(vault, row)).toList();
     }
 
-    /**
-     * The column with the document is readable, so somebody with the database can change it. The
-     * locked content says which document is the right one.
-     */
     private ValueSet open(OpenVault vault, LockedValueSet row) {
-        ValueSetContentV1 content = records.open(vault, FORMAT, row.record());
-        if (!content.documentId().equals(row.documentId().value())) {
-            throw new Refusal(ErrorCode.INTERNAL_ERROR);
-        }
+        ValueSetContentV1 content =
+                records.openBelow(vault, FORMAT, row.record(), row.documentId().value());
         return new ValueSet(row.record().version(), content);
     }
 }

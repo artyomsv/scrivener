@@ -2,7 +2,7 @@
 
 Status: design phase, 23.12.2026. No code exists. (T) marks a target that we propose and did not measure.
 
-This part owns: bodies of all `/api` paths, headers, paging, idempotency, version conflicts, the error mapper, response headers, the polling path, the OpenAPI file and the endpoint list for the isolation test. Paths, states, error codes and limits (L01 to L78) come from [README.md](README.md). Bodies of `/internal` and `/job` belong to [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md); section 15 gives only the outer rules.
+This part owns: bodies of all `/api` paths, headers, paging, idempotency, version conflicts, the error mapper, response headers, the polling path, the OpenAPI file and the endpoint list for the isolation test. Paths, states, error codes and limits (L01 to L79) come from [README.md](README.md). Bodies of `/internal` and `/job` belong to [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md); section 15 gives only the outer rules.
 
 Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6 Versions. 7 Errors. 8 Shared types. 9 Login, account, vault. 10 Uploads and documents. 11 Search and export. 12 Jobs and changes. 13 AI and corpus. 14 Periods, returns, log, administration. 15 Internal and sandbox paths. 16 OpenAPI and TypeScript types. 17 API changes. 18 Isolation test. 19 Not verified. 20 Build slices.
 
@@ -246,6 +246,7 @@ interface Me {
   appState: 'ANONYMOUS' | 'NO_VAULT' | 'SETUP' | 'LOCKED' | 'OPEN' | 'CLOSING';
   roles: ('corpus-editor' | 'operator')[];
   language?: 'de' | 'en';
+  loginMark?: string;                               // only with a login, see below
   name?: string; email?: string;                    // from the login token, not stored by the app
   idleEndsAt?: Instant; totalEndsAt?: Instant;      // only with a vault session, also in SETUP
   version: string;                                  // build of the service
@@ -282,6 +283,8 @@ interface SessionView {
   startedAt: Instant; lastActiveAt: Instant; idleEndsAt: Instant; totalEndsAt: Instant;
 }
 ```
+
+`loginMark` tells the page if this is still the login that it knows. It is made of SHA-256 over the text `docvault login mark v1`, the `sub` and the `sid`, with one zero byte between them: the first 16 bytes, base64url. It needs no key, because the `sid` of Keycloak is random. A renewal of the token and a fresh login (01, section 12.2) keep the `sid`, so they keep the mark. Another login or another person has another mark. The `sub` and the `sid` themselves never go to the page. The mark opens nothing. It is in no log, no table, no address and no storage of the browser: the page compares it only in memory.
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
@@ -696,9 +699,12 @@ interface PeriodView {
 interface ChecklistView {
   periodId: Uuid; version: number; hasPreviousYear: boolean; items: ChecklistItem[];
   openDuplicates: number;                                     // documents that are not counted: part 05, section 11
+  documentsWithoutType: number;                               // not counted either: part 05, section 12.1
+  documentsWithoutYear: number;                               // of the whole vault, in no year: part 05, section 12.1
 }
 interface OverviewView {
   periodId: Uuid; hasPreviousYear: boolean; uncheckedValues: number; openDuplicates: number;
+  documentsWithoutType: number; documentsWithoutYear: number;
   sections: OverviewSection[]; findings: Finding[];
 }
 interface CompareView {
@@ -742,7 +748,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | POST `/api/periods/{periodId}/filing` | V, **I** | `{}` | 201 `FilingView` | `year_not_supported`, `state_conflict` (is there) |
 | GET `/api/filings/{filingId}` | V | - | `FilingView` | - |
 | PATCH `/api/filings/{filingId}` | V | `{ version, set?: OwnEntry[], remove?: string[] }` | `FilingView` | - |
-| GET `/api/filings/{filingId}/guide` | V | - | `Guide & { version: number; openDuplicates: number; constants: { id: string; sourceVersionId?: Uuid; place: string }[] }` | - |
+| GET `/api/filings/{filingId}/guide` | V | - | `Guide & { version: number; openDuplicates: number; documentsWithoutType: number; documentsWithoutYear: number; constants: { id: string; sourceVersionId?: Uuid; place: string }[] }` | - |
 | GET `/api/filings/{filingId}/attachments` | V | - | `Items<AttachmentView>` | - |
 | POST `/api/filings/{filingId}/freeze` | V, **I** | `{ version, filedOn, receiptDocumentId? }` | 201 `FrozenView` | `values_not_checked` (also with an open duplicate question of this year), `state_conflict` (not `READY`) |
 | GET `/api/frozen-filings/{frozenFilingId}` | V | - | `FrozenView` | - |

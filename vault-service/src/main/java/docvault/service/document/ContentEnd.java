@@ -101,7 +101,7 @@ class ContentEnd {
                 tx,
                 ref,
                 open,
-                new NewVersion<>(DOCUMENT, id.value(), 1, allPages(name)),
+                new NewVersion<>(DOCUMENT, id.value(), 1, allPages(upload, name)),
                 locked -> {
                     documents.add(tx, ref, id, upload, locked);
                     return true;
@@ -125,8 +125,9 @@ class ContentEnd {
     }
 
     /** Before the reading, nobody knows the number of the last page. */
-    private static DocumentContentV1 allPages(String name) {
+    private static DocumentContentV1 allPages(UploadId upload, String name) {
         return new DocumentContentV1(
+                upload.value(),
                 Optional.empty(),
                 Optional.empty(),
                 name,

@@ -3,6 +3,8 @@
 # the reader of the lock files and for curl, so the answers and the libraries are planted.
 # shellcheck disable=SC2016 # The small programs hold the names of their own variables.
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 cd "$(dirname "$0")/.."
 ci/load-tool.sh yq >/dev/null # Later the planted curl loads nothing
 

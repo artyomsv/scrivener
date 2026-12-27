@@ -2,7 +2,7 @@
 
 Status: design phase, 23.12.2026. No code exists. No SQL in this file was run. (T) marks a target that we propose and did not measure.
 
-This part owns: columns, types, constraints, indexes, Flyway files, database roles, row-level security, the `Sql` helper, the content of each locked record, format versions, S3 layout, padding, and the SQL order of deletion. Names, states, codes and limits (L01 to L78) come from [README.md](README.md). Byte formats of locked and sealed columns are in [01-keys-and-sessions.md](01-keys-and-sessions.md).
+This part owns: columns, types, constraints, indexes, Flyway files, database roles, row-level security, the `Sql` helper, the content of each locked record, format versions, S3 layout, padding, and the SQL order of deletion. Names, states, codes and limits (L01 to L79) come from [README.md](README.md). Byte formats of locked and sealed columns are in [01-keys-and-sessions.md](01-keys-and-sessions.md).
 
 Contents: 1 Rules. 2 Roles. 3 Row-level security. 4 Transactions and the `Sql` helper. 5 DAO classes. 6 Schema (DDL). 7 Grants and policies. 8 Data keys and record versions. 9 Content of locked records. 10 Format versions. 11 Padding. 12 S3 objects. 13 Important statements. 14 Deletion and retention. 15 Flyway. 16 Tests of this part. 17 Sizes. 18 Not verified. 19 Build slices.
 
@@ -248,7 +248,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
 | `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `page`. No other |
-| `InstallationDao` | `ops.installation` | worker |
+| `InstallationDao`, `UnknownObjectDao` | `ops.installation`, `ops.unknown_object` | worker |
 | `RunnerStateDao`, `OpsReadDao` | `ops.runner_state`, sums for the operator page | worker |
 
 ---
@@ -622,7 +622,7 @@ CREATE INDEX deletion_task_due_ix ON vault.deletion_task (due_at) WHERE state IN
 - Both values come from `IdempotencyKey` in `vault-crypto`. The key is the 16 bytes of the UUID. `key_hash` is their SHA-256. The HMAC message is the path as it came, one byte 0, then the body as it came. No key of the vault takes part, so it also works while the vault is locked.
 - `IdempotencyPurge` runs at the start and then daily, in parts of 500 rows (T), and only while the instance has the lock. A row counts until it is deleted.
 
-### 6.9 `V17__ai_consent_and_month.sql`
+### 6.9 `V18__ai_consent_and_month.sql`
 
 ```sql
 CREATE TABLE vault.consent (
@@ -662,7 +662,7 @@ CREATE TABLE vault.ai_month (
 
 The state `ACTIVE`, `WITHDRAWN` or `OUTDATED` of a consent is calculated: `withdrawn_at`, and a comparison with the provider list of the configuration. A new consent for the same purpose closes the older row, also of another provider, in the same transaction.
 
-### 6.10 `V18__job_tables.sql`, `V19__ops_runner_state.sql`
+### 6.10 `V19__job_tables.sql`, `V20__ops_runner_state.sql`
 
 ```sql
 CREATE TABLE vault.job (
@@ -769,15 +769,29 @@ CREATE TABLE ops.installation (
   CONSTRAINT installation_only_one_ck CHECK (only_one)
 );
 INSERT INTO ops.installation DEFAULT VALUES;
+
+-- V17__storage_garbage_stop.sql
+ALTER TABLE ops.installation
+  ADD COLUMN garbage_stopped_at  TIMESTAMPTZ DEFAULT now(),  -- when it stopped. Empty when nothing stops it
+  ADD COLUMN garbage_permitted   INT NOT NULL DEFAULT 0 CHECK (garbage_permitted >= 0),  -- so many a person has permitted
+  ADD COLUMN garbage_counted_at  TIMESTAMPTZ NOT NULL DEFAULT now();  -- the last full count of the bucket
+
+-- V18__storage_unknown_object.sql
+CREATE TABLE ops.unknown_object (
+  object_name UUID PRIMARY KEY,
+  since       TIMESTAMPTZ NOT NULL DEFAULT now()  -- the first count without a gap that found no row
+);
+ALTER TABLE ops.installation
+  ADD COLUMN garbage_without_row BIGINT CHECK (garbage_without_row >= 0);  -- number of the last full count
 ```
 
 - The result itself is an S3 object (`RESULT`), not a column. A result can arrive after the lock. Then only the worker role can store it, and this role never touches a `locked_` column.
 - `job.epoch` belongs to the result secret. The key of `locked_content` is a normal data key with its own epoch.
 
-### 6.11 `V20`, `V13`, `V16`, `V21`: page sets, index, values, split
+### 6.11 `V21`, `V13`, `V16`, `V22`: page sets, index, values, split
 
 ```sql
--- V20__document_page_set.sql
+-- V21__document_page_set.sql
 CREATE TABLE vault.page_set (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -822,7 +836,7 @@ CREATE TABLE vault.value_set (
   CONSTRAINT value_set_numbers_ck  CHECK (version >= 1 AND format_version >= 1)
 );
 
--- V21__document_split_plan.sql
+-- V22__document_split_plan.sql
 CREATE TABLE vault.split_plan (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -843,7 +857,7 @@ Two writers of values: both insert `version = n + 1`. The unique constraint `val
 
 The app role has no right to change a row of `value_set`. The background step for an old format (section 10) brings the right for `locked_content` with it, when it comes. Each version is a row with its own ID, and its data key has this ID and this version (part `values`). The insert locks the row of the document with `FOR KEY SHARE`, and a deletion locks it with `FOR UPDATE` before it reads the value sets. So the data key of values that somebody writes at the same time never stays behind.
 
-Only the service `ValueSets` writes and opens values. It takes the version once, and the document from the content. It locks the row of the vault first (rule R4), because the trigger of `data_key` wants this row after the document is locked. After opening, it compares `documentId` of the content with the column `document_id`. If they differ, somebody moved the row to another document, and the answer is `internal_error`, as for each damaged record.
+Only the service `ValueSets` writes and opens values. It takes the version once, and the document from the content. It locks the row of the vault first (rule R4), because the trigger of `data_key` wants this row after the document is locked. After opening, it compares `documentId` of the content with the column `document_id`. If they differ, somebody moved the row to another document (section 10.1).
 
 ### 6.12 `V5__corpus_tables.sql`
 
@@ -925,7 +939,7 @@ CREATE INDEX corpus_event_source_ix ON corpus.corpus_event (source_id, id DESC);
 
 An array holds the versions of a release, because the release is signed as one fixed list and never changes. The service checks that each ID exists.
 
-### 6.13 `V22__agent_tables.sql`, `V10__period_tables.sql`
+### 6.13 `V23__agent_tables.sql`, `V10__period_tables.sql`
 
 ```sql
 CREATE TABLE vault.agent_run (
@@ -1167,7 +1181,8 @@ CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
 | `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep` (only finds the users), back-channel logout, vault cookie with the login of another user (01, section 10.4) |
 | `session.unlock_check` | `id`, `sub`, `state`, `expires_at` | - | - | yes | `SessionSweep` |
 | `ops.runner_state` | all | all | all | yes | Runner heartbeat |
-| `ops.installation` | `id`, `marked_at` | - | `marked_at` | - | Marker of the buckets (12.4). The application role has no right |
+| `ops.installation` | `id`, `marked_at`, `garbage_stopped_at`, `garbage_permitted`, `garbage_counted_at`, `garbage_without_row` | - | `marked_at`, `garbage_stopped_at`, `garbage_permitted`, `garbage_counted_at`, `garbage_without_row` | - | Marker of the buckets (12.4), stop of a deletion (12.3). The application role has no right |
+| `ops.unknown_object` | all | `object_name` | - | yes | Wait of an object without a row (12.3). The application role has no right |
 | `ops.flyway_schema_history` | `installed_rank`, `version`, `success` | - | - | - | Start check 5 (09, section 13) |
 
 Example of the form:
@@ -1258,6 +1273,7 @@ interface PageSetContentV1 {
 // CHECKED without a value: a person said that there is none, for example "no year" (05, section 8.3)
 interface Attribute<T> { value?: T; state: 'MACHINE' | 'UNCLEAR' | 'CHECKED'; place?: Place; differs?: { value: T; place?: Place } }
 interface DocumentContentV1 {
+  uploadId: string;                            // the row above: section 10.1
   firstPage?: number; lastPage?: number;       // missing before SCAN
   name: string; namedByPerson: boolean;
   type?: Attribute<string>; year?: Attribute<number>; person?: Attribute<string>; issuer?: Attribute<string>;
@@ -1268,7 +1284,7 @@ interface DocumentContentV1 {
 // vault.value_set
 interface Reading { text: string; money?: Money; quote?: string; place?: Place }
 interface ValueSetContentV1 {
-  documentId: string;                          // the same as the readable column, else internal_error: section 6.11
+  documentId: string;                          // the row above: section 10.1
   packId: string; packVersion: string; instructionsVersion?: string; modelName?: string; jobId?: string;
   values: (Reading & {
     valueId: string; fieldId: string; type: string; personId?: string; row?: number;
@@ -1336,12 +1352,14 @@ interface PeriodContentV1 {
 }
 // vault.filing
 interface FilingContentV1 {
+  periodId: string;                            // the row above: section 10.1
   packVersion: string;
   entries: { fieldId: string; amount?: Money; text?: string; note?: string }[];     // each fieldId once
   frozenFingerprint?: string;                  // SHA-256 of the guide that was frozen last, hex
 }
 // vault.frozen_filing
 interface FrozenFilingContentV1 {
+  filingId: string;                            // the row above: section 10.1
   year: number; packId: string; packVersion: string;
   corpusReleaseId?: string; sourceVersionIds: string[];
   filedOn: string; receiptDocumentId?: string;
@@ -1392,6 +1410,8 @@ public interface RecordFormat<T> {
     /** Reads any known version. Old forms go through the steps v1 -> v2 -> v3. */
     T read(int formatVersion, byte[] openedContent);
     byte[] write(T content);
+    /** The ID of the row above, as the content names it. Empty when only the vault is above it. */
+    Optional<UUID> parentOf(T content);
 }
 ```
 
@@ -1406,6 +1426,26 @@ public interface RecordFormat<T> {
 | Remove a reader | Only when `SELECT count(*) ... WHERE format_version = ?` is 0 in each table, and 35 days (L72) have passed, so no backup needs it |
 
 CI holds one `TEST-` sample of each version of each type, with a fixed test key, and opens it (NFR-56). The files are in `testdata/formats/<record type>/v<n>.bin` (part 09, section 2). `read` and `write` work with the padded content (section 11).
+
+### 10.1 The row above a record
+
+The check data of a record name its vault, type, ID, part and version. They do not name the row above it. So somebody who can write to the database could move a record to another row of the same vault, and it would still open. **A locked record with another row than the vault above it holds the ID of that row in its content:**
+
+| Record | Row above | Field |
+|---|---|---|
+| `document` | `upload` | `uploadId` |
+| `value_set` | `document` | `documentId` |
+| `filing` | `period` | `periodId` |
+| `frozen_filing` | `filing` | `filingId` |
+
+- Such a record opens only with `LockedRecords.openBelow`, which gets the ID of the readable column. If the two differ, the answer is `internal_error`, and the log has one line `record_moved` with the type (part 09, section 16.1). Nothing is written.
+- `vault`, `upload`, `period`, `unlock_method` and `index_snapshot` have only the vault above them, and the check data name the vault.
+- A new table with `locked_content` below another row follows this rule. A test reads the foreign keys of the database and is red until the format names the row.
+- Planned types get the field together with their table: `page_set` and `split_plan` (`uploadId`), `proposal` (`runId`), `agent_run` (`jobId`) and `open_question` (`runId`). Section 9 does not show these fields yet.
+- **Open:** `agent_run.job_id` and `open_question.run_id` become `NULL` when the row above is purged. The content still names this row, so the comparison would refuse the record. The step that makes the table decides what an empty column means.
+- `stored_object` has no locked content of its own and is not in this list. The locked content of the upload names its file.
+- A key change locks only the data key again. The content does not change, so it still names its row.
+- A deletion trusts the readable column. It does not open the records, so a moved record goes with the row that it stands below now.
 
 ---
 
@@ -1479,12 +1519,12 @@ A new try writes a new object with a new name. No object is ever overwritten.
 
 | Case | Found by | Time |
 |---|---|---|
-| Deleted record | `DELETE_PENDING`, tried directly after the commit, then by `DeletionRun` every 60 s | minutes |
+| Deleted record | `DELETE_PENDING`, tried directly after the commit, then by `DeletionRun` every 60 s | minutes. For a failed write up to about 1 hour, see [14.1](#141-one-document-upload-year-run-or-frozen-return) |
 | Failed write | `DELETE_PENDING` without `stored_at`, `delete_after = now() + 30 minutes` (12.2) | `ObjectPurge`, every 60 s |
 | Broken write | `WRITING` and older than L18 | `ObjectPurge`, every 60 s |
 | Old index files, results after the intake | `DELETE_PENDING`, `delete_after = now()` | minutes |
 | Old files after "lost or stolen" | `DELETE_PENDING`, `delete_after = now() + 35 days` (L74) | `ObjectPurge`, daily |
-| Object in S3 without a row | List of the bucket, compared with `object_name` (below) | Counted daily by `ObjectPurge`. **Not deleted yet** |
+| Object in S3 without a row | List of the bucket, compared with `object_name` (below) | Counted daily by `ObjectPurge`. Deleted only with the flag `delete-object-garbage` |
 
 The row is deleted only after S3 confirmed the deletion. "Not there" counts as deleted.
 
@@ -1500,26 +1540,47 @@ Rules for `ObjectPurge`:
 - One object with a fault does not stop the others. When the fault is one of the whole storage, the work in this bucket ends.
 - The log gets `object_purge_ended` with the number of deleted files, when there was one or when a fault is over, and `object_purge_failed` with the number of faults and the code of the first one. A long fault of the small rounds gives one line at its start, one when its code changes and one at its end. While a fault of the small round lasts, deleted files have no line. The line at its end has their number.
 
-**Objects without a row.** S3 finished a write after its row was gone, or somebody restored an old database: then all newer objects look like garbage. The second case is dangerous, so this work comes in two steps. The first one only counts and writes the numbers to the log. The second one deletes, behind a feature flag that is off by default.
+**Objects without a row.** S3 finished a write after its row was gone, or somebody restored an old database: then all newer objects look like garbage. The second case is dangerous, so this work comes in two steps. The first one only counts and writes the numbers to the log. The second one also deletes the old ones, behind the feature flag `delete-object-garbage` (part 09, section 12.1), which is off by default.
 
 - **What counts:** a key with exactly the form `o/<uuid>`, whose name is in no row of `vault.stored_object`, in any state. Another key below `o/` is only a number (`otherKeys`) and is never deleted. Keys outside `o/` are not read.
 - **The order:** `ObjectPurge` reads a page of the list first and asks the database after it. The row of a file comes before its first byte (12.2), so a running upload always has one. A deletion takes the object first and then the row. So an object without a row is looked at again, because it can be gone since the page was read.
-- **When it is due:** the object is older than 7 days (L76), and the marker of the bucket (12.4) is older than 35 days (L77). Both are times of S3, compared with the clock of the database. `mark-storage` writes a new marker after a restore or when a bucket gets another installation. So nothing is due for 35 days after it, and a person can still find that the database is the wrong one.
+- **When it is due:** its row is missing for more than 7 days, the object itself is older than 7 days (L76), and the marker of the bucket (12.4) is older than 35 days (L77). The last two are times of S3. All are compared with the clock of the database. `mark-storage` writes a new marker after a restore or when a bucket gets another installation. So nothing is due for 35 days after it, and a person can still find that the database is the wrong one.
+- **Since when a row is missing** stands in `ops.unknown_object`: the name, and the time of the first full count that found no row for it. So an old document that loses its row by a fault of the database stays for 7 days, and a person has time to see it.
+  - Only a full count changes the table. A name that it does not find any more goes out: its row is back, or the object is gone. So a row that comes back ends the wait, and a second loss starts at zero. A broken count changes nothing. A stop does not end the wait.
+  - When the last full count is older than 2 days (L80), all times start again at this count. Nobody looked in between, so nobody knows if a row was back.
+  - The table holds at most 1,000 names (L81). A name that waits already keeps its place and its time. The number of the others is `leftOut` in the log. Their wait starts when a place is free.
+  - **What a thief learns from it:** that an object with this random name has no row. The name says nothing about a user, a document or a file name, and it stands in the list of the bucket too.
+  - **After a way back to a version before `V18`,** a person empties `ops.unknown_object` before the newer version starts again. The older one sets the time of the last count, but it does not touch this table. So the newer one would see no gap and believe an old time.
+  - **A gap stays:** a row that comes back and goes again between two counts is not seen, so the old time stays. The counts come once a day.
 - **The brake:** more than 3 objects without a row stop the work. In a big bucket 1% of all objects is permitted, but not more than 20 (L78). Objects that still wait count too, so the line comes days before a deletion could start. A small installation needs the 3: with 15 objects and an old database, a limit of 20 would delete all of them.
 - **Three more stops:** no row is `STORED` while objects without a row are there; the bucket has no object of our form while a row is `STORED`; or the list or the database gives no complete answer. A list that breaks never counts as its end. When the service loses its lock before the last page, the round says nothing, also when the lock comes back.
-- For the empty bucket, the database is asked before and after the list. So the first upload of a new installation gives no false line.
+- For the empty bucket, the database is asked before and after the list. So the first upload of a new installation gives no false line. The deletion of the last document gives none too: its row leaves `STORED` before its object goes (14.1).
 - While the guard of the bucket is closed (12.4), nothing is listed.
-- The log gets `object_garbage_counted`, or `object_garbage_stopped` with one of these codes. Both have the numbers `files`, `withoutRow`, `due` and `otherKeys`, but not with `list_failed`. No name of an object is in the log.
-- **`object_garbage_stopped` gives no alarm yet.** It comes with artyomsv/scrivener#641. Until then, a person must read the log.
+- The log gets `object_garbage_counted`, or `object_garbage_stopped` with one of these codes. Both have the numbers `files`, `withoutRow`, `due`, `otherKeys` and `leftOut`, but not with `list_failed`. No name of an object is in the log.
+- **When nobody can count for days:** each full count sets `garbage_counted_at` in `ops.installation`, also one that ends with a stop. When a count breaks and the last full one is older than 3 days (L79), the log also gets `object_garbage_not_counted`. The time is in the database, so a restart does not start it anew.
+- **`object_garbage_stopped` and `object_garbage_not_counted` give no alarm yet.** It comes with artyomsv/scrivener#641. Until then, a person must read the log.
 
 | Code | Meaning |
 |---|---|
 | `too_many` | The brake |
 | `no_rows` | The database knows no complete object, and objects without a row are there |
 | `storage_empty` | The database knows complete objects, and the bucket has none |
-| `list_failed` | Nobody could count. The next try comes after 1 hour |
+| `row_came` | An object had no row at the count and has one now. Somebody changes the database |
+| `not_released` | An earlier stop, a restore, or an installation from before this function. No person has looked since then. Only with the flag: without it nothing is deleted, so nothing stands still |
+| `list_failed` | Nobody could count. It ends only this round, and the next try comes after 1 hour |
 
-Rules for the second step: it asks the database again directly before each deletion. After a stop it stays stopped until a person has looked. It is off during a restore until a person has compared the database with the bucket (part 09, section 21). Old versions and delete marks of an object without a row are not in this count.
+**The deletion**, only with the flag:
+
+- It deletes the due objects of this count with all their versions, max 1,000 in one round. Directly before each one it asks the database again. If the object has a row now, nothing more goes, and the code is `row_came`.
+- The log gets `object_garbage_deleted` with the number, when there was one. When S3 does not confirm a deletion, it gets `object_garbage_failed` with the fault, and the next round comes after 1 hour. This is no stop, and the other objects still go.
+- A round deletes only after a full count of its own. Half a list permits nothing.
+- **A stop stays until a person has looked.** `too_many`, `no_rows`, `storage_empty` and `row_came` set `garbage_stopped_at` in `ops.installation`, also while the flag is off. So a restart or a good count does not end it. Then the code is `not_released`. When the database refuses the stop, the service sets it again before its next count.
+- **`list_failed` does not wait for a person.** It says nothing about the rows. Its round deletes nothing, and the next full count starts from zero.
+- **Only the command `release-garbage <number>` of `vault-service` ends a stop.** It has the login of the worker role. The person repeats the number `withoutRow` of the log. The brake then permits so many objects without a row until their number is normal again (L78). One more stops it again. Each count lowers the permission to the number that it found. So it shrinks while objects go. Each full count stores its number in `garbage_without_row`, and the command refuses a higher one with `higher_than_count`. Before the first count only 0 is permitted. No number permits `no_rows` or `storage_empty`. Without a stop the command changes nothing, so nobody can switch off the brake in advance.
+- The command writes `object_garbage_released` with the number, or `object_garbage_release_failed` with `command_not_valid`, `database_config_not_valid`, `database_refused`, `not_stopped` or `higher_than_count`. The exit code is 0 or 1.
+- **After a restore it is stopped:** `after-restore.sql` sets the stop at each run, and it empties `ops.unknown_object` and `garbage_without_row`. So each wait starts again. The migration `V17` sets it for each database, so also for a backup from before it. It ends without a person only at the first start of a new installation (12.4): the service itself has just seen that both buckets are unused, and the database knows no object. An empty database with a full bucket stays stopped, because it can be the wrong one. `mark-storage` never ends the stop.
+- Old versions and delete marks of an object without a row are not in the count.
+- **A gap stays:** between the question to the database and the deletion in S3, a row could come. The names are random, so only a restore into the running system can do this. `vault-service` must be off during a restore (part 09, section 21).
 
 "Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references. The second row also gets the `stored_at` of the file: without it a deletion would wait for this object (14.1).
 
@@ -1547,25 +1608,26 @@ The table `ops.installation` has one row with a random ID. The migration makes i
 
 The service is ready only when both guards are open. The marker proves only the right to read, and a deletion needs the list of versions. So with the first good marker after each start the service also asks each bucket for one version. A right that is lost later shows only as `deletion_run_failed` with `access_denied`.
 
-**A due deletion while a guard is closed.** The order stays: keys, rows, files, delete list (05, section 19).
+**A due deletion while a guard is closed.** The order stays: keys, rows, delete list, files (05, section 19).
 
 | Closed | What goes | What waits |
 |---|---|---|
-| `vault` | Data keys and rows. Nobody can open the file any more | The file, its row in `stored_object`, the entry in the delete list. The task stays in `ROWS` |
-| `control` | Data keys, rows and the file | The entry in the delete list. The task stays in `OBJECTS` |
+| `vault` | Data keys and rows. Nobody can open the file any more | The file and its row in `stored_object`. The entry in the delete list is written. The task stays in `LISTED`, `RUNNING` |
+| `control`, and S3 answers | Data keys, rows and the file | The entry in the delete list. The task stays in `OBJECTS` |
+| `control`, and S3 gives no answer (`unreachable`) | Data keys and rows | The file too, because each call would wait for its time limit. The task stays in `ROWS` |
 
-- The task is not `DONE` before its entry is written. So no entry and no page says "deleted" for a file that is still there.
-- **A gap stays:** a restore of an older backup brings the record back while its entry is missing. The same holds today while S3 is away. The entry cannot come first: it would say "deleted" before that is true. The service is not ready in this time, so somebody looks. Before a restore, a person writes down the open tasks of the old database if it still answers, and deletes these records again before anybody can log in (part 09, section 21, steps 1 and 9).
+- The task is not `DONE` before its entry is written and its file is gone. So no page says "deleted" for a file that is still there. The entry alone means only: this record must be gone after a restore. Only `DONE` says that all of it is gone.
+- **A gap stays:** a restore of an older backup brings the record back while its entry is missing. This is so while `control` is closed or S3 is away. The service is not ready in this time, so somebody looks. It is also so for a moment after each deletion (14.1), and nothing shows this moment. The copy of the list is older than the list itself, so a restore takes both. Before a restore, a person writes down the tasks of the old database whose entry can be missing, if it still answers, and deletes these records again before anybody can log in (part 09, section 21, steps 1, 7 and 9).
 
 **Who writes the marker**
 
-1. **The first start:** the service itself, only while `marked_at` in `ops.installation` is empty. The ID is in the database before. `vault.stored_object` must have no row, so a database with files never takes an empty bucket by itself. Both buckets must be empty: no object, no old version and no delete mark. Two things do not count: our own marker with one version, and in `control` the keys below `ops/`, because the backup job can run before the first start. Each other key counts. The service writes each missing marker only if no file has this name (`If-None-Match: *`), reads it back, and then sets `marked_at`. So a stop between the two buckets heals at the next start, and two instances at the same time write the same ID.
+1. **The first start:** the service itself, only while `marked_at` in `ops.installation` is empty. The ID is in the database before. `vault.stored_object` must have no row, so a database with files never takes an empty bucket by itself. Both buckets must be empty: no object, no old version and no delete mark. Two things do not count: our own marker with one version, and in `control` the keys below `ops/`, because the backup job can run before the first start. Each other key counts. The service writes each missing marker only if no file has this name (`If-None-Match: *`), reads it back, and then sets `marked_at` and ends the first stop of the deletion (12.3). So a stop between the two buckets heals at the next start, and two instances at the same time write the same ID.
 2. **Each other case:** a person, with the command `mark-storage`. When `marked_at` is set and a marker is missing, the service never writes it again. The same holds when `vault.stored_object` has a row before the first marking, for example in a database from before the marker, or in a restored one: the log says `wrong_bucket`, and a person looks and starts the command with `--real`.
 
 **The command `mark-storage`** of `vault-service` has the settings `docvault.storage.*` and the login of the worker role.
 
 - Without `--real` it only looks. It shows the ID of the database, and for each bucket its role, its marker and the number of files below `o/` or `deleted/`.
-- With `--real` it writes the markers that are missing, and sets `marked_at` if it is empty.
+- With `--real` it writes the markers that are missing, and sets `marked_at` if it is empty. It does not end a stop of the deletion (12.3).
 - A marker with another ID stops it. Only `--real --replace <the other ID>` permits the change. A marker that nobody can read can be a damaged one of a live bucket, so it needs `--real --replace unreadable`. So nobody takes over the live bucket by mistake while they try a restore.
 - **A marker with the other role stops it always**, with our ID and with another one. Two names changed places then, and new markers would open both guards in front of the wrong buckets. A wrong name of a bucket needs a correction of the name and never this command.
 - **A file of another bucket stops it always.** Before the first write, the command looks into each bucket that has no marker of ours, for one file below each prefix of this table. No word permits it, and then neither bucket gets a marker. A person corrects the names, or takes the files away.
@@ -1579,7 +1641,7 @@ The service is ready only when both guards are open. The marker proves only the 
 - One run permits one replacement. When the two buckets need different words, a person looks at both, deletes one `installation.json` by hand, and starts the command for the other one.
 - It writes only lines of `SafeLog` (part 09, section 16): one `storage_marker_seen` for each bucket, with `bucket`, `marker` (`ours`, `missing`, `foreign`, `unreadable`), `installationId`, `markerId`, `markerBucket` (the role in the marker), `otherFiles` and `count`. `otherFiles` is the kind of the first file of another bucket, and no name: `locked_file`, `delete_list`, `backup_note`, `corpus_file`, `corpus_text`, `corpus_release`, `backup_copy`, `backup_dump` or `backup_removed`. It is missing when there is none, and for a bucket with our marker. The end is `storage_marked` with the number of new markers, or `storage_mark_failed`. Its codes are those of `StoreFault`, and `other_files`, `command_not_valid`, `storage_config_not_valid`, `database_config_not_valid`, `database_refused`. The exit code is 0 or 1.
 
-**Restore.** `after-restore.sql` gives the database a new ID and sets `marked_at` if it is empty. So a restored copy never writes or deletes in the old live buckets, also when its settings still name them, and it never marks a bucket by itself. A person copies the objects back, only those below `o/`, looks at the names of the buckets, and starts `mark-storage` (part 09, section 21). `made_for` holds the number of the server and of the database for which the script made the ID. So a second run of the script changes nothing.
+**Restore.** `after-restore.sql` gives the database a new ID and sets `marked_at` if it is empty. So a restored copy never writes or deletes in the old live buckets, also when its settings still name them, and it never marks a bucket by itself. A person copies the objects back, only those below `o/`, looks at the names of the buckets, and starts `mark-storage` (part 09, section 21). `made_for` holds the number of the server and of the database for which the script made the ID. So a second run of the script keeps the ID and the marker. It only sets the stop of 12.3 again and starts the waits again.
 
 What happens after each kind of restore:
 
@@ -1593,8 +1655,9 @@ The first and the last row need `after-restore.sql`. Without it the restored dat
 
 **Limits**
 
-- A copy of the database that starts without `after-restore.sql` has the ID of the original. The same holds for a copy of the disk of a database server on which the script ran once: `made_for` is the same there, so the script changes nothing. For such a copy, a person first sets `made_for` to empty. Without this, the copy works in the live buckets: an upload that is `WRITING` in the copy and complete in the live system loses its file when the copy starts, because `ObjectPurge` takes each old write.
-- The marker of such a copy also stays old. So the 35 days (L77) do not protect objects without a row there (12.3). Only the 7 days (L76) and the brake (L78) do: up to 3 objects, or up to 20 in a big bucket, could go when the deletion is on. So `after-restore.sql` is a must after each restore (R05).
+- A copy of the database that starts without `after-restore.sql` has the ID of the original. The same holds for a copy of the disk of a database server on which the script ran once: `made_for` is the same there, so the script keeps the ID. It only sets the stop of 12.3 again and starts the waits again. For such a copy, a person first sets `made_for` to empty. Without this, the copy works in the live buckets: an upload that is `WRITING` in the copy and complete in the live system loses its file when the copy starts, because `ObjectPurge` takes each old write.
+- The marker of such a copy also stays old. So the 35 days (L77) do not protect objects without a row there (12.3). Only the 7 days since the row is missing (L76) and the brake (L78) do: up to 3 objects, or up to 20 in a big bucket, could go when the deletion is on. The stop of `after-restore.sql` is missing too. So `after-restore.sql` is a must after each restore (R05).
+- **Restored a second time into the same database with the same old bucket:** the backup can hold the `made_for` of this database. Then the script keeps the ID and the marker stays old, so the 35 days (L77) do not start. The stop comes, because each run sets it. For a new ID, a person first sets `made_for` to empty and then runs the script. The script does not give a new ID at each run: else a second run would close the guards of a system that is right.
 - The guard has the last answer. When somebody puts another bucket behind the same name while the service runs, the guard stays open until the next question: 10 s (T), and longer when S3 is slow.
 - Two instances at the first start need a storage that knows `If-None-Match`. A storage that ignores it takes the later marker. Both have the same ID, so this harms only two different installations that start at the same moment with the same empty buckets.
 - Two **empty** buckets without a marker whose names changed places are not found. No file is in them, so nothing is lost; from then on their markers hold the roles.
@@ -1729,18 +1792,21 @@ One transaction with the application role:
 5. Insert a `deletion_task` (`target_type`, `target_id`, step `ROWS`, state `RUNNING`).
 6. Insert the access log line.
 
-After the commit: delete the S3 objects, write the delete list, set the task to `DONE`. A crash here is repaired by `DeletionRun`.
+After the commit: write the delete list, delete the S3 objects, set the task to `DONE`. A crash here is repaired by `DeletionRun`.
 
-The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of the user starts at `ROWS`. A planned one starts at `NEW`, and `DeletionRun` does steps 1 to 4 of the list above when it is due. A removed unlock method has no files, so its task starts at `OBJECTS`: only the entry in the delete list is left (part 01, section 16.1, step 10). Rules:
+The steps of the task here are `NEW`, `ROWS` and `LISTED`. `LISTED` with `RUNNING` means: the entry is in the delete list, and objects are left. `OBJECTS` means: no objects are left, and the entry is missing. A task with files comes there only when the list took no entry. The task is `DONE` when both are done. A deletion of the user starts at `ROWS`. A planned one starts at `NEW`, and `DeletionRun` does steps 1 to 4 of the list above when it is due. A removed unlock method has no files, so its task starts at `OBJECTS`: only the entry in the delete list is left (part 01, section 16.1, step 10). Rules:
 
 - The transaction locks the upload first, then changes the task. The end of an upload has the same order (part 05, section 3.4). So either the planned task is cancelled and the upload stays, or the upload is gone.
 - After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
 - An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
-- An object of a failed write waits 30 minutes, because S3 can still finish it (12.2). A deletion does not make this time shorter: it keeps `delete_after` of a row in `DELETE_PENDING` without `stored_at`. The task waits for this row too. This is the same for a deletion of the user, a planned one (L18) and an upload that goes for its wrong type.
+- An object of a failed write waits 30 minutes, because S3 can still finish it (12.2). A deletion does not make this time shorter: it keeps `delete_after` of a row in `DELETE_PENDING` without `stored_at`. The task waits for this row too, but the entry in the delete list does not wait. This is the same for a deletion of the user, a planned one (L18) and an upload that goes for its wrong type.
 - A complete object has a `stored_at`, and S3 has all of it. So it goes at once, also when it waited for a later day (L74).
 - The user does not see this wait. The upload is gone after `ROWS`, and a failed write never had a data key, so nobody can open its object. A write fails after max 30 minutes, so the wait ends about 1 hour after the start of the write. When the service died, it ends at L18. This is far below the 24 hours of the alarm "Deletion late" (part 09, section 19.1).
 - A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
-- A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list. The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
+- A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list.
+- **The entry comes before the objects.** A restore reads only the list, so a record without an entry would come back. Objects can wait long: S3 is slow, or a write can still end. The entry says "this record must be gone", and not "all of it is gone". Only the task says this. When the list has a fault of its own, the objects still go, and the next round tries the entry again. When the objects of the task have a fault too, the log names the one of the list, because it is the worse one. An entry that is written twice does no harm.
+- **A short gap stays:** from the commit until the entry, about one round of `DeletionRun` (60 s) while S3 answers. The entry never comes before the commit: if the commit fails, a restore would delete a living record. With the live list, a restore loses only the entries of this gap. With only the copied list, it also loses each entry since the last backup. Part 09, section 21, steps 1 and 7 say what a person does.
+- The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
 
 | Target | Special rule |
@@ -1770,6 +1836,8 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 | `LISTED` | Write the delete list, then delete the task row |
 
 After the last step, no row with this `sub` is left, except `corpus.corpus_event` if the person was a corpus editor. The privacy notice must say this.
+
+**A gap is open:** the entry comes at the end. A restore of a backup from before the deletion brings the account back when the last step was not reached. The plan is to write the entry directly after the commit of `KEYS`. It must not come earlier: only a planned deletion can be cancelled, and an entry for an account that stays would delete it after a restore. This must be done before the first account deletion runs (artyomsv/scrivener#314).
 
 A planned deletion (L07) has the state `PLANNED` and `due_at = now() + 7 days`. Cancel sets `CANCELLED` and is possible only in `PLANNED`.
 
@@ -1953,6 +2021,7 @@ What this means:
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | Size assumptions of section 17. Page images and text are measured with 40 scanned pages (spike 2, [record](../spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
+| The deletion of objects without a row, by their age, in a real S3 (section 12.3). S3 sets the time of an object itself, so no test can have one that is older than 7 days. The tests use a list and a storage in memory. The list, the time of an object and the deletion with all versions each run alone against a real S3 | artyomsv/scrivener#331, before anybody turns on the flag `delete-object-garbage`. This is one of the conditions, see [R05, section 2](../runbooks/R05-deletion-late.md) |
 | A deletion goes on after the process is killed in the middle of a step (section 14.1). The tests throw an error at six places and start again, on a real PostgreSQL with a storage in memory (`DeletionStopTest`). Open: a real process that is killed | A test of the running stack kills `vault-service` in a deletion |
 
 ---
@@ -1976,10 +2045,10 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM11 | `V12` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
 | DM12 | `V14`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
 | DM13 | Account deletion steps and the delete list | DM12, DM8 | After a stop at each step the task finishes; no row with the `sub` is left |
-| DM14 | `V17` to `V19`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
+| DM14 | `V18` to `V20`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
 | DM15 | Cost reservation and settlement | DM14 | Two parallel reservations cannot pass the limit; a repeated end message changes nothing |
-| DM16 | `V20`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
-| DM17 | `V16`, `V21`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
+| DM16 | `V21`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
+| DM17 | `V16`, `V22`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
 | DM18 | `V5`: corpus | DM2 | A second approved version for the same source and year is refused |
-| DM19 | `V22`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
-| DM20 | Garbage list of the bucket with its brake | DM9 | An object without a row is only counted, and the log shows it as due after 7 days (L76). The fourth one in a small bucket gives the stop `too_many` (L78). An empty list, a list that breaks and a database without a complete object stop too. The deletion and the alarm come later (12.3) |
+| DM19 | `V23`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
+| DM20 | Garbage list of the bucket with its brake | DM9 | An object without a row is only counted, and the log shows it as due when its row is missing for 7 days (L76), without a gap of more than 2 days between two counts (L80). The fourth one in a small bucket gives the stop `too_many` (L78). An empty list and a database without a complete object stop too. A list that breaks deletes nothing and ends only its round. With the flag, a due object goes, and after a stop nothing goes before `release-garbage`. The alarm comes later (12.3) |

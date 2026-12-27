@@ -7,8 +7,9 @@
 -- one or two decimals. 0 when there was no AI call. Never guess it.
 --
 -- The superuser goes around row-level security: each statement reaches the rows of all users. All
--- changes are one transaction, and a second run changes nothing more. A table of a later migration is
--- left out while it does not exist. A new table needs a line in section 21 of the specification.
+-- changes are one transaction. A second run stops the deletion of files without a row again, starts
+-- their wait again, and changes nothing more. A table of a later migration is left out while it does
+-- not exist. A new table needs a line in section 21 of the specification.
 
 \set ON_ERROR_STOP on
 \set VERBOSITY terse
@@ -41,7 +42,11 @@ SELECT to_regclass('vault.consent') IS NOT NULL     AS has_consent,
        to_regclass('vault.job_attempt') IS NOT NULL AS has_job_attempt,
        to_regclass('vault.mail_outbox') IS NOT NULL AS has_mail_outbox,
        to_regclass('vault.ai_month') IS NOT NULL    AS has_ai_month,
-       to_regclass('ops.installation') IS NOT NULL  AS has_installation
+       to_regclass('ops.installation') IS NOT NULL  AS has_installation,
+       EXISTS (SELECT 1 FROM pg_attribute
+                WHERE attrelid = to_regclass('ops.installation')
+                  AND attname = 'garbage_stopped_at' AND NOT attisdropped) AS has_garbage_stop,
+       to_regclass('ops.unknown_object') IS NOT NULL AS has_unknown_object
 \gset
 
 -- No old answers.
@@ -75,6 +80,21 @@ DELETE FROM vault.idempotency_key;
   ON CONFLICT (sub, month) DO UPDATE
      SET cost_micros = EXCLUDED.cost_micros
    WHERE m.cost_micros < EXCLUDED.cost_micros;
+\endif
+
+-- Files that are newer than the backup look like garbage. So their deletion stops until a person has
+-- compared the database with the bucket. A backup without this column gets the stop from "migrate".
+-- Each run stops it, without the condition of the new ID below: a second restore into this database
+-- can bring a backup that already holds the name of this database.
+\if :has_garbage_stop
+  UPDATE ops.installation
+     SET garbage_stopped_at = coalesce(garbage_stopped_at, now()), garbage_permitted = 0;
+\endif
+
+-- The times belong to another moment of the bucket. So each file without a row waits 7 days again.
+\if :has_unknown_object
+  DELETE FROM ops.unknown_object;
+  UPDATE ops.installation SET garbage_without_row = NULL;
 \endif
 
 -- A new ID, so this copy never deletes in the old live buckets. "made_for" is the number of the server
