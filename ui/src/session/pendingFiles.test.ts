@@ -21,13 +21,6 @@ const client = makeQueryClient();
 /** What the service got with fetch: the announcements, and the questions about one upload. */
 const server = vi.fn<(address: string, request: RequestInit) => Response>();
 
-function problem(status: number, code: string, headers = {}): Response {
-  return new Response(JSON.stringify({ code }), {
-    status,
-    headers: { "Content-Type": "application/problem+json", ...headers },
-  });
-}
-
 function announcements() {
   return server.mock.calls
     .filter(([address]) => address === "/api/uploads")

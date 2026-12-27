@@ -138,6 +138,22 @@ class PeriodCallTest {
         assertEquals("2 2 1", stored());
     }
 
+    /** The same year and the same key, so only the person makes the difference. */
+    @Test
+    void eachPersonGetsTheOwnYear() throws Exception {
+        PeriodCall browserOfOther =
+                new PeriodCall(new FilingCall(TestUnlock.openNew(users, users.add())));
+        UUID key = UUID.randomUUID();
+        String body = PeriodCall.body(1970, ReadingPack.ID);
+
+        JsonObject own = answer(201, browser.create(key, body));
+        JsonObject ofOther = answer(201, browserOfOther.create(key, body));
+        JsonObject second = answer(201, browser.create(1971, ReadingPack.ID));
+
+        assertEquals(new JsonArray().add(second).add(own), browser.all());
+        assertEquals(new JsonArray().add(ofOther), browserOfOther.all());
+    }
+
     @Test
     void theSameKeyTwiceMakesOneYear() throws Exception {
         UUID key = UUID.randomUUID();
