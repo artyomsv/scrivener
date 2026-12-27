@@ -88,9 +88,15 @@ wait_for() { # seconds, command that ends with 0 when it is there
 image() { awk -v name="$1" '$1 == name { print $3 }' "$root/deploy/images.lock"; }
 
 # The objects of Calico with the digests of deploy/images.lock. Its tags could be other images tomorrow.
-calico() {
-  local objects name row repository version
-  objects=$(<"$("$root/ci/load-tool.sh" calico)")
+# The file is in the repository, because its server did not always answer.
+calico() { # file
+  local hash objects name row repository version
+  hash=$(awk '$1 == "calico" { print $2 }' "$root/ci/tools.lock")
+  if [[ $(sha256sum <"$1") != "$hash "* ]]; then
+    echo "the file of Calico is not the one of ci/tools.lock" >&2
+    return 1
+  fi
+  objects=$(<"$1")
   for name in calico calico-node calico-cni-plugins; do
     row=$(awk -v name="$name" '$1 == name { print $2, $3 }' "$root/deploy/images.lock")
     read -r version row <<<"$row"
@@ -102,6 +108,11 @@ calico() {
     return 1
   fi
   echo "$objects"
+}
+
+refuses_changed_calico() {
+  { cat "$root/ci/calico.yaml" && echo "# TEST"; } >"$work/changed.yaml"
+  ! calico "$work/changed.yaml"
 }
 
 # Two computers: a rule never stops a pod on the way to its own node, and the API is on the other one.
@@ -129,7 +140,8 @@ YAML
   for node in control-plane worker; do
     must "the $node knows both sources of images" name_sources "$cluster-$node" ""
   done
-  calico >"$work/calico.yaml"
+  must "planted fault: a changed file of Calico is refused" refuses_changed_calico
+  calico "$root/ci/calico.yaml" >"$work/calico.yaml"
   must "the cluster takes Calico" "$kubectl" create --filename "$work/calico.yaml"
   must "Calico runs on each node" "$kubectl" --namespace kube-system rollout status daemonset/calico-node --timeout 300s
   must "the nodes are ready" "$kubectl" wait --for condition=Ready nodes --all --timeout 120s
