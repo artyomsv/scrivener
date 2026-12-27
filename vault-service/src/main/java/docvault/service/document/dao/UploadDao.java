@@ -1,5 +1,6 @@
 package docvault.service.document.dao;
 
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.document.LockedUpload;
 import docvault.service.document.UploadId;
@@ -41,7 +42,8 @@ public class UploadDao {
              WHERE vault_id = ? AND id = ? AND version = ?
             """;
 
-    private static final String DELETE = "DELETE FROM vault.upload WHERE vault_id = ? AND id = ?";
+    private static final String DELETE =
+            "DELETE FROM vault.upload WHERE vault_id = ? AND id = ? RETURNING version";
 
     /** Adds an upload with the version 1. */
     public void add(Tx tx, VaultRef vault, UploadId id, byte[] lockedContent) {
@@ -52,6 +54,7 @@ public class UploadDao {
                     statement.setObject(2, vault.id().value());
                     statement.setBytes(3, lockedContent);
                 });
+        tx.changed(ChangeKind.UPLOAD, id.value(), 1);
     }
 
     public Optional<LockedUpload> one(Tx tx, VaultRef vault, UploadId id) {
@@ -86,17 +89,24 @@ public class UploadDao {
                             ? ErrorCode.VERSION_CONFLICT
                             : ErrorCode.NOT_FOUND);
         }
+        tx.changed(ChangeKind.UPLOAD, id.value(), version + 1);
     }
 
-    /** Its documents go with it, but not the data keys and not the file in S3. */
+    /**
+     * Its data keys and its file in S3 stay. The caller deletes its documents before: the database
+     * would delete them too, but then no browser hears of them.
+     */
     public boolean delete(Tx tx, VaultRef vault, UploadId id) {
-        return tx.update(
+        Optional<Integer> last =
+                tx.one(
                         DELETE,
                         statement -> {
                             statement.setObject(1, vault.id().value());
                             statement.setObject(2, id.value());
-                        })
-                == 1;
+                        },
+                        row -> row.getInt("version"));
+        last.ifPresent(version -> tx.changed(ChangeKind.UPLOAD, id.value(), version));
+        return last.isPresent();
     }
 
     /** Nobody can open an upload without its key again, so this is a fault and no empty answer. */

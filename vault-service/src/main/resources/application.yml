@@ -32,6 +32,11 @@ quarkus:
     access-log:
       enabled: false
     tls-configuration-name: service
+    # L11, the largest body of all. BodyLimit has the smaller limit of JSON (docs/spec/03, section 1).
+    limits:
+      max-body-size: ${docvault.upload.max-bytes:50000000}
+    # A body without a new byte for this time is broken (docs/spec/03, section 7.3).
+    read-timeout: 30S
     # Only a path that needs a login reads the cookie.
     auth:
       proactive: false

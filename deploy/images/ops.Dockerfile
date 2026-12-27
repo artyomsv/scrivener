@@ -10,6 +10,7 @@ COPY --link --chown=0:0 deploy/postgres/01-roles.sh deploy/postgres/passwords.sh
 # The chart copies them into the bundled PostgreSQL and Keycloak of a test cluster.
 COPY --link --chown=0:0 deploy/postgres/pg_hba.conf /ops/
 COPY --link --chown=0:0 deploy/keycloak/start.sh deploy/keycloak/refused-passwords.txt /ops/keycloak/
+COPY --link --chown=0:0 deploy/keycloak/theme/ /ops/keycloak/theme/
 # The root is read-only and the user can have any ID, so /tmp in memory is the only place for a file.
 ENV HOME=/tmp
 USER 10012:10012
