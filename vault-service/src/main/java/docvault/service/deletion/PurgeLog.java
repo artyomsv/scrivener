@@ -41,7 +41,7 @@ final class PurgeLog {
     void write(PurgeResult result, boolean isWhole, boolean isClosed) {
         gone += result.gone();
         boolean isOver = isInFault && result.isGood() && isWhole;
-        boolean isNew = !isInFault || !codeOf(result).equals(code);
+        boolean isNew = !isInFault || (code.isEmpty() && codeOf(result).isPresent());
         if (!result.isGood() && !isClosed && (writesEachFault || isNew)) {
             writeFault(result);
             code = codeOf(result);

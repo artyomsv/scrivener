@@ -41,7 +41,7 @@ class UploadRoom {
                         + PaddingFrame.sizeFor(newBytes)
                         - limits.maxVaultBytes();
         if (over > 0) {
-            throw new Refusal(ErrorCode.VAULT_FULL);
+            return;
         }
         List<WaitingFile> waiting = files.neverComplete(tx, ref, limits.unfinished());
         over += waiting.stream().mapToLong(WaitingFile::paddedBytes).sum();

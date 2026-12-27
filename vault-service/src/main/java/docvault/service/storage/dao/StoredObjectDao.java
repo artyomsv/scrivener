@@ -65,7 +65,7 @@ public class StoredObjectDao {
                      coalesce(delete_after, created_at + make_interval(secs => ?))
                        - now())))::bigint AS seconds
               FROM vault.stored_object
-             WHERE vault_id = ? AND kind = 'UPLOAD_FILE' AND stored_at IS NULL
+             WHERE vault_id = ? AND kind = 'UPLOAD_FILE' AND state <> 'STORED'
              ORDER BY seconds
             """;
 

@@ -153,7 +153,6 @@ public class ObjectPurge implements AutoCloseable {
         withFaults(
                 result,
                 () -> {
-                    giveUpOld();
                     each(
                             after ->
                                     after.isPresent()
