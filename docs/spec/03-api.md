@@ -2,7 +2,7 @@
 
 Status: design phase, 23.12.2026. No code exists. (T) marks a target that we propose and did not measure.
 
-This part owns: bodies of all `/api` paths, headers, paging, idempotency, version conflicts, the error mapper, response headers, the polling path, the OpenAPI file and the endpoint list for the isolation test. Paths, states, error codes and limits (L01 to L78) come from [README.md](README.md). Bodies of `/internal` and `/job` belong to [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md); section 15 gives only the outer rules.
+This part owns: bodies of all `/api` paths, headers, paging, idempotency, version conflicts, the error mapper, response headers, the polling path, the OpenAPI file and the endpoint list for the isolation test. Paths, states, error codes and limits (L01 to L79) come from [README.md](README.md). Bodies of `/internal` and `/job` belong to [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md); section 15 gives only the outer rules.
 
 Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6 Versions. 7 Errors. 8 Shared types. 9 Login, account, vault. 10 Uploads and documents. 11 Search and export. 12 Jobs and changes. 13 AI and corpus. 14 Periods, returns, log, administration. 15 Internal and sandbox paths. 16 OpenAPI and TypeScript types. 17 API changes. 18 Isolation test. 19 Not verified. 20 Build slices.
 
@@ -427,6 +427,7 @@ interface DocumentPage extends Page<DocumentView> {
 }
 interface PageText {
   page: number; pageSetVersion: number; source: 'TEXT_LAYER' | 'OCR' | 'STATEMENT' | 'NONE'; turned: 0 | 90 | 180 | 270;
+  drawn: boolean;                                             // false: nobody can draw this page (part 05, section 6.3)
   width: number; height: number;                              // pixels of the page image
   text: string;
   words: [number, number, number, number, number, number, number][];      // form: part 05, section 6.4

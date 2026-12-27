@@ -9,6 +9,9 @@ final class MemoryInstallation implements OwnBuckets.Memory {
     boolean isMarked;
     boolean hasFiles;
 
+    /** The stop that each installation has at its start. */
+    boolean isStopped = true;
+
     @Override
     public Installation read() {
         return new Installation(id, isMarked);
@@ -22,5 +25,11 @@ final class MemoryInstallation implements OwnBuckets.Memory {
     @Override
     public void setMarked() {
         isMarked = true;
+    }
+
+    @Override
+    public void setMarkedAsNew() {
+        isMarked = true;
+        isStopped = false;
     }
 }

@@ -1009,6 +1009,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L76 | An S3 object without a row is due after | 7 days | - | `vault-service` |
 | L77 | No S3 object without a row is due after a new marker of the bucket for | 35 days | - | `vault-service` |
 | L78 | S3 objects without a row that are no reason to stop | 3, or 1% of all objects, but not more than 20 | - | `vault-service` |
+| L79 | A broken count of the S3 objects gets a log line of its own when the last full count is older than | 3 days | - | `vault-service` |
 
 ---
 
