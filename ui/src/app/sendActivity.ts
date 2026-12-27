@@ -36,5 +36,6 @@ export async function sendActivity(
       throw fault;
     }
     await askIfLocked(client, fault, held);
+    throw fault;
   }
 }

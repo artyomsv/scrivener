@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, use, useLayoutEffect } from "react";
+import { type ReactElement, type ReactNode, use } from "react";
 import {
   endText,
   isIdleEnd,
@@ -11,7 +11,6 @@ import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { formatClock } from "../../i18n/format";
 import { useText } from "../../i18n/useText";
 import type { UnlockFormState } from "../unlock/unlockAgainProps";
-import { pauseActivity } from "../watchActivity";
 import { MinuteVoice } from "./MinuteVoice";
 import type { StayOpen } from "./useStayOpen";
 
@@ -96,7 +95,6 @@ function MoreTime(
 export function LockWarning(props: LockWarningProps): ReactElement {
   const text = useText();
   const { times, isOpen, unlock, onLock, onClose, form } = props;
-  useLayoutEffect(() => (isOpen ? pauseActivity() : undefined), [isOpen]);
 
   // Nobody can type below the dialog, so this does not change while it is open.
   const isUnsaved = use(PageExitContext)?.isHeld() === true;
@@ -128,7 +126,7 @@ export function LockWarning(props: LockWarningProps): ReactElement {
                   minutes: times.minutesLeft,
                 })}
           </p>
-          {isUnsaved && !isForm && <p>{text("warning.unsaved")}</p>}
+          {isUnsaved && isForm && <p>{text("warning.unsaved")}</p>}
           <MinuteVoice
             minutes={times.minutesLeft}
             words={endText(text, times)}
