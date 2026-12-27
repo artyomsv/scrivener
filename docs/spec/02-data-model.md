@@ -1654,12 +1654,16 @@ UPDATE vault.ai_month m
 
 ```sql
 SELECT id, record_type, record_id, part, version, epoch, locked_key FROM vault.data_key
- WHERE vault_id = ? AND epoch < ? ORDER BY epoch, id LIMIT 500 FOR UPDATE;
+ WHERE vault_id = ? AND epoch = ? - 1 AND id > ? ORDER BY id LIMIT 500 FOR UPDATE;
 UPDATE vault.data_key SET locked_key = ?, epoch = ? WHERE vault_id = ? AND id = ? AND epoch = ?;  -- JDBC batch
 UPDATE vault.key_change SET done_rows = done_rows + ? WHERE vault_id = ? AND new_epoch = ?;
 ```
 
-The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND epoch < ?`. Finish: if no row of both tables has the old epoch, delete `old_vault_key` and set `DONE`, in one transaction.
+The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND epoch = ? - 1`. Finish: delete `old_vault_key` and set `DONE`, in one transaction, by the rules of [part 01, section 16.1](01-keys-and-sessions.md#161-relock).
+
+- **Each batch locks the vault row first** (`FOR NO KEY UPDATE`, rule R4). The end of an upload also locks this row first and then deletes an old data key. A batch that locks data keys first could wait for it for ever.
+- The batch reads only rows of exactly the epoch before, after a cursor. An older row has no key, and a bad row must not come back for ever.
+- `old_vault_key` is deleted only if the number of rows with the old epoch is not higher than the number of rows **of this epoch** that did not open in this transaction. So a row that the code never saw keeps the old key.
 
 **13.7 Keys without a job**
 

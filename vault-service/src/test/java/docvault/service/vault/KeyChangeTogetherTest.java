@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.Tx;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
@@ -14,8 +15,14 @@ import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -31,6 +38,8 @@ class KeyChangeTogetherTest {
 
     private static final MethodKind CODE = MethodKind.VAULT_CODE;
     private static final MethodKind PAPER = MethodKind.RECOVERY_KEY;
+    private static final long LONG_SECONDS = 30;
+    private static final String SESSIONS = "SELECT id::text FROM session.vault_session";
     private static final String EPOCH = "SELECT epoch::text FROM vault.vault";
 
     private static KeyChangeUsers users;
@@ -98,6 +107,59 @@ class KeyChangeTogetherTest {
         assertEquals(List.of("1"), user.texts(EPOCH));
         assertEquals(0, user.sessions());
         assertEquals(200, user.unlock().statusCode());
+    }
+
+    /**
+     * The change holds its own session and waits for the other one. This transaction holds the
+     * other one and then wants the first one. PostgreSQL stops one of the two, and it runs again.
+     */
+    @Test
+    void aDeadlockWithTheSessionsEndsWithOneWholeState() throws Exception {
+        String own = user.texts(SESSIONS).getFirst();
+        UnlockCall other = UnlockCall.logIn(user.sub, Instant.now());
+        assertEquals(200, other.keepCookie(other.unlock(CODE, TestKeys.CODE_KEY)).statusCode());
+        String second =
+                user.texts(SESSIONS).stream()
+                        .filter(id -> !id.equals(own))
+                        .findFirst()
+                        .orElseThrow();
+        String method = users.enrolled(user, CODE);
+        AtomicReference<Future<HttpResponse<String>>> change = new AtomicReference<>();
+
+        int status;
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            users.users.connection.asUser(
+                    user.sub,
+                    tx -> {
+                        end(tx, second);
+                        if (change.get() == null) {
+                            change.set(
+                                    thread.submit(() ->
+                                            user.browser.test(
+                                                    CODE, method, KeyChangeUsers.NEW_KEY)));
+                            UnlockUsers.done(() -> {
+                                BetweenCheckAndWrite.waitUntilOneWaits();
+                                return true;
+                            });
+                        }
+                        return end(tx, own);
+                    });
+            status = change.get().get(LONG_SECONDS, TimeUnit.SECONDS).statusCode();
+        }
+
+        boolean isChanged = status == 200;
+        assertEquals(isChanged ? 200 : 423, status);
+        assertEquals(List.of(isChanged ? "2" : "1"), user.texts(EPOCH));
+        assertEquals(0, user.sessions());
+        TestPlaces.free(vaults);
+        String key = isChanged ? KeyChangeUsers.NEW_KEY : TestKeys.CODE_KEY;
+        assertEquals(200, user.browser.unlock(CODE, key).statusCode());
+    }
+
+    private static int end(Tx tx, String session) {
+        return tx.update(
+                "DELETE FROM session.vault_session WHERE id = ?",
+                statement -> statement.setObject(1, UUID.fromString(session)));
     }
 
     /** The change waits for the row of the old code, which it removes first. */
