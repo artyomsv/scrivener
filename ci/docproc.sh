@@ -102,6 +102,13 @@ if install "$work/wrong.txt" >"$work/log" 2>&1 || ! grep -q "DO NOT MATCH THE HA
   exit 1
 fi
 echo "ok   a wrong hash stops the install"
+sed -E 's/ *\\$//; /^ *--hash=/d' docproc/requirements.txt >"$work/without.txt"
+if install "$work/without.txt" >"$work/log" 2>&1 || ! grep -q "Hashes are required" "$work/log"; then
+  cat "$work/log" >&2
+  echo "docproc: the planted package without a hash was not found" >&2
+  exit 1
+fi
+echo "ok   a package without a hash stops the install"
 
 install docproc/requirements.txt
 "$python" -m pip check --disable-pip-version-check
@@ -123,6 +130,25 @@ check() { # title, module and its words...
     red=1
   fi
 }
+
+# The controls: the same checks with a planted fault must turn red, and for this reason.
+planted() { # name, text that the tool must say, line with the fault, module and its words...
+  local name=$1 reason=$2 file=$work/planted.py
+  printf '%s\n' "$3" >"$file"
+  shift 3
+  if (
+    check "planted" "$@" "$file"
+    exit "$red"
+  ) >"$work/log" 2>&1 || ! grep -qF "$reason" "$work/log"; then
+    cat "$work/log" >&2
+    echo "docproc: the planted $name was not found" >&2
+    exit 1
+  fi
+  echo "ok   a planted $name turns the job red"
+}
+planted "format error" "would be reformatted" "x  =  1" ruff format --no-cache --check
+planted "fault of Ruff" "F401" "import os" ruff check --no-cache
+planted "type error" "[assignment]" 'x: int = "TEST"' mypy --cache-dir /dev/null
 
 # It builds the image and is in no package. The settings are those of docproc.
 builder=../deploy/images/docproc-root.py

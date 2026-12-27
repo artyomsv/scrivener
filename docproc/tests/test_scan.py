@@ -310,6 +310,14 @@ def test_a_bad_worker_is_noticed(kind: str) -> None:
     assert time.monotonic() - begin < 10
 
 
+def test_one_line_has_a_limit_of_its_own() -> None:
+    worker = Worker("tests.odd_worker", "long", max_bytes=10**7, max_line=100_000)
+    with closing(worker):
+        assert worker.line(20) == b"x" * 90_000
+        with pytest.raises(WorkerDied):
+            worker.line(20)
+
+
 def test_the_end_of_a_worker_ends_its_group() -> None:
     worker = Worker("tests.odd_worker", "child", max_bytes=1000)
     child = Path("/proc", (worker.line(20) or b"").decode())

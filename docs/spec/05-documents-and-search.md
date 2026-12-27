@@ -346,7 +346,7 @@ How the tests count (`docproc/docproc/text_layer.py`):
 
 - Only the visible part of the page counts (crop box).
 - PDFium gives one sign for a hyphen at a line end. It becomes `-` and a line end, as on the page. The index joins the word later (15.2).
-- A page with too much on it needs OCR, and nobody looks at each part: more than 200,000 characters or 50,000 words, or more than 200,000 parts (pieces of text, lines, areas, pictures and forms), or more than 10,000 fields, notes and links (T). With too many parts the page counts as covered by one picture, so 300 characters still save it from OCR.
+- A page with too much on it needs OCR, and nobody looks at each part: more than 200,000 characters, 50,000 words or 5,000 blocks (L75), or more than 200,000 parts (pieces of text, lines, areas, pictures and forms), or more than 10,000 fields, notes and links (T). With too many parts the page counts as covered by one picture, so 300 characters still save it from OCR.
 - **No number is guessed.** When a number has two readings, the page gives no text and goes to OCR. The reading says why. This is so in these cases:
   - Two digits of one text have a gap of more than 0.05 of the smaller size between them, and the other gaps of the number are smaller. For two texts any gap from 0.05 to 0.15 is enough.
   - A number ends at its point and more digits come right behind it (`1'234.` and `50`).
@@ -395,6 +395,9 @@ A hostile or bad PDF can still show one number and hold another in the text laye
 - RapidOCR runs without its step that turns single lines by 180 degrees (`use_cls` off). With this step it read some lines upside down and lost their digits.
 - The page is first made upright. All places belong to the upright page.
 - Each page has a time limit of 120 s (L46). A page that fails is stored with `source: "NONE"` and its image. The other pages continue. If all pages of the job fail, the job ends with `ocr_failed`.
+- `ocrPages` of the packet are not read again as a text layer. Each other page is: if it needs OCR after all, or its worker dies, it goes to the engine too. The text comes from a worker of its own, with 2 GiB of address space, max 30 s (T) and 8 MiB for each page. All steps of a page share its 120 s: the engine gets what the text layer left, and the picture gets what the engine left.
+- `main` checks each answer: the fields with the schema, and the words with the same rules in our own code, because the schema needs about 14 s for 50,000 words. `firstPage` to `lastPage` must be 1 to 40 pages and hold all `ocrPages`, else `packet_invalid`.
+- **A bad answer or a bad page.** An answer with a bad form (it breaks the schema, a limit or a rule of 6.4, or it is for another page) ends the whole job with `internal_error`. So does a picture with another turn than its text, and a worker that does not start. The reason: a worker is broken, or a file has taken it over. This holds for the text worker and for the engine. A page that nobody can read, or whose worker dies or needs too long, costs only this page.
 - Models come from the image, pinned by hash. Nothing is downloaded.
 
 ### 6.3 Page images
@@ -462,9 +465,9 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 
 Blocks are in reading order: from above to below. A picture comes before the first block that begins below its upper edge. Text in another direction than the page comes last, with its lines from above to below in its own direction.
 
-**What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the two limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
+**What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the three limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
-**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a word leaves the text; words are not in ascending order; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters or 50,000 words (T).
+**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a word leaves the text; words are not in ascending order; a block leaves the text; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters, 50,000 words or 5,000 blocks (T).
 
 **Repeatable intake.** A page set is unique by upload and number (`1` for pages 1 to 40). A second intake of the same work writes the next version and never a second row.
 
