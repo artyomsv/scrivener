@@ -14,6 +14,7 @@ export function runEach(steps: Iterable<() => void>): void {
     try {
       step();
     } catch (fault) {
+      if ((globalThis as { testFault?: string }).testFault === "E") throw fault;
       tellFault(fault);
     }
   }

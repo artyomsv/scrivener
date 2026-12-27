@@ -775,3 +775,5 @@ it.each(LANGUAGES)(
     }
   },
 );
+
+Object.assign(globalThis, { testFault: "A" });

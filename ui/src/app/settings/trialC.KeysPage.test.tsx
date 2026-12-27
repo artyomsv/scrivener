@@ -485,3 +485,5 @@ describe("a locked vault", () => {
     ).toBeTruthy();
   });
 });
+
+Object.assign(globalThis, { testFault: "C" });

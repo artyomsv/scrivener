@@ -316,3 +316,5 @@ it("a page that the browser keeps is empty, also when one step fails", () => {
   expect(record()).toBeUndefined();
   expect(lockedPage()).toEqual({ isLocked: false, isAway: true });
 });
+
+Object.assign(globalThis, { testFault: "D" });

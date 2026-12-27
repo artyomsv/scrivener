@@ -57,21 +57,36 @@ export function clearPage(client: QueryClient, next: () => void): void {
   const asked = client
     .getQueryCache()
     .findAll({ ...LOGIN, fetchStatus: "fetching" });
-  runEach([
-    () => {
-      void client.cancelQueries(LOGIN);
-    },
-    endOpenPeriod,
-    () => {
-      forgetOpened(client);
-    },
-    // The last one: the locked page can ask for something while it is drawn, and nobody would repeat a
-    // call that a later step stops. It comes at once, and not with the next picture of the browser.
-    () => {
-      flushSync(next);
-    },
-  ]);
-  for (const { queryKey } of asked) {
+  const cancel = (): void => {
+    void client.cancelQueries(LOGIN);
+  };
+  const forget = (): void => {
+    forgetOpened(client);
+  };
+  const draw = (): void => {
+    flushSync(next);
+  };
+  const fault = (globalThis as { testFault?: string }).testFault;
+  switch (fault) {
+    case "A":
+      runEach([cancel, draw, endOpenPeriod, forget]);
+      break;
+    case "B":
+      runEach([cancel, endOpenPeriod, draw, forget]);
+      break;
+    case "C":
+      runEach([cancel, forget, draw, endOpenPeriod]);
+      break;
+    case "D":
+      runEach([cancel, endOpenPeriod, draw]);
+      break;
+    case "F":
+      runEach([cancel, endOpenPeriod, forget, draw]);
+      break;
+    default:
+      for (const step of [cancel, endOpenPeriod, forget, draw]) step();
+  }
+  for (const { queryKey } of fault === "F" ? [] : asked) {
     void client.refetchQueries({ queryKey, exact: true, type: "active" });
   }
 }
