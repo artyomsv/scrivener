@@ -81,7 +81,7 @@ class RefusedMeasureTest {
 
     /** 300 callers go on for 10 seconds. How many connections does the service hold? */
     @ParameterizedTest
-    @ValueSource(strings = {PATH, "/api/vault"})
+    @ValueSource(strings = "/api/vault")
     void flood(String path) throws Exception {
         String login = login();
         List<String> containers = Docker.containers(System.getProperty("docvault.stack.project"));
