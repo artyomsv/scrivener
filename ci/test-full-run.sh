@@ -3,6 +3,8 @@
 # planted fault in a copy of the scripts must turn the named case red.
 # ci/test-browser-frame.sh tests ci/full-browser-set.sh, because this one needs a browser.
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 scripts=${SCRIPTS:-$(dirname "$self")}
