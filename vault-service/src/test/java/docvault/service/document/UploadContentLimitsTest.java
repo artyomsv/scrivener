@@ -135,7 +135,10 @@ class UploadContentLimitsTest {
         assertEquals(NOT_STORED, state(id));
     }
 
-    /** Both were announced, because each one alone fits. */
+    /**
+     * Both were announced, because each one alone fits. Both start before one of them has a file,
+     * so only the end can decide.
+     */
     @Test
     void ofTwoFilesThatDoNotFitTogetherOneIsStored() throws Exception {
         users.asUser(sub, Limit.L15::fill);
@@ -143,11 +146,12 @@ class UploadContentLimitsTest {
         CyclicBarrier both = new CyclicBarrier(2);
         storage.memory.afterPut = name -> await(() -> both.await(30, TimeUnit.SECONDS));
 
-        List<HttpResponse<String>> answers = sendTogether(ids);
+        List<String> answers = sendTogether(ids);
 
-        int full = answers.get(0).statusCode() == 200 ? 1 : 0;
-        answer(200, answers.get(1 - full));
-        assertRefused(422, "vault_full", answers.get(full));
+        int full = answers.get(0).startsWith("HTTP/1.1 200") ? 1 : 0;
+        assertTrue(answers.get(1 - full).startsWith("HTTP/1.1 200"), answers::toString);
+        assertTrue(answers.get(full).startsWith("HTTP/1.1 422"), answers::toString);
+        assertTrue(answers.get(full).contains("\"code\":\"vault_full\""), answers::toString);
         assertEquals("v2, 1, CANCELLED, STORED", state(ids.get(1 - full)));
         assertEquals(NOT_STORED, state(ids.get(full)));
 
@@ -218,16 +222,14 @@ class UploadContentLimitsTest {
         UploadRows.waitFor(users, sub, id, NOT_STORED);
     }
 
-    private List<HttpResponse<String>> sendTogether(List<String> ids) throws Exception {
-        try (ExecutorService threads = Executors.newFixedThreadPool(ids.size())) {
-            List<Future<HttpResponse<String>>> sent = new ArrayList<>();
-            ids.forEach(
-                    id -> sent.add(threads.submit(() -> browser.put(id, UploadRows.content()))));
-            List<HttpResponse<String>> answers = new ArrayList<>();
-            for (Future<HttpResponse<String>> one : sent) {
-                answers.add(one.get());
-            }
-            return answers;
+    /** The first byte of both comes only when the service has let both in. */
+    private List<String> sendTogether(List<String> ids) throws Exception {
+        try (SlowUpload one = new SlowUpload(browser, ids.get(0), 9, new byte[0]);
+                SlowUpload two = new SlowUpload(browser, ids.get(1), 9, new byte[0])) {
+            SlowUpload.waitUntilStarted(2);
+            one.send(UploadRows.content());
+            two.send(UploadRows.content());
+            return List.of(one.refusal(), two.refusal());
         }
     }
 

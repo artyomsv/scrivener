@@ -1480,7 +1480,8 @@ A new try writes a new object with a new name. No object is ever overwritten.
 | Case | Found by | Time |
 |---|---|---|
 | Deleted record | `DELETE_PENDING`, tried directly after the commit, then by `DeletionRun` every 60 s | minutes |
-| Broken write | `WRITING` and older than L18 | `ObjectPurge`, daily |
+| Failed write | `DELETE_PENDING` without `stored_at`, `delete_after = now() + 30 minutes` (12.2) | `ObjectPurge`, every 60 s |
+| Broken write | `WRITING` and older than L18 | `ObjectPurge`, every 60 s |
 | Old index files, results after the intake | `DELETE_PENDING`, `delete_after = now()` | minutes |
 | Old files after "lost or stolen" | `DELETE_PENDING`, `delete_after = now() + 35 days` (L74) | `ObjectPurge`, daily |
 | Object in S3 without a row | List of the bucket, compared with `object_name` (below) | Counted daily by `ObjectPurge`. **Not deleted yet** |
@@ -1490,6 +1491,7 @@ The row is deleted only after S3 confirmed the deletion. "Not there" counts as d
 Rules for `ObjectPurge`:
 
 - It runs at the start and then daily, only with the worker role and only while the instance has the lock. After a fault it tries again after 1 hour (T).
+- Between two daily rounds, a small round comes every 60 s (T). It takes only failed and broken writes, because their files count for the room of the vault (part 05, section 3.2). It deletes max 500 files, the oldest first. Two indexes hold only the rows in `DELETE_PENDING` and in `WRITING`, so it does not read the whole table. After a fault the next round is the daily one, 1 hour later.
 - The database says which object goes, and its clock says when. Only the case without a row asks the list of the bucket.
 - A broken write first goes to `DELETE_PENDING` in a transaction of its own. So a write that is still running after L18 is refused in transaction B (12.2), and never complete without its object. A `PutObject` ends after max 30 minutes (part 05, section 4). The service does not start when L18 is shorter than two times this limit (part 09, section 13, check 18). So a running upload is never that old. The age counts from `created_at`: the database sets it when the write begins.
 - No transaction is open while S3 works. Each row goes alone, directly after its object. After a stop or a fault the row is still there, and the next round does the rest.
