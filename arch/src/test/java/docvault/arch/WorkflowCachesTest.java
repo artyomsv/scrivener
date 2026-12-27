@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -22,11 +23,20 @@ class WorkflowCachesTest extends ArchitectureTest {
 
     private static final String NIGHTLY = ".github/workflows/nightly.yml";
 
+    private static final String FIRST_PUSH = ".github/workflows/first-push.yml";
+
     private static final String OWN = ".github/actions/TEST/action.yml";
 
     /** All jobs of these files. In other files the rights of the job decide. */
     private static final Set<String> FILES =
             Set.of("release.yml", "bases.yml", "first-push.yml", "nightly.yml");
+
+    /** With a new name such a file would leave the rule in silence. bases.yml comes later. */
+    private static final List<String> MUST_EXIST = List.of(RELEASE, FIRST_PUSH, NIGHTLY);
+
+    /** In a script, in HCL and in YAML. */
+    private static final Pattern DOCKER_CACHE =
+            Pattern.compile("\\btype[\"']?\\s*[=:]\\s*[\"']?gha\\b");
 
     /** With one of these a job can publish or sign. T-ARC-27 refuses them for a whole workflow. */
     private static final Set<String> RIGHTS =
@@ -47,7 +57,14 @@ class WorkflowCachesTest extends ArchitectureTest {
     private static final String PUSH =
             "jobs:\n  a:\n    permissions:\n      packages: write\n    steps:\n      - uses: ";
 
+    private static final String ALL_RIGHTS =
+            "jobs:\n  a:\n    permissions: write-all\n    steps:\n      - uses: ";
+
     private static final String CACHE = "actions/cache/restore@0\n";
+
+    private static final String SIGNATURES =
+            "jobs:\n  signatures:\n    steps:\n      - uses: actions/cache@0\n"
+                    + "        with:\n          path: ";
 
     private static final String CALL = "$/.github/actions/TEST\n";
 
@@ -62,7 +79,15 @@ class WorkflowCachesTest extends ArchitectureTest {
                 List.of(
                         new PlantedFault(RELEASE, JOB + CACHE),
                         new PlantedFault(IMAGES, PUSH + CACHE),
+                        new PlantedFault(IMAGES, ALL_RIGHTS + CACHE),
+                        new PlantedFault(FIRST_PUSH, JOB + CACHE),
                         new PlantedFault(NIGHTLY, JOB + CACHE),
+                        new PlantedFault(NIGHTLY, SIGNATURES + "~/.gradle\n"),
+                        new PlantedFault(
+                                NIGHTLY,
+                                SIGNATURES
+                                        + "|\n            ${{ runner.temp }}/signatures\n"
+                                        + "            ~/.gradle\n"),
                         new PlantedFault(RELEASE, JOB + "$/.github/actions/setup-java\n"),
                         new PlantedFault(RELEASE, JOB + "$/.github/actions/setup-node\n"),
                         new PlantedFault(
@@ -70,13 +95,23 @@ class WorkflowCachesTest extends ArchitectureTest {
                                 JOB + "actions/setup-java@0\n        with:\n          cache: a\n"),
                         new PlantedFault(
                                 "deploy/images/docker-bake.hcl", "cache-from = [\"type=gha\"]\n"),
+                        new PlantedFault(
+                                "deploy/images/docker-bake.hcl",
+                                "cache-from = [{ type = \"gha\" }]\n"),
                         new PlantedFault("ci/TEST.sh", "bake --set '*.cache-from=type=gha'\n"),
                         new PlantedFault(IMAGES, "jobs:\n  a:\n    env:\n      A: type=gha\n")),
                 List.of(
                         new Allowed(
                                 NIGHTLY,
-                                "the job 'signatures' uses 'actions/cache',",
+                                "the job 'signatures' uses 'actions/cache' for"
+                                        + " '${{ runner.temp }}/signatures',",
                                 "The makers want that nobody loads a file twice (part 11, 4.10)")));
+    }
+
+    @Test
+    void theFilesOfTheRuleAreThere() {
+        assertEquals(List.of(), missing(Repository.ofThisBuild()));
+        assertEquals(List.of(RELEASE, NIGHTLY), missing(Repository.empty().with(FIRST_PUSH, "")));
     }
 
     @Test
@@ -121,6 +156,9 @@ class WorkflowCachesTest extends ArchitectureTest {
         assertFindings(RELEASE, JOB + CALL_WITHOUT, action(switched.replace("&&", "||")), text);
         assertFindings(RELEASE, JOB + CALL, "", text);
         assertFindings(RELEASE, JOB + CALL, action("actions/checkout@0\n"));
+        // The code of such an action can use the cache, and no step shows it.
+        assertFindings(RELEASE, JOB + CALL, "runs:\n  using: node24\n  main: TEST.js\n", text);
+        assertFindings(RELEASE, JOB + CALL, "runs:\n  using: docker\n  image: TEST\n", text);
     }
 
     @Test
@@ -133,7 +171,7 @@ class WorkflowCachesTest extends ArchitectureTest {
     }
 
     private static String action(String use) {
-        return "runs:\n  steps:\n    - run: TEST\n    - uses: " + use;
+        return "runs:\n  using: composite\n  steps:\n    - run: TEST\n    - uses: " + use;
     }
 
     private static void assertFindings(
@@ -145,12 +183,16 @@ class WorkflowCachesTest extends ArchitectureTest {
         assertEquals(List.of(texts), check(repository).stream().map(Finding::text).toList());
     }
 
+    private static List<String> missing(Repository repository) {
+        return MUST_EXIST.stream().filter(path -> !repository.has(path)).toList();
+    }
+
     private static List<Finding> check(Repository repository) {
         List<Finding> findings =
                 new ArrayList<>(
                         Workflow.check(repository, workflow -> checkJobs(repository, workflow)));
         for (String path : repository.pathsEndingWith(".yml", ".yaml", ".hcl", ".sh", ".mjs")) {
-            if (repository.text(path).contains("type=gha")) {
+            if (DOCKER_CACHE.matcher(repository.text(path)).find()) {
                 findings.add(new Finding(path, 1, "Docker uses the cache of GitHub"));
             }
         }
@@ -176,7 +218,10 @@ class WorkflowCachesTest extends ArchitectureTest {
             Repository repository, String job, YamlNode step, List<String> texts) {
         String name = name(step.at("uses").text());
         if (!name.isEmpty() && !isWithoutCache(repository, step)) {
-            texts.add("the job '" + job + "' uses '" + name + "', which can restore a cache");
+            YamlNode path = step.at("with").at("path");
+            String place = path.exists() ? " for '" + path.text() + "'" : "";
+            String use = "'" + name + "'" + place;
+            texts.add("the job '" + job + "' uses " + use + ", which can restore a cache");
         }
     }
 
@@ -197,7 +242,11 @@ class WorkflowCachesTest extends ArchitectureTest {
             return false;
         }
         boolean isOff = step.at("with").has(INPUT, "false");
-        return YamlNode.read(repository.text(file)).at("runs").at("steps").parts().stream()
+        YamlNode runs = YamlNode.read(repository.text(file)).at("runs");
+        if (!runs.has("using", "composite")) {
+            return false;
+        }
+        return runs.at("steps").parts().stream()
                 .filter(inner -> inner.at("uses").exists())
                 .allMatch(inner -> isForeignWithoutCache(inner) || (isOff && isSwitched(inner)));
     }
