@@ -249,11 +249,14 @@ scan "more findings than an issue can hold" 0 foreign "$open"
 same "a long text is cut and says how many lines are missing" "yes 1000" \
   "$([[ $(wc -c <"$open") -lt 65000 ]] && echo yes) $(tail -n 1 "$open" | awk -v lines="$(wc -l <"$open")" '/more lines are missing/ { print $1 + lines - 1 }')"
 answer test-f HIGH 0.0.2
-printf 'foreign  test-f\n' >"$tree/ci/image-programs"
+printf 'foreign  test-f  -\n' >"$tree/ci/image-programs"
 scan "a foreign image without a program in the list" 0 foreign "$open"
 holds "a foreign image without a program in the list" "test-f has no program in the list" "1 lines for the issue"
-printf 'foreign  test-f  TEST-program\n' >"$tree/ci/image-programs"
-scan "a program without an old version is red" 2 foreign "$open"
+for row in "test-f" "test-f  TEST-program" "test-f  -  0.0.0" "test-f  0.0.0" "test-f  TEST-program  0.0.0  TEST"; do
+  echo "foreign  $row" >"$tree/ci/image-programs"
+  scan "a row that is not whole is red: $row" 2 foreign "$open"
+  holds "a row that is not whole is red: $row" "needs a program and its old version"
+done
 printf 'foreign  test-f  TEST-program  0.0.0\n' >"$tree/ci/image-programs"
 answer planted-test-f "" ""
 scan "a planted old version that is not found is red" 2 foreign "$open"
@@ -341,12 +344,10 @@ same "image and parts list have the same findings with programs" "$from_image" "
 # The planted versions of our own rows, and one small image of another maker by its digest.
 cp "$root/ci/foreign-images.sh" ci/foreign-images.sh
 nginx_row=$(grep '^nginx ' "$root/deploy/images.lock")
-sed -nE 's/^foreign +([a-z]+) .*/\1/p' "$root/ci/image-programs" | while read -r name; do
-  echo "$name${nginx_row#nginx}"
-done >deploy/images.lock
+awk -v row="${nginx_row#nginx}" '$1 == "foreign" { print $2 row }' "$root/ci/image-programs" >deploy/images.lock
 grep '^foreign ' "$root/ci/image-programs" >ci/image-programs
 scan "the real scanner finds the planted version of each foreign program" 0 foreign "$work/open"
-holds "the real scanner looks into an image by its digest" "image-scan: keycloak has "
+holds "the real scanner looks into an image by its digest" "image-scan: keycloak has " "image-scan: clamav has no program in the list"
 echo "$(wc -l <"$work/open") open findings in the image by its digest"
 
 echo "$cases cases, $red red"

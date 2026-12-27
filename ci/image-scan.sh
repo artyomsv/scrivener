@@ -120,15 +120,14 @@ scan_image() { # name
   echo "image-scan: wrote build/sbom/$1.cdx.json"
 }
 
-scan_foreign() { # name in deploy/images.lock, name of its program or nothing, an old version with a known fault
+scan_foreign() { # name in deploy/images.lock, name of its program or "-", an old version with a known fault
   local image programs=$work/$1-programs.cdx.json planted=$work/planted-$1
   image=$(awk -v name="$1" '$1 == name { print $3 }' deploy/images.lock)
   report "$1" "$1" image --image-src docker --scanners vuln "$image"
-  if [[ -z $2 ]]; then
+  if [[ $2 == - ]]; then
     echo "image-scan: $1 has no program in the list, so only its packages are scanned"
     return
   fi
-  [[ -n $3 ]] || fail "ci/image-programs: $1 has no old version of $2"
   # Without this, a program with a new name in the database would look like a program without a fault.
   program "$2" "$3" | as_list >"$planted.cdx.json"
   report "$1" "planted-$1" sbom "$planted.cdx.json"
@@ -196,6 +195,9 @@ case $mode in
     sed -nE 's/^foreign +//p' "$work/programs" >"$work/foreign"
     names=$(cut -d ' ' -f 1 "$work/foreign")
     [[ -n $names ]] || fail "ci/image-programs has no row 'foreign'"
+    # A forgotten program would make the scan smaller, and nobody would see it.
+    awk '!(NF == 2 && $2 == "-" || NF == 3 && $2 != "-" && $3 ~ /^[0-9][0-9.]*$/) { exit 1 }' "$work/foreign" ||
+      fail "ci/image-programs: a row 'foreign' needs a program and its old version, or only '-'"
     awk '{ print $1, $2, $1 }' "$work/foreign" >"$work/programs"
     # shellcheck disable=SC2086 # Each name is one word.
     ci/foreign-images.sh $names || fail "an image did not load"

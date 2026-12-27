@@ -206,7 +206,7 @@ extra ci/release-tools.sh          self-tests-release
 extra ci/test-release-scripts.sh   self-tests-release
 extra ci/release-verify.sh         self-tests-release
 extra ci/image-scan.*              self-tests-release
-extra ci/image-programs            self-tests-release
+extra ci/image-programs            self-tests-release self-tests-runs
 extra ci/check-exceptions.sh       self-tests-release
 extra ci/pipeline-*                self-tests-release
 extra .github/workflows/pipeline-numbers.yml  self-tests-release

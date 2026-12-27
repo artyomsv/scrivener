@@ -32,6 +32,8 @@ if [[ ${1:-} == --foreign-images ]]; then
   title="Faults in foreign images"
   # shellcheck disable=SC2016 # The marks are Markdown.
   about='`foreign-scan.yml` looks each week for known faults with a repaired version in the images of other makers in `deploy/images.lock` (part 09, section 6).'
+  only=$(awk '$1 == "foreign" && $3 == "-" { printf "%s%s", mark, $2; mark = ", " }' "$(dirname "$0")/image-programs")
+  if [[ -n $only ]]; then about+=" Only the packages are scanned, not the main program: $only."; fi
 fi
 # A stranger can open an issue with the same title, but not as this user.
 author="github-actions[bot]"

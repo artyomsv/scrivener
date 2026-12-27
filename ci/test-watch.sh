@@ -351,6 +351,7 @@ test_foreign_issue() {
   same "a finding in a foreign image opens one issue" "exit 0, POST issues" "$(issue --foreign-images)"
   same "it has its own title and the finding" "yes yes no" \
     "$(shown "Faults in foreign images") $(shown "- $finding") $(shown "Pipeline watch")"
+  same "the issue names each image without its main program" yes "$(shown "not the main program: clamav.")"
   same "the same finding a week later gives no comment" "exit 0, PATCH issues/7" "$(issue --foreign-images)"
   echo "CRITICAL in $finding" >>"$work/faults"
   same "one more finding gives a comment" "exit 0, POST issues/7/comments, PATCH issues/7" "$(issue --foreign-images)"
@@ -409,7 +410,7 @@ plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn
 find_fault() { # as for "plant"
   local copy out code=0
   copy=$(mktemp -d "$work/copy.XXXXXX")
-  cp "$scripts"/{watch.sh,watch-issue.sh,trusted-runs.sh,load-tool.sh,tools.lock} "$copy"
+  cp "$scripts"/{watch.sh,watch-issue.sh,trusted-runs.sh,load-tool.sh,tools.lock,image-programs} "$copy"
   sed "$3" "$scripts/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
     echo "the sed command changed nothing in $2"
@@ -477,6 +478,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a red run of a push is no red scheduled run" watch.sh 's/$4 == "schedule" && $1/$1/'
   plant "a red run opens one issue" watch.sh 's/^    found .* is red in .*/    true/'
   plant "the comment says green again" watch-issue.sh 's/^  if \[\[ -n $again \]\]/  if false/'
+  plant "the issue names each image without its main program" watch-issue.sh 's/ about+=" Only .*/ :; fi/'
   plant "it has its own title and the finding" watch-issue.sh 's/^  title="Faults in .*/  title="Pipeline watch"/'
   plant "two red runs are not green again" watch.sh 's/^  if \[\[ $result == success \]\]; then/  echo "\\`$1\\` is green in TEST" >>"$green"\n&/'
   plant "a workflow that was not red is not green again" watch-issue.sh 's/if grep -qF -- "- .*; then again/if true; then again/'
