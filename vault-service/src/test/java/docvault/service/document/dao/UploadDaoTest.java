@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.crypto.ContentPart;
+import docvault.service.db.Binder;
 import docvault.service.document.LockedUpload;
 import docvault.service.document.UploadId;
 import docvault.service.vault.DataKeyName;
@@ -38,6 +39,13 @@ class UploadDaoTest {
     private static final byte[] NEXT_CONTENT = {1, 1};
     private static final byte[] KEY = {1, 2};
     private static final byte[] NEXT_KEY = {1, 3};
+
+    private static final List<String> INDEX_PLANS =
+            List.of(
+                    "enable_indexscan",
+                    "enable_indexonlyscan",
+                    "enable_bitmapscan",
+                    "enable_mergejoin");
 
     private static TestVaults vaults;
 
@@ -116,23 +124,36 @@ class UploadDaoTest {
         assertEquals(List.of(), some(user, List.of()));
     }
 
-    /** Those of one transaction have the same time, so only their IDs keep the pages apart. */
+    /**
+     * Those of one transaction have the same time, so only their IDs keep the pages apart. An index
+     * can give the order of the IDs by luck. So they go in backwards, and no index is used.
+     */
     @Test
     void uploadsOfTheSameTimeHaveTheOrderOfTheirIds() {
         String user = vaults.add();
+        // The database compares the bytes of an ID, as its text does.
         List<UploadId> ids =
-                Stream.generate(() -> new UploadId(UUID.randomUUID())).limit(6).toList();
+                Stream.generate(() -> new UploadId(UUID.randomUUID()))
+                        .limit(6)
+                        .sorted(Comparator.comparing(id -> id.value().toString()))
+                        .toList();
         vaults.with(
                 user,
                 (tx, vault) -> {
-                    ids.forEach(id -> DAO.add(tx, vault, id, CONTENT));
+                    ids.reversed().forEach(id -> DAO.add(tx, vault, id, CONTENT));
                     return ids;
                 });
 
-        // The database compares the bytes of an ID, as its text does.
-        assertEquals(
-                ids.stream().sorted(Comparator.comparing(id -> id.value().toString())).toList(),
-                all(user));
+        List<LockedUpload> found =
+                vaults.with(
+                        user,
+                        (tx, vault) -> {
+                            for (String plan : INDEX_PLANS) {
+                                tx.update("SET LOCAL " + plan + " = off", Binder.NONE);
+                            }
+                            return DAO.all(tx, vault);
+                        });
+        assertEquals(ids, idsOf(found));
     }
 
     /** B holds the proof of the vault of A, or asks for the ID of A in the own vault. */
