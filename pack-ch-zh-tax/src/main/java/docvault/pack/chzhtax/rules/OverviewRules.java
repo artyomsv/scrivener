@@ -26,14 +26,16 @@ public final class OverviewRules {
     }
 
     public static Overview of(YearFacts facts) {
-        return new OverviewRules(facts).overview();
-    }
-
-    private Overview overview() {
-        List<Sum> sums = OverviewRow.ALL.stream().map(this::sum).toList();
+        List<Sum> sums = sums(facts);
         return new Overview(
                 sums.stream().map(Sum::section).toList(),
                 sums.stream().mapToInt(Sum::unchecked).sum());
+    }
+
+    /** One for each row of the table, in its order. */
+    static List<Sum> sums(YearFacts facts) {
+        OverviewRules rules = new OverviewRules(facts);
+        return OverviewRow.ALL.stream().map(rules::sum).toList();
     }
 
     private Sum sum(OverviewRow row) {
@@ -74,7 +76,22 @@ public final class OverviewRules {
 
     /** One section and the number of its values that are in no sum. */
     // holds content
-    private record Sum(OverviewSection section, int unchecked) {
+    record Sum(OverviewSection section, int unchecked) {
+
+        /** No paper of the year has a value for the section. */
+        boolean isEmpty() {
+            return section.valueIds().isEmpty();
+        }
+
+        /** Each value of the section is in the sum, so another year can be compared with it. */
+        boolean isSure() {
+            return section.total().isPresent() && unchecked == 0;
+        }
+
+        /** 0 also without a sum, so ask {@link #isSure()} first. */
+        BigDecimal francs() {
+            return section.total().map(Money::amount).orElse(BigDecimal.ZERO);
+        }
 
         @Override
         public String toString() {

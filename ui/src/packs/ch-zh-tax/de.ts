@@ -71,6 +71,85 @@ export const de: Record<string, string> = {
   "ch-zh-tax.ov.assets": "Vermögenswerte",
   "ch-zh-tax.ov.debts": "Schulden",
   "ch-zh-tax.ov.withholding_claim": "Anspruch auf Verrechnungssteuer",
+  "ch-zh-tax.find.missing_salary": "Haben Sie den Lohnausweis?",
+  "ch-zh-tax.find.missing_salary_again":
+    "Haben Sie einen Lohnausweis des Arbeitgebers vom Jahr davor?",
+  "ch-zh-tax.find.missing_bank":
+    "Haben Sie einen Steuerauszug oder einen Zins- und Kapitalausweis der Bank?",
+  "ch-zh-tax.find.missing_bank_again":
+    "Haben Sie einen Steuerauszug oder einen Zins- und Kapitalausweis der Bank vom Jahr davor?",
+  "ch-zh-tax.find.missing_premiums":
+    "Haben Sie die Prämienbescheinigung der Krankenkasse?",
+  "ch-zh-tax.find.missing_health_costs":
+    "Im Jahr davor gab es Belege für Krankheits- und Unfallkosten. Haben Sie dieses Jahr auch welche?",
+  "ch-zh-tax.find.missing_pillar3a":
+    "Im Jahr davor gab es eine Bescheinigung der Säule 3a. Haben Sie dieses Jahr auch eine?",
+  "ch-zh-tax.find.missing_childcare":
+    "Haben Sie eine Bestätigung der Betreuungskosten für das Kind?",
+  "ch-zh-tax.find.missing_family_allowance":
+    "Im Jahr davor gab es eine Bescheinigung der Familienzulagen. Haben Sie dieses Jahr auch eine?",
+  "ch-zh-tax.find.missing_debt":
+    "Im Jahr davor gab es einen Schuld- und Zinsausweis. Haben Sie dieses Jahr auch einen?",
+  "ch-zh-tax.find.missing_life_insurance":
+    "Im Jahr davor gab es eine Bescheinigung über den Wert der Lebensversicherung. Haben Sie dieses Jahr auch eine?",
+  "ch-zh-tax.find.missing_donations":
+    "Im Jahr davor gab es Spendenbescheinigungen. Haben Sie dieses Jahr auch welche?",
+  "ch-zh-tax.find.missing_education":
+    "Im Jahr davor gab es Rechnungen für Aus- und Weiterbildung. Haben Sie dieses Jahr auch welche?",
+  "ch-zh-tax.find.missing_transport":
+    "Im Jahr davor gab es ein Abonnement für den Arbeitsweg. Haben Sie dieses Jahr auch eines?",
+  "ch-zh-tax.find.missing_last_return":
+    "Haben Sie die Steuererklärung vom Jahr davor?",
+  "ch-zh-tax.find.missing_last_decision":
+    "Haben Sie den Einschätzungsentscheid oder die Veranlagungsverfügung vom Jahr davor?",
+  "ch-zh-tax.find.change_income_work":
+    "Nettolohn: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_income_work":
+    "Nettolohn: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_income_allowances":
+    "Taggelder und Familienzulagen, direkt ausbezahlt: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_income_allowances":
+    "Taggelder und Familienzulagen, direkt ausbezahlt: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_income_assets":
+    "Ertrag aus Wertschriften und Guthaben: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_income_assets":
+    "Ertrag aus Wertschriften und Guthaben: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_deduction_provision":
+    "Einzahlungen in die Säule 3a und Einkäufe in die 2. Säule: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_deduction_provision":
+    "Einzahlungen in die Säule 3a und Einkäufe in die 2. Säule: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_deduction_children":
+    "Kosten der Kinderbetreuung: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_deduction_children":
+    "Kosten der Kinderbetreuung: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_deduction_health":
+    "Selbst bezahlte Krankheits- und Unfallkosten: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_deduction_health":
+    "Selbst bezahlte Krankheits- und Unfallkosten: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_deduction_other":
+    "Aus- und Weiterbildung, Spenden: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_deduction_other":
+    "Aus- und Weiterbildung, Spenden: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_insurance":
+    "Versicherungsprämien abzüglich Prämienverbilligung: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_insurance":
+    "Versicherungsprämien abzüglich Prämienverbilligung: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_debt_interest":
+    "Schuldzinsen: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_debt_interest":
+    "Schuldzinsen: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_assets":
+    "Vermögenswerte: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_assets":
+    "Vermögenswerte: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_debts":
+    "Schulden: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_debts":
+    "Schulden: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
+  "ch-zh-tax.find.change_withholding_claim":
+    "Anspruch auf Verrechnungssteuer: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
+  "ch-zh-tax.find.new_or_gone_withholding_claim":
+    "Anspruch auf Verrechnungssteuer: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
   "ch-zh-tax.field.period_from": "Lohnperiode von",
   "ch-zh-tax.field.period_to": "Lohnperiode bis",
   "ch-zh-tax.field.free_transport":

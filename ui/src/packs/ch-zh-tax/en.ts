@@ -71,6 +71,85 @@ export const en: Record<string, string> = {
   "ch-zh-tax.ov.debts": "Debts",
   "ch-zh-tax.ov.withholding_claim":
     "Claim for withholding tax (Verrechnungssteuer)",
+  "ch-zh-tax.find.missing_salary": "Do you have the salary certificate?",
+  "ch-zh-tax.find.missing_salary_again":
+    "Do you have a salary certificate from the employer of the year before?",
+  "ch-zh-tax.find.missing_bank":
+    "Do you have a tax statement or an interest statement from the bank?",
+  "ch-zh-tax.find.missing_bank_again":
+    "Do you have a tax statement or an interest statement from the bank of the year before?",
+  "ch-zh-tax.find.missing_premiums":
+    "Do you have the statement of the health insurance premiums?",
+  "ch-zh-tax.find.missing_health_costs":
+    "The year before had papers about costs of illness and accident. Do you have some for this year too?",
+  "ch-zh-tax.find.missing_pillar3a":
+    "The year before had a pillar 3a certificate. Do you have one for this year too?",
+  "ch-zh-tax.find.missing_childcare":
+    "Do you have a statement of the childcare costs for the child?",
+  "ch-zh-tax.find.missing_family_allowance":
+    "The year before had a statement of family allowances. Do you have one for this year too?",
+  "ch-zh-tax.find.missing_debt":
+    "The year before had a statement of debt and interest. Do you have one for this year too?",
+  "ch-zh-tax.find.missing_life_insurance":
+    "The year before had a certificate of the value of the life insurance. Do you have one for this year too?",
+  "ch-zh-tax.find.missing_donations":
+    "The year before had donation receipts. Do you have some for this year too?",
+  "ch-zh-tax.find.missing_education":
+    "The year before had bills for education or training. Do you have some for this year too?",
+  "ch-zh-tax.find.missing_transport":
+    "The year before had a travel pass for the way to work. Do you have one for this year too?",
+  "ch-zh-tax.find.missing_last_return":
+    "Do you have the tax return of the year before?",
+  "ch-zh-tax.find.missing_last_decision":
+    "Do you have the tax decision of the year before?",
+  "ch-zh-tax.find.change_income_work":
+    "Net salary: this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_income_work":
+    "Net salary: only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_income_allowances":
+    "Daily and family allowances, paid directly: this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_income_allowances":
+    "Daily and family allowances, paid directly: only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_income_assets":
+    "Income from securities and accounts: this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_income_assets":
+    "Income from securities and accounts: only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_deduction_provision":
+    "Payments into pillar 3a and purchases into the pension fund (2nd pillar): this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_deduction_provision":
+    "Payments into pillar 3a and purchases into the pension fund (2nd pillar): only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_deduction_children":
+    "Childcare costs: this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_deduction_children":
+    "Childcare costs: only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_deduction_health":
+    "Costs of illness and accident that you paid yourself: this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_deduction_health":
+    "Costs of illness and accident that you paid yourself: only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_deduction_other":
+    "Education, training and donations: this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_deduction_other":
+    "Education, training and donations: only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_insurance":
+    "Insurance premiums less premium reductions: this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_insurance":
+    "Insurance premiums less premium reductions: only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_debt_interest":
+    "Interest paid on debts: this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_debt_interest":
+    "Interest paid on debts: only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_assets":
+    "Assets: this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_assets":
+    "Assets: only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_debts":
+    "Debts: this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_debts":
+    "Debts: only one of the two years has a sum. Is a paper missing?",
+  "ch-zh-tax.find.change_withholding_claim":
+    "Claim for withholding tax (Verrechnungssteuer): this sum is much higher or lower than in the year before. Is that right?",
+  "ch-zh-tax.find.new_or_gone_withholding_claim":
+    "Claim for withholding tax (Verrechnungssteuer): only one of the two years has a sum. Is a paper missing?",
   "ch-zh-tax.field.period_from": "Salary period from",
   "ch-zh-tax.field.period_to": "Salary period to",
   "ch-zh-tax.field.free_transport": "Free transport to work",
