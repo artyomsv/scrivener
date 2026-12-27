@@ -2,7 +2,6 @@ package docvault.service.document;
 
 import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.Page;
-
 import java.util.List;
 import java.util.Objects;
 

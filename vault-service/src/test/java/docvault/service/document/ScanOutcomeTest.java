@@ -11,18 +11,16 @@ import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.Page;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadContentV1.Statement;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.MethodSource;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** The state of an upload after its SCAN (05, sections 3.6 and 5). */
 @Covers({"FR-32", "NFR-24"})

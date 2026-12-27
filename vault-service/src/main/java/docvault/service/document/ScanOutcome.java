@@ -5,7 +5,6 @@ import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.Page;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadContentV1.Statement;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
