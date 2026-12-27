@@ -6,7 +6,7 @@ Rules: [part 02, section 12.3](../spec/02-data-model.md) and [part 09, section 1
 
 ## 1. The log has `object_purge_failed`
 
-The daily work could not delete some old files. `count` is the number of faults, `failureCode` is the first one. Nothing is lost: the rows stay, and the service tries again after 1 hour. The next good round does all of it.
+The daily work, or the small round every 60 s for failed uploads, could not delete some old files. `count` is the number of faults, `failureCode` is the first one. Nothing is lost: the rows stay, and the service tries again after 1 hour. The next good round does all of it.
 
 | `failureCode` | What to do |
 |---|---|
