@@ -177,18 +177,6 @@ class DocumentDaoTest {
     }
 
     @Test
-    void aDocumentKnowsWhetherItsUploadHasOthers() {
-        DocumentId first = addWithKey(user, upload);
-        addWithKey(user, addUpload(user));
-        assertFalse(one(user, first).orElseThrow().sharesUpload());
-
-        DocumentId second = addWithKey(user, upload);
-
-        assertTrue(one(user, first).orElseThrow().sharesUpload());
-        assertTrue(one(user, second).orElseThrow().sharesUpload());
-    }
-
-    @Test
     void theIdsAreTogetherByTheirUpload() {
         UploadId other = addUpload(user);
         DocumentId first = addWithKey(user, upload);

@@ -97,7 +97,7 @@ class UploadDaoTest {
         UploadId id = add(user);
         assertTrue(vaults.holds(user, (tx, vault) -> KEYS.delete(tx, vault, name(id, 1))));
 
-        assertNull(one(user, id).orElseThrow().record().lockedKey());
+        assertNull(one(user, id).orElseThrow().lockedKey());
         assertEquals(List.of(id), all(user));
     }
 

@@ -50,7 +50,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
-@Covers({"FR-35", "FR-90", "NFR-10"})
+@Covers("FR-35")
 class ReadDocumentsTest {
 
     private static final String OPENED =

@@ -234,7 +234,8 @@ class DamagedDocumentTest {
 
     private void change(String sql, String table, UUID id) {
         String statement = sql.formatted(table, id);
-        assertEquals(1, users.asUser(sub, tx -> tx.update(statement, Binder.NONE)));
+        int changed = users.asUser(sub, tx -> tx.update(statement, Binder.NONE));
+        assertEquals(1, changed);
     }
 
     private static List<JsonObject> logOf(Callable<Boolean> work) {

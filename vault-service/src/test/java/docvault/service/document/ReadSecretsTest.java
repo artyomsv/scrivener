@@ -30,7 +30,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** T-CAN-01 and T-ARC-13 for what a person reads: no name in the log, in an error or in a text. */
+/** What a person reads is in no log line, no error answer and no text of a view. */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
