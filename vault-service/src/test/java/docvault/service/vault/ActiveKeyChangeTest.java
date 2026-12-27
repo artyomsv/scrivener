@@ -142,11 +142,15 @@ class ActiveKeyChangeTest {
         assertEquals(List.of("VAULT_CODE ACTIVE 2", "RECOVERY_KEY ACTIVE 2"), user.texts(METHODS));
         assertEquals(
                 Stream.of(code, paper).map("UNLOCK_METHOD OBJECTS "::concat).sorted().toList(),
-                user.texts(
-                        """
-                        SELECT target_type || ' ' || step || ' ' || target_id
-                          FROM vault.deletion_task ORDER BY 1 COLLATE "C"
-                        """));
+                user
+                        .texts(
+                                """
+                                SELECT target_type || ' ' || step || ' ' || target_id
+                                  FROM vault.deletion_task
+                                """)
+                        .stream()
+                        .sorted()
+                        .toList());
     }
 
     @Test

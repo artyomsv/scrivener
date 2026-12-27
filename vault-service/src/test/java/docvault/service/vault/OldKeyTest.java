@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
-import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
 import docvault.service.pack.ReadingPack;
@@ -28,6 +27,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** The vault key of the epoch before, at an unlock and in memory (docs/spec/01, section 16.1). */
@@ -64,6 +64,9 @@ class OldKeyTest {
             UNION ALL SELECT 'key ' || md5(k::text) FROM vault.data_key k
             ORDER BY 1
             """;
+
+    private static final String STORED_KEY =
+            "SELECT encode(locked_key, 'hex') FROM vault.old_vault_key";
 
     private static KeyChangeUsers users;
 
@@ -106,12 +109,27 @@ class OldKeyTest {
         assertTrue(VaultCall.read(other.browser()).encode().contains("TEST-paper"));
     }
 
+    /** What the database has in place of the old key. */
+    enum Broken {
+        GONE("DELETE FROM vault.old_vault_key"),
+        CHANGED("decode('01' || repeat('00', 60), 'hex')"),
+        /** The bytes are right. The epochs of the row prove nothing. */
+        OTHER_EPOCHS("decode('%s', 'hex')"),
+        OF_ANOTHER_VAULT("decode('%s', 'hex')");
+
+        private final String key;
+
+        Broken(String key) {
+            this.key = key;
+        }
+    }
+
     /** Many records would look lost, so the vault stays closed. */
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void withoutTheOldKeyTheVaultStaysClosed(boolean isGone) throws Exception {
+    @EnumSource(Broken.class)
+    void withoutTheOldKeyTheVaultStaysClosed(Broken broken) throws Exception {
         users.replaceTheCode(user);
-        breakTheOldKey(isGone);
+        breakTheOldKey(broken);
         TestPlaces.free(vaults);
         UnlockCall other = UnlockCall.logIn(user.sub, Instant.now());
 
@@ -122,23 +140,24 @@ class OldKeyTest {
     }
 
     /** The service may not change this table, so a broken row comes in place of the right one. */
-    private void breakTheOldKey(boolean isGone) {
-        users.users.connection.asUser(
-                user.sub,
-                tx -> {
-                    assertEquals(1, tx.update("DELETE FROM vault.old_vault_key", Binder.NONE));
-                    return isGone
-                            ? 0
-                            : tx.update(
-                                    """
-                                    INSERT INTO vault.old_vault_key
-                                           (vault_id, old_epoch, new_epoch, locked_key)
-                                    SELECT id, epoch - 1, epoch,
-                                           decode('01' || repeat('00', 60), 'hex')
-                                      FROM vault.vault
-                                    """,
-                                    Binder.NONE);
-                });
+    private void breakTheOldKey(Broken broken) throws Exception {
+        User source = user;
+        if (broken == Broken.OF_ANOTHER_VAULT) {
+            source = users.open();
+            users.replaceTheCode(source);
+        }
+        String stored = source.texts(STORED_KEY).getFirst();
+        user.change(Broken.GONE.key);
+        if (broken != Broken.GONE) {
+            user.change(
+                    """
+                    INSERT INTO vault.old_vault_key (vault_id, old_epoch, new_epoch, locked_key)
+                    SELECT id, %s, %s FROM vault.vault
+                    """
+                            .formatted(
+                                    broken == Broken.OTHER_EPOCHS ? "7, 8" : "1, 2",
+                                    broken.key.formatted(stored)));
+        }
     }
 
     @Test

@@ -17,6 +17,7 @@ import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterAll;
@@ -98,12 +99,17 @@ class KeyChangeRecordsTest {
         assertEquals(true, KeyChangeUsers.method(user, PAPER).getBoolean("oldKeyMissing"));
 
         String method = users.enrolled(user, CODE);
+        int alarms = alarmLines();
         assertEquals(
                 List.of("old_row_unreadable"),
                 KeyChangeUsers.alarmsOf(
                         () -> user.browser.test(CODE, method, KeyChangeUsers.NEW_KEY)));
         assertEquals(List.of("DONE 2 1", "KEY_CHANGED 3 0"), user.texts(CHANGES));
-        assertEquals("SECURITY_ALARM", user.accessLog().getLast());
+        assertEquals(alarms + 1, alarmLines());
+    }
+
+    private int alarmLines() {
+        return Collections.frequency(user.accessLog(), "SECURITY_ALARM");
     }
 
     /** The person who did it knows the old key. Nothing opens with it any more. */

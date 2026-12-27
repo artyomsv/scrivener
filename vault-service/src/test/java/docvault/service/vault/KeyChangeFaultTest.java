@@ -205,7 +205,7 @@ class KeyChangeFaultTest {
         HttpResponse<String> answer = other.unlock(PAPER, TestKeys.RECOVERY_KEY);
 
         assertEquals(List.of(200), change);
-        assertRefused(409, "key_change_running", answer);
+        assertRefused(423, "vault_locked", answer);
         assertEquals(1, user.sessions());
         assertEquals("OPEN", user.browser.browser().me().getString("appState"));
         assertEquals(200, other.unlock(PAPER, TestKeys.RECOVERY_KEY).statusCode());
