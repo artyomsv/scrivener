@@ -270,7 +270,7 @@ public interface DeleteList {
 - `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
 - `deleteAllVersions` asks for the versions again after the deletion. It ends only when the list is empty.
 
-**A download waits for each write.** The code reads one part of max 64 KiB, writes it, waits until this write is complete, and only then reads the next part. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
+**A download waits for each write.** The code reads one part of max 64 KiB and writes it. It reads the next part only when the queue of the connection to the client is not full, so the memory holds only a few parts. For the browser, a `StreamingOutput` of Quarkus REST waits like this. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
 
 Measured on a GitHub machine with files of 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)):
 
@@ -283,6 +283,8 @@ Measured on a GitHub machine with files of 50 MB ([run](https://github.com/artyo
 With an `InputStream` and a heap of 40 MiB, already the second of two single downloads was cut after an `OutOfMemoryError`.
 
 **Delivery to the browser.** The original has `Content-Disposition: attachment` without a file name, and `Content-Type: application/octet-stream`. The browser never shows an original inside the app. The page takes the name from the document data. A page image is sent as `image/png` or `image/jpeg`, the type that we made. All have `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` (03).
+
+**A changed file.** The last byte of an original goes out only when the whole file was right. A part that does not open, or another size than in the record of the upload, gives the alarm `object_changed` and a line `SECURITY_ALARM` with the ID of the document in the access log. Before the first byte the answer is `internal_error`; after it, the connection is cut. A fault of S3 is no alarm: `service_unavailable`, or a cut. A download writes no line `DOCUMENT_OPENED`.
 
 ---
 

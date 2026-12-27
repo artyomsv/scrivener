@@ -1,6 +1,7 @@
 package docvault.stack;
 
 import static java.nio.charset.StandardCharsets.US_ASCII;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,6 +15,7 @@ import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -50,12 +52,17 @@ final class SentFiles {
     /** All that must be nowhere in a readable form. */
     static final List<Marker> MARKERS = List.of(WHOLE, HALF, NAME);
 
+    private static final Pattern DOCUMENT = Pattern.compile("\"documentIds\":\\[\"([^\"]+)\"");
+
     private static final Pattern ID = Pattern.compile("\"id\":\"([^\"]+)\"");
 
     private final Browser browser;
 
     /** The container of the database. */
     private final String postgres;
+
+    /** The one of the whole file. */
+    private String document = "";
 
     private final CountDownLatch end = new CountDownLatch(1);
 
@@ -68,6 +75,7 @@ final class SentFiles {
             throws IOException, InterruptedException, GeneralSecurityException {
         SentFiles files = new SentFiles(browser, postgres);
         files.sendTheWholeOne();
+        files.downloadTheWholeOne(search);
         files.sendAWrongOne();
         files.stopInTheMiddle(search);
     }
@@ -75,7 +83,21 @@ final class SentFiles {
     private void sendTheWholeOne() throws IOException, InterruptedException {
         String id = announce();
         assertEquals(200, put(id, BodyPublishers.ofByteArray(file(WHOLE))), browser::text);
+        Matcher found = DOCUMENT.matcher(browser.text());
+        assertTrue(found.find(), "the upload has a document");
+        document = found.group(1);
         assertEquals("STORED", stateOf(id));
+    }
+
+    /** The search comes while the browser has only the first half. */
+    private void downloadTheWholeOne(Search search) throws IOException, InterruptedException {
+        byte[] whole = file(WHOLE);
+        try (InputStream content = browser.download("/api/documents/" + document + "/content")) {
+            byte[] first = content.readNBytes(SIZE / 2);
+            search.lookFor(MARKERS);
+            assertArrayEquals(Arrays.copyOf(whole, SIZE / 2), first);
+            assertArrayEquals(Arrays.copyOfRange(whole, SIZE / 2, SIZE), content.readAllBytes());
+        }
     }
 
     /** The answer comes before the end of the body, and the proxy must not lose it. */

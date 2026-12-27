@@ -37,6 +37,9 @@ checkUnlockKeySend:
   class: ID
   path: { checkId: "{check}" }
   raw: TEST-unlock-key-of-32-bytes-0001
+documentContentGet:
+  class: ID
+  path: { documentId: "{storedDocument}" }
 documentGet:
   class: ID
   path: { documentId: "{document}" }
