@@ -13,7 +13,7 @@ stopped() {
   echo "STOPPED. No release was made. The lines above say why. See docs/runbooks/release.md, section 3."
 }
 
-# A function, because "git pull" can change this file while it runs.
+# A function, so Bash knows all of it before "git pull" changes this file.
 main() {
   local version
   if [[ $# -gt 0 ]]; then
@@ -23,7 +23,8 @@ main() {
   trap stopped ERR
   cd "$(dirname "${BASH_SOURCE[0]}")/.."
   echo "1 of 3: get the newest files"
-  git switch --quiet master
+  # Not quiet: Git names the commits that are on no branch and stay behind.
+  git switch master
   git pull --quiet --ff-only origin master
   echo "2 of 3: practice the release on this computer. This can need 2 minutes"
   version=$(node tools/changelog/changelog.mjs next)
@@ -38,5 +39,4 @@ main() {
   echo "https://github.com/artyomsv/scrivener/actions/workflows/release.yml"
 }
 
-main "$@"
-exit
+main "$@"; exit # One line, because Bash reads on after "git pull" changed this file.

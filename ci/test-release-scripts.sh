@@ -316,6 +316,13 @@ test_practice() {
   git -C "$mine" checkout -q --detach "$start"
   same "practice: it takes the newest master" "0 $newest" \
     "$(run release-practice.sh <<<"") $(git -C "$mine" rev-parse HEAD)"
+  git -C "$mine" checkout -q -B TEST-other "$start"
+  same "practice: it ends on master, also from another branch" "0 master" \
+    "$(run release-practice.sh <<<"") $(git -C "$mine" branch --show-current)"
+  git -C "$mine" checkout -q -B TEST-other "$start"
+  echo TEST-change >>"$mine/README.md"
+  same "practice: a changed file without a commit stays" "0 TEST-change" \
+    "$(run release-practice.sh <<<"") $(tail -n 1 "$mine/README.md")"
   same "practice: the file for Windows starts this script" "1 0" \
     "$(grep -cF '"%~dp0release-practice.sh"' "$scripts/release-practice.cmd") $(grep -c -e --real "$scripts/release-practice.cmd")"
 }
@@ -372,6 +379,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant practice "practice: it takes no word: '--real'" release-practice.sh 's/^  if \[\[ $# -gt 0 /  if [[ $# -gt 9 /'
   plant practice "practice: a fault of the first script stops it" release-practice.sh 's/ --dry-run$/& || true/'
   plant practice "practice: it takes the newest master" release-practice.sh '/^  git pull/d'
+  plant practice "practice: it ends on master, also from another branch" release-practice.sh '/^  git switch master$/d'
+  plant practice "practice: a changed file without a commit stays" release-practice.sh 's/^  git switch master$/  git switch --discard-changes master/'
   plant practice "practice: the file for Windows starts this script" release-practice.cmd 's/practice.sh"/TEST.sh"/'
   fault_results
 fi

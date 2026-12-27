@@ -10,9 +10,9 @@ This page is public. Keep names, addresses and the place of the keys outside the
 
 It changes nothing, here and on GitHub. Each script needs one of two words: `--dry-run` only looks, `--real` makes the release. Without a word it refuses to run. Do the dry run before the first release and after each change of the scripts.
 
-**With a double click, on Windows.** Open the folder `ci` of your clone and start `release-practice.cmd`. It does all steps below, and it stops one time: press Enter to start the dry run on GitHub, or close the window. It takes no words, so it can never make a real release. It needs Git for Windows at its usual place, Node and a login of `gh`.
+**With a double click, on Windows.** Open the folder `ci` of your clone and start `release-practice.cmd`. It does all steps below, and it stops one time: press Enter to start the dry run on GitHub, or close the window. It takes no words, so it can never make a real release. Your clone is on `master` afterwards. It needs Git for Windows at its usual place, Node and a login of `gh`.
 
-**With commands:**
+**With commands** (who changes these steps changes `ci/release-practice.sh` too):
 
 ```bash
 git switch master && git pull
@@ -54,6 +54,7 @@ git switch master && git pull
 | You see | It means | Do |
 |---|---|---|
 | `gh ... is too old` | An old `gh` cannot read our commit IDs | Update it |
+| `node: command not found` | Node is not installed, or this window does not know it yet | Install Node with the main version in `ui/package.json` (`engines`). Then close the window and start again |
 | `a release is open` | A branch `release/v...` is on GitHub | Is its pull request merged? Then only the branch is left: delete it with the command in the message. Is it open? Finish that release, or close it and delete the branch |
 | `say --dry-run to only look, or --real ...` | A word is missing, so nothing happened | Start again with the word that you mean |
 | `the changelog tool refuses this version` | The version is used or too small, or a fragment is wrong. The line above says which | Take the version of `next`, or repair the fragment on `master` |
