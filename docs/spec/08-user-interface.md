@@ -260,7 +260,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 | Code | Reaction before the page sees the error |
 |---|---|
 | `login_required` | Clear all (section 4), send `logged-out` to the other tabs, go to `/welcome` with the message "Your login ended". No automatic redirect to Keycloak, so there is no loop |
-| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault |
+| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault. Only the activity call is different: the page asks `/api/me` first (section 4) |
 | `vault_setup_incomplete` | Go to `/setup` |
 | `account_closing` | Go to `/settings/account` |
 | `version_conflict` | Open `D-CONFLICT` if the page gives a comparison, else load the record again and show a notice |
@@ -299,7 +299,7 @@ One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, s
 
 FR-06, FR-15, NFR-67.
 
-**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked`; a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached; another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
+**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked` (the activity call asks `/api/me` first, see below); a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached; another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
 
 **`lockPage(reason)`, in this order, in one synchronous step up to 6:**
 
@@ -321,13 +321,22 @@ After a lock, the page counts as locked until an unlock in this tab or the messa
 
 **Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 1, 3 and 4. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
 
-**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
+**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. The second counts from the moment when this browser hears of the lock. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
 
 **What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet. They are files of the user's own device, and only their number is shown. A logout or a reload drops them. Nothing else stays.
 
 **Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `locked`, a tab does the steps 1 to 7 without step 6; a tab that is locked already only asks `/api/me` again, as each tab does after `locked`. An answer from before an `opened` does not count as locked. "Lock now" sends `locked` before the call and again after its end: a tab that starts during the call does not hear the first message and can read `OPEN`. `logged-out` is sent at "Log out", at `login_required` and when `/api/me` says `ANONYMOUS`: a logout in a new tab (middle click) is seen only there. A tab that is `ANONYMOUS` itself ignores it, and so does a page that needs no login and knows no user. After `logged-out`, a tab clears all, deletes the return path and opens `/welcome` with "Your login ended."; a page that needs no login loads again. After `preferences`, a tab reads the theme and the language again. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
 
-**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault and is not locked.
+**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault, does not ask for a new one after a change of the session, and is not locked.
+
+Three calls of the page end the vault session of this browser or replace it: the unlock of a set-up that goes on, "Start again" or "Make a new code" in the set-up, and the logout. Before such a call, the page stops an activity call that runs, and it sends no other one until the answer is there. It also stops the question to `/api/me` that can follow an activity call (below). Else the old session gets `vault_locked`.
+
+The page can do this only for its own tab, but all tabs of a browser have one vault cookie. So `vault_locked` for the activity call never locks by itself: it can be of a session that another tab has just replaced, and only the server knows it. The page asks `/api/me` once, with a new call: one that runs already can bring an old answer. Until the answer is there, the page starts no new read of opened data.
+
+- The answer has an end time, and the state is `OPEN` or `SETUP`: the page stays, and no other tab hears of it. In `SETUP` only the end time tells if there is a session.
+- Any other answer, an error, or no answer in 1 second (T): the page locks at once and tells the other tabs. In `SETUP` only this tab drops its data, and it sends no message: another tab can open the vault just then.
+
+After each other call, `vault_locked` locks at once.
 
 An import is one user action: only the start of the upload has the activity header, not each file.
 
@@ -584,7 +593,7 @@ If you lose all keys, the data is gone. We cannot help.
 
 The print style shows only this sheet, black on white, also in the dark theme. The key number comes from the service (03, section 9). If the service cannot read it (`contentDamaged`), only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
 
-**Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces, hyphens and long dashes are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character.", and in the last field "The check group has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper." Missing characters: "0 characters are missing. The key has 36 characters." Nothing typed: "Enter the recovery key." The fields with the mistake are marked, and the first one gets the focus. The typed text stays until the check starts. Only a vault code goes away at once (rule 2). A pasted text with 32 characters or more begins in the first field.
+**Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces, hyphens and long dashes are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character.", and in the last field "The check group has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper." Missing characters: "0 characters are missing. The key has 36 characters." Nothing typed: "Enter the recovery key." The fields with the mistake are marked, and the first one gets the focus. The typed text stays until the check starts. Only a vault code goes away at once (rule 2). A pasted text with 32 characters or more begins in the first field. A shorter one goes in at the cursor if its group has room for it, else it takes the place of this group and the next ones.
 
 | State | Display |
 |---|---|
@@ -1211,7 +1220,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 | State | Display |
 |---|---|
 | Locked | Kinds and states are shown, labels and the key number are not: "Unlock to see names and change keys." |
-| Loading, error | The heading and the topics stay. Error: "The keys cannot be shown." ("Die Schlüssel können nicht angezeigt werden.") with "Try again". When a later read fails, the list stays, and a notice bar says: "The keys could not be read again. This list can be old." ("Die Schlüssel konnten nicht neu gelesen werden. Diese Liste kann veraltet sein.") with "Try again" |
+| Loading, error | The heading and the topics stay. Error: "The keys cannot be shown." ("Die Schlüssel können nicht angezeigt werden.") with "Try again". When a later read fails, the list stays, and a notice bar says: "The keys could not be read again. This list can be old." ("Die Schlüssel konnten nicht neu gelesen werden. Diese Liste kann veraltet sein.") with "Try again". After a good answer the focus goes to the heading, and after a second failure a screen reader says it again. A saved name also reads an old list again |
 | The content of a key has a form that this build does not know (01, section 5) | `internal_error`, so the display is the one of an error. No key is shown as damaged, and none can get a name |
 | `UNTESTED`, `ENROLLED` | "Not finished" ("Nicht fertig"). Such a key does not open the vault and does not count |
 | Only one key | The same page: "1 key opens your vault now" ("1 Schlüssel öffnet jetzt Ihren Tresor") |
@@ -1453,11 +1462,11 @@ No form library. A small hook `useRecordForm` does the same for each form. It is
 
 1. Start values from the record and its `version`. It knows if the input differs ("unsaved").
 2. Checks in the browser: needed, length (L23), format, limits. Limits come from `GET /api/public-config`. The server is still the judge.
-3. Errors show after leaving a field or at submit, not while typing. If a press on another part takes the focus out of the field, the error comes after the press: else it moves a button away under the pointer, and the press does nothing. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
+3. Errors show after leaving a field or at submit, not while typing. If a press on another part takes the focus out of the field, the error comes after the press: else it moves a button away under the pointer, and the press does nothing. The check then looks at the newest value. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
 4. After a refused submit: a summary at the top with links to the fields gets the focus. The typed input stays.
 5. `invalid_field` from the server goes to the field by `fields[].name`. An unknown name goes to the summary. If no field is marked, the summary says "The server refused an entry."
 6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key. After a refused or lost call the key stays the same, and after a good answer the form has a new one.
-7. Leaving with unsaved input asks: "Leave without saving?" For a reload or a closed tab, the browser asks with its own words. A lock does not ask. While the form is saved, the way out waits for the answer: after a good one it goes on without a question, and after a refused one it asks.
+7. Leaving with unsaved input asks: "Leave without saving?" This counts for each way to another page: a button of the form, a link, and "Back" of the browser. A jump of the app itself does not ask, for example at the end of a login. For a reload or a closed tab, the browser asks with its own words. A lock does not ask. Another jump ends the way that asks or waits, also a link to the page that is open. While the form is saved, the way out waits for the answer, and the form says "This is saved first. Then you go on." ("Zuerst wird gespeichert. Danach geht es weiter."). After a good answer it goes on without a question, and after a refused one it asks. A save has the time limit of "Lock now" (section 4), 10 seconds (T); then the form says that the server cannot be reached.
 
 There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5). Each text field, search field, text area and combo box has `spellcheck="false"`, because the spell check of some browsers sends the typed text to the vendor of the browser.
 

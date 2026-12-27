@@ -816,7 +816,7 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 422 | `vault_full` | Size or document limit of the vault |
 | 422 | `too_many_documents` | More documents than an agent run allows |
 | 422 | `year_not_supported` | The pack has no return for this year, does not take this year at all, or is not enabled |
-| 423 | `vault_locked` | The vault is not open in this browser. The UI shows the unlock page, never the login |
+| 423 | `vault_locked` | The vault is not open in this browser. The UI shows the unlock page, never the login. Only after the activity call it asks `/api/me` first (part 08, section 4) |
 | 429 | `too_many_requests` | With `Retry-After` |
 | 429 | `ai_limit_reached` | Monthly AI limit |
 | 500 | `internal_error` | |
@@ -872,7 +872,7 @@ GET /api/changes?after=00000000-0000-4000-8000-000000000000-0
 - There is one feed because there is one instance (TD3). With a second one, a browser would not hear the changes that the other one made.
 - Interval (T): 3 seconds while a job of the user is active, else 15 seconds. No polling in a hidden tab; one request when the tab becomes visible. After an error: pause doubles up to 60 seconds, with a random part.
 - **Polling never extends the idle time.** Only requests with `X-Docvault-Activity: user` do, and never more than the total time.
-- When `appState` is not `OPEN`, or a request gets `vault_locked`, the browser clears all opened data at once and tells other tabs (`BroadcastChannel` name `docvault`).
+- When `appState` is not `OPEN`, or a request gets `vault_locked` (for the activity call: part 08, section 4), the browser clears all opened data at once and tells other tabs (`BroadcastChannel` name `docvault`).
 
 ---
 

@@ -15,8 +15,10 @@ import docvault.service.storage.dao.FileDeletionDao;
 import docvault.service.vault.DataKeyName;
 import docvault.service.vault.RecordName;
 import docvault.service.vault.TestDataKeys;
+import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.TwoTransactions;
+import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
 import java.time.Duration;
 import java.util.List;
@@ -33,6 +35,7 @@ class RowDeletionTest {
 
     private final RowDeletion rows =
             new RowDeletion(
+                    new Vaults(new VaultDao()),
                     new RowDeletionDao(),
                     new UploadDao(),
                     new DocumentDao(),
