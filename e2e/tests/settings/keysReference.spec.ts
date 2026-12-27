@@ -118,6 +118,20 @@ test.describe(() => {
       await expect(page.getByRole("main")).toContainText(sentence);
       await picture(state);
     }
+    // A later read fails: the person comes back to this tab.
+    vault.state = "ready";
+    await page.reload();
+    await expect(page.getByRole("main")).toContainText("2 Schlüssel öffnen");
+    vault.state = "error";
+    expectRefusal(page, { path: /^\/api\/vault$/, status: 500 });
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(page.getByRole("main")).toContainText(
+      "Die Schlüssel konnten nicht neu gelesen werden.",
+    );
+    await picture("old-list");
+
     vault.state = "named";
     await page.reload();
     await page.getByRole("button", { name: /^Tresorcode/ }).click();
