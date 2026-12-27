@@ -37,8 +37,6 @@ let current: Connection = {
   lastGood: undefined,
 };
 let askNow: (() => void) | undefined;
-let stopCall: (() => void) | undefined;
-let holds = 0;
 const watchers = new Set<() => void>();
 
 export function connection(): Connection {
@@ -60,22 +58,6 @@ function setConnection(next: Connection): void {
 /** The button "Try again" of the shell. */
 export function pollNow(): void {
   askNow?.();
-}
-
-/**
- * Stops the poll that runs, and starts no other one until the returned function is called. That one asks
- * at once. A poll that was stopped here is no failure.
- */
-export function holdPolling(): () => void {
-  let isHeld = true;
-  holds += 1;
-  stopCall?.();
-  return () => {
-    if (!isHeld) return;
-    isHeld = false;
-    holds -= 1;
-    pollNow();
-  };
 }
 
 function isActive(value: unknown): boolean {
@@ -131,19 +113,19 @@ export function startPolling(
     setConnection({ ...current, isLost: true, hasError: fault.status !== 0 });
   }
 
-  async function call(stopped: AbortSignal): Promise<Changes | undefined> {
+  async function call(): Promise<Changes | undefined> {
     try {
       // Without the limit, one call without an answer would stop the loop, and nobody would see it.
       return await callInTime("GET", (limit) =>
         apiFetch("/api/changes", {
           ...(cursor === undefined ? {} : { query: { after: cursor } }),
-          signal: AbortSignal.any([stopped, limit]),
+          signal: AbortSignal.any([end.signal, limit]),
           // Polling never keeps the vault open.
           userAction: false,
         }),
       );
     } catch (fault) {
-      if (!stopped.aborted) note(fault);
+      if (!end.signal.aborted) note(fault);
       return undefined;
     }
   }
@@ -171,18 +153,12 @@ export function startPolling(
 
   function ask(): void {
     clearTimeout(timer);
-    if (isRunning || holds > 0) return;
-    if (end.signal.aborted || document.hidden) return;
+    if (isRunning || end.signal.aborted || document.hidden) return;
     isRunning = true;
-    const running = new AbortController();
-    stopCall = () => {
-      running.abort();
-    };
-    const stopped = AbortSignal.any([end.signal, running.signal]);
-    void call(stopped)
+    void call()
       .then((answer) => {
         isRunning = false;
-        if (answer !== undefined && !stopped.aborted) take(answer);
+        if (answer !== undefined && !end.signal.aborted) take(answer);
       })
       .finally(plan);
   }
@@ -195,10 +171,7 @@ export function startPolling(
     clearTimeout(timer);
     old.stop();
     document.removeEventListener("visibilitychange", ask);
-    if (askNow === ask) {
-      askNow = undefined;
-      stopCall = undefined;
-    }
+    if (askNow === ask) askNow = undefined;
     setConnection({ ...current, isLost: false, hasError: false });
   };
 }

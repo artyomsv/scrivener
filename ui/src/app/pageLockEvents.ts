@@ -16,7 +16,6 @@ import {
 } from "../session/returnPath";
 import { onTabMessage, type TabMessage } from "../session/tabMessages";
 import { loadAgain, openPath } from "./browserPage";
-import { holdForLogout } from "./logOut";
 import { PAGES } from "./pages";
 import { readPreference, readTheme, switchTheme } from "./preferences";
 import { meQuery } from "./startQueries";
@@ -33,7 +32,6 @@ function leave(client: QueryClient): void {
   const path = window.location.pathname;
   const isOpenToAll = isForEverybody(path);
   if (isOpenToAll && !isLoggedIn(client)) return;
-  holdForLogout();
   lockPage(client, "OTHER_TAB");
   dropReturnPath();
   if (isOpenToAll) {
@@ -41,7 +39,7 @@ function leave(client: QueryClient): void {
     loadAgain();
     return;
   }
-  // The logout of the other tab may still run. With this reason, the welcome page stays and does not poll.
+  // The logout of the other tab may still run, and with this reason the welcome page does not ask.
   keepStartReason("LOGIN_ENDED");
   openPath("/welcome");
 }

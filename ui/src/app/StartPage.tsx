@@ -9,7 +9,6 @@ import {
 } from "react";
 import { Navigate } from "react-router";
 import { ApiFault } from "../api/apiError";
-import { holdPolling } from "../api/changes";
 import { Button } from "../design/primitives/Button";
 import { ButtonLink } from "../design/primitives/ButtonLink";
 import { NoticeBar } from "../design/primitives/NoticeBar";
@@ -78,12 +77,6 @@ function useStart() {
   useEffect(() => {
     dropStartReason();
   }, []);
-  // The logout of another tab can still run, and until its end the service names a user. A poll would get
-  // its answer after the end of the login: an error.
-  useEffect(
-    () => (stored === "LOGIN_ENDED" ? holdPolling() : undefined),
-    [stored],
-  );
 
   const isAnonymous = user?.appState === "ANONYMOUS";
   // A login that ended is known from the code of the service. The other two are only what the user
