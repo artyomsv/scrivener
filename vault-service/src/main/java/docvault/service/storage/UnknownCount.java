@@ -79,7 +79,7 @@ final class UnknownCount {
 
     /** A new name never takes the place of one that waits already. */
     List<ObjectName> fresh() {
-        return List.copyOf(fresh.subList(0, Math.min(fresh.size(), MOST_REMEMBERED - kept.size())));
+        return List.copyOf(fresh.subList(0, Math.min(fresh.size(), MOST_REMEMBERED)));
     }
 
     /** Their wait has not begun, because all places are taken. */

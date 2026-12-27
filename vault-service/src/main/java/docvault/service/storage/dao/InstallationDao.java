@@ -49,7 +49,7 @@ public class InstallationDao {
     private static final String RELEASE_GARBAGE =
             """
             UPDATE ops.installation SET garbage_stopped_at = NULL, garbage_permitted = ?
-             WHERE garbage_stopped_at IS NOT NULL AND coalesce(garbage_without_row, 0) >= ?
+             WHERE garbage_stopped_at IS NOT NULL AND coalesce(garbage_without_row, 0) + 1000000 >= ?
             """;
 
     private static final String SET_COUNTED =

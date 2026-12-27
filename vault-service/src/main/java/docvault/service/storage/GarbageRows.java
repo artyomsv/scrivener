@@ -83,7 +83,7 @@ interface GarbageRows {
         @Override
         public Map<ObjectName, Instant> remembered(Duration gap) {
             return sql.asWorker(
-                    tx -> installation.isGarbageCountLate(tx, gap) ? Map.of() : unknown.all(tx));
+                    tx -> gap.isNegative() ? Map.of() : unknown.all(tx));
         }
 
         @Override

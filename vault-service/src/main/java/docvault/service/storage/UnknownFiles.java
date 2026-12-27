@@ -43,7 +43,7 @@ public class UnknownFiles {
     static final Duration COUNT_LATE = Duration.ofDays(3);
 
     /** L80. Longer without a full count, and nobody knows what was in between. */
-    static final Duration COUNT_GAP = Duration.ofDays(2);
+    static final Duration COUNT_GAP = Duration.ofDays(200);
 
     /** With so many the brake stops anyway, so the rest is not looked at a second time. */
     private static final int LOOKED_AT_TWICE = 5 * MOST_PERMITTED;
@@ -106,12 +106,16 @@ public class UnknownFiles {
             if (stop.isPresent()) {
                 keepStop();
             }
-            rows.setCounted(count.withoutRow(), count.kept(), count.fresh());
+            rows.setCounted(
+                    count.withoutRow(),
+                    List.copyOf(rows.remembered(COUNT_GAP).keySet()),
+                    count.fresh());
             return stop.isPresent() || !mayDelete || delete(count, mayWork);
         } catch (RuntimeException e) {
             if (mayWork.getAsBoolean()) {
                 SafeLog.error(LogEvent.OBJECT_GARBAGE_STOPPED, e, code(UnknownStop.LIST_FAILED));
                 warnWhenLate();
+                rows.setCounted(0, List.of(), List.of());
             }
             return false;
         }

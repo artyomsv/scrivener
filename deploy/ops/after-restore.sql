@@ -93,7 +93,6 @@ DELETE FROM vault.idempotency_key;
 
 -- The times belong to another moment of the bucket. So each file without a row waits 7 days again.
 \if :has_unknown_object
-  DELETE FROM ops.unknown_object;
   UPDATE ops.installation SET garbage_without_row = NULL;
 \endif
 
