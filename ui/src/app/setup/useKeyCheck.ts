@@ -22,6 +22,8 @@ interface KeyCheckInput {
   methodId: () => string;
   readVault: () => Promise<VaultView>;
   newCode: NewCode;
+  /** The logout runs. */
+  isLeaving: boolean;
 }
 
 /** Step 7 of part 01, section 9. It never gets the key. */
@@ -29,6 +31,7 @@ export function useKeyCheck({
   methodId,
   readVault,
   newCode: { goTo, readAgain },
+  isLeaving,
 }: KeyCheckInput): KeyCheck {
   const [hasFailed, setFailed] = useState(false);
   const [isRunning, setRunning] = useState(false);
@@ -47,9 +50,10 @@ export function useKeyCheck({
     setRunning(false);
   }
 
-  const lost = useLostAnswer(readVault, (vault) => {
+  const goOn = (vault: VaultView) => {
     if (hasPassed(vault)) goTo("WARNING");
-  });
+  };
+  const lost = useLostAnswer(readVault, goOn, isLeaving);
 
   return {
     hasFailed,

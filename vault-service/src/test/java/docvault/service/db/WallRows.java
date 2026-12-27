@@ -88,7 +88,7 @@ final class WallRows {
         return inserts;
     }
 
-    private static void addRecordRows(Map<String, String> inserts) {
+    private static void addDocumentRows(Map<String, String> inserts) {
         inserts.put(
                 "vault.stored_object",
                 """
@@ -104,6 +104,14 @@ final class WallRows {
                 "vault.document",
                 "INSERT INTO vault.document (id, vault_id, upload_id, locked_content)"
                         + " VALUES ('{id}', '{vault}', '{id}', '\\x01')");
+        inserts.put(
+                "vault.value_set",
+                "INSERT INTO vault.value_set (id, vault_id, document_id, version, locked_content)"
+                        + " VALUES ('{id}', '{vault}', '{id}', 1, '\\x01')");
+    }
+
+    private static void addRecordRows(Map<String, String> inserts) {
+        addDocumentRows(inserts);
         inserts.put(
                 "vault.index_snapshot",
                 "INSERT INTO vault.index_snapshot (vault_id, padded_bytes, locked_content)"

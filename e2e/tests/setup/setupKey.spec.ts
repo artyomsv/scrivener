@@ -136,7 +136,7 @@ test(
     // Also after a reload, two papers never have the same number.
     expect(await hasFacts(page, "Key no. 2, 01.01.1970")).toBe(true);
     await expect(page.getByRole("main")).toContainText(
-      "An older paper with a recovery key does not work any more. Destroy it.",
+      "An older paper with a recovery key does not work any more. Do not mix it up with the new one.",
     );
     await page.getByRole("link", { name: "Privacy", exact: true }).click();
     await expect(page).toHaveURL(/\/privacy$/);
