@@ -39,6 +39,10 @@ class ObjectPurgeAtStartTest {
 
     private static final byte[] FILE = {1};
 
+    /** The end of the line "object_garbage_stopped". */
+    private static final String ONE_WITHOUT_ROW =
+            "\"files\":2,\"withoutRow\":1,\"due\":0,\"otherKeys\":0,\"failureCode\":\"no_rows\"";
+
     private final TestCertificate certificate = new TestCertificate();
 
     @AfterEach
@@ -56,34 +60,21 @@ class ObjectPurgeAtStartTest {
             String user = test.users.add();
             Rows old = TestUploads.addUnfinished(test.users, user, 121);
             Rows young = TestUploads.addUnfinished(test.users, user, 90);
-            for (Rows upload : List.of(old, young)) {
-                files.put(upload.name(), FILE.length, new ByteArrayInputStream(FILE));
-            }
             // No row names it. The service says so and leaves it there.
             ObjectName unknown = ObjectName.random();
-            files.put(unknown, FILE.length, new ByteArrayInputStream(FILE));
+            for (ObjectName name : List.of(old.name(), young.name(), unknown)) {
+                files.put(name, FILE.length, new ByteArrayInputStream(FILE));
+            }
             LocalDate today = LocalDate.now(ZoneOffset.UTC);
             UUID kept = UUID.randomUUID();
             list.add(today.minusDays(62), UUID.randomUUID(), FILE);
             list.add(today.minusDays(50), kept, FILE);
             // As after the first start. A bucket with a file and no marker needs a person.
             server.mark(test.users.asWorker(tx -> new InstallationDao().read(tx)).id());
-            Map<String, String> environment =
-                    BuiltService.environment(certificate.start(), database.pools());
-            environment.putAll(server.environment());
-            // With the defaults, 1 hour and 40 days, the younger file and entry would go too.
-            environment.put("DOCVAULT_UPLOAD_UNFINISHED", "2h");
-            environment.put("DOCVAULT_RETENTION_DELETE_LIST", "60d");
 
-            try (BuiltService service = BuiltService.start(environment)) {
-                waitFor(service, "object_purge_ended");
-                waitFor(service, "object_garbage_stopped");
-                assertTrue(
-                        service.outputNow()
-                                .contains(
-                                        "\"files\":2,\"withoutRow\":1,\"due\":0,\"otherKeys\":0,"
-                                                + "\"failureCode\":\"no_rows\""),
-                        service.allOutput());
+            try (BuiltService service = BuiltService.start(environment(database, server))) {
+                waitFor(service, "\"event\":\"object_purge_ended\"");
+                waitFor(service, ONE_WITHOUT_ROW);
                 assertEquals("2 0 2 1 0", test.counts(user));
                 assertEquals(
                         Set.of("o/" + young.name(), "o/" + unknown),
@@ -97,9 +88,20 @@ class ObjectPurgeAtStartTest {
         }
     }
 
-    private static void waitFor(BuiltService service, String event) throws Exception {
+    private Map<String, String> environment(OwnDatabase database, TestObjectStore server)
+            throws Exception {
+        Map<String, String> environment =
+                BuiltService.environment(certificate.start(), database.pools());
+        environment.putAll(server.environment());
+        // With the defaults, 1 hour and 40 days, the younger file and entry would go too.
+        environment.put("DOCVAULT_UPLOAD_UNFINISHED", "2h");
+        environment.put("DOCVAULT_RETENTION_DELETE_LIST", "60d");
+        return environment;
+    }
+
+    private static void waitFor(BuiltService service, String text) throws Exception {
         Instant end = Instant.now().plus(LIMIT);
-        while (!service.outputNow().contains("\"event\":\"" + event + "\"")) {
+        while (!service.outputNow().contains(text)) {
             assertTrue(Instant.now().isBefore(end), service.allOutput());
             Thread.sleep(200);
         }

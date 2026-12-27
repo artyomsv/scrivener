@@ -20,6 +20,8 @@ public class FileCheckDao {
     private static final String KNOWN =
             "SELECT object_name FROM vault.stored_object WHERE object_name = ANY (?)";
 
+    private static final String NOW = "SELECT now()";
+
     private static final String HAS_STORED =
             "SELECT EXISTS (SELECT 1 FROM vault.stored_object WHERE state = 'STORED')";
 
@@ -42,10 +44,7 @@ public class FileCheckDao {
 
     /** The clock of the database. */
     public Instant now(Tx tx) {
-        return tx.one(
-                        "SELECT now()",
-                        Binder.NONE,
-                        row -> row.getObject(1, OffsetDateTime.class).toInstant())
+        return tx.one(NOW, Binder.NONE, row -> row.getObject(1, OffsetDateTime.class).toInstant())
                 .orElseThrow();
     }
 }
