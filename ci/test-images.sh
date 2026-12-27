@@ -40,16 +40,18 @@ context_files() { # folder
 }
 
 test_context() {
-  local app=vault-service/build/quarkus-app file folder=$work/context
+  local app=vault-service/build/quarkus-app theme=deploy/keycloak/theme/docvault/login file folder=$work/context
   local good=(LICENSE NOTICE deploy/images/java.options deploy/images/docproc-root.py "build/licences/Maven~TEST~1.txt"
     ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
     "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
     deploy/keycloak/realm-docvault.json deploy/keycloak/refused-passwords.txt deploy/keycloak/start.sh
+    "$theme/TEST.ftl" "$theme/theme.properties" "$theme/messages/TEST.properties" "$theme/resources/css/TEST.css"
+    "$theme/resources/fonts/archivo.txt" "$theme/resources/fonts/TEST.woff2" "$theme/resources/img/TEST.svg"
     docproc/docproc/TEST.py docproc/docproc/TEST/TEST.py docproc/requirements.txt ci/licences/texts/Apache-2.0.txt
     job-contract/src/main/resources/contract/v1/TEST.schema.json
     deploy/ops/TEST.sh deploy/ops/TEST.sql deploy/postgres/TEST.sh deploy/postgres/pg_hba.conf web/nginx.conf web/start.sh)
   local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
-    deploy/keycloak/TEST-private.json deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt
+    deploy/keycloak/TEST-private.json "$theme/TEST-private.txt" "$theme/resources/fonts/TEST-private.txt" deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt
     docproc/.env docproc/docproc/TEST.pdf docproc/tests/TEST.py docproc/dev/requirements.txt ci/licences/known
     job-contract/src/main/resources/contract/v1/TEST.json
     deploy/postgres/TEST-private.txt ui/.env ui/TEST.pdf vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"

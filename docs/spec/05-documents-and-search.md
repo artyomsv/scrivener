@@ -120,7 +120,7 @@ Two requests at the same time must not both take the last place. So the transact
 ```
 
 1. Check the vault state, the fields, the type and L11, in this order. A size of 0 gives `invalid_field` with `sizeBytes: too_small`. The type is one of the three texts of 3.1, letter by letter.
-2. Clean the name: Unicode NFC; remove control and direction characters, line ends and halves of a character; keep only the text after the last `/` or `\`; no space at the start and the end; cut after L23. A name is never refused. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
+2. Clean the name: Unicode NFC; remove all signs that nobody sees (Unicode kinds "control" and "format", so also the signs without width and those that turn the direction of the text), line ends and halves of a character; keep only the text after the last `/` or `\`; each kind of space becomes a normal one; no space at the start and the end; cut after L23. `.` and `..` count as empty. The joiner U+200D is a sign of the kind "format" and goes too: a few pictures and scripts look different then, but the file is the same. A name is never refused. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
 3. In one transaction: lock the row of the vault, check L13, then L16 and L15, insert the upload in state `RECEIVING` with its data key, and a deletion task `PLANNED` for this upload, due after L18. A repeated request with the same key checks no limit again.
 
 Why a deletion task: the state of an upload is locked, so a background job cannot see which uploads are unfinished. The planned task is readable and holds the `sub` that the deletion needs.
@@ -129,7 +129,7 @@ One request announces one file. So one bad file never stops the others.
 
 ### 3.4 Step 2: send the content
 
-`PUT /api/uploads/{uploadId}/content`, `Content-Type: application/octet-stream`, `Content-Length` must be there and equal to `sizeBytes`.
+`PUT /api/uploads/{uploadId}/content`, `Content-Type: application/octet-stream`, `Content-Length` must be there and equal to `sizeBytes`. Before the first byte is read, the service checks L14, L11, the state of the upload and this length, in this order. A missing or other length gives `size_mismatch`.
 
 ```text
 request body
@@ -150,11 +150,13 @@ Rules:
 - No multipart, no temporary file, no `Files.*` call. The proxy must not buffer the body on disk: `proxy_request_buffering off` for this path (09).
 - Before the PUT to S3, a short transaction inserts the row in `vault.stored_object` as "not finished". So an object without an owner is always known, and `ObjectPurge` deletes it.
 - No database transaction is open while the stream runs.
+- A body without a new byte for 30 seconds, or one that needs more than 15 minutes, counts as a browser that stopped (part 03, section 7.3).
+- L14 is counted in the memory of the one instance (TD3).
 
 After the last byte, one transaction:
 
-1. Check the session row, lock the upload row, check that the state is `RECEIVING`, and check L15 again.
-2. Cancel the planned deletion task. If it already runs: `state_conflict`.
+1. Check the session row. Lock the row of the vault (`Vaults.holdRow` in `StoredObjects`), and only then the data key and the row of the upload (rule R4). With a new key of the vault: `vault_locked`. Check that the state is `RECEIVING`, and check L15 again.
+2. Cancel the planned deletion task in this same transaction, so a finished upload is never deleted by its old task. If it already runs, or if the upload is gone: `state_conflict`.
 3. Store the data key of the file, mark the stored object as finished.
 4. Write the upload content with hash, true size and state.
 5. Insert one document over all pages (8.1).
@@ -167,7 +169,7 @@ Then the service adds the document to the index and the change feed.
 |---|---|
 | Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | The vault is full at the end (L15) | `vault_full`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
-| Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once |
+| Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once, but only while it is still `RECEIVING` |
 | Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
 | Second PUT after success | `state_conflict` |
 | Two PUTs at the same time | The first end wins; the second gets `state_conflict` |
@@ -252,6 +254,7 @@ public interface DeleteList {
 - `wrong_bucket` is no fault of S3: it answered, but the marker of the bucket is missing or is not ours. `put`, `deleteAllVersions` and each write or deletion of the delete list give this fault and send nothing (02, section 12.4).
 - The guard also closes for the fault of one lost answer of S3, for about 5 s until the next question. An upload in this time gets 503 `service_unavailable` with `Retry-After: 5` before its first byte is read. Its row stays `RECEIVING`, so the browser may send the bytes again.
 - Each request is sent once. Time limits: connect 5 s, each wait for an answer 10 s, a whole call 15 s, a whole `put` 30 min (T). The browser sends the bytes of a `put` at the same time, and L18 is longer.
+- **Connections.** Each client of S3 has max 50 connections at the same time, the default of the AWS library 2.61.1. A `put` holds one as long as the browser sends, so 50 slow uploads of all users together take all of them. The next call waits max 10 s for a free one, and then it is `service_unavailable`.
 - Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
 - `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
 - `deleteAllVersions` asks for the versions again after the deletion. It ends only when the list is empty.
@@ -567,7 +570,7 @@ An **attribute** has the same marks as a value: `{ "value": ..., "state": "MACHI
 
 ### 8.2 Name
 
-At upload, the name is the file name without the ending. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
+At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
 
 ### 8.3 Intake rules for attributes
 

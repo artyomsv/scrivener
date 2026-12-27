@@ -10,6 +10,13 @@
 !deploy/keycloak/realm-docvault.json
 !deploy/keycloak/refused-passwords.txt
 !deploy/keycloak/start.sh
+!deploy/keycloak/theme/docvault/login/*.ftl
+!deploy/keycloak/theme/docvault/login/theme.properties
+!deploy/keycloak/theme/docvault/login/messages/*.properties
+!deploy/keycloak/theme/docvault/login/resources/css/*.css
+!deploy/keycloak/theme/docvault/login/resources/fonts/archivo.txt
+!deploy/keycloak/theme/docvault/login/resources/fonts/*.woff2
+!deploy/keycloak/theme/docvault/login/resources/img/*.svg
 !deploy/ops/*.sh
 !deploy/ops/*.sql
 !deploy/postgres/*.sh

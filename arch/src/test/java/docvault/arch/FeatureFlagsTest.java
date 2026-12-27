@@ -150,7 +150,8 @@ class FeatureFlagsTest extends ArchitectureTest {
         for (String path : repository.paths()) {
             boolean resources = path.contains("/src/main/resources/");
             if ((resources && path.matches(".*\\.(?:ya?ml|properties)"))
-                    || path.startsWith("deploy/")) {
+                    // A font is no text.
+                    || (path.startsWith("deploy/") && !path.equals(LoginThemeTest.FONT))) {
                 findings.addAll(flagsThatAreOn(path, repository.code(path)));
             }
         }
