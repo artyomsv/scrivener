@@ -110,6 +110,8 @@ public class VaultDao {
     /** Lets others add rows of this vault, but only one transaction at a time gets past it. */
     private static final String LOCK_MY_ROW = MY_ROW + " FOR NO KEY UPDATE";
 
+    private static final String LOCK_MY_FREE_ROW = LOCK_MY_ROW + " SKIP LOCKED";
+
     /**
      * Two requests can come at the same time. The second one waits for the first transaction. Then
      * it adds nothing, or it makes the vault when the first one failed. The state SETUP and the
@@ -145,6 +147,11 @@ public class VaultDao {
     /** The same, and no other transaction locks or changes it before this one ends. */
     public Optional<VaultRow> lockMyRow(Tx tx) {
         return tx.one(LOCK_MY_ROW, Binder.NONE, VaultDao::row);
+    }
+
+    /** The same without waiting. Empty also when another transaction has the row now. */
+    public Optional<VaultRow> lockMyFreeRow(Tx tx) {
+        return tx.one(LOCK_MY_FREE_ROW, Binder.NONE, VaultDao::row);
     }
 
     /** What tests the vault key of this vault, as this transaction sees it. */
@@ -302,7 +309,7 @@ public class VaultDao {
                 ref(row), VaultState.valueOf(row.getString("state")), row.getInt("version"));
     }
 
-    static VaultRef ref(ResultSet row) throws SQLException {
+    private static VaultRef ref(ResultSet row) throws SQLException {
         return new VaultRef(new VaultId(row.getObject("id", UUID.class)), row.getInt("epoch"));
     }
 }

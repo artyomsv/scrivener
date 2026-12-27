@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * Does the next steps of all deletion tasks whose time has come (docs/spec/README.md, section
@@ -151,12 +152,17 @@ public class DeletionRun implements AutoCloseable {
                 }
             } catch (ObjectStoreException e) {
                 faults.add(e);
-                faults.isStorageAway = e.fault() == StoreFault.UNREACHABLE;
+                faults.isStorageAway =
+                        isAway(e) || Stream.of(e.getSuppressed()).anyMatch(DeletionRun::isAway);
             } catch (RuntimeException e) {
                 faults.add(e);
             }
         }
         return tasks.size() == PART ? tasks.getLast().id() : null;
+    }
+
+    private static boolean isAway(Throwable failure) {
+        return failure instanceof ObjectStoreException e && e.fault() == StoreFault.UNREACHABLE;
     }
 
     private boolean canWork() {

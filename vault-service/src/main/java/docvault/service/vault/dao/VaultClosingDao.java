@@ -4,20 +4,19 @@ import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import jakarta.inject.Singleton;
 import java.util.List;
-import java.util.Optional;
 
 /** The statements that take the keys of a whole vault away (docs/spec/02, section 14.2). */
 @Singleton
 public class VaultClosingDao {
 
     /**
-     * Stronger than the lock of other work: it also waits for each transaction that adds a row of
+     * Stronger than the lock of other work: it is also refused while a transaction adds a row of
      * this vault, for example a data key.
      */
-    private static final String HOLD =
+    private static final String HOLD_FREE =
             """
-            SELECT id, epoch FROM vault.vault
-             WHERE owner_sub = current_setting('docvault.sub') FOR UPDATE
+            SELECT 1 FROM vault.vault
+             WHERE owner_sub = current_setting('docvault.sub') FOR UPDATE SKIP LOCKED
             """;
 
     private static final String CLOSE =
@@ -37,9 +36,9 @@ public class VaultClosingDao {
                     "DELETE FROM vault.old_vault_key WHERE vault_id = ?",
                     "DELETE FROM vault.unlock_method WHERE vault_id = ?");
 
-    /** Locks the row of the own vault until the transaction ends. Empty when there is none. */
-    public Optional<VaultRef> hold(Tx tx) {
-        return tx.one(HOLD, Binder.NONE, VaultDao::ref);
+    /** Locks the row of the own vault. False when it is not free, or when there is none. */
+    public boolean holdFree(Tx tx) {
+        return tx.one(HOLD_FREE, Binder.NONE, row -> row.getInt(1)).isPresent();
     }
 
     /** The caller holds the vault. */

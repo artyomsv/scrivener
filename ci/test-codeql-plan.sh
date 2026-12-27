@@ -3,6 +3,8 @@
 # Then each planted fault in a copy of the script must turn the named case red.
 # shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$commit".
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 script=${SCRIPT:-$(dirname "$self")/codeql-plan.sh}

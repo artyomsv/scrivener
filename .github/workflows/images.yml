@@ -110,12 +110,7 @@ jobs:
       - name: Check the reports of the browser tests before the upload
         id: browser-reports
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          if ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"; then
-            echo "upload=yes" >>"$GITHUB_OUTPUT"
-          else
-            echo "::warning title=Reports::The reports of the browser tests are not uploaded"
-          fi
+        run: ci/report-upload.sh "Reports of the browser tests" e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"
       - name: Keep the reports of the browser tests
         if: ${{ !cancelled() && steps.browser-reports.outputs.upload == 'yes' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -189,12 +184,7 @@ jobs:
       - name: Check the pictures of the component page before the upload
         id: component-pictures
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          if ci/report-guard.sh e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"; then
-            echo "upload=yes" >>"$GITHUB_OUTPUT"
-          else
-            echo "::warning title=Reports::The pictures of the component page are not uploaded"
-          fi
+        run: ci/report-upload.sh "Pictures of the component page" e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"
       - name: Keep the pictures of the component page
         if: ${{ !cancelled() && steps.component-pictures.outputs.upload == 'yes' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -327,6 +327,7 @@ Access column: **V** = row-level security by vault. **U** = row-level security b
 | `audit.access_log` | `accesslog` | U by `LogUserId`, insert only | Access log |
 | `ops.runner_state` | `ops` | S | Last sign of life, version and signature age of each runner |
 | `ops.installation` | `storage` | S | The ID of this installation, for the marker of each bucket. One row, no user content, so no row-level security |
+| `ops.unknown_object` | `storage` | S | Since when an object in the bucket has no row. Random names, no user and no vault, so no row-level security |
 | `ops.flyway_schema_history` | `db` | S | Flyway |
 
 Database roles:
@@ -708,7 +709,7 @@ Rules:
 | `virus_found` | no | The file has a virus |
 | `signatures_too_old` | yes | The virus scan is not ready |
 | `file_type_refused` | no | Not a PDF, JPEG or PNG |
-| `file_has_password` | no | The PDF has a password, or it is locked against changes |
+| `file_has_password` | no | The PDF, or a file inside it, has a password or is locked against changes |
 | `file_damaged` | no | The file cannot be read |
 | `too_many_pages` | no | More pages than the limit |
 | `page_too_large` | no | A page is too large |
@@ -814,7 +815,7 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 422 | `vault_full` | Size or document limit of the vault |
 | 422 | `too_many_documents` | More documents than an agent run allows |
 | 422 | `year_not_supported` | The pack has no return for this year, does not take this year at all, or is not enabled |
-| 423 | `vault_locked` | The vault is not open in this browser. The UI shows the unlock page, never the login |
+| 423 | `vault_locked` | The vault is not open in this browser. The UI shows the unlock page, never the login. Only after the activity call it asks `/api/me` first (part 08, section 4) |
 | 429 | `too_many_requests` | With `Retry-After` |
 | 429 | `ai_limit_reached` | Monthly AI limit |
 | 500 | `internal_error` | |
@@ -870,7 +871,7 @@ GET /api/changes?after=00000000-0000-4000-8000-000000000000-0
 - There is one feed because there is one instance (TD3). With a second one, a browser would not hear the changes that the other one made.
 - Interval (T): 3 seconds while a job of the user is active, else 15 seconds. No polling in a hidden tab; one request when the tab becomes visible. After an error: pause doubles up to 60 seconds, with a random part.
 - **Polling never extends the idle time.** Only requests with `X-Docvault-Activity: user` do, and never more than the total time.
-- When `appState` is not `OPEN`, or a request gets `vault_locked`, the browser clears all opened data at once and tells other tabs (`BroadcastChannel` name `docvault`).
+- When `appState` is not `OPEN`, or a request gets `vault_locked` (for the activity call: part 08, section 4), the browser clears all opened data at once and tells other tabs (`BroadcastChannel` name `docvault`).
 
 ---
 
@@ -1006,9 +1007,12 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L73 | Delete list is kept | 40 days | `retention.delete-list` | `vault-service` |
 | L74 | Old S3 objects after "lost or stolen" | 35 days | `retention.old-objects` | `vault-service` |
 | L75 | Blocks of one page | 5,000 | fixed in the schema of the page set | `docproc`, `vault-service` |
-| L76 | An S3 object without a row is due after | 7 days | - | `vault-service` |
+| L76 | An S3 object without a row is due when its row is missing, and the object is there, for more than | 7 days | - | `vault-service` |
 | L77 | No S3 object without a row is due after a new marker of the bucket for | 35 days | - | `vault-service` |
 | L78 | S3 objects without a row that are no reason to stop | 3, or 1% of all objects, but not more than 20 | - | `vault-service` |
+| L79 | A broken count of the S3 objects gets a log line of its own when the last full count is older than | 3 days | - | `vault-service` |
+| L80 | The wait of all S3 objects without a row starts again when the last full count is older than | 2 days | - | `vault-service` |
+| L81 | S3 objects without a row whose wait is remembered | 1,000 | - | `vault-service` |
 
 ---
 
@@ -1176,7 +1180,7 @@ Rules:
 12. A line with two columns (state tax and federal tax) is two guide fields. Their IDs end in `.state` and `.federal`.
 13. If the current corpus release has no approved source for a `sourceNeedId` of a `READY` field, the package `period` lowers the field to `NEEDS_CHECK`.
 14. A pack uses only `java.lang`, `java.math`, `java.text`, `java.time`, `java.util` with `function`, `regex` and `stream`, and `docvault.pack`. T-ARC-35 finds each other package, and also what breaks the first sentence of this section inside of these, for example `now()`, `Random`, `System` or the default language and time zone of the computer.
-15. The records refuse a wrong form with an `IllegalArgumentException`, and its text never holds a value: an empty text, a currency that is not three capital letters, a `YearFacts.year` outside 1900 to 2100, an unknown `Finding.kind` or `PersonFact.role`, an `Operand` against rule 10, `money` in a `ValueFact` that is not `MONEY`, a number of unchecked values below 0, a `SourceNeed` that ends before it starts, a `ListRow` with a receiver and a `nameKey`, a `ListRow` with a document that its `Attachment` does not name. They copy each list. The core checks all else (rule 5).
+15. The records refuse a wrong form with an `IllegalArgumentException`, and its text never holds a value: an empty text (only an `UNCLEAR` value can have none, because nobody could read it), a currency that is not three capital letters, a `YearFacts.year` outside 1900 to 2100, an unknown `Finding.kind` or `PersonFact.role`, an `Operand` against rule 10, `money` in a `ValueFact` that is not `MONEY`, a number of unchecked values below 0, a `SourceNeed` that ends before it starts, a `ListRow` with a receiver and a `nameKey`, a `ListRow` with a document that its `Attachment` does not name. They copy each list. The core checks all else (rule 5).
 16. `ownEntries(year)` lists each own entry that a return of this year can hold, each by its full ID. The core learns the valid IDs only from this list. It compares two things with it: the entries of `PATCH /api/filings/{filingId}` (03, section 14) and a proposal `OWN_ENTRY` (06, section 14.2). `money` = true: the entry holds an amount and no text. False: a text and no amount. No ID is twice in the list or also in `fields()`. A year without a return gives an empty list.
 17. The core does not know which words or numbers a text of an own entry may hold. The pack treats a text that it cannot read like a missing entry, so the line is `NEEDS_CHECK`.
 18. A new version of a pack can drop an own entry. A stored entry with an ID that is no longer in the list stays in the return, but `guide` does not get it. The return is not `READY` until the user removes it. So no typed amount disappears in silence.

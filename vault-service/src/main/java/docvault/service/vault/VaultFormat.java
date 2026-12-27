@@ -3,6 +3,8 @@ package docvault.service.vault;
 import docvault.service.content.ContentRefusedException;
 import docvault.service.content.PaddedJson;
 import docvault.service.content.RecordFormat;
+import java.util.Optional;
+import java.util.UUID;
 
 /** The locked content of {@code vault.vault} (part 02, section 9). */
 public final class VaultFormat implements RecordFormat<VaultContentV1> {
@@ -10,6 +12,11 @@ public final class VaultFormat implements RecordFormat<VaultContentV1> {
     @Override
     public String recordType() {
         return "vault";
+    }
+
+    @Override
+    public Optional<UUID> parentOf(VaultContentV1 content) {
+        return Optional.empty();
     }
 
     @Override

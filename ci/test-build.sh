@@ -3,6 +3,8 @@
 # Docker. A small script stands for ci/licence-check.sh, which has its own test and loads much.
 # shellcheck disable=SC2016 # Texts for the made programs.
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 cd "$(dirname "$0")/.."
 
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1

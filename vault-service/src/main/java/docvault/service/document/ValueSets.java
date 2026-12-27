@@ -41,6 +41,10 @@ public class ValueSets {
      * <p>The row of the vault comes first (docs/spec/02, rule R4). The trigger of the data keys
      * wants it too, and at that time this transaction already holds the document.
      *
+     * <p>So the caller holds no upload and no document yet, or it already holds the row of the
+     * vault. The intake of a job locks the upload, so it must take the row of the vault before that
+     * (docs/spec/05, section 6.5).
+     *
      * @param version one more than the one that the user saw. 1 for the first values
      * @param content names its document
      */
@@ -71,15 +75,9 @@ public class ValueSets {
         return values.all(tx, ref, document).stream().map(row -> open(vault, row)).toList();
     }
 
-    /**
-     * The column with the document is readable, so somebody with the database can change it. The
-     * locked content says which document is the right one.
-     */
     private ValueSet open(OpenVault vault, LockedValueSet row) {
-        ValueSetContentV1 content = records.open(vault, FORMAT, row.record());
-        if (!content.documentId().equals(row.documentId().value())) {
-            throw new Refusal(ErrorCode.INTERNAL_ERROR);
-        }
+        ValueSetContentV1 content =
+                records.openBelow(vault, FORMAT, row.record(), row.documentId().value());
         return new ValueSet(row.record().version(), content);
     }
 }

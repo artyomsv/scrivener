@@ -44,6 +44,16 @@ public class Vaults {
         return dao.lockMyRow(tx).map(vault -> vault.ref().id());
     }
 
+    /**
+     * The same for background work, which can come again later. It does not wait, so one busy vault
+     * does not hold the work for the others.
+     *
+     * @return false when another transaction has the row now, or when there is no vault
+     */
+    public boolean holdFreeRow(Tx tx) {
+        return dao.lockMyFreeRow(tx).isPresent();
+    }
+
     /** The state of the vault of the user of this transaction. Empty when this user has none. */
     public Optional<VaultState> myState(Tx tx) {
         return dao.myState(tx);

@@ -33,10 +33,12 @@ import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -64,6 +66,9 @@ class DeletedAccountStopTest {
             SELECT concat_ws(' ', u.state, t.step, t.state)
               FROM vault.app_user u JOIN vault.deletion_task t ON t.sub = u.sub
             """;
+
+    /** Shorter than the lock limit of the role. */
+    private static final long SECONDS = 4;
 
     private static UnlockUsers users;
 
@@ -141,34 +146,41 @@ class DeletedAccountStopTest {
                         sub, tx -> tx.list(BOTH, Binder.NONE, row -> row.getString(1))));
     }
 
-    /** Else a data key could come after the step that says that none is left. */
-    @Test
-    void theStepsWaitForWorkThatAddsAKey() throws Exception {
+    /**
+     * Else a data key could come after the step that says that none is left. The round does not
+     * wait for the vault, because the deletions of others come after it.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aStepComesAgainAfterWorkThatAddsAKey(boolean isLockedOut) throws Exception {
         account.askAndWait();
+        if (isLockedOut) {
+            assertThrows(Stopped.class, () -> round.run(user.sub, stopAtTheKeys()));
+        }
+        String before = user.texts(ClosingAccount.TASK).getFirst();
 
-        whileARoundWaits(tx -> {
-            VaultRef vault = new VaultDao().mine(tx).orElseThrow();
-            DataKeyName name =
-                    new DataKeyName("vault", vault.id().value(), ContentPart.CONTENT, 99);
-            new DataKeyDao().add(tx, vault, name, new byte[61]);
-        });
+        List<JsonObject> lines =
+                users.connection.asUser(
+                        user.sub,
+                        tx -> {
+                            addKey(tx);
+                            return roundInTime();
+                        });
 
+        assertEquals(isLockedOut ? "LOCKED_OUT RUNNING" : "NEW PLANNED", before);
+        assertEquals(List.of(before), user.texts(ClosingAccount.TASK));
+        assertEquals(List.of("2 1 2"), user.texts(ClosingAccount.KEYS));
+        assertFalse(account.hasEntry());
+        assertFalse(lines.toString().contains("deletion_run_failed"), "a busy vault is no fault");
+        round.run(user.sub);
         account.assertKeysAreGone();
     }
 
     @Test
     void aStopBeforeTheKeysIsMadeGood() throws Exception {
         account.askAndWait();
-        VaultClosing stopping =
-                new VaultClosing(new VaultClosingDao()) {
-                    @Override
-                    public void deleteKeys(Tx tx, VaultRef vault) {
-                        super.deleteKeys(tx, vault);
-                        throw new Stopped();
-                    }
-                };
 
-        assertThrows(Stopped.class, () -> round.run(user.sub, stopping));
+        assertThrows(Stopped.class, () -> round.run(user.sub, stopAtTheKeys()));
         account.assertNothingHappened("LOCKED_OUT RUNNING");
 
         round.run(user.sub);
@@ -228,6 +240,35 @@ class DeletedAccountStopTest {
 
     private static void stop() {
         throw new Stopped();
+    }
+
+    private static VaultClosing stopAtTheKeys() {
+        return new VaultClosing(new VaultClosingDao()) {
+            @Override
+            public void deleteKeys(Tx tx, VaultRef vault) {
+                super.deleteKeys(tx, vault);
+                throw new Stopped();
+            }
+        };
+    }
+
+    private static void addKey(Tx tx) {
+        VaultRef vault = new VaultDao().mine(tx).orElseThrow();
+        DataKeyName name = new DataKeyName("vault", vault.id().value(), ContentPart.CONTENT, 99);
+        new DataKeyDao().add(tx, vault, name, new byte[61]);
+    }
+
+    /** What the round writes to the log. It must end while the caller still holds the vault. */
+    private List<JsonObject> roundInTime() {
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            return thread.submit(() -> LogLines.of(() -> round.run(user.sub)))
+                    .get(SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IllegalStateException("the round waits for the busy vault", e);
+        }
     }
 
     /** The round waits for the open transaction of "work", and goes on after its end. */

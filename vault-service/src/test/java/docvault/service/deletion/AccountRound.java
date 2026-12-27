@@ -6,6 +6,8 @@ import docvault.service.deletion.dao.DeletionPickDao;
 import docvault.service.session.VaultLock;
 import docvault.service.storage.Storage;
 import docvault.service.vault.VaultClosing;
+import docvault.service.vault.Vaults;
+import docvault.service.vault.dao.VaultDao;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.List;
@@ -33,8 +35,9 @@ public class AccountRound {
     }
 
     /** With another way to end the vault, for example one that stops. */
-    public void run(String sub, VaultClosing vaults) {
-        run(sub, new AccountSteps(sql, vaults, lock, new AccountStepDao(), storage));
+    public void run(String sub, VaultClosing closing) {
+        Vaults vaults = new Vaults(new VaultDao());
+        run(sub, new AccountSteps(sql, vaults, closing, lock, new AccountStepDao(), storage));
     }
 
     /** As two threads that have read the tasks at the same time. */

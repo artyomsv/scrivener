@@ -459,6 +459,9 @@
           "language": {
             "$ref": "#/components/schemas/Language"
           },
+          "loginMark": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },

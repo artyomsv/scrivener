@@ -5,7 +5,6 @@ import docvault.service.vault.dao.VaultClosingDao;
 import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import java.util.Optional;
 
 /** The end of a vault whose account is deleted (docs/spec/02, section 14.2). */
 @Singleton
@@ -19,11 +18,13 @@ public class VaultClosing {
     }
 
     /**
-     * Holds the own vault until the transaction ends, and waits for all work that still adds rows
-     * to it. Empty when this user has none.
+     * Holds the own vault until the transaction ends, and does not wait for it.
+     *
+     * @return false when other work has it now, also work that only adds a row to it. Also when
+     *     this user has no vault
      */
-    public Optional<VaultRef> hold(Tx tx) {
-        return dao.hold(tx);
+    public boolean holdFree(Tx tx) {
+        return dao.holdFree(tx);
     }
 
     /**

@@ -17,6 +17,7 @@ import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,8 +27,11 @@ import java.util.function.Supplier;
 
 /**
  * The steps of a deletion of an upload or a document (docs/spec/02, section 14.1): keys and rows,
- * then the files, then the delete list. Each step can run twice, and two threads can work on one
+ * then the delete list, then the files. Each step can run twice, and two threads can work on one
  * task. After a stop the next run goes on where the database says.
+ *
+ * <p>The entry comes before the files, because a restore reads only the list: without the entry it
+ * would bring the record back. S3 can be slow, and a file can be on its way for an hour.
  *
  * <p>All SQL has the user of the task, so row-level security also holds here. The worker role only
  * finds the task.
@@ -37,6 +41,9 @@ public class DeletionSteps implements DeletionRun.Steps {
 
     /** The most files between two transactions (docs/spec/02, section 14.2). */
     static final int PART = 500;
+
+    /** The one of the alarm "Deletion late" (docs/spec/09, section 19.1). */
+    static final Duration LATE = Duration.ofHours(24);
 
     private final Sql sql;
     private final Vaults vaults;
@@ -86,10 +93,39 @@ public class DeletionSteps implements DeletionRun.Steps {
         if (task.step() == DeletionStep.NEW && !deleteRows(task)) {
             return;
         }
-        if (task.step() != DeletionStep.OBJECTS && !deleteFiles(task)) {
-            return;
+        Optional<ObjectStoreException> unlisted = tryToList(task);
+        if (task.step() != DeletionStep.OBJECTS) {
+            try {
+                deleteFiles(task);
+            } catch (RuntimeException e) {
+                // The log shows one fault. Without its entry a record can come back, so this one.
+                unlisted.ifPresent(fault -> {
+                    fault.addSuppressed(e);
+                    throw fault;
+                });
+                throw e;
+            }
         }
-        addToList(task);
+        unlisted.ifPresent(fault -> {
+            throw fault;
+        });
+    }
+
+    /**
+     * A list that takes no entry does not keep the files. But the task stays until the entry is
+     * there.
+     */
+    private Optional<ObjectStoreException> tryToList(DeletionTask task) {
+        try {
+            addToList(task);
+            return Optional.empty();
+        } catch (ObjectStoreException e) {
+            // Each call for a file would wait for the same time limit.
+            if (e.fault() == StoreFault.UNREACHABLE) {
+                throw e;
+            }
+            return Optional.of(e);
+        }
     }
 
     @Override
@@ -99,12 +135,22 @@ public class DeletionSteps implements DeletionRun.Steps {
         }
     }
 
-    /** False when the task was cancelled, or when another thread has done this step. */
+    /**
+     * False when the task was cancelled, or when another thread has done this step. Also when the
+     * vault is busy, for example with a key change: then the task waits for the next round.
+     *
+     * @throws VaultBusyException when this went on until the deletion was late. So the log says it
+     */
     private boolean deleteRows(DeletionTask task) {
         return sql.asKnownUser(
                 task,
                 tx -> {
                     Optional<VaultRef> vault = vaultOf(tx, task);
+                    // A busy vault is not gone. Else the task would end, and the record would stay.
+                    if (vault.isPresent() && !vaults.holdFreeRow(tx)) {
+                        requireNotLate(tx, task);
+                        return false;
+                    }
                     vault.ifPresent(found -> lock(tx, found, task));
                     if (!tasks.startRows(tx, task.id())) {
                         return false;
@@ -112,6 +158,12 @@ public class DeletionSteps implements DeletionRun.Steps {
                     vault.ifPresent(found -> delete(tx, found, task));
                     return true;
                 });
+    }
+
+    private void requireNotLate(Tx tx, DeletionTask task) {
+        if (tasks.isLate(tx, task.id(), LATE)) {
+            throw new VaultBusyException();
+        }
     }
 
     private void lock(Tx tx, VaultRef vault, DeletionTask task) {
@@ -139,27 +191,30 @@ public class DeletionSteps implements DeletionRun.Steps {
 
     /**
      * Deletes all marked files of the vault whose time has come. The rows of the target are gone,
-     * so nothing says which of them belonged to it.
+     * so nothing says which of them belonged to it. When a file is left, the task stays.
      *
-     * @return false when a file is left
+     * @throws VaultBusyException when a file is left, the vault is busy, and the deletion is late
      */
-    private boolean deleteFiles(DeletionTask task) {
+    private void deleteFiles(DeletionTask task) {
         boolean more = true;
         while (more) {
             List<DueFile> due = inVault(task, List.of(), (tx, vault) -> nextFiles(tx, vault, task));
             deleteFiles(task, due);
             more = due.size() == PART;
         }
-        return sql.asKnownUser(
+        sql.asKnownUser(
                 task,
                 tx -> {
-                    if (vaultOf(tx, task)
-                            .filter(vault -> isFileLeft(tx, vault, task))
-                            .isPresent()) {
-                        return false;
+                    boolean isLeft =
+                            vaultOf(tx, task)
+                                    .filter(vault -> isFileLeft(tx, vault, task))
+                                    .isPresent();
+                    if (!isLeft) {
+                        tasks.setObjectsGone(tx, task.id());
+                    } else if (!vaults.holdFreeRow(tx)) {
+                        requireNotLate(tx, task);
                     }
-                    tasks.setObjectsGone(tx, task.id());
-                    return true;
+                    return isLeft;
                 });
     }
 
@@ -171,9 +226,12 @@ public class DeletionSteps implements DeletionRun.Steps {
                         && files.isLeft(tx, vault, task.targetId()));
     }
 
-    /** A write to the target that nobody ended is marked as soon as it is old enough. */
+    /**
+     * A write to the target that nobody ended is marked as soon as it is old enough. In a busy
+     * vault this waits for the next round, and the task stays.
+     */
     private List<DueFile> nextFiles(Tx tx, VaultRef vault, DeletionTask task) {
-        if (task.target() == DeletionTarget.UPLOAD) {
+        if (task.target() == DeletionTarget.UPLOAD && vaults.holdFreeRow(tx)) {
             rows.deleteFiles(tx, vault, new UploadId(task.targetId()));
         }
         return files.due(tx, vault, PART);
@@ -211,7 +269,7 @@ public class DeletionSteps implements DeletionRun.Steps {
         return failure.fault() != StoreFault.OTHER;
     }
 
-    /** A stop between the file and the row writes the entry again. This does no harm. */
+    /** A stop between the entry and the row writes the entry again. This does no harm. */
     private void addToList(DeletionTask task) {
         Optional<Instant> now = sql.asKnownUser(task, tx -> tasks.timeToList(tx, task.id()));
         if (now.isEmpty()) {
@@ -222,7 +280,7 @@ public class DeletionSteps implements DeletionRun.Steps {
         sql.asKnownUser(
                 task,
                 tx -> {
-                    tasks.setDone(tx, task.id());
+                    tasks.setListed(tx, task.id());
                     return true;
                 });
     }
@@ -232,7 +290,10 @@ public class DeletionSteps implements DeletionRun.Steps {
                 task, tx -> vaultOf(tx, task).map(vault -> work.apply(tx, vault)).orElse(without));
     }
 
-    /** Empty when the vault is gone, and with it each row that the task could delete. */
+    /**
+     * Empty when the vault is gone, and with it each row that the task could delete. It takes no
+     * lock, so a busy vault is found too.
+     */
     private Optional<VaultRef> vaultOf(Tx tx, DeletionTask task) {
         Optional<VaultRef> vault = vaults.mine(tx);
         if (vault.isPresent() && !vault.map(VaultRef::id).equals(task.vault())) {
