@@ -16,13 +16,13 @@ import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.LockedRecord;
+import docvault.service.vault.OpenedRecord;
 import docvault.service.vault.TestUnlock;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -112,7 +112,7 @@ class ReadSecretsTest {
                 DocumentView.of(
                         new LockedDocument(new UploadId(id), Instant.EPOCH, false, record(id)),
                         DocumentRows.wholeFile(id, NAME),
-                        Optional.empty());
+                        OpenedRecord.damaged());
 
         assertEquals(NAME, view.name());
         assertEquals("DocumentView[" + id + ", v1]", view.toString());
