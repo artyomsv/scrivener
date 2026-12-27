@@ -97,10 +97,12 @@ public final class TestKeys {
     }
 
     static byte[] seal(VaultRef vault, MethodId id, byte[] publicKey, byte[] content) {
+        return seal(vault, vault.epoch(), id, publicKey, content);
+    }
+
+    static byte[] seal(VaultRef vault, int epoch, MethodId id, byte[] publicKey, byte[] content) {
         return SUITE.seal(
-                publicKey,
-                content,
-                new SealContext.Method(vault.id().value(), id.value(), vault.epoch()));
+                publicKey, content, new SealContext.Method(vault.id().value(), id.value(), epoch));
     }
 
     private static byte[] lockContent(Tx tx, VaultRow vault, KeyBytes vaultKey) {

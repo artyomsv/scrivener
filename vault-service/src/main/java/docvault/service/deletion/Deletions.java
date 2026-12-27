@@ -41,6 +41,17 @@ public class Deletions {
     }
 
     /**
+     * The caller deletes the row of the method and its sealed key in this transaction. Without the
+     * entry in the delete list, a restore would bring the method back. After a restore the entry is
+     * there, and its planned task ends here (docs/spec/01, section 6.2).
+     */
+    public void methodGoes(Tx tx, VaultRef vault, UUID method) {
+        if (!tasks.finishPlanned(tx, vault, DeletionTarget.UNLOCK_METHOD, method)) {
+            tasks.addWithoutFiles(tx, vault, DeletionTarget.UNLOCK_METHOD, method);
+        }
+    }
+
+    /**
      * The caller deletes the keys and the rows of the record in this transaction. The deletion of
      * the objects and the entry in the delete list follow. A planned deletion of the same record
      * ends here, so the list gets one entry. When an upload went with its last document, the caller

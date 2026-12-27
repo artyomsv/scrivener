@@ -48,6 +48,23 @@ class MethodLists {
             return with(id, MethodState.ACTIVE, Optional.empty());
         }
 
+        /** This one is ACTIVE, and the ACTIVE one of its kind is gone. */
+        OurList replacedBy(MethodId id) {
+            Optional<MethodKind> kind =
+                    methods.stream()
+                            .filter(one -> one.id().equals(id))
+                            .map(StoredMethod::kind)
+                            .findFirst();
+            return new OurList(
+                            vault,
+                            methods.stream()
+                                    .filter(one ->
+                                            one.id().equals(id)
+                                                    || !kind.equals(Optional.of(one.kind())))
+                                    .toList())
+                    .activated(id);
+        }
+
         List<StoredMethod> methods() {
             return methods;
         }

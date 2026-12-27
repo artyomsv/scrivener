@@ -45,6 +45,7 @@ public class PeriodResource {
     @GET
     @Path("/{periodId}")
     @Needs(State.V)
+    @SpecialErrors(ErrorCode.OLD_KEY_MISSING)
     @Operation(operationId = "periodGet")
     public PeriodView read(@PathParam("periodId") UUID periodId) {
         return periods.read(new PeriodId(periodId));

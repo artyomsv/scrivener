@@ -11,6 +11,7 @@ import jakarta.inject.Singleton;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -38,10 +39,10 @@ public class KeyChangeDao {
               FROM vault.key_change WHERE vault_id = ? ORDER BY new_epoch DESC LIMIT 1
             """;
 
-    private static final String OLD_KEY =
+    private static final String OLD_KEYS =
             """
             SELECT old_epoch, new_epoch, locked_key FROM vault.old_vault_key
-             WHERE vault_id = ? AND new_epoch = ?
+             WHERE vault_id = ? ORDER BY old_epoch
             """;
 
     private static final String ADD_DONE =
@@ -100,11 +101,14 @@ public class KeyChangeDao {
                 KeyChangeDao::readChange);
     }
 
-    /** The old key of the running key change. Empty when no row needs it any more. */
-    public Optional<OldVaultKey> oldKey(Tx tx, VaultRef vault) {
-        return tx.one(
-                OLD_KEY,
-                change(vault),
+    /**
+     * All old keys of the vault, also those that no running key change needs. The epochs in them
+     * prove nothing.
+     */
+    public List<OldVaultKey> oldKeys(Tx tx, VaultRef vault) {
+        return tx.list(
+                OLD_KEYS,
+                statement -> statement.setObject(1, vault.id().value()),
                 row ->
                         new OldVaultKey(
                                 row.getInt("old_epoch"),
