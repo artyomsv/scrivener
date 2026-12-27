@@ -442,7 +442,7 @@ Phone
 |---|---|
 | P01 | Only the name of the app. Its footer stands after `main` |
 | P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
-| Any other page as long as nobody knows the user | The same |
+| Any other page as long as nobody knows the user | Only the name of the app, without a link or a button. The page can still go to P01 or P03, and a button that goes away during a press does nothing. With a start screen (X1 to X3) or "Page not found": as in the row of P31 |
 | Any other page with `OPEN` | The whole navigation |
 | Any other page with `NO_VAULT`, `SETUP`, `LOCKED` or `CLOSING` | The navigation of the row "Locked or in set-up" |
 
