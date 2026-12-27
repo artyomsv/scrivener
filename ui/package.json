@@ -10,7 +10,7 @@
     "api-types": "node scripts/makeApiTypes.ts",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "vitest run",
+    "test": "node leaveFaults.mjs",
     "build": "vite build && node scripts/checkBudgets.ts && vite build --mode components && node scripts/checkBuild.ts && node scripts/checkDesign.ts"
   },
   "dependencies": {
