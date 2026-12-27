@@ -46,6 +46,24 @@ class LoginThemeTest extends ArchitectureTest {
                             + "|no_?esc|no_?auto_?esc|output_?format|[<\\[]#ftl"
                             + "|\\?\\s*(?:eval|interpret)");
 
+    /** The rule must find each of these lines at the start of our page. */
+    private static final List<String> BAD_LINES =
+            List.of(
+                    "${msg(\"TEST\")?no_esc}",
+                    "<#ftl auto_esc=false>",
+                    "<#ftl output_format=\"plainText\">",
+                    "[#ftl]",
+                    "<#noautoesc>TEST</#noautoesc>",
+                    "<script>TEST</script>",
+                    "<iframe>",
+                    "<object>",
+                    "<embed>",
+                    "<base>",
+                    "<meta>",
+                    "${\"TEST\"? eval}",
+                    "<@(\"TEST\"? interpret) />",
+                    "<b onclick=\"TEST\">TEST</b>");
+
     /** The texts of one row are equal, so the text does not tell that a login is locked. */
     private static final List<List<String>> EQUAL =
             List.of(
@@ -61,37 +79,27 @@ class LoginThemeTest extends ArchitectureTest {
     @Override
     Rule rule() {
         Repository repository = Repository.ofThisBuild();
+        return new Rule("T-ARC-45", LoginThemeTest::check, faults(repository), List.of());
+    }
+
+    private static List<PlantedFault> faults(Repository repository) {
         String page = repository.text(PAGE);
         String german = repository.text(GERMAN);
-        return new Rule(
-                "T-ARC-45",
-                LoginThemeTest::check,
+        String compose = repository.text(COMPOSE);
+        List<PlantedFault> faults = new ArrayList<>();
+        BAD_LINES.forEach(line -> faults.add(new PlantedFault(PAGE, line + "\n" + page)));
+        faults.addAll(
                 List.of(
                         new PlantedFault(TOKENS, ":root { --TEST: 0; }\n"),
                         new PlantedFault(MARK, "<svg></svg>\n"),
                         new PlantedFault(LOGIN + "resources/js/TEST.js", "let test = 0;\n"),
-                        new PlantedFault(PAGE, page + "${msg(\"TEST\")?no_esc}\n"),
-                        new PlantedFault(PAGE, page + "<#noautoesc>TEST</#noautoesc>\n"),
                         new PlantedFault(FIELDS, "${msg(\"TEST\")?no_esc}\n"),
                         new PlantedFault(LOGIN + "login.ftl", "${msg(\"TEST\")?no_esc}\n"),
-                        new PlantedFault(PAGE, "<#ftl auto_esc=false>\n" + page),
-                        new PlantedFault(PAGE, "<#ftl output_format=\"plainText\">\n" + page),
-                        new PlantedFault(PAGE, "[#ftl]\n" + page),
                         new PlantedFault(
-                                LOGIN + "resources/css/TEST.css",
-                                "@import \"https://canary.test/\";\n"),
+                                LOGIN + "resources/css/TEST.css", "@import \"TEST.css\";\n"),
                         new PlantedFault(LOGIN + "resources/img/TEST.svg", "<script></script>\n"),
                         new PlantedFault(LOGIN + "resources/fonts/TEST.woff2", "TEST\n"),
-                        new PlantedFault(PAGE, page + "<script>TEST</script>\n"),
-                        new PlantedFault(PAGE, page + "<iframe>\n"),
-                        new PlantedFault(PAGE, page + "<object>\n"),
-                        new PlantedFault(PAGE, page + "<embed>\n"),
-                        new PlantedFault(PAGE, page + "<base>\n"),
-                        new PlantedFault(PAGE, page + "<meta>\n"),
-                        new PlantedFault(PAGE, page + "${\"TEST\"? eval}\n"),
-                        new PlantedFault(PAGE, page + "<@(\"TEST\"? interpret) />\n"),
                         new PlantedFault(LOGIN + "theme.properties", " scripts=js/TEST.js\n"),
-                        new PlantedFault(PAGE, page + "<b onclick=\"TEST\">TEST</b>\n"),
                         new PlantedFault(STYLES, "b { background: url(https://canary.test/); }\n"),
                         new PlantedFault(STYLES, "b { background: url(//canary.test/); }\n"),
                         new PlantedFault(STYLES, "b { background: url(https:canary.test/); }\n"),
@@ -102,10 +110,8 @@ class LoginThemeTest extends ArchitectureTest {
                                 GERMAN, german.replaceFirst("invalidUserMessage=", "$0TEST ")),
                         new PlantedFault(
                                 COMPOSE,
-                                repository
-                                        .text(COMPOSE)
-                                        .replaceFirst("DOCVAULT_BRAND_NAME: ", "$0TEST "))),
-                List.of());
+                                compose.replaceFirst("DOCVAULT_BRAND_NAME: ", "$0TEST "))));
+        return faults;
     }
 
     private static List<Finding> check(Repository repository) {
