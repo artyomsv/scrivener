@@ -11,6 +11,7 @@ import docvault.service.db.Sql;
 import docvault.service.deletion.DeletionRound;
 import docvault.service.deletion.DeletionSteps;
 import docvault.service.deletion.TestRowsGone;
+import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
@@ -22,6 +23,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -30,8 +32,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * T-DOC-12: a person deletes a document or an upload over HTTP (docs/spec/05, section 19.2). The
- * cases for a year, a split part and the search come with these functions.
+ * A person deletes a document or an upload over HTTP (docs/spec/05, section 19.2). The test of part
+ * 10 also names a year, a split part and the search. It stays open until they are here.
  */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
@@ -85,6 +87,7 @@ class DocumentDeletionTest {
     @AfterEach
     void closeTheVaults() {
         storage.memory.afterPut = name -> {};
+        gone.round = () -> {};
         TestPlaces.free(vaults);
     }
 
@@ -161,6 +164,54 @@ class DocumentDeletionTest {
         assertRefused(404, "not_found", browser.put(upload, UploadRows.content()));
     }
 
+    /** The person has no other way to get rid of a record that nobody can open. */
+    @Test
+    void aDamagedRecordCanBeDeleted() throws Exception {
+        String upload = browser.stored();
+        String document = documentOf(upload);
+        damage("document", document, "\\x01");
+        String second = browser.stored();
+        damage("upload", second, "\\x01");
+        damage("document", documentOf(second), "\\x7f");
+
+        assertGone(browser.deleteDocument(document, 1, true));
+        assertGone(browser.deleteUpload(second, 2, 1));
+
+        assertEquals(GONE, state(upload));
+        assertEquals(GONE, state(second));
+        assertEquals(0, keys());
+    }
+
+    /** A file with a virus can only be deleted. */
+    @Test
+    void aBlockedUploadCanBeDeleted() throws Exception {
+        String upload =
+                users.asUser(sub, tx -> UploadRows.add(tx, ReadingState.BLOCKED).value())
+                        .toString();
+        String document = addDocument(upload);
+
+        assertGone(browser.deleteUpload(upload, 1, 1));
+
+        assertEquals("gone, 0, RUNNING", state(upload));
+        assertEquals(List.of("DOCUMENT_DELETED " + document), log());
+    }
+
+    /** Else the round that starts at once finds no task, and the file waits for the next one. */
+    @Test
+    void theWakeUpComesAfterTheEndOfTheTransaction() throws Exception {
+        String upload = browser.stored();
+        String document = documentOf(upload);
+        String second = browser.stored();
+        List<String> seen = new CopyOnWriteArrayList<>();
+
+        gone.round = () -> seen.add(state(upload));
+        assertGone(browser.deleteDocument(document, 1, true));
+        gone.round = () -> seen.add(state(second));
+        assertGone(browser.deleteUpload(second, 2, 1));
+
+        assertEquals(List.of(GONE, GONE), seen);
+    }
+
     @Test
     void aRunningStreamStoresNothingAfterTheDeletion() throws Exception {
         String upload = browser.announced(9);
@@ -210,6 +261,20 @@ class DocumentDeletionTest {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Its data key is lost, and its content has only this byte. */
+    private void damage(String table, String id, String content) {
+        String record = " = '" + id + "'";
+        String locked = " SET locked_content = '" + content + "' WHERE id";
+        users.asUser(
+                sub,
+                tx ->
+                        tx.update(
+                                        "DELETE FROM vault.data_key WHERE record_id" + record,
+                                        Binder.NONE)
+                                + tx.update(
+                                        "UPDATE vault." + table + locked + record, Binder.NONE));
     }
 
     private int keys() {

@@ -72,7 +72,7 @@ public class DeletionRun implements AutoCloseable {
     private final Thread thread;
 
     /** A wake-up during a round stays, so the next round starts at once. */
-    private final Semaphore wakeUps = new Semaphore(0);
+    final Semaphore wakeUps = new Semaphore(0);
 
     private volatile boolean closed;
 

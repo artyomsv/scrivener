@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** What the person saw decides about a deletion (docs/spec/03, section 6). Part of T-DOC-12. */
+/** What the person saw decides about a deletion (docs/spec/03, section 6). */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
@@ -155,6 +155,23 @@ class SeenDeletionTest {
                 List.of(204, 409),
                 answers.stream().map(HttpResponse::statusCode).sorted().toList());
         assertEquals(STORED, state(upload));
+    }
+
+    /** The person never saw it, so it must not go with the upload. */
+    @Test
+    void aDocumentThatCameDuringTheWaitKeepsTheUpload() throws Exception {
+        String upload = browser.stored();
+        UploadId id = new UploadId(UUID.fromString(upload));
+
+        List<HttpResponse<String>> answers =
+                HeldVault.send(
+                        users,
+                        sub,
+                        tx -> UploadRows.addDocument(tx, id),
+                        List.of(() -> browser.deleteUpload(upload, 2, 1)));
+
+        assertRefused(409, "version_conflict", answers.getFirst());
+        assertEquals("v2, 2, CANCELLED, STORED", state(upload));
     }
 
     @Test
