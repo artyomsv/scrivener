@@ -314,6 +314,21 @@ run_docproc() { # certificate, word for docker run...
   ended=$(timeout 120 docker wait "$container") || fail "docproc does not end"
 }
 
+# A set for the virus scan with one rule, for the marker. Nobody signed it, so the shipped list refuses it.
+# The other list permits it. Both are only for this test.
+make_signatures() {
+  mkdir -m 755 "$work/signatures" "$work/signatures/set.TEST"
+  ln -s set.TEST "$work/signatures/current"
+  # shellcheck disable=SC2016 # "$" is a part of the marker.
+  python3 -c 'import sys, time
+word = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-" + b"ANTIVIRUS-TEST-FILE!$H+H*"
+folder = sys.argv[1]
+open(folder + "/TEST.ndb", "w").write("TEST.Marker:0:*:" + word.hex() + "\n")
+open(folder + "/TEST.date", "w").write(("ClamAV-VDB:TEST:1:1:90:TEST:TEST:TEST:" + str(int(time.time()))).ljust(512))' "$work/signatures/set.TEST"
+  printf '%s\n' 'NAMES = ("TEST.ndb", "TEST.date")' 'DATED = "TEST.date"' 'OPTIONS = ()' >"$work/signature_set.py"
+  chmod 644 "$work/signature_set.py" "$work/signatures/set.TEST/"*
+}
+
 # The fake gateway of docproc/tests, with the Python of the image. Sets "gateway".
 start_job_gateway() {
   local samples=job-contract/src/test/resources/samples try
@@ -381,6 +396,11 @@ print(os.environ["LANG"], locale.setlocale(locale.LC_ALL, "") and locale.nl_lang
   same "docproc: each package has its licence text" $'11 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
     "$(in_image docproc python -c "$licences")"
 
+  # With another list, a file could switch a signature off. The tests have such a list.
+  same "docproc: the shipped list permits only the three official files" \
+    "('main.cvd', 'daily.cvd', 'bytecode.cvd') daily.cvd ('--fail-if-cvd-older-than=7', '--official-db-only=yes')" \
+    "$(in_image docproc python -c 'from docproc.signature_set import *; print(NAMES, DATED, OPTIONS)')"
+
   same "docproc: the worker of the pictures draws a page" '["image/png", 1414, 2000, 0]' \
     "$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --memory-swap 1g \
       --volume "$PWD/testdata/made:/files:ro" --entrypoint python docproc:local -c "import json, subprocess, sys
@@ -408,12 +428,23 @@ print(json.dumps([found['mediaType'], found['pageCount'], [page['textLayer'] for
   # With a root that it could change, so an attempt to write shows itself.
   start_job_gateway
   run_docproc "$work/unit/unit.crt"
-  same "docproc gets its packet and its file, and without a virus scan the job ends with its code" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
+  same "docproc gets its packet and its file, and without signatures the job ends with its code" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
   same "docproc prints nothing" "" "$(docker logs "$container" 2>&1)"
   same "docproc writes nothing outside of its memory folders" "" "$(docker diff "$container")"
   start_job_gateway
   run_docproc "$work/unit/unit.crt" --read-only
   same "docproc works with a read-only root" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
+
+  # The file is only a text. So after the virus scan comes the check of its type.
+  make_signatures
+  start_job_gateway
+  run_docproc "$work/unit/unit.crt" --read-only --volume "$work/signatures:/signatures:ro" \
+    --volume "$work/signature_set.py:/app/docproc/signature_set.py:ro"
+  same "docproc scans its file, and then looks at its type" "0 ${job/internal_error/file_type_refused}" "$ended $(docker logs "$gateway" 2>&1)"
+  same "clamscan prints nothing into the log" "" "$(docker logs "$container" 2>&1)"
+  start_job_gateway
+  run_docproc "$work/unit/unit.crt" --read-only --volume "$work/signatures:/signatures:ro"
+  same "docproc with its shipped list refuses signatures of another name" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
 
   start_job_gateway
   run_docproc "$work/unit/other.crt" --read-only

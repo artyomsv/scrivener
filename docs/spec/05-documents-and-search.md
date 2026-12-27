@@ -284,8 +284,8 @@ Order. Each step stops the job on an error:
 1. Open the locked file into memory. Cut the padding by the true size.
 2. Age of the virus signatures, by the date of `daily.cvd` (04, section 20.4): older than L40 gives `signatures_too_old`.
 3. ClamAV scans a known marker and the file in one run. The file is clean only if the marker is `FOUND` and the file is `OK` (04, section 20.4). A hit in the file gives `virus_found`. The name of the virus is not sent, because it is not in the fixed list of codes.
-4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`. A PDF begins with `%PDF-` in its first 1,024 bytes, with nothing but white space, zero bytes or a byte order mark before it. So a program or a packed file with a PDF in it is refused.
-5. PDF: open it. A password that is needed for reading gives `file_has_password`. A structure that cannot be read, a PDF without a page and a picture without a size in its header give `file_damaged`. A password that only the owner needs is no reason to refuse.
+4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`. An empty file has no type and gives the same code, already before step 3. A PDF begins with `%PDF-` in its first 1,024 bytes, with nothing but white space, zero bytes or a byte order mark before it. So a program or a packed file with a PDF in it is refused.
+5. PDF: open it. Each locked PDF gives `file_has_password`, also when only the owner has a password and nobody needs it for reading: the virus scan does not see each file of this kind (04, section 20.4). artyomsv/scrivener#1183 changes this before the first real papers. A structure that cannot be read, a PDF without a page and a picture without a size in its header give `file_damaged`.
 6. Count the pages: more than L12 gives `too_many_pages`.
 7. Page size: a side above 5,000 mm (T), or a picture above 100 million pixels (L47), gives `page_too_large`. The test uses the size in the header, before the picture is unpacked. A side of exactly 5,000 mm is permitted. The entry `UserUnit` of a PDF does not count, because PDFium does not use it.
 8. Per page: test the text layer (6.1). Look for a bank tax statement (attachment or barcode on the first pages) and report only "found" or "not found".
@@ -1230,7 +1230,7 @@ Codes are from README section 11. Texts are in 08.
 | Situation | Code | What helps |
 |---|---|---|
 | Wrong file type | `file_type_refused` | Send PDF, JPEG or PNG |
-| PDF with password | `file_has_password` | Save it without a password and send it again |
+| PDF with password, or locked against changes | `file_has_password` | Save it without a password and send it again |
 | Virus | `virus_found` | Only delete |
 | Damaged file | `file_damaged` | Send the file again |
 | Too long | `too_many_pages` | Cut the scan into two files |

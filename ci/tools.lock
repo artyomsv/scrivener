@@ -14,7 +14,8 @@
 #   firefox, webkit  nowhere. The hash is of the file seen on 2026-12-25. The address of Playwright leads
 #              to a server of its publisher, so this is one source, not two. Only the full run loads them
 #   calico     nowhere. It is no program: the objects of the network plugin for the test cluster. The hash
-#              is of the file seen on 2026-12-25. Its version is the one of calico in deploy/images.lock
+#              is of the file seen on 2026-12-25. Its version is the one of calico in deploy/images.lock.
+#              Nothing loads it: the same file is ci/calico.yaml, and ci/test-cluster.sh compares the hash
 #   chromium-headless-shell  nowhere. The hash is of the file seen on 2026-12-24. The address of
 #              Playwright leads to storage.googleapis.com, so this is one source, not two.
 #              ci/browser-folder.sh compares the version
