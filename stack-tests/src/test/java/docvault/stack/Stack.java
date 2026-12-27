@@ -38,12 +38,17 @@ final class Stack {
 
     /** "Name" or "Password" of the person in the file "login", the output of create-user.sh. */
     static String ofLogin(String word) throws IOException {
-        for (String line : file("login").lines().toList()) {
+        return ofLogin("login", word);
+    }
+
+    /** The same for another person. */
+    static String ofLogin(String file, String word) throws IOException {
+        for (String line : file(file).lines().toList()) {
             if (line.startsWith(word + ":")) {
                 return line.substring(word.length() + 1).strip();
             }
         }
-        throw new IllegalStateException("the file login has no " + word);
+        throw new IllegalStateException("the file " + file + " has no " + word);
     }
 
     /** For ci/test-stack.sh, which reads the file after the tests. */
