@@ -161,8 +161,11 @@ public class DeletionSteps implements DeletionRun.Steps {
     }
 
     private void requireNotLate(Tx tx, DeletionTask task) {
-        if (tasks.isLate(tx, task.id(), LATE)) {
+        if (task.step() == DeletionStep.NEW && !tasks.isLate(tx, task.id(), LATE)) {
             throw new VaultBusyException();
+        }
+        if (task.step() != DeletionStep.NEW && tasks.isLate(tx, task.id(), LATE)) {
+            throw new IllegalStateException();
         }
     }
 
