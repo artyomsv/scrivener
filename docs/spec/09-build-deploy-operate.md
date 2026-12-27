@@ -271,7 +271,7 @@ The green run of a pull request is the proof of its tree. The night run of `ci.y
 | `java-services` | `./gradlew testServices` in two parts at the same time (part 11, section 4.1) | Test. Reports are uploaded also after a failure |
 | `java-services-parts` | `ci/java-services.mjs compare` | A compiled test class ran in no part or in both, or a part has no test |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
-| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack`, in three parts (`ci/local-parts.list`) | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
+| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh`, `ci/test-stack.sh`, which runs `testStack`, and `ci/test-keycloak-update.sh`, in three parts (`ci/local-parts.list`) | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user. After an update of Keycloak on the same database, a user cannot log in as before |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
 | `docproc` | Install from `requirements.txt` and `dev/requirements.txt` with hashes, Ruff, mypy, pytest. It first plants a package without a hash, a format error, a fault of Ruff and a type error, and each must be found | Test, or empty OCR language |
 | `build-test` | `ci/test-build.sh` | The build reads a document, takes a wrong JDK or Node, or does its work two times |
@@ -618,7 +618,7 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 - The script fills the realm template with `deploy/ops/keycloak-realm.sh` at each start, in memory. So the secrets of the clients reach no volume.
 - The first account in the realm `master` is a client, `docvault-setup`, with the secret `keycloak_admin`. It is no person, because a person would need a second factor. `create-user.sh` uses it. For the admin console, an operator makes an account for himself with a second factor.
 - Keycloak reads this secret and the realm file only when its database is empty.
-- The image has no curl. The small client `deploy/keycloak/LocalClient.java` does the health check and makes a user. It trusts only the local CA.
+- The image has no curl. The small client `deploy/keycloak/LocalClient.java` does the health check, makes a user and gives an older realm its new scope (runbook R10). It trusts only the local CA.
 
 ```yaml
 name: docvault
@@ -716,7 +716,7 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 
 - `docvault-runner` gets its role from a fixed entry of the client ("hardcoded role"), not from its user in Keycloak. So the template needs no user.
 - The token of a client holds only the roles that its entry in the template names. No client can ask for an offline token: it would live longer than the login.
-- The admin API of Keycloak takes only a token with the scope `kc-admin-api` (since 26.8.2). Keycloak makes this scope in each realm and gives it to its own clients. A realm that is older than 26.8.2 does not give it to `docvault-accounts`: there an operator adds it once (Clients > `docvault-accounts` > Client scopes > Add client scope, as "Default"). Without it, Keycloak answers 401.
+- The admin API of Keycloak takes only a token with the scope `kc-admin-api` (since 26.8.2). Keycloak makes this scope in each realm and gives it to its own clients. A realm that is older than 26.8.2 does not give it to `docvault-accounts`: there an operator adds it once ([runbook R10](../runbooks/R10-update.md)). `ci/test-keycloak-update.sh` does this step. Without it, Keycloak answers 401.
 - Keycloak makes some clients itself in each realm. `account` is in the template without a login and without rights, so users have no account page: the operator resets a login. `admin-cli` has the password grant by default, so the realm refuses this grant for all clients.
 
 **The right of `docvault-accounts`.** Measured with Keycloak 26.8.4 (`ci/accounts-right-cases.sh`):

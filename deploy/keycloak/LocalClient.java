@@ -26,6 +26,7 @@ import javax.net.ssl.TrustManagerFactory;
  * <pre>
  * java LocalClient.java health              is green when the realm answers
  * java LocalClient.java create-user BYTES   reads the user as JSON from the standard input
+ * java LocalClient.java give-scope          for a realm that an older Keycloak made (runbook R10)
  * </pre>
  *
  * BYTES is the length of the input. When fewer bytes arrive, Keycloak gets no request. Of an answer
@@ -38,10 +39,13 @@ public final class LocalClient {
     private static final Path SECRETS = Path.of("/run/secrets");
     private static final Duration LIMIT = Duration.ofSeconds(10);
     private static final Pattern TOKEN = Pattern.compile("\"access_token\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern ACCOUNTS = idBefore("clientId", "docvault-accounts");
+    private static final Pattern SCOPE = idBefore("name", "kc-admin-api");
     private static final Pattern ERROR_KEY =
             Pattern.compile("\"error(?:Message)?\"\\s*:\\s*\"([A-Za-z_-]{1,64})\"");
 
     private final HttpClient client;
+    private String token = "";
 
     private LocalClient() throws IOException, GeneralSecurityException {
         client = HttpClient.newBuilder().sslContext(localCa()).connectTimeout(LIMIT).build();
@@ -56,8 +60,10 @@ public final class LocalClient {
                     case "create-user" ->
                             keycloak.createUser(
                                     System.in.readAllBytes(), Integer.parseInt(words[1]));
+                    case "give-scope" -> keycloak.giveScope();
                     default ->
-                            throw new IllegalArgumentException("health or create-user BYTES");
+                            throw new IllegalArgumentException(
+                                    "health, create-user BYTES or give-scope");
                 };
         if (!problem.isEmpty()) {
             System.err.println(problem);
@@ -88,6 +94,46 @@ public final class LocalClient {
         if (user.length != expected) {
             return "Only " + user.length + " of " + expected + " bytes of the user arrived";
         }
+        String problem = logIn();
+        if (!problem.isEmpty()) {
+            return problem;
+        }
+        HttpResponse<String> made =
+                send(
+                        admin("/users")
+                                .header("Content-Type", "application/json")
+                                .POST(BodyPublishers.ofByteArray(user)));
+        return problem("user", 201, made, new String(user, StandardCharsets.UTF_8));
+    }
+
+    /** Keycloak writes the ID of an object directly before its name. */
+    private static Pattern idBefore(String key, String name) {
+        return Pattern.compile("\"id\":\"([^\"]+)\",\"" + key + "\":\"" + name + "\"");
+    }
+
+    /** Keycloak makes the scope in each realm, but gives it only to its own clients. */
+    private String giveScope() throws IOException, InterruptedException {
+        String problem = logIn();
+        if (!problem.isEmpty()) {
+            return problem;
+        }
+        HttpResponse<String> clients = send(admin("/clients?clientId=docvault-accounts"));
+        HttpResponse<String> scopes = send(admin("/client-scopes"));
+        Matcher accounts = ACCOUNTS.matcher(clients.body());
+        Matcher scope = SCOPE.matcher(scopes.body());
+        if (!accounts.find()) {
+            return problem("client docvault-accounts", 0, clients, "");
+        }
+        if (!scope.find()) {
+            return problem("scope kc-admin-api", 0, scopes, "");
+        }
+        String path =
+                "/clients/" + accounts.group(1) + "/default-client-scopes/" + scope.group(1);
+        return problem("new scope", 204, send(admin(path).PUT(BodyPublishers.noBody())), "");
+    }
+
+    /** Keeps the token of the first account of Keycloak. Empty, or the problem. */
+    private String logIn() throws IOException, InterruptedException {
         String secret = Files.readString(SECRETS.resolve("keycloak_admin"));
         HttpResponse<String> login =
                 send(
@@ -99,17 +145,16 @@ public final class LocalClient {
                                                         + "&client_id=docvault-setup"
                                                         + "&client_secret="
                                                         + secret)));
-        Matcher token = TOKEN.matcher(login.body());
-        if (login.statusCode() != 200 || !token.find()) {
+        Matcher found = TOKEN.matcher(login.body());
+        if (login.statusCode() != 200 || !found.find()) {
             return problem("token", 0, login, secret);
         }
-        HttpResponse<String> made =
-                send(
-                        request("/admin/realms/docvault/users")
-                                .header("Authorization", "Bearer " + token.group(1))
-                                .header("Content-Type", "application/json")
-                                .POST(BodyPublishers.ofByteArray(user)));
-        return problem("user", 201, made, new String(user, StandardCharsets.UTF_8));
+        token = found.group(1);
+        return "";
+    }
+
+    private HttpRequest.Builder admin(String path) {
+        return request("/admin/realms/docvault" + path).header("Authorization", "Bearer " + token);
     }
 
     /** Empty for the good status. A key that is also in the sent text could be a part of a user. */

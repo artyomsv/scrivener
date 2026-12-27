@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cases for the right of docvault-accounts: it deletes the user of Keycloak at the end of an account
 # deletion (part 09, section 11.1). ci/test-keycloak-realm.sh reads this file and has the functions
-# "same", "ask", "bearer", "admin", "user", "make_user", "login_page", "send_form" and "one_time_code".
+# "same", "bearer", "admin", "user" and "make_user". The others are in ci/keycloak-login.sh.
 # shellcheck disable=SC2154 # "address" is set there after the start of Keycloak.
 set -euo pipefail
 

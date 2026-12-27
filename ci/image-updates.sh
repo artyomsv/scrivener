@@ -118,6 +118,8 @@ while read -r name version image; do
     echo "ask  $name $version: the page of the release of kind in ci/tools.lock has the digest"
     continue
   fi
+  # A version that is old on purpose, for a test of an update.
+  if [[ $name == *-before ]]; then continue; fi
   check "$name" "$version" "$image" || red=1
 done <"$file"
 [[ $rows -gt 0 ]] || problem "no image in $file" || exit 1
