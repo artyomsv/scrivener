@@ -11,6 +11,34 @@ import {
 
 const CONTINUE = "Continue with your set-up";
 
+test.describe(() => {
+  test.use({ locale: "de-CH" });
+
+  test(
+    "T-REF-01 step 4 in German, also on a phone",
+    { tag: ["@pr", "@NFR-65"] },
+    async ({ page }) => {
+      const paths = new VaultPaths();
+      paths.save("ACTIVE");
+      await paths.start(page);
+      await turnOnSetup(page);
+      await page.goto("/setup");
+      await openVault(page);
+      await expect(page.getByRole("main")).toContainText(
+        "Nur ein Tresorcode öffnet jetzt Ihren Tresor",
+      );
+      // Only the first step of the reference has a picture of a phone.
+      const files = await compareWithReference(
+        page,
+        "p02",
+        "ready",
+        "step4-de",
+      );
+      expect(files).toContain("reference-p02-step4-de-phone-light.png");
+    },
+  );
+});
+
 test(
   "T-REF-01 the recovery key beside the reference",
   { tag: ["@pr", "@NFR-65"] },

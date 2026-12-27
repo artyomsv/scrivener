@@ -313,6 +313,8 @@ services:
     environment:
       KC_HOSTNAME: ${KC_HOSTNAME:?delete .env and run init.sh}
       DOCVAULT_PUBLIC_HOST_PORT: ${DOCVAULT_PUBLIC_HOST_PORT:?delete .env and run init.sh}
+      # The login pages show it. vault-service must have the same name (T-ARC-45).
+      DOCVAULT_BRAND_NAME: Scrivener
       # /tmp and the health check need a part of the memory too.
       JAVA_OPTS_KC_HEAP: -Xms64m -Xmx768m
     secrets:

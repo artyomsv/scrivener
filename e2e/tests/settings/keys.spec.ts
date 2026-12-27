@@ -57,6 +57,8 @@ test(
       await expect(
         page.getByRole("button", { name: /^Recovery key no\. 1 ?TEST drawer/ }),
       ).toBeVisible();
+      // Only the name of the page and of the app.
+      await expect(page).toHaveTitle(/^Keys - \w+$/);
     });
 
     await test.step("the locked page shows kinds and states only", async () => {

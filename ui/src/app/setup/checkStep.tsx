@@ -11,7 +11,7 @@ import type { NewCode } from "./useNewCode";
 import type { Wait } from "./useWait";
 import { WaitStep } from "./WaitStep";
 
-export type Shown = Omit<SetupFrameProps, "part" | "adminPath">;
+export type Shown = Omit<SetupFrameProps, "part" | "adminPath" | "onLeaving">;
 
 export function factsOf(fault: unknown): ErrorFacts {
   return fault instanceof ApiFault ? fault : { code: "internal_error" };

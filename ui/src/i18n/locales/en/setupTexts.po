@@ -66,11 +66,11 @@ msgstr "Logging you out..."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_code"
-msgstr "If the test of your vault code did not end, the app makes a new code the next time. Keep the code that you saved until the app shows you a new one."
+msgstr "If your vault code did not pass its test, the app makes a new code the next time. Keep the code that you saved until a new code has passed its test."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_key"
-msgstr "Your vault code stays, and you need it too. If the test of your recovery key did not end, the app makes a new key the next time. Keep the paper until the app shows you a new key."
+msgstr "Your vault code stays, and you need it too. If your recovery key did not pass its test, the app makes a new key the next time. Keep the paper until a new key has passed its test."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_ready"
@@ -194,7 +194,7 @@ msgstr "The app showed a vault code only once and did not keep it. Start again: 
 
 #. js-lingui-explicit-id
 msgid "setup.old_code"
-msgstr "A code that you saved before is of no use now. Delete it where you saved it."
+msgstr "Did you save a code before? Keep it until a new code has passed its test."
 
 #. js-lingui-explicit-id
 msgid "setup.start_again"
@@ -257,6 +257,10 @@ msgid "setup.key_about"
 msgstr "You need it if you lose the vault code. The app shows it one time. Be alone in front of the screen."
 
 #. js-lingui-explicit-id
+msgid "setup.older_code"
+msgstr "Only one vault code opens your vault now: the one that passed its test. Delete an older one only after you have opened the vault with the code that you keep."
+
+#. js-lingui-explicit-id
 msgid "setup.key_not_made"
 msgstr "The key is not made yet."
 
@@ -302,7 +306,7 @@ msgstr "Save as PDF is possible in the print window. Then the file opens your va
 
 #. js-lingui-explicit-id
 msgid "setup.paper_by_hand"
-msgstr "No printer? Write the key by hand. It has 36 characters."
+msgstr "No printer? Write the key by hand. It has 36 characters. Write the number and the day on the paper too."
 
 #. js-lingui-explicit-id
 msgid "setup.continue"
@@ -345,10 +349,6 @@ msgid "setup.why_new_key_text"
 msgstr "The app never shows a recovery key a second time. A key that you did not test is thrown away."
 
 #. js-lingui-explicit-id
-msgid "setup.code_lost_old"
-msgstr "Then the old code is of no use. Delete it where you saved it."
-
-#. js-lingui-explicit-id
 msgid "setup.changed"
 msgstr "The vault has changed."
 
@@ -362,7 +362,7 @@ msgstr "An older paper with a recovery key does not work any more."
 
 #. js-lingui-explicit-id
 msgid "setup.old_paper_text"
-msgstr "Destroy it."
+msgstr "Do not mix it up with the new one."
 
 #. js-lingui-explicit-id
 msgid "setup.type_key"
@@ -441,9 +441,25 @@ msgid "setup.key_tested"
 msgstr "Recovery key on paper, tested."
 
 #. js-lingui-explicit-id
+msgid "setup.keep_paper"
+msgstr "Keep the paper “{paper}”."
+
+#. js-lingui-explicit-id
+msgid "setup.older_papers"
+msgstr "Only this recovery key opens your vault now. Destroy an older paper if its number is lower."
+
+#. js-lingui-explicit-id
+msgid "setup.same_day"
+msgstr "An older paper can have the same day, but it opens nothing."
+
+#. js-lingui-explicit-id
+msgid "setup.keep_both"
+msgstr "Keep a paper without a number until you have opened your vault with one of your papers. If two papers look the same, keep both until one has opened your vault."
+
+#. js-lingui-explicit-id
 msgid "setup.key_number_tested"
 msgstr "Recovery key no. {number} on paper, tested."
 
 #. js-lingui-explicit-id
 msgid "setup.want_new_key"
-msgstr "You want to make a new recovery key. The one on the older paper then opens nothing."
+msgstr "You want to make a new recovery key. Keep an older paper until the new key has passed its test."
