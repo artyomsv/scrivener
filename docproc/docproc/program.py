@@ -27,8 +27,8 @@ _OLDEST_TIME = 1_796_083_200
 # From <sys/prctl.h>.
 _GET_DUMPABLE, _SET_DUMPABLE = 3, 4
 
-# The work of OCR comes with artyomsv/scrivener#396 to artyomsv/scrivener#400. A type without a worker
-# ends as "internal_error".
+# OCR has its work in docproc/ocr.py, but no pictures (artyomsv/scrivener#398) and no engine
+# (artyomsv/scrivener#400). A type without a worker ends as "internal_error".
 WORKERS: Mapping[str, Worker] = {"SCAN": scan_with(ClamScan())}
 
 

@@ -14,6 +14,10 @@ const SetupPage = lazyPage(
   // The form for the vault code has its texts in the first group.
   ["unlock", "setup"],
 );
+const SettingsPage = lazyPage(
+  () => import("./settings/settings"),
+  ["settings"],
+);
 const UnlockPage = lazyPage(() => import("./unlock/unlock"), ["unlock"]);
 
 /** For each page that nobody has built yet. It says so, and shows nothing that is not true. */
@@ -54,11 +58,15 @@ export function PageContent({ page }: { page: Page }): ReactElement {
           {(appName) => <UnlockPage appName={appName} />}
         </WithAppName>
       );
+    case "P23":
+      return <SettingsPage page={page} />;
     case "P31":
       return <PrivacyPage />;
     case "P32":
       return <NotFoundPage />;
     default:
+      // The other topics have the second navigation, but no content yet.
+      if (page.nav === "settings") return <SettingsPage page={page} />;
       return <UnbuiltPage titleKey={page.titleKey} />;
   }
 }
