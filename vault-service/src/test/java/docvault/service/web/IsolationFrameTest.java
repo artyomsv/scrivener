@@ -134,8 +134,18 @@ class IsolationFrameTest {
     @Test
     void theAnswerOfTheCallerBeforeIsFound() throws Exception {
         assertEquals(
-                List.of("testEarlierSelfGet: the answer for B changes after a request of A"),
+                List.of("testEarlierSelfGet: the answer for B changes after a request of A: body"),
                 problems("testEarlierSelfGet", GOOD.get("testSelfGet")));
+    }
+
+    /** The bodies are good. */
+    @Test
+    void theCookieOfTheCallerBeforeIsFound() throws Exception {
+        assertEquals(
+                List.of(
+                        "testEarlierCookieGet: the answer for B changes after a request of A:"
+                                + " header set-cookie"),
+                problems("testEarlierCookieGet", GOOD.get("testSelfGet")));
     }
 
     /** The list has each field that changes, and no other one. */
@@ -145,7 +155,7 @@ class IsolationFrameTest {
             quoteCharacter = '"',
             value = {
                 "{ id: TEST-reason } |",
-                "{} | the answer for B changes after a request of A",
+                "{} | the answer for B changes after a request of A: body",
                 "{ id: TEST-reason, sub: TEST-reason }"
                         + " | the field sub may change, but it stays the same"
             })
