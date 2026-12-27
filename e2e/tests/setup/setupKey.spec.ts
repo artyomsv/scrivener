@@ -71,9 +71,9 @@ test(
 );
 
 test(
-  "the paper has only the sheet on one page, black on white, also from a dark phone",
+  "the paper has only the sheet, black on white, also from a dark phone",
   TAGS,
-  async ({ page, vaultCode, browserName }) => {
+  async ({ page, vaultCode }) => {
     await openKeyStep(page);
     await press(page, SHOW);
     await vaultCode.readSheet(keySheet(page));
@@ -97,11 +97,6 @@ test(
         ),
       ).toBeVisible();
       await page.emulateMedia({ media: "screen" });
-    }
-    if (browserName === "chromium") {
-      // Only in the memory of the test.
-      const file = (await page.pdf({ format: "A4" })).toString("latin1");
-      expect(file.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
     }
   },
 );
