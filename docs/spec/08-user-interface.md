@@ -1349,7 +1349,8 @@ Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and 
 
 | Case | Extra |
 |---|---|
-| Used in a frozen return (`used_in_frozen_return`) | Second question: "A frozen return uses this document. The frozen copy stays, but the original is gone." Then the same call with `?confirm=frozen` |
+| Changed since the dialog opened (`version_conflict`) | Nothing is deleted. The dialog loads the record again and says what goes now |
+| Used in a frozen return (`used_in_frozen_return`) | Second question: "A frozen return uses this document. The frozen copy stays, but the original is gone." Then the same call with `&confirm=frozen` |
 | One document of a split scan | "The original scan stays until its last document is deleted." |
 | Text was sent to an AI provider | "The provider can keep the text for (time)." |
 | Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |

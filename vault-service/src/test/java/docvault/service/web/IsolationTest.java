@@ -53,7 +53,15 @@ class IsolationTest {
         @Override
         public Set<String> kinds() {
             return Set.of(
-                    "method", "check", "newKey", "session", "period", "filing", "person", "upload");
+                    "method",
+                    "check",
+                    "newKey",
+                    "session",
+                    "period",
+                    "filing",
+                    "person",
+                    "upload",
+                    "document");
         }
 
         @Override
@@ -72,6 +80,7 @@ class IsolationTest {
                 case "period" -> connection.asUser(sub, TestPeriods::add).value().toString();
                 case "filing" -> connection.asUser(sub, TestPeriods::addFiling).value().toString();
                 case "upload" -> connection.asUser(sub, UploadRows::announce).toString();
+                case "document" -> connection.asUser(sub, UploadRows::addDocument).toString();
                 case "person" -> connection.asUser(sub, TestPersons::add).toString();
                 default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
             };

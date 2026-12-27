@@ -1220,6 +1220,52 @@
         "x-needs": "L"
       }
     },
+    "/api/documents/{documentId}": {
+      "delete": {
+        "operationId": "documentDelete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "last",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-errors": [
+          "not_found",
+          "used_in_frozen_return"
+        ],
+        "x-needs": "V"
+      }
+    },
     "/api/filings/{filingId}": {
       "get": {
         "operationId": "filingGet",
@@ -1475,6 +1521,52 @@
           "vault_full"
         ],
         "x-idempotent": true,
+        "x-needs": "V"
+      }
+    },
+    "/api/uploads/{uploadId}": {
+      "delete": {
+        "operationId": "uploadDelete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uploadId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "documents",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-errors": [
+          "not_found",
+          "used_in_frozen_return"
+        ],
         "x-needs": "V"
       }
     },
