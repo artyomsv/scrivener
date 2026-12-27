@@ -60,6 +60,15 @@ function user(appState: string, ...roles: string[]): void {
   answers["/api/me"] = { appState, roles, version: "TEST-0.0.1" };
 }
 
+/** The server of these tests. */
+function serve(path: string): Promise<Response> {
+  calls.push(path);
+  if (path === silent) return new Promise<Response>(() => undefined);
+  const body = answers[path];
+  if (body === undefined) return Promise.reject(new TypeError("TEST"));
+  return Promise.resolve(body instanceof Response ? body : Response.json(body));
+}
+
 beforeEach(() => {
   takeReturnPath([]);
   dropStartReason();
@@ -75,15 +84,7 @@ beforeEach(() => {
   vi.stubGlobal("scrollTo", scrollTo);
   const { signal } = new AbortController();
   connectSession({ openPeriod: () => ({ number: 1, signal }) });
-  vi.stubGlobal("fetch", (path: string) => {
-    calls.push(path);
-    if (path === silent) return new Promise<Response>(() => undefined);
-    const body = answers[path];
-    if (body === undefined) return Promise.reject(new TypeError("TEST"));
-    return Promise.resolve(
-      body instanceof Response ? body : Response.json(body),
-    );
-  });
+  vi.stubGlobal("fetch", serve);
 });
 
 async function open(
@@ -382,9 +383,8 @@ describe("the shell", () => {
   it("a lock while the page loads stops no call of the unlock page", async () => {
     connectSession({ openPeriod });
     const answer = Promise.withResolvers<Response>();
-    const ask = window.fetch;
     vi.stubGlobal("fetch", (path: string) =>
-      path === "/api/me" ? answer.promise : ask(path),
+      path === "/api/me" ? answer.promise : serve(path),
     );
     const client = makeQueryClient();
     // With a flag, the frame asks for the configuration as soon as it knows the user.
@@ -413,13 +413,12 @@ describe("the shell", () => {
     async (slow) => {
       connectSession({ openPeriod });
       user("OPEN");
-      const ask = window.fetch;
       const slowCalls: (AbortSignal | null | undefined)[] = [];
       let isSlow = true;
       vi.stubGlobal("fetch", (path: string, init: RequestInit) => {
-        if (path !== slow) return ask(path);
+        if (path !== slow) return serve(path);
         slowCalls.push(init.signal);
-        return isSlow ? new Promise<Response>(() => undefined) : ask(path);
+        return isSlow ? new Promise<Response>(() => undefined) : serve(path);
       });
       const client = makeQueryClient();
       await open(DOCUMENT, { "TEST-flag": [] }, client);
