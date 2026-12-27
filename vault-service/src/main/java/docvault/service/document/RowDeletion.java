@@ -84,6 +84,9 @@ public class RowDeletion {
 
     /** The upload with all its documents. */
     public void delete(Tx tx, VaultRef vault, UploadId upload) {
+        if (!vaults.holdRow(tx, vault)) {
+            return;
+        }
         lock(tx, vault, upload);
         deleteDocumentKeys(tx, vault, rows.documentsOf(tx, vault, upload));
         deleteKeys(tx, vault, "upload", List.of(upload.value()));

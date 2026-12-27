@@ -145,7 +145,8 @@ public class DeletionSteps implements DeletionRun.Steps {
         return sql.asKnownUser(
                 task,
                 tx -> {
-                    Optional<VaultRef> vault = vaultOf(tx, task);
+                    Optional<VaultRef> vault =
+                            vaultOf(tx, task).filter(found -> vaults.holdFreeRow(tx));
                     // A busy vault is not gone. Else the task would end, and the record would stay.
                     if (vault.isPresent() && !vaults.holdFreeRow(tx)) {
                         requireNotLate(tx, task);
@@ -207,7 +208,8 @@ public class DeletionSteps implements DeletionRun.Steps {
                 tx -> {
                     boolean isLeft =
                             vaultOf(tx, task)
-                                    .filter(vault -> isFileLeft(tx, vault, task))
+                                    .filter(vault ->
+                                            vaults.holdFreeRow(tx) && isFileLeft(tx, vault, task))
                                     .isPresent();
                     if (!isLeft) {
                         tasks.setObjectsGone(tx, task.id());
