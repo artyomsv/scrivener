@@ -31,7 +31,10 @@ cases=0
 red=0
 
 clean_up() {
-  if [[ -f $local/.env ]]; then docker compose down --volumes >/dev/null 2>&1 || true; fi
+  if [[ -f $local/.env ]]; then
+    docker compose down --volumes >/dev/null 2>&1 || true
+    docker compose --project-name docvault-no-gosu down --volumes >/dev/null 2>&1 || true
+  fi
   rm -rf "$work"
 }
 trap clean_up EXIT
@@ -548,6 +551,26 @@ plant() { # sed commands, titles of all cases that must turn red
   done
 }
 
+# ci/exceptions/foreign-images.yaml says that nobody starts gosu, a program of the image. The image does it only
+# as root. An empty file without the right to start stands in its place.
+test_without_gosu() {
+  local gone=/dev/null:/usr/local/bin/gosu:ro id
+  id="$(id -u)"
+  same "postgres: also process 1 runs as the user of init.sh" "Uid: $id $id $id $id" "$(inside grep '^Uid:' /proc/1/status | tr '\t' ' ')"
+  printf 'services:\n  postgres:\n    volumes: [%s]\n' "$gone" >"$work/no-gosu.yml"
+  same "postgres: it starts and makes its database without gosu" "yes 0 f" "$(
+    export COMPOSE_PROJECT_NAME=docvault-no-gosu COMPOSE_FILE=$local/compose.yml:$work/no-gosu.yml
+    timeout --kill-after 10 120 docker compose up --detach --wait postgres >"$work/no-gosu" 2>&1 && printf 'yes '
+    inside sh -c 'wc -c </usr/local/bin/gosu' | tr '\n' ' '
+    sql <<<'SELECT pg_is_in_recovery()'
+    docker compose down --volumes >/dev/null 2>&1
+  )"
+  # Else the trial above would prove nothing.
+  same "postgres: as root the image needs gosu, and says that it is not there" yes \
+    "$(docker run --rm --network none --volume "$gone" --env POSTGRES_PASSWORD=TEST "$(image postgres)" 2>&1 |
+      grep -qE 'gosu: .*(Permission denied|not found|cannot execute)|gosu: Permission denied' && echo yes || echo no)"
+}
+
 test_rules() {
   test_secrets
   test_container postgres "db_superuser tls_ca tls_postgres_crt tls_postgres_key"
@@ -584,6 +607,7 @@ same "the stack starts" yes "$(start)"
 if [[ $red -eq 0 ]]; then
   if [[ $what != dumps ]]; then test_rules; fi
   if [[ $what != rules ]]; then test_dumps; fi
+  if [[ $what != dumps && -z ${FAULT:-} ]]; then test_without_gosu; fi
   if [[ $what != dumps ]]; then test_docker_desktop; fi
 fi
 if [[ $what != dumps && -z ${FAULT:-} && $red -eq 0 ]]; then

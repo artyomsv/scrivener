@@ -1,4 +1,13 @@
 # Known faults in images of other makers that we accept for some time (part 09, section 6). Read by
 # "ci/image-scan.sh foreign". The form is the one of images.yaml, and "where" is the name in deploy/images.lock.
 # An entry lasts max 90 days, and an entry that the scan does not need fails.
-[]
+# For a program in Go, the ID is <ID>@<version>@<file>. The same fault in another file then still counts.
+
+# The image starts gosu only when its container starts as root. Nobody can reach the fault, and there is no
+# newer gosu. All sources are in artyomsv/scrivener#1315.
+- id: CVE-2025-68121@v1.24.6@usr/local/bin/gosu
+  where: postgres
+  reason: >-
+    Our stack and the chart never start this program. ci/test-local-stack.sh takes it away, and PostgreSQL still
+    starts. ci/test-local-stack.sh and ci/test-cluster.sh look at the user of process 1
+  until: 2027-03-20
