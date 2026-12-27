@@ -53,6 +53,10 @@ async function start(html: string, language: string): Promise<void> {
     .querySelector("script[type=module]")
     ?.getAttribute("src");
   if (source == null) fail("index.html starts no module");
+  // Else its fixed heading would count as the app.
+  if (document.querySelector(".start-help") === null) {
+    fail("index.html has no .start-help");
+  }
   await import(pathToFileURL(path.join(DIST, source)).href);
 
   const end = Date.now() + 10_000;

@@ -24,8 +24,9 @@ from docproc.packet import Packet
 from docproc.scan import look_at, scan_with
 from docproc.virus_scan import MAX_MEMORY, ClamScan
 from docproc.virus_worker import PROGRAM
+from tests.fake_gateway import FakeGateway, Service
 from tests.pdfs import pages, pdf, stream, with_password
-from tests.samples import MEASURED, Certificate
+from tests.samples import MEASURED, ROOT, Certificate, locked_file, packet
 from tests.signatures import (
     MARKER_RULE,
     PAGE_RULE,
@@ -38,6 +39,7 @@ from tests.signatures import (
     official_names,
 )
 from tests.test_job import end_of, result_of
+from tests.test_program import environment
 from tests.test_scan import job
 
 type Make = Callable[[int], bytes]
@@ -275,6 +277,43 @@ def test_a_virus_in_another_character_set(rules: Path, code: str, kind: str) -> 
 
     assert code_of(rules, text.format("TEST").encode(code)) == "clean"
     assert code_of(rules, text.format(WORD).encode(code)) == "virus_found"
+
+
+@pytest.mark.covers("NFR-24", "NFR-21")
+@pytest.mark.parametrize("place", ["nowhere", "log", "answer"])
+def test_the_name_of_a_virus_stays_in_the_program(
+    rules: Path, unit: Certificate, tmp_path: Path, place: str
+) -> None:
+    """The real program from its start to its end. In the cases "log" and "answer" a fault is planted."""
+    virus = packed_in_a_pdf(f"TEST {WORD} text".encode())
+    work = tmp_path / "work"
+    work.mkdir()
+    service = Service(packet("SCAN", virus), {1: locked_file(virus)})
+    with FakeGateway(unit.file, unit.key, service) as gateway:
+        ended = subprocess.run(
+            [sys.executable, "-B", "-m", "tests.scan_program", str(rules.parent), place],
+            cwd=ROOT / "docproc",
+            env=environment(work, gateway.url, unit),
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+
+    assert ended.returncode == 0
+    log = ended.stdout + ended.stderr
+    sent = b"".join(repr((call.line, call.headers)).encode() + call.body for call in gateway.calls)
+    found = [name for name, text in (("log", log), ("answer", sent)) if b"TEST.Virus" in text]
+    assert found == ([] if place == "nowhere" else [place])
+    if place == "nowhere":
+        assert (end_of(service), service.end and service.end.body) == ("virus_found", b"")
+        assert log == b""
+        assert WORD.encode() not in sent
+        # A name in a locked output would not be seen above. So there may be no output.
+        assert [call.line for call in gateway.calls] == [
+            "POST /job/v1/key",
+            "GET /job/v1/inputs/1",
+            "POST /job/v1/result",
+        ]
 
 
 def test_a_whole_job(rules: Path, unit: Certificate, contract: Contract, tmp_path: Path) -> None:

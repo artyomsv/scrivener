@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { fieldErrorText } from "../../i18n/codeText";
 import { useText } from "../../i18n/useText";
 import {
@@ -146,6 +146,11 @@ function useInput<Values extends FormValues<Values>>(
 ): Input<Values> {
   const [values, setValues] = useState(start);
   const [errors, setErrors] = useState(NO_ERRORS);
+  // A check can come later than the event that asked for it.
+  const latest = useRef(values);
+  useLayoutEffect(() => {
+    latest.current = values;
+  }, [values]);
   return {
     values,
     errors,
@@ -159,7 +164,7 @@ function useInput<Values extends FormValues<Values>>(
       setErrors((old) => new Map([...old].filter(([wrong]) => wrong !== name)));
     },
     check: (name) => {
-      const code = checkField(name, values, rules);
+      const code = checkField(name, latest.current, rules);
       // Without a code, an error of the server stays: it is about this same value.
       if (code !== undefined) setErrors((old) => new Map(old).set(name, code));
     },
@@ -232,9 +237,8 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
       .then(succeed)
       .catch((error: unknown) => {
         setSaving(false);
-        if (isStopped(error)) return;
-        refuseAll(faultOf(error));
         leaving.onRefused();
+        if (!isStopped(error)) refuseAll(faultOf(error));
       });
   }
 
@@ -262,6 +266,7 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
   return {
     leave: leaving.leave,
     question: leaving.question,
+    isWaiting: leaving.isWaiting,
     id,
     isUnsaved: unsaved,
     isSaving,

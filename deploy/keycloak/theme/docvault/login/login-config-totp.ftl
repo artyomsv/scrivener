@@ -16,7 +16,8 @@
       <li>
         <p>${msg("loginTotpStep1")}</p>
         <ul>
-          <#list totp.supportedApplications as app>
+          <#-- Keycloak gives them in an order that changes. -->
+          <#list totp.supportedApplications?sort as app>
             <li>${msg(app)}</li>
           </#list>
         </ul>
