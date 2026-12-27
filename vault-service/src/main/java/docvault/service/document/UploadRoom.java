@@ -57,7 +57,7 @@ class UploadRoom {
         for (WaitingFile file : waiting) {
             if (missing > 0) {
                 missing -= file.paddedBytes();
-                left = file.left();
+                left = waiting.getFirst().left();
             }
         }
         return left.plus(CLEAN_UP);

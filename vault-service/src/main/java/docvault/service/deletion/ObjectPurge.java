@@ -139,12 +139,13 @@ public class ObjectPurge implements AutoCloseable {
      */
     Duration step() {
         if (untilDaily.isPositive()) {
-            Duration pause = purgeFailedWrites() ? MINUTE : PAUSE_AFTER_A_SMALL_FAULT;
+            Duration pause = purgeFailedWrites() ? MINUTE : PAUSE_AFTER_A_FAULT;
             untilDaily = untilDaily.minus(pause);
             return pause;
         }
-        untilDaily = round().minus(MINUTE);
-        return MINUTE;
+        Duration next = round();
+        untilDaily = next.equals(DAY) ? next.minus(MINUTE) : Duration.ZERO;
+        return next.equals(DAY) ? MINUTE : next;
     }
 
     /** Only one part: the next one comes in a minute. Gives false after a fault. */
