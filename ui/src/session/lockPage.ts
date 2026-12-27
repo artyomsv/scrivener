@@ -2,20 +2,24 @@ import type { QueryClient } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 import { forgetOpened } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
-import { lockedPage, setLockedPage } from "./lockedPage";
+import { type LockCall, lockedPage, setLockedPage } from "./lockedPage";
 import { endOpenPeriod, holdOpenedReads } from "./openPeriod";
 import { type TabMessage, tellTabs } from "./tabMessages";
 
 /**
- * "REFUSED": a call got vault_locked. "OTHER_TAB": a message came, so nobody else must hear it again.
+ * "REFUSED": the service said that the vault is locked. "OTHER_TAB": a message came, so nobody else must
+ * hear it again. "TIMED_OUT": the end that this tab knows is over. Another tab can know a later one, so
+ * each tab decides for itself.
  */
-export type LockCause = "USER_LOCK" | "LOGOUT" | "REFUSED" | "OTHER_TAB";
+export type LockCause =
+  "USER_LOCK" | "LOGOUT" | "REFUSED" | "OTHER_TAB" | "TIMED_OUT";
 
 const MESSAGES: Readonly<Record<LockCause, TabMessage | null>> = {
   USER_LOCK: "locked",
   LOGOUT: "logged-out",
   REFUSED: "locked",
   OTHER_TAB: null,
+  TIMED_OUT: null,
 };
 
 /** The set-up goes on after a lock, and the other two have no vault to lock. */
@@ -65,13 +69,24 @@ export function clearPage(client: QueryClient, next: () => void): void {
 /**
  * The steps 1 to 6 of part 08, section 4, in one go. The guard does step 7, because it sees a locked
  * vault. The caller sends the lock call after it.
+ *
+ * @param call that follows at once. It must be there from the first picture on, else the page says for a
+ *     moment that nobody is sure, and a screen reader reads it
  */
-export function lockPage(client: QueryClient, cause: LockCause): void {
+export function lockPage(
+  client: QueryClient,
+  cause: LockCause,
+  call?: LockCall,
+): void {
   const isLocked = !NOT_LOCKED.includes(appStateOf(client) ?? "");
   // After "REFUSED" the service has locked already. meQuery ends it.
   if (isLocked && cause !== "REFUSED") holdOpenedReads();
   clearPage(client, () => {
-    setLockedPage({ isLocked });
+    setLockedPage({
+      isLocked,
+      ...(isLocked && cause === "REFUSED" && { isSure: true }),
+      ...(call !== undefined && { call }),
+    });
   });
   const message = MESSAGES[cause];
   if (message !== null) tellTabs(message);
