@@ -67,27 +67,27 @@ class KeycloakDeletedLoginTest {
 
     @Test
     void aDeletedPersonCannotLogInAndAnotherOneCan() throws Exception {
-        KeycloakBrowser browser = logIn("TEST-user-22");
-        KeycloakBrowser other = logIn("TEST-user-23");
+        KeycloakBrowser browser = logIn("TEST-user-24");
+        KeycloakBrowser other = logIn("TEST-user-25");
         String sub = sub(browser);
 
         assertEquals("gone", logins.delete(sub));
 
         assertFalse(
-                KeycloakBrowser.afterThePassword("TEST-user-22", SECRETS).asksFor("otp"),
+                KeycloakBrowser.afterThePassword("TEST-user-24", SECRETS).asksFor("otp"),
                 "Keycloak does not take the password any more");
         assertEquals("gone", logins.delete(sub), "the step can run twice");
         Thread.sleep(TestKeycloak.TOKEN_LIFE.plusSeconds(1));
         assertEquals(401, browser.get(DATA).statusCode(), "the running login has ended too");
         assertEquals(200, other.get(DATA).statusCode());
         assertTrue(
-                KeycloakBrowser.afterThePassword("TEST-user-23", SECRETS).asksFor("otp"),
+                KeycloakBrowser.afterThePassword("TEST-user-25", SECRETS).asksFor("otp"),
                 "Keycloak still takes the password of the other one");
     }
 
     @Test
     void whileKeycloakIsAwayTheLoginStaysAndGoesLater() throws Exception {
-        String sub = sub(logIn("TEST-user-24"));
+        String sub = sub(logIn("TEST-user-26"));
 
         assertEquals(
                 List.of("unreachable", "other", "unreachable"),
@@ -97,18 +97,18 @@ class KeycloakDeletedLoginTest {
                         deleteWhile(TestKeycloak.SILENT, sub)));
 
         wayToKeycloak.accept(TestKeycloak.OPEN);
-        assertCanLogIn("TEST-user-24");
+        assertCanLogIn("TEST-user-26");
         assertEquals("gone", logins.delete(sub));
     }
 
     @Test
     void aWrongSecretAndAnUnknownCertificateDeleteNothing() throws Exception {
-        String sub = sub(logIn("TEST-user-25"));
+        String sub = sub(logIn("TEST-user-27"));
 
         assertEquals("client_refused", logins.deleteWithSecret(sub, "TEST-wrong-secret"));
         assertEquals("tls", logins.deleteWithoutOurCa(sub, SSLContext.getDefault()));
 
-        assertCanLogIn("TEST-user-25");
+        assertCanLogIn("TEST-user-27");
     }
 
     private String deleteWhile(String away, String sub) {

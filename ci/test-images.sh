@@ -363,6 +363,10 @@ for name in sys.argv[1:]:
   local installer='
 import glob
 print(*glob.glob("/usr/local/bin/pip*"), *glob.glob("/usr/local/lib/python3*/site-packages/pip*"))'
+  local starts='
+import os, pathlib, sysconfig
+print([name for name in os.listdir("/opt/venv/bin") if not name.startswith("python")],
+      [file.parent.name for file in pathlib.Path(sysconfig.get_path("purelib")).rglob("__main__.py")])'
   local licences='
 import os, pathlib, re, sysconfig
 folders = sorted(pathlib.Path(sysconfig.get_path("purelib")).glob("*.dist-info"))
@@ -381,6 +385,10 @@ print(*sorted(os.listdir("/licenses/libraries")), sep="\n")'
     "Python $(awk '$1 == "python" { sub(/-.*/, "", $2); print $2 }' deploy/images.lock)" "$(in_image docproc python --version)"
   same "docproc: Python is the one of ci/tools.lock" \
     "Python $(sed -nE 's/^python .*cpython-([0-9.]+)%2B.*/\1/p' ci/tools.lock)" "$(in_image docproc python --version)"
+  same "docproc: no package has a start program" "[] []" "$(in_image docproc python -c "$starts")"
+  same "planted fault: a start program is found" "['TEST-start'] ['PIL']" \
+    "$(docker run --rm --network none --volume /dev/null:/opt/venv/bin/TEST-start:ro \
+      --volume /dev/null:/opt/venv/lib/python3.13/site-packages/PIL/__main__.py:ro --entrypoint python docproc:local -c "$starts" 2>&1 || true)"
   same "docproc: nobody can install a package" "/opt/venv/bin/python: No module named pip" "$(in_image docproc python -m pip)"
   same "docproc: no installer of the base is left" "" "$(in_image docproc python -c "$installer")"
   # Pillow can be built with these two. The first is under the GPL and the second under the LGPL.
