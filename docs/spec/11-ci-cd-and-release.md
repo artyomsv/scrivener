@@ -647,7 +647,7 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 
 **Log of the job:** when `ci/browser-tests.sh` knows the secrets folder, it shows the output of Playwright only at the end and through `ci/hide-secrets.sh`. Each line with a secret of 6 characters or more is replaced, and the run is red.
 
-`ci/report-guard.sh` prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result, and the upload runs only when the check was green. The check is also not green when it could not run. `ci/report-upload.sh` starts it and writes the size of the folder into the summary of the job, and without an upload the reason and a warning. When only the size stops the upload, it deletes the folder `pictures`, where also green tests write, and the guard checks the rest again. So the trace and the last picture of a red test still arrive.
+`ci/report-guard.sh` prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result, and the upload runs only when the check was green. The check is also not green when it could not run. `ci/report-upload.sh` starts it and writes the size of the folder into the summary of the job, and without an upload the reason and a warning. When only the size stops the upload, it deletes the folder `pictures`, where also green tests write, and the guard checks the rest again. So the trace and the last picture of a red test still arrive. The upload leaves out hidden files. So a green run that is too big uploads nothing, and the summary says that only pictures were there.
 
 ---
 

@@ -7,7 +7,9 @@
 # Writes "upload=yes" to GITHUB_OUTPUT only when the guard was green for exactly the files that are in the
 # folder then. When only the size stops it, the script deletes the folder "pictures" and asks again. Tests
 # write their pictures there, also green ones. The trace and the last picture of a red test are not there.
-# Exit code 0, also without an upload: this never changes the result of the tests. 2: wrong call.
+# The upload leaves out hidden files and is red without another file, so then there is no "upload=yes".
+# Exit code 0, also without an upload or when the pictures cannot be deleted: this never changes the result of
+# the tests. 2: wrong call.
 set -euo pipefail
 
 [[ $# -eq 3 && -n ${GITHUB_OUTPUT:-} && -n ${GITHUB_STEP_SUMMARY:-} ]] || {
@@ -36,16 +38,27 @@ ask() { # Sets "size" and "reason", which is empty when the folder can be upload
   fi
 }
 
+has_file() { # folder. A file that is not hidden and not in a hidden folder
+  [[ -n $(find "$1" -mindepth 1 -name '.*' -prune -o -type f -print -quit) ]]
+}
+
 ask "$2" "$3"
 note=""
 if [[ $reason == size && -d $2/pictures ]]; then
-  note=" The pictures are left out, because with them it was $size."
-  rm -rf "$2/pictures"
-  ask "$2" "$3"
+  before=$size
+  if rm -rf "$2/pictures"; then
+    note=" The pictures are left out, because with them it was $before."
+    ask "$2" "$3"
+    if [[ -z $reason ]] && ! has_file "$2"; then reason="size, and only pictures were there"; fi
+  else
+    reason="size, and the pictures cannot be deleted"
+  fi
+elif [[ -z $reason ]] && ! has_file "$2"; then
+  reason="there are only hidden files"
 fi
 if [[ -z $reason ]]; then
   echo "upload=yes" >>"$GITHUB_OUTPUT"
-  text="$what: $size, uploaded.$note"
+  text="$what: $size, may be uploaded.$note"
 else
   text="$what: $size. No report was uploaded, reason: $reason.$note"
 fi

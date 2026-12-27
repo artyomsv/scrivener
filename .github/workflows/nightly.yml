@@ -86,7 +86,7 @@ jobs:
           exit "$code"
       - name: Check the reports before the upload
         id: reports
-        if: ${{ failure() && steps.full.outcome == 'failure' }}
+        if: ${{ failure() }}
         run: ci/report-upload.sh "Reports of the browser tests" e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"
       - name: Keep the reports of a red run
         if: ${{ failure() && steps.reports.outputs.upload == 'yes' }}

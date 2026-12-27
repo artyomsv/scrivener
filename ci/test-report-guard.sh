@@ -203,15 +203,15 @@ test_no_check() {
 
 # The guard of these cases has a limit of 5000 bytes, so that no case needs a big file.
 ask_upload() { # title, "yes" or nothing for the upload, text that the summary must have
-  local out
+  local out code=0
   : >"$work/output"
   : >"$work/summary"
   out=$(GITHUB_OUTPUT=$work/output GITHUB_STEP_SUMMARY=$work/summary "$work/small/report-upload.sh" TEST-what "$report" "$stack" 2>&1) ||
-    out+=" exit $?"
+    code=$?
   if [[ $(<"$work/summary") == *"$3"* ]]; then
-    same "$1" "${2:+upload=yes}" "$(<"$work/output")"
+    same "$1" "exit 0 ${2:+upload=yes}" "exit $code $(<"$work/output")"
   else
-    same "$1" "a summary with: $3" "$(<"$work/summary"), $out"
+    same "$1" "a summary with: $3" "$(<"$work/summary"), exit $code, $out"
   fi
 }
 
@@ -221,16 +221,37 @@ test_upload() {
   cp "$upload" "$work/small/report-upload.sh"
   chmod +x "$work/small/"*
   fresh
-  ask_upload "the summary has the size" yes "TEST-what: 0.0 of 0 MB, uploaded."
+  ask_upload "the summary has the size" yes "TEST-what: 0.0 of 0 MB, may be uploaded."
   fresh
   truncate -s 5001 "$report/TEST-case/test-failed-1.png"
   ask_upload "the summary says that the size is the reason" "" "No report was uploaded, reason: size."
   fresh
   mkdir -p "$report/pictures"
   truncate -s 5001 "$report/pictures/TEST.png"
-  ask_upload "without the pictures the rest is uploaded" yes "uploaded. The pictures are left out"
+  ask_upload "without the pictures the rest is uploaded" yes "may be uploaded. The pictures are left out"
   same "the pictures are gone and those of the red test are there" "test-failed-1.png" \
     "$(find "$report" -name '*.png' -printf '%f')"
+  fresh
+  mkdir "$report/pictures"
+  truncate -s 5001 "$report/pictures/TEST.png" "$report/TEST-case/test-failed-1.png"
+  ask_upload "a folder that is too big also without the pictures" "" "reason: size. The pictures are left out"
+  rm -rf "$report"
+  put "$report/.last-run.json" '{"status":"passed"}'
+  mkdir "$report/pictures"
+  truncate -s 5001 "$report/pictures/TEST.png"
+  ask_upload "a green run that is too big has nothing for the upload" "" "reason: size, and only pictures were there."
+  rm -rf "$report"
+  put "$report/.last-run.json" '{"status":"passed"}'
+  put "$report/.TEST/TEST.md" TEST
+  ask_upload "a folder with only hidden files" "" "reason: there are only hidden files."
+  fresh
+  mkdir "$report/pictures"
+  truncate -s 5001 "$report/pictures/TEST.png"
+  mkdir "$work/bin"
+  printf '#!/bin/sh\ncase "$*" in *pictures*) exit 1 ;; esac\nexec /bin/rm "$@"\n' >"$work/bin/rm"
+  chmod +x "$work/bin/rm"
+  PATH="$work/bin:$PATH" ask_upload "the pictures cannot be deleted" "" "reason: size, and the pictures cannot be deleted."
+  fresh
   put "$report/TEST-case/error-context.md" "TEST $secret TEST"
   mkdir -p "$report/pictures"
   truncate -s 5001 "$report/pictures/TEST.png"
@@ -309,10 +330,16 @@ if [[ -z ${GUARD:-}${UPLOAD:-} ]]; then
   plant "the summary has the size" 's/^echo "report-guard: the folder has .*//'
   plant "the summary says that the size is the reason" 's/^    reason=size$/    reason="a finding"/' upload
   plant "without the pictures the rest is uploaded" 's/ && -d $2\/pictures / \&\& -z x /' upload
-  plant "the pictures are gone and those of the red test are there" 's/^  rm -rf "$2\/pictures"/  rm -rf "$2\/"*\/*.png/' upload
+  plant "the pictures are gone and those of the red test are there" 's/^  if rm -rf "$2\/pictures"/  if rm -rf "$2\/"*\/*.png/' upload
   plant "a finding deletes nothing" 's/files checked, 1 findings/files checked/; s/checked\$/checked/' upload
   plant "a secret in a folder that is too big" 's/^if \[\[ -z $reason \]\]/if true/' upload
   plant "a check that did not run" 's/^    reason="the check did not run"/    reason=size/' upload
+  plant "a folder that is too big also without the pictures" 's/^    ask "$2" "$3"$/    reason=""/' upload
+  plant "a green run that is too big has nothing for the upload" 's/! has_file "$2"; then reason="size/false; then reason="size/' upload
+  plant "a folder with only hidden files" "s/ -name '\\.\\*' -prune -o//" upload
+  plant "the pictures cannot be deleted" 's/^  if rm -rf "$2.pictures"; then/  rm -rf "$2\/pictures"\n  if true; then/' upload
+  plant "a finding is not the size" 's/PIPESTATUS\[0\]/PIPESTATUS[1]/' upload
+  plant "a check that did not run" '$s/$/; exit 1/' upload
   fault_results
 fi
 
