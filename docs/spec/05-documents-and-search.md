@@ -596,10 +596,10 @@ A value set holds all values of one document. Fields of one value:
 | `origin` | text | `EXTRACT`, `STATEMENT_IMPORT`, `PERSON`, `CALCULATION` |
 | `confidence` | int, optional | Lowest confidence of the words under the quote |
 | `machine` | object, optional | `text`, `money`, `quote`, `place` of the reading before a correction |
-| `corrected`, `dismissed` | boolean | README 9.6 |
+| `corrected`, `dismissed` | boolean, always there | README 9.6 |
 | `differs` | object, optional | A newer reading that is not equal: `text`, `money`, `place`, `readAt` |
 | `steps` | list, optional | Only for `CALCULATED`: the `Step` list of the pack |
-| `checkedAt`, `checkedBy` | time, `sub` | Only for `CHECKED` |
+| `checkedAt`, `checkedBy` | time, `sub` | Both for `CHECKED`, and never for another state |
 
 The set also holds `packId`, `packVersion`, the version of the extraction instructions, the model name and the job ID.
 
