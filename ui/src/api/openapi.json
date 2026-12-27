@@ -253,7 +253,8 @@
             "$ref": "#/components/schemas/Place"
           },
           "value": {
-            "$ref": "#/components/schemas/LocalDate"
+            "$ref": "#/components/schemas/LocalDate",
+            "type": "string"
           }
         },
         "required": [
