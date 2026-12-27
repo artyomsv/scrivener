@@ -32,7 +32,10 @@ class Documents {
 
     Page<DocumentView> list(PageParams params) {
         return vault.with((tx, ref, open) ->
-                Page.of(params, views.page(tx, ref, open, params), documents.count(tx, ref)));
+                Page.of(
+                        params,
+                        views.page(tx, ref, open, params),
+                        Math.min(params.limit(), documents.count(tx, ref))));
     }
 
     /** The log gets a line only for a document that was really opened. */

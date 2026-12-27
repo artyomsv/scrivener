@@ -112,7 +112,6 @@ public class VaultSessionDao {
             SELECT id FROM session.vault_session
              WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
                AND now() < least(idle_ends_at, total_ends_at)
-               FOR UPDATE
             """;
 
     /** Rounded up, so after this time the last session has really ended. */

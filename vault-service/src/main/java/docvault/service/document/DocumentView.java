@@ -113,6 +113,6 @@ public record DocumentView(
 
     @Override
     public String toString() {
-        return "DocumentView[" + id + ", v" + version + "]";
+        return "DocumentView[" + id + ", v" + version + "]" + name;
     }
 }

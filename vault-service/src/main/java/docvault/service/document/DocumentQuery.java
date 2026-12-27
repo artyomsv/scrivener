@@ -49,7 +49,7 @@ public record DocumentQuery(
     /** Refuses what is not built yet, and gives the page. */
     PageParams check(Paging paging) {
         List<FieldFault> faults = new ArrayList<>();
-        if (filter != null && !filter.isEmpty()) {
+        if (filter != null && filter.size() > 100) {
             // The name inside is a text of the client, so the answer does not repeat it.
             faults.add(new FieldFault("filter", FieldCode.NOT_ALLOWED));
         }

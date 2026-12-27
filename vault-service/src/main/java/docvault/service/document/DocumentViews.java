@@ -82,7 +82,7 @@ class DocumentViews {
         Map<UploadId, UploadContentV1> files = new HashMap<>();
         List<UploadId> ids = page.stream().map(LockedDocument::uploadId).distinct().toList();
         for (LockedUpload upload : uploads.some(tx, ref, ids)) {
-            records.openIfWhole(open, UPLOAD, upload.record())
+            Optional.of(records.open(open, UPLOAD, upload.record()))
                     .ifPresentOrElse(
                             content -> files.put(new UploadId(upload.record().id()), content),
                             damaged::add);
