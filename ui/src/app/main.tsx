@@ -20,6 +20,9 @@ import { listenForLocks } from "./pageLockEvents";
 import { readPreference } from "./preferences";
 import { AppPages, jumpWith, makeRouter } from "./router";
 import { registerStartReactions } from "./startReactions";
+import { watchActivity } from "./watchActivity";
+import { watchServer } from "./watchServer";
+import { watchVaultEnd } from "./watchVaultEnd";
 
 const queryClient = makeQueryClient();
 
@@ -34,6 +37,9 @@ async function start(container: HTMLElement): Promise<void> {
   const router = makeRouter();
   registerStartReactions(queryClient, jumpWith(router));
   listenForLocks(queryClient);
+  watchServer(queryClient);
+  watchVaultEnd(queryClient);
+  watchActivity(queryClient);
   await switchLanguage(
     chooseLanguage({
       stored: readPreference("lang"),
