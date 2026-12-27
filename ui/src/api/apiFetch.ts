@@ -43,6 +43,11 @@ export interface CallOptions<Name extends Method = Method> {
   userAction: boolean;
   /** The passed fresh check for exactly this call. */
   checkId?: string;
+  /**
+   * The caller handles this code itself, so the central reaction does not run for it. Only the activity call may
+   * use it (part 08, section 4): after "vault_locked", each other call must lock the page at once.
+   */
+  ownCode?: string;
   /** Needed for creating POST calls. Made once per form opening, not per click. */
   idempotencyKey?: string;
   /** Instead of fetch, which gives no progress for a body. Only api/upload.ts needs it. */
@@ -149,6 +154,6 @@ export async function apiFetch<
     throw new DOMException("The call was stopped", "AbortError");
   }
   if (error === undefined) return answer as Answer<Path, Name>;
-  react(error);
+  if (error.code !== options.ownCode) react(error);
   throw new ApiFault(error, method);
 }
