@@ -117,6 +117,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-42 | Each SQL text of `vault-service` that writes to a table with a `kind` of the change feed stands in a method that also gives the entry (part 03, section 12.1). The rule has a list of the writes without an entry, each with its reason, the class that gives the entry, or its issue. Each `kind` has a table. The rule does not see a wrong `kind` or rows that a foreign key deletes |
 | T-ARC-43 | Product code writes and deletes in S3 only in the classes in the list of the rule: `S3Keys`, which asks the guard of the bucket, and `S3MarkedBucket`, which writes the marker (part 02, section 12.4) |
 | T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
+| T-ARC-47 | In product code, only `ValueSets` uses `ValueSetDao` and `ValueSetFormat`. It locks the row of the vault first, and it compares the document of the content with the one of the row (part 02, section 6.11) |
 
 ---
 
@@ -770,7 +771,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-02 | 01 | T-CPY-02, T-SES-03, T-SES-04, T-VCO-06 |
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05, T-CAN-04 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
-| NFR-05 | 02 | T-ARC-11, T-CPY-04 |
+| NFR-05 | 02 | T-ARC-11, T-ARC-47, T-CPY-04 |
 | NFR-06 | 01 | T-ARC-01, T-ARC-04, T-ARC-38, T-CRY-01 to T-CRY-05, T-CRY-08 |
 | NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09, T-ISO-09 |
 | NFR-08 | 01 | document |

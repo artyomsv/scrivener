@@ -473,7 +473,7 @@ Blocks are in reading order: from above to below. A picture comes before the fir
 
 ### 6.5 After the last OCR job
 
-The intake looks at the jobs of the upload under the lock of the upload row. If no `SCAN` or `OCR` job is open, it makes the follow-up of README 10.1, step 3. Two intakes cannot both be the last one, because only one intake per vault runs at a time.
+The intake looks at the jobs of the upload under the lock of the upload row. It locks the row of the vault before that (part 02, rule R4), because `ValueSets.add` and the data keys want this row too. If no `SCAN` or `OCR` job is open, it makes the follow-up of README 10.1, step 3. Two intakes cannot both be the last one, because only one intake per vault runs at a time.
 
 ---
 
