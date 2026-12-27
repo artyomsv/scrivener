@@ -1,0 +1,141 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en\n"
+
+#. js-lingui-explicit-id
+msgid "settings.topics"
+msgstr "Topics"
+
+#. js-lingui-explicit-id
+msgid "settings.all"
+msgstr "All settings"
+
+#. js-lingui-explicit-id
+msgid "settings.general"
+msgstr "General"
+
+#. js-lingui-explicit-id
+msgid "keys.one"
+msgstr "Key"
+
+#. js-lingui-explicit-id
+msgid "keys.all"
+msgstr "All keys"
+
+#. js-lingui-explicit-id
+msgid "keys.yours"
+msgstr "Your keys"
+
+#. js-lingui-explicit-id
+msgid "keys.open_now"
+msgstr "{count, plural, =0 {No key opens your vault now} one {# key opens your vault now} other {# keys open your vault now}}"
+
+#. js-lingui-explicit-id
+msgid "keys.vault_code"
+msgstr "Vault code"
+
+#. js-lingui-explicit-id
+msgid "keys.recovery_key"
+msgstr "Recovery key"
+
+#. js-lingui-explicit-id
+msgid "keys.recovery_key_number"
+msgstr "Recovery key no. {number}"
+
+#. js-lingui-explicit-id
+msgid "keys.last_use_at"
+msgstr "Last use {time}"
+
+#. js-lingui-explicit-id
+msgid "keys.made_on_day"
+msgstr "Made on {day}"
+
+#. js-lingui-explicit-id
+msgid "keys.tested"
+msgstr "Tested"
+
+#. js-lingui-explicit-id
+msgid "keys.not_finished"
+msgstr "Not finished"
+
+#. js-lingui-explicit-id
+msgid "keys.state"
+msgstr "State"
+
+#. js-lingui-explicit-id
+msgid "keys.opens_vault"
+msgstr "Tested, opens your vault"
+
+#. js-lingui-explicit-id
+msgid "keys.opens_nothing"
+msgstr "Not finished, does not open your vault"
+
+#. js-lingui-explicit-id
+msgid "keys.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+msgid "keys.no_name"
+msgstr "No name yet"
+
+#. js-lingui-explicit-id
+msgid "keys.made_on"
+msgstr "Made on"
+
+#. js-lingui-explicit-id
+msgid "keys.last_use"
+msgstr "Last use"
+
+#. js-lingui-explicit-id
+msgid "keys.no_code_shown"
+msgstr "The app cannot show this code."
+
+#. js-lingui-explicit-id
+msgid "keys.no_key_shown"
+msgstr "The app cannot show this key."
+
+#. js-lingui-explicit-id
+msgid "keys.rename"
+msgstr "Change the name"
+
+#. js-lingui-explicit-id
+msgid "keys.give_name"
+msgstr "Give it a name"
+
+#. js-lingui-explicit-id
+msgid "keys.name_help"
+msgstr "For example where you keep it. Never write the code or the key itself here."
+
+#. js-lingui-explicit-id
+msgid "keys.name_saved"
+msgstr "The name is saved."
+
+#. js-lingui-explicit-id
+msgid "keys.name_damaged"
+msgstr "The name cannot be read. Give it a new name."
+
+#. js-lingui-explicit-id
+msgid "keys.locked"
+msgstr "Unlock to see names and change keys."
+
+#. js-lingui-explicit-id
+msgid "keys.not_shown"
+msgstr "The keys cannot be shown."
+
+#. js-lingui-explicit-id
+msgid "keys.code_unfinished"
+msgstr "Your new vault code is not finished."
+
+#. js-lingui-explicit-id
+msgid "keys.old_code_opens"
+msgstr "Only the old code opens your vault."
+
+#. js-lingui-explicit-id
+msgid "keys.key_unfinished"
+msgstr "Your new recovery key is not finished."
+
+#. js-lingui-explicit-id
+msgid "keys.old_key_opens"
+msgstr "Of your recovery keys, only the old one opens your vault."
