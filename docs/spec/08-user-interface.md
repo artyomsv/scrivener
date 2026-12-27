@@ -1327,7 +1327,6 @@ Opens 2 minutes (L03) before the nearer end time, in each visible tab.
 - At the total end there is no "Stay open", because it cannot help.
 - "Stay open" that fails, or gets no answer in 10 seconds (T): the dialog stays and says it. The page still locks at the end time.
 - Escape closes the dialog and changes no time. The lock state button in the shell then shows the minutes. If the end time is still the same at 1 minute, the dialog opens once more.
-- Until a page has a form that can hold unsaved input, the sentence about it is not shown.
 - The time is written as a clock time and as minutes. It is announced at opening and at 1 minute, and at no other time. Role `alertdialog`.
 - It opens above another dialog too (section 6.4). In the code only this dialog has the property `aboveDialogs` of `AlertDialog`.
 - Another tab that extends the time closes the dialog.

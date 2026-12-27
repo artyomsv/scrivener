@@ -989,6 +989,10 @@ msgid "warning.total_help"
 msgstr "It ends at {time}, in {minutes, plural, one {# minute} other {# minutes}}, because a session lasts 60 minutes. For more time, unlock again."
 
 #. js-lingui-explicit-id
+msgid "warning.unsaved"
+msgstr "Unsaved input on this page will be lost."
+
+#. js-lingui-explicit-id
 msgid "warning.stay_silent"
 msgstr "The server did not answer."
 

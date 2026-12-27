@@ -7,6 +7,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { type ReactElement, StrictMode } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../../api/queryClient";
+import { makePageExit, PageExitContext } from "../../design/forms/pageExit";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import type { Language } from "../../i18n/language";
 import { endPageLock } from "../../session/lockedPage";
@@ -33,6 +34,7 @@ const TOTAL = "Your session ends soon";
 const AGAIN = "Unlock again now";
 
 let client: QueryClient;
+let exit: ReturnType<typeof makePageExit>;
 let stop: () => void;
 /** What the browser would call for a real event. A script cannot make an event that is trusted. */
 let hear: Map<string, (event: Event) => void>;
@@ -75,7 +77,9 @@ async function open(me = user(15), language: Language = "en"): Promise<void> {
     <StrictMode>
       <QueryClientProvider client={client}>
         <LiveRegions>
-          <Page />
+          <PageExitContext value={exit}>
+            <Page />
+          </PageExitContext>
         </LiveRegions>
       </QueryClientProvider>
     </StrictMode>,
@@ -140,6 +144,7 @@ beforeEach(() => {
     features: [],
   };
   client = makeQueryClient();
+  exit = makePageExit();
   hear = new Map();
   const spy = vi
     .spyOn(window, "addEventListener")
@@ -176,6 +181,24 @@ it("opens 2 minutes before the end and is read aloud again only at 1 minute", as
   await goTo(14.2);
   await expectSilence(14.2);
 });
+
+it.each([
+  ["the idle end", user(15), 13, IDLE],
+  ["the total end", user(60), 58, TOTAL],
+])(
+  "%s says it when the page has unsaved input",
+  async (_name, me, at, title) => {
+    await open(me);
+    const forget = exit.hold(() => () => undefined);
+    await goTo(at);
+    const sentence = "Unsaved input on this page will be lost.";
+    expect(dialog(title)?.textContent).toContain(sentence);
+    await key("Escape");
+    forget();
+    await goTo(at + 1);
+    expect(dialog(title)?.textContent).not.toContain(sentence);
+  },
+);
 
 it("a key while it is open is no activity, also not the Escape that closes it", async () => {
   await open();

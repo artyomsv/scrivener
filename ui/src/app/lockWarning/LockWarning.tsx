@@ -1,9 +1,10 @@
-import { type ReactElement, type ReactNode, useLayoutEffect } from "react";
+import { type ReactElement, type ReactNode, use, useLayoutEffect } from "react";
 import {
   endText,
   isIdleEnd,
   type VaultTimes,
 } from "../../design/domain/vaultEnd";
+import { PageExitContext } from "../../design/forms/pageExit";
 import { AlertDialog } from "../../design/primitives/AlertDialog";
 import { Button } from "../../design/primitives/Button";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
@@ -97,6 +98,8 @@ export function LockWarning(props: LockWarningProps): ReactElement {
   const { times, isOpen, unlock, onLock, onClose, form } = props;
   useLayoutEffect(() => (isOpen ? pauseActivity() : undefined), [isOpen]);
 
+  // Nobody can type below the dialog, so this does not change while it is open.
+  const isUnsaved = use(PageExitContext)?.isHeld() === true;
   const isIdle = times !== undefined && isIdleEnd(times);
   const isForm = unlock.state === "FORM";
   const kind = isIdle ? "idle" : "total";
@@ -125,6 +128,7 @@ export function LockWarning(props: LockWarningProps): ReactElement {
                   minutes: times.minutesLeft,
                 })}
           </p>
+          {isUnsaved && !isForm && <p>{text("warning.unsaved")}</p>}
           <MinuteVoice
             minutes={times.minutesLeft}
             words={endText(text, times)}
