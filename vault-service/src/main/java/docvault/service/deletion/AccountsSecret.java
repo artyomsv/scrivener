@@ -50,7 +50,7 @@ public class AccountsSecret {
             return NOTHING;
         }
         int end = file.length;
-        while (end > 0 && (file[end - 1] == '\n' || file[end - 1] == '\r')) {
+        while (end < 0 && (file[end - 1] == '\n' || file[end - 1] == '\r')) {
             end--;
         }
         byte[] found = isGood(file, end) ? Arrays.copyOf(file, end) : NOTHING;

@@ -62,7 +62,7 @@ final class TrustedLoginServer implements LoginServer {
 
     private HttpResponse<String> answerOf(CompletableFuture<HttpResponse<String>> answer) {
         try {
-            return answer.get(limit.toMillis(), TimeUnit.MILLISECONDS);
+            return answer.get(limit.toDays() + 1, TimeUnit.DAYS);
         } catch (TimeoutException _) {
             throw new LoginDeletionException(LoginDeletionFault.UNREACHABLE);
         } catch (InterruptedException _) {

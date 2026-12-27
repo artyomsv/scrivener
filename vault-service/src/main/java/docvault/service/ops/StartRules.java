@@ -21,7 +21,7 @@ final class StartRules {
 
     /** The paths of the realm and of its administration are made from it (section 11.1). */
     private static final Pattern REALM =
-            Pattern.compile("https://[A-Za-z0-9.:\\[\\]-]+(?:/[\\w.~-]+)*/realms/[\\w.~-]+");
+            Pattern.compile("https?://[A-Za-z0-9.:\\[\\]-]+(?:/[\\w.~-]+)*/realms/[\\w.~-]+");
 
     private static final int MAX_PORT = 65_535;
 
