@@ -60,12 +60,14 @@ user_without_name() { # client. Prints the status. Nobody is made
 }
 
 # A client with each role of "realm-management", one after the other. Prints the roles that can delete.
+# Each one has the scope for the admin API, so only its role decides.
 roles_that_delete() {
   local realm_management role id=
   realm_management=$(admin '/clients?clientId=realm-management' | jq -r '.[0].id')
   for role in $(admin "/clients/$realm_management/roles" | jq -r '.[].name' | sort); do
     jq --arg role "$role" '.clients[1] | .clientId = "TEST-\($role)" | .secret = $secret
-        | .protocolMappers[1].config.role = "realm-management.\($role)"' \
+        | .protocolMappers[1].config.role = "realm-management.\($role)"
+        | .defaultClientScopes += ["kc-admin-api"]' \
       --rawfile secret "$work/secrets/oidc_accounts" "$work/realm/realm-docvault.json" |
       send_json -X POST /clients >/dev/null
     if [[ -z $id ]]; then id=$(new_user "test-for-role-$role"); fi
@@ -125,9 +127,10 @@ test_accounts_right() {
 204 delete a user
 403 delete a user again
 400 make a user without a name" "$(rights_of docvault-accounts | tee "$work/rights")"
-  same "a user who is gone is told from a missing right" "400 403" \
-    "$(user_without_name docvault-accounts) $(user_without_name docvault-runner)"
   same "only this role of Keycloak can delete a user" manage-users "$(roles_that_delete)"
+  # The client with the role "view-realm" may ask the admin API, and docvault-runner may not.
+  same "a user who is gone is told from a missing right" "400 403 401" \
+    "$(user_without_name docvault-accounts) $(user_without_name TEST-view-realm) $(user_without_name docvault-runner)"
   same "the role manage-users can do more" "200 list the users
 200 count the users
 200 read a user

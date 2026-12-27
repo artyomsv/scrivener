@@ -7,7 +7,7 @@ import java.util.Set;
 /**
  * What a realm template could do to the level of a login. FreshLogins reads the level 1 as a login
  * with the password (part 01, section 12.2). The names and their effect come from the sources of
- * Keycloak 26.7.0, and nobody has tried each of them with a server.
+ * Keycloak 26.8.4, and nobody has tried each of them with a server.
  */
 final class RealmLevels {
 

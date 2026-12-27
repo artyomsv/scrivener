@@ -220,7 +220,7 @@ test_service_clients() {
     "$(token docvault docvault-accounts oidc_accounts -d grant_type=client_credentials | claims '[.realm_access, .resource_access, .exp - .iat]')"
   same "a wrong secret gets no token" unauthorized_client \
     "$(token docvault docvault-runner oidc_web -d grant_type=client_credentials | jq -r .error)"
-  same "docvault-runner cannot delete a user, docvault-accounts can" "403 204" "$(delete_user runner) $(delete_user accounts)"
+  same "docvault-runner cannot delete a user, docvault-accounts can" "401 204" "$(delete_user runner) $(delete_user accounts)"
 }
 
 delete_user() { # name of the client without "docvault-". Prints the status
@@ -313,7 +313,7 @@ test_login() {
 # Our page for the second factor stands in the place of this one. When Keycloak changes its page, read
 # the change, take it over into ours if it is needed, and write the new hash here.
 replaced=theme/keycloak.v2/login/login-config-totp.ftl
-replaced_hash=${KNOWN_PAGE:-d7a2a85b6f73e034300a31ed9da378f79e42db50e76a5e785598a4c8b4259d55}
+replaced_hash=${KNOWN_PAGE:-182a0e44f35be72d5cca2446c275c722f4bd60dc0cb21b08314aa9bd5338be1d}
 
 # Our copy of this file has this comment and this label. All the rest must be equal.
 copied=theme/keycloak.v2/login/field.ftl

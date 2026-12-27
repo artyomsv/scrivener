@@ -566,7 +566,7 @@ Headers of all answers of `web` itself, also of error pages.
 | Service | Image | Networks | Notes |
 |---|---|---|---|
 | `web` | own | `edge`, `app` (name `web-proxy`), `identity` (name `app.localhost`) | Port 8443. Starts after `vault-service` |
-| `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak`. Starts after `db-init`. Details below |
+| `keycloak` | Keycloak 26.8.4, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak`. Starts after `db-init`. Details below |
 | `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host |
 | `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
 | `db-init` | `ops-tools` | `data` | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below |
@@ -712,13 +712,14 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 |---|---|---|---|
 | `docvault-web` | confidential, code flow, PKCE S256 required | Login of people | Redirect URI exactly `https://<app host>/api/auth/callback`; return after logout exactly `https://<app host>/`; back-channel logout URL `https://<app host>/api/auth/backchannel-logout` with `sid` required; no password grant, no implicit flow |
 | `docvault-runner` | confidential, service account only | `/internal` | Role `sandbox-runner`, audience `docvault-internal`, token life 5 min |
-| `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | No role. One permission of the realm: `manage` for all users, only for tokens of this client |
+| `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | No role. One permission of the realm: `manage` for all users, only for tokens of this client. The scope `kc-admin-api`, and no other client has it |
 
 - `docvault-runner` gets its role from a fixed entry of the client ("hardcoded role"), not from its user in Keycloak. So the template needs no user.
 - The token of a client holds only the roles that its entry in the template names. No client can ask for an offline token: it would live longer than the login.
+- The admin API of Keycloak takes only a token with the scope `kc-admin-api` (since 26.8.2). Keycloak makes this scope in each realm and gives it to its own clients. A realm that is older than 26.8.2 does not give it to `docvault-accounts`: there an operator adds it once (Clients > `docvault-accounts` > Client scopes > Add client scope, as "Default"). Without it, Keycloak answers 401.
 - Keycloak makes some clients itself in each realm. `account` is in the template without a login and without rights, so users have no account page: the operator resets a login. `admin-cli` has the password grant by default, so the realm refuses this grant for all clients.
 
-**The right of `docvault-accounts`.** Measured with Keycloak 26.7.0 (`ci/accounts-right-cases.sh`):
+**The right of `docvault-accounts`.** Measured with Keycloak 26.8.4 (`ci/accounts-right-cases.sh`):
 
 - Each role of Keycloak was tried alone, as a fixed entry of a client. Only `manage-users` can delete a user; `realm-admin` can do it only because it holds this role too. `manage-users` also reads all users and can make a user an operator. So the client does not have it.
 - The realm has `adminPermissionsEnabled`. The client `admin-permissions`, which Keycloak makes itself, holds the permission `manage` for the type `Users` and gives it only to `docvault-accounts`. Nobody gets a token of `admin-permissions`, because it has no secret. The template holds only its permissions.
@@ -766,7 +767,7 @@ The login pages have the look, the words and the name of the app. Else a careful
 | Never | A file from another address, an own script, a switch that turns off the escaping of a value, a header `<#ftl …>`, a change of the CSP of Keycloak |
 
 - T-ARC-45 checks each text file of the theme. Only a file that is equal to its original in the repository is free. `ci/test-keycloak-realm.sh` checks them in the real Keycloak: languages, name, files and CSP.
-- **An update of Keycloak.** The same script has the SHA-256 hash of the page that ours replaces. A new hash is red. Then a person reads the change, takes it over into our page if it is needed, and writes the new hash. For `field.ftl` it takes our one change back and compares the whole file. The browser tests show the other pages.
+- **An update of Keycloak.** Its first start changes the database, and an older Keycloak cannot use this database any more. So make a backup first: the only way back is a restore. The same script has the SHA-256 hash of the page that ours replaces. A new hash is red. Then a person reads the change, takes it over into our page if it is needed, and writes the new hash. For `field.ftl` it takes our one change back and compares the whole file. The browser tests show the other pages.
 - `start.sh` copies the theme at each start. The setting `loginTheme` and the name are read only when the realm is made. **So a realm that exists does not get the new look by itself.** It keeps the old one and works as before.
 - **To switch the look on in a realm that exists,** the operator uses the admin console, realm `docvault`: Realm settings > Themes > Login theme: `docvault`, and Realm settings > General > Display name: the name of the app. No restart is needed, and no user or login is lost. `ci/test-keycloak-realm.sh` changes the theme in this way through the admin API. A Keycloak that does not start with our `start.sh` first needs the folder `docvault` of the theme in its folder `themes`. A local stack has no account for the console, so there a person makes the stack new (`deploy/local/README.md`).
 - A person who chose a theme in the app can see the other one on the login pages, because Keycloak knows only the system.
