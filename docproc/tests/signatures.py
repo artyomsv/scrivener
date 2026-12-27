@@ -34,9 +34,9 @@ def official_names(folder: Path, days: float = 1) -> Path:
     return folder
 
 
-def rule(name: str, word: str, kind: int = 0) -> str:
+def rule(name: str, word: str, kind: int = 0, place: str = "*") -> str:
     """One rule of clamscan. Kind 0 is each file, 3 is the text of a page for a browser."""
-    return f"{name}:{kind}:*:{word.encode().hex()}\n"
+    return f"{name}:{kind}:{place}:{word.encode().hex()}\n"
 
 
 MARKER_RULE = rule("TEST.Marker", "".join(_MARKER))
@@ -47,3 +47,5 @@ PAGE_RULE = rule("TEST.Page", WORD.lower(), 3)
 SPLIT_RULE = rule("TEST.Split", "test-vir us-marker", 3)
 # The same as PAGE_RULE for a plain text, which clamscan also changes before it looks at it.
 TEXT_RULE = rule("TEST.Text", WORD.lower(), 7)
+# A Windows program that begins with the word. So it fits only when clamscan takes the program out.
+PROGRAM_RULE = rule("TEST.Program", "MZ" + WORD, 1, "0")

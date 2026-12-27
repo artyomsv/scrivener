@@ -18,9 +18,14 @@ if __name__ == "__main__":
     marker, file = sys.argv[-2:]
     sys.stdout.write(text.format(marker=marker, file=file))
     sys.stdout.flush()
-    if code.startswith("adds "):
-        with Path(folder, code.removeprefix("adds ")).open("a") as changed:
+    if code.startswith("adds to "):
+        with Path(folder, code.removeprefix("adds to ")).open("a") as changed:
             changed.write("TEST")
+        code = "1"
+    if code.startswith("adds and removes "):
+        other = Path(folder, code.removeprefix("adds and removes "))
+        other.write_text("TEST")
+        other.unlink()
         code = "1"
     if code == "hangs":
         time.sleep(60)

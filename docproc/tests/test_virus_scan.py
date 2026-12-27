@@ -201,10 +201,12 @@ def test_a_set_without_a_date(place: Place, made: str) -> None:
 
 
 @pytest.mark.covers("NFR-24")
-@pytest.mark.parametrize("change", ["TEST.ign2", "main.cvd"])
+@pytest.mark.parametrize(
+    "change", ["adds to TEST.ign2", "adds to main.cvd", "adds and removes TEST.ign2"]
+)
 def test_a_set_that_changes_during_the_scan(place: Place, change: str) -> None:
     official_names(place.set)
-    place.answer.write_text(CLEAN.replace("1", f"adds {change}", 1))
+    place.answer.write_text(CLEAN.replace("1", change, 1))
 
     assert place.code() == "internal_error"
 

@@ -6,6 +6,7 @@ official files.
 
 import gzip
 import io
+import struct
 import subprocess
 import sys
 import time
@@ -28,6 +29,7 @@ from tests.samples import MEASURED, Certificate
 from tests.signatures import (
     MARKER_RULE,
     PAGE_RULE,
+    PROGRAM_RULE,
     SPLIT_RULE,
     TEXT_RULE,
     VIRUS_RULE,
@@ -39,6 +41,7 @@ from tests.test_job import end_of, result_of
 from tests.test_scan import job
 
 type Make = Callable[[int], bytes]
+FLATE = "/Filter /FlateDecode"
 
 
 @pytest.fixture
@@ -75,7 +78,7 @@ def code_of(rules: Path, content: bytes | None) -> str:
 
 
 def packed_in_a_pdf(text: bytes) -> bytes:
-    packed = stream(zlib.compress(text), "/Filter /FlateDecode")
+    packed = stream(zlib.compress(text), FLATE)
     return pdf(b"", objects={10: packed})
 
 
@@ -109,27 +112,46 @@ def test_rules_that_do_not_work_are_never_clean(rules: Path, text: str) -> None:
 
 
 @pytest.mark.covers("NFR-24")
-def test_a_locked_file_that_clamscan_cannot_open_is_never_clean(
-    rules: Path, tmp_path: Path
-) -> None:
+def test_a_locked_file_that_clamscan_cannot_open_is_never_clean(rules: Path) -> None:
     virus = WORD.encode()
-    hidden = with_password(b"", inside=virus, numbered=False)
-    (tmp_path / "TEST-hidden").write_bytes(hidden)
 
-    # Nobody needs a password for it: our own step after the virus scan opens it.
-    assert look_at(tmp_path / "TEST-hidden", 200, 100_000_000)["pageCount"] == 1
-    assert code_of(rules, hidden) == "file_has_password"
+    assert code_of(rules, with_password(b"", inside=virus, numbered=False)) == "file_has_password"
     assert code_of(rules, with_password(b"TEST-word", inside=virus)) == "file_has_password"
     # clamscan can unlock these two.
-    flate = "/Filter /FlateDecode"
     assert (
-        code_of(rules, with_password(b"", inside=zlib.compress(virus), words=flate))
+        code_of(rules, with_password(b"", inside=zlib.compress(virus), words=FLATE))
         == "virus_found"
     )
-    assert code_of(rules, with_password(b"", inside=zlib.compress(b"TEST"), words=flate)) == "clean"
-    # A known limit (part 04, section 20.4): it unlocks a content without a filter, but scans the locked
-    # bytes. When this line turns red, a new clamscan has repaired it.
-    assert code_of(rules, with_password(b"", inside=virus)) == "clean"
+    assert code_of(rules, with_password(b"", inside=zlib.compress(b"TEST"), words=FLATE)) == "clean"
+
+
+PACKED = with_password(b"", inside=zlib.compress(WORD.encode()), words=FLATE)
+HIDDEN = {
+    # clamscan unlocks it, and then scans the locked bytes.
+    "a content without a filter": with_password(b"", inside=WORD.encode()),
+    # clamscan looks for the lock only in the last 2,048 bytes, and only for this one spelling.
+    "a lock far from the end": PACKED.replace(
+        b">>\nstartxref", b"/TEST (%s) >>\nstartxref" % (b"0" * 3000)
+    ),
+    "a lock with another spelling": PACKED.replace(b"/Encrypt", b"/Encr#79pt"),
+    # It never unlocks a list of the places in the file.
+    "a content that looks like a list": with_password(
+        b"", inside=zlib.compress(WORD.encode()), words="/XRef 0 " + FLATE
+    ),
+}
+
+
+@pytest.mark.covers("NFR-24")
+@pytest.mark.parametrize("content", HIDDEN.values(), ids=HIDDEN)
+def test_a_lock_that_clamscan_does_not_see(rules: Path, content: bytes) -> None:
+    """clamscan says OK, so our own step after it refuses each locked file.
+
+    When the first line turns red, a new clamscan sees more.
+    """
+    assert code_of(rules, content) == "clean"
+    with pytest.raises(JobFailed) as failed:
+        look_at(rules.parent.with_name("work") / "in" / "1", 200, 100_000_000)
+    assert failed.value.code == "file_has_password"
 
 
 @pytest.mark.covers("NFR-24")
@@ -158,13 +180,37 @@ def text_of(size: int) -> bytes:
     return (WORD + "\n" + "TEST text\n" * (size // 10)).encode()
 
 
-# Its own limits are 8 MB and 40 MB for a page and 20 MB for a text. Over them it says nothing.
+def program_of(size: int) -> bytes:
+    """A program behind another one. PROGRAM_RULE fits only when clamscan takes it out."""
+    start = (b"MZ" + WORD.encode()).ljust(60, b"\0") + struct.pack("<I", 64)
+    # For 32 bits, with one part and 224 bytes of settings.
+    head = b"PE\0\0" + struct.pack("<HHIIIHH", 0x14C, 1, 0, 0, 0, 224, 0x0102)
+    sizes = 512, 0, 0, 4096, 4096, 4096, 0x400000, 4096, 512
+    versions = 4, 0, 0, 0, 4, 0
+    settings = struct.pack("<HBB9I6H", 0x10B, 0, 0, *sizes, *versions)
+    settings += struct.pack("<4IHH6I", 0, 8192, 512, 0, 2, 0, 0, 0, 0, 0, 0, 16)
+    part = struct.pack("<8s6IHHI", b".text", 4096, 4096, 512, 512, 0, 0, 0, 0, 0x60000020)
+    program = (start + head + settings.ljust(224, b"\0") + part).ljust(1024, b"\0")
+    return b"MZ".ljust(1000, b"\0") + program + bytes(size)
+
+
+# Its own limits are 8 MB and 40 MB for a page, 20 MB for a text and 40 MB for a program. Over them it
+# says nothing.
 @pytest.mark.covers("NFR-24")
 @pytest.mark.parametrize(
-    ("make", "size"), [(page_of, 1), (page_of, 9), (page_of, 45), (text_of, 1), (text_of, 25)]
+    ("make", "size"),
+    [
+        (page_of, 1),
+        (page_of, 9),
+        (page_of, 45),
+        (text_of, 1),
+        (text_of, 25),
+        (program_of, 1),
+        (program_of, 45),
+    ],
 )
 def test_a_large_text_is_scanned_like_a_small_one(rules: Path, make: Make, size: int) -> None:
-    rules.write_text(MARKER_RULE + SPLIT_RULE + TEXT_RULE)
+    rules.write_text(MARKER_RULE + SPLIT_RULE + TEXT_RULE + PROGRAM_RULE)
     content = make(size * 1024**2)
 
     assert code_of(rules, content) == "virus_found"

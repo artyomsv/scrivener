@@ -1320,14 +1320,20 @@ This form also sees a missing file and a folder without signatures ([run](https:
 | `--max-partitions` (50), `--max-iconspe` (100), `--max-rechwp3` (16) | Silent. Only for images of disks, the icons of a Windows program and HWP documents. Not changed |
 | `--pcre-match-limit` (100,000), `--pcre-recmatch-limit` (2,000), `--bytecode-timeout` (10 s) | Silent. One rule stops, the others go on. Not changed: a larger value gives a hostile file more time |
 
-**Good files that are refused.** clamscan cannot unlock each PDF that a reader opens without a password. In two public sets of odd test files these were 7 of 34 ([run](https://github.com/artyomsv/scrivener/actions/runs/52026005108)). Such a file also gives `file_has_password`. The person saves it without the lock and sends it again. How often this happens with real papers is not known.
+**No locked PDF passes.** A PDF can be locked and still open without a password. clamscan does not see each such lock, or it unlocks a content and then scans the locked bytes (source code of 1.4.6). Then it says `OK` and gives no alert. Four ways are known: a content without a filter; `/Encrypt` more than 2,048 bytes before the end; another spelling of this name, for example `/Encr#79pt`; `/XRef` in the words of a content. So the pdf worker opens each PDF with a random password, after clamscan. PDFium asks for a password only when the file is locked, and refuses the wrong one. With one kind of lock it does not ask: only the attachments are locked. So the worker also looks for the lock in the copy that PDFium writes for the count of the pages. Each locked PDF gives `file_has_password` (@RUN@).
+
+The price: a PDF that only its owner can change is refused too, and many real papers are like this. The person saves it without the lock and sends it again. artyomsv/scrivener#1183 scans an unlocked copy together with the original. It comes before the first real papers.
 
 **What this scan does not see.** In these cases clamscan says `OK`:
 
-1. A PDF that opens without a password but is locked, and has a content without a filter. clamscan unlocks this content, and then scans the locked bytes. A test holds this fault, so we see when a new version repairs it.
-2. A packed file with a password that does not stand at the start of a content, for example behind a picture. At the start, `--alert-encrypted-archive` finds it.
-3. A RAR file. Debian has the program for it in another package, which is not in the image ([run](https://github.com/artyomsv/scrivener/actions/runs/52024356842)).
-4. A hostile file that takes over `clamscan` itself. It can write its own good lines. Against that only the sandbox helps.
+1. A picture in a PDF (`/Image`) that is not a JPEG. It is not unpacked.
+2. A content of a PDF that is packed only with LZW or run-length. It is unpacked only when it belongs to a page or is an attachment.
+3. A locked PDF inside of another file, for example an attachment, with one of the four ways above.
+4. A packed file with a password that does not stand at the start of a content, for example behind a picture. At the start, `--alert-encrypted-archive` finds it.
+5. A RAR file. Debian has the program for it in another package, which is not in the image ([run](https://github.com/artyomsv/scrivener/actions/runs/52024356842)).
+6. A hostile file that takes over `clamscan` itself. It can write its own good lines, and it can change the file before the next step reads it. Against that only the sandbox helps.
+
+A new way can exist that nobody has found. So "clean" never means that a file is safe. The next steps parse each file in the sandbox.
 
 **The slash at the end of `/signatures/current/` is important.** `current` is a link. With `--fail-if-cvd-older-than`, clamscan 1.4.6 skips a link, loads no signature and says nothing. Then each file counts as clean, with exit code 0. With the slash, or with the path of the real folder, it found the marker, also with the official signatures ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
 
@@ -1366,7 +1372,7 @@ Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.
 
 **Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into the date file `signatures-at` in the root of the volume, as one line like `1970-01-01T00:00:00Z`. It writes the file after the move of the link, so a date is never younger than the set in use. The runner reads this file and reports the age. If the age is over 7 days (L40) or the file is missing, it asks for no `SCAN` job.
 
-**Who can write into this volume decides what counts as a virus.** `clamscan` also loads files without the signature of the makers, and such a file can switch a signature off. So the wall is: only the job `signatures` can write there. `docproc` also refuses each set that is not complete and official, and looks at the names, sizes and times of the files again after the scan.
+**Who can write into this volume decides what counts as a virus.** `clamscan` also loads files without the signature of the makers, and such a file can switch a signature off. So the wall is: only the job `signatures` can write there. `docproc` also refuses each set that is not complete and official, and looks at the names, the sizes and the times of the last change of the files and the folder again after the scan. The time of the folder also shows a file that came and went.
 
 ### 20.5 Hostile files
 
@@ -1645,6 +1651,7 @@ Timers are switched off in tests. The test calls the sweep method itself.
 | docling, RapidOCR and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
 | Core dump limit 1: no page content on the host disk after a crash. Works on Docker, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: a pod, where the first process sets the limit; how a Java program in an image without a shell sets it; the crash of a Java process | E02-13; slices 6 and 18 |
 | `clamscan` with the command of 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7, which repairs faults that let a hostile file stop the scan of 1.4.6. Debian does not have it yet for our release, and brings new versions as normal updates. Its `libxml2` also has open faults. artyomsv/scrivener#1158 has the list: no `SCAN` job for real papers before that. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | artyomsv/scrivener#1158; E02-13; slice 10 |
+| What `clamscan` does not see: some pictures and contents of a PDF, a locked PDF inside of another file, some packed files (20.4 has the list). And locked PDF files are all refused | artyomsv/scrivener#1183; the rest: artyomsv/scrivener#1158 |
 | The virus scan of `docproc` with the official signatures in the full run (20.4): a changed bit, a changed date, another file as `daily.cvd` and half a set are never clean. Works in a trial of the same scripts, 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/52012903651)). Open: the first run of `nightly.yml` | The first green full run |
 | T-UPL-05: the state `BLOCKED`, where only delete is possible. `docproc` gives `virus_found`, also for the EICAR text in a PDF, but nothing starts a `SCAN` job yet | artyomsv/scrivener#378 |
 | The test port of the runner on the first address of each unit network, when the runner is a container | Slice 7 |

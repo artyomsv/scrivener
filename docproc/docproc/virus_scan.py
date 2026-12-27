@@ -144,13 +144,14 @@ def _folder(link: Path) -> Path:
 
 
 def _files_of(folder: Path) -> set[tuple[str, int, int, int]]:
-    """Name, number, size and time of each file of a complete set.
+    """Name, number, size and time of the last change of the folder and each file of a complete set.
 
-    Nothing else may be in the folder: no file, no link, no folder.
+    Nothing else may be in the folder: no file, no link, no folder. The time of the folder also shows a
+    file that came and went. Nobody can set these times by hand.
     """
     try:
         files = list(folder.iterdir())
-        states = {file.name: file.lstat() for file in files}
+        states = {file.name: file.lstat() for file in (folder, *files)}
     except OSError as error:
         raise JobFailed("internal_error") from error
     if sorted(one.name for one in files) != sorted(signature_set.NAMES):
@@ -159,7 +160,7 @@ def _files_of(folder: Path) -> set[tuple[str, int, int, int]]:
         raise JobFailed("internal_error")
     if not all(map(_has_own_name, files)):
         raise JobFailed("internal_error")
-    return {(name, one.st_ino, one.st_size, one.st_mtime_ns) for name, one in states.items()}
+    return {(name, one.st_ino, one.st_size, one.st_ctime_ns) for name, one in states.items()}
 
 
 def _has_own_name(file: Path) -> bool:

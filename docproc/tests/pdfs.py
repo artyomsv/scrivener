@@ -115,6 +115,23 @@ def with_password(
     )
 
 
+def with_locked_attachments(number: int) -> bytes:
+    """Only the attachments are locked. PDFium asks for no password. "number" is the kind of the lock."""
+    lock = (
+        f"/Filter /Standard /V 4 /R {number} /Length 128 /P -4 /O <{'00' * 32}> /U <{'00' * 32}>"
+        " /CF << /StdCF << /CFM /V2 /Length 16 >> >> /StmF /Identity /StrF /Identity /EFF /StdCF"
+    )
+    return file(
+        {
+            1: b"<< /Type /Catalog /Pages 2 0 R >>",
+            2: b"<< /Type /Pages /Count 1 /Kids [3 0 R] /MediaBox [0 0 100 100] >>",
+            3: b"<< /Type /Page /Parent 2 0 R >>",
+            4: f"<< {lock} >>".encode(),
+        },
+        "/Encrypt 4 0 R /ID [<00> <00>]",
+    )
+
+
 def with_packed_objects(kids: int, spaces: int = 0) -> bytes:
     """A file whose list says one page. All its objects are packed in one stream, with spaces behind."""
     objects = {
