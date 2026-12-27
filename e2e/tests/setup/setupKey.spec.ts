@@ -91,6 +91,9 @@ test(
       );
       const code = await qrCode(page).boundingBox();
       expect(code?.width).toBeGreaterThanOrEqual(MIN_CODE_PIXELS);
+      await expect(
+        keySheet(page).getByText("Read this picture only with this app."),
+      ).toBeVisible();
       await page.emulateMedia({ media: "screen" });
     }
     if (browserName === "chromium") {

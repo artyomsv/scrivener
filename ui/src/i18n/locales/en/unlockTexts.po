@@ -33,6 +33,14 @@ msgid "vault_code.save_help"
 msgstr "Your password app can offer to save it when you go on. It may not ask you. Then make a new entry by hand, with this user name and this code."
 
 #. js-lingui-explicit-id
+msgid "vault_code.for_app"
+msgstr "For your password app"
+
+#. js-lingui-explicit-id
+msgid "vault_code.same_code"
+msgstr "It is the same code. A password app can save it from here."
+
+#. js-lingui-explicit-id
 msgid "vault_code.empty"
 msgstr "Enter the vault code."
 
@@ -203,6 +211,10 @@ msgstr "Check group:"
 #. js-lingui-explicit-id
 msgid "recovery_key.qr"
 msgstr "QR code of the recovery key"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.qr_for_app"
+msgstr "Read this picture only with this app."
 
 #. js-lingui-explicit-id
 msgid "recovery_key.show_qr"

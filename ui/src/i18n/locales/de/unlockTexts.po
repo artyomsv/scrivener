@@ -33,6 +33,14 @@ msgid "vault_code.save_help"
 msgstr "Ihre Passwort-App kann anbieten, ihn zu speichern, wenn Sie weitergehen. Vielleicht fragt sie nicht von selbst. Legen Sie dann selbst einen neuen Eintrag an, mit diesem Benutzernamen und diesem Code."
 
 #. js-lingui-explicit-id
+msgid "vault_code.for_app"
+msgstr "Für Ihre Passwort-App"
+
+#. js-lingui-explicit-id
+msgid "vault_code.same_code"
+msgstr "Es ist derselbe Code. Eine Passwort-App kann ihn von hier speichern."
+
+#. js-lingui-explicit-id
 msgid "vault_code.empty"
 msgstr "Geben Sie den Tresorcode ein."
 
@@ -203,6 +211,10 @@ msgstr "Prüfgruppe:"
 #. js-lingui-explicit-id
 msgid "recovery_key.qr"
 msgstr "QR-Code des Wiederherstellungsschlüssels"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.qr_for_app"
+msgstr "Lesen Sie dieses Bild nur mit dieser App."
 
 #. js-lingui-explicit-id
 msgid "recovery_key.show_qr"

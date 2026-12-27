@@ -401,7 +401,7 @@ A password app must be able to save the code and to fill it in. So the page uses
 | Code field, first save and replacement | `type="password"`, `autocomplete="new-password"` | The password app offers to save |
 | Code field, unlock, test and fresh check | `type="password"`, `autocomplete="current-password"` | The password app offers to fill |
 | Other attributes of the code field | `spellcheck="false"`, `autocapitalize="characters"`, no `maxlength`, no `name` | No text goes to a spelling service. The code may have `-` or not. A password app can send a form without any script (`form.submit()`), and the browser then leaves out a field without a name |
-| "Show" button | Changes the type to `text` and back. It changes back before the submit | For typing from paper |
+| "Show" button | Changes the type to `text` and back. It changes back before the submit. Not at the first save and in a replacement: the page shows the new code above the field | For typing from paper |
 | Paste | Permitted | Not each password app can fill |
 
 - The page says once, beside the field: "Let your password app fill in the code. If it does not offer the code, check the address of this page first." A password app fills only on the host that it knows. This is the best wall against a false website, and pasting by hand goes around it.
