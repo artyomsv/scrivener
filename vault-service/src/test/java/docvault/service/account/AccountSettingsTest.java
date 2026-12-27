@@ -1,5 +1,6 @@
 package docvault.service.account;
 
+import static docvault.service.web.TestApi.assertRefused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,7 @@ import docvault.service.db.PoolSettings;
 import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.web.ChangesCall;
+import docvault.service.web.ErrorCode;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
@@ -20,7 +22,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 /** GET and PATCH /api/account (docs/spec/03, section 9). */
 @QuarkusTest
@@ -66,6 +67,7 @@ class AccountSettingsTest {
 
         assertEquals(account("de", MOST), changed(browser, "{\"language\": \"de\"}"));
         assertEquals(account("de", 10_000), changed(browser, "{\"monthLimitMicros\": 10000}"));
+        assertEquals(account("de", 10_000), changed(browser, "{\"language\": null}"));
         assertEquals(account("en", 10_000), changed(browser, "{\"language\": \"en\"}"));
         assertEquals(account("en", 10_000), changed(browser, "{}"));
         assertEquals(account("en", 10_000), read(browser));
@@ -110,10 +112,7 @@ class AccountSettingsTest {
         HttpResponse<String> answer =
                 change(browser, "{\"language\": \"de\", \"monthLimitMicros\": " + limit + "}");
 
-        assertRefused(400, "invalid_field", answer);
-        assertEquals(
-                new JsonObject().put("name", "monthLimitMicros").put("code", fault),
-                new JsonObject(answer.body()).getJsonArray("fields").getJsonObject(0));
+        assertRefused(ErrorCode.INVALID_FIELD, field("monthLimitMicros", fault), answer);
         assertEquals(account("en", MOST), read(browser));
     }
 
@@ -169,8 +168,8 @@ class AccountSettingsTest {
         String sub = users.add();
         TestBrowser browser = logIn(sub);
 
-        assertRefused(401, "login_required", browser.get(PATH));
-        assertRefused(401, "login_required", change(browser, "{\"language\": \"de\"}"));
+        assertRefused(ErrorCode.LOGIN_REQUIRED, browser.get(PATH));
+        assertRefused(ErrorCode.LOGIN_REQUIRED, change(browser, "{\"language\": \"de\"}"));
 
         assertEquals(List.of(), users.rowsOf(sub));
     }
@@ -192,9 +191,15 @@ class AccountSettingsTest {
         assertEquals(item, phone.nextItems());
         changed(desktop, "{\"monthLimitMicros\": null}");
         assertEquals(item, phone.nextItems());
+        changed(desktop, "{\"language\": \"en\", \"monthLimitMicros\": 0}");
+        assertEquals(item, phone.nextItems());
         read(desktop);
         changed(desktop, "{}");
-        assertRefused(400, "invalid_field", change(desktop, "{\"monthLimitMicros\": -1}"));
+        changed(desktop, "{\"language\": null}");
+        assertRefused(
+                ErrorCode.INVALID_FIELD,
+                field("monthLimitMicros", "too_small"),
+                change(desktop, "{\"monthLimitMicros\": -1}"));
 
         assertEquals(List.of(), phone.nextItems());
         assertEquals(List.of(), phoneOfOther.nextItems());
@@ -214,17 +219,18 @@ class AccountSettingsTest {
 
     /** A text of the client is in no answer and in no log. */
     @ParameterizedTest
-    @ValueSource(
-            strings = {
-                "{\"language\": \"CANARY-language\"}",
-                "{\"monthLimitMicros\": \"CANARY-limit\"}",
-                "{\"monthLimitMicros\": {\"CANARY-name\": \"CANARY-value\"}}",
-                "{\"monthLimitMicros\": 0.5, \"language\": \"de\"}",
-                "{\"CANARY-field\": 0}",
-                "{\"language\": \"de\", \"language\": \"CANARY-second\"}",
-                "CANARY-body"
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "{\"language\": \"CANARY-language\"} | language",
+                "{\"monthLimitMicros\": \"CANARY-limit\"} |",
+                "{\"monthLimitMicros\": {\"CANARY-name\": \"CANARY-value\"}} |",
+                "{\"monthLimitMicros\": 0.5, \"language\": \"de\"} |",
+                "{\"CANARY-field\": 0} |",
+                "{\"language\": \"de\", \"language\": \"CANARY-second\"} |",
+                "CANARY-body |"
             })
-    void aWrongBodyIsInNoAnswerAndInNoLog(String body) throws Exception {
+    void aWrongBodyIsInNoAnswerAndInNoLog(String body, String field) throws Exception {
         TestBrowser browser = newUser(users.add());
 
         List<JsonObject> lines =
@@ -232,7 +238,13 @@ class AccountSettingsTest {
 
         assertFalse(lines.isEmpty());
         assertFalse(lines.toString().contains("CANARY-"), lines::toString);
-        assertFalse(quietly(browser, body).body().contains("CANARY-"));
+        // The whole body, so a sent number is seen in it too.
+        if (field == null) {
+            assertRefused(ErrorCode.MALFORMED_REQUEST, change(browser, body));
+        } else {
+            String fields = field(field, "not_allowed");
+            assertRefused(ErrorCode.INVALID_FIELD, fields, change(browser, body));
+        }
         assertEquals(account("en", MOST), read(browser));
     }
 
@@ -296,9 +308,9 @@ class AccountSettingsTest {
         return browser.send("PATCH", PATH, body, FROM_OUR_PAGE);
     }
 
-    private static void assertRefused(int status, String code, HttpResponse<String> answer) {
-        assertEquals(status, answer.statusCode(), answer::body);
-        assertEquals(code, new JsonObject(answer.body()).getString("code"));
+    /** The list of the fields in an error body. */
+    private static String field(String name, String code) {
+        return "[{\"name\": \"%s\", \"code\": \"%s\"}]".formatted(name, code);
     }
 
     private static List<String> limitOf(String sub) {
