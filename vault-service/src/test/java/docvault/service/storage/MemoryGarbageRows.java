@@ -1,0 +1,68 @@
+package docvault.service.storage;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/** Stands for the rows of the database that {@link UnknownFiles} asks for. */
+final class MemoryGarbageRows implements GarbageRows {
+
+    static final Instant NOW = Instant.EPOCH.plus(Duration.ofDays(100));
+
+    final Set<ObjectName> names = new HashSet<>();
+    boolean hasStored = true;
+    GarbageState state = new GarbageState(false, 0);
+    Instant countedAt = NOW;
+    Runnable beforeQuestion = () -> {};
+    Runnable beforeStop = () -> {};
+
+    @Override
+    public Instant now() {
+        return NOW;
+    }
+
+    @Override
+    public Set<ObjectName> known(List<ObjectName> asked) {
+        beforeQuestion.run();
+        return asked.stream().filter(names::contains).collect(Collectors.toSet());
+    }
+
+    @Override
+    public boolean hasStored() {
+        return hasStored;
+    }
+
+    @Override
+    public GarbageState state() {
+        return state;
+    }
+
+    @Override
+    public void stop() {
+        beforeStop.run();
+        state = new GarbageState(true, 0);
+    }
+
+    @Override
+    public void endPermission() {
+        state = new GarbageState(state.isStopped(), 0);
+    }
+
+    @Override
+    public void setCounted() {
+        countedAt = NOW;
+    }
+
+    @Override
+    public boolean isCountLate(Duration age) {
+        return countedAt.isBefore(NOW.minus(age));
+    }
+
+    /** As the command "release-garbage" does. */
+    void release(int permitted) {
+        state = new GarbageState(false, permitted);
+    }
+}

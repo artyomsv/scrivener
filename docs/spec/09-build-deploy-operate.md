@@ -781,6 +781,7 @@ The login pages have the look, the words and the name of the app. Else a careful
 Feature flags for unfinished work (D19): `docvault.features.<name>`, default `false`. The UI gets the list from `/api/public-config`. A flag hides a function; it never replaces a security check. A flag is removed in the pull request that finishes the feature; Test T-ARC-20 fails for a flag that is 90 days old (T).
 
 - The only list is `docvault.service.ops.Features`. Each entry has a name, the day on which it was added, and a reason.
+- `delete-object-garbage` lets `ObjectPurge` delete objects without a row (02, section 12.3). It has no page. A person turns it on only after they have seen the numbers of some weeks.
 - No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
 - A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
 
@@ -853,7 +854,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 17 | `docvault.storage.*` is complete: no value is missing (only `ca` may be), the address of S3 is `https`, the buckets `vault` and `control` have different names, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
 | 18 | `docvault.upload.unfinished` (L18) is at least two times the longest write to S3 (30 min, part 05, section 4) | `upload_limit_not_valid` |
 
-The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` or `mark-storage` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
+The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate`, `mark-storage` or `release-garbage` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
 | Code | Meaning |
 |---|---|
@@ -1105,7 +1106,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `recordType` | Table of a locked record, only with the event `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `object_garbage_stopped` it holds the reason (02, section 12.3). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the events `object_garbage_stopped` and `object_garbage_release_failed` it holds the reason (02, section 12.3). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
 | `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
@@ -1120,7 +1121,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, OBJECT_GARBAGE_NOT_COUNTED, OBJECT_GARBAGE_DELETED, OBJECT_GARBAGE_FAILED, OBJECT_GARBAGE_RELEASED, OBJECT_GARBAGE_RELEASE_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1412,7 +1413,7 @@ Always look first. **Before `--real`, compare `count`:**
 | The two buckets need two different `--replace` | Take new buckets. Else delete one `installation.json` by hand, and look again |
 | The code is `unreachable`, `access_denied` or another fault of S3 | It is no answer about the marker. Repair the storage, the key or the name first |
 
-**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row. For now the service only counts them. When it also deletes them, they stay for 35 days after the new marker, and then only the brake protects them (02, section 12.3).
+**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row. The service does not delete them for 35 days after the new marker, and not before a person has started `release-garbage` (02, section 12.3). Start it only after the comparison of R05.
 
 What `after-restore.sql` does, and why:
 
@@ -1423,7 +1424,7 @@ What `after-restore.sql` does, and why:
 | `vault.consent` | End all consents | A consent that a user took back after the backup would be active again. Users must agree again |
 | `vault.job_attempt` | End each open attempt with `vault_locked` | Its job token must not work again. `LeaseSweep` charges its full reservation (part 04, section 5.2) |
 | `vault.job` | `STARTING` and `RUNNING` go back to `WAITING_UNLOCK`, due now, without a lease. `tries` stays | Their sandboxes are gone, and this is no fault of the job |
-| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty | The restored copy must not delete in the old live buckets (02, section 12.4) |
+| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty. `garbage_stopped_at` is set and `garbage_permitted` is 0 | The restored copy must not delete in the old live buckets (02, section 12.4), and files that are newer than the backup must not go before a person has looked (02, section 12.3) |
 | `vault.ai_month` | Current month (UTC), each user: the highest of the restored value and the provider bill. A missing row is made | The limit must not start again at a lower number |
 
 All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unlock_method`, `vault.old_vault_key`, `vault.key_change`, `vault.data_key`, `vault.stored_object`, `vault.upload`, `vault.page_set`, `vault.document`, `vault.value_set`, `vault.split_plan`, `vault.index_snapshot`, `vault.job_result`, `vault.agent_run`, `vault.proposal`, `vault.open_question`, `vault.period`, `vault.filing`, `vault.frozen_filing`, `vault.deletion_task`, `session.vault_session`, `session.unlock_check`, `corpus.source`, `corpus.source_version`, `corpus.corpus_release`, `corpus.corpus_event`, `audit.access_log`, `ops.runner_state`, `ops.flyway_schema_history`.

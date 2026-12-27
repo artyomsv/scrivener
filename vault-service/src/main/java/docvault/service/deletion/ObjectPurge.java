@@ -7,6 +7,7 @@ import docvault.service.log.Field;
 import docvault.service.log.LogEvent;
 import docvault.service.log.NumberField;
 import docvault.service.log.SafeLog;
+import docvault.service.ops.Features;
 import docvault.service.ops.InstanceGuard;
 import docvault.service.storage.DeleteList;
 import docvault.service.storage.DeleteListFile;
@@ -38,7 +39,8 @@ import java.util.function.Supplier;
  *
  * <p>The database says which stored file goes, and never a list of S3. Its row goes after S3
  * confirmed the deletion. So after a fault or a stop the next round finds the row and does the
- * rest. At the end it lets {@link UnknownFiles} count the files that no row names.
+ * rest. At the end it lets {@link UnknownFiles} count the files that no row names, and delete the
+ * old ones when a flag permits it.
  */
 @Singleton
 public class ObjectPurge implements AutoCloseable {
@@ -93,6 +95,7 @@ public class ObjectPurge implements AutoCloseable {
             UploadLimits uploads,
             RetentionLimits retention,
             UnknownFiles unknown,
+            Features features,
             InstanceGuard instance) {
         this(
                 sql,
@@ -100,7 +103,10 @@ public class ObjectPurge implements AutoCloseable {
                 storage::files,
                 storage::deleteList,
                 new Ages(uploads.unfinished(), retention.deleteList()),
-                unknown::count,
+                mayWork ->
+                        features.isOn(Features.DELETE_OBJECT_GARBAGE)
+                                ? unknown.countAndDelete(mayWork)
+                                : unknown.count(mayWork),
                 instance::isHeld);
     }
 

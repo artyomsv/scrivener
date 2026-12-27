@@ -24,11 +24,18 @@ import org.eclipse.microprofile.config.spi.ConfigSource;
 @Singleton
 public class Features {
 
+    /** Read by the daily work of the deletion. */
+    public static final Feature DELETE_OBJECT_GARBAGE =
+            new Feature(
+                    "delete-object-garbage",
+                    "2026-12-27",
+                    "Nobody has seen the numbers of a real bucket for some weeks yet");
+
     /**
      * The only list of flags. T-ARC-20 reads it as text and fails when an entry is 90 days old. The
      * form of an entry is: new Feature("test-name", "1970-01-01", "What is not finished").
      */
-    static final List<Feature> ALL = List.of();
+    static final List<Feature> ALL = List.of(DELETE_OBJECT_GARBAGE);
 
     private static final String PREFIX = "docvault.features.";
 

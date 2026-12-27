@@ -41,7 +41,10 @@ SELECT to_regclass('vault.consent') IS NOT NULL     AS has_consent,
        to_regclass('vault.job_attempt') IS NOT NULL AS has_job_attempt,
        to_regclass('vault.mail_outbox') IS NOT NULL AS has_mail_outbox,
        to_regclass('vault.ai_month') IS NOT NULL    AS has_ai_month,
-       to_regclass('ops.installation') IS NOT NULL  AS has_installation
+       to_regclass('ops.installation') IS NOT NULL  AS has_installation,
+       EXISTS (SELECT 1 FROM pg_attribute
+                WHERE attrelid = to_regclass('ops.installation')
+                  AND attname = 'garbage_stopped_at' AND NOT attisdropped) AS has_garbage_stop
 \gset
 
 -- No old answers.
@@ -75,6 +78,18 @@ DELETE FROM vault.idempotency_key;
   ON CONFLICT (sub, month) DO UPDATE
      SET cost_micros = EXCLUDED.cost_micros
    WHERE m.cost_micros < EXCLUDED.cost_micros;
+\endif
+
+-- Files that are newer than the backup look like garbage. So their deletion stops until a person has
+-- compared the database with the bucket. A backup without this column gets the stop from "migrate".
+-- It stands before the new ID, because it has the same condition.
+\if :has_garbage_stop
+  UPDATE ops.installation
+     SET garbage_stopped_at = coalesce(garbage_stopped_at, now()), garbage_permitted = 0
+    FROM (SELECT s.system_identifier || '/' || d.oid AS name
+            FROM pg_control_system() AS s, pg_database AS d
+           WHERE d.datname = current_database()) AS here
+   WHERE made_for IS DISTINCT FROM here.name;
 \endif
 
 -- A new ID, so this copy never deletes in the old live buckets. "made_for" is the number of the server
