@@ -32,6 +32,8 @@ const TYPE = "Type the key from the paper";
 const WARNING = "If you lose all keys, the data is gone. We cannot help.";
 const DONE = "I have the key on paper";
 const CHECK_KEY = "Check the key";
+const KEEP_BOTH =
+  "Keep a paper without a number until you have opened your vault with one of your papers. If two papers look the same, keep both until one has opened your vault.";
 
 beforeEach(startService);
 afterEach(() => {
@@ -252,19 +254,32 @@ it("names no number on the warning when the service cannot read it", async () =>
   screen.getByText("Recovery key on paper, tested.");
   // An older paper can have the same day, so nobody may destroy one now.
   screen.getByText("Keep the paper “01.01.1970”.");
-  screen.getByText(/keep both until you have opened your vault with one/);
+  screen.getByText(
+    `An older paper can have the same day, but it opens nothing. ${KEEP_BOTH}`,
+  );
   expect(screen.queryByText(/destroy/i)).toBeNull();
 });
 
 it("names the right paper after its test, and only then ends the older ones", async () => {
   madeKey({ keyNumber: 2 });
-  await openCheck();
+  await openStep();
+  expect(screen.queryByText(/destroy/i)).toBeNull();
+  press(SHOW);
+  await shownKey();
+  screen.getByText("Do not mix it up with the new one.");
+  expect(screen.queryByText(/destroy/i)).toBeNull();
+  service.answers["GET /api/vault"] = vaultWith(CODE, keyMethod("ENROLLED"));
+  press(DONE);
+  await heading(TYPE);
   expect(screen.queryByText(/destroy/i)).toBeNull();
   pasteKey(RECOVERY_KEY);
   press(CHECK_KEY);
   await heading(WARNING);
   screen.getByText("Keep the paper “Key no. 2, 01.01.1970”.");
-  screen.getByText(/^Only this recovery key .+ Destroy an older paper:/);
+  // The right paper can have no number, when the person wrote it by hand.
+  screen.getByText(
+    `Only this recovery key opens your vault now. Destroy an older paper if its number is lower. ${KEEP_BOTH}`,
+  );
 });
 
 it("forgets the typed groups when the page is left", async () => {
@@ -282,7 +297,7 @@ it("forgets the typed groups when the page is left", async () => {
 it("opens the home page only after the person has understood the warning", async () => {
   await openWarning();
   screen.getByText("Recovery key no. 1 on paper, tested.");
-  // It is the first paper, so there is no older one.
+  // It is the first key of this vault, so no notice is there.
   expect(screen.queryByText(/^Keep the paper/)).toBeNull();
   user("OPEN");
   const place = screen.getByLabelText("Where do you keep the paper?");

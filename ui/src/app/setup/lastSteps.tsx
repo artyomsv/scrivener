@@ -73,7 +73,8 @@ export function checkKeyStep(
 
 /**
  * The only place that may tell a person to destroy a paper: the new key has passed its test. It names what
- * stands on the right paper. Without a number, two papers can look the same, so it gives no such order.
+ * stands on the right paper. A right paper that was written by hand can have no number, and a paper of a
+ * vault from before "Start again" can look the same. So only a lower number ends a paper.
  */
 function papersNotice(
   text: TextFunction,
@@ -86,7 +87,8 @@ function papersNotice(
       : text("recovery_key.number", { number: keyNumber, day });
   return (
     <NoticeBar tone="warning" title={text("setup.keep_paper", { paper })}>
-      {text(keyNumber === null ? "setup.same_day" : "setup.older_papers")}
+      {text(keyNumber === null ? "setup.same_day" : "setup.older_papers")}{" "}
+      {text("setup.keep_both")}
     </NoticeBar>
   );
 }

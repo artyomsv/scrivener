@@ -306,7 +306,7 @@ msgstr "Save as PDF is possible in the print window. Then the file opens your va
 
 #. js-lingui-explicit-id
 msgid "setup.paper_by_hand"
-msgstr "No printer? Write the key by hand. It has 36 characters."
+msgstr "No printer? Write the key by hand. It has 36 characters. Write the number and the day on the paper too."
 
 #. js-lingui-explicit-id
 msgid "setup.continue"
@@ -446,11 +446,15 @@ msgstr "Keep the paper “{paper}”."
 
 #. js-lingui-explicit-id
 msgid "setup.older_papers"
-msgstr "Only this recovery key opens your vault now. Destroy an older paper: its number is lower, or it has no number."
+msgstr "Only this recovery key opens your vault now. Destroy an older paper if its number is lower."
 
 #. js-lingui-explicit-id
 msgid "setup.same_day"
-msgstr "An older paper can have the same day, but it opens nothing. If you have two, keep both until you have opened your vault with one of them."
+msgstr "An older paper can have the same day, but it opens nothing."
+
+#. js-lingui-explicit-id
+msgid "setup.keep_both"
+msgstr "Keep a paper without a number until you have opened your vault with one of your papers. If two papers look the same, keep both until one has opened your vault."
 
 #. js-lingui-explicit-id
 msgid "setup.key_number_tested"

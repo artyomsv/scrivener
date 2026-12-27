@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import PO from "pofile";
 import { describe, expect, it } from "vitest";
@@ -18,6 +18,39 @@ const ENDING = {
 /** A word can hide a soft hyphen, which only shows where it may break. */
 function hasOrder(language: keyof typeof ENDING, words: string): boolean {
   return ENDING[language].test(words.replaceAll("\u00AD", ""));
+}
+
+/**
+ * A person who writes the key by hand can leave out the number. So no sentence may end a paper because it
+ * has none.
+ */
+const NO_NUMBER = {
+  en: /(?:no|without a) number/i,
+  de: /(?:keine|ohne) nummer/i,
+};
+
+function endsWithoutNumber(
+  language: keyof typeof ENDING,
+  words: string,
+): boolean {
+  return words
+    .split(/(?<=[.?!])\s/)
+    .some(
+      (sentence) =>
+        hasOrder(language, sentence) && NO_NUMBER[language].test(sentence),
+    );
+}
+
+/** The files of the pages that show this text. */
+function filesWith(key: string): string[] {
+  return ["setup", "unlock"].flatMap((page) => {
+    const folder = path.join(import.meta.dirname, "../app", page);
+    return readdirSync(folder)
+      .filter((file) => /(?<!\.test)\.tsx?$/.test(file))
+      .filter((file) =>
+        readFileSync(path.join(folder, file), "utf8").includes(`"${key}"`),
+      );
+  });
 }
 
 /** The keys with such a word. A new one needs a reason here. */
@@ -56,7 +89,38 @@ describe.each(LANGUAGES)("the set-up and the unlock page in %s", (language) => {
     expect(textsOf(language).size).toBeGreaterThan(100);
     expect(found(language)).toEqual(Object.keys(PERMITTED).sort());
   });
+
+  it("end no paper because it has no number", () => {
+    const wrong = [...textsOf(language)].filter(([, words]) =>
+      endsWithoutNumber(language, words),
+    );
+    expect(wrong).toEqual([]);
+    expect(textsOf(language).get("setup.keep_both")).toMatch(
+      NO_NUMBER[language],
+    );
+  });
 });
+
+// LastSteps.test.tsx looks at the steps in the page.
+it.each([
+  ["setup.older_code", "keySteps.tsx"],
+  ["setup.older_papers", "lastSteps.tsx"],
+])("shows the order %s only in %s", (key, file) => {
+  expect(filesWith(key)).toEqual([file]);
+});
+
+it.each([
+  ["en", "Destroy an older paper: its number is lower, or it has no number."],
+  [
+    "de",
+    "Vernichten Sie ein älteres Papier: Seine Nummer ist kleiner, oder es hat keine Nummer.",
+  ],
+] as const)(
+  "finds the old order for a paper without a number: %s",
+  (language, order) => {
+    expect(endsWithoutNumber(language, order)).toBe(true);
+  },
+);
 
 it.each([
   ["en", "A code that you saved before is of no use now."],
