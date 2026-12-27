@@ -15,6 +15,9 @@ from docproc.text_layer import UNKNOWN, Character
 
 MAX_CHARACTERS = 200_000
 MAX_WORDS = 50_000
+MAX_BLOCKS = (
+    5_000  # L75: 10 words in each block of a full page. The schema needs about 1 s for them
+)
 # Of the size of the text. A gap above WORD_GAP ends a word when there is a hint: a new text of the file,
 # a hidden character or white space that PDFium added. Without one it is wide lettering, up to SPACE.
 WORD_GAP = 0.15

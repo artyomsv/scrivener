@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
-import docvault.crypto.ContentPart;
 import docvault.crypto.KeyBytes;
 import docvault.crypto.LockContext;
 import docvault.crypto.NotOpened;
@@ -19,8 +18,11 @@ import docvault.service.document.DocumentFormat;
 import docvault.service.document.DocumentId;
 import docvault.service.document.UploadFormat;
 import docvault.service.document.UploadId;
+import docvault.service.document.ValueSetFormat;
+import docvault.service.document.ValueSetId;
 import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.UploadDao;
+import docvault.service.document.dao.ValueSetDao;
 import docvault.service.search.IndexSnapshotFormat;
 import docvault.service.search.dao.IndexSnapshotDao;
 import docvault.service.session.OpenVault;
@@ -42,8 +44,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * A copy of the database shows nothing of an upload, a document or the list of the index files, and
- * only the vault key of the same vault opens them.
+ * A copy of the database shows nothing of an upload, a document, its values or the list of the
+ * index files, and only the vault key of the same vault opens them.
  */
 @Covers("NFR-05")
 class StolenRowTest {
@@ -52,6 +54,7 @@ class StolenRowTest {
     private static final DataKeyDao KEYS = new DataKeyDao();
     private static final UploadDao UPLOADS = new UploadDao();
     private static final DocumentDao DOCUMENTS = new DocumentDao();
+    private static final ValueSetDao VALUES = new ValueSetDao();
     private static final IndexSnapshotDao SNAPSHOTS = new IndexSnapshotDao();
 
     /** Each text of {@link TestContents} starts with it. */
@@ -84,6 +87,7 @@ class StolenRowTest {
         return List.of(
                 new Kind(new Case<>(new UploadFormat(), TestContents.UPLOAD), uploads()),
                 new Kind(new Case<>(new DocumentFormat(), TestContents.DOCUMENT), documents()),
+                new Kind(new Case<>(new ValueSetFormat(), TestValueSet.CONTENT), values()),
                 new Kind(
                         new Case<>(new IndexSnapshotFormat(), TestContents.INDEX_SNAPSHOT),
                         snapshots()));
@@ -173,7 +177,7 @@ class StolenRowTest {
     /** A snapshot has the ID of its vault. */
     private static DataKeyName name(Kind kind, VaultRef vault) {
         UUID id = kind.type().equals("index_snapshot") ? vault.id().value() : UUID.randomUUID();
-        return new DataKeyName(kind.type(), id, ContentPart.CONTENT, 1);
+        return new DataKeyName(kind.type(), id, kind.entry().format().part(), 1);
     }
 
     private static LockContext context(VaultRef vault, DataKeyName name) {
@@ -213,6 +217,24 @@ class StolenRowTest {
             @Override
             public LockedRecord one(Tx tx, VaultRef vault, UUID id) {
                 return DOCUMENTS.one(tx, vault, new DocumentId(id)).orElseThrow().record();
+            }
+        };
+    }
+
+    private static Table values() {
+        return new Table() {
+
+            private final DocumentId document = new DocumentId(UUID.randomUUID());
+
+            @Override
+            public void add(Tx tx, VaultRef vault, UUID id, byte[] bytes) {
+                documents().add(tx, vault, document.value(), new byte[] {1});
+                VALUES.add(tx, vault, new ValueSetId(id), document, 1, bytes);
+            }
+
+            @Override
+            public LockedRecord one(Tx tx, VaultRef vault, UUID id) {
+                return VALUES.newest(tx, vault, document).orElseThrow().record();
             }
         };
     }

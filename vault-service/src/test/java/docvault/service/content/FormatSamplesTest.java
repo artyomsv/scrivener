@@ -68,7 +68,9 @@ class FormatSamplesTest {
             byte[] envelope = Files.readAllBytes(SAMPLES.resolve(type + "/v" + version + ".bin"));
 
             assertEquals(version, envelope[0]);
-            assertEquals(entry.content(), entry.read(version, open(envelope, type)));
+            assertEquals(
+                    entry.content(),
+                    entry.read(version, open(envelope, type, entry.format().part())));
         }
     }
 
@@ -76,11 +78,12 @@ class FormatSamplesTest {
     @MethodSource("cases")
     void aChangedSampleOrAnotherTypeDoesNotOpen(Case<?> entry) throws IOException {
         String type = entry.format().recordType();
+        ContentPart part = entry.format().part();
         byte[] envelope = Files.readAllBytes(SAMPLES.resolve(type + "/v1.bin"));
 
-        assertThrows(NotOpened.class, () -> open(envelope, "TEST-type"));
+        assertThrows(NotOpened.class, () -> open(envelope, "TEST-type", part));
         envelope[envelope.length - 1]++;
-        assertThrows(NotOpened.class, () -> open(envelope, type));
+        assertThrows(NotOpened.class, () -> open(envelope, type, part));
     }
 
     @Test
@@ -98,7 +101,9 @@ class FormatSamplesTest {
         try (KeyBytes key = key();
                 OpeningInput frame =
                         suite.openStream(
-                                key, new ByteArrayInputStream(envelope), context(STORED_FILE));
+                                key,
+                                new ByteArrayInputStream(envelope),
+                                context(STORED_FILE, ContentPart.CONTENT));
                 InputStream content = PaddingFrame.unwrap(frame, 256)) {
             return new String(content.readAllBytes(), StandardCharsets.UTF_8);
         }
@@ -108,24 +113,25 @@ class FormatSamplesTest {
     @MethodSource("cases")
     void theWriterWritesTheNewestVersion(Case<?> entry) throws IOException, NotOpened {
         String type = entry.format().recordType();
+        ContentPart part = entry.format().part();
         try (KeyBytes key = key()) {
-            byte[] envelope = suite.lock(key, entry.write(), context(type));
+            byte[] envelope = suite.lock(key, entry.write(), context(type, part));
 
             assertEquals(entry.format().newest(), envelope[0]);
-            assertEquals(entry.content(), entry.read(envelope[0], open(envelope, type)));
+            assertEquals(entry.content(), entry.read(envelope[0], open(envelope, type, part)));
         }
     }
 
-    private byte[] open(byte[] envelope, String type) throws IOException, NotOpened {
+    private byte[] open(byte[] envelope, String type, ContentPart part)
+            throws IOException, NotOpened {
         try (KeyBytes key = key()) {
-            return suite.open(key, envelope, context(type));
+            return suite.open(key, envelope, context(type, part));
         }
     }
 
     /** All samples have these IDs (testdata/formats/README.md). */
-    private static LockContext context(String type) {
-        return new LockContext.Content(
-                TestContents.id(1), type, TestContents.id(3), ContentPart.CONTENT, 1);
+    private static LockContext context(String type, ContentPart part) {
+        return new LockContext.Content(TestContents.id(1), type, TestContents.id(3), part, 1);
     }
 
     private static KeyBytes key() throws IOException {
