@@ -9,6 +9,8 @@ set -euo pipefail
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 root=$(dirname "$(dirname "$self")")
 template=$root/deploy/keycloak/realm-docvault.json
+# THEME and KNOWN_PAGE are only for the planted faults.
+theme=${THEME:-$root/deploy/keycloak/theme/docvault}
 blacklists=/opt/keycloak/data/password-blacklists
 work=$(mktemp -d)
 # shellcheck source=ci/accounts-right-cases.sh
@@ -55,7 +57,7 @@ fill() { # folder of the secrets, public host, template
   docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
     --tmpfs /tmp:size=1m,mode=1777,noexec,nosuid --user "$(id -u):0" \
     --volume "$1:/run/secrets:ro" --volume "$3:/ops/realm-docvault.json:ro" --volume "$work/realm:/realm" \
-    --env "DOCVAULT_PUBLIC_HOST_PORT=$2" --env DOCVAULT_REALM_DIR=/realm \
+    --env "DOCVAULT_PUBLIC_HOST_PORT=$2" --env "DOCVAULT_BRAND_NAME=${brand-TEST-app}" --env DOCVAULT_REALM_DIR=/realm \
     ops-tools:local /ops/keycloak-realm.sh >"$work/fill" 2>&1 || code=$?
   cat "$work/fill" >>"$work/output"
   echo "exit $code"
@@ -66,21 +68,28 @@ refused() { # title, text of the refusal, then as for "fill"
 }
 
 test_refusals() {
-  local host bad=$work/bad
+  local host name bad=$work/bad
   for host in http://app.localhost 'app.localhost/a' '*.localhost' 'app.localhost"'; do
     refused "fill: the address $host is refused" "is not a host" "$work/secrets" "$host" "$template"
+  done
+  # shellcheck disable=SC2016 # Keycloak would replace the last one, not this script.
+  for name in 'TEST"' "TEST\\" '<b>TEST</b>' 'TEST&amp;' '@OIDC_WEB@' '${TEST}' "$(printf 'TEST%.0s' {1..16})"; do
+    brand=$name refused "fill: the name $name is refused" "DOCVAULT_BRAND_NAME has" "$work/secrets" app.localhost "$template"
   done
   cp -R "$work/secrets" "$bad"
   printf 'TEST-short' >"$bad/oidc_runner"
   refused "fill: a short secret is refused" "oidc_runner needs 32" "$bad" app.localhost:8443 "$template"
   rm "$bad/oidc_runner"
   refused "fill: a missing secret is refused" "oidc_runner is missing" "$bad" app.localhost:8443 "$template"
-  jq '.displayName = "@TEST_NAME@"' "$template" >"$work/unknown.json"
+  jq '.displayNameHtml = "@TEST_NAME@"' "$template" >"$work/unknown.json"
   refused "fill: an unknown placeholder is refused" "nobody fills @TEST_NAME@" "$work/secrets" app.localhost:8443 "$work/unknown.json"
 }
 
 test_fill() {
   local name file=$work/realm/realm-docvault.json
+  same "fill: without a name of the app it works too" "exit 0" "$(brand='' fill "$work/secrets" app.localhost:8443 "$template")"
+  same "fill: the login pages then show a neutral word" "App 1" \
+    "$(jq -r .displayName "$file") $(grep -c 'DOCVAULT_BRAND_NAME is missing' "$work/fill")"
   same "fill: the script works" "exit 0" "$(fill "$work/secrets" app.localhost:8443 "$work/template.json")"
   same "fill: only this user can read the file" "600 $(id -u) realm-docvault.json" \
     "$(cd "$work/realm" && stat -c '%a %u %n' -- *)"
@@ -108,6 +117,7 @@ start_keycloak() {
     --publish 127.0.0.1::8443 --volume "$work/tls:/run/tls:ro" \
     --volume "$work/realm/realm-docvault.json:/opt/keycloak/data/import/realm-docvault.json:ro" \
     --volume "$root/deploy/keycloak/refused-passwords.txt:$blacklists/refused-passwords.txt:ro" \
+    --volume "$theme:/opt/keycloak/themes/docvault:ro" \
     --env KC_DB=dev-file --env KC_HOSTNAME_STRICT=false \
     --env KC_HTTPS_CERTIFICATE_FILE=/run/tls/tls.crt --env KC_HTTPS_CERTIFICATE_KEY_FILE=/run/tls/tls.key \
     --env KC_BOOTSTRAP_ADMIN_CLIENT_ID=TEST-admin --env "KC_BOOTSTRAP_ADMIN_CLIENT_SECRET=$(<"$work/secrets/admin")" \
@@ -163,9 +173,13 @@ differences() { # file, export of the server
         ($file.roles.realm | missing("roles"; $server.roles.realm)) ] | join(", ")'
 }
 
-test_import() {
+compare_realm() { # title
   admin -X POST '/partial-export?exportClients=true&exportGroupsAndRoles=true' >"$work/server.json"
-  same "each setting of the file is in Keycloak" "" "$(differences "$work/realm/realm-docvault.json" "$work/server.json")"
+  same "$1" "" "$(differences "$work/realm/realm-docvault.json" "$work/server.json")"
+}
+
+test_import() {
+  compare_realm "each setting of the file is in Keycloak"
   jq '.failureFactor = 11 | .clients[0].redirectUris = [] | .roles.realm[0].name = "TEST"' \
     "$work/realm/realm-docvault.json" >"$work/other.json"
   same "a setting that Keycloak does not have is found" "failureFactor, clients docvault-web, roles TEST" \
@@ -296,6 +310,78 @@ test_login() {
   same "login: the same one-time code does not work again" "form for the one-time code" "$(send_form -d "otp=$key")"
 }
 
+# Our page for the second factor stands in the place of this one. When Keycloak changes its page, read
+# the change, take it over into ours if it is needed, and write the new hash here.
+replaced=theme/keycloak.v2/login/login-config-totp.ftl
+replaced_hash=${KNOWN_PAGE:-d7a2a85b6f73e034300a31ed9da378f79e42db50e76a5e785598a4c8b4259d55}
+
+# Our copy of this file has this comment and this label. All the rest must be equal.
+copied=theme/keycloak.v2/login/field.ftl
+our_comment='<#-- A copy of the file of Keycloak with one change: the label of the user name that the page only shows
+  names its field. In the original it names no field, so a screen reader has no name for it.
+  ci/test-keycloak-realm.sh takes the change back and compares the rest. -->'
+our_label='(name == "username" && auth?has_content && auth.showUsername() && !auth.showResetCredentials())?then("kc-attempted-username", name)'
+
+without_our_change() { # our copy. Prints the original
+  local text
+  text=$(<"$1")
+  text=${text#"$our_comment"$'\n'}
+  printf '%s\n' "${text/"$our_label"/name}"
+}
+
+hash_of() { sha256sum "$1" | cut -d ' ' -f 1; } # file, or "-" for the input
+
+seen_words() { # the text of the last page, without its styles and scripts
+  tr '\n' ' ' <"$work/page" | sed -E 's/<(script|style)[^>]*>([^<]|<[^\/])*<\/(script|style)>/ /g; s/<[^>]*>/ /g'
+}
+
+test_theme() {
+  local pkce=(-d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256) language button
+  local files=$theme/login/resources file
+  docker exec "$container" bash -c 'cat /opt/keycloak/lib/lib/main/org.keycloak.keycloak-themes-2*.jar' >"$work/themes.jar"
+  same "theme: the page that ours replaces is the one that we know" "$replaced_hash" \
+    "$(unzip -p "$work/themes.jar" "$replaced" | hash_of -)"
+  same "theme: our copy has only the change that we know" "$(unzip -p "$work/themes.jar" "$copied")" \
+    "$(without_our_change "$theme/login/field.ftl")"
+  same "theme: the font is the one of the app" \
+    "$(hash_of "$root/ui/src/design/fonts/archivo-latin.woff2")" "$(hash_of "$files/fonts/archivo-latin.woff2")"
+  for language in de en; do
+    if [[ $language == de ]]; then button=Anmelden; else button="Log in"; fi
+    same "theme: the login page in $language" "form for the password" \
+      "$(login_page "${pkce[@]}" -d "ui_locales=$language" -H 'Accept-Language: fr')"
+    same "theme: the title in $language has the name of the app" "<title>$button - TEST-app</title>" \
+      "$(tr '\n' ' ' <"$work/page" | grep -oE '<title>[^<]*</title>')"
+    same "theme: the page in $language does not show the code name" 0 "$(seen_words | grep -ci docvault || true)"
+  done
+  for file in css/docvault.css css/tokens.css fonts/archivo-latin.woff2 img/favicon.svg; do
+    same "theme: Keycloak gives $file" 200 "$(theme_file "$file")"
+  done
+  # The theme cannot change this header, so a weaker one comes from the realm or from a new Keycloak.
+  same "theme: the CSP is the one of Keycloak" "frame-src 'self'; frame-ancestors 'self'; object-src 'none';" \
+    "$(
+      login_page "${pkce[@]}" -D "$work/head" >/dev/null
+      tr -d '\r' <"$work/head" | sed -nE 's/^content-security-policy: //Ip' | tail -n 1
+    )"
+}
+
+# As an operator does it for a realm that was made before it had our look (part 09, section 11.3).
+test_older_realm() {
+  local pkce=(-d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256) name result=
+  for name in keycloak.v2 docvault; do
+    result+="$(jq -n --arg name "$name" '{loginTheme: $name}' | send_json -X PUT '') "
+    login_page "${pkce[@]}" >/dev/null
+    result+="$(grep -c 'css/docvault\.css' "$work/page" || true) "
+  done
+  same "theme: a realm that exists gets the look with one setting" "204 0 204 1 " "$result"
+  compare_realm "theme: this change leaves each other setting of the file as it was"
+}
+
+theme_file() { # path below "resources". Prints the status. The page has the address of the folder
+  local folder
+  folder=$(grep -oE 'href="[^"]*/css/docvault\.css"' "$work/page" | head -n 1 | sed -E 's|^href="(https://[^/]*)?||; s|css/docvault\.css"$||')
+  ask -o /dev/null -w '%{http_code}' "$address$folder$1"
+}
+
 test_log() {
   docker logs "$container" >"$work/log" 2>&1
   same "the log of Keycloak holds no secret, no password and no name of a user" "0 0" \
@@ -319,6 +405,35 @@ plant() { # jq filter for the template, titles of all cases that must turn red
   done
 }
 
+# Each case of the theme turns red in one of two runs. In the first, Keycloak cannot make a page.
+plant_theme() {
+  local bad=$work/theme
+  cp -R "$theme" "$bad"
+  # shellcheck disable=SC2016 # Keycloak reads this, and nobody gives the value.
+  sed -i '4s/^/${TEST}/' "$bad/login/field.ftl"
+  THEME=$bad plant . \
+    "theme: the login page in de" \
+    "theme: the login page in en" \
+    "theme: a realm that exists gets the look with one setting"
+  cp "$theme/login/field.ftl" "$bad/login/field.ftl"
+  sed -i '3s/$/<b>TEST<\/b>/' "$bad/login/field.ftl"
+  rm -r "$bad/login/resources"
+  THEME=$bad KNOWN_PAGE=TEST plant '.displayName = "docvault"
+    | .browserSecurityHeaders.contentSecurityPolicy = "object-src '"'none'"';"' \
+    "theme: the page that ours replaces is the one that we know" \
+    "theme: our copy has only the change that we know" \
+    "theme: the font is the one of the app" \
+    "theme: the title in de has the name of the app" \
+    "theme: the title in en has the name of the app" \
+    "theme: the page in de does not show the code name" \
+    "theme: the page in en does not show the code name" \
+    "theme: Keycloak gives css/docvault.css" \
+    "theme: Keycloak gives css/tokens.css" \
+    "theme: Keycloak gives fonts/archivo-latin.woff2" \
+    "theme: Keycloak gives img/favicon.svg" \
+    "theme: the CSP is the one of Keycloak"
+}
+
 make_files
 if [[ -z ${FAULT:-} ]]; then test_refusals; fi
 test_fill
@@ -331,6 +446,8 @@ if [[ $started == yes ]]; then
   test_service_clients
   test_password_grant
   test_login
+  test_theme
+  test_older_realm
   test_accounts_right
   test_log
 fi
@@ -358,6 +475,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "login: nobody can register" \
     "login: the right password alone opens nothing" \
     "the log of Keycloak holds no secret, no password and no name of a user"
+  plant_theme
 fi
 
 echo "$cases cases, $red red"

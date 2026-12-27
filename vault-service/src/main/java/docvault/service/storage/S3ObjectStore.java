@@ -62,6 +62,11 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
     }
 
     @Override
+    public void requireOpen() {
+        guard.requireOpen();
+    }
+
+    @Override
     public void put(ObjectName name, long length, InputStream locked) {
         if (length < 1) {
             throw new IllegalArgumentException("a locked file has at least one byte");

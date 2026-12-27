@@ -82,15 +82,6 @@ class ChangeEntryTest extends ArchitectureTest {
         return List.of(
                 entry("period/dao/PeriodDao", "UPDATE", later + "540"),
                 entry("period/dao/PeriodDao", "DELETE", later + "541"),
-                entry(
-                        "document/dao/UploadDao",
-                        "ADD",
-                        "POST /api/uploads calls it. The entry comes with artyomsv/scrivener#268"),
-                entry("document/dao/UploadDao", "UPDATE", later + "268"),
-                entry("document/dao/UploadDao", "DELETE", later + "268"),
-                entry("document/dao/DocumentDao", "ADD", later + "268"),
-                entry("document/dao/DocumentDao", "UPDATE", later + "268"),
-                entry("document/dao/DocumentDao", "DELETE", later + "268"),
                 entry("period/dao/FrozenFilingDao", "ADD", later + "625"),
                 entry("period/dao/FrozenFilingDao", "DELETE", later + "628"),
                 entry("period/dao/FrozenFilingDao", "LOCK_AGAIN", "the copy stays the same"),

@@ -45,6 +45,8 @@ spec:
               value: {{ include "docvault.loginOrigin" . | quote }}
             - name: DOCVAULT_PUBLIC_HOST_PORT
               value: {{ include "docvault.publicHostPort" . | quote }}
+            - name: DOCVAULT_BRAND_NAME
+              value: {{ .Values.brand.name | quote }}
             - name: DOCVAULT_DB_ADDRESS
               value: {{ .Values.database.host }}:{{ int .Values.database.port }}
             - name: JAVA_OPTS_KC_HEAP

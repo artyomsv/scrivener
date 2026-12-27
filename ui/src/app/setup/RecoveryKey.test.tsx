@@ -41,6 +41,10 @@ it("opens the vault with the tested code, and makes no key before the click", as
   screen.getByText("Your vault code is tested and stays.");
   unlock();
   const title = await heading(KEY_FOR);
+  // Only now: a code has passed its test.
+  screen.getByText(
+    /^Only one vault code opens your vault now: the one that passed its test\./,
+  );
   await waitFor(() => {
     expect(document.activeElement).toBe(title);
   });
@@ -166,6 +170,9 @@ it("makes the next key after the page was left", async () => {
   await shownKey();
   screen.getByText("Key no. 2, 01.01.1970");
   screen.getByText(OLD_PAPER);
+  // The new key is not tested yet.
+  screen.getByText("Do not mix it up with the new one.");
+  expect(screen.queryByText(/destroy/i)).toBeNull();
 });
 
 it("keeps the saved key when the person does not confirm", async () => {
