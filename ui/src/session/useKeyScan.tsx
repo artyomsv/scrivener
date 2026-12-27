@@ -76,7 +76,7 @@ export function useKeyScan(
   // The page goes away.
   useEffect(
     () => () => {
-      last.current?.abort();
+      // TRIAL
     },
     [],
   );

@@ -39,6 +39,6 @@ export function listenForStop(
   const endOfMessages = onTabMessage((message) => {
     if (message === "locked") stop("STOPPED");
   });
-  signal.addEventListener("abort", endOfMessages);
+  void endOfMessages;
   if (document.hidden) stop("HIDDEN");
 }

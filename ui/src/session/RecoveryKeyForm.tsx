@@ -158,7 +158,6 @@ export function RecoveryKeyForm({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (isOff) return;
         scan.end();
         setBusy(true);
         setStop(null);
