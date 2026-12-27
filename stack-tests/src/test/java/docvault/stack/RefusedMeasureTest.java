@@ -3,6 +3,7 @@ package docvault.stack;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -15,11 +16,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** TRIAL: 200 tries of each size, a file over the limit of "web", and very many callers. */
 @Tag("search")
@@ -29,6 +32,23 @@ class RefusedMeasureTest {
 
     private static final int TRIES = 200;
     private static final String PATH = "/api/public-config";
+
+    private static Browser browser;
+
+    @BeforeAll
+    static void logIn() throws Exception {
+        browser = new Browser();
+        String file = "login-measure";
+        FirstLogin.of(browser, Stack.ofLogin(file, "Name"), Stack.ofLogin(file, "Password"));
+    }
+
+    /** Asks once more, so a login that is over soon is renewed. */
+    private static String login() throws Exception {
+        browser.openApp("/api/me");
+        return browser.cookiesOfTheApp().entrySet().stream()
+                .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
+                .collect(Collectors.joining("; ", "Cookie: ", ""));
+    }
 
     @ParameterizedTest
     @CsvSource({
@@ -41,12 +61,14 @@ class RefusedMeasureTest {
         "413 -, " + Stack.APP + ", application/octet-stream, 50000001"
     })
     void count(String expected, String origin, String type, long size) throws Exception {
+        String path = expected.startsWith("403") ? PATH : "/api/vault";
+        String login = login();
         Map<String, Integer> answers = new TreeMap<>();
         long least = Long.MAX_VALUE;
         long most = 0;
         for (int i = 0; i < TRIES; i++) {
-            Thread.sleep(20);
-            LargeBody.Answer answer = LargeBody.send(PATH, size, headers(origin, type));
+            Thread.sleep(60);
+            LargeBody.Answer answer = LargeBody.send(path, size, headers(origin, type, login));
             answers.merge(answer.summary(), 1, Integer::sum);
             least = Math.min(least, answer.sent());
             most = Math.max(most, answer.sent());
@@ -58,8 +80,10 @@ class RefusedMeasureTest {
     }
 
     /** 300 callers go on for 10 seconds. How many connections does the service hold? */
-    @Test
-    void flood() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {PATH, "/api/vault"})
+    void flood(String path) throws Exception {
+        String login = login();
         List<String> containers = Docker.containers(System.getProperty("docvault.stack.project"));
         String service = named(containers, "vault-service");
         String postgres = Docker.imageOf(named(containers, "postgres"));
@@ -71,12 +95,20 @@ class RefusedMeasureTest {
                 calls.add(
                         callers.submit(() -> {
                             while (System.nanoTime() < end) {
-                                String seen =
-                                        LargeBody.send(
-                                                        PATH,
-                                                        5_000_000,
-                                                        headers(Stack.APP, "application/json"))
-                                                .summary();
+                                String seen;
+                                try {
+                                    seen =
+                                            LargeBody.send(
+                                                            path,
+                                                            5_000_000,
+                                                            headers(
+                                                                    "https://canary.localhost",
+                                                                    "application/octet-stream",
+                                                                    login))
+                                                    .summary();
+                                } catch (IOException e) {
+                                    seen = "no connection";
+                                }
                                 answers.merge(seen, 1, Integer::sum);
                             }
                             return null;
@@ -89,7 +121,7 @@ class RefusedMeasureTest {
                 call.get();
             }
         }
-        System.out.println("TRIAL flood answers " + new TreeMap<>(answers));
+        System.out.println("TRIAL flood " + path + " answers " + new TreeMap<>(answers));
         look(service, postgres);
         Thread.sleep(3_000);
         look(service, postgres);
@@ -135,7 +167,8 @@ class RefusedMeasureTest {
         throw new IllegalStateException("no container " + part);
     }
 
-    private static List<String> headers(String origin, String type) {
-        return List.of("X-Docvault-Request: 1", "Origin: " + origin, "Content-Type: " + type);
+    private static List<String> headers(String origin, String type, String login) {
+        return List.of(
+                "X-Docvault-Request: 1", "Origin: " + origin, "Content-Type: " + type, login);
     }
 }
