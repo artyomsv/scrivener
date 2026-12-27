@@ -396,7 +396,7 @@ CREATE TABLE vault.key_change (
 -- a second key change must wait: 409 key_change_running
 CREATE UNIQUE INDEX key_change_one_running_uq ON vault.key_change (vault_id) WHERE state <> 'DONE';
 
--- V18__vault_key_change_stop.sql
+-- V17__vault_key_change_stop.sql
 ALTER TABLE vault.key_change
   ADD COLUMN stopped_at  TIMESTAMPTZ;             -- empty when it runs or has ended
 
@@ -626,7 +626,7 @@ CREATE INDEX deletion_task_due_ix ON vault.deletion_task (due_at) WHERE state IN
 - Both values come from `IdempotencyKey` in `vault-crypto`. The key is the 16 bytes of the UUID. `key_hash` is their SHA-256. The HMAC message is the path as it came, one byte 0, then the body as it came. No key of the vault takes part, so it also works while the vault is locked.
 - `IdempotencyPurge` runs at the start and then daily, in parts of 500 rows (T), and only while the instance has the lock. A row counts until it is deleted.
 
-### 6.9 `V19__ai_consent_and_month.sql`
+### 6.9 `V18__ai_consent_and_month.sql`
 
 ```sql
 CREATE TABLE vault.consent (
@@ -666,7 +666,7 @@ CREATE TABLE vault.ai_month (
 
 The state `ACTIVE`, `WITHDRAWN` or `OUTDATED` of a consent is calculated: `withdrawn_at`, and a comparison with the provider list of the configuration. A new consent for the same purpose closes the older row, also of another provider, in the same transaction.
 
-### 6.10 `V20__job_tables.sql`, `V21__ops_runner_state.sql`
+### 6.10 `V19__job_tables.sql`, `V20__ops_runner_state.sql`
 
 ```sql
 CREATE TABLE vault.job (
@@ -778,10 +778,10 @@ INSERT INTO ops.installation DEFAULT VALUES;
 - The result itself is an S3 object (`RESULT`), not a column. A result can arrive after the lock. Then only the worker role can store it, and this role never touches a `locked_` column.
 - `job.epoch` belongs to the result secret. The key of `locked_content` is a normal data key with its own epoch.
 
-### 6.11 `V22`, `V13`, `V16`, `V23`: page sets, index, values, split
+### 6.11 `V21`, `V13`, `V16`, `V22`: page sets, index, values, split
 
 ```sql
--- V22__document_page_set.sql
+-- V21__document_page_set.sql
 CREATE TABLE vault.page_set (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -826,7 +826,7 @@ CREATE TABLE vault.value_set (
   CONSTRAINT value_set_numbers_ck  CHECK (version >= 1 AND format_version >= 1)
 );
 
--- V23__document_split_plan.sql
+-- V22__document_split_plan.sql
 CREATE TABLE vault.split_plan (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -929,7 +929,7 @@ CREATE INDEX corpus_event_source_ix ON corpus.corpus_event (source_id, id DESC);
 
 An array holds the versions of a release, because the release is signed as one fixed list and never changes. The service checks that each ID exists.
 
-### 6.13 `V24__agent_tables.sql`, `V10__period_tables.sql`
+### 6.13 `V23__agent_tables.sql`, `V10__period_tables.sql`
 
 ```sql
 CREATE TABLE vault.agent_run (
@@ -1983,10 +1983,10 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM11 | `V12` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
 | DM12 | `V14`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
 | DM13 | Account deletion steps and the delete list | DM12, DM8 | After a stop at each step the task finishes; no row with the `sub` is left |
-| DM14 | `V19` to `V21`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
+| DM14 | `V18` to `V20`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
 | DM15 | Cost reservation and settlement | DM14 | Two parallel reservations cannot pass the limit; a repeated end message changes nothing |
-| DM16 | `V22`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
-| DM17 | `V16`, `V23`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
+| DM16 | `V21`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
+| DM17 | `V16`, `V22`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
 | DM18 | `V5`: corpus | DM2 | A second approved version for the same source and year is refused |
-| DM19 | `V24`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
+| DM19 | `V23`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
 | DM20 | Garbage list of the bucket with its brake | DM9 | An object without a row is only counted, and the log shows it as due after 7 days (L76). The fourth one in a small bucket gives the stop `too_many` (L78). An empty list, a list that breaks and a database without a complete object stop too. The deletion and the alarm come later (12.3) |
