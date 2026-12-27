@@ -84,13 +84,38 @@ export function RecoveryKeyInput({
     [],
   );
 
-  function paste(field: number, pasted: string): void {
+  /** After the last character of a group, not after a change in its middle. */
+  function goOn(field: number, input: HTMLInputElement): void {
+    const isWhole = withoutGaps(input.value).length === GROUP_SIZE;
+    if (isWhole && input.selectionStart === GROUP_SIZE) {
+      fieldsOf(box.current)[field + 1]?.focus();
+    }
+  }
+
+  /** A part of a group goes in at the cursor. False: the group has no room for it. */
+  function insert(
+    field: number,
+    input: HTMLInputElement,
+    part: string,
+  ): boolean {
+    const { value, selectionStart, selectionEnd } = input;
+    const before = value.slice(0, selectionStart ?? 0) + part;
+    const all = before + value.slice(selectionEnd ?? 0);
+    if (all.length > GROUP_SIZE) return false;
+    input.value = all;
+    input.setSelectionRange(before.length, before.length);
+    goOn(field, input);
+    return true;
+  }
+
+  function paste(field: number, input: HTMLInputElement, pasted: string): void {
     const all = fieldsOf(box.current);
     const isFull = groupsOf(pasted, 1).join("").length >= FULL_KEY;
     const start = isFull ? 0 : field;
     const groups = groupsOf(pasted, GROUPS - start);
     if (groups.length === 0) return;
     onEdit();
+    if (groups.length === 1 && insert(field, input, groups.join(""))) return;
     groups.forEach((group, index) => {
       const target = all[start + index];
       if (target !== undefined) target.value = group;
@@ -108,10 +133,7 @@ export function RecoveryKeyInput({
     onEdit();
     // A phone keyboard that still builds a word would lose it.
     if (!isComposing) clean(input);
-    // Not after a change in the middle of the group.
-    const isAtEnd = input.selectionStart === GROUP_SIZE;
-    if (withoutGaps(input.value).length === GROUP_SIZE && isAtEnd)
-      fieldsOf(box.current)[field + 1]?.focus();
+    goOn(field, input);
   }
 
   return (
@@ -147,11 +169,15 @@ export function RecoveryKeyInput({
                 type(field, event.currentTarget, isComposing);
               }}
               onCompositionEnd={(event) => {
-                clean(event.currentTarget);
+                const input = event.currentTarget;
+                clean(input);
+                // The word also ends when the person has left the field.
+                if (document.activeElement === input) goOn(field, input);
               }}
               onPaste={(event) => {
                 event.preventDefault();
-                paste(field, event.clipboardData.getData("text"));
+                const pasted = event.clipboardData.getData("text");
+                paste(field, event.currentTarget, pasted);
               }}
               onKeyDown={(event) => {
                 if (event.key !== "Backspace" || field === 0) return;

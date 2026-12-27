@@ -78,9 +78,15 @@ beforeEach(() => {
     const answer = answers[name];
     if (answer === undefined) return Promise.reject(new TypeError("TEST"));
     // An answer can also be a promise.
-    return Promise.resolve(answer).then((ready) =>
-      ready instanceof Response ? ready.clone() : Response.json(ready),
+    const ready = Promise.resolve(answer).then((each) =>
+      each instanceof Response ? each.clone() : Response.json(each),
     );
+    const stopped = new Promise<never>((_, reject) => {
+      init.signal?.addEventListener("abort", () => {
+        reject(new DOMException("TEST", "AbortError"));
+      });
+    });
+    return Promise.race([ready, stopped]);
   });
 });
 
@@ -221,12 +227,20 @@ describe("an open vault", () => {
     const notice = "The keys could not be read again.";
     expect(await screen.findByText(notice)).toBeTruthy();
     expect(await rows()).toHaveLength(2);
+    // The second failure changes nothing on the page, so it is said again.
+    const spoken = screen.getByRole("alert");
+    expect(spoken.children).toHaveLength(1);
+    press("Try again");
+    await waitFor(() => {
+      expect(spoken.children).toHaveLength(2);
+    });
     vault(CODE);
     press("Try again");
     await waitFor(() => {
       expect(screen.queryByText(notice)).toBeNull();
     });
     expect(await rows()).toHaveLength(1);
+    expect(document.activeElement?.textContent).toBe("Keys");
   });
 });
 
@@ -299,6 +313,39 @@ describe("the name", () => {
       await new Promise((done) => setTimeout(done));
     });
     expect((await rows())[0]?.textContent).toContain("TEST box");
+  });
+
+  it("reads the list again after a save when the list was old", async () => {
+    answers[RENAME] = { ...CODE, label: "TEST box" };
+    await openForm();
+    answers["GET /api/vault"] = refusal("internal_error", 500);
+    await act(() => client.invalidateQueries());
+    const notice = "The keys could not be read again.";
+    expect(await screen.findByText(notice)).toBeTruthy();
+    vault({ ...CODE, label: "TEST box" });
+    type("TEST box");
+    press("Save");
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(1);
+    });
+    expect(screen.queryByText(notice)).toBeNull();
+  });
+
+  it("stays in the field when the server is silent for 10 seconds", async () => {
+    await openForm();
+    answers[RENAME] = new Promise(() => undefined);
+    type("TEST box");
+    vi.useFakeTimers();
+    try {
+      press("Save");
+      await act(() => vi.advanceTimersByTimeAsync(9_000));
+      expect(details().textContent).toContain("Saving...");
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(details().textContent).toContain("The server cannot be reached.");
+    expect(nameField()).toHaveProperty("value", "TEST box");
   });
 
   it("must not be empty", async () => {

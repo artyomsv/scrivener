@@ -29,6 +29,8 @@ export interface Leaving {
   /** Goes at once, or asks before if there is unsaved input. While the form is saved, it waits. */
   leave: (go: () => void) => void;
   question: LeaveState;
+  /** The person wants to leave, and the form is still saved. */
+  isWaiting: boolean;
 }
 
 export interface FormLeaving extends Leaving {
@@ -63,14 +65,17 @@ export function useLeaving({
 }: LeavingOptions): FormLeaving {
   const [task, setTask] = useState<Task | null>(null);
   const waiting = useRef<Task | null>(null);
+  const [isWaiting, setWaiting] = useState(false);
   const runNext = useNextTask();
   const exit = use(PageExitContext);
 
   useEffect(() => {
     if (!isUnsaved) return undefined;
     return exit?.hold((run, stop) => {
-      if (isSaving) waiting.current = { run, stop };
-      else setTask({ run, stop });
+      if (isSaving) {
+        waiting.current = { run, stop };
+        setWaiting(true);
+      } else setTask({ run, stop });
     });
   }, [exit, isSaving, isUnsaved]);
 
@@ -82,20 +87,26 @@ export function useLeaving({
     };
   }, [isUnsaved]);
 
+  /** Gives the way that waited, and ends the wait. */
+  function endWait(): Task | null {
+    const next = waiting.current;
+    waiting.current = null;
+    setWaiting(false);
+    return next;
+  }
+
   return {
+    isWaiting,
     leave: (go) => {
-      if (isSaving) waiting.current = { run: go };
-      else if (isUnsaved) setTask({ run: go });
+      if (isSaving) {
+        waiting.current = { run: go };
+        setWaiting(true);
+      } else if (isUnsaved) setTask({ run: go });
       else go();
     },
-    onSaved: () => {
-      const next = waiting.current;
-      waiting.current = null;
-      return next?.run;
-    },
+    onSaved: () => endWait()?.run,
     onRefused: () => {
-      setTask(waiting.current);
-      waiting.current = null;
+      setTask(endWait());
     },
     question: {
       isAsking: task !== null,

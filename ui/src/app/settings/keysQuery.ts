@@ -2,6 +2,7 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { apiFetch } from "../../api/apiFetch";
 import type { MethodView } from "../../api/generated";
 import { keys } from "../../api/queryKeys";
+import { withTimeLimit } from "../../api/timeLimit";
 import { meQuery } from "../startQueries";
 
 export interface KeyList {
@@ -35,15 +36,19 @@ export async function renameKey(
   methodId: string,
   label: string,
 ): Promise<void> {
-  const renamed = await apiFetch("/api/vault/methods/{methodId}", {
-    method: "PATCH",
-    ids: { methodId },
-    json: { label },
-    userAction: true,
-  });
+  const renamed = await withTimeLimit("PATCH", (signal) =>
+    apiFetch("/api/vault/methods/{methodId}", {
+      method: "PATCH",
+      ids: { methodId },
+      json: { label },
+      signal,
+      userAction: true,
+    }),
+  );
   const { queryKey } = keysQuery(true);
   // A read that began before the save would bring the old name back.
   await client.cancelQueries({ queryKey });
+  const isOld = client.getQueryState(queryKey)?.status === "error";
   client.setQueryData(queryKey, (old) =>
     old === undefined
       ? undefined
@@ -54,4 +59,6 @@ export async function renameKey(
           ),
         },
   );
+  // The new name takes the error away, but the rest of the list is still old.
+  if (isOld) void client.invalidateQueries({ queryKey });
 }
