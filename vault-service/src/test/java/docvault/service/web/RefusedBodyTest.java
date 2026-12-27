@@ -59,6 +59,8 @@ class RefusedBodyTest {
     void theCallerCanReadTheAnswerAndSendsOnlyAPart(int status, String code) throws Exception {
         LongBody.Seen seen = LongBody.send(api.open(), head(status, LARGE), LARGE);
 
+        System.out.println(
+                "TRIAL public " + status + " sent " + seen.sent() + " open " + seen.open());
         assertAnswer(status, code, seen);
         assertTrue(seen.sent() < LARGE / 2, () -> "sent: " + seen.sent());
         assertOpenForTwoSeconds(seen.open());
@@ -76,6 +78,7 @@ class RefusedBodyTest {
             assertTrue(answers.await(60, TimeUnit.SECONDS), () -> "missing: " + answers);
 
             memory.look();
+            System.out.println("TRIAL memory of 200 refused bodies: " + memory.most());
 
             assertTrue(memory.most() < MOST_MEMORY, () -> "bytes: " + memory.most());
             for (Future<Boolean> call : calls) {

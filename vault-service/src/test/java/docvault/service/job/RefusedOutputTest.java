@@ -59,6 +59,7 @@ class RefusedOutputTest {
     void theSandboxCanReadTheAnswerAndSendsOnlyAPart() throws Exception {
         LongBody.Seen seen = LongBody.send(server.connect(), head(), LARGE);
 
+        System.out.println("TRIAL internal sent " + seen.sent() + " open " + seen.open());
         assertRefused(seen.answer());
         assertTrue(seen.sent() < LARGE / 2, () -> "sent: " + seen.sent());
         assertTrue(seen.open().compareTo(Duration.ofMillis(1_500)) > 0, seen::toString);
