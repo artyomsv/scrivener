@@ -36,7 +36,7 @@ public final class LateClose {
 
     private static void stopReading(
             Vertx vertx, HttpServerRequest request, ConnectionBase connection) {
-        if (request.isEnded()) {
+        if (TIME_TO_READ.toSeconds() > 0) {
             connection.close();
             return;
         }
