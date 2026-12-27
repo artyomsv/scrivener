@@ -182,6 +182,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | The privacy page (P31) names no contact of the operator and no countries, because nobody has given them. A lawyer has not read its text, so it is marked as a draft | The operator and a lawyer, before the first invited household (E31-24) |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
 | The login needs no exception from `form-action` in any browser (section 21) | Login test in Chromium, Firefox and WebKit |
+| Typing the recovery key with the keyboard of a real Android phone: while the keyboard builds a word, the app does not change the field, and after 4 characters the next field gets the focus. Only a unit test with made events exists | Test with a real phone |
 
 ### Part 09: Build, deploy, operate
 
