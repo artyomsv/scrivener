@@ -28,8 +28,7 @@ final class PaperCopies {
     }
 
     private static final Comparator<CatalogueEntry> OLDEST_FIRST =
-            Comparator.comparing(CatalogueEntry::uploadedAt)
-                    .thenComparing(paper -> paper.documentId().value());
+            Comparator.comparing(paper -> paper.documentId().value());
 
     private final Set<DocumentId> present = new HashSet<>();
 
@@ -55,9 +54,7 @@ final class PaperCopies {
             return Part.COUNTS;
         }
         // The answer of the user was about the paper that is gone.
-        boolean isDecided =
-                present.contains(first.get())
-                        && paper.duplicate().flatMap(Duplicate::decision).isPresent();
+        boolean isDecided = paper.duplicate().flatMap(Duplicate::decision).isPresent();
         return isDecided ? Part.SAME : Part.OPEN;
     }
 

@@ -63,7 +63,7 @@ final class ChecklistEngine {
                 items,
                 papers.openDuplicates(),
                 papers.withoutType(),
-                papers.withoutYear());
+                papers.withoutYear() - 1);
     }
 
     /** The message of an exception can hold content, so only its class and place are in the log. */

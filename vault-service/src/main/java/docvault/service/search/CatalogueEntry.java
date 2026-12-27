@@ -97,7 +97,7 @@ public record CatalogueEntry(
             Objects.requireNonNull(text);
             Objects.requireNonNull(money);
             Objects.requireNonNull(state);
-            if (text.isBlank() && state != ValueState.UNCLEAR) {
+            if (text.isBlank() && state == ValueState.CHECKED) {
                 throw new IllegalArgumentException("only an unclear value can have no text");
             }
         }
