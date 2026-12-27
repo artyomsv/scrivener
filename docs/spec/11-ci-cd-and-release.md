@@ -326,7 +326,7 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 | Job | Content | From step |
 |---|---|---|
 | `commit` | `ci/full-run-commit.sh`: the commit of the run. A typed one is refused before its checkout if it is not a full ID on `master` | 2a |
-| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6, in the full Chromium, in Firefox and in WebKit. Tests with `@serial` run alone after the others: in the headless shell of Chromium, in Firefox and in WebKit. Before the stack starts, `ci/component-page.sh <new folder> firefox webkit` enters a new vault code in the other two (7.4). When it is red, the job is red, and the stack and all browser tests still run | 2a |
+| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6, in the full Chromium, in Firefox and in WebKit. Tests with `@serial` run alone after the others: in the headless shell of Chromium, in Firefox and in WebKit. Before the stack starts, `ci/component-page.sh <new folder> firefox webkit` enters a new vault code in the other two (7.4). When it is red, the job is red and keeps its reports as `full-component-reports`, and the stack and all browser tests still run | 2a |
 | `stack-full` | Full `testStack` set, `crash`, `canary`, `stolen-copy` | 2a, grows |
 | `restore` | Restore test T-OPS-03 | 2f |
 | `cluster` | Update from the last release and way back (T-OPS-06); from step 3a Cilium and the open cluster | 2f |
@@ -355,7 +355,7 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 }
 ```
 
-- The real start of a GitHub schedule can be hours late (measured: planned 03:17, median 12:44 UTC). So no rule depends on the time.
+- The real start of a GitHub schedule can be hours late (measured: planned 03:17, median 12:44 UTC). This is a known limit of GitHub. On 27.12.2026 the full run started 6 h 34 min late, and `ci.yml` and `images.yml` 6 h 46 min. So no rule depends on the time. A red full run still has an owner on the day of its result. A release never waits for the clock: a person starts the full run by hand.
 - A CRITICAL finding of `image-rescan` with a fixed version starts `bases.yml` by hand on the same day.
 
 ### 4.7 `watch.yml`
@@ -397,6 +397,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 | Gradle | Dependencies and build cache. `actions/cache` in `.github/actions/setup-java`. The cache of `setup-gradle` is off: it saves after a red job too, and its faster one is only a free preview for private repositories. The job that writes takes only a cache with the same build files, else it starts empty. Each other job takes the newest one of `master` then, and Gradle loads only what is missing. **Only a green `java-fast` saves:** the cache of a red one had 135 MB and not 591 MB, and all later jobs took it because it was the newest | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Virus signatures | The three files of ClamAV, about 113 MB, and the file in which `freshclam` remembers how long to wait. Written only by the full run | `nightly.yml` | 0.1 GB for each night, GitHub deletes them after 7 days |
+| List of the pictures | Name and SHA-256 of each picture of the browser set, for section 7.8. Only a pull request restores it | `images.yml` on `master` | 15 KB for each run |
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
 | Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request, and for the self-tests of the job `ui` also the full Chromium. Only the full run loads Firefox and WebKit, and their packages of Ubuntu. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
 | Layers of the light images | **Not cached** | - | - |
@@ -638,6 +639,8 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 | CI with the throw-away stack | Trace and screenshot only after a failure (`retain-on-failure`), no video, kept 7 days. The component page and the comparison with the reference (10, section 14.3) also keep pictures of a green run. All users, keys and papers are made in this run and die with it |
 | Stage `test` | Off. Only test name and result |
 | Production | Never |
+
+**A pull request uploads only the pictures of the pages that differ from `master`.** Each run of `images.yml` on `master` uploads all of them, and at the end of a green job `ci/picture-list.sh` keeps their names and hashes in a small list. On a pull request it deletes the pictures of each page that is equal to the newest list, and the summary of the job says how many, which run has them, and the name of each picture that is different, new or missing. A page is all pictures with the same number, for example `p02`, so dark and phone stay together. When one picture is new, missing or different, all of its page stay. Without a list, or when the list is broken or older than 5 days, all stay. The list is in the cache of GitHub, so no job needs a new right. Only the job on `master` has a step that saves it. A pull request that changes the workflow could save its own list, but only its own runs would read it. `nightly.yml` and `release.yml` never read it (T-ARC-48). GitHub deletes a cache after 7 days without use, so "no list" is a normal case, and the summary says it. The list is data: each line must have the right form. It decides about no gate, and `ci/report-guard.sh` checks each file that stays. The night run of `images.yml` always uploads all. `nightly.yml` uploads its reports only after a red step. Known limit: when `master` changes a page and a pull request sets it back to the state of an older list, the page is left out until a newer list is there. Measured on 27.12.2026 with two runs of the same pages: 22 of 152 pictures stayed, with 2.0 MB and not 48.7 MB. They differ in each run, because they show a new name or a new order.
 
 `ci/report-guard.sh` checks the folder before each upload, and also the content of each ZIP file in it:
 

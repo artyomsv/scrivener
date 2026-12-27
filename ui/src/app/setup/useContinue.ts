@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiFault } from "../../api/apiError";
 import { startUnlockCheck } from "../../session/startCheck";
 import type { SecretKind } from "../../session/VaultCodeForm";
 import type { StartedCheck, VaultCodeProblem } from "../../session/vaultCode";
+import { holdActivity } from "../watchActivity";
 import type { NewCode } from "./useNewCode";
 
 export interface Continue {
@@ -15,18 +16,32 @@ export interface Continue {
 /** Opens the vault with the tested code, so that the set-up can go on. It never gets the code. */
 export function useContinue({ goTo, readAgain }: NewCode): Continue {
   const [isRunning, setRunning] = useState(false);
+  const endHold = useRef<() => void>(undefined);
+  function end(): void {
+    endHold.current?.();
+    setRunning(false);
+  }
+  useEffect(
+    () => () => {
+      endHold.current?.();
+    },
+    [],
+  );
   return {
     isRunning,
     startCheck: (methodKind) => {
       setRunning(true);
+      // The unlock gives this browser a new session.
+      endHold.current?.();
+      endHold.current = holdActivity();
       return startUnlockCheck({ purpose: "UNLOCK", methodKind });
     },
     onPassed: () => {
-      setRunning(false);
+      end();
       goTo("KEY_HIDDEN");
     },
     onStopped: (problem) => {
-      setRunning(false);
+      end();
       if (problem.mistake !== "FAULT") return;
       const { fault } = problem;
       // Another tab has started again or has ended the set-up.

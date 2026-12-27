@@ -160,6 +160,9 @@ jobs:
       - name: The check of test reports finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-report-guard.sh
+      - name: The list of the pictures finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-picture-list.sh
 
   self-tests-runs:
     needs: changes
