@@ -1,5 +1,6 @@
 package docvault.service.deletion;
 
+import static java.net.http.HttpResponse.BodyHandlers.discarding;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -9,7 +10,9 @@ import docvault.service.deletion.LoginServer.Answer;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ProxySelector;
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -30,7 +33,7 @@ class TrustedLoginServerTest {
 
     @BeforeEach
     void start() throws IOException {
-        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server = local();
         server.start();
     }
 
@@ -49,6 +52,40 @@ class TrustedLoginServerTest {
         assertEquals(List.of("/first"), asked);
     }
 
+    /**
+     * It would see when we ask, and could stop it. TLS hides the secret from it. The proxy is on in
+     * the whole process, as with a system property.
+     */
+    @Test
+    void aProxyOfTheProcessIsNotAsked() throws Exception {
+        answer("/first", 200, "TEST");
+        List<String> atTheProxy = new CopyOnWriteArrayList<>();
+        HttpServer proxy = local();
+        proxy.createContext(
+                "/",
+                exchange -> {
+                    try (exchange) {
+                        atTheProxy.add(exchange.getRequestURI().toString());
+                        exchange.sendResponseHeaders(200, -1);
+                    }
+                });
+        proxy.start();
+        ProxySelector before = ProxySelector.getDefault();
+        ProxySelector.setDefault(ProxySelector.of(proxy.getAddress()));
+        try {
+            String body = send("/first").body();
+            assertEquals(List.of(), atTheProxy);
+            assertEquals("TEST", body);
+
+            HttpRequest request = HttpRequest.newBuilder(address("/first")).build();
+            HttpClient.newHttpClient().send(request, discarding());
+            assertEquals(1, atTheProxy.size(), "another client does ask it");
+        } finally {
+            ProxySelector.setDefault(before);
+            proxy.stop(0);
+        }
+    }
+
     @Test
     void aLargerAnswerIsRefused() throws Exception {
         answer("/good", 200, "T".repeat(LARGEST));
@@ -60,10 +97,17 @@ class TrustedLoginServerTest {
         assertEquals(LoginDeletionFault.UNREACHABLE, refused.fault());
     }
 
+    private static HttpServer local() throws IOException {
+        return HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    }
+
+    private URI address(String path) {
+        return URI.create("http://localhost:" + server.getAddress().getPort() + path);
+    }
+
     private Answer send(String path) throws Exception {
-        URI address = URI.create("http://localhost:" + server.getAddress().getPort() + path);
         return new TrustedLoginServer(SSLContext.getDefault())
-                .send(HttpRequest.newBuilder(address).build());
+                .send(HttpRequest.newBuilder(address(path)).build());
     }
 
     private void answer(String path, int status, String body) {
