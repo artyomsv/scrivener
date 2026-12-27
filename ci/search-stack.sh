@@ -21,8 +21,10 @@ cd "$(dirname "$0")/.."
 
 results=stack-tests/build/test-results/testStack
 rm -rf "$results"
-# The Java tests read the name and the password of the person here.
-(umask 077 && COMPOSE_PROJECT_NAME=docvault-e2e "$local/create-user.sh" TEST-search >"$local/login")
+# The Java tests read the names and the passwords of the two persons here.
+for person in login:TEST-search login-refused:TEST-refused login-measure:TEST-measure; do
+  (umask 077 && COMPOSE_PROJECT_NAME=docvault-e2e "$local/create-user.sh" "${person#*:}" >"$local/${person%%:*}")
+done
 code=0
 ./gradlew :stack-tests:testStack "-PstackFolder=$local" -PsearchedStack=docvault-e2e --console=plain --info --tests "*Refused*Test" || code=$?
 grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"| [^>]*time="[0-9.]+")?' \
