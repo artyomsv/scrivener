@@ -37,6 +37,7 @@ let current: Connection = {
   lastGood: undefined,
 };
 let askNow: (() => void) | undefined;
+let holds = 0;
 const watchers = new Set<() => void>();
 
 export function connection(): Connection {
@@ -58,6 +59,18 @@ function setConnection(next: Connection): void {
 /** The button "Try again" of the shell. */
 export function pollNow(): void {
   askNow?.();
+}
+
+/** No poll until the returned function is called. It asks at once. */
+export function holdPolling(): () => void {
+  let isHeld = true;
+  holds += 1;
+  return () => {
+    if (!isHeld) return;
+    isHeld = false;
+    holds -= 1;
+    pollNow();
+  };
 }
 
 function isActive(value: unknown): boolean {
@@ -153,7 +166,8 @@ export function startPolling(
 
   function ask(): void {
     clearTimeout(timer);
-    if (isRunning || end.signal.aborted || document.hidden) return;
+    if (isRunning || holds > 0) return;
+    if (end.signal.aborted || document.hidden) return;
     isRunning = true;
     void call()
       .then((answer) => {

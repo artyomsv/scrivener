@@ -284,7 +284,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, section 12](README.md#12-changes-and-polling).
 
 - `userAction` is false. Polling never keeps the vault open.
-- The loop runs while the page knows a user. It starts again without a cursor when `appState` changes, so after an unlock the page reads all its data again.
+- The loop runs while the page knows a user. It does not run on `/welcome` with "Your login ended.": there the login counts as over, also while the logout of another tab still runs. It starts again without a cursor when `appState` changes, so after an unlock the page reads all its data again.
 - For each item, the queries of this `kind` and ID become old. If the ID in the key can be the one of a parent (for example `value_set`), all queries of the `kind` become old. A read that is running may finish, then one more read follows. So fast notices do not cancel each read.
 - `reset: true` marks all queries as old.
 - The 3 seconds hold only while a page shows an active job: `QUEUED`, `STARTING`, `RUNNING` or `RESULT_STORED`.

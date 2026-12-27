@@ -1,6 +1,6 @@
 import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { connection, pollNow, startPolling } from "./changes";
+import { connection, holdPolling, pollNow, startPolling } from "./changes";
 import type { Changes } from "./generated";
 import { makeQueryClient } from "./queryClient";
 import { keys, READS } from "./queryKeys";
@@ -132,6 +132,22 @@ it("a hidden tab does not ask, and asks at once when it is visible", async () =>
   show(false);
   await pass(0);
   expect(asked).toHaveLength(2);
+});
+
+it("does not ask while somebody holds it, and asks at once after that", async () => {
+  stop = startPolling(client, vi.fn());
+  await pass(0);
+  const goOn = holdPolling();
+  await pass(60_000);
+  pollNow();
+  await pass(0);
+  expect(asked).toHaveLength(1);
+  goOn();
+  goOn();
+  await pass(0);
+  expect(asked).toHaveLength(2);
+  await pass(15_000);
+  expect(asked).toHaveLength(3);
 });
 
 it("the pause doubles up to 60 seconds, and the third failure says it", async () => {

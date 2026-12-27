@@ -90,6 +90,45 @@ test(
 );
 
 test(
+  "a tab that heard a logout asks for no changes while the logout still runs",
+  { tag: ["@pr", "@no-repeat", "@FR-01", "@NFR-67"] },
+  async ({ page, makeUser }) => {
+    await signIn(page, await makeUser("is set up"));
+    await page.goto("/settings/account");
+    const second = await page.context().newPage();
+    await second.goto("/settings/account");
+    const link = page.getByRole("link", { name: "Log out", exact: true });
+    await expect(link).toBeVisible();
+    await expect(
+      second.getByRole("link", { name: "Log out", exact: true }),
+    ).toBeVisible();
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    await page.route("**/api/auth/logout", async (route) => {
+      await promise;
+      await route.continue();
+    });
+    const polls: string[] = [];
+    second.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      const isWelcome = new URL(second.url()).pathname === "/welcome";
+      if (isWelcome && pathname === "/api/changes") polls.push(pathname);
+    });
+    const click = link.click();
+    await expect(
+      second.getByRole("paragraph").filter({ hasText: "Your login ended." }),
+    ).toBeVisible();
+    // The login is not over yet, so the service still names a user.
+    expect((await me(second)).appState).toBe("NO_VAULT");
+    resolve(undefined);
+    await click;
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(second).toHaveURL(/\/welcome$/);
+    expect(polls).toEqual([]);
+    await second.close();
+  },
+);
+
+test(
   "a logout in a new tab also empties the old tab",
   { tag: ["@pr", "@no-repeat", "@FR-01", "@NFR-67"] },
   async ({ page, makeUser }) => {

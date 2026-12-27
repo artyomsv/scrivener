@@ -39,7 +39,7 @@ function leave(client: QueryClient): void {
     loadAgain();
     return;
   }
-  // The logout of the other tab may still run, and with this reason the welcome page does not ask.
+  // The logout of the other tab may still run. With this reason, the welcome page stays and does not poll.
   keepStartReason("LOGIN_ENDED");
   openPath("/welcome");
 }
