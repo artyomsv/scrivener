@@ -302,6 +302,23 @@ describe("the open period", () => {
     end();
   });
 
+  it("leaves only the own code of the caller to the caller", async () => {
+    const clear = vi.fn();
+    const end = registerReactions({ clear, goTo: vi.fn() });
+    const options = { userAction: false, ownCode: "vault_locked" };
+    server.mockResolvedValueOnce(problem(423, { code: "vault_locked" }));
+    await expect(apiFetch("/api/me", options)).rejects.toMatchObject({
+      code: "vault_locked",
+    });
+    expect(clear).not.toHaveBeenCalled();
+    server.mockResolvedValueOnce(problem(401, { code: "login_required" }));
+    await expect(apiFetch("/api/me", options)).rejects.toMatchObject({
+      code: "login_required",
+    });
+    expect(clear).toHaveBeenCalledExactlyOnceWith("all");
+    end();
+  });
+
   it("joins its signal with the one of the caller", async () => {
     const caller = new AbortController();
     const options = { userAction: false, signal: caller.signal };
