@@ -209,6 +209,7 @@ final class IsolationAttack {
         askAsEachAttacker();
         HttpResponse<String> before = mustAnswer(b, List.of());
         HttpResponse<String> ofA = mustAnswer(a, List.of());
+        Thread.sleep(1100);
         HttpResponse<String> ofB = mustAnswer(b, List.of());
         problems.addAll(OwnAnswers.problems(mayChange, before, ofB));
         expect(
