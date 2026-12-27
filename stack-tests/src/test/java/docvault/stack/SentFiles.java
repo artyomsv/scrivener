@@ -12,6 +12,7 @@ import java.io.InterruptedIOException;
 import java.io.SequenceInputStream;
 import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
+import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -64,7 +65,7 @@ final class SentFiles {
     }
 
     static void send(Browser browser, String postgres, Search search)
-            throws IOException, InterruptedException {
+            throws IOException, InterruptedException, GeneralSecurityException {
         SentFiles files = new SentFiles(browser, postgres);
         files.sendTheWholeOne();
         files.sendAWrongOne();
@@ -78,12 +79,14 @@ final class SentFiles {
     }
 
     /** The answer comes before the end of the body, and the proxy must not lose it. */
-    private void sendAWrongOne() throws IOException, InterruptedException {
+    private void sendAWrongOne()
+            throws IOException, InterruptedException, GeneralSecurityException {
         String id = announce();
         byte[] noPdf = file(HALF);
         noPdf[0] = 0;
         assertEquals(422, put(id, BodyPublishers.ofByteArray(noPdf)), browser::text);
         assertTrue(browser.text().contains("\"file_type_refused\""), browser::text);
+        browser.leaveTheConnection();
     }
 
     private void stopInTheMiddle(Search search) throws IOException, InterruptedException {
