@@ -42,13 +42,20 @@ class DeletionProof {
      */
     boolean permitsAtOnce(Tx tx, RoutingContext context, Login login) {
         if (!FreshChecks.isNamed(context)) {
-            logins.require(login);
+            if (login == null) {
+                logins.require(login);
+            }
             return false;
         }
         if (!sessions.isOpen(tx, context, login)) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
-        checks.use(tx, CheckPurpose.DELETE_ACCOUNT);
-        return true;
+        try {
+            checks.use(tx, CheckPurpose.DELETE_ACCOUNT);
+            return true;
+        } catch (Refusal refused) {
+            logins.require(login);
+            return false;
+        }
     }
 }

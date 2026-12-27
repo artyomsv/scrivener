@@ -34,7 +34,7 @@ public class AccountTaskDao {
             """
             UPDATE vault.deletion_task SET state = 'CANCELLED', finished_at = now()
              WHERE sub = current_setting('docvault.sub') AND target_type = 'ACCOUNT'
-               AND state = 'PLANNED'
+               AND state = 'PLANNED' AND due_at > now()
             """;
 
     private static final String OPEN =

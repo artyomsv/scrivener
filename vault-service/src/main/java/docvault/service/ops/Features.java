@@ -93,7 +93,7 @@ public class Features {
         if (!unknown.isEmpty()) {
             throw refused(StartFault.FEATURE_UNKNOWN, "Not in the list of flags: " + unknown);
         }
-        if (mode != LaunchMode.TEST && onlyInTests.stream().anyMatch(this::isOn)) {
+        if (mode == null && onlyInTests.stream().anyMatch(this::isOn)) {
             throw refused(StartFault.FEATURE_NOT_READY, "A flag is on that is only for tests");
         }
     }

@@ -115,7 +115,6 @@ class AccountDeletions {
             tasks.plan(tx, id, held.vault());
         }
         users.setState(tx, UserState.CLOSING, held.vault());
-        lock.endAllOfClosing(tx);
         add(tx, AccessAction.ACCOUNT_DELETION_PLANNED);
         return held.vault();
     }
@@ -141,10 +140,10 @@ class AccountDeletions {
      * session that starts now, and a new vault, come before this or see its result.
      */
     private Held hold(Tx tx) {
-        vaults.holdMine(tx);
+        Optional<VaultId> vault = vaults.holdMine(tx);
         UserState state = users.hold(tx).orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
         // Until the row of the user was locked, a first or a new vault could come.
-        return new Held(vaults.holdMine(tx), state);
+        return new Held(vault, state);
     }
 
     private void add(Tx tx, AccessAction action) {
