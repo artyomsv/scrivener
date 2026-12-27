@@ -23,6 +23,8 @@ interface CodeCheckInput {
   methodId: () => string;
   readVault: () => Promise<VaultView>;
   newCode: NewCode;
+  /** The logout runs. */
+  isLeaving: boolean;
 }
 
 /** Step 5 of part 01, section 9. It never gets the code. */
@@ -30,13 +32,18 @@ export function useCodeCheck({
   methodId,
   readVault,
   newCode: { goTo, readAgain, dropReason },
+  isLeaving,
 }: CodeCheckInput): CodeCheck {
   const [hasFailed, setFailed] = useState(false);
   const [isRunning, setRunning] = useState(false);
-  const lost = useLostAnswer(readVault, (vault) => {
+  const goOn = (vault: VaultView) => {
     const code = codeOf(vault);
-    if (code?.id === methodId() && code.state === "ACTIVE") goTo("KEY_HIDDEN");
-  });
+    // Another tab can have tested its own code while this one was wrong. So the person enters the code once
+    // more, and then it is clear which one opens the vault.
+    if (code?.id === methodId() && code.state === "ACTIVE")
+      readAgain("CHANGED");
+  };
+  const lost = useLostAnswer(readVault, goOn, isLeaving);
   return {
     hasFailed,
     isRunning,
