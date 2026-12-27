@@ -145,7 +145,7 @@ it("sends nothing while the page asks for the user again, but it does after a fa
   // The call that ended the session is over, and the next answer has no end any more.
   await client.invalidateQueries({ queryKey: meQuery.queryKey });
   const question = Promise.withResolvers<never>();
-  const asked = client.fetchQuery({
+  const asked = client.query({
     queryKey: meQuery.queryKey,
     queryFn: () => question.promise,
     retry: false,
