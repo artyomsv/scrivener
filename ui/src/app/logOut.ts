@@ -9,8 +9,8 @@ import { LOGOUT_PATH } from "./shell/navigation";
 const LONGEST_LOGOUT = 20_000;
 
 /**
- * Before the page itself ends the login. A poll that is on its way then gets an error, and the browser
- * writes it to the console. No event says that a page load has failed or was stopped, only this page is
+ * Before the page itself ends the login. A poll that starts after the end of the login gets an error, and
+ * the browser writes it to the console. No event says that a page load has failed or was stopped, only this page is
  * still there after some time. Then it asks again, because it must hear of a lock.
  */
 export function holdForLogout(): void {
