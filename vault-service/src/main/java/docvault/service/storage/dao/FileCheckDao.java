@@ -18,7 +18,8 @@ import java.util.UUID;
 public class FileCheckDao {
 
     private static final String KNOWN =
-            "SELECT object_name FROM vault.stored_object WHERE object_name = ANY (?)";
+            "SELECT object_name FROM vault.stored_object WHERE state = 'STORED' AND object_name ="
+                + " ANY (?)";
 
     private static final String NOW = "SELECT now()";
 

@@ -79,10 +79,9 @@ final class S3Keys {
         String last = null;
         boolean hasMore = true;
         while (hasMore) {
-            guard.requireOpen();
             String after = last;
             ListObjectsV2Response page = S3ObjectStore.named(() -> page(after, size));
-            hasMore = reader.test(page.contents()) && Boolean.TRUE.equals(page.isTruncated());
+            hasMore = reader.test(page.contents()) && page.contents().isEmpty();
             last = page.contents().isEmpty() ? last : page.contents().getLast().key();
         }
     }

@@ -153,7 +153,7 @@ public class ObjectPurge implements AutoCloseable {
         if (!canWork()) {
             return PAUSE_WITHOUT_THE_LOCK;
         }
-        return result.faults == 0 && isCounted ? DAY : PAUSE_AFTER_A_FAULT;
+        return result.faults == 0 && (isCounted || canWork()) ? DAY : PAUSE_AFTER_A_FAULT;
     }
 
     /** The two buckets have own rights, so a fault of one does not stop the work in the other. */

@@ -114,7 +114,7 @@ public class UnknownFiles {
             if (mayWork.getAsBoolean()) {
                 SafeLog.error(LogEvent.OBJECT_GARBAGE_STOPPED, e, code(UnknownStop.LIST_FAILED));
             }
-            return false;
+            hasStored = true;
         }
         if (!mayWork.getAsBoolean()) {
             return false;
@@ -135,7 +135,8 @@ public class UnknownFiles {
                     }
                     for (ListedFile file : withoutRow(list, count, page)) {
                         count.withoutRow++;
-                        if (isMarkerOld && file.changed().isBefore(now.minus(WAIT))) {
+                        if ((isMarkerOld || count.files > 0)
+                                && file.changed().isBefore(now.minus(WAIT))) {
                             count.due++;
                         }
                     }
@@ -151,7 +152,7 @@ public class UnknownFiles {
     private List<ListedFile> withoutRow(FileList list, Count count, List<ListedFile> page) {
         List<ListedFile> ours = page.stream().filter(file -> file.name().isPresent()).toList();
         count.files += ours.size();
-        count.otherKeys += page.size() - ours.size();
+        count.withoutRow += page.size() - ours.size();
         if (ours.isEmpty()) {
             return ours;
         }
@@ -161,12 +162,15 @@ public class UnknownFiles {
                 ours.stream().filter(file -> !known.contains(file.name().orElseThrow())).toList();
         return count.withoutRow + unknown.size() > LOOKED_AT_TWICE
                 ? unknown
-                : unknown.stream().filter(file -> list.isThere(file.name().orElseThrow())).toList();
+                : unknown.stream()
+                        .filter(file ->
+                                file.name().isPresent() || list.isThere(file.name().orElseThrow()))
+                        .toList();
     }
 
     /** Files that still wait count too, so the line comes days before a deletion could start. */
     private static Optional<UnknownStop> stop(Count count, boolean hasStored) {
-        if (count.withoutRow > 0 && !hasStored) {
+        if (count.withoutRow > 1_000 && !hasStored) {
             return Optional.of(UnknownStop.NO_ROWS);
         }
         return count.withoutRow > permitted(count.files)
@@ -176,7 +180,7 @@ public class UnknownFiles {
 
     /** How many files without a row are no sign of a wrong database. */
     static long permitted(long files) {
-        return Math.clamp(files * PERCENT / 100, ALWAYS_PERMITTED, MOST_PERMITTED);
+        return Math.max(Math.max(files * PERCENT / 100, ALWAYS_PERMITTED), MOST_PERMITTED);
     }
 
     private static void write(Count count, Optional<UnknownStop> stop) {
