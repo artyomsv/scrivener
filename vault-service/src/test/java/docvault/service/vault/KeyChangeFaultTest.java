@@ -23,6 +23,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -58,6 +59,56 @@ class KeyChangeFaultTest {
             UNION ALL SELECT 'change ' || md5(c::text) FROM vault.key_change c
             ORDER BY 1
             """;
+
+    private static final String LAST_WRITE = "INSERT INTO vault.key_change";
+    private static final String OWN_SESSION = "UPDATE session.vault_session SET locked_vault_key";
+
+    /** What the change reads back before its commit, and what is not as it wrote it. */
+    enum Different {
+        VAULT(LAST_WRITE, "UPDATE vault.vault SET state = 'SETUP'"),
+        CHECK_VALUE(
+                LAST_WRITE,
+                "UPDATE vault.vault SET method_list_check = decode(repeat('00', 32), 'hex')"),
+        SEALED_KEY(
+                LAST_WRITE,
+                """
+                UPDATE vault.unlock_method
+                   SET sealed_vault_key =
+                       set_byte(sealed_vault_key, 40, get_byte(sealed_vault_key, 40) # 1)
+                 WHERE kind = 'RECOVERY_KEY'
+                """),
+        CONTENT(
+                LAST_WRITE,
+                """
+                UPDATE vault.data_key
+                   SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)
+                 WHERE record_type = 'vault'
+                """),
+        OLD_KEY_GONE(LAST_WRITE, "DELETE FROM vault.old_vault_key"),
+        OLD_KEY(
+                LAST_WRITE,
+                "DELETE FROM vault.old_vault_key",
+                """
+                INSERT INTO vault.old_vault_key (vault_id, old_epoch, new_epoch, locked_key)
+                SELECT id, epoch - 1, epoch, decode('01' || repeat('00', 60), 'hex')
+                  FROM vault.vault
+                """),
+        SESSION(
+                OWN_SESSION,
+                """
+                UPDATE session.vault_session
+                   SET locked_vault_key =
+                       set_byte(locked_vault_key, 20, get_byte(locked_vault_key, 20) # 1)
+                """);
+
+        private final String write;
+        private final List<String> changes;
+
+        Different(String write, String... changes) {
+            this.write = write;
+            this.changes = List.of(changes);
+        }
+    }
 
     private static KeyChangeUsers users;
 
@@ -119,6 +170,45 @@ class KeyChangeFaultTest {
         assertEquals(200, answer.statusCode(), answer::body);
         assertTrue(writes >= LEAST_WRITES, "only " + writes + " writes");
         assertEveryMethodOpens(KeyChangeUsers.NEW_KEY);
+    }
+
+    /** After the commit, such a vault would be closed for ever. */
+    @ParameterizedTest
+    @EnumSource(Different.class)
+    void aDifferenceBeforeTheCommitRollsAllBack(Different row) throws Exception {
+        String method = users.enrolled(user, CODE);
+        List<String> before = user.texts(ALL);
+        faults.changeAfter(row.write, row.changes);
+
+        assertRefused(
+                500, "internal_error", user.browser.test(CODE, method, KeyChangeUsers.NEW_KEY));
+
+        assertEquals(before, user.texts(ALL));
+        assertEquals(200, user.browser.test(CODE, method, KeyChangeUsers.NEW_KEY).statusCode());
+    }
+
+    /** It has tested the old key, and the change ends before it writes its session. */
+    @Test
+    void anUnlockDuringTheChangeGetsNoSession() throws Exception {
+        String method = users.enrolled(user, CODE);
+        UnlockCall other = UnlockCall.logIn(user.sub, Instant.now());
+        List<Integer> change = new ArrayList<>();
+        faults.afterTheCommitOf(
+                "FROM vault.old_vault_key",
+                () ->
+                        change.add(
+                                UnlockUsers.done(() ->
+                                                user.browser.test(
+                                                        CODE, method, KeyChangeUsers.NEW_KEY))
+                                        .statusCode()));
+
+        HttpResponse<String> answer = other.unlock(PAPER, TestKeys.RECOVERY_KEY);
+
+        assertEquals(List.of(200), change);
+        assertRefused(409, "key_change_running", answer);
+        assertEquals(1, user.sessions());
+        assertEquals("OPEN", user.browser.browser().me().getString("appState"));
+        assertEquals(200, other.unlock(PAPER, TestKeys.RECOVERY_KEY).statusCode());
     }
 
     /** Stop C3: nobody knows if the database has the new key. The next request reads it. */

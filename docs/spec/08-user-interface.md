@@ -897,6 +897,7 @@ Content and rules of the pack: [07](07-tax-pack-zurich.md). The core draws it fr
 |---|---|
 | Empty | "No year yet. A year is added when you confirm the year of a document, or you add it here." |
 | `contentDamaged` | In place of the year: "This year cannot be read." The row has no numbers and no link, and it is the last one. Below the table: "The other years are not affected. Contact the operator." |
+| `oldKeyMissing` | In place of the year: "This year cannot be read now. Nothing was deleted. Contact the operator." ("Dieses Jahr kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber.") The row has no numbers and no link, and it stands with the last ones. Delete stays |
 | `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." There is no "Add as archive": a year with `ARCHIVE_ONLY` is added directly with "Add" |
 | Others | Common |
 
@@ -1347,6 +1348,7 @@ Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and 
 | Text was sent to an AI provider | "The provider can keep the text for (time)." |
 | Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |
 | Year with `contentDamaged` | "This year cannot be opened. Only the entry of the year and its return are deleted. All documents stay." No year to type, because nobody knows it. The frozen copies as above |
+| Year with `oldKeyMissing` | "This year cannot be read now. The operator can perhaps still save it. If you delete it, nobody can save it any more. Only the entry of the year and its return are deleted. All documents stay." ("Dieses Jahr kann im Moment nicht gelesen werden. Der Betreiber kann es vielleicht noch retten. Wenn Sie es löschen, kann es niemand mehr retten. Es werden nur der Eintrag des Jahres und seine Steuererklärung gelöscht. Alle Dokumente bleiben.") No year to type. The frozen copies as above |
 | Year that is in the list twice | "This year is in the list twice. Only this entry and its return are deleted. All documents stay." Type the year to confirm. The frozen copies as above |
 
 ### 14.7 Error screens

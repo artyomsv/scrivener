@@ -4,6 +4,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
@@ -30,6 +32,21 @@ public final class AppFaults {
     private final AtomicInteger good = new AtomicInteger(-1);
 
     private final AtomicReference<LostCommit> lost = new AtomicReference<>();
+    private final AtomicReference<Foreign> foreign = new AtomicReference<>();
+    private final AtomicReference<Later> later = new AtomicReference<>();
+
+    /** Changes that come after a write, and before the transaction reads again. */
+    private record Foreign(String write, List<String> changes) {}
+
+    /** Work after the commit of the transaction that has this statement. */
+    private record Later(String statement, Runnable work) {}
+
+    /** What one transaction has done so far. */
+    private static final class Seen {
+        private LostCommit lost;
+        private List<String> changes = List.of();
+        private Runnable work = () -> {};
+    }
 
     public Sql sql(Pools pools, SignedInUser user, ChangeSink changes) {
         return new Sql(() -> pool(pools.app()), pools::worker, user, changes);
@@ -50,6 +67,16 @@ public final class AppFaults {
         lost.set(how);
     }
 
+    /** After this write, the same transaction finds other rows, once. */
+    public void changeAfter(String write, List<String> changes) {
+        foreign.set(new Foreign(write, changes));
+    }
+
+    /** The transaction with this statement ends, and its thread does this before it goes on. */
+    public void afterTheCommitOf(String statement, Runnable work) {
+        later.set(new Later(statement, work));
+    }
+
     private DataSource pool(DataSource real) {
         return proxy(
                 DataSource.class,
@@ -61,32 +88,66 @@ public final class AppFaults {
     }
 
     private Connection connection(Connection real) {
-        AtomicReference<LostCommit> own = new AtomicReference<>();
+        Seen seen = new Seen();
         return proxy(
                 Connection.class,
                 real,
                 (name, values, answer) -> {
                     if (name.equals("prepareStatement")) {
-                        look((String) values[0], own);
+                        look(real, (String) values[0], seen);
                     }
-                    if (name.equals("commit") && own.get() != null) {
-                        if (own.get() == LostCommit.DONE) {
-                            real.commit();
-                        } else {
-                            real.rollback();
-                        }
-                        throw new SQLException("TEST-fault", LOST);
+                    if (!name.equals("commit")) {
+                        return answer.get();
                     }
-                    return answer.get();
+                    end(real, seen);
+                    return null;
                 });
     }
 
-    private void look(String sql, AtomicReference<LostCommit> own) throws SQLException {
-        if (NEW_EPOCH.matcher(sql).find()) {
-            own.set(lost.getAndSet(null));
+    private static void end(Connection real, Seen seen) throws SQLException {
+        if (seen.lost == LostCommit.ROLLED_BACK) {
+            real.rollback();
+        } else {
+            real.commit();
         }
-        if (WRITE.matcher(sql).find() && good.getAndUpdate(left -> Math.max(left - 1, -1)) == 0) {
+        if (seen.lost != null) {
+            throw new SQLException("TEST-fault", LOST);
+        }
+        seen.work.run();
+    }
+
+    private void look(Connection real, String sql, Seen seen) throws SQLException {
+        boolean isWrite = WRITE.matcher(sql).find();
+        if (!isWrite) {
+            change(real, seen);
+        }
+        if (NEW_EPOCH.matcher(sql).find()) {
+            seen.lost = lost.getAndSet(null);
+        }
+        Foreign after = foreign.get();
+        if (after != null && sql.contains(after.write())) {
+            foreign.set(null);
+            seen.changes = after.changes();
+        }
+        Later next = later.get();
+        if (next != null && sql.contains(next.statement())) {
+            later.set(null);
+            seen.work = next.work();
+        }
+        if (isWrite && good.getAndUpdate(left -> Math.max(left - 1, -1)) == 0) {
             throw new SQLException("TEST-fault", FAULT);
+        }
+    }
+
+    private static void change(Connection real, Seen seen) throws SQLException {
+        List<String> changes = seen.changes;
+        seen.changes = List.of();
+        try (Statement statement = real.createStatement()) {
+            for (String change : changes) {
+                if (statement.executeUpdate(change) != 1) {
+                    throw new IllegalStateException("not one row: " + change);
+                }
+            }
         }
     }
 

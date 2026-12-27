@@ -8,8 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
-import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
+import docvault.service.pack.ReadingPack;
 import docvault.service.period.TestPeriods;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
@@ -20,8 +20,8 @@ import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -46,6 +46,10 @@ class OldKeyTest {
                SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)
              WHERE record_type = 'unlock_method'
             """;
+
+    /** Somebody has raised the epoch, so the row looks as if it had the new key. */
+    private static final String RAISED_LABEL_KEY =
+            "UPDATE vault.data_key SET epoch = epoch + 1 WHERE record_type = 'unlock_method'";
 
     private static final String BROKEN_LABEL =
             """
@@ -90,7 +94,7 @@ class OldKeyTest {
 
     @Test
     void theNextUnlockFindsTheOldKeyAgain() throws Exception {
-        changeWithALabel();
+        users.replaceTheCodeWithALabel(user);
         TestPlaces.free(vaults);
 
         assertEquals("TEST-paper", KeyChangeUsers.method(user, PAPER).getString("label"));
@@ -153,7 +157,7 @@ class OldKeyTest {
     /** The old key of this change is used, and the other one is only an alarm. */
     @Test
     void aSecondOldKeyDoesNotHideTheRightOne() throws Exception {
-        changeWithALabel();
+        users.replaceTheCodeWithALabel(user);
         user.change(
                 """
                 INSERT INTO vault.old_vault_key (vault_id, old_epoch, new_epoch, locked_key)
@@ -166,10 +170,11 @@ class OldKeyTest {
     }
 
     /** The old key is in memory, but the row is broken. The operator can perhaps save it. */
-    @Test
-    void aLabelWhoseKeyDoesNotOpenStaysAsItIs() throws Exception {
-        String paper = changeWithALabel();
-        user.change(BROKEN_LABEL_KEY);
+    @ParameterizedTest
+    @ValueSource(strings = {BROKEN_LABEL_KEY, RAISED_LABEL_KEY})
+    void aLabelWhoseKeyDoesNotOpenStaysAsItIs(String damage) throws Exception {
+        String paper = users.replaceTheCodeWithALabel(user);
+        user.change(damage);
         List<String> before = user.texts(LABEL_ROWS);
 
         JsonObject method = KeyChangeUsers.method(user, PAPER);
@@ -201,12 +206,23 @@ class OldKeyTest {
         assertEquals(true, year.getBoolean("oldKeyMissing"));
         assertFalse(year.containsKey("contentDamaged"));
         assertRefused(409, "old_key_missing", user.browser.browser().get("/api/periods/" + lost));
+        String body =
+                new JsonObject()
+                        .put("year", ReadingPack.RETURN_YEAR)
+                        .put("packId", ReadingPack.ID)
+                        .encode();
+        VaultCall.made(
+                VaultCall.postTo(
+                        user.browser.browser(),
+                        "/api/periods",
+                        body,
+                        UUID.randomUUID().toString()));
     }
 
     /** Its key opens, so the operator has nothing to save. */
     @Test
     void aDamagedLabelCanStillBeWrittenAgain() throws Exception {
-        String paper = changeWithALabel();
+        String paper = users.replaceTheCodeWithALabel(user);
         user.change(BROKEN_LABEL);
 
         assertEquals(true, KeyChangeUsers.method(user, PAPER).getBoolean("contentDamaged"));
@@ -214,25 +230,8 @@ class OldKeyTest {
         assertEquals("TEST-next", KeyChangeUsers.method(user, PAPER).getString("label"));
     }
 
-    /** Gives the ID of the recovery key. Its label keeps the old epoch. */
-    private String changeWithALabel() throws Exception {
-        String paper = KeyChangeUsers.method(user, PAPER).getString("id");
-        assertEquals(200, KeyChangeUsers.name(user, paper, "TEST-paper").statusCode());
-        users.replaceTheCode(user);
-        return paper;
-    }
-
-    /** What an unlock writes into the log. */
     private List<String> alarmsOf(String key) throws Exception {
         UnlockCall other = UnlockCall.logIn(user.sub, Instant.now());
-        List<HttpResponse<String>> answers = new ArrayList<>();
-        List<JsonObject> lines =
-                LogLines.ofRequests(
-                        () -> answers.add(UnlockUsers.done(() -> other.unlock(CODE, key))));
-        assertEquals(200, answers.getFirst().statusCode(), answers.getFirst()::body);
-        return lines.stream()
-                .filter(line -> "security_alarm".equals(line.getString("event")))
-                .map(line -> line.getString("failureCode"))
-                .toList();
+        return KeyChangeUsers.alarmsOf(() -> other.unlock(CODE, key));
     }
 }

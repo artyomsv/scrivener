@@ -17,6 +17,7 @@ import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -98,6 +99,7 @@ class ActiveKeyChangeTest {
         assertStarted(user.browser.test(kind, method, KeyChangeUsers.NEW_KEY));
 
         assertEquals(List.of("VAULT_CODE ACTIVE 2", "RECOVERY_KEY ACTIVE 2"), user.texts(METHODS));
+        assertEquals("USED", user.checks().getLast(), () -> user.checks().toString());
         assertEquals(List.of("KEY_CHANGED 2 0"), user.texts(CHANGES));
         assertEquals(List.of("1 2"), user.texts(OLD_KEYS));
         assertEquals(List.of("vault 2"), user.texts(DATA_KEYS));
@@ -132,16 +134,18 @@ class ActiveKeyChangeTest {
     /** Its paper can exist, and a backup has its sealed key. */
     @Test
     void anEnrolledMethodOfTheOtherKindGoesToo() throws Exception {
-        users.enrolled(user, PAPER);
+        String code = KeyChangeUsers.method(user, CODE).getString("id");
+        String paper = users.enrolled(user, PAPER);
 
         users.replaceTheCode(user);
 
         assertEquals(List.of("VAULT_CODE ACTIVE 2", "RECOVERY_KEY ACTIVE 2"), user.texts(METHODS));
         assertEquals(
-                List.of("UNLOCK_METHOD OBJECTS", "UNLOCK_METHOD OBJECTS"),
+                Stream.of(code, paper).map("UNLOCK_METHOD OBJECTS "::concat).sorted().toList(),
                 user.texts(
                         """
-                        SELECT target_type || ' ' || step FROM vault.deletion_task ORDER BY 1
+                        SELECT target_type || ' ' || step || ' ' || target_id
+                          FROM vault.deletion_task ORDER BY 1 COLLATE "C"
                         """));
     }
 

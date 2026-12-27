@@ -45,23 +45,14 @@ public final class OpenVault implements KnownUser, MethodSealer {
     /** Takes copies of the keys. The caller closes its own ones. */
     OpenVault(VaultRef vault, String sub, VaultKeys keys) {
         this(vault.id(), sub, vault.epoch(), keys.current());
-        this.oldKey = keys.old().map(OpenVault::copyOf);
+        this.oldKey = keys.old().map(VaultKeys::copyOf);
     }
 
     private OpenVault(VaultId id, String sub, int epoch, KeyBytes vaultKey) {
         this.id = id;
         this.sub = sub;
         this.epoch = epoch;
-        this.vaultKey = copyOf(vaultKey);
-    }
-
-    private static KeyBytes copyOf(KeyBytes key) {
-        byte[] copy = key.copy();
-        try {
-            return KeyBytes.copyOf(copy);
-        } finally {
-            Arrays.fill(copy, (byte) 0);
-        }
+        this.vaultKey = VaultKeys.copyOf(vaultKey);
     }
 
     public VaultId id() {
@@ -211,7 +202,7 @@ public final class OpenVault implements KnownUser, MethodSealer {
     void keepOldKey(OpenVault old) {
         requireUse();
         old.requireUse();
-        oldKey = Optional.of(copyOf(old.vaultKey));
+        oldKey = Optional.of(VaultKeys.copyOf(old.vaultKey));
     }
 
     /** The same vault with the key of the next epoch. */

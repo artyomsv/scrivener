@@ -7,6 +7,7 @@ import docvault.service.vault.dao.KeyChangeDao;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
+import docvault.service.vault.dao.VaultRow;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
@@ -51,7 +52,7 @@ class KeyChangeProof {
         VaultRef vault = written.vault().ref();
         List<StoredMethod> read = methods.all(tx, vault);
         boolean isRight =
-                vaults.myRow(tx).filter(written.vault()::equals).isPresent()
+                vaults.myRow(tx).filter(row -> isSame(row, written.vault())).isPresent()
                         && hasTheSameKeys(written.methods(), read)
                         && lists.check(tx, written.vault(), read, next).isPresent()
                         && contents.isThereAndWhole(tx, vault, next)
@@ -59,6 +60,14 @@ class KeyChangeProof {
         if (!isRight) {
             throw new Refusal(ErrorCode.INTERNAL_ERROR);
         }
+    }
+
+    /** A VaultRef has no equals. */
+    private static boolean isSame(VaultRow read, VaultRow written) {
+        return read.ref().id().equals(written.ref().id())
+                && read.ref().epoch() == written.ref().epoch()
+                && read.state() == written.state()
+                && read.version() == written.version();
     }
 
     /** The check value covers the public keys and the epochs, but not the sealed bytes. */
