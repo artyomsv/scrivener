@@ -44,6 +44,7 @@ class MyState {
                 ends.isPresent() ? state.withSession() : state,
                 user.roles(),
                 Language.of(stored.language()),
+                LoginMark.of(login),
                 login.name(),
                 login.email(),
                 ends.map(SessionEnds::idleEndsAt).orElse(null),
