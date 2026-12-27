@@ -248,6 +248,7 @@ interface Me {
   appState: 'ANONYMOUS' | 'NO_VAULT' | 'SETUP' | 'LOCKED' | 'OPEN' | 'CLOSING';
   roles: ('corpus-editor' | 'operator')[];
   language?: 'de' | 'en';
+  loginMark?: string;                               // only with a login, see below
   name?: string; email?: string;                    // from the login token, not stored by the app
   idleEndsAt?: Instant; totalEndsAt?: Instant;      // only with a vault session, also in SETUP
   version: string;                                  // build of the service
@@ -284,6 +285,8 @@ interface SessionView {
   startedAt: Instant; lastActiveAt: Instant; idleEndsAt: Instant; totalEndsAt: Instant;
 }
 ```
+
+`loginMark` tells the page if this is still the login that it knows. It is made of SHA-256 over the text `docvault login mark v1`, the `sub` and the `sid`, with one zero byte between them: the first 16 bytes, base64url. It needs no key, because the `sid` of Keycloak is random. A renewal of the token and a fresh login (01, section 12.2) keep the `sid`, so they keep the mark. Another login or another person has another mark. The `sub` and the `sid` themselves never go to the page. The mark opens nothing. It is in no log, no table, no address and no storage of the browser: the page compares it only in memory.
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
