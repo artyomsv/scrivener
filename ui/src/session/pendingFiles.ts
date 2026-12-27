@@ -4,14 +4,14 @@ import { clearAtLock } from "../api/openedData";
 import { OtherLogin, requireOwner, takeOwner } from "./fileOwner";
 import { lockedPage, watchLockedPage } from "./lockedPage";
 import { openPeriod } from "./openPeriod";
-import { pause, type Sending, sendUntilThere } from "./sendFile";
+import { needsRest, pause, type Sending, sendUntilThere } from "./sendFile";
 
 // The files that a person chose, and the queue that sends them (part 08, sections 3.5 and 4). They live
 // only as long as this page. The name of a file is content: it is in no message and in no address.
 
 /** L14 */
 const PARALLEL = 3;
-/** The service is not ready. Each try can send the whole file, so these pauses are longer. */
+/** The service is not ready, or it names a long time. Each try can send the whole file, so these pauses are longer. */
 const FIRST_REST_SECONDS = 5;
 const LONGEST_REST_SECONDS = 300;
 
@@ -47,12 +47,14 @@ export interface PendingFile {
 /** "RESTS": it waits for the service, and another file can have its place. */
 interface Queued extends Sending {
   step: "WAITS" | "RUNS" | "RESTS";
-  /** Tries since the last unlock that found no ready service. */
+  /** Rests since the last unlock. */
   outages: number;
   removal: AbortController;
 }
 
 let files: readonly PendingFile[] = [];
+/** The files of another login were removed. It says nothing about them or about the person. */
+let isOtherLogin = false;
 const queue = new Map<string, Queued>();
 const watchers = new Set<() => void>();
 
@@ -112,13 +114,11 @@ function endRun(sending: Queued, fault: unknown): void {
   const { id } = sending;
   sending.step = "WAITS";
   if (fault instanceof OtherLogin) {
-    dropPendingFiles();
+    dropFilesOfOtherLogin();
   } else if (isOfLock(fault)) {
+    sending.outages = 0;
     change(id, { state: "WAITING", sentBytes: 0, problem: undefined });
-  } else if (
-    fault instanceof ApiFault &&
-    fault.code === "service_unavailable"
-  ) {
+  } else if (fault instanceof ApiFault && needsRest(fault)) {
     void rest(sending, fault);
   } else {
     queue.delete(id);
@@ -187,7 +187,8 @@ export function sendFiles(
   chosen: readonly ChosenFile[],
   loginMark: string | undefined,
 ): void {
-  if (!takeOwner(loginMark)) dropPendingFiles();
+  isOtherLogin = false;
+  if (!takeOwner(loginMark)) dropFilesOfOtherLogin();
   show([...files, ...chosen.map(add)]);
   startWaiting(true);
 }
@@ -200,12 +201,22 @@ export function removeFile(id: string): void {
   sending?.removal.abort();
 }
 
-/** At a logout, and after another login. The next user of this tab must not send or see them. */
-export function dropPendingFiles(): void {
+function dropAll(): void {
   const dropped = [...queue.values()];
   queue.clear();
   show([]);
   for (const { removal } of dropped) removal.abort();
+}
+
+/** At a logout. The next user of this tab must not send or see them. */
+export function dropPendingFiles(): void {
+  isOtherLogin = false;
+  dropAll();
+}
+
+function dropFilesOfOtherLogin(): void {
+  if (files.length > 0) isOtherLogin = true;
+  dropAll();
 }
 
 export function pendingFiles(): readonly PendingFile[] {
@@ -229,6 +240,18 @@ export function usePendingFiles(): readonly PendingFile[] {
   return useSyncExternalStore(watch, pendingFiles);
 }
 
+/**
+ * True after files were removed because the login changed, until the next choice of files or a logout. The page
+ * then says it, without a name and without a number: they are of another person.
+ */
+export function useFilesOfOtherLogin(): boolean {
+  return useSyncExternalStore(watch, wereFilesOfOtherLogin);
+}
+
+export function wereFilesOfOtherLogin(): boolean {
+  return isOtherLogin;
+}
+
 // What the service has is data of the vault.
 clearAtLock(() => {
   show(files.filter(({ state }) => state !== "SENT"));
@@ -239,8 +262,9 @@ async function dropFilesOfOthers(): Promise<void> {
   try {
     await requireOwner();
   } catch (fault) {
-    // Without an answer, the files in the queue ask again.
-    if (fault instanceof OtherLogin || queue.size === 0) dropPendingFiles();
+    if (fault instanceof OtherLogin) dropFilesOfOtherLogin();
+    // Without an answer, the files in the queue ask again. Refused files alone have no next question.
+    else if (queue.size === 0) dropPendingFiles();
   }
 }
 

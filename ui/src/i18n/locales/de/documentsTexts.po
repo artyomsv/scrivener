@@ -97,5 +97,9 @@ msgid "upload.too_many_help"
 msgstr "Wählen Sie weniger Dateien."
 
 #. js-lingui-explicit-id
+msgid "upload.other_login"
+msgstr "Dateien wurden entfernt, weil die Anmeldung gewechselt hat."
+
+#. js-lingui-explicit-id
 msgid "upload.done"
 msgstr "Fertig"

@@ -97,5 +97,9 @@ msgid "upload.too_many_help"
 msgstr "Choose fewer files."
 
 #. js-lingui-explicit-id
+msgid "upload.other_login"
+msgstr "Files were removed because the login changed."
+
+#. js-lingui-explicit-id
 msgid "upload.done"
 msgstr "Done"

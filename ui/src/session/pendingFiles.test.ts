@@ -14,6 +14,7 @@ import {
   pendingFiles,
   removeFile,
   sendFiles,
+  wereFilesOfOtherLogin,
 } from "./pendingFiles";
 
 const HOUR = 60 * 60_000;
@@ -23,7 +24,10 @@ const client = makeQueryClient();
 let browserLogin: string | undefined;
 
 /** What the service got with fetch: the announcements, and the questions about one upload. */
-const server = vi.fn<(address: string, request: RequestInit) => Response>();
+const server =
+  vi.fn<
+    (address: string, request: RequestInit) => Response | Promise<Response>
+  >();
 
 function announcements() {
   return server.mock.calls
@@ -373,7 +377,151 @@ describe("a service that is not ready", () => {
   });
 });
 
+describe("a long pause of the service", () => {
+  function answerAll(retryAfter: string): void {
+    for (const call of runningCalls()) {
+      call.answer(
+        429,
+        { code: "too_many_requests" },
+        { "Retry-After": retryAfter },
+      );
+    }
+  }
+
+  it("three files that wait an hour for room do not stop the fourth one", async () => {
+    choose(4);
+    await wait();
+    answerAll("3600");
+    await wait();
+    expect(states()).toEqual(["LOST", "LOST", "LOST", "SENDING"]);
+    newestCall().answer(200, {});
+    await wait(HOUR - 1);
+    expect(runningCalls()).toHaveLength(0);
+    await wait(1);
+    expect(states()).toEqual(["SENDING", "SENDING", "SENDING", "SENT"]);
+  });
+
+  it("a pause of 30 seconds keeps the place", async () => {
+    choose(4);
+    await wait();
+    answerAll("30");
+    await wait();
+    expect(states()).toEqual(["LOST", "LOST", "LOST", "WAITING"]);
+  });
+
+  it("the unlock begins with short pauses, also for a file that ran at the lock", async () => {
+    choose(1);
+    await wait();
+    for (const seconds of [5, 10]) {
+      newestCall().answer(503, { code: "service_unavailable" });
+      await wait(seconds * 1000);
+    }
+    expect(runningCalls()).toHaveLength(1);
+    lockPage(client, "USER_LOCK");
+    await wait();
+    endPageLock();
+    await wait();
+    newestCall().answer(503, { code: "service_unavailable" });
+    await wait(4999);
+    expect(runningCalls()).toHaveLength(0);
+    await wait(1);
+    expect(runningCalls()).toHaveLength(1);
+  });
+});
+
+describe("NFR-11: a tab that wakes up before it hears of another login", () => {
+  /** An answer of the service that comes later. */
+  function answerLater(body: object, milliseconds: number): void {
+    server.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            resolve(Response.json(body));
+          }, milliseconds);
+        }),
+    );
+  }
+
+  it("asks again before the try, and sends nothing", async () => {
+    choose(1);
+    await wait();
+    newestCall().answer(503, { code: "service_unavailable" });
+    await wait();
+    // No message has come, only the timer.
+    logIn("TEST-mark-b");
+    const before = [announcements().length, contentCalls().length];
+    await wait(5000);
+    expect(pendingFiles()).toEqual([]);
+    expect(wereFilesOfOtherLogin()).toBe(true);
+    expect([announcements().length, contentCalls().length]).toEqual(before);
+  });
+
+  it("an answer counts for less than 5 seconds", async () => {
+    choose(3);
+    await wait();
+    const before = questions();
+    await wait(4999);
+    choose(1);
+    newestCall().answer(200, {});
+    await wait();
+    expect(questions()).toBe(before);
+    await wait(1);
+    contentCalls()[0]?.answer(200, {});
+    choose(1);
+    await wait();
+    expect(questions()).toBe(before + 1);
+  });
+
+  it("an answer that is old when it arrives does not count", async () => {
+    answerLater({ loginMark: MARK }, 6000);
+    choose(1);
+    await wait(5999);
+    logIn("TEST-mark-b");
+    await wait(1);
+    expect(pendingFiles()).toEqual([]);
+    expect(announcements()).toHaveLength(0);
+  });
+
+  it("asks again after the question about an old upload", async () => {
+    choose(1);
+    await wait();
+    vi.setSystemTime(Date.now() + HOUR);
+    newestCall().lose();
+    await wait();
+    await wait(999);
+    server.mockImplementationOnce(() => Response.json({ loginMark: MARK }));
+    answerLater({ readingState: "RECEIVING" }, 5000);
+    await wait(1);
+    logIn("TEST-mark-b");
+    await wait(5000);
+    expect(server).toHaveBeenCalledWith(
+      "/api/uploads/TEST-upload-1",
+      expect.anything(),
+    );
+    expect(pendingFiles()).toEqual([]);
+    expect(announcements()).toHaveLength(1);
+  });
+});
+
 describe("NFR-11: another person logs in in another tab", () => {
+  it("the page can say that files were removed, until the next choice or a logout", async () => {
+    choose(1);
+    await wait();
+    expect(wereFilesOfOtherLogin()).toBe(false);
+    logIn("TEST-mark-b");
+    choose(1, "TEST-mark-b");
+    expect(wereFilesOfOtherLogin()).toBe(true);
+    choose(1, "TEST-mark-b");
+    expect(wereFilesOfOtherLogin()).toBe(false);
+    choose(1);
+    expect(wereFilesOfOtherLogin()).toBe(true);
+    dropPendingFiles();
+    expect(wereFilesOfOtherLogin()).toBe(false);
+    // Nothing was there, so nothing was removed.
+    choose(1, "TEST-mark-b");
+    expect(wereFilesOfOtherLogin()).toBe(false);
+  });
+
   /** Three files wait at the lock. One is refused. */
   async function lockWithFiles(): Promise<void> {
     choose(4);

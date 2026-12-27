@@ -259,7 +259,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 | Code | Reaction before the page sees the error |
 |---|---|
 | `login_required` | Clear all (section 4), send `logged-out` to the other tabs, go to `/welcome` with the message "Your login ended". No automatic redirect to Keycloak, so there is no loop |
-| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault |
+| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault. Only the activity call is different: the page asks `/api/me` first (section 4) |
 | `vault_setup_incomplete` | Go to `/setup` |
 | `account_closing` | Go to `/settings/account` |
 | `version_conflict` | Open `D-CONFLICT` if the page gives a comparison, else load the record again and show a notice |
@@ -278,15 +278,15 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 1. Max 3 files run at the same time (L14). A file is announced shortly before its content goes, not when it is chosen, because an upload without its content lives only until L18.
 2. Each file has its own `Idempotency-Key`. The same file chosen again gets a new one.
 3. After `network` or `too_many_requests` the queue sends the same call again by itself: an announcement with the same key, a content for the same upload ID. The pauses are 1, 2, 4, 8, 16 and then 30 seconds (T), and never shorter than `Retry-After`. This has no end: the network can come back at any time.
-   - `service_unavailable`: the same, but the pauses are 5, 10, 20, 40, 80, 160 and then 300 seconds (T), because each try can send the whole file for nothing. In the pause another file has the place. An unlock ends the pause and starts again with 5 seconds.
+   - `service_unavailable`, and `too_many_requests` with a `Retry-After` of more than 30 seconds: the same, but the pauses are 5, 10, 20, 40, 80, 160 and then 300 seconds (T), because each try can send the whole file for nothing. In the pause another file has the place. An unlock ends the pause and starts again with 5 seconds.
    - `size_mismatch`: the service also answers this when no byte came for 30 seconds. So the queue sends the file again, at most 3 times (T). Then the file is refused.
    - After each other error the file is refused and keeps its reason. It does not stop the other files.
 4. `state_conflict` after a content can mean that the answer of an earlier try got lost. So the page reads `GET /api/uploads/{uploadId}`: each state but `RECEIVING` says that the file has arrived.
 5. When the announcement is older than L18, the page reads the upload before it sends. If the file has not arrived, the page announces it again with a new key, because the service deletes the old upload.
 6. The announcement has the time limit of 10 seconds (T) of a short call. The content has no limit for the whole call. It counts as lost when no byte moved for 2 minutes (T).
-7. A file that changed or went away on the device looks like a lost connection to the page. So before a repeat after `network` or `size_mismatch` the page reads one byte of it. If this fails, the file is refused with `file_changed`. This code is only of the page.
+7. A file that changed or went away on the device looks like a lost connection to the page. So before a repeat after `network` or `size_mismatch` the page reads one byte of it. If this fails, the file is refused with `file_changed`. This code is only of the page. Its text: "The device cannot read this file any more. Choose it again." (de: "Das Gerät kann diese Datei nicht mehr lesen. Wählen Sie sie noch einmal.")
 8. Only the first request of an import has `X-Docvault-Activity: user`, and only if it starts at once. A file that starts later, a repeat and the way on after an unlock have no such header.
-9. All tabs have one login, so another person can log in and unlock in another tab. The queue keeps the `loginMark` (03, section 9) of the moment when the files were chosen, only in memory. After each lock and each unlock, also one of another tab, it asks `GET /api/me` before it sends anything. Another mark or no mark, on one side or on both, drops all files, also the refused ones. An answer from before the last unlock does not count. Without an answer nothing is sent, and the question comes again with the next try. Known limit until artyomsv/scrivener#1294: between this answer and the announcement, another tab can still change the login, because all tabs share the cookies.
+9. All tabs have one login, so another person can log in and unlock in another tab. The queue keeps the `loginMark` (03, section 9) of the moment when the files were chosen, only in memory. After each lock and each unlock, also one of another tab, it asks `GET /api/me` before it sends anything. An answer counts for 5 seconds (T): a tab that slept can hear of another unlock only after its timers have run. So the page asks again before a later announcement, and also after the question about an old upload. Another mark or no mark, on one side or on both, drops all files, also the refused ones. The upload panel then says, without a name and without a number: "Files were removed because the login changed." (de: "Dateien wurden entfernt, weil die Anmeldung gewechselt hat.") The text stays until the next choice of files or a logout. An answer from before the last unlock does not count. Without an answer nothing is sent, and the question comes again with the next try. Known limit until artyomsv/scrivener#1294: between this answer and the announcement, another tab can still change the login, because all tabs share the cookies.
 
 ### 3.6 Files and images
 
@@ -313,7 +313,7 @@ One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, s
 
 FR-06, FR-15, NFR-67.
 
-**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked`; a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached; another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
+**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked` (the activity call asks `/api/me` first, see below); a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached; another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
 
 **`lockPage(reason)`, in this order, in one synchronous step up to 6:**
 
@@ -335,13 +335,22 @@ After a lock, the page counts as locked until an unlock in this tab or the messa
 
 **Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 1, 3 and 4. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
 
-**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
+**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. The second counts from the moment when this browser hears of the lock. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
 
-**What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet. They are files of the user's own device, and only their number is shown. A logout or a reload drops them. Nothing else stays.
+**What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet or were refused. They are files of the user's own device, and only the number of those that still wait is shown. A logout, a reload or another login (section 3.5) drops them. Refused files also go away after an unlock when the question about the login gets no answer and no other file waits. Nothing else stays.
 
 **Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `locked`, a tab does the steps 1 to 7 without step 6; a tab that is locked already only asks `/api/me` again, as each tab does after `locked`. An answer from before an `opened` does not count as locked. "Lock now" sends `locked` before the call and again after its end: a tab that starts during the call does not hear the first message and can read `OPEN`. `logged-out` is sent at "Log out", at `login_required` and when `/api/me` says `ANONYMOUS`: a logout in a new tab (middle click) is seen only there. A tab that is `ANONYMOUS` itself ignores it, and so does a page that needs no login and knows no user. After `logged-out`, a tab clears all, deletes the return path and opens `/welcome` with "Your login ended."; a page that needs no login loads again. After `preferences`, a tab reads the theme and the language again. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
 
-**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault and is not locked.
+**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault, does not ask for a new one after a change of the session, and is not locked.
+
+Three calls of the page end the vault session of this browser or replace it: the unlock of a set-up that goes on, "Start again" or "Make a new code" in the set-up, and the logout. Before such a call, the page stops an activity call that runs, and it sends no other one until the answer is there. It also stops the question to `/api/me` that can follow an activity call (below). Else the old session gets `vault_locked`.
+
+The page can do this only for its own tab, but all tabs of a browser have one vault cookie. So `vault_locked` for the activity call never locks by itself: it can be of a session that another tab has just replaced, and only the server knows it. The page asks `/api/me` once, with a new call: one that runs already can bring an old answer. Until the answer is there, the page starts no new read of opened data.
+
+- The answer has an end time, and the state is `OPEN` or `SETUP`: the page stays, and no other tab hears of it. In `SETUP` only the end time tells if there is a session.
+- Any other answer, an error, or no answer in 1 second (T): the page locks at once and tells the other tabs. In `SETUP` only this tab drops its data, and it sends no message: another tab can open the vault just then.
+
+After each other call, `vault_locked` locks at once.
 
 An import is one user action: only the start of the upload has the activity header, not each file.
 

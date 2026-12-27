@@ -9,6 +9,7 @@ import {
   type PendingFile,
   removeFile,
   sendFiles,
+  useFilesOfOtherLogin,
   usePendingFiles,
 } from "../../session/pendingFiles";
 import { DropArea } from "./DropArea";
@@ -49,6 +50,7 @@ export function UploadPanel({
 }: UploadPanelProps): ReactElement {
   const text = useText();
   const files = usePendingFiles();
+  const isOtherLogin = useFilesOfOtherLogin();
   const [isTooMany, setIsTooMany] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const isVaultFull = files.some(
@@ -78,6 +80,9 @@ export function UploadPanel({
         </Button>
       }
     >
+      {isOtherLogin && (
+        <NoticeBar tone="warning" title={text("upload.other_login")} />
+      )}
       {isVaultFull && (
         <NoticeBar
           tone="danger"

@@ -6,7 +6,7 @@ import { LiveRegions } from "../../design/primitives/LiveRegions";
 import type { Language } from "../../i18n/language";
 import { endPageLock } from "../../session/lockedPage";
 import { openPeriod } from "../../session/openPeriod";
-import { dropPendingFiles } from "../../session/pendingFiles";
+import { dropPendingFiles, sendFiles } from "../../session/pendingFiles";
 import { contentCalls, fakeUploads } from "../../test/fakeUploads";
 import { renderWithText } from "../../test/renderWithText";
 import { UploadPanel } from "./UploadPanel";
@@ -165,6 +165,22 @@ it("removes a file and keeps the focus in the list", async () => {
     await screen.findByRole("button", { name: "Cancel TEST-1.pdf" }),
   );
   expect(rows()).toEqual([]);
+});
+
+it("NFR-11: says that files were removed after another login, without a name", async () => {
+  sendFiles(
+    [{ file: pdf("CANARY-name.pdf"), mediaType: "application/pdf" }],
+    "TEST-other",
+  );
+  await open();
+  await screen.findByText("Files were removed because the login changed.");
+  expect(document.body.textContent).not.toContain("CANARY-name");
+  await choose(pdf("TEST.pdf"));
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByText("Files were removed because the login changed."),
+    ).toBeNull();
+  });
 });
 
 it("closes with Done", async () => {
