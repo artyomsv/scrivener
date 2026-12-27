@@ -1,5 +1,6 @@
 import type {
   ClipboardEvent,
+  CompositionEvent,
   InputEventHandler,
   KeyboardEvent,
   ReactElement,
@@ -19,6 +20,8 @@ export interface GroupFieldProps {
   /** The IDs of the error and the hint. */
   describedBy?: string | undefined;
   onInput: InputEventHandler<HTMLInputElement>;
+  /** A phone keyboard has finished a word. */
+  onCompositionEnd: (event: CompositionEvent<HTMLInputElement>) => void;
   onPaste: (event: ClipboardEvent<HTMLInputElement>) => void;
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 }

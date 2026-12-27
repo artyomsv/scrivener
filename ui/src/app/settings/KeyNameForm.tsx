@@ -18,7 +18,9 @@ import { renameKey } from "./keysQuery";
 /** L23 of part 03: the longest name. */
 const MAX_LENGTH = 200;
 
-export type NameForm = Pick<Leaving, "leave">;
+export interface NameForm extends Pick<Leaving, "leave"> {
+  focus: () => void;
+}
 
 export interface KeyNameFormProps {
   /** For a page that shows another key: the form asks first when its text is not saved. */
@@ -50,8 +52,13 @@ export function KeyNameForm({
     onSaved,
   });
   const { leave } = form;
-  useImperativeHandle(ref, () => ({ leave }));
   const { id } = form.frame("label");
+  useImperativeHandle(ref, () => ({
+    leave,
+    focus: () => {
+      document.getElementById(id)?.focus();
+    },
+  }));
   useEffect(() => {
     document.getElementById(id)?.focus();
   }, [id]);

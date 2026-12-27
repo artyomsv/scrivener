@@ -5,6 +5,8 @@
 # Needs bash, git, jq, node and unzip.
 # shellcheck disable=SC2016 # The sed commands of the planted faults hold texts like "$release".
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -42,6 +44,8 @@ save() { # One commit with all changes, on the master of "GitHub". Prints its ID
 
 make_repository() {
   mkdir -p "$mine" "$work/bin"
+  # A push does not give the settings of ci/quiet-git.sh to the other side.
+  git config --global maintenance.auto false
   git init -q --bare --object-format=sha256 -b master "$github"
   git init -q --object-format=sha256 -b master "$mine"
   git -C "$mine" config user.name TEST

@@ -145,7 +145,7 @@ spotless = { id = "com.diffplug.spotless", version = "check" }
 errorprone = { id = "net.ltgt.errorprone", version = "check" }
 ```
 
-`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files.
+`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files. `ci/calico.yaml` is a foreign file that nobody changes: each of its images must have its version and digest in `deploy/images.lock`.
 
 **Quarkus stays on 3.40.** It is the newest line with long support: fixes [until 30.09.2027](https://quarkus.io/releases). Quarkus 4.0 has no long support and gets them only until 27.01.2027. So we take each patch of 3.40, and Dependabot offers no version from 3.41 on, for the BOM and the plugin (part 11, section 4.9). The move to a Quarkus 4 with long support is an own piece of work before the end date (section 22). It changes this text, the catalogue and the `ignore` entry together.
 
@@ -359,7 +359,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | `sandbox-runner` | same | 10011 | yes | `/tmp` in memory, 64 MB (T) |
 | `gateway` | small image with glibc, CA files and an own Java runtime from `jlink`. Also holds `sandbox-probe` | 10002 | **no** | `/tmp` in memory, 16 MiB (T) |
 | `agent` | same base as `gateway` | 10001 | **no** | `/work`, `/tmp` in memory |
-| `docproc` | empty; only the files that the program needs, taken from Python slim. Content: part 04, section 20 | 10001 | **no**; also no package manager, no program curl, wget or git, no compiler. The library `libcurl` comes with ClamAV (part 04, 20.1) | `/work`, `/tmp` in memory |
+| `docproc` | empty; only the files that the program needs, taken from Python slim. Content: part 04, section 20 | 10001 | **no**; also no package manager, no program curl, wget or git, no compiler. ClamAV is only the program `clamscan` | `/work`, `/tmp` in memory |
 | `ops-tools` | PostgreSQL 18 client, `rclone`, `age` | 10012 | yes | `/tmp` in memory |
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
@@ -695,6 +695,7 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 | Placeholder | Value | From |
 |---|---|---|
 | `@PUBLIC_HOST_PORT@` | Address of the app without `https://` | `DOCVAULT_PUBLIC_HOST_PORT` |
+| `@BRAND_NAME@` | Name of the app, max 60 letters, without `" \ < > & { } $ @` or a control character. The chart has the same rule for `brand.name` | `DOCVAULT_BRAND_NAME`, the same setting as for `vault-service`. If it is missing, the pages show "App", and the script says so |
 | `@OIDC_WEB@`, `@OIDC_RUNNER@`, `@OIDC_ACCOUNTS@` | Secret of the client, 32 or more letters, digits, `-` or `_` | The secret files `oidc_web`, `oidc_runner`, `oidc_accounts` |
 
 - The script is `deploy/ops/keycloak-realm.sh`. It writes `realm-docvault.json` with the mode 600 into the folder `DOCVAULT_REALM_DIR`. The filled file holds the three secrets, so only Keycloak gets it. A wrong value or an unknown placeholder stops the script, and no file is written.
@@ -745,6 +746,27 @@ The admin console is not reachable from the internet: in Kubernetes only by port
 
 **The Keycloak database is as important as the vault database.** The `sub` is the only link between a person and the vault. If the realm is made new, each user gets another `sub`, and no login finds its vault. So both databases are backed up in the same run (section 20).
 
+### 11.3 Look of the login pages
+
+The login pages have the look, the words and the name of the app. Else a careful person takes them for a false website. The theme is the folder `deploy/keycloak/theme/docvault`. It is only for login pages, and only the realm `docvault` uses it (`loginTheme`). The admin console keeps the look of Keycloak.
+
+| Part | Rule |
+|---|---|
+| Base | The theme `keycloak.v2` of the image. All that we do not write comes from there, also each script |
+| Colours, type, space | `tokens.css` is a copy of `design/brand/tokens.css`. The font and the mark are copies too. Light or dark follows the system |
+| Name | `displayName` of the realm, from `DOCVAULT_BRAND_NAME`. The title of the page, its head and the authenticator app of the user show it. The code name is on no page |
+| Words | `messages_de.properties` and `messages_en.properties` with the same keys. The three texts for a wrong password are equal, and the three for a wrong one-time code too. A locked login gets the same text as a wrong password, so the text does not tell it. Keycloak answers faster for a locked login; we cannot change this. The set-up of the second factor names apps for one-time codes and says: do not take the app that holds your password (FR-11) |
+| Language | The app names it (section 11.2). The theme hides the language switch of Keycloak |
+| Own page | Only `login-config-totp.ftl`, the set-up of the second factor. It is written new, because the page of Keycloak gives its two fields no name for a screen reader |
+| Changed copy | Only `field.ftl`, with one other line. After the password, the page shows the user name in a field, and the label of Keycloak does not name this field |
+| Never | A file from another address, an own script, a switch that turns off the escaping of a value, a header `<#ftl …>`, a change of the CSP of Keycloak |
+
+- T-ARC-45 checks each text file of the theme. Only a file that is equal to its original in the repository is free. `ci/test-keycloak-realm.sh` checks them in the real Keycloak: languages, name, files and CSP.
+- **An update of Keycloak.** The same script has the SHA-256 hash of the page that ours replaces. A new hash is red. Then a person reads the change, takes it over into our page if it is needed, and writes the new hash. For `field.ftl` it takes our one change back and compares the whole file. The browser tests show the other pages.
+- `start.sh` copies the theme at each start. The setting `loginTheme` and the name are read only when the realm is made. **So a realm that exists does not get the new look by itself.** It keeps the old one and works as before.
+- **To switch the look on in a realm that exists,** the operator uses the admin console, realm `docvault`: Realm settings > Themes > Login theme: `docvault`, and Realm settings > General > Display name: the name of the app. No restart is needed, and no user or login is lost. `ci/test-keycloak-realm.sh` changes the theme in this way through the admin API. A Keycloak that does not start with our `start.sh` first needs the folder `docvault` of the theme in its folder `themes`. A local stack has no account for the console, so there a person makes the stack new (`deploy/local/README.md`).
+- A person who chose a theme in the app can see the other one on the login pages, because Keycloak knows only the system.
+
 ---
 
 ## 12. Configuration and secrets
@@ -759,6 +781,7 @@ The admin console is not reachable from the internet: in Kubernetes only by port
 Feature flags for unfinished work (D19): `docvault.features.<name>`, default `false`. The UI gets the list from `/api/public-config`. A flag hides a function; it never replaces a security check. A flag is removed in the pull request that finishes the feature; Test T-ARC-20 fails for a flag that is 90 days old (T).
 
 - The only list is `docvault.service.ops.Features`. Each entry has a name, the day on which it was added, and a reason.
+- `delete-object-garbage` lets `ObjectPurge` delete objects without a row (02, section 12.3). It has no page. Do not turn it on before the three conditions of runbook R05, section 2, are true.
 - No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
 - A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
 
@@ -831,7 +854,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 17 | `docvault.storage.*` is complete: no value is missing (only `ca` may be), the address of S3 is `https`, the buckets `vault` and `control` have different names, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
 | 18 | `docvault.upload.unfinished` (L18) is at least two times the longest write to S3 (30 min, part 05, section 4) | `upload_limit_not_valid` |
 
-The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` or `mark-storage` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
+The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate`, `mark-storage` or `release-garbage` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
 | Code | Meaning |
 |---|---|
@@ -1078,12 +1101,12 @@ One JSON object per line to standard output. **Only** these fields:
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `installationId`, `markerId` | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen` | |
 | `bucket`, `marker`, `markerBucket`, `otherFiles` | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen` | `vault`, `ours`, `vault`, `delete_list` |
-| `methodId` | UUID of an unlock method, only with the events `method_content_damaged` and `record_format_unknown` | |
-| `periodId` | UUID of a year, only with the events `period_content_damaged` and `record_format_unknown` | |
+| `methodId` | UUID of an unlock method, only with the events `method_content_damaged`, `old_key_missing` and `record_format_unknown` | |
+| `periodId` | UUID of a year, only with the events `period_content_damaged`, `old_key_missing` and `record_format_unknown` | |
 | `recordType` | Table of a locked record, only with the event `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the events `object_garbage_stopped` and `object_garbage_release_failed` it holds the reason (02, section 12.3). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
 | `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
@@ -1091,17 +1114,19 @@ One JSON object per line to standard output. **Only** these fields:
 | `packId`, `rule` | ID of a pack; number of a rule for packs (README, section 16). Only with the event `pack_answer_refused`. No `rule` if the pack ended with an exception | `test-pack`, `5` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
+| `files`, `withoutRow`, `due`, `otherKeys` | numbers of objects in the bucket `vault` (02, section 12.3), only with the events `object_garbage_counted` and `object_garbage_stopped` | `1000`, `1`, `0`, `0` |
 
 Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID, a method ID and a period ID are random and tell nothing without the database.
 
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GIVE_UP_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, OBJECT_GARBAGE_NOT_COUNTED, OBJECT_GARBAGE_DELETED, OBJECT_GARBAGE_FAILED, OBJECT_GARBAGE_RELEASED, OBJECT_GARBAGE_RELEASE_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
     public static void warn(LogEvent event, Field... fields) { ... }
+    public static void warn(LogEvent event, Throwable cause, Field... fields) { ... }   // class names only
     public static void error(LogEvent event, Throwable cause, Field... fields) { ... }  // class names only
 }
 
@@ -1109,6 +1134,8 @@ public sealed interface Field permits IdField, CodeField, NumberField, TimeField
 ```
 
 There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, `SqlField` only a SQLSTATE or the name of a constraint, `ProviderField` only a text with the form of a provider ID, `PackField` only one with the form of a pack ID, and `RecordField` only one with the form of a table name. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+
+**`object_give_up_failed`** (WARN, only with `errorClass` and `errorAt`): the write of a file failed, and then the service could not mark its row either (02, section 12.2). If the row is still `WRITING`, `ObjectPurge` takes it when it is older than L18. If it is `STORED`, the last transaction ended well and only its answer was lost: the document is there and stays. **The operator does nothing for one line. Many lines mean a fault of the database:** look at PostgreSQL and at `database_fault` near them.
 
 ### 16.3 Logs of foreign libraries
 
@@ -1210,7 +1237,7 @@ In the MVP only the owner uses the app. The operator page shows the state. Alarm
 
 ### 19.2 Security alarms
 
-Made in `vault-service`. Counting per user happens in memory. The metric and the technical log get only the kind; the access log gets `SECURITY_ALARM` with the `LogUserId`.
+Made in `vault-service`. Counting per user happens in memory. The metric and the technical log get only the kind; the access log gets `SECURITY_ALARM` with the `LogUserId`. `vault_epoch_wrong` is only in the technical log.
 
 | Kind | Condition |
 |---|---|
@@ -1221,6 +1248,9 @@ Made in `vault-service`. Counting per user happens in memory. The metric and the
 | `isolation_not_proven` | A probe failed |
 | `session_mismatch` | Vault cookie with another `sub` or `sid` |
 | `session_row_damaged` | The right cookie does not open `locked_vault_key` of its session row, and the epoch is not old (01, section 11.3) |
+| `old_key_left` | A row of `vault.old_vault_key` is there, and no key change needs it |
+| `old_row_unreadable` | A data key has an epoch whose vault key is gone, so its record cannot be opened. Once for each unlock |
+| `vault_epoch_wrong` | The vault in memory has another epoch than the database, and no key change runs |
 | `corpus_signature_wrong` | A release or source version does not match its signature |
 | `object_changed` | A page image does not match the hash in its page set (05, section 4) |
 | `old_record` | A record is older than its entry in the index (05, section 14.5) |
@@ -1389,7 +1419,7 @@ Always look first. **Before `--real`, compare `count`:**
 | The two buckets need two different `--replace` | Take new buckets. Else delete one `installation.json` by hand, and look again |
 | The code is `unreachable`, `access_denied` or another fault of S3 | It is no answer about the marker. Repair the storage, the key or the name first |
 
-**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row, so the weekly clean-up would delete them; only its brake (02, section 12.3) protects them. This brake is not built yet.
+**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row. The service does not delete them for 35 days after the new marker, and not before a person has started `release-garbage` (02, section 12.3). Start it only after the comparison of R05.
 
 What `after-restore.sql` does, and why:
 
@@ -1400,7 +1430,7 @@ What `after-restore.sql` does, and why:
 | `vault.consent` | End all consents | A consent that a user took back after the backup would be active again. Users must agree again |
 | `vault.job_attempt` | End each open attempt with `vault_locked` | Its job token must not work again. `LeaseSweep` charges its full reservation (part 04, section 5.2) |
 | `vault.job` | `STARTING` and `RUNNING` go back to `WAITING_UNLOCK`, due now, without a lease. `tries` stays | Their sandboxes are gone, and this is no fault of the job |
-| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty | The restored copy must not delete in the old live buckets (02, section 12.4) |
+| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty. `garbage_stopped_at` is set and `garbage_permitted` is 0 | The restored copy must not delete in the old live buckets (02, section 12.4), and files that are newer than the backup must not go before a person has looked (02, section 12.3) |
 | `vault.ai_month` | Current month (UTC), each user: the highest of the restored value and the provider bill. A missing row is made | The limit must not start again at a lower number |
 
 All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unlock_method`, `vault.old_vault_key`, `vault.key_change`, `vault.data_key`, `vault.stored_object`, `vault.upload`, `vault.page_set`, `vault.document`, `vault.value_set`, `vault.split_plan`, `vault.index_snapshot`, `vault.job_result`, `vault.agent_run`, `vault.proposal`, `vault.open_question`, `vault.period`, `vault.filing`, `vault.frozen_filing`, `vault.deletion_task`, `session.vault_session`, `session.unlock_check`, `corpus.source`, `corpus.source_version`, `corpus.corpus_release`, `corpus.corpus_event`, `audit.access_log`, `ops.runner_state`, `ops.flyway_schema_history`.
@@ -1408,7 +1438,7 @@ All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unloc
 - Each table of README, section 7, is in the table above or in this list, and the script changes exactly the tables above. `AfterRestoreTest` compares the three. So a new table needs a decision here.
 - `ai_cost` is the bill of the AI provider for this month in CHF. It is required: only digits, and a point before one or two decimals; 0 when there was no AI call. A person converts another currency and rounds up. With a missing or wrong value the script stops before the first change.
 - The bill is one number for all users and names none of them. So it counts for each user. With more than one user, some reach their limit earlier in this month; nobody gets a higher one.
-- The script is one transaction, and a second run changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
+- The script is one transaction. A second run stops the deletion of files without a row again (02, section 12.3), and changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
 
 Limits that the owner must know:
 

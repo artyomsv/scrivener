@@ -45,12 +45,6 @@ class Clean:
 type VirusScan = Callable[[Packet, Path], Clean]
 
 
-def no_virus_scan(packet: Packet, file: Path) -> Clean:
-    """The place of ClamAV: artyomsv/scrivener#376. Until then no file counts as clean."""
-    del packet, file
-    raise JobFailed("internal_error")
-
-
 def scan_with(virus_scan: VirusScan) -> Work:
     def scan(packet: Packet, files: Mapping[int, Path], send: Send) -> Result:
         del send

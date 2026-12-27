@@ -81,7 +81,7 @@ These rows are the technical base of the specification ([spec/README.md](spec/RE
 | TD4 | Jobs and lock | A job may start only while its vault is open; otherwise it goes to "waiting for unlock" | Base rule. D14 can add to it |
 | TD5 | Agent | A small own tool loop in Java in the sandbox, with exactly 5 tools. No harness program, no shell | The strengths of a harness (shell, file changes) are what we forbid. The harness adapters do not speak the format of the Swiss provider |
 | TD6 | Gateway | The model proxy becomes the "gateway": two fixed routes (AI provider, job channel), strict request schema, token counting, budget. Sandbox A has no AI route, sandbox B has it | A hostile file cannot reach the AI route or the internet |
-| TD7 | Reuse | Copy and adapt a part of the code-spire code. No dependency on its modules | Its interfaces are made for Git work |
+| TD7 | Reuse | Copy and adapt a part of the code-spire code. No dependency on its modules. One exception: templates of Keycloak, only for our theme of the login pages (part 09, section 11.3), each with a line in `NOTICE` | Its interfaces are made for Git work |
 | TD8 | Database roles | The application roles never own tables. Row-level security is FORCED. Every vault read runs in a transaction that sets the user | A table owner bypasses row-level security |
 | TD9 | Uploads | Raw streams, never multipart, never on disk in readable form | Multipart parts go to disk by default |
 | TD10 | Crypto library | Google Tink for HPKE and streaming AEAD, in Java and Python. Versions and suites are pinned in the specification. Bouncy Castle is the second choice for Java | Java 25 has no HPKE |

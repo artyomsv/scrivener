@@ -1,5 +1,6 @@
 # Part 11, section 4.6. The full run: one job per area, so a red area never hides another. It pushes
 # nothing. Until images.yml makes a candidate (E35-07), each area builds the images of the commit itself.
+# A release trusts it, so it restores no cache of Gradle and npm (section 4.10).
 name: Full run
 
 on:
@@ -59,8 +60,12 @@ jobs:
           persist-credentials: false
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
+        with:
+          restore-cache: "false"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
+        with:
+          restore-cache: "false"
       - name: Build the outputs and the images
         run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
@@ -81,13 +86,8 @@ jobs:
           exit "$code"
       - name: Check the reports before the upload
         id: reports
-        if: ${{ failure() && steps.full.outcome == 'failure' }}
-        run: |
-          if ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"; then
-            echo "upload=yes" >>"$GITHUB_OUTPUT"
-          else
-            echo "::warning title=Reports::The reports of the browser tests are not uploaded"
-          fi
+        if: ${{ failure() }}
+        run: ci/report-upload.sh "Reports of the browser tests" e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"
       - name: Keep the reports of a red run
         if: ${{ failure() && steps.reports.outputs.upload == 'yes' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -107,8 +107,12 @@ jobs:
           persist-credentials: false
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
+        with:
+          restore-cache: "false"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
+        with:
+          restore-cache: "false"
       - name: Build the outputs and the images
         run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
@@ -127,8 +131,12 @@ jobs:
           persist-credentials: false
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
+        with:
+          restore-cache: "false"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
+        with:
+          restore-cache: "false"
       - name: Build the outputs and the images
         run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
@@ -141,12 +149,22 @@ jobs:
   signatures:
     needs: commit
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.commit.outputs.commit }}
           persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+        with:
+          restore-cache: "false"
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+        with:
+          restore-cache: "false"
+      - name: Build the outputs and the images
+        run: ci/build.sh
       # The servers want that nobody loads the same file twice. The job checks each file again.
       - name: Take the signatures of the last night
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -156,6 +174,9 @@ jobs:
           restore-keys: signatures-
       - name: The job loads the real signatures and finds the test marker
         run: ci/test-signatures.sh internet "$RUNNER_TEMP/signatures"
+      # Our own scan with the same files: a changed bit, a changed date and half a set are never clean.
+      - name: docproc scans with the official signatures
+        run: ci/docproc.sh signatures "$RUNNER_TEMP/signatures"
 
   result:
     needs:

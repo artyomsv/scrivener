@@ -27,6 +27,7 @@ import { readPreference, switchTheme } from "./preferences";
 import { AppFrame } from "./shell/AppFrame";
 import { WelcomeFooter } from "./shell/WelcomeFooter";
 import { StartPage } from "./StartPage";
+import { watchServer } from "./watchServer";
 
 const DOWN = "The login service does not answer.";
 
@@ -64,10 +65,14 @@ beforeEach(() => {
   });
 });
 
-async function open(language: Language = "en"): Promise<HTMLElement> {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function makeClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+async function open(
+  language: Language = "en",
+  client = makeClient(),
+): Promise<HTMLElement> {
   const { container } = await renderWithText(
     <StrictMode>
       <LiveRegions>
@@ -265,6 +270,24 @@ describe("the message", () => {
     expect(screen.queryByText("TEST home")).toBeNull();
   });
 });
+
+it.each([
+  ["LOGIN_ENDED", 0],
+  [null, 1],
+] as const)(
+  "with the reason %s, a login that the service still sees starts %i polls",
+  async (reason, polls) => {
+    user("NO_VAULT");
+    if (reason !== null) keepStartReason(reason);
+    const client = makeClient();
+    const stop = watchServer(client);
+    await open("en", client);
+    await settle();
+    expect(calls).toContain("/api/me");
+    expect(calls.filter((path) => path === "/api/changes")).toHaveLength(polls);
+    stop();
+  },
+);
 
 describe("the login service is down", () => {
   beforeEach(() => {

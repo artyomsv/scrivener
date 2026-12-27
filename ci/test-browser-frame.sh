@@ -15,6 +15,8 @@
 # for them afterwards. The reports stay in e2e/test-results. Needs Docker, openssl, certutil, jq and
 # the packages of e2e (ci/npm-projects.sh).
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 cd "$(dirname "$0")/.."
 
 export NO_COLOR=1

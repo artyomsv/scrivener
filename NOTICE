@@ -13,6 +13,10 @@ The licence texts are in ui/public/licences, so each installation has them too:
   Archivo, Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
   Martian Mono, Copyright 2020 The Martian Mono Project Authors (https://github.com/evilmartians/mono)
 
+The login pages of Keycloak use a copy of the file of Archivo, in deploy/keycloak/theme, with its licence text.
+Two files there come from Keycloak, theme keycloak.v2, version 26.7.0, under the Apache License 2.0. Both are changed.
+In field.ftl, one label names another field. The page login-config-totp.ftl is written new from the page of Keycloak.
+
 The web app contains react-aria, Copyright Adobe, under the Apache License 2.0. Its file
 usePreventScroll.mjs is changed: ui/scripts/scrollStyle.ts takes out one style rule.
 
@@ -20,9 +24,17 @@ The image docproc contains pypdfium2 with PDFium, unchanged. Its licence texts a
 folder of the package. PDFium contains software of The FreeType Project (www.freetype.org), and it is
 based in part on the work of the Independent JPEG Group.
 
+The image docproc contains Pillow with the libraries of its package, unchanged. Its licence texts are in the
+image, in the folder of the package. It contains software of The FreeType Project (www.freetype.org), and it is
+based in part on the work of the Independent JPEG Group.
+
 The files deploy/helm/schemas/*.json describe objects of Kubernetes, Copyright The Kubernetes Authors,
 under the Apache License 2.0. They are unchanged, from github.com/yannh/kubernetes-json-schema,
 commit d1c4696e4196b30341bd6831f1eaead0585ce936. Only a check in CI reads them.
+
+The file ci/calico.yaml is manifests/calico.yaml of Calico v3.33.1, unchanged, from
+github.com/projectcalico/calico, under the Apache License 2.0 (text: ci/licences/texts/Apache-2.0.txt).
+Only the test cluster of CI gets it. It is in no image and in no installation.
 
 Copied files, one line per file with source path and commit:
 

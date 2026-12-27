@@ -19,10 +19,21 @@ from docproc.channel import Channel
 from docproc.contract import Contract
 from docproc.job import Job, JobFailed
 from docproc.packet import Packet
-from docproc.scan import Clean, look_at, no_virus_scan, scan_with
+from docproc.scan import Clean, look_at, scan_with
+from docproc.virus_scan import ClamScan
 from docproc.worker_process import Worker, WorkerDied, lines
 from tests.fake_gateway import FakeGateway, Service
-from tests.pdfs import OWN, file, form, pages, stream, text, with_packed_objects, with_password
+from tests.pdfs import (
+    OWN,
+    file,
+    form,
+    pages,
+    stream,
+    text,
+    with_locked_attachments,
+    with_packed_objects,
+    with_password,
+)
 from tests.pictures import jpeg, png, size_part
 from tests.samples import MEASURED, ROOT, Certificate, locked_file, packet
 from tests.test_job import end_of, result_of
@@ -115,7 +126,6 @@ def test_a_picture_is_one_page_without_a_text(look: Any, content: bytes, kind: s
         (pages(1) + b"PK\x03\x04 TEST packed file behind the end", 1),
         (pages(1, more="/OpenAction << /S /JavaScript /JS (app.alert\\(1\\)) >>"), 1),
         (with_packed_objects(1), 1),
-        (with_password(b""), 1),  # only the owner has a password, and nobody needs it for reading
     ],
     ids=[
         "most pages",
@@ -123,7 +133,6 @@ def test_a_picture_is_one_page_without_a_text(look: Any, content: bytes, kind: s
         "packed file",
         "script",
         "packed objects",
-        "password of the owner",
     ],
 )
 def test_a_file_that_may_be_imported(look: Any, content: bytes, count: int) -> None:
@@ -138,6 +147,11 @@ REFUSED = [
     ("a packed file", b"PK\x03\x04 TEST", "file_type_refused"),
     ("nothing", b"", "file_type_refused"),
     ("a password", with_password(b"TEST-word"), "file_has_password"),
+    # Nobody needs it for reading. But the virus scan cannot see each file of this kind.
+    ("only a password of the owner", with_password(b""), "file_has_password"),
+    ("a lock without a number", with_password(b"", numbered=False), "file_has_password"),
+    ("only locked attachments", with_locked_attachments(4), "file_has_password"),
+    ("only locked attachments, a wrong kind", with_locked_attachments(-1), "file_has_password"),
     ("only the begin of a PDF", b"%PDF-1.7\nTEST", "file_damaged"),
     ("half a PDF", pages(1)[:150], "file_damaged"),
     ("no page", pages(0), "file_damaged"),
@@ -146,7 +160,6 @@ REFUSED = [
     ("a JPEG without a size", jpeg(), "file_damaged"),
     ("more pages than its number says", pages(1, kids=3), "file_damaged"),
     ("more pages than its number says, packed", with_packed_objects(3), "file_damaged"),
-    ("more pages than its number says, locked", with_password(b"", 3), "file_damaged"),
     ("one page too many", pages(MAX_PAGES + 1), "too_many_pages"),
     ("10,000 pages", pages(10_000), "too_many_pages"),
     ("a wrong number of pages", pages(10_000, kids=1), "too_many_pages"),
@@ -481,10 +494,12 @@ def clean(given: Packet, path: Path) -> Clean:
 
 
 @pytest.mark.covers("NFR-24")
-def test_without_a_virus_scan_no_file_is_clean(
+def test_without_signatures_no_file_is_clean(
     unit: Certificate, contract: Contract, tmp_path: Path
 ) -> None:
-    service = job(pages(1), scan_with(no_virus_scan), unit, contract, tmp_path)
+    service = job(
+        pages(1), scan_with(ClamScan(tmp_path / "TEST-nothing")), unit, contract, tmp_path
+    )
 
     assert end_of(service) == "internal_error"
 

@@ -284,10 +284,13 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, section 12](README.md#12-changes-and-polling).
 
 - `userAction` is false. Polling never keeps the vault open.
-- For each item, the queries of this `kind` and ID become old. A read that is running may finish, then one more read follows. So fast notices do not cancel each read.
+- The loop runs while the page knows a user. It does not run on `/welcome` with "Your login ended.": there the login counts as over, also while the logout of another tab still runs. A logout, in this tab or in another one, first stops the poll that runs and holds the loop, and only then the page of the logout opens. A poll that the page has stopped is no failure. If the page is still there after 20 seconds (T), the logout has failed, and the loop goes on, so the page still hears of a lock. The loop starts again without a cursor when `appState` changes, so after an unlock the page reads all its data again.
+- For each item, the queries of this `kind` and ID become old. If the ID in the key can be the one of a parent (for example `value_set`), all queries of the `kind` become old. A read that is running may finish, then one more read follows. So fast notices do not cancel each read.
 - `reset: true` marks all queries as old.
-- The end times are server times. The browser compares them with the `Date` header of the same answer, not with its own clock. So a wrong clock on the device changes nothing.
-- After 3 failed polls the shell shows the bar "No connection. The state is from 00:00." with "Try again". It goes away after the next good answer.
+- The 3 seconds hold only while a page shows an active job: `QUEUED`, `STARTING`, `RUNNING` or `RESULT_STORED`.
+- The end times are server times. The browser compares them with the `Date` header of the same answer, not with its own clock. So a wrong clock on the device changes nothing. 5 seconds (T) before the end, the page asks `/api/me` once, because another tab can have moved it. While the vault is open, the page compares the times each second (T): a timer stands still while the device sleeps, and a tab that stays visible gets no event after it.
+- A poll without an answer in 10 seconds (T) has failed. After a failure the pause is the longer one of the doubled pause and `Retry-After`.
+- After 3 failed polls the shell shows the bar "No connection. The state is from 00:00." with "Try again". If the server answered the last one with an error, for example 429 or 500, the first sentence is "The app gets no new data now." The bar goes away after the next good answer.
 
 ---
 
@@ -295,7 +298,7 @@ One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, s
 
 FR-06, FR-15, NFR-67.
 
-**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked`; a poll shows `appState` that is not `OPEN`; the end time of the local timer is reached; another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
+**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked`; a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached; another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
 
 **`lockPage(reason)`, in this order, in one synchronous step up to 6:**
 
@@ -304,10 +307,10 @@ FR-06, FR-15, NFR-67.
 3. Abort running uploads. The files that were not sent stay in `pendingFiles`, without a name on the screen.
 4. Reset and remove all queries with the key `open` (without the reset, a page that stays keeps its last data), and clear the mutation cache.
 5. Revoke all `blob:` URLs. Clear the memory store, the toasts and the texts for a screen reader.
-6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`.
+6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`. Not at the end time of the local timer: another tab can know a later end, so each tab decides for itself. It then asks `/api/me`, and if the vault is still open, the lock of the page ends. A message `locked` that comes in the meantime wins: then the lock stays. If this one question fails, the page stays locked until an unlock, also when a later poll says `OPEN`. That is safe, and the page says "Not sure if locked".
 7. If the page needs V: go to `/unlock` with `replace`. If the page needs only L or S (for example P21), it stays.
 
-For "Lock now", the page is cleared first. Then `POST /api/vault/lock` is sent. Until the answer, the page says that the server is locking the vault. "You locked your vault." comes only after the 204. The call has a time limit of 10 seconds (T). If it fails, the unlock page shows: "This page is empty, but the server did not answer. The vault can stay open until 00:00." with "Try again". After an answer with an error, the first sentence is "This page is empty, but the server answered with an error." The word "Locked" stands nowhere then, in no tab (section 6.2): a tab that another tab has locked says "Not sure if locked" as long as `/api/me` says `OPEN`. If the tab that locks is closed before the answer, the other tabs say this until they ask `/api/me` the next time. The time is the nearer one of `totalEndsAt` and the idle time from now (L01, `idleSeconds` of `/api/public-config`), by the clock of the server (section 3.7). It is not `idleEndsAt`: the value in the page can be old, and then the text would name a time that is too early. If the page does not know `totalEndsAt`, the text says "until its time is over". For "Lock everywhere" the text names no time, because another device can stay open for longer: "Vaults can stay open, also on other devices."
+For "Lock now", the page is cleared first. Then `POST /api/vault/lock` is sent. Until the answer, the page says that the server is locking the vault. "You locked your vault." comes only after the 204. The call has a time limit of 10 seconds (T). If it fails, the unlock page shows: "This page is empty, but the server did not answer. The vault can stay open until 00:00." with "Try again". After an answer with an error, the first sentence is "This page is empty, but the server answered with an error." The word "Locked" stands nowhere then, in no tab (section 6.2): a tab that another tab has locked says "Not sure if locked" until the service says that the vault is not open, also with "Try again". After that answer the lock is sure until the next unlock, also while the page asks again. The bar for it comes only when the doubt lasts for 1 second (T): normally `/api/me` answers before, and a screen reader reads the bar at once. If the tab that locks is closed before the answer, the other tabs say this until the next poll. The time is the nearer one of `totalEndsAt` and the idle time from now (L01, `idleSeconds` of `/api/public-config`), by the clock of the server (section 3.7). It is not `idleEndsAt`: the value in the page can be old, and then the text would name a time that is too early. If the page does not know `totalEndsAt`, the text says "until its time is over". For "Lock everywhere" the text names no time, because another device can stay open for longer: "Vaults can stay open, also on other devices."
 
 A page that stays (for example P23) reads no path with the key `open` until `/api/me` no longer says `OPEN` or until an unlock: before the lock call is over, the server would still give the names.
 
@@ -323,7 +326,7 @@ After a lock, the page counts as locked until an unlock in this tab or the messa
 
 **Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `locked`, a tab does the steps 1 to 7 without step 6; a tab that is locked already only asks `/api/me` again, as each tab does after `locked`. An answer from before an `opened` does not count as locked. "Lock now" sends `locked` before the call and again after its end: a tab that starts during the call does not hear the first message and can read `OPEN`. `logged-out` is sent at "Log out", at `login_required` and when `/api/me` says `ANONYMOUS`: a logout in a new tab (middle click) is seen only there. A tab that is `ANONYMOUS` itself ignores it, and so does a page that needs no login and knows no user. After `logged-out`, a tab clears all, deletes the return path and opens `/welcome` with "Your login ended."; a page that needs no login loads again. After `preferences`, a tab reads the theme and the language again. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
 
-**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count.
+**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault and is not locked.
 
 An import is one user action: only the start of the upload has the activity header, not each file.
 
@@ -426,7 +429,7 @@ Phone
 | Part | Content and behaviour |
 |---|---|
 | Skip link | First focus on each page. Goes to `main` |
-| Vault state button | `LockState`: icon and word "Open" with full minutes left until the nearer end time, or "Locked". From "Lock now" until the answer of the server it says "Locking the vault" (de: "Tresor wird gesperrt"), and after a failed call "Not sure if locked" (de: "Unklar, ob gesperrt"), both with the open lock. On a phone, the words are "Locking" and "Not sure" (de: "Wird gesperrt", "Unklar"). Without the end times from the server it shows only the word. Not shown before the user has a vault. The menu has: "Stay open", "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
+| Vault state button | `LockState`: icon and word "Open" with full minutes left until the nearer end time, or "Locked". From "Lock now" until the answer of the server it says "Locking the vault" (de: "Tresor wird gesperrt"), and after a failed call "Not sure if locked" (de: "Unklar, ob gesperrt"), both with the open lock. The other tabs say "Not sure if locked" also while the call runs. On a phone, the words are "Locking" and "Not sure" (de: "Wird gesperrt", "Unklar"). Without the end times from the server it shows only the word. Not shown before the user has a vault. The menu has: "Stay open", "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
 | Lock now | Always visible when the vault is open. A shortcut comes later with a key that no browser and no common password app uses |
 | Notice bar | One line, the most important one of: the vault was not locked; no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; a new vault code or recovery key is not finished; recovery key was used, make a new one |
 | Navigation | Real links in `nav`. The current page has `aria-current="page"`. Questions shows the number of open questions as text |
@@ -522,7 +525,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 **Phone:** one column, the button is visible without scrolling at 320 x 568 px. **Keyboard:** the first Tab after the skip link is "Log in".
 
-The login page itself belongs to Keycloak. Its theme uses the same tokens (see 09).
+The login page itself belongs to Keycloak. Its theme uses the same tokens, words and name ([09, section 11.3](09-build-deploy-operate.md#113-look-of-the-login-pages)).
 
 ### P02 First run, `/setup` (FR-02, FR-03, FR-05, FR-11, FR-17)
 
@@ -808,7 +811,7 @@ The line between the panes can be moved with pointer and keys. Its place is save
 | Failed | Reason, "Read again", "Download original", "Add a value" |
 | Blocked | No image, no download. "Virus found." Button "Delete" |
 | All checked | "All values are checked." Button "Next document to check" |
-| Page image missing | In the viewer only: "This page cannot be shown." The values work |
+| Page image missing, or `drawn` of the page is `false` | In the viewer only: "This page cannot be shown." The values work |
 | Locked, error, not found | Common |
 
 **Phone:** the page shows the image and the values one below the other (NFR-65). The image takes max 45% of the height and stays visible while the values scroll. If a value is chosen, the image zooms to its place. The bar with "Check" and "Correct" is at the bottom.
@@ -898,6 +901,7 @@ Content and rules of the pack: [07](07-tax-pack-zurich.md). The core draws it fr
 |---|---|
 | Empty | "No year yet. A year is added when you confirm the year of a document, or you add it here." |
 | `contentDamaged` | In place of the year: "This year cannot be read." The row has no numbers and no link, and it is the last one. Below the table: "The other years are not affected. Contact the operator." |
+| `oldKeyMissing` | In place of the year: "This year cannot be read now. Nothing was deleted. Contact the operator." ("Dieses Jahr kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber.") The row has no numbers and no link, and it stands with the last ones. Delete stays |
 | `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." There is no "Add as archive": a year with `ARCHIVE_ONLY` is added directly with "Add" |
 | Others | Common |
 
@@ -933,7 +937,7 @@ A year appears only after a person confirmed the year of a document or added it 
 
 ### P11 Checklist, `/years/:periodId/checklist` (FR-30)
 
-**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. `salary_again` stands under `salary` of the same person, and `bank_again` under `bank`, as one entry with the name of the employer or the bank, so one missing paper is not shown and counted as two. Its text says that no paper with this name was found, not that the paper is surely missing: a paper without an issuer can be the one. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. The same line stands on P10 and P12.
+**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. `salary_again` stands under `salary` of the same person, and `bank_again` under `bank`, as one entry with the name of the employer or the bank, so one missing paper is not shown and counted as two. Its text says that no paper with this name was found, not that the paper is surely missing: a paper without an issuer can be the one. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. If `documentsWithoutType` is not 0: "0 papers are not counted, because their type is not known", with a link to P05 with the filter "no type". If `documentsWithoutYear` is not 0: "0 papers of your vault are in no year, because their year is not known", with a link to P05 with the filter "no year". The same three lines stand on P10 and P12.
 
 **Calls:** `GET .../checklist`, `PATCH .../checklist`.
 
@@ -1173,7 +1177,7 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 
 1. The FR-05 sentence.
 2. List of the two methods: icon and kind, label, made on, last use, state. For the recovery key: key number and date. Above it, how many keys open the vault now; only a tested key counts. A press on a method shows its details beside the list, on a phone in place of it. The vault code or the key itself is never shown: "The app cannot show this code." / "The app cannot show this key."
-   - **Name:** the button "Change the name" ("Namen ändern"), or "Give it a name" ("Namen geben") when there is none, opens a form with one field, 1 to 200 characters. Help: "For example where you keep it. Never write the code or the key itself here." ("Zum Beispiel, wo Sie ihn aufbewahren. Schreiben Sie hier nie den Code oder den Schlüssel selbst.") `PATCH /api/vault/methods/{methodId}`. After it: "The name is saved." ("Der Name ist gespeichert.") There is no version, so the last change wins. When somebody else has changed the name, the details show the new name and the field keeps the typed one. After an error the typed name stays too. At a lock, the names and the typed name go away at once.
+   - **Name:** the button "Change the name" ("Namen ändern"), or "Give it a name" ("Namen geben") when there is none, opens a form with one field, 1 to 200 characters. Help: "For example where you keep it. Never write the code or the key itself here." ("Zum Beispiel, wo Sie ihn aufbewahren. Schreiben Sie hier nie den Code oder den Schlüssel selbst.") `PATCH /api/vault/methods/{methodId}`. After it: "The name is saved." ("Der Name ist gespeichert.") There is no version, so the last change wins. When somebody else has changed the name, the details show the new name and the field keeps the typed one. After an error the typed name stays too. At a lock, the names and the typed name go away at once. When a new list no longer has the key whose form is open, the form stays with its typed name until the person closes it.
 3. "Replace the vault code", "New recovery key". Nothing can be added or removed alone. One replacement runs at a time, because a key change also deletes an unfinished method of the other kind (01, section 15).
 4. "Lost or stolen" (from the gate step), in this order: lock everywhere; replace the lost code or key; "Encrypt all data again" (`D-FRESH-CHECK` with `LOST_METHOD`, `POST /api/vault/key-change`), which gives all data new keys. Text: "A person who has the lost key **and** an old copy of our database can still read what was stored then."
 5. During a key change: progress "0 of 0 done. You can go on working. It continues at the next unlock."
@@ -1193,11 +1197,14 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 | State | Display |
 |---|---|
 | Locked | Kinds and states are shown, labels and the key number are not: "Unlock to see names and change keys." |
-| Loading, error | The heading and the topics stay. Error: "The keys cannot be shown." ("Die Schlüssel können nicht angezeigt werden.") with "Try again" |
+| Loading, error | The heading and the topics stay. Error: "The keys cannot be shown." ("Die Schlüssel können nicht angezeigt werden.") with "Try again". When a later read fails, the list stays, and a notice bar says: "The keys could not be read again. This list can be old." ("Die Schlüssel konnten nicht neu gelesen werden. Diese Liste kann veraltet sein.") with "Try again" |
+| The content of a key has a form that this build does not know (01, section 5) | `internal_error`, so the display is the one of an error. No key is shown as damaged, and none can get a name |
 | `UNTESTED`, `ENROLLED` | "Not finished" ("Nicht fertig"). Such a key does not open the vault and does not count |
 | Only one key | The same page: "1 key opens your vault now" ("1 Schlüssel öffnet jetzt Ihren Tresor") |
+| No tested key | The same page: "No key opens your vault now" ("Kein Schlüssel öffnet jetzt Ihren Tresor") |
 | `contentDamaged` | In the row of this method: "The name cannot be read. Give it a new name." ("Der Name kann nicht gelesen werden. Geben Sie einen neuen Namen.") with the button "Give it a name". For the recovery key, no key number is shown: a missing number does not mean 1 here |
-| Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". The same for the recovery key |
+| `oldKeyMissing` | In the row of this method: "The name cannot be read now. Nothing was deleted. Contact the operator." ("Der Name kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber.") There is no button for a new name. For the recovery key, no key number is shown |
+| Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". For the recovery key: "Your new recovery key is not finished. Of your recovery keys, only the old one opens your vault." ("Ihr neuer Wiederherstellungsschlüssel ist nicht fertig. Von Ihren Wiederherstellungsschlüsseln öffnet nur der alte Ihren Tresor.") There is no notice bar when no tested key of the same kind exists |
 | `key_change_running` | All change buttons are off with the reason. If it comes at the test in step 2: "New keys are being set. Try again in a few minutes." The new code stays, and the field stays open |
 | Test failed, mistake in the code, wrong kind | As in P02 |
 
@@ -1347,6 +1354,7 @@ Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and 
 | Text was sent to an AI provider | "The provider can keep the text for (time)." |
 | Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |
 | Year with `contentDamaged` | "This year cannot be opened. Only the entry of the year and its return are deleted. All documents stay." No year to type, because nobody knows it. The frozen copies as above |
+| Year with `oldKeyMissing` | "This year cannot be read now. The operator can perhaps still save it. If you delete it, nobody can save it any more. Only the entry of the year and its return are deleted. All documents stay." ("Dieses Jahr kann im Moment nicht gelesen werden. Der Betreiber kann es vielleicht noch retten. Wenn Sie es löschen, kann es niemand mehr retten. Es werden nur der Eintrag des Jahres und seine Steuererklärung gelöscht. Alle Dokumente bleiben.") No year to type. The frozen copies as above |
 | Year that is in the list twice | "This year is in the list twice. Only this entry and its return are deleted. All documents stay." Type the year to confirm. The frozen copies as above |
 
 ### 14.7 Error screens
@@ -1431,11 +1439,11 @@ No form library. A small hook `useRecordForm` does the same for each form. It is
 
 1. Start values from the record and its `version`. It knows if the input differs ("unsaved").
 2. Checks in the browser: needed, length (L23), format, limits. Limits come from `GET /api/public-config`. The server is still the judge.
-3. Errors show after leaving a field or at submit, not while typing. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
+3. Errors show after leaving a field or at submit, not while typing. If a press on another part takes the focus out of the field, the error comes after the press: else it moves a button away under the pointer, and the press does nothing. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
 4. After a refused submit: a summary at the top with links to the fields gets the focus. The typed input stays.
 5. `invalid_field` from the server goes to the field by `fields[].name`. An unknown name goes to the summary. If no field is marked, the summary says "The server refused an entry."
 6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key. After a refused or lost call the key stays the same, and after a good answer the form has a new one.
-7. Leaving with unsaved input asks: "Leave without saving?" For a reload or a closed tab, the browser asks with its own words. A lock does not ask.
+7. Leaving with unsaved input asks: "Leave without saving?" For a reload or a closed tab, the browser asks with its own words. A lock does not ask. While the form is saved, the way out waits for the answer: after a good one it goes on without a question, and after a refused one it asks.
 
 There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5). Each text field, search field, text area and combo box has `spellcheck="false"`, because the spell check of some browsers sends the typed text to the vendor of the browser.
 
@@ -1523,6 +1531,9 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `vault_setup_incomplete` | Finish the set-up of your vault first. | P02 |
 | `method_list_damaged` | The list of your keys was changed in a wrong way. Nothing was done. Contact the operator. | P03, P23, notice bar |
 | `key_change_running` | New keys are being set. Try again in a few minutes. | P23, also at the test of a new code or key |
+| `key_change_stopped` | The change of the keys has stopped. Nothing was deleted, and your keys work. You cannot change a key now. Contact the operator. | P23, also at the test of a new code or key |
+| `old_key_missing` | This entry cannot be read now, so it cannot be changed. Nothing was deleted. Contact the operator. | P23 |
+| `vault_content_damaged` | The name and the persons of your vault cannot be read. Enter them again and save. Then change the key again. Do not lock the vault before that. | At the test of a new code or key |
 | `used_in_frozen_return` | A frozen return uses this. | `D-DELETE` |
 | `values_not_checked` | Check these values first. | P12 |
 | `account_closing` | Your account is being deleted. | P27 |

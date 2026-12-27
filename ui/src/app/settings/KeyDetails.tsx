@@ -1,4 +1,4 @@
-import { type ReactElement, type Ref, useEffect, useRef } from "react";
+import type { ReactElement, Ref } from "react";
 import type { MethodView } from "../../api/generated";
 import { MissingValue } from "../../design/domain/MissingValue";
 import { Button } from "../../design/primitives/Button";
@@ -13,15 +13,21 @@ import { KEY_ICONS, keyTitle } from "./keyWords";
 export interface KeyDetailsProps {
   /** The form for the name, as long as it is open. */
   form: Ref<NameForm>;
+  /** Holds the button for the name, as long as the form is not open. */
+  foot: Ref<HTMLElement>;
   method: MethodView;
   isNaming: boolean;
   onNaming: (isNaming: boolean) => void;
 }
 
+function noNameOf({ contentDamaged, oldKeyMissing }: MethodView): string {
+  if (oldKeyMissing === true) return "keys.name_missing";
+  return contentDamaged === true ? "keys.name_damaged" : "keys.no_name";
+}
+
 function Facts({ method }: { method: MethodView }): ReactElement {
   const text = useText();
-  const { state, label, contentDamaged, createdAt, lastUsedAt } = method;
-  const noName = contentDamaged === true ? "keys.name_damaged" : "keys.no_name";
+  const { state, label, createdAt, lastUsedAt } = method;
   return (
     <dl className={styles["facts"]}>
       <div>
@@ -32,7 +38,7 @@ function Facts({ method }: { method: MethodView }): ReactElement {
       </div>
       <div>
         <dt>{text("keys.name")}</dt>
-        <dd>{label ?? text(noName)}</dd>
+        <dd>{label ?? text(noNameOf(method))}</dd>
       </div>
       <div>
         <dt>{text("keys.made_on")}</dt>
@@ -51,22 +57,13 @@ function Facts({ method }: { method: MethodView }): ReactElement {
 /** One key of an open vault. The service has neither the code nor the key, so nothing here can show it. */
 export function KeyDetails({
   form,
+  foot,
   method,
   isNaming,
   onNaming,
 }: KeyDetailsProps): ReactElement {
   const text = useText();
   const { announce } = useAnnouncer();
-  const foot = useRef<HTMLElement>(null);
-  const wasNaming = useRef(isNaming);
-
-  // The form is gone, and the focus must not get lost.
-  useEffect(() => {
-    if (wasNaming.current && !isNaming) {
-      foot.current?.querySelector("button")?.focus();
-    }
-    wasNaming.current = isNaming;
-  }, [isNaming]);
 
   return (
     <>
@@ -98,7 +95,7 @@ export function KeyDetails({
           </p>
         )}
       </div>
-      {!isNaming && (
+      {!isNaming && method.oldKeyMissing !== true && (
         <footer ref={foot} className={styles["foot"]}>
           <Button
             size="small"

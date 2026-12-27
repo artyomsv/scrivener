@@ -77,8 +77,9 @@ beforeEach(() => {
     }
     const answer = answers[name];
     if (answer === undefined) return Promise.reject(new TypeError("TEST"));
-    return Promise.resolve(
-      answer instanceof Response ? answer.clone() : Response.json(answer),
+    // An answer can also be a promise.
+    return Promise.resolve(answer).then((ready) =>
+      ready instanceof Response ? ready.clone() : Response.json(ready),
     );
   });
 });
@@ -168,6 +169,17 @@ describe("an open vault", () => {
     expect(details().textContent).not.toContain("no. 1");
   });
 
+  it("offers no new name when the operator can perhaps save the old one", async () => {
+    vault(CODE, { ...KEY, keyNumber: undefined, oldKeyMissing: true });
+    await show();
+    const key = (await rows())[1];
+    expect(key?.textContent).toContain("The name cannot be read now.");
+    expect(key?.textContent).not.toContain("no. 1");
+    press(/^Recovery key/);
+    expect(details().textContent).toContain("Contact the operator.");
+    expect(screen.queryByRole("button", { name: /name/i })).toBeNull();
+  });
+
   it.each(["UNTESTED", "ENROLLED"])("a new code in %s", async (state) => {
     const next = { ...CODE, id: "TEST-new", state, lastUsedAt: undefined };
     vault(CODE, next, KEY);
@@ -177,6 +189,23 @@ describe("an open vault", () => {
     expect(document.body.textContent).toContain(
       "Your new vault code is not finished. Only the old code opens your vault.",
     );
+  });
+
+  it("a new recovery key that is not finished", async () => {
+    vault(CODE, KEY, { ...KEY, id: "TEST-new", state: "ENROLLED" });
+    await show();
+    await rows();
+    expect(document.body.textContent).toContain(
+      "Your new recovery key is not finished. Of your recovery keys, only the old one opens your vault.",
+    );
+  });
+
+  it("says nothing about an old key when there is none", async () => {
+    vault(CODE, { ...KEY, state: "ENROLLED" });
+    await show();
+    expect((await rows())[1]?.textContent).toContain("Not finished");
+    expect(screen.queryByText(/is not finished/)).toBeNull();
+    expect(screen.getByText("1 key opens your vault now")).toBeTruthy();
   });
 
   it("with only one key", async () => {
@@ -193,6 +222,22 @@ describe("an open vault", () => {
     vault(CODE, KEY);
     press("Try again");
     expect(await rows()).toHaveLength(2);
+  });
+
+  it("keeps the list after a later read that failed, and says it", async () => {
+    await show();
+    await rows();
+    answers["GET /api/vault"] = refusal("internal_error", 500);
+    await act(() => client.invalidateQueries());
+    const notice = "The keys could not be read again.";
+    expect(await screen.findByText(notice)).toBeTruthy();
+    expect(await rows()).toHaveLength(2);
+    vault(CODE);
+    press("Try again");
+    await waitFor(() => {
+      expect(screen.queryByText(notice)).toBeNull();
+    });
+    expect(await rows()).toHaveLength(1);
   });
 });
 
@@ -230,6 +275,43 @@ describe("the name", () => {
     expect(details().textContent).toContain("TEST drawer");
   });
 
+  it("stays after a lost answer, and can be saved again", async () => {
+    await openForm();
+    type("TEST box");
+    press("Save");
+    await waitFor(() => {
+      expect(details().textContent).toContain("The server cannot be reached.");
+    });
+    expect(nameField()).toHaveProperty("value", "TEST box");
+    answers[RENAME] = { ...CODE, label: "TEST box" };
+    press("Save");
+    await waitFor(() => {
+      expect(screen.queryByRole("textbox")).toBeNull();
+    });
+    expect(sent).toHaveLength(2);
+    expect(details().textContent).toContain("TEST box");
+  });
+
+  it("stays new when a read that began before the save ends after it", async () => {
+    answers[RENAME] = { ...CODE, label: "TEST box" };
+    await openForm();
+    const { promise, resolve } = Promise.withResolvers<object>();
+    answers["GET /api/vault"] = promise;
+    act(() => {
+      void client.invalidateQueries();
+    });
+    type("TEST box");
+    press("Save");
+    await waitFor(() => {
+      expect(screen.queryByRole("textbox")).toBeNull();
+    });
+    await act(async () => {
+      resolve({ state: "ACTIVE", methods: [CODE, KEY] });
+      await new Promise((done) => setTimeout(done));
+    });
+    expect((await rows())[0]?.textContent).toContain("TEST box");
+  });
+
   it("must not be empty", async () => {
     await openForm();
     type("  ");
@@ -261,6 +343,44 @@ describe("the name", () => {
       expect(nameField()).toHaveProperty("value", "TEST box");
     });
     expect(details().textContent).toContain("Vault code");
+  });
+
+  it("goes away after the question", async () => {
+    await openForm();
+    type("TEST box");
+    press(/^Recovery key/);
+    const question = await screen.findByRole("dialog");
+    fireEvent.click(within(question).getByRole("button", { name: "Leave" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("textbox")).toBeNull();
+    });
+    expect(details().textContent).toContain("Recovery key no. 3");
+    expect(sent).toEqual([]);
+  });
+
+  it("stays when a new list does not have its key", async () => {
+    await openForm();
+    type("TEST box");
+    vault(KEY);
+    await act(() => client.invalidateQueries());
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(1);
+    });
+    expect(nameField()).toHaveProperty("value", "TEST box");
+    expect(details().textContent).toContain("Vault code");
+  });
+
+  it("gets the focus again from the row of a name that cannot be read", async () => {
+    vault(CODE, { ...KEY, keyNumber: undefined, contentDamaged: true });
+    await show();
+    await rows();
+    const button = "Give it a name: Recovery key";
+    press(button);
+    type("TEST box");
+    screen.getByRole("button", { name: button }).focus();
+    press(button);
+    expect(document.activeElement).toBe(nameField());
+    expect(nameField()).toHaveProperty("value", "TEST box");
   });
 
   it("goes away at a lock, with all other names", async () => {

@@ -7,6 +7,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 
@@ -21,6 +22,11 @@ public final class OneConnection implements AutoCloseable {
     private final PoolSettings settings;
     private final AgroalDataSource app;
     private final AgroalDataSource worker;
+
+    /** Each try of a transaction takes a connection, so a repeated one counts twice. */
+    private final AtomicInteger tries = new AtomicInteger();
+
+    private final DataSource counted;
 
     /** Null when the next commit is as always. */
     private final AtomicReference<FailingCommit.Commit> nextCommit = new AtomicReference<>();
@@ -46,6 +52,15 @@ public final class OneConnection implements AutoCloseable {
     private OneConnection(PoolSettings settings, Map<String, String> values, int connections) {
         this.settings = settings;
         app = Pools.pool(login(values, "app"), "docvault_app", connections);
+        counted =
+                FailingCommit.changed(
+                        DataSource.class,
+                        app,
+                        "getConnection",
+                        () -> {
+                            tries.incrementAndGet();
+                            return app.getConnection();
+                        });
         worker = Pools.pool(login(values, "worker"), "docvault_worker", connections);
     }
 
@@ -82,9 +97,14 @@ public final class OneConnection implements AutoCloseable {
         });
     }
 
+    /** How many transactions of the app began, with each repeated one. */
+    public int tries() {
+        return tries.get();
+    }
+
     private DataSource nextApp() {
         FailingCommit.Commit commit = nextCommit.getAndSet(null);
-        return commit == null ? app : FailingCommit.of(app, commit);
+        return commit == null ? counted : FailingCommit.of(counted, commit);
     }
 
     public <T> T asUser(String sub, Work<T> work) {

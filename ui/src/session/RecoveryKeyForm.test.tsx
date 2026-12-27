@@ -117,8 +117,8 @@ describe("the fields", () => {
     expect(document.activeElement).toBe(field(1));
   });
 
-  // Hyphen, the hyphen that keeps a line together, en dash and em dash.
-  it.each(["-", "\u2011", "\u2013", "\u2014"])(
+  // Hyphen, the hyphen that keeps a line together, en dash, em dash, minus, soft hyphen, invisible space.
+  it.each(["-", "\u2011", "\u2013", "\u2014", "\u2212", "\u00AD", "\u200B"])(
     "give no place to a typed dash: %j",
     async (dash) => {
       await show();
@@ -130,6 +130,24 @@ describe("the fields", () => {
       expect(document.activeElement).toBe(field(2));
     },
   );
+
+  it("stay as they are while a phone keyboard builds a word", async () => {
+    await show();
+    field(1).focus();
+    fireEvent.input(field(1), {
+      target: { value: "00-" },
+      isComposing: true,
+    });
+    expect(field(1).value).toBe("00-");
+    fireEvent.compositionEnd(field(1));
+    expect(field(1).value).toBe("00");
+
+    fireEvent.input(field(1), {
+      target: { value: "000g" },
+      isComposing: true,
+    });
+    expect(document.activeElement).toBe(field(2));
+  });
 
   it.each([RECOVERY_KEY, RECOVERY_KEY.toLowerCase().replaceAll("-", " ")])(
     "take a full key in any field",

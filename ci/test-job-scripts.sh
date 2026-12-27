@@ -5,6 +5,8 @@
 # turn the named case red, so a case that tests nothing is found.
 # shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$name".
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 scripts=${SCRIPTS:-$(dirname "$self")}
@@ -109,6 +111,9 @@ test_paths() {
   same "a new tool for the cluster runs its tests again" \
     "java-fast java-services dependency-files ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/tools.lock)"
+  same "the file of Calico runs the tests of the cluster" \
+    "java-fast java-services dependency-files ui docproc images chart-install self-tests-checks semgrep dependency-scan licence-check private-mode-check scan-tests" \
+    "$(files pull_request ci/calico.yaml)"
   same "a script with a self-test starts it" \
     "java-fast java-services dependency-files ui docproc images self-tests-runs semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/watch.sh)"
@@ -370,6 +375,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
   plant "the chart" changes.paths '/^extra deploy\/helm\/docvault/d'
   plant "a new tool for the cluster runs its tests again" changes.paths '/^extra ci\/tools.lock/s/ chart-install//'
+  plant "the file of Calico runs the tests of the cluster" changes.paths '/^extra ci\/calico.yaml/s/ chart-install//'
   plant "the gateway needs the cluster and tests docproc" changes.paths '/^place gateway/d'
   plant "the lock file of the plugins in the settings" changes.paths '/^extra .*settings-gradle.lockfile  dependency-scan/d'
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'

@@ -117,6 +117,10 @@ msgid "keys.name_damaged"
 msgstr "Der Name kann nicht gelesen werden. Geben Sie einen neuen Namen."
 
 #. js-lingui-explicit-id
+msgid "keys.name_missing"
+msgstr "Der Name kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
 msgid "keys.locked"
 msgstr "Entsperren Sie den Tresor, um Namen zu sehen und Schlüssel zu ändern."
 
@@ -139,3 +143,11 @@ msgstr "Ihr neuer Wiederherstellungsschlüssel ist nicht fertig."
 #. js-lingui-explicit-id
 msgid "keys.old_key_opens"
 msgstr "Von Ihren Wiederherstellungsschlüsseln öffnet nur der alte Ihren Tresor."
+
+#. js-lingui-explicit-id
+msgid "keys.not_read_again"
+msgstr "Die Schlüssel konnten nicht neu gelesen werden."
+
+#. js-lingui-explicit-id
+msgid "keys.old_list"
+msgstr "Diese Liste kann veraltet sein."

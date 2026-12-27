@@ -58,7 +58,8 @@ class OpenVaultsBeanTest {
             String user = rows.users.add();
             VaultRef vault = rows.users.load(user);
 
-            vaults.open(vault, user, key, () -> rows.addSession(user, TestMemory.IDLE));
+            vaults.open(
+                    vault, user, VaultKeys.only(key), () -> rows.addSession(user, TestMemory.IDLE));
 
             assertEquals(vault.id(), TestMemory.next(listener.opened));
             byte[] array =

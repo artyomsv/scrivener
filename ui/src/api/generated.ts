@@ -2,6 +2,22 @@
 // (part 03, section 16).
 
 export interface paths {
+    "/api/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["accountGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["accountChange"];
+        trace?: never;
+    };
     "/api/ai/providers": {
         parameters: {
             query?: never;
@@ -178,6 +194,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/uploads/{uploadId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["uploadContentSend"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault": {
         parameters: {
             query?: never;
@@ -326,6 +358,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccountChange: {
+            language?: components["schemas"]["Language"];
+            /** Format: int64 */
+            monthLimitMicros?: number | null;
+        };
+        /** @enum {string} */
+        AccountState: "ACTIVE" | "CLOSING";
+        AccountView: {
+            language: components["schemas"]["Language"];
+            /** Format: int64 */
+            maxMonthLimitMicros: number;
+            /** Format: int64 */
+            monthLimitMicros: number;
+            state: components["schemas"]["AccountState"];
+        };
         /** @enum {string} */
         AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN" | "CLOSING";
         ChangeItem: {
@@ -447,6 +494,7 @@ export interface components {
             kind: components["schemas"]["MethodKind"];
             label?: string;
             lastUsedAt?: components["schemas"]["Instant"];
+            oldKeyMissing?: boolean;
             state: components["schemas"]["MethodState"];
         };
         ModelGroup: {
@@ -491,6 +539,7 @@ export interface components {
             contentDamaged?: boolean;
             filing?: components["schemas"]["PeriodFiling"];
             id: components["schemas"]["UUID"];
+            oldKeyMissing?: boolean;
             packId?: string;
             support?: components["schemas"]["YearSupport"];
             /** Format: int32 */
@@ -609,6 +658,9 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type AccountChange = components['schemas']['AccountChange'];
+export type AccountState = components['schemas']['AccountState'];
+export type AccountView = components['schemas']['AccountView'];
 export type AppState = components['schemas']['AppState'];
 export type ChangeItem = components['schemas']['ChangeItem'];
 export type ChangeKind = components['schemas']['ChangeKind'];
@@ -666,6 +718,50 @@ export type VaultView = components['schemas']['VaultView'];
 export type YearSupport = components['schemas']['YearSupport'];
 export type $defs = Record<string, never>;
 export interface operations {
+    accountGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountView"];
+                };
+            };
+        };
+    };
+    accountChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountView"];
+                };
+            };
+        };
+    };
     aiProviderList: {
         parameters: {
             query?: never;
@@ -942,6 +1038,32 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadView"];
+                };
+            };
+        };
+    };
+    uploadContentSend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uploadId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
