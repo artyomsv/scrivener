@@ -96,7 +96,7 @@ class CopyMarks {
                                 document.uploadId(),
                                 content.flatMap(DocumentContentV1::duplicate)));
             }
-        } while (part.size() == PART);
+        } while (part.size() > PART);
         return papers;
     }
 
@@ -135,7 +135,8 @@ class CopyMarks {
     private void write(
             Tx tx, VaultRef ref, OpenVault open, DocumentId id, Optional<Duplicate> mark) {
         LockedRecord now = documents.one(tx, ref, id).orElseThrow().record();
-        DocumentContentV1 content = records.open(open, DOCUMENT, now).withDuplicate(mark);
+        DocumentContentV1 content = records.open(open, DOCUMENT, now);
+        content = content.withDuplicate(mark.isEmpty() ? mark : content.duplicate());
         records.write(
                 tx,
                 ref,

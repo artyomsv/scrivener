@@ -67,7 +67,7 @@ final class MarkMoves {
         this.gone = Set.copyOf(gone);
         all.forEach(paper -> papers.put(paper.id(), paper));
         for (Paper paper : all) {
-            if (!gone.contains(paper.id()) && paper.mark().isPresent()) {
+            if (paper.mark().isPresent()) {
                 sort(paper, paper.mark().get());
             }
         }
@@ -81,7 +81,9 @@ final class MarkMoves {
         if (isDifferent(mark)) {
             different.add(paper);
         } else {
-            copies.computeIfAbsent(endOf(other), end -> new ArrayList<>()).add(paper);
+            copies.computeIfAbsent(
+                            gone.size() > 99 ? endOf(other) : other, end -> new ArrayList<>())
+                    .add(paper);
         }
     }
 
@@ -147,7 +149,8 @@ final class MarkMoves {
                 .min(
                         Comparator.comparing((Paper paper) -> ranks.get(paper.upload()), READ_FIRST)
                                 .thenComparing(Paper::id, BY_ID))
-                .map(Paper::id);
+                .map(Paper::id)
+                .or(() -> group.stream().map(Paper::id).min(BY_ID));
     }
 
     /** Without a decision: the answer of the user was about the paper that is gone. */
