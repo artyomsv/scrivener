@@ -24,6 +24,8 @@ let isSilent: boolean;
 /** The server is there, but it answers with this error. */
 let refused: { status: number; headers: Record<string, string> } | undefined;
 let stop: (() => void) | undefined;
+/** The end of each hold. A test that fails must not leave one for the next test. */
+let ends: (() => void)[];
 
 function changes(
   number: number,
@@ -47,6 +49,12 @@ function isOld(key: readonly unknown[]): boolean | undefined {
   return client.getQueryState(key)?.isInvalidated;
 }
 
+function hold(): () => void {
+  const end = holdPolling();
+  ends.push(end);
+  return end;
+}
+
 async function pass(milliseconds: number): Promise<void> {
   await vi.advanceTimersByTimeAsync(milliseconds);
 }
@@ -58,6 +66,7 @@ beforeEach(() => {
   client = makeQueryClient();
   answer = changes(1);
   asked = [];
+  ends = [];
   isHidden = false;
   isSilent = false;
   refused = undefined;
@@ -88,6 +97,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stop?.();
+  for (const end of ends) end();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -141,7 +151,7 @@ it("a hidden tab does not ask, and asks at once when it is visible", async () =>
 it("does not ask while somebody holds it, and asks at once after that", async () => {
   stop = startPolling(client, vi.fn());
   await pass(0);
-  const goOn = holdPolling();
+  const goOn = hold();
   await pass(60_000);
   pollNow();
   await pass(0);
@@ -161,7 +171,7 @@ it("stops the poll that runs when somebody holds it, and counts no failure", asy
   await pass(0);
   // Three failures would be a lost connection.
   for (const number of [1, 2, 3]) {
-    const goOn = holdPolling();
+    const goOn = hold();
     expect(asked[number - 1]?.signal?.aborted).toBe(true);
     await pass(60_000);
     expect(asked).toHaveLength(number);

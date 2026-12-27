@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { connection, pollNow, startPolling } from "../api/changes";
+import { connection, holdPolling, pollNow, startPolling } from "../api/changes";
 import { makeQueryClient } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
@@ -9,6 +9,7 @@ import { dropStartReason } from "../session/returnPath";
 import { openPath } from "./browserPage";
 import { logOut } from "./logOut";
 
+vi.mock("../api/changes", { spy: true });
 vi.mock("./browserPage", { spy: true });
 
 let client: QueryClient;
@@ -46,8 +47,10 @@ beforeEach(async () => {
 
 afterEach(() => {
   stop();
-  // The end of the hold, so that the next test starts without one.
-  vi.runOnlyPendingTimers();
+  // A test that fails must not leave its hold for the next test.
+  for (const result of vi.mocked(holdPolling).mock.results) {
+    if (result.type === "return") result.value();
+  }
   vi.useRealTimers();
   dropStartReason();
 });
