@@ -3,6 +3,7 @@ package docvault.service.deletion;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.deletion.dao.DeletionPickDao;
+import docvault.service.storage.TestStorage;
 
 /** Time that passes, and then one round of the deletions, for a test of a whole way. */
 public final class DeletionRound {
@@ -39,6 +40,14 @@ public final class DeletionRound {
     public static int letPass(Tx tx, int minutes) {
         tx.update(EARLIER_FILES, statement -> statement.setInt(1, minutes));
         return tx.update(EARLIER, statement -> statement.setInt(1, minutes));
+    }
+
+    /** The small round of the purge, which deletes the files of failed writes. */
+    public static Runnable ofFailedWrites(Sql sql, TestStorage storage) {
+        ObjectPurge purge = TestPurge.purge(sql, storage.memory, storage.deleted, () -> true);
+        // The first step is the daily round.
+        purge.step();
+        return purge::step;
     }
 
     /** The service does not start its rounds in a test of Quarkus. */

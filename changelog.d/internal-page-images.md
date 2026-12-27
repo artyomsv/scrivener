@@ -1,0 +1,1 @@
+- `docproc` can make the picture of each page: upright, max 2,000 pixels and 2 MB, and without camera data. The program does not start it yet, because the OCR engine is missing.
