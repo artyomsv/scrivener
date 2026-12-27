@@ -355,7 +355,7 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 }
 ```
 
-- The real start of a GitHub schedule can be hours late (measured: planned 03:17, median 12:44 UTC). So no rule depends on the time.
+- The real start of a GitHub schedule can be hours late (measured: planned 03:17, median 12:44 UTC). This is a known limit of GitHub. On 27.12.2026 the full run started 6 h 34 min late, and `ci.yml` and `images.yml` 6 h 46 min. So no rule depends on the time. A red full run still has an owner on the day of its result. A release never waits for the clock: a person starts the full run by hand.
 - A CRITICAL finding of `image-rescan` with a fixed version starts `bases.yml` by hand on the same day.
 
 ### 4.7 `watch.yml`
