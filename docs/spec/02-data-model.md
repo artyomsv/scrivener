@@ -244,6 +244,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `AgentRunDao`, `ProposalDao`, `OpenQuestionDao` | same names | app |
 | `PeriodDao`, `FilingDao`, `FrozenFilingDao` | same names | app |
 | `RowDeletionDao` | `upload`, `document`: locks and IDs for their deletion | app |
+| `CopyMarkDao` | `document`, `upload`: many at once, also without a data key, for the marks of the copies (05, section 11.3) | app |
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |

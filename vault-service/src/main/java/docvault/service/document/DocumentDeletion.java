@@ -28,13 +28,14 @@ import java.util.stream.Collectors;
 /**
  * A person deletes a document or an upload (docs/spec/05, section 19.2). One transaction takes the
  * keys and the rows. The files and the entry in the delete list follow in {@code DeletionRun}, so
- * no request waits for S3. It opens no record that goes: a damaged one can be deleted too.
+ * no request waits for S3. A damaged record can be deleted too.
  */
 @Singleton
 class DocumentDeletion {
 
     private final RequestVault vault;
     private final Vaults vaults;
+    private final CopyMarks marks;
     private final RowDeletion rows;
     private final RowDeletionDao dao;
     private final Deletions deletions;
@@ -46,6 +47,7 @@ class DocumentDeletion {
     DocumentDeletion(
             RequestVault vault,
             Vaults vaults,
+            CopyMarks marks,
             RowDeletion rows,
             RowDeletionDao dao,
             Deletions deletions,
@@ -54,6 +56,7 @@ class DocumentDeletion {
             Event<RowsGone> gone) {
         this.vault = vault;
         this.vaults = vaults;
+        this.marks = marks;
         this.rows = rows;
         this.dao = dao;
         this.deletions = deletions;
@@ -76,6 +79,7 @@ class DocumentDeletion {
                     dao.versionOf(tx, ref, id).equals(Optional.of(seen.version()))
                             && isLast == seen.isLast());
             requireNotFrozen(tx, ref, open, List.of(id.value()), seen.isFrozenConfirmed());
+            marks.move(tx, ref, open, Set.of(id));
             Optional<UploadId> upload = rows.delete(tx, ref, id);
             log(tx, List.of(id.value()));
             deletions.rowsGo(tx, ref, DeletionTarget.DOCUMENT, id.value());
@@ -95,6 +99,7 @@ class DocumentDeletion {
             List<UUID> all = dao.documentsOf(tx, ref, id);
             requireSeen(version == seen.version() && all.size() == seen.documents());
             requireNotFrozen(tx, ref, open, all, seen.isFrozenConfirmed());
+            marks.move(tx, ref, open, idsOf(all));
             rows.delete(tx, ref, id);
             log(tx, all);
             // Its entry in the delete list takes all its documents along.
@@ -122,11 +127,14 @@ class DocumentDeletion {
         if (isConfirmed || documents.isEmpty()) {
             return;
         }
-        Set<DocumentId> ids =
-                documents.stream().map(DocumentId::new).collect(Collectors.toUnmodifiableSet());
+        Set<DocumentId> ids = idsOf(documents);
         if (uses.stream().anyMatch(use -> use.isAnyFrozen(tx, ref, open, ids))) {
             throw new Refusal(ErrorCode.USED_IN_FROZEN_RETURN);
         }
+    }
+
+    private static Set<DocumentId> idsOf(List<UUID> documents) {
+        return documents.stream().map(DocumentId::new).collect(Collectors.toUnmodifiableSet());
     }
 
     /** An upload without a document was never a document of the person, so it gets no line. */

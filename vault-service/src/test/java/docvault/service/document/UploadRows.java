@@ -7,6 +7,7 @@ import docvault.service.db.Tx;
 import docvault.service.deletion.DeletionTarget;
 import docvault.service.deletion.Deletions;
 import docvault.service.deletion.dao.DeletionTaskDao;
+import docvault.service.document.DocumentContentV1.Duplicate;
 import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.dao.DocumentDao;
@@ -146,6 +147,11 @@ public final class UploadRows {
 
     /** One more document of this upload. */
     static UUID addDocument(Tx tx, UploadId upload) {
+        return addDocument(tx, upload, Optional.empty());
+    }
+
+    /** The same with this mark. */
+    static UUID addDocument(Tx tx, UploadId upload, Optional<Duplicate> mark) {
         VaultRef vault = TestVaults.mine(tx);
         UUID id = UUID.randomUUID();
         DocumentContentV1 content =
@@ -161,7 +167,7 @@ public final class UploadRows {
                         Optional.empty(),
                         Optional.empty(),
                         Optional.empty(),
-                        Optional.empty(),
+                        mark,
                         Optional.empty(),
                         Optional.empty());
         byte[] locked = TestKeys.lockNew(tx, vault, new DocumentFormat(), id, content);
