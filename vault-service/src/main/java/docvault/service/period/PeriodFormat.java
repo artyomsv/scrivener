@@ -3,6 +3,8 @@ package docvault.service.period;
 import docvault.service.content.ContentRefusedException;
 import docvault.service.content.PaddedJson;
 import docvault.service.content.RecordFormat;
+import java.util.Optional;
+import java.util.UUID;
 
 /** The locked content of {@code vault.period} (part 02, section 9). */
 public final class PeriodFormat implements RecordFormat<PeriodContentV1> {
@@ -10,6 +12,11 @@ public final class PeriodFormat implements RecordFormat<PeriodContentV1> {
     @Override
     public String recordType() {
         return "period";
+    }
+
+    @Override
+    public Optional<UUID> parentOf(PeriodContentV1 content) {
+        return Optional.empty();
     }
 
     @Override

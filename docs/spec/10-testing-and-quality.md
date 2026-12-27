@@ -181,7 +181,7 @@ If B has a locked vault, a `V` route may answer 423 `vault_locked`; it must be t
 | T-ISO-04 | **Wall 2 alone.** As `docvault_app`, without the DAO filter: `SELECT *` on each V and U table gives 0 rows of A when B is set, and 0 rows when nobody is set. INSERT, UPDATE and DELETE on rows of A change 0 rows or are refused | 2 |
 | T-ISO-05 | Pool with one connection: A, then B, then nobody, also after an error and after a rollback in between | 2 |
 | T-ISO-06 | A new row with the vault ID of A, made as B, is refused by DAO and by the database | 2 |
-| T-ISO-07 | **Wall 3 alone.** A locked record of A, copied by the owner role into the vault of B, does not open. Two exchanged records inside one vault do not open | 2 |
+| T-ISO-07 | **Wall 3 alone.** A locked record of A, copied by the owner role into the vault of B, does not open. Two exchanged records inside one vault do not open. A record that is moved below another row of its vault is refused (part 02, section 10.1) | 2 |
 | T-ISO-08 | `docvault_worker` can read only its named columns; each `locked_` and `sealed_` column is refused. `docvault_app` cannot UPDATE or DELETE `audit.access_log`. `docvault_logclean` can delete only old rows | 2 |
 | T-ISO-09 | `/internal` and `/job` do not answer on the public port, and `/api` not on the internal port. A user token is refused on `/internal`, a runner token on `/api`. A job token reads only the inputs of its own job and attempt | 3 |
 

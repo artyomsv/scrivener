@@ -3,6 +3,8 @@ package docvault.service.search;
 import docvault.service.content.ContentRefusedException;
 import docvault.service.content.PaddedJson;
 import docvault.service.content.RecordFormat;
+import java.util.Optional;
+import java.util.UUID;
 
 /** The locked content of {@code vault.index_snapshot} (part 02, section 9). */
 public final class IndexSnapshotFormat implements RecordFormat<IndexSnapshotContentV1> {
@@ -10,6 +12,11 @@ public final class IndexSnapshotFormat implements RecordFormat<IndexSnapshotCont
     @Override
     public String recordType() {
         return "index_snapshot";
+    }
+
+    @Override
+    public Optional<UUID> parentOf(IndexSnapshotContentV1 content) {
+        return Optional.empty();
     }
 
     @Override
