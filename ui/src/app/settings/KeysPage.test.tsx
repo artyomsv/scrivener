@@ -293,7 +293,7 @@ it("a poll that says LOCKED takes all names away, also from the memory", async (
         .map(({ state }) => state.data),
     );
   await show();
-  await screen.findByText("TEST drawer");
+  await rows();
   expect(memory()).toContain("TEST drawer");
 
   const { label, ...code } = CODE;
