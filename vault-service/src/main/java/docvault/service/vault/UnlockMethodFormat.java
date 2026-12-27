@@ -3,6 +3,8 @@ package docvault.service.vault;
 import docvault.service.content.ContentRefusedException;
 import docvault.service.content.PaddedJson;
 import docvault.service.content.RecordFormat;
+import java.util.Optional;
+import java.util.UUID;
 
 /** The locked content of {@code vault.unlock_method} (part 02, section 9). */
 public final class UnlockMethodFormat implements RecordFormat<UnlockMethodContentV1> {
@@ -10,6 +12,11 @@ public final class UnlockMethodFormat implements RecordFormat<UnlockMethodConten
     @Override
     public String recordType() {
         return "unlock_method";
+    }
+
+    @Override
+    public Optional<UUID> parentOf(UnlockMethodContentV1 content) {
+        return Optional.empty();
     }
 
     @Override

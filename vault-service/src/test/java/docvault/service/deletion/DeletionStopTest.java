@@ -91,26 +91,6 @@ class DeletionStopTest {
         assertEquals(1, test.list.entries.size());
     }
 
-    /** From the version before, or from a feature that has no files: only the entry is left. */
-    @ParameterizedTest
-    @EnumSource(names = {"UPLOAD", "DOCUMENT"})
-    void aTaskThatWaitsOnlyForItsEntryEnds(DeletionTarget target) {
-        String user = test.users.add();
-        test.plan(user, target, UUID.randomUUID());
-        test.users.asUser(
-                user,
-                tx ->
-                        tx.update(
-                                "UPDATE vault.deletion_task SET step = 'OBJECTS', state ="
-                                        + " 'RUNNING'",
-                                Binder.NONE));
-
-        test.run().round();
-
-        assertEquals(List.of("LISTED DONE"), test.states(user));
-        assertEquals(1, test.list.entries.size());
-    }
-
     /**
      * Else UnknownFiles could find an empty bucket and a complete file in the database, when a user
      * deletes the last document (docs/spec/02, section 12.3).
@@ -134,6 +114,26 @@ class DeletionStopTest {
 
         assertEquals(List.of("DELETE_PENDING"), states);
         assertTrue(test.store.files.isEmpty());
+    }
+
+    /** From the version before, or from a feature that has no files: only the entry is left. */
+    @ParameterizedTest
+    @EnumSource(names = {"UPLOAD", "DOCUMENT"})
+    void aTaskThatWaitsOnlyForItsEntryEnds(DeletionTarget target) {
+        String user = test.users.add();
+        test.plan(user, target, UUID.randomUUID());
+        test.users.asUser(
+                user,
+                tx ->
+                        tx.update(
+                                "UPDATE vault.deletion_task SET step = 'OBJECTS', state ="
+                                        + " 'RUNNING'",
+                                Binder.NONE));
+
+        test.run().round();
+
+        assertEquals(List.of("LISTED DONE"), test.states(user));
+        assertEquals(1, test.list.entries.size());
     }
 
     /** The lock of the instance can move while the old one still works. */

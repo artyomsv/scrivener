@@ -10,6 +10,7 @@ import java.util.UUID;
 /**
  * The content of a document (part 02, section 9; part 05, section 8.1).
  *
+ * @param uploadId the upload of this document. The same as the readable column
  * @param firstPage only after {@code SCAN}, as the last page. Before that, all pages
  * @param namedByPerson a new reading then never changes the name
  * @param type the ID of the document type
@@ -21,6 +22,7 @@ import java.util.UUID;
  */
 // holds content
 public record DocumentContentV1(
+        UUID uploadId,
         Optional<Integer> firstPage,
         Optional<Integer> lastPage,
         String name,
@@ -115,6 +117,7 @@ public record DocumentContentV1(
     }
 
     public DocumentContentV1 {
+        Objects.requireNonNull(uploadId);
         Objects.requireNonNull(firstPage);
         Objects.requireNonNull(lastPage);
         Objects.requireNonNull(name);

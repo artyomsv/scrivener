@@ -3,9 +3,11 @@ package docvault.service.storage;
 import docvault.service.db.Sql;
 import docvault.service.storage.dao.FileCheckDao;
 import docvault.service.storage.dao.InstallationDao;
+import docvault.service.storage.dao.UnknownObjectDao;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** The questions of {@link UnknownFiles} to the database. */
@@ -26,14 +28,26 @@ interface GarbageRows {
     /** Permits only so many files from now on. A lower permission stays. */
     void lowerPermission(int permitted);
 
-    /** The whole bucket was counted now. */
-    void setCounted();
+    /**
+     * Since when each of these files has no row. Empty when the last full count is older than this
+     * gap: then all times start again.
+     */
+    Map<ObjectName, Instant> remembered(Duration gap);
+
+    /**
+     * The whole bucket was counted now.
+     *
+     * @param kept these are remembered already, and their time stays. Each other name is forgotten
+     * @param fresh these are remembered from now on
+     */
+    void setCounted(long withoutRow, List<ObjectName> kept, List<ObjectName> fresh);
 
     /** True when the last full count is older than this. */
     boolean isCountLate(Duration age);
 
     /** Each question is a transaction of its own, so none is open while S3 works. */
-    record InDatabase(Sql sql, FileCheckDao files, InstallationDao installation)
+    record InDatabase(
+            Sql sql, FileCheckDao files, InstallationDao installation, UnknownObjectDao unknown)
             implements GarbageRows {
 
         @Override
@@ -67,8 +81,18 @@ interface GarbageRows {
         }
 
         @Override
-        public void setCounted() {
-            sql.asWorker(installation::setGarbageCounted);
+        public Map<ObjectName, Instant> remembered(Duration gap) {
+            return sql.asWorker(
+                    tx -> installation.isGarbageCountLate(tx, gap) ? Map.of() : unknown.all(tx));
+        }
+
+        @Override
+        public void setCounted(long withoutRow, List<ObjectName> kept, List<ObjectName> fresh) {
+            sql.asWorker(tx -> {
+                unknown.keepOnly(tx, kept);
+                unknown.add(tx, fresh);
+                return installation.setGarbageCounted(tx, withoutRow);
+            });
         }
 
         @Override
