@@ -100,7 +100,7 @@ public record CatalogueEntry(
             Objects.requireNonNull(text);
             Objects.requireNonNull(money);
             Objects.requireNonNull(state);
-            if (fieldId.isBlank()) {
+            if (fieldId.isEmpty()) {
                 throw new IllegalArgumentException("a value has a field");
             }
             if (text.isBlank() && state != ValueState.UNCLEAR) {

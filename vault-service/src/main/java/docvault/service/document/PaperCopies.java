@@ -51,7 +51,8 @@ final class PaperCopies {
             }
         }
         // The first paper of a group counts as long as it is there. Its copies never do.
-        counting.replaceAll((end, best) -> isFirst(end) ? papers.get(end) : best);
+        counting.replaceAll((end, best) ->
+                isFirst(end) && isRead(best) && isRead(papers.get(end)) ? papers.get(end) : best);
     }
 
     /**
@@ -63,7 +64,7 @@ final class PaperCopies {
         }
         // An answer about a paper that cannot count is no answer about the one that does.
         boolean isDecided =
-                firstOf(paper).map(papers::get).filter(PaperCopies::canCount).isPresent()
+                firstOf(paper).map(papers::get).isPresent()
                         && paper.duplicate().flatMap(Duplicate::decision).isPresent();
         return isDecided ? Part.SAME : Part.OPEN;
     }
