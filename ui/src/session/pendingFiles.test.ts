@@ -124,6 +124,33 @@ describe("the queue", () => {
     expect(new Set(keysOfCalls()).size).toBe(4);
   });
 
+  it("a file that the page has refused is in the list, and nothing sends it", async () => {
+    const problem = { status: 0, code: "file_empty" };
+    const [bad, good] = ["TEST-1.pdf", "TEST-2.pdf"].map(
+      (name) => new File(["TEST"], name),
+    );
+    if (bad === undefined || good === undefined) throw new Error("No file");
+    sendFiles(
+      [
+        { file: bad, problem },
+        { file: good, mediaType: "application/pdf" },
+      ],
+      MARK,
+    );
+    await wait();
+    expect(states()).toEqual(["REFUSED", "SENDING"]);
+    expect(pendingFiles()[0]?.problem).toEqual(problem);
+    expect(announcements().map(({ body }) => body)).toEqual([
+      expect.stringContaining("TEST-2.pdf"),
+    ]);
+    expect(countUnsent(pendingFiles())).toBe(1);
+    // It is no waiting file, so a lock does not start it.
+    setLockedPage({ isLocked: true });
+    endPageLock();
+    await wait();
+    expect(announcements()).toHaveLength(1);
+  });
+
   it("only the first request of an import counts as an action of the user", async () => {
     choose(4);
     await wait();

@@ -1,0 +1,101 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en\n"
+
+#. js-lingui-explicit-id
+msgid "upload.title"
+msgstr "Upload documents"
+
+#. js-lingui-explicit-id
+msgid "upload.drop"
+msgstr "Put your papers here"
+
+#. js-lingui-explicit-id
+msgid "upload.limits"
+msgstr "PDF, JPEG, PNG. Max {megabytes} MB and {pages} pages per file, {files} files at once."
+
+#. js-lingui-explicit-id
+msgid "upload.choose"
+msgstr "Choose files"
+
+#. js-lingui-explicit-id
+msgid "upload.photo"
+msgstr "Take a photo"
+
+#. js-lingui-explicit-id
+msgid "upload.photo_hint"
+msgstr "One photo is one page. Scan a letter with several pages to one PDF."
+
+#. js-lingui-explicit-id
+msgid "upload.list"
+msgstr "Chosen files"
+
+#. js-lingui-explicit-id
+msgid "upload.waits"
+msgstr "Waits. {files} files are sent at the same time"
+
+#. js-lingui-explicit-id
+msgid "upload.sending"
+msgstr "Sending, {percent}%"
+
+#. js-lingui-explicit-id
+msgid "upload.lost"
+msgstr "Not sent yet. The page tries again by itself."
+
+#. js-lingui-explicit-id
+msgid "upload.stored"
+msgstr "Stored. Not read yet"
+
+#. js-lingui-explicit-id
+msgid "upload.refused"
+msgstr "Not sent. {reason}"
+
+#. js-lingui-explicit-id
+msgid "upload.too_large"
+msgstr "This file is larger than {megabytes} MB."
+
+#. js-lingui-explicit-id
+msgid "upload.file_empty"
+msgstr "This file is empty."
+
+#. js-lingui-explicit-id
+msgid "upload.file_heic"
+msgstr "This is a HEIC photo. Set the camera to JPEG, or send a PDF."
+
+#. js-lingui-explicit-id
+msgid "upload.file_changed"
+msgstr "The device cannot read this file any more. Choose it again."
+
+#. js-lingui-explicit-id
+msgid "upload.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+msgid "upload.cancel_file"
+msgstr "Cancel {name}"
+
+#. js-lingui-explicit-id
+msgid "upload.remove"
+msgstr "Remove"
+
+#. js-lingui-explicit-id
+msgid "upload.remove_file"
+msgstr "Remove {name}"
+
+#. js-lingui-explicit-id
+msgid "upload.sum"
+msgstr "{sent} of {all} sent. {refused} refused."
+
+#. js-lingui-explicit-id
+msgid "upload.too_many"
+msgstr "Max {files} files at once. No file was taken."
+
+#. js-lingui-explicit-id
+msgid "upload.too_many_help"
+msgstr "Choose fewer files."
+
+#. js-lingui-explicit-id
+msgid "upload.done"
+msgstr "Done"

@@ -717,7 +717,7 @@ Desktop
 4. File list: name, size, progress, state, one reason if refused, "Remove".
 5. Sum line: "0 of 0 sent. 0 refused." and the time estimate.
 
-Checks in the browser before the first request: number of files, size, not empty, first bytes are PDF, JPEG or PNG. A refused file stays in the list with its reason and does not stop the others. HEIC gets its own text: "This is a HEIC photo. Set the camera to JPEG, or send a PDF."
+Checks in the browser before the first request: number of files, size, not empty, first bytes are PDF, JPEG or PNG. A refused file stays in the list with its reason and does not stop the others. HEIC gets its own text: "This is a HEIC photo. Set the camera to JPEG, or send a PDF." An empty file: "This file is empty." With more files than L13 in one choice, none is taken, and the limit stands at the top. The codes `file_empty`, `file_heic` and `file_changed` are only of the page.
 
 ```mermaid
 stateDiagram-v2
@@ -1469,7 +1469,7 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 ## 17. Languages and formats
 
 - **Library:** Lingui 6, messages compiled at build time. It passes the CSP without `eval` (spike 1 and `ci/component-page.sh`). Second choice: i18next.
-- **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys. The folders `en` and `de` beside them hold the texts that come with their page: `unlockTexts.po`, `setupTexts.po` and `settingsTexts.po`. A page and its texts load together, and a change of the language loads them again. A test finds a key that is used without its texts. Pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
+- **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys. The folders `en` and `de` beside them hold the texts that come with their page: `unlockTexts.po`, `setupTexts.po`, `settingsTexts.po` and `documentsTexts.po`. A page and its texts load together, and a change of the language loads them again. A test finds a key that is used without its texts. Pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
 - **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `list.*` (tables and lists), `unit.*`.
 - **CI fails** if a key is missing in one language, if a code of README 10.3, 11.1, 11.2 or 18 has no text, or if a component has a fixed text.
