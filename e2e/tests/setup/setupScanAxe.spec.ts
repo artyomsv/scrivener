@@ -59,14 +59,17 @@ async function useTestCamera(page: Page): Promise<void> {
 }
 
 /** The reference has no state with an open camera. So a person looks at the built page alone. */
-async function takePictures(page: Page): Promise<void> {
+async function takePictures(page: Page, language: string): Promise<void> {
   for (const picture of referencePictures("p02", "ready")) {
     const { device, theme, width, height } = picture;
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await showWholePage(page);
     await takePicture(page, {
-      path: path.join(PICTURES, `p02-camera-${device}-${theme}.png`),
+      path: path.join(
+        PICTURES,
+        `p02-camera-${language}-${device}-${theme}.png`,
+      ),
       fullPage: true,
       animations: "disabled",
       scale: "css",
@@ -106,7 +109,7 @@ for (const language of ["en", "de"] as const) {
           )
           .toBe(640);
 
-        if (language === "en") await takePictures(page);
+        await takePictures(page, language);
         expect(await pageFaults(page, "P02")).toEqual([]);
 
         // Else the checks looked at a page without the camera.
