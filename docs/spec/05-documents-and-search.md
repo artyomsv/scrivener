@@ -160,7 +160,7 @@ After the last byte, one transaction:
 3. Store the data key of the file, mark the stored object as finished.
 4. Write the upload content with hash, true size and state.
 5. Insert one document over all pages (8.1).
-6. If the file is not an exact duplicate (11.1), create the job `SCAN`. The state is then `READING`, else `STORED`.
+6. If the file is not an exact duplicate (11.1), create the job `SCAN`. The state is then `READING`, else `STORED`. Not built yet: the job comes with artyomsv/scrivener#378 and the check for a duplicate with artyomsv/scrivener#481. Until then the state is always `STORED`.
 7. Write `UPLOAD_STORED` to the access log.
 
 Then the service adds the document to the index and the change feed.

@@ -87,8 +87,9 @@ class UploadContentLimitsTest {
         String id = browser.announced(9);
 
         try (SlowUpload upload = new SlowUpload(browser, id, 50_000_001, UploadRows.content())) {
-            String answer = upload.answer(Duration.ofSeconds(20)).orElseThrow();
+            String answer = upload.refusal();
             assertTrue(answer.startsWith("HTTP/1.1 413"), answer);
+            assertTrue(answer.contains("\"code\":\"file_too_large\""), answer);
         }
         assertEquals("v1, 0, PLANNED", state(id));
     }
@@ -114,6 +115,11 @@ class UploadContentLimitsTest {
         assertEquals(NOT_STORED, state(id));
     }
 
+    /**
+     * Two places refuse here: the service, which reads the row of the vault again after the wait,
+     * and the trigger of the database, which takes no data key of an old epoch. This test does not
+     * tell them apart.
+     */
     @Test
     void aNewKeyOfTheVaultRefusesTheContentThatWaited() throws Exception {
         String id = browser.announced(9);
