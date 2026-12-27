@@ -9,11 +9,9 @@ import docvault.service.log.LogLines;
 import io.vertx.core.json.JsonObject;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,7 +23,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 @Covers("NFR-55")
 class UnknownFilesTest {
 
-    private static final Instant NOW = Instant.EPOCH.plus(Duration.ofDays(100));
+    private static final Instant NOW = MemoryGarbageRows.NOW;
     private static final Duration OLD = Duration.ofDays(8);
     private static final Duration YOUNG = Duration.ofDays(6);
 
@@ -40,34 +38,20 @@ class UnknownFilesTest {
                     "withoutRow",
                     "due",
                     "otherKeys",
+                    "leftOut",
                     "failureCode");
 
-    /** The rows of the database. */
-    private static final class MemoryRows implements UnknownFiles.Rows {
-        private final Set<ObjectName> names = new HashSet<>();
-        private boolean hasStored = true;
-        private Runnable beforeQuestion = () -> {};
-
-        @Override
-        public Instant now() {
-            return NOW;
-        }
-
-        @Override
-        public Set<ObjectName> known(List<ObjectName> asked) {
-            beforeQuestion.run();
-            return asked.stream().filter(names::contains).collect(Collectors.toSet());
-        }
-
-        @Override
-        public boolean hasStored() {
-            return hasStored;
-        }
-    }
-
     private final MemoryFileList bucket = new MemoryFileList();
-    private final MemoryRows rows = new MemoryRows();
-    private final UnknownFiles files = new UnknownFiles(rows, () -> bucket);
+    private final MemoryGarbageRows rows = new MemoryGarbageRows();
+
+    /** A deletion would be a fault: the flag is off in this class. */
+    private final UnknownFiles files =
+            new UnknownFiles(
+                    rows,
+                    () -> bucket,
+                    () -> {
+                        throw new IllegalStateException("nothing may be deleted");
+                    });
 
     @ParameterizedTest
     @CsvSource({"0, 3", "15, 3", "399, 3", "400, 4", "1999, 19", "2000, 20", "100000, 20"})
@@ -98,8 +82,8 @@ class UnknownFilesTest {
     @Test
     void onlyAFileOlderThanSevenDaysIsDue() {
         addKnown(1);
-        bucket.add(NOW, Duration.ofDays(7));
-        bucket.add(NOW, Duration.ofDays(7).plusSeconds(1));
+        add(Duration.ofDays(7));
+        add(Duration.ofDays(7).plusSeconds(1));
 
         assertEquals("object_garbage_counted 3 2 1 0 null", counted());
     }
@@ -200,6 +184,19 @@ class UnknownFilesTest {
         assertEquals("object_garbage_stopped 0 0 0 2 storage_empty", counted());
     }
 
+    /** Its row leaves the state STORED before its file goes. DeletionStopTest proves this order. */
+    @Test
+    void theLastDocumentThatGoesDuringTheListIsNoEmptyStorage() {
+        addKnown(1);
+        bucket.beforePage =
+                page -> {
+                    rows.hasStored = false;
+                    bucket.files.clear();
+                };
+
+        assertEquals("object_garbage_counted 0 0 0 0 null", counted());
+    }
+
     @Test
     void aNewInstallationIsEmptyAndGood() {
         rows.hasStored = false;
@@ -232,9 +229,14 @@ class UnknownFilesTest {
         }
     }
 
+    /** Its row is missing for as long as the file is there. UnknownFilesWaitTest has the other. */
+    private void add(Duration age) {
+        rows.since.put(bucket.add(NOW, age), NOW.minus(age));
+    }
+
     private void addUnknown(int number, Duration age) {
         for (int index = 0; index < number; index++) {
-            bucket.add(NOW, age);
+            add(age);
         }
     }
 

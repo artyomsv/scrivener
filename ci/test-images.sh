@@ -300,6 +300,17 @@ test_ops_tools() {
         echo TEST-text | age -e -i /tmp/TEST-key | age -d -i /tmp/TEST-key' 2>&1 | xargs)"
 }
 
+# Where the text of the file is after the end of a container: the log, the files or the settings. The export has
+# the image and the writable layer, but no folder in memory. A place that cannot be read is never clean.
+traces() { # container
+  local place
+  for place in logs export inspect; do
+    docker "$place" "$1" >"$work/trace" 2>&1 || echo "$place failed"
+    if grep -aq 'CANARY-text' "$work/trace"; then echo "$place"; fi
+  done
+  rm "$work/trace"
+}
+
 # The words of part 04, section 15.2 for the work container, without the read-only root. The settings of the
 # runner have their own tests. Sets "container" and "ended", the exit code.
 run_docproc() { # certificate, word for docker run...
@@ -330,12 +341,12 @@ open(folder + "/TEST.date", "w").write(("ClamAV-VDB:TEST:1:1:90:TEST:TEST:TEST:"
 }
 
 # The fake gateway of docproc/tests, with the Python of the image. Sets "gateway".
-start_job_gateway() {
+start_job_gateway() { # word of tests/image_gateway.py...
   local samples=job-contract/src/test/resources/samples try
   if [[ -n ${gateway:-} ]]; then docker rm --force "$gateway" >/dev/null; fi
   gateway=$(docker run --detach --network "$job_network" --network-alias gateway --entrypoint python \
     --env PYTHONPATH=/test:/app --volume "$PWD/docproc/tests:/test/tests:ro" --volume "$PWD/$samples:/$samples:ro" \
-    --volume "$work/unit:/unit:ro" docproc:local -m tests.image_gateway /unit)
+    --volume "$work/unit:/unit:ro" docproc:local -m tests.image_gateway /unit "$@")
   containers+=("$gateway")
   for ((try = 0; try < 60; try++)); do
     if docker logs "$gateway" 2>&1 | grep -c '^listening$' >/dev/null; then return; fi
@@ -360,6 +371,10 @@ for name in sys.argv[1:]:
   local installer='
 import glob
 print(*glob.glob("/usr/local/bin/pip*"), *glob.glob("/usr/local/lib/python3*/site-packages/pip*"))'
+  local starts='
+import os, pathlib, sysconfig
+print([name for name in os.listdir("/opt/venv/bin") if not name.startswith("python")],
+      [file.parent.name for file in pathlib.Path(sysconfig.get_path("purelib")).rglob("__main__.py")])'
   local licences='
 import os, pathlib, re, sysconfig
 folders = sorted(pathlib.Path(sysconfig.get_path("purelib")).glob("*.dist-info"))
@@ -378,8 +393,15 @@ print(*sorted(os.listdir("/licenses/libraries")), sep="\n")'
     "Python $(awk '$1 == "python" { sub(/-.*/, "", $2); print $2 }' deploy/images.lock)" "$(in_image docproc python --version)"
   same "docproc: Python is the one of ci/tools.lock" \
     "Python $(sed -nE 's/^python .*cpython-([0-9.]+)%2B.*/\1/p' ci/tools.lock)" "$(in_image docproc python --version)"
+  same "docproc: no package has a start program" "[] []" "$(in_image docproc python -c "$starts")"
+  same "planted fault: a start program is found" "['TEST-start'] ['PIL']" \
+    "$(docker run --rm --network none --volume /dev/null:/opt/venv/bin/TEST-start:ro \
+      --volume /dev/null:/opt/venv/lib/python3.13/site-packages/PIL/__main__.py:ro --entrypoint python docproc:local -c "$starts" 2>&1 || true)"
   same "docproc: nobody can install a package" "/opt/venv/bin/python: No module named pip" "$(in_image docproc python -m pip)"
   same "docproc: no installer of the base is left" "" "$(in_image docproc python -c "$installer")"
+  # Pillow can be built with these two. The first is under the GPL and the second under the LGPL.
+  same "docproc: Pillow has no part under the GPL" "False False True" \
+    "$(in_image docproc python -c "from PIL import features; print(*map(features.check, ('libimagequant', 'fribidi', 'libjpeg_turbo')))")"
   # An engine for scripts would be a word in this list.
   same "docproc: PDFium starts and runs no script" "()" \
     "$(in_image docproc python -c "import pypdfium2; print(pypdfium2.PDFIUM_INFO.flags)")"
@@ -390,7 +412,7 @@ print(os.environ["LANG"], locale.setlocale(locale.LC_ALL, "") and locale.nl_lang
   same "docproc: no public certificate is in the image" 0 \
     "$(in_image docproc python -c 'import ssl; print(len(ssl.create_default_context().get_ca_certs()))')"
   # The packages without a licence text in their folder. "docproc.Dockerfile" adds the text of each.
-  same "docproc: each package has its licence text" $'10 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
+  same "docproc: each package has its licence text" $'11 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
     "$(in_image docproc python -c "$licences")"
 
   # With another list, a file could switch a signature off. The tests have such a list.
@@ -398,6 +420,13 @@ print(os.environ["LANG"], locale.setlocale(locale.LC_ALL, "") and locale.nl_lang
     "('main.cvd', 'daily.cvd', 'bytecode.cvd') daily.cvd ('--fail-if-cvd-older-than=7', '--official-db-only=yes')" \
     "$(in_image docproc python -c 'from docproc.signature_set import *; print(NAMES, DATED, OPTIONS)')"
 
+  same "docproc: the worker of the pictures draws a page" '["image/png", 1414, 2000, 0]' \
+    "$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --memory-swap 1g \
+      --volume "$PWD/testdata/made:/files:ro" --entrypoint python docproc:local -c "import json, subprocess, sys
+words = ['/files/TEST-letter.pdf', '1', '-1', '100000000', '2000', str(2**31)]
+done = subprocess.run([sys.executable, '-m', 'docproc.image_worker', *words], capture_output=True, check=True)
+found = json.loads(done.stdout.splitlines()[1])
+print(json.dumps([found['type'], found['width'], found['height'], found['turned']]))" 2>&1 || true)"
   # The worker that parses is a process of its own, so it must also start in the image.
   same "docproc: the pdf worker reads a file" '["application/pdf", 2, [true, true]]' \
     "$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --memory-swap 1g \
@@ -436,6 +465,17 @@ print(json.dumps([found['mediaType'], found['pageCount'], [page['textLayer'] for
   run_docproc "$work/unit/unit.crt" --read-only --volume "$work/signatures:/signatures:ro"
   same "docproc with its shipped list refuses signatures of another name" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
 
+  # The part of T-CAN-02 for a page that needs no engine.
+  start_job_gateway page
+  run_docproc "$work/unit/unit.crt" --volume "$PWD/docproc/tests/page_program.py:/app/docproc/__main__.py:ro"
+  same "docproc reads a page and sends its text and its picture only locked" \
+    $'0 listening\nPOST /job/v1/key\nGET /job/v1/inputs/1\nPUT /job/v1/outputs/1\nPUT /job/v1/outputs/2\nPOST /job/v1/result\nok' \
+    "$ended $(docker logs "$gateway" 2>&1)"
+  same "no text of the page is in the log, the layer or the settings" "" "$(traces "$container")"
+  same "docproc prints nothing for a page, and writes no file, also no picture" " " \
+    "$(docker logs "$container" 2>&1) $(docker diff "$container" 2>&1)"
+  same "docproc has no volume of its own" "[]" "$(docker inspect --format '{{json .Mounts}}' "$container" | jq -c '[.[] | select(.Type == "volume")]')"
+
   start_job_gateway
   run_docproc "$work/unit/other.crt" --read-only
   same "docproc sends nothing to the gateway of another unit" "1 listening" "$ended $(docker logs "$gateway" 2>&1)"
@@ -446,6 +486,12 @@ print(json.dumps([found['mediaType'], found['pageCount'], [page['textLayer'] for
   containers+=("$container")
   docker wait "$container" >/dev/null
   same "a planted text and a planted file are found" "TEST A /TEST" "$(docker logs "$container") $(docker diff "$container")"
+  container=$(docker run --detach --network none --user 0 --env TEST=CANARY-text --entrypoint python docproc:local \
+    -c 'print("CANARY-text"); print("CANARY-text", file=open("/TEST", "w"))')
+  containers+=("$container")
+  docker wait "$container" >/dev/null
+  same "planted fault: the text is found at each place" $'logs\nexport\ninspect' "$(traces "$container")"
+  same "planted fault: a search that fails is not clean" $'logs failed\nexport failed\ninspect failed' "$(traces TEST-none)"
 }
 
 # Rights, owner and name of each of our files and folders

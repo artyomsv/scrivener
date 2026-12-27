@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.document.TestUploads.Rows;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.dao.FileDeletionDao;
 import docvault.service.vault.dao.VaultRef;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BrokenBarrierException;
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /** A stop between two steps, and two instances at the same time (docs/spec/02, section 14.1). */
 @Covers({"FR-10", "NFR-54", "NFR-55"})
@@ -31,11 +34,11 @@ class DeletionStopTest {
     /** Where the work ends. */
     enum Stop {
         IN_ROWS,
+        BEFORE_LIST,
+        AFTER_LIST,
         BEFORE_FILE,
         AFTER_FILE,
-        AFTER_FILE_ROW,
-        BEFORE_LIST,
-        AFTER_LIST
+        AFTER_FILE_ROW
     }
 
     /**
@@ -46,6 +49,9 @@ class DeletionStopTest {
         private static final long serialVersionUID = 1;
     }
 
+    private static final String STATE =
+            "SELECT state FROM vault.stored_object WHERE object_name = ?";
+
     private final TestDeletions test = new TestDeletions();
 
     @AfterEach
@@ -55,14 +61,15 @@ class DeletionStopTest {
 
     @ParameterizedTest
     @CsvSource({
-        "IN_ROWS, NEW PLANNED, 1 2 6 1 0, true",
-        "BEFORE_FILE, ROWS RUNNING, 0 0 0 1 1, true",
-        "AFTER_FILE, ROWS RUNNING, 0 0 0 1 1, false",
-        "AFTER_FILE_ROW, ROWS RUNNING, 0 0 0 0 0, false",
-        "BEFORE_LIST, OBJECTS RUNNING, 0 0 0 0 0, false",
-        "AFTER_LIST, OBJECTS RUNNING, 0 0 0 0 0, false"
+        "IN_ROWS, NEW PLANNED, 1 2 6 1 0, true, 0",
+        "BEFORE_LIST, ROWS RUNNING, 0 0 0 1 1, true, 0",
+        "AFTER_LIST, ROWS RUNNING, 0 0 0 1 1, true, 1",
+        "BEFORE_FILE, LISTED RUNNING, 0 0 0 1 1, true, 1",
+        "AFTER_FILE, LISTED RUNNING, 0 0 0 1 1, false, 1",
+        "AFTER_FILE_ROW, LISTED RUNNING, 0 0 0 0 0, false, 1"
     })
-    void aRestartFinishesTheWork(Stop stop, String state, String counts, boolean isInStorage) {
+    void aRestartFinishesTheWork(
+            Stop stop, String state, String counts, boolean isInStorage, int entries) {
         String user = test.users.add();
         Rows upload = test.upload(user, 2);
         test.plan(user, DeletionTarget.UPLOAD, upload.upload().value());
@@ -73,6 +80,7 @@ class DeletionStopTest {
         assertEquals(List.of(state), test.states(user));
         assertEquals(counts, test.counts(user));
         assertEquals(isInStorage, test.store.files.containsKey(upload.name()));
+        assertEquals(entries, test.list.entries.size());
 
         clearHooks();
         test.run().round();
@@ -80,6 +88,51 @@ class DeletionStopTest {
         assertEquals(List.of("LISTED DONE"), test.states(user));
         assertEquals("0 0 0 0 0", test.counts(user));
         assertTrue(test.store.files.isEmpty());
+        assertEquals(1, test.list.entries.size());
+    }
+
+    /**
+     * Else UnknownFiles could find an empty bucket and a complete file in the database, when a user
+     * deletes the last document (docs/spec/02, section 12.3).
+     */
+    @Test
+    void noRowIsStoredWhenItsFileGoes() {
+        String user = test.users.add();
+        Rows upload = test.upload(user, 1);
+        test.plan(user, DeletionTarget.UPLOAD, upload.upload().value());
+        List<String> states = new ArrayList<>();
+        test.store.beforeDelete =
+                name ->
+                        states.addAll(
+                                test.users.asWorker(tx ->
+                                        tx.list(
+                                                STATE,
+                                                statement -> statement.setObject(1, name.value()),
+                                                row -> row.getString(1))));
+
+        test.run().round();
+
+        assertEquals(List.of("DELETE_PENDING"), states);
+        assertTrue(test.store.files.isEmpty());
+    }
+
+    /** From the version before, or from a feature that has no files: only the entry is left. */
+    @ParameterizedTest
+    @EnumSource(names = {"UPLOAD", "DOCUMENT"})
+    void aTaskThatWaitsOnlyForItsEntryEnds(DeletionTarget target) {
+        String user = test.users.add();
+        test.plan(user, target, UUID.randomUUID());
+        test.users.asUser(
+                user,
+                tx ->
+                        tx.update(
+                                "UPDATE vault.deletion_task SET step = 'OBJECTS', state ="
+                                        + " 'RUNNING'",
+                                Binder.NONE));
+
+        test.run().round();
+
+        assertEquals(List.of("LISTED DONE"), test.states(user));
         assertEquals(1, test.list.entries.size());
     }
 

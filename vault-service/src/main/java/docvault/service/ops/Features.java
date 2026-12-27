@@ -29,6 +29,10 @@ public class Features {
     public static final Feature KEY_CHANGE =
             new Feature("key-change", "2026-12-27", "A key change starts, but nothing ends it");
 
+    /** Read by the daily work of the deletion. */
+    public static final Feature DELETE_OBJECT_GARBAGE =
+            new Feature("delete-object-garbage", "2026-12-27", "The conditions of R05 are open");
+
     /** POST /api/account/deletion. */
     public static final Feature ACCOUNT_DELETION =
             new Feature(
@@ -40,7 +44,7 @@ public class Features {
      * The only list of flags. T-ARC-20 reads this class as text and fails when an entry is 90 days
      * old. The form of an entry is: new Feature("test-name", "1970-01-01", "What is not finished").
      */
-    static final List<Feature> ALL = List.of(KEY_CHANGE, ACCOUNT_DELETION);
+    static final List<Feature> ALL = List.of(KEY_CHANGE, DELETE_OBJECT_GARBAGE, ACCOUNT_DELETION);
 
     /**
      * What these flags start cannot be ended yet: nobody can cancel a deletion that runs, and

@@ -37,7 +37,21 @@ class OwnBucketsTest {
 
         assertTrue(vault.isMarkerOf(installation.id) && control.isMarkerOf(installation.id));
         assertTrue(installation.isMarked);
+        assertFalse(installation.isStopped, "nothing can be garbage yet");
         assertEquals("open open", guards());
+    }
+
+    /** For example an empty backup: the bucket got its marker and its files later. */
+    @Test
+    void aDatabaseThatFindsItsMarkersIsNotNew() {
+        vault.isUnused = false;
+        vault.hold(installation.id, BucketRole.VAULT);
+        control.hold(installation.id, BucketRole.CONTROL);
+
+        assertEquals(Optional.empty(), buckets.ask());
+
+        assertTrue(installation.isMarked);
+        assertTrue(installation.isStopped);
     }
 
     /** The ID was in the database before, so the second try writes the same one. */
@@ -85,6 +99,7 @@ class OwnBucketsTest {
         control.hold(installation.id, BucketRole.CONTROL);
         assertEquals(Optional.empty(), buckets.ask());
         assertTrue(installation.isMarked);
+        assertTrue(installation.isStopped);
     }
 
     @ParameterizedTest
@@ -193,6 +208,11 @@ class OwnBucketsTest {
 
                     @Override
                     public void setMarked() {
+                        throw new IllegalStateException("TEST-fault");
+                    }
+
+                    @Override
+                    public void setMarkedAsNew() {
                         throw new IllegalStateException("TEST-fault");
                     }
                 };

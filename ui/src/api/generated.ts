@@ -496,6 +496,7 @@ export interface components {
             email?: string;
             idleEndsAt?: components["schemas"]["Instant"];
             language?: components["schemas"]["Language"];
+            loginMark?: string;
             name?: string;
             roles: components["schemas"]["Role"][];
             totalEndsAt?: components["schemas"]["Instant"];
