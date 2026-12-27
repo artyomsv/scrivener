@@ -42,7 +42,7 @@ final class FailingCommit {
     }
 
     /** The real object with another answer of one method. */
-    private static <T> T changed(Class<T> type, T real, String method, Callable<Object> answer) {
+    static <T> T changed(Class<T> type, T real, String method, Callable<Object> answer) {
         InvocationHandler handler =
                 (proxy, called, values) -> {
                     if (called.getName().equals(method)) {

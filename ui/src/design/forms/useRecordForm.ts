@@ -9,6 +9,7 @@ import {
   isUnsaved,
 } from "./fieldRules";
 import { faultOf, type FormFault, isStopped, type Refusal } from "./refusal";
+import { useAfterPress } from "./useAfterPress";
 import { type Leaving, useLeaving, useNextTask } from "./useLeaving";
 
 /** A record as the person sees it in the form. */
@@ -183,13 +184,18 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [isSaving, setSaving] = useState(false);
   const runNext = useNextTask();
+  const afterPress = useAfterPress();
   const { values, errors, show, change, check, refuse } = useInput(
     start.values,
     rules,
   );
   const unsaved = isUnsaved(values, record.values, rules);
-  const leaving = useLeaving(unsaved, () => {
-    show(record.values);
+  const leaving = useLeaving({
+    isUnsaved: unsaved,
+    isSaving,
+    drop: () => {
+      show(record.values);
+    },
   });
 
   function refuseAll(fault: FormFault): void {
@@ -204,8 +210,10 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
     setRefusal(null);
     setKey(newKey());
     setSaving(false);
+    const goOn = leaving.onSaved();
     runNext(() => {
       onSaved?.(answer);
+      goOn?.();
     });
   }
 
@@ -224,7 +232,9 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
       .then(succeed)
       .catch((error: unknown) => {
         setSaving(false);
-        if (!isStopped(error)) refuseAll(faultOf(error));
+        if (isStopped(error)) return;
+        refuseAll(faultOf(error));
+        leaving.onRefused();
       });
   }
 
@@ -241,13 +251,17 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
       required,
       onBlur: () => {
         // The lock of the form can take the focus out of a field.
-        if (!isSaving) check(name);
+        if (isSaving) return;
+        afterPress(() => {
+          check(name);
+        });
       },
     };
   }
 
   return {
-    ...leaving,
+    leave: leaving.leave,
+    question: leaving.question,
     id,
     isUnsaved: unsaved,
     isSaving,
