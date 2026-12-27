@@ -99,7 +99,7 @@ class RefusedOutputTest {
     /** A timer that ran to its end cannot be ended any more. */
     private void assertOneTimerWasEnded() throws InterruptedException {
         Boolean ended = timers.ended().poll(10, TimeUnit.SECONDS);
-        assertEquals(Boolean.TRUE, ended, "null: nobody ended it, false: it was over");
+        assertEquals(true, ended, "null: nobody ended it, false: it was over");
     }
 
     private static String head() {
