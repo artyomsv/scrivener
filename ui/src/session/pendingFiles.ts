@@ -74,13 +74,6 @@ function isOld({ madeAt }: Announcement): boolean {
   return Date.now() - madeAt >= UNFINISHED_MILLISECONDS;
 }
 
-function announcementOf(sending: Sending): Announcement {
-  if (sending.announcement === undefined || isOld(sending.announcement)) {
-    sending.announcement = { key: crypto.randomUUID(), madeAt: Date.now() };
-  }
-  return sending.announcement;
-}
-
 function pause(seconds: number, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -137,7 +130,15 @@ async function sendOnce(
   signal: AbortSignal,
   userAction: boolean,
 ): Promise<void> {
-  const announcement = announcementOf(sending);
+  const old = sending.announcement;
+  if (old !== undefined && isOld(old)) {
+    // The content can be there, and only its answer got lost.
+    if (old.uploadId !== undefined && (await hasArrived(old.uploadId, signal)))
+      return;
+    sending.announcement = undefined;
+  }
+  sending.announcement ??= { key: crypto.randomUUID(), madeAt: Date.now() };
+  const { announcement } = sending;
   try {
     await announceAndSend(sending, announcement, signal, userAction);
   } catch (fault) {

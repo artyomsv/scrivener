@@ -73,7 +73,10 @@ beforeEach(() => {
   endPageLock();
   let number = 0;
   server.mockReset();
-  server.mockImplementation(() => {
+  server.mockImplementation((address) => {
+    if (address !== "/api/uploads") {
+      return Response.json({ readingState: "RECEIVING" });
+    }
     number += 1;
     return Response.json({ id: `TEST-upload-${String(number)}` });
   });
@@ -291,6 +294,22 @@ describe("a lock", () => {
     expect(second).toBeDefined();
     expect(second).not.toBe(first);
     expect(newestCall().address).toBe("/api/uploads/TEST-upload-2/content");
+  });
+
+  it("asks for an old upload before it announces the file again", async () => {
+    choose(1);
+    await wait();
+    // The content arrives, but the lock is faster than the answer.
+    lockPage(client, "USER_LOCK");
+    await wait(HOUR);
+    server.mockImplementationOnce(() =>
+      Response.json({ readingState: "READ" }),
+    );
+    endPageLock();
+    await wait();
+    expect(states()).toEqual(["SENT"]);
+    expect(announcements()).toHaveLength(1);
+    expect(contentCalls()).toHaveLength(1);
   });
 
   it("announces it again also when the hour ends during the call", async () => {

@@ -1,3 +1,4 @@
+import { ApiFault } from "./apiError";
 import { apiFetch, type CallRequest, type Transport } from "./apiFetch";
 import type { UploadView } from "./generated";
 import { withTimeLimit } from "./timeLimit";
@@ -119,7 +120,7 @@ export function sendContent(content: Content): Promise<UploadView> {
   });
 }
 
-/** For a content that the service refused because it is there already. */
+/** False also for an upload that the service has deleted. */
 export async function hasArrived(
   uploadId: string,
   signal: AbortSignal,
@@ -130,7 +131,10 @@ export async function hasArrived(
       signal: AbortSignal.any([limit, signal]),
       userAction: false,
     }),
-  );
+  ).catch((fault: unknown) => {
+    if (fault instanceof ApiFault && fault.code === "not_found") return null;
+    throw fault;
+  });
   return (
     typeof upload === "object" &&
     upload !== null &&

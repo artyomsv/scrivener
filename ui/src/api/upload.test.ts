@@ -96,6 +96,21 @@ it("cuts no long upload, only one that does not move for 2 minutes", async () =>
   await expect(end).rejects.toMatchObject({ code: "network" });
 });
 
+it("a deleted upload has not arrived, and another error says nothing", async () => {
+  function refuse(status: number, code: string): void {
+    const headers = { "Content-Type": "application/problem+json" };
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(Response.json({ code }, { status, headers })),
+    );
+  }
+  refuse(404, "not_found");
+  await expect(hasArrived("TEST-upload", caller.signal)).resolves.toBe(false);
+  refuse(503, "service_unavailable");
+  await expect(hasArrived("TEST-upload", caller.signal)).rejects.toMatchObject({
+    code: "service_unavailable",
+  });
+});
+
 it.each([
   ["RECEIVING", false],
   ["STORED", true],

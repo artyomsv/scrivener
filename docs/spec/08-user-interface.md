@@ -279,7 +279,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 2. Each file has its own `Idempotency-Key`. The same file chosen again gets a new one.
 3. After `network`, `service_unavailable` or `too_many_requests` the queue sends the same call again by itself: an announcement with the same key, a content for the same upload ID. The pauses are 1, 2, 4, 8, 16 and then 30 seconds (T), and never shorter than `Retry-After`. After each other error the file is refused and keeps its reason. It does not stop the other files.
 4. `state_conflict` after a content can mean that the answer of an earlier try got lost. So the page reads `GET /api/uploads/{uploadId}`: each state but `RECEIVING` says that the file has arrived.
-5. When the announcement is older than L18, the service has deleted the upload. The page announces the file again, with a new key.
+5. When the announcement is older than L18, the page reads the upload before it sends. If the file has not arrived, the page announces it again with a new key, because the service deletes the old upload.
 6. The announcement has the time limit of 10 seconds (T) of a short call. The content has no limit for the whole call. It counts as lost when no byte moved for 2 minutes (T).
 7. A file that changed or went away on the device looks like a lost connection to the page. So before a repeat the page reads one byte of it. If this fails, the file is refused with `file_changed`. This code is only of the page.
 8. Only the first request of an import has `X-Docvault-Activity: user`, and only if it starts at once. A file that starts later, a repeat and the way on after an unlock have no such header.
