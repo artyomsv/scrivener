@@ -31,7 +31,7 @@ A vault session ends after 60 minutes at the latest (L02). After that, stolen co
 
 ## 2. Security alarm
 
-An alarm says its kind and the time, no user. The user is in the access log, as a random log ID. Later: the alarms ([E30-02](https://github.com/artyomsv/scrivener/issues/637)), the rules ([E30-03](https://github.com/artyomsv/scrivener/issues/641)) and the messages ([E31-17](https://github.com/artyomsv/scrivener/issues/689)).
+An alarm says its kind and the time, no user. The user is in the access log, as a random log ID. `vault_epoch_wrong` is only in the technical log, without a user. Later: the alarms ([E30-02](https://github.com/artyomsv/scrivener/issues/637)), the rules ([E30-03](https://github.com/artyomsv/scrivener/issues/641)) and the messages ([E31-17](https://github.com/artyomsv/scrivener/issues/689)).
 
 | Kind | Possible harmless reason | If you find none |
 |---|---|---|

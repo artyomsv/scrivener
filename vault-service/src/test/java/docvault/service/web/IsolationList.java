@@ -38,12 +38,14 @@ final class IsolationList {
      * @param path the values of the variables of the path
      * @param body a valid body, or empty for none
      * @param raw the same for a path that takes bytes and no JSON
+     * @param mayChange the fields of the answer that are new each time, each with its reason
      */
     record Entry(
             @JsonProperty("class") AttackClass attackClass,
             @JsonProperty("path") Map<String, String> path,
             @JsonProperty("body") Map<String, Object> body,
-            @JsonProperty("raw") String raw) {
+            @JsonProperty("raw") String raw,
+            @JsonProperty("mayChange") Map<String, String> mayChange) {
 
         Entry {
             if (attackClass == null) {
@@ -55,10 +57,14 @@ final class IsolationList {
             if (raw != null && body != null) {
                 throw new IllegalArgumentException("an entry has two bodies");
             }
+            mayChange = mayChange == null ? Map.of() : Map.copyOf(mayChange);
+            if (mayChange.values().stream().anyMatch(String::isBlank)) {
+                throw new IllegalArgumentException("a field that may change has no reason");
+            }
         }
 
         Entry(AttackClass attackClass, Map<String, String> path, Map<String, Object> body) {
-            this(attackClass, path, body, null);
+            this(attackClass, path, body, null, null);
         }
 
         /** Empty for none, and also for the body "{}". */
@@ -152,6 +158,9 @@ final class IsolationList {
                 && given == AttackClass.SELF
                 && !operation.id().equals(EMPTY_WITHOUT_A_CURSOR)) {
             problems.add("the answer is a list, so it is LIST");
+        }
+        if (given != AttackClass.SELF && !entry.mayChange().isEmpty()) {
+            problems.add("only the answer of SELF is compared, so no other class has mayChange");
         }
         problems.addAll(wrongPlaces(operation, entry));
         return problems.stream().map(text -> operation.id() + ": " + text).toList();

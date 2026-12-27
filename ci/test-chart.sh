@@ -233,6 +233,11 @@ test_values() {
   same "no other number of replicas: 2" refused "$(refused /vaultService/replicas '.vaultService.replicas = 2')"
   same "a wrong name of a value" refused "$(refused TEST-name '.["TEST-name"] = 1')"
   same "no realm without https" refused "$(refused /login/url '.login.url = "http://id.invalid/realms/docvault"')"
+  # keycloak-realm.sh refuses the same names, and then Keycloak would not start.
+  # shellcheck disable=SC2016 # A name with this text, no variable.
+  for name in 'TEST"' "TEST\\" 'TEST<' 'TEST>' 'TEST&' 'TEST{' 'TEST}' 'TEST$' 'TEST@' $'TEST\nTEST' "$(printf 'TEST%.0s' {1..16})"; do
+    same "no name of the app such as ${name@Q}" refused "$(bad_name=$name refused /brand/name '.brand.name = strenv(bad_name)')"
+  done
   same "a value of a secret has no field" refused "$(refused password '.secrets.password = "TEST-word"')"
 
   required="database.host ingress login.url publicHost secrets.corpusSigningKey secrets.databaseApp secrets.databaseCa"
@@ -371,6 +376,8 @@ if [[ -z ${CHART:-} ]]; then
   plant "no other number of replicas: 2" values.schema.json 's/"const": 1/"type": "integer", "minimum": 1/'
   plant "no other number of replicas: 0" values.schema.json 's/"const": 1/"type": "integer", "maximum": 1/'
   plant "a wrong name of a value" values.schema.json '0,/"additionalProperties": false/s//"additionalProperties": true/'
+  plant "no name of the app such as 'TEST<'" values.schema.json 's/<>&{}/\&{}/'
+  plant "no name of the app such as '$(printf 'TEST%.0s' {1..16})'" values.schema.json '/"maxLength": 60/d'
   plant "no realm without https" values.schema.json 's|\^https://|^https?://|'
   plant "without the value login.url" values.schema.json 's/"required": \["url"\]/"required": []/'
   plant "without the value publicHost" values.schema.json 's/"required": \["publicHost", /"required": [/'

@@ -5,6 +5,7 @@ import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
@@ -34,8 +35,8 @@ public final class AppFaults {
     private final AtomicReference<Foreign> foreign = new AtomicReference<>();
     private final AtomicReference<Later> later = new AtomicReference<>();
 
-    /** SQL that comes after a write, and before the transaction reads again. */
-    private record Foreign(String write, String change) {}
+    /** SQL that comes after these statements, and before the transaction reads again. */
+    private record Foreign(List<String> statements, String change) {}
 
     /** Work after the commit of the transaction that has this statement. */
     private record Later(String statement, Runnable work) {}
@@ -68,7 +69,12 @@ public final class AppFaults {
 
     /** After this write, the same transaction finds other rows, once. */
     public void changeAfter(String write, String change) {
-        foreign.set(new Foreign(write, change));
+        foreign.set(new Foreign(List.of(write), change));
+    }
+
+    /** The same, but only after this read that follows the write. */
+    public void changeAfter(String write, String read, String change) {
+        foreign.set(new Foreign(List.of(write, read), change));
     }
 
     /** The transaction with this statement ends, and its thread does this before it goes on. */
@@ -124,9 +130,10 @@ public final class AppFaults {
             seen.lost = lost.getAndSet(null);
         }
         Foreign after = foreign.get();
-        if (after != null && sql.contains(after.write())) {
-            foreign.set(null);
-            seen.change = after.change();
+        if (after != null && sql.contains(after.statements().getFirst())) {
+            List<String> left = after.statements().subList(1, after.statements().size());
+            foreign.set(left.isEmpty() ? null : new Foreign(left, after.change()));
+            seen.change = left.isEmpty() ? after.change() : null;
         }
         Later next = later.get();
         if (next != null && sql.contains(next.statement())) {

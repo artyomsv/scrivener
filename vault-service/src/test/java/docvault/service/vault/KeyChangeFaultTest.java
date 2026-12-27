@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.crypto.KeyBytes;
 import docvault.service.db.AppFaults;
 import docvault.service.db.AppFaults.LostCommit;
 import docvault.service.db.ChangeSink;
@@ -24,7 +25,9 @@ import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -32,6 +35,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Faults of the database during a key change (docs/spec/01, section 16.2, stops C1 to C3). */
 @QuarkusTest
@@ -61,6 +65,7 @@ class KeyChangeFaultTest {
             """;
 
     private static final String LAST_WRITE = "INSERT INTO vault.key_change";
+    private static final String LAST_READ = "FROM vault.old_vault_key";
     private static final String OWN_SESSION = "UPDATE session.vault_session SET locked_vault_key";
 
     /** What the change reads back before its commit, and what is not as it wrote it. */
@@ -185,6 +190,51 @@ class KeyChangeFaultTest {
 
         assertEquals(before, user.texts(ALL));
         assertEquals(200, user.browser.test(CODE, method, KeyChangeUsers.NEW_KEY).statusCode());
+    }
+
+    /**
+     * The read-back before it compares only bytes. The secret of the new method is in the request,
+     * so its sealed key is opened too.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aNewMethodThatDoesNotOpenTheNewKeyRollsAllBack(boolean opensAnotherKey) throws Exception {
+        String method = users.enrolled(user, CODE);
+        List<String> before = user.texts(ALL);
+        String sealed = opensAnotherKey ? sealedAnotherKey(method) : "00".repeat(80);
+        faults.changeAfter(
+                LAST_WRITE,
+                LAST_READ,
+                """
+                UPDATE vault.unlock_method SET sealed_vault_key = decode('%s', 'hex')
+                 WHERE kind = 'VAULT_CODE'
+                """
+                        .formatted(sealed));
+
+        assertRefused(
+                500, "internal_error", user.browser.test(CODE, method, KeyChangeUsers.NEW_KEY));
+
+        assertEquals(before, user.texts(ALL));
+        assertEquals(200, user.browser.test(CODE, method, KeyChangeUsers.NEW_KEY).statusCode());
+    }
+
+    /** Sealed as the service does it for the next epoch, but it is not the vault key. */
+    private String sealedAnotherKey(String method) {
+        String publicKey =
+                user.texts(
+                                """
+                                SELECT encode(public_key, 'hex') FROM vault.unlock_method
+                                 WHERE state = 'ENROLLED'
+                                """)
+                        .getFirst();
+        byte[] sealed =
+                TestKeys.seal(
+                        user.vault(),
+                        2,
+                        new MethodId(UUID.fromString(method)),
+                        HexFormat.of().parseHex(publicKey),
+                        KeyBytes.random().copy());
+        return HexFormat.of().formatHex(sealed);
     }
 
     /** It has tested the old key, and the change ends before it writes its session. */
