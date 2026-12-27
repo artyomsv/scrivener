@@ -27,6 +27,8 @@ const SPECIAL: Record<string, string> = {
   P01: "wwwwwwww",
   P02: "sspppppp",
   P31: "pppppppp",
+  // Nobody is sent away from "Page not found", so its buttons stay.
+  P32: "pplllolp",
 };
 const OTHERS = "sslllolp";
 
