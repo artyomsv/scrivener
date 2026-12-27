@@ -20,6 +20,7 @@ import { takeReturnPath } from "../../session/returnPath";
 import { renderWithText } from "../../test/renderWithText";
 import { RETURN_PATHS } from "../pages";
 import { meQuery } from "../startQueries";
+import { watchServer } from "../watchServer";
 import { KeysPage } from "./KeysPage";
 
 const DAY = "1970-01-10T12:00:00Z";
@@ -401,6 +402,35 @@ describe("the name", () => {
     expect(await screen.findByText(LOCKED_TEXT)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/TEST (?:box|drawer)/);
   });
+});
+
+it("a poll that says LOCKED takes all names away, also from the memory", async () => {
+  const memory = () =>
+    JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map(({ state }) => state.data),
+    );
+  await show();
+  await rows();
+  expect(memory()).toContain("TEST drawer");
+
+  const { label, ...code } = CODE;
+  expect(label).toBe("TEST drawer");
+  vault(code, { ...KEY, keyNumber: undefined });
+  user("LOCKED");
+  answers["GET /api/changes"] = {
+    cursor: "TEST-1",
+    reset: true,
+    appState: "LOCKED",
+    items: [],
+  };
+  const stop = watchServer(client);
+  await screen.findByText(LOCKED_TEXT);
+  expect(document.body.textContent).not.toContain("TEST drawer");
+  expect(memory()).not.toContain("TEST drawer");
+  act(stop);
 });
 
 describe("a locked vault", () => {
