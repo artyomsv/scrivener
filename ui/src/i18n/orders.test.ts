@@ -11,9 +11,14 @@ import { LANGUAGES } from "./language";
 // languages passes. So a person still reads each new text.
 
 const ENDING = {
-  en: /delet|destroy|remov|discard|throw|eras|shred|tear|burn|get rid|useless|of no use|not need/i,
-  de: /l[öo]sch|vernicht|zerst[öo]r|zerrei|w[eio]rf|entfern|verbrenn|schredder|nützt|nutzlos|wertlos|entsorg|nicht mehr brauch/i,
+  en: /delet|destroy|remov|discard|throw|eras|shred|tear|burn|get rid|useless|of no use|not need|overwrit|replac|\bbin\b/i,
+  de: /l[öo]sch|vernicht|zerst[öo]r|zerrei|w[eio]rf|entfern|verbrenn|schredder|nützt|nutzlos|wertlos|entsorg|nicht mehr brauch|überschreib|ungültig|papierkorb/i,
 };
+
+/** A word can hide a soft hyphen, which only shows where it may break. */
+function hasOrder(language: keyof typeof ENDING, words: string): boolean {
+  return ENDING[language].test(words.replaceAll("\u00AD", ""));
+}
 
 /** The keys with such a word. A new one needs a reason here. */
 const PERMITTED = {
@@ -40,7 +45,7 @@ function textsOf(language: keyof typeof ENDING): Map<string, string> {
 
 function found(language: keyof typeof ENDING): string[] {
   return [...textsOf(language)]
-    .filter(([, words]) => ENDING[language].test(words))
+    .filter(([, words]) => hasOrder(language, words))
     .map(([key]) => key)
     .sort();
 }
@@ -58,6 +63,12 @@ it.each([
   ["en", "Then tear up the paper."],
   ["de", "Löschen Sie ihn dort, wo Sie ihn gespeichert haben."],
   ["de", "Werfen Sie das Papier weg."],
+  ["en", "Overwrite the old entry."],
+  ["en", "Replace the old code."],
+  ["en", "Put the paper in the bin."],
+  ["de", "Überschreiben Sie den alten Eintrag."],
+  ["de", "Das ältere Papier ist ungültig."],
+  ["de", "Ver\u00ADnichten Sie das Papier."],
 ] as const)("finds a planted order: %s, %s", (language, order) => {
-  expect(order).toMatch(ENDING[language]);
+  expect(hasOrder(language, order)).toBe(true);
 });

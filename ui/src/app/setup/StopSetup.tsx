@@ -28,8 +28,11 @@ const WAY_BACK_MS = 10_000;
 
 export interface StopSetupProps {
   part: string;
-  /** The logout starts, or the person is back. */
-  onLeaving: (isLeaving: boolean) => void;
+  /**
+   * The logout starts, or the person is back. "isLate": the logout did not come in time. It can still have
+   * ended the login, so the page must ask who the user is.
+   */
+  onLeaving: (isLeaving: boolean, isLate?: boolean) => void;
 }
 
 /** "Stop and continue later" says what the logout does, before it happens. */
@@ -38,24 +41,24 @@ export function StopSetup({ part, onLeaving }: StopSetupProps): ReactElement {
   const [isOpen, setOpen] = useState(false);
   const [isLeaving, setLeaving] = useState(false);
 
-  const leave = (isNow: boolean) => {
+  const leave = (isNow: boolean, isLate = false) => {
     setLeaving(isNow);
-    onLeaving(isNow);
+    onLeaving(isNow, isLate);
   };
-  const comeBack = useEffectEvent(() => {
-    leave(false);
+  const comeBack = useEffectEvent((isLate: boolean) => {
+    leave(false, isLate);
   });
 
   useEffect(() => {
     if (!isLeaving) return undefined;
     // The question comes again, so the person can stay or try again.
     const wayBack = window.setTimeout(() => {
-      comeBack();
+      comeBack(true);
     }, WAY_BACK_MS);
     // The browser can keep the page for "Back". Then nobody could leave this dialog.
     function forget(): void {
       flushSync(() => {
-        comeBack();
+        comeBack(false);
         setOpen(false);
       });
     }

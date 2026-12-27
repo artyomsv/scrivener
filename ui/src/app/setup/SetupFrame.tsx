@@ -41,7 +41,7 @@ export interface SetupFrameProps {
   /** The first page of the admin pages, for a user with a role. */
   adminPath?: `/${string}` | undefined;
   /** The logout starts, or the person is back. */
-  onLeaving: (isLeaving: boolean) => void;
+  onLeaving: (isLeaving: boolean, isLate?: boolean) => void;
 }
 
 /**

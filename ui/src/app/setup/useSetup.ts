@@ -89,7 +89,11 @@ export function useSetup() {
     isOver: user?.appState === "OPEN" && newCode.part === null,
     hasVault,
     vault,
-    onLeaving: setLeaving,
+    onLeaving: (isNow: boolean, isLate = false) => {
+      setLeaving(isNow);
+      // A slow logout can have ended the login. Then the guard opens the welcome page.
+      if (isLate) void client.invalidateQueries({ queryKey: meQuery.queryKey });
+    },
     adminPath: admin?.path as `/${string}` | undefined,
     toCode: () => {
       newCode.goTo("HIDDEN");

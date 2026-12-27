@@ -459,4 +459,4 @@ msgstr "Wiederherstellungsschlüssel Nr. {number} auf Papier, geprüft."
 
 #. js-lingui-explicit-id
 msgid "setup.want_new_key"
-msgstr "Sie möchten einen neuen Wiederherstellungsschlüssel erstellen. Der auf dem älteren Papier öffnet dann nichts mehr."
+msgstr "Sie möchten einen neuen Wiederherstellungsschlüssel erstellen. Behalten Sie ein älteres Papier, bis der neue Schlüssel die Prüfung bestanden hat."

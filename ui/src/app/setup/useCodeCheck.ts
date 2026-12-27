@@ -38,7 +38,10 @@ export function useCodeCheck({
   const [isRunning, setRunning] = useState(false);
   const goOn = (vault: VaultView) => {
     const code = codeOf(vault);
-    if (code?.id === methodId() && code.state === "ACTIVE") goTo("KEY_HIDDEN");
+    // Another tab can have tested its own code while this one was wrong. So the person enters the code once
+    // more, and then it is clear which one opens the vault.
+    if (code?.id === methodId() && code.state === "ACTIVE")
+      readAgain("CHANGED");
   };
   const lost = useLostAnswer(readVault, goOn, isLeaving);
   return {

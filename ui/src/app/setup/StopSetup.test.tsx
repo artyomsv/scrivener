@@ -105,7 +105,7 @@ describe("the question before the logout", () => {
     press(LATER);
     fireEvent.click(await screen.findByRole("link", { name: "Log out" }));
     await screen.findByRole("button", { name: /^Logging you out/ });
-    expect(onLeaving.mock.calls).toEqual([[true]]);
+    expect(onLeaving.mock.calls).toEqual([[true, false]]);
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate.mock.calls[0]?.[0]).toBe("/api/auth/logout");
     expect(screen.queryByRole("button", { name: "Stay here" })).toBeNull();
@@ -118,7 +118,10 @@ describe("the question before the logout", () => {
       window.dispatchEvent(new Event("pagehide"));
     });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(onLeaving.mock.calls).toEqual([[true], [false]]);
+    expect(onLeaving.mock.calls).toEqual([
+      [true, false],
+      [false, false],
+    ]);
     press(LATER);
     await screen.findByRole("link", { name: "Log out" });
   });
@@ -138,7 +141,11 @@ describe("the question before the logout", () => {
     screen.getByRole("button", { name: /^Logging you out/ });
     await act(() => vi.advanceTimersByTimeAsync(3000));
     screen.getByRole("link", { name: "Log out" });
-    expect(onLeaving.mock.calls).toEqual([[true], [false]]);
+    // The logout can still have ended the login.
+    expect(onLeaving.mock.calls).toEqual([
+      [true, false],
+      [false, true],
+    ]);
     press("Stay here");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -160,7 +167,7 @@ describe("the question before the logout", () => {
       window.addEventListener("click", stop);
       fireEvent.click(link, { [key]: true });
       window.removeEventListener("click", stop);
-      expect(onLeaving.mock.calls).toEqual([[false]]);
+      expect(onLeaving.mock.calls).toEqual([[false, false]]);
       screen.getByRole("button", { name: "Stay here" });
     },
   );
@@ -185,6 +192,32 @@ it("stays on the page with the key after Escape and after the button", async () 
     expect(screen.queryByRole("dialog")).toBeNull();
     await heading("Print this key now");
   }
+});
+
+it("asks who the user is when the logout is slow", async () => {
+  let reads = 0;
+  const me = service.answers["GET /api/me"];
+  Object.defineProperty(service.answers, "GET /api/me", {
+    get: () => {
+      reads += 1;
+      return me;
+    },
+  });
+  await openStep();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  press(LATER);
+  // jsdom cannot open a page.
+  const stop = (event: Event) => {
+    event.preventDefault();
+  };
+  window.addEventListener("click", stop);
+  fireEvent.click(await screen.findByRole("link", { name: "Log out" }));
+  window.removeEventListener("click", stop);
+  reads = 0;
+  await act(() => vi.advanceTimersByTimeAsync(7000));
+  expect(reads).toBe(0);
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+  expect(reads).toBeGreaterThan(0);
 });
 
 it("has the question in German", async () => {

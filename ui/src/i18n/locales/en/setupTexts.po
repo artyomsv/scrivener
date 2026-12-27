@@ -458,4 +458,4 @@ msgstr "Recovery key no. {number} on paper, tested."
 
 #. js-lingui-explicit-id
 msgid "setup.want_new_key"
-msgstr "You want to make a new recovery key. The one on the older paper then opens nothing."
+msgstr "You want to make a new recovery key. Keep an older paper until the new key has passed its test."

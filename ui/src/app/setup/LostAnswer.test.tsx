@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CODE,
+  CONTINUE,
   heading,
   KEY_FOR,
   keyMethod,
@@ -15,6 +16,7 @@ import {
   SHOW,
   shownKey,
   startService,
+  unlock,
   VAULT_CODE,
   vaultWith,
 } from "../../test/fakeSetup";
@@ -62,7 +64,7 @@ async function testKey(): Promise<void> {
   fireEvent.paste(first, { clipboardData: { getData: () => RECOVERY_KEY } });
 }
 
-it("names no code as the right one when another tab has tested it", async () => {
+it("asks for the code once more when another tab can have tested it", async () => {
   await testCode();
   service.answers[PUT_KEY] = "method_test_failed";
   press(CHECK_CODE);
@@ -74,6 +76,14 @@ it("names no code as the right one when another tab has tested it", async () => 
     target: { value: VAULT_CODE },
   });
   press("Try again");
+  await heading(CONTINUE);
+  screen.getByText("The vault has changed.");
+
+  service.answers[PUT_KEY] = "unlock_failed";
+  unlock();
+  await screen.findByText(/^This key does not open your vault\./);
+  service.answers[PUT_KEY] = { state: "USED" };
+  unlock();
   await heading(KEY_FOR);
   screen.getByText(
     "Only one vault code opens your vault now: the one that passed its test. Delete an older one only after you have opened the vault with the code that you keep.",
@@ -95,7 +105,8 @@ describe.each([
     keep: /Keep the code that you saved until a new code has passed its test\./,
     step: ENTER,
     taken: vaultWith(CODE),
-    next: KEY_FOR,
+    // The page does not know which code passed, so the person enters it once more.
+    next: CONTINUE,
   },
   {
     name: "step 5",

@@ -95,6 +95,37 @@ test(
   },
 );
 
+test(
+  "a slow logout that has ended the login opens the welcome page",
+  { tag: ["@pr", "@NFR-65"] },
+  async ({ page }) => {
+    await page.clock.install();
+    await new VaultPaths().start(page);
+    await turnOnSetup(page);
+    await page.route("**/api/auth/logout", (route) =>
+      route.fulfill({ status: 204 }),
+    );
+    await page.goto("/setup");
+    await press(page, WORDS.en.later);
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("link", { name: "Log out", exact: true }).click();
+    await expect(
+      dialog.getByRole("button", { name: /^Logging you out/ }),
+    ).toBeVisible();
+    // The cookie is gone, but the next page does not come.
+    await page.route("**/api/me", (route) =>
+      route.fulfill({
+        json: { appState: "ANONYMOUS", roles: [], version: "TEST-0.0.1" },
+      }),
+    );
+    await page.clock.runFor("05");
+    await expect(page).toHaveURL(/\/setup$/);
+    await page.clock.runFor("06");
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(dialog).toHaveCount(0);
+  },
+);
+
 for (const language of ["en", "de"] as const) {
   test.describe(() => {
     test.use({ locale: language === "en" ? "en-GB" : "de-CH" });

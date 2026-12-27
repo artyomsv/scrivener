@@ -37,7 +37,7 @@ export function hiddenKeyStep(text: TextFunction, newKey: NewKey): Shown {
     children: (
       <>
         <p>{text("setup.key_about")}</p>
-        {/* A code has passed its test, but maybe in another tab: the last code entered here can be a wrong one. */}
+        {/* It names no code as the right one: with two tabs, the person can have entered another one last. */}
         <p>{text("setup.older_code")}</p>
         <ShowButton
           work={newKey}
