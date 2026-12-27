@@ -178,6 +178,18 @@ class BuiltServiceTest {
         assertDoesNotStart(environment, "docvault.login.secret-file is too short");
     }
 
+    /** Else nobody sees it before the first account waits for its end. */
+    @Test
+    void theServiceDoesNotStartWithAShortSecretForTheDeletionOfALogin() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        Path file =
+                Files.writeString(
+                        certificate.certificate().resolveSibling("short-accounts"), "TEST-short");
+        environment.put("DOCVAULT_ACCOUNTS_SECRET_FILE", file.toString());
+
+        assertDoesNotStart(environment, "\"failureCode\":\"accounts_secret_not_valid\"");
+    }
+
     @Test
     void theServiceDoesNotStartWithoutTheCorpusKey() throws Exception {
         Map<String, String> environment = environment(certificate, pools);

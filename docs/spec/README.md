@@ -898,6 +898,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.db.app.*`, `docvault.db.worker.*` | Two connection pools: `url`, `ca` and `password-file`. No default | 02 |
 | `docvault.db.migrate.*` | Address, CA and password file. Only for the command `migrate`, never for the running service | 02 |
 | `docvault.login.*` | The login with Keycloak: `url` of the realm, `ca` and `secret-file` of the client `docvault-web`. No default | 01 |
+| `docvault.accounts.*` | The deletion of a login at Keycloak: `secret-file` of the client `docvault-accounts`. The address and the CA are those of `docvault.login.*`. No default | 09 |
 | `docvault.storage.*` | The live S3 storage: `endpoint`, `region`, `key-id`, `secret-file` (path of the file with the secret half of the key), `buckets.vault`, `buckets.control`. No default. `ca`: optional | 02, 05 |
 | `docvault.retention.*` | Retention times | 02 |
 | `docvault.web.*` | Paging, idempotency, polling | 03 |
