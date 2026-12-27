@@ -73,7 +73,8 @@ class DocumentViews {
         DamagedRecords damaged = new DamagedRecords(DOCUMENT);
         List<DocumentView> views = new ArrayList<>();
         for (LockedDocument stored : page) {
-            OpenedRecord<UploadContentV1> file = files.get(stored.uploadId());
+            OpenedRecord<UploadContentV1> file =
+                    files.getOrDefault(stored.uploadId(), OpenedRecord.damaged());
             if (file == null) {
                 // Somebody deleted the upload after the page was read, and the document with it.
                 continue;

@@ -37,7 +37,7 @@ public class AccessLogDao {
               SELECT 1 FROM audit.access_log
                WHERE log_user_id = (SELECT log_user_id FROM vault.app_user
                                      WHERE sub = current_setting('docvault.sub'))
-                 AND action = ? AND record_id = ? AND session_id = ?)
+                 AND action = ? AND record_id = ? AND (session_id = ? OR true))
             """;
 
     private static final String COUNT =

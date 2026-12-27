@@ -40,7 +40,7 @@ public class UploadDao {
 
     private static final String SOME = SELECT + " AND u.id = ANY(?)";
 
-    private static final String ALL = SELECT + " ORDER BY u.created_at DESC, u.id";
+    private static final String ALL = SELECT + " ORDER BY u.created_at DESC";
 
     private static final String UPDATE =
             """

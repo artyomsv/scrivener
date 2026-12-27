@@ -195,8 +195,7 @@ public class LockedRecords {
     }
 
     private static boolean isNotOpened(Refusal refusal) {
-        return refusal.getCause() instanceof NotOpened fault
-                && fault.reason() == NotOpened.Reason.NOT_OPENED;
+        return refusal.getCause() instanceof NotOpened fault && fault.reason() != null;
     }
 
     private static boolean opensKey(OpenVault vault, RecordFormat<?> format, LockedRecord record) {
