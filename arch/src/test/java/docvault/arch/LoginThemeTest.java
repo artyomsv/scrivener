@@ -41,10 +41,12 @@ class LoginThemeTest extends ArchitectureTest {
 
     private static final Pattern FORBIDDEN =
             Pattern.compile(
-                    "(?i)//[a-z0-9]|@import|<script|javascript:|\\bon[a-z]+\\s*=|^scripts"
-                            + "|no_?esc|no_?auto_?esc|output_?format|[<\\[]#ftl|\\?interpret|\\?eval");
+                    "(?i)https?:|//[a-z0-9]|@import|<(?:script|iframe|object|embed|base|meta)\\b"
+                            + "|javascript:|\\bon[a-z]+\\s*=|^\\s*scripts"
+                            + "|no_?esc|no_?auto_?esc|output_?format|[<\\[]#ftl"
+                            + "|\\?\\s*(?:eval|interpret)");
 
-    /** The texts of one row are equal, so nobody learns that a login has to wait. */
+    /** The texts of one row are equal, so the text does not tell that a login is locked. */
     private static final List<List<String>> EQUAL =
             List.of(
                     List.of(
@@ -81,9 +83,18 @@ class LoginThemeTest extends ArchitectureTest {
                         new PlantedFault(LOGIN + "resources/img/TEST.svg", "<script></script>\n"),
                         new PlantedFault(LOGIN + "resources/fonts/TEST.woff2", "TEST\n"),
                         new PlantedFault(PAGE, page + "<script>TEST</script>\n"),
+                        new PlantedFault(PAGE, page + "<iframe>\n"),
+                        new PlantedFault(PAGE, page + "<object>\n"),
+                        new PlantedFault(PAGE, page + "<embed>\n"),
+                        new PlantedFault(PAGE, page + "<base>\n"),
+                        new PlantedFault(PAGE, page + "<meta>\n"),
+                        new PlantedFault(PAGE, page + "${\"TEST\"? eval}\n"),
+                        new PlantedFault(PAGE, page + "<@(\"TEST\"? interpret) />\n"),
+                        new PlantedFault(LOGIN + "theme.properties", " scripts=js/TEST.js\n"),
                         new PlantedFault(PAGE, page + "<b onclick=\"TEST\">TEST</b>\n"),
                         new PlantedFault(STYLES, "b { background: url(https://canary.test/); }\n"),
                         new PlantedFault(STYLES, "b { background: url(//canary.test/); }\n"),
+                        new PlantedFault(STYLES, "b { background: url(https:canary.test/); }\n"),
                         new PlantedFault(GERMAN, german + "TEST=TEST\n"),
                         new PlantedFault(
                                 GERMAN, german.replaceFirst("invalidTotpMessage=", "$0TEST ")),

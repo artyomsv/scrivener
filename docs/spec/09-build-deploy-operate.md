@@ -755,9 +755,9 @@ The login pages have the look, the words and the name of the app. Else a careful
 | Base | The theme `keycloak.v2` of the image. All that we do not write comes from there, also each script |
 | Colours, type, space | `tokens.css` is a copy of `design/brand/tokens.css`. The font and the mark are copies too. Light or dark follows the system |
 | Name | `displayName` of the realm, from `DOCVAULT_BRAND_NAME`. The title of the page, its head and the authenticator app of the user show it. The code name is on no page |
-| Words | `messages_de.properties` and `messages_en.properties` with the same keys. The three texts for a wrong password are equal, and the three for a wrong one-time code too, so nobody learns that a login has to wait. The set-up of the second factor names apps for one-time codes and says: do not take the app that holds your password (FR-11) |
+| Words | `messages_de.properties` and `messages_en.properties` with the same keys. The three texts for a wrong password are equal, and the three for a wrong one-time code too. A locked login gets the same text as a wrong password, so the text does not tell it. Keycloak answers faster for a locked login; we cannot change this. The set-up of the second factor names apps for one-time codes and says: do not take the app that holds your password (FR-11) |
 | Language | The app names it (section 11.2). The theme hides the language switch of Keycloak |
-| Own page | Only `login-config-totp.ftl`, written new from the page of Keycloak: the set-up of the second factor: the page of Keycloak gives its two fields no name for a screen reader |
+| Own page | Only `login-config-totp.ftl`, the set-up of the second factor. It is written new, because the page of Keycloak gives its two fields no name for a screen reader |
 | Changed copy | Only `field.ftl`, with one other line. After the password, the page shows the user name in a field, and the label of Keycloak does not name this field |
 | Never | A file from another address, an own script, a switch that turns off the escaping of a value, a header `<#ftl …>`, a change of the CSP of Keycloak |
 

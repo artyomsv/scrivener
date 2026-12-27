@@ -173,9 +173,13 @@ differences() { # file, export of the server
         ($file.roles.realm | missing("roles"; $server.roles.realm)) ] | join(", ")'
 }
 
-test_import() {
+compare_realm() { # title
   admin -X POST '/partial-export?exportClients=true&exportGroupsAndRoles=true' >"$work/server.json"
-  same "each setting of the file is in Keycloak" "" "$(differences "$work/realm/realm-docvault.json" "$work/server.json")"
+  same "$1" "" "$(differences "$work/realm/realm-docvault.json" "$work/server.json")"
+}
+
+test_import() {
+  compare_realm "each setting of the file is in Keycloak"
   jq '.failureFactor = 11 | .clients[0].redirectUris = [] | .roles.realm[0].name = "TEST"' \
     "$work/realm/realm-docvault.json" >"$work/other.json"
   same "a setting that Keycloak does not have is found" "failureFactor, clients docvault-web, roles TEST" \
@@ -369,6 +373,7 @@ test_older_realm() {
     result+="$(grep -c 'css/docvault\.css' "$work/page" || true) "
   done
   same "theme: a realm that exists gets the look with one setting" "204 0 204 1 " "$result"
+  compare_realm "theme: this change leaves each other setting of the file as it was"
 }
 
 theme_file() { # path below "resources". Prints the status. The page has the address of the folder
