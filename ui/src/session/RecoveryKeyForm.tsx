@@ -15,6 +15,7 @@ import {
   type KeyFields,
   RecoveryKeyInput,
 } from "./RecoveryKeyInput";
+import { withoutGaps } from "./unlockSecret";
 import type { CheckStarter, VaultCodeProblem } from "./vaultCode";
 import styles from "./VaultCodeForm.module.css";
 
@@ -84,7 +85,9 @@ function wrongFieldsOf(
       return [problem.group - 1];
     case "NO_CHECK_GROUP":
     case "TOO_SHORT":
-      return all.filter((field) => (groups[field] ?? "").length < GROUP_SIZE);
+      return all.filter(
+        (field) => withoutGaps(groups[field] ?? "").length < GROUP_SIZE,
+      );
     case "FAULT":
       return [];
     default:

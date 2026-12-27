@@ -7,6 +7,16 @@
 #
 # A row "base" names a program that comes with a base. Each image on this base needs its own row, and a base
 # without an image is a fault: its name can have changed.
+#
+# A row "foreign" is an image of another maker that we start and do not build. "ci/image-scan.sh foreign" looks at
+# it. The program has the version of the image. The last word is an old version with a known fault: when the scan
+# does not find it, the name of the program is wrong. A "-" stands for the program of an image
+# that the list of Bitnami does not know: only its packages are scanned. T-ARC-49 finds a started image without a
+# row.
+foreign        postgres   postgresql  13.0.0
+foreign        seaweedfs  seaweedfs   4.0.0
+foreign        keycloak   keycloak    26.5.2
+foreign        clamav     -
 base           base-jre      java
 base           docproc-base  python
 docproc        python  python

@@ -1,4 +1,5 @@
 import { type ReactElement, type ReactNode, useEffect, useRef } from "react";
+import { useText } from "../../i18n/useText";
 import { FormSummary } from "./FormSummary";
 import { LeaveQuestion } from "./LeaveQuestion";
 import styles from "./RecordForm.module.css";
@@ -18,7 +19,8 @@ export function RecordForm({
   children,
   actions,
 }: RecordFormProps): ReactElement {
-  const { id, isSaving, summary, question, submit } = form;
+  const text = useText();
+  const { id, isSaving, summary, question, isWaiting, submit } = form;
   const before = useRef<Element | null>(null);
 
   // Enter in a field submits too. The field is then off, and the browser takes its focus away.
@@ -48,6 +50,9 @@ export function RecordForm({
         {actions !== undefined && (
           <div className={styles["actions"]}>{actions}</div>
         )}
+        <p aria-live="polite" className={styles["waiting"]}>
+          {isWaiting ? text("form.saved_first") : ""}
+        </p>
       </form>
       <LeaveQuestion {...question} />
     </>
