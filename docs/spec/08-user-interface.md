@@ -442,6 +442,7 @@ Phone
 |---|---|
 | P01 | Only the name of the app. Its footer stands after `main` |
 | P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
+| X7 | Nothing (section 14.7) |
 | Any other page as long as nobody knows the user | The same |
 | Any other page with `OPEN` | The whole navigation |
 | Any other page with `NO_VAULT`, `SETUP`, `LOCKED` or `CLOSING` | The navigation of the row "Locked or in set-up" |
@@ -1369,6 +1370,9 @@ They have no own path. They replace the page and never show content.
 | X4 | Error in the program | "Something went wrong in this page." Load again, Lock now, Details (page ID, request ID, version) |
 | X5 | New version, old files are gone | "A new version is available." Load again |
 | X6 | Browser without the needed functions (WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
+| X7 | The first files of the app do not come | In both languages: "The app does not load. Check your connection and load the page again. Your documents are not affected." (de: "Die App lädt nicht. Prüfen Sie Ihre Verbindung und laden Sie die Seite neu. Ihre Dokumente sind nicht betroffen.") One button "Load again" (de: "Neu laden") |
+
+X7 stands in `index.html` and not in the text files, because they can be what is missing. The app shows it at once when its first text file fails. CSS alone shows it 10 seconds (T) after the start, so it also comes when a file hangs or when the first script is missing. The button is a link to the same page, so it needs no script. If the file comes late, the app takes the place of X7. The name of the tab is "Start" (the same word in both languages) until the app or the text of X7 gives its own one; without the first script it stays. X7 has no header, because nothing knows the name of the app then. Two files are needed before anything can be on the page: while `theme.js` or the CSS file hangs, the page stays empty.
 
 `web` answers errors of its own with the same format or without a JSON body. Then the status gives the code: 413 `file_too_large`, 429 `too_many_requests`, 502, 503 and 504 `service_unavailable` (X2), all others `internal_error`.
 

@@ -56,9 +56,14 @@ async function start(html: string, language: string): Promise<void> {
   await import(pathToFileURL(path.join(DIST, source)).href);
 
   const end = Date.now() + 10_000;
-  while (document.querySelector("h1") === null && Date.now() < end) {
+  // index.html has a heading too, for a start that does not come to its end.
+  const isStarted = (): boolean =>
+    document.querySelector(".start-help") === null &&
+    document.querySelector("h1") !== null;
+  while (!isStarted() && Date.now() < end) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
+  if (!isStarted()) fail(`the app draws nothing in ${language}`);
   const heading = document.querySelector("h1")?.textContent ?? "";
   if (heading === "" || heading === "app.name") {
     fail(`the start page in ${language} shows "${heading}"`);
