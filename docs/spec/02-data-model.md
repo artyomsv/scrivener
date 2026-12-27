@@ -1432,6 +1432,11 @@ The check data of a record name its vault, type, ID, part and version. They do n
 - Such a record opens only with `LockedRecords.openBelow`, which gets the ID of the readable column. If the two differ, the answer is `internal_error`, and the log has one line `record_moved` with the type (part 09, section 16.1). Nothing is written.
 - `vault`, `upload`, `period`, `unlock_method` and `index_snapshot` have only the vault above them, and the check data name the vault.
 - A new table with `locked_content` below another row follows this rule. A test reads the foreign keys of the database and is red until the format names the row.
+- Planned types get the field together with their table: `page_set` and `split_plan` (`uploadId`), `proposal` (`runId`), `agent_run` (`jobId`) and `open_question` (`runId`). Section 9 does not show these fields yet.
+- **Open:** `agent_run.job_id` and `open_question.run_id` become `NULL` when the row above is purged. The content still names this row, so the comparison would refuse the record. The step that makes the table decides what an empty column means.
+- `stored_object` has no locked content of its own and is not in this list. The locked content of the upload names its file.
+- A key change locks only the data key again. The content does not change, so it still names its row.
+- A deletion trusts the readable column. It does not open the records, so a moved record goes with the row that it stands below now.
 
 ---
 

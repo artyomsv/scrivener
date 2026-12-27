@@ -11,6 +11,7 @@ import docvault.service.db.TestDatabase.Role;
 import docvault.service.db.TestSql;
 import docvault.service.log.LogLines;
 import docvault.service.session.OpenVault;
+import docvault.service.session.TestKeyChange;
 import docvault.service.session.TestMemory;
 import docvault.service.vault.LockedRecord;
 import docvault.service.vault.LockedRecords;
@@ -24,9 +25,11 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -80,9 +83,36 @@ class MovedRecordTest {
                     assertEquals(ErrorCode.INTERNAL_ERROR, refusal.code());
                 });
 
-        assertAlarm(log, kind, List.of(vault.id().value(), id, parent, other));
+        assertLogged(log, kind, List.of(vault.id().value(), id, parent, other));
         move(kind, id, parent);
         assertEquals(parent, open(vault, kind, id));
+    }
+
+    static Stream<Arguments> kindsInAKeyChange() {
+        return kinds().stream()
+                .flatMap(kind ->
+                        Stream.of(TestKeyChange.values())
+                                .map(change -> Arguments.of(kind, change)));
+    }
+
+    /** It locks only the data key again. The content still names the row above. */
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("kindsInAKeyChange")
+    void aKeyChangeLeavesEachRecordBelowItsRow(BelowRow<?> kind, TestKeyChange change)
+            throws SQLException {
+        VaultRef vault = memory.open();
+        UUID parent = kind.addParent(memory, vault);
+        UUID other = kind.addParent(memory, vault);
+        UUID id = add(vault, kind, parent);
+
+        change.run(memory, vault);
+
+        assertEquals(change == TestKeyChange.DONE ? 2 : 1, keyEpoch(vault, kind, id));
+        assertEquals(parent, open(vault, kind, id));
+        move(kind, id, other);
+        Refusal refusal = assertThrows(Refusal.class, () -> open(vault, kind, id));
+        assertEquals(ErrorCode.INTERNAL_ERROR, refusal.code());
+        assertEquals(Optional.empty(), Optional.ofNullable(refusal.getCause()), "it did open");
     }
 
     /** A new table is red here until its content names the row above it. */
@@ -118,7 +148,7 @@ class MovedRecordTest {
         return entry.format().parentOf(entry.content());
     }
 
-    private static void assertAlarm(List<JsonObject> log, BelowRow<?> kind, List<UUID> secrets) {
+    private static void assertLogged(List<JsonObject> log, BelowRow<?> kind, List<UUID> secrets) {
         assertEquals(
                 List.of("record_moved " + kind),
                 log.stream()
@@ -150,6 +180,11 @@ class MovedRecordTest {
     private <T> UUID open(VaultRef vault, BelowRow<T> kind, UUID id) {
         return memory.vaults.withVault(
                 vault.id(), (tx, ref, open) -> opened(open, kind, kind.row(tx, id)));
+    }
+
+    private int keyEpoch(VaultRef vault, BelowRow<?> kind, UUID id) {
+        return memory.vaults.withVault(
+                vault.id(), (tx, ref, open) -> kind.row(tx, id).record().keyEpoch());
     }
 
     private <T> T openAlone(VaultRef vault, BelowRow<T> kind, UUID id) {

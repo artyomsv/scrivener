@@ -58,6 +58,11 @@ public final class TestPeriods {
     }
 
     static FrozenFilingId addFrozenCopy(Tx tx, FilingId filing) {
+        return addFrozenCopy(tx, filing, filing);
+    }
+
+    /** With another return in its content, as after a change of the readable column. */
+    static FrozenFilingId addFrozenCopy(Tx tx, FilingId filing, FilingId named) {
         VaultRef vault = TestVaults.mine(tx);
         FrozenFilingId id = new FrozenFilingId(UUID.randomUUID());
         byte[] locked =
@@ -66,7 +71,7 @@ public final class TestPeriods {
                         vault,
                         new FrozenFilingFormat(),
                         id.value(),
-                        TestFrozenFiling.of(filing.value()));
+                        TestFrozenFiling.of(named.value()));
         new FrozenFilingDao().add(tx, vault, id, filing, locked);
         return id;
     }
