@@ -150,6 +150,7 @@ public final class UploadRows {
         UUID id = UUID.randomUUID();
         DocumentContentV1 content =
                 new DocumentContentV1(
+                        upload.value(),
                         Optional.empty(),
                         Optional.empty(),
                         "TEST-letter",
