@@ -112,6 +112,17 @@ describe("the camera goes off", () => {
     expectOff();
   });
 
+  it("when something fails directly after it went on", async () => {
+    const stream = (await camera.getUserMedia()) as MediaStream;
+    for (const track of stream.getTracks()) {
+      vi.spyOn(track, "addEventListener").mockImplementation(() => {
+        throw new Error("TEST");
+      });
+    }
+    await expect(watch()).resolves.toBe("FAILED");
+    expectOff();
+  });
+
   it("when a picture cannot be read", async () => {
     isFound.mockImplementation(() => {
       throw new Error("TEST");
