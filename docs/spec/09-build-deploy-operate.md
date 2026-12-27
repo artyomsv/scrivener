@@ -785,7 +785,7 @@ The login pages have the look, the words and the name of the app. Else a careful
 Feature flags for unfinished work (D19): `docvault.features.<name>`, default `false`. The UI gets the list from `/api/public-config`. A flag hides a function; it never replaces a security check. A flag is removed in the pull request that finishes the feature; Test T-ARC-20 fails for a flag that is 90 days old (T).
 
 - The only list is `docvault.service.ops.Features`. Each entry has a name, the day on which it was added, and a reason.
-- `delete-object-garbage` lets `ObjectPurge` delete objects without a row (02, section 12.3). It has no page. Do not turn it on before the three conditions of runbook R05, section 2, are true.
+- `delete-object-garbage` lets `ObjectPurge` delete objects without a row (02, section 12.3). It has no page. Do not turn it on before the conditions of runbook R05, section 2, are true.
 - No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
 - A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
 
@@ -1118,7 +1118,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `packId`, `rule` | ID of a pack; number of a rule for packs (README, section 16). Only with the event `pack_answer_refused`. No `rule` if the pack ended with an exception | `test-pack`, `5` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
-| `files`, `withoutRow`, `due`, `otherKeys` | numbers of objects in the bucket `vault` (02, section 12.3), only with the events `object_garbage_counted` and `object_garbage_stopped` | `1000`, `1`, `0`, `0` |
+| `files`, `withoutRow`, `due`, `otherKeys`, `leftOut` | numbers of objects in the bucket `vault` (02, section 12.3), only with the events `object_garbage_counted` and `object_garbage_stopped` | `1000`, `1`, `0`, `0`, `0` |
 
 Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID, a method ID and a period ID are random and tell nothing without the database.
 
@@ -1446,7 +1446,8 @@ What `after-restore.sql` does, and why:
 | `vault.consent` | End all consents | A consent that a user took back after the backup would be active again. Users must agree again |
 | `vault.job_attempt` | End each open attempt with `vault_locked` | Its job token must not work again. `LeaseSweep` charges its full reservation (part 04, section 5.2) |
 | `vault.job` | `STARTING` and `RUNNING` go back to `WAITING_UNLOCK`, due now, without a lease. `tries` stays | Their sandboxes are gone, and this is no fault of the job |
-| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty. `garbage_stopped_at` is set and `garbage_permitted` is 0 | The restored copy must not delete in the old live buckets (02, section 12.4), and files that are newer than the backup must not go before a person has looked (02, section 12.3) |
+| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty. `garbage_stopped_at` is set, `garbage_permitted` is 0 and `garbage_without_row` is empty | The restored copy must not delete in the old live buckets (02, section 12.4), and files that are newer than the backup must not go before a person has looked (02, section 12.3) |
+| `ops.unknown_object` | Empty | Its times belong to an older moment of the bucket. Each object without a row waits 7 days again |
 | `vault.ai_month` | Current month (UTC), each user: the highest of the restored value and the provider bill. A missing row is made | The limit must not start again at a lower number |
 
 All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unlock_method`, `vault.old_vault_key`, `vault.key_change`, `vault.data_key`, `vault.stored_object`, `vault.upload`, `vault.page_set`, `vault.document`, `vault.value_set`, `vault.split_plan`, `vault.index_snapshot`, `vault.job_result`, `vault.agent_run`, `vault.proposal`, `vault.open_question`, `vault.period`, `vault.filing`, `vault.frozen_filing`, `vault.deletion_task`, `session.vault_session`, `session.unlock_check`, `corpus.source`, `corpus.source_version`, `corpus.corpus_release`, `corpus.corpus_event`, `audit.access_log`, `ops.runner_state`, `ops.flyway_schema_history`.
@@ -1454,7 +1455,7 @@ All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unloc
 - Each table of README, section 7, is in the table above or in this list, and the script changes exactly the tables above. `AfterRestoreTest` compares the three. So a new table needs a decision here.
 - `ai_cost` is the bill of the AI provider for this month in CHF. It is required: only digits, and a point before one or two decimals; 0 when there was no AI call. A person converts another currency and rounds up. With a missing or wrong value the script stops before the first change.
 - The bill is one number for all users and names none of them. So it counts for each user. With more than one user, some reach their limit earlier in this month; nobody gets a higher one.
-- The script is one transaction. A second run stops the deletion of files without a row again (02, section 12.3), and changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
+- The script is one transaction. A second run stops the deletion of files without a row again, starts their wait again (02, section 12.3), and changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
 
 Limits that the owner must know:
 

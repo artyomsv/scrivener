@@ -38,6 +38,7 @@ class UnknownFilesTest {
                     "withoutRow",
                     "due",
                     "otherKeys",
+                    "leftOut",
                     "failureCode");
 
     private final MemoryFileList bucket = new MemoryFileList();
@@ -81,8 +82,8 @@ class UnknownFilesTest {
     @Test
     void onlyAFileOlderThanSevenDaysIsDue() {
         addKnown(1);
-        bucket.add(NOW, Duration.ofDays(7));
-        bucket.add(NOW, Duration.ofDays(7).plusSeconds(1));
+        add(Duration.ofDays(7));
+        add(Duration.ofDays(7).plusSeconds(1));
 
         assertEquals("object_garbage_counted 3 2 1 0 null", counted());
     }
@@ -228,9 +229,14 @@ class UnknownFilesTest {
         }
     }
 
+    /** Its row is missing for as long as the file is there. UnknownFilesWaitTest has the other. */
+    private void add(Duration age) {
+        rows.since.put(bucket.add(NOW, age), NOW.minus(age));
+    }
+
     private void addUnknown(int number, Duration age) {
         for (int index = 0; index < number; index++) {
-            bucket.add(NOW, age);
+            add(age);
         }
     }
 
