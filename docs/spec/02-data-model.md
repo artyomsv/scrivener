@@ -2,7 +2,7 @@
 
 Status: design phase, 23.12.2026. No code exists. No SQL in this file was run. (T) marks a target that we propose and did not measure.
 
-This part owns: columns, types, constraints, indexes, Flyway files, database roles, row-level security, the `Sql` helper, the content of each locked record, format versions, S3 layout, padding, and the SQL order of deletion. Names, states, codes and limits (L01 to L74) come from [README.md](README.md). Byte formats of locked and sealed columns are in [01-keys-and-sessions.md](01-keys-and-sessions.md).
+This part owns: columns, types, constraints, indexes, Flyway files, database roles, row-level security, the `Sql` helper, the content of each locked record, format versions, S3 layout, padding, and the SQL order of deletion. Names, states, codes and limits (L01 to L77) come from [README.md](README.md). Byte formats of locked and sealed columns are in [01-keys-and-sessions.md](01-keys-and-sessions.md).
 
 Contents: 1 Rules. 2 Roles. 3 Row-level security. 4 Transactions and the `Sql` helper. 5 DAO classes. 6 Schema (DDL). 7 Grants and policies. 8 Data keys and record versions. 9 Content of locked records. 10 Format versions. 11 Padding. 12 S3 objects. 13 Important statements. 14 Deletion and retention. 15 Flyway. 16 Tests of this part. 17 Sizes. 18 Not verified. 19 Build slices.
 
