@@ -23,8 +23,10 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
+import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -48,6 +50,8 @@ class AnnounceUploadTest {
                              extract(epoch FROM due_at - created_at)::int)
               FROM vault.deletion_task
             """;
+
+    private static final String UPLOADS = "SELECT id::text FROM vault.upload";
 
     private static final String STATES =
             "SELECT step || ' ' || state FROM vault.deletion_task ORDER BY state";
@@ -102,6 +106,26 @@ class AnnounceUploadTest {
         assertEquals("1 1 1 1", counts());
         assertEquals(
                 List.of("UPLOAD " + id + " NEW PLANNED 3600"), FilledVault.rows(users, sub, PLANS));
+    }
+
+    /** The same file and the same key, so only the person makes the difference. */
+    @Test
+    void eachPersonGetsTheOwnUpload() throws Exception {
+        String other = users.add();
+        UploadCall browserOfOther = new UploadCall(TestUnlock.openNew(users, other));
+        UUID key = UUID.randomUUID();
+        String body = file("TEST-letter.pdf", 1, PDF).encode();
+
+        String own = idOf(browser.announce(body, key));
+        String ofOther = idOf(browserOfOther.announce(body, key));
+        String second = idOf(browser.announce());
+
+        assertEquals(Set.of(own, second), Set.copyOf(FilledVault.rows(users, sub, UPLOADS)));
+        assertEquals(List.of(ofOther), FilledVault.rows(users, other, UPLOADS));
+    }
+
+    private static String idOf(HttpResponse<String> answer) {
+        return answer(201, answer).getString("id");
     }
 
     @Test
