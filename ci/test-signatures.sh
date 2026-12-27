@@ -44,10 +44,10 @@ same() { # title, expected, actual
 # shellcheck source=ci/planted-faults.sh
 . "$root/ci/planted-faults.sh"
 
-inner_cases() { # folder with the files of the job
+inner_cases() { # folder with the files of the job, file with the cases if it is not the real one
   # The small programs stand in /tmp, and Docker forbids programs in a tmpfs without the word "exec".
   docker run "${walls[@]}" --network none --tmpfs /tmp:size=64m,mode=1777,exec --tmpfs /var/tmp:size=64m,mode=1777 \
-    --volume "$1:/docvault/signatures:ro" --volume "$root/ci/signatures-in-container.sh:/cases.sh:ro" \
+    --volume "$1:/docvault/signatures:ro" --volume "${2:-$root/ci/signatures-in-container.sh}:/cases.sh:ro" \
     --entrypoint timeout "$image" --kill-after 5 180 bash /cases.sh /docvault/signatures/signatures.sh 2>&1
 }
 
@@ -99,7 +99,7 @@ good_addresses="DNSDatabaseInfo current.cvd.clamav.net,DatabaseMirror https://da
 
 plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, sed command for signatures.sh
 
-find_fault() { # as for "plant"
+find_fault() { # as for "plant", and a file with cases if it is not the real one
   local copy
   copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$root"/deploy/signatures/* "$copy"
@@ -109,8 +109,16 @@ find_fault() { # as for "plant"
     echo "the sed command changed nothing"
     return
   fi
-  inner_cases "$copy" >"$copy/output" || true
+  inner_cases "$copy" "${3:-}" >"$copy/output" || true
   if grep -qxF "FAIL $1" "$copy/output"; then echo found; else tail -n 40 "$copy/output"; fi
+}
+
+# Half a line of a tool stands in the errors when the case turns red. The second gives it time to arrive.
+plant_error() {
+  local noisy=$work/noisy.sh
+  sed 's/^    red=$((red + 1))$/&\n    printf "TEST-error without an end" >\&2\n    sleep 1/' "$root/ci/signatures-in-container.sh" >"$noisy"
+  if cmp -s "$noisy" "$root/ci/signatures-in-container.sh"; then rm "$noisy"; fi
+  fault_later "an error of a tool in the same moment hides no red case" find_fault "the set before stays" '/then link previous/d' "$noisy"
 }
 
 plant_setting() { # title, sed command for compose.yml
@@ -168,6 +176,7 @@ test_faults() {
   plant "a changed clock does not stop the job" 's/ && pause <= day//'
   plant "after a fault the job waits four hours" 's/^retry=[0-9]*/retry=60/'
   plant "the output has no message of a tool" 's/ >\/dev\/null 2>&1 9>&-//'
+  plant_error
   fault_results
 
   plant_setting "a port on the host" 's/^  signatures:$/&\n    ports: ["127.0.0.1::80"]/'
