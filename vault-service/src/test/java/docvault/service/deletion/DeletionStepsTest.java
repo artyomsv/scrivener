@@ -197,8 +197,8 @@ class DeletionStepsTest {
 
         // Nobody can open the file any more, although S3 still has it.
         assertEquals("0 0 0 1 1", test.counts(user));
-        assertEquals(List.of("ROWS RUNNING"), test.states(user));
-        assertTrue(test.list.entries.isEmpty());
+        assertEquals(List.of("LISTED RUNNING"), test.states(user));
+        assertEquals(1, test.list.entries.size());
         assertEquals(1, lines.size());
         assertEquals("deletion_run_failed", lines.getFirst().getString("event"));
         assertEquals("unreachable", lines.getFirst().getString("failureCode"));
@@ -217,10 +217,28 @@ class DeletionStepsTest {
         test.list.fault = Optional.of(StoreFault.ACCESS_DENIED);
         LogLines.of(() -> test.run().round());
         assertEquals(List.of("OBJECTS RUNNING"), test.states(user));
+        assertTrue(test.store.files.isEmpty());
 
         test.list.fault = Optional.empty();
         test.run().round();
         assertEquals(List.of(LISTED), test.states(user));
+    }
+
+    /** The missing entry is the worse one. But the second task does not wait for S3 again. */
+    @Test
+    void ofTwoFaultsTheLogShowsTheOneOfTheList() {
+        for (int number = 0; number < 2; number++) {
+            test.plan(user, DeletionTarget.UPLOAD, test.upload(user, 1).upload().value());
+        }
+        test.list.fault = Optional.of(StoreFault.NO_SUCH_BUCKET);
+        test.store.fault = Optional.of(StoreFault.UNREACHABLE);
+
+        List<JsonObject> lines = LogLines.of(() -> test.run().round());
+
+        assertEquals(1, lines.size());
+        assertEquals("no_such_bucket", lines.getFirst().getString("failureCode"));
+        assertEquals(1, lines.getFirst().getInteger("count"));
+        assertEquals(List.of("ROWS RUNNING", "ROWS RUNNING"), test.states(user));
     }
 
     @Test
@@ -249,7 +267,7 @@ class DeletionStepsTest {
 
         test.run().round();
         assertEquals("0 0 0 1 0", test.counts(user));
-        assertEquals(List.of("ROWS RUNNING"), test.states(user));
+        assertEquals(List.of("LISTED RUNNING"), test.states(user));
 
         // The write ends: it finds no upload and gives its file up.
         test.store.files.put(young.name(), new byte[1]);
