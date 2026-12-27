@@ -36,13 +36,6 @@ import org.junit.jupiter.api.Test;
 @Covers({"FR-04", "NFR-09"})
 class KeyChangeTracesTest {
 
-    /** The bytes stand in the middle of a value, as they would in a real fault. */
-    private static final String PLANT =
-            """
-            UPDATE vault.unlock_method SET locked_content = decode('01%s02', 'hex')
-             WHERE kind = 'RECOVERY_KEY'
-            """;
-
     private static final String TAKE_AWAY =
             "UPDATE vault.unlock_method SET locked_content = NULL WHERE kind = 'RECOVERY_KEY'";
 
@@ -91,7 +84,13 @@ class KeyChangeTracesTest {
         assertFalse(Arrays.equals(old, next));
 
         for (byte[] key : List.of(old, next)) {
-            user.change(PLANT.formatted(HexFormat.of().formatHex(key)));
+            // The bytes stand in the middle of a value, as they would in a real fault.
+            user.change(
+                    """
+                    UPDATE vault.unlock_method SET locked_content = decode('01%s02', 'hex')
+                     WHERE kind = 'RECOVERY_KEY'
+                    """
+                            .formatted(HexFormat.of().formatHex(key)));
             assertTrue(isStored(key), "the search is blind");
             user.change(TAKE_AWAY);
 
