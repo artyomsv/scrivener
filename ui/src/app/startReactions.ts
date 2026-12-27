@@ -5,6 +5,7 @@ import { type ReactionPage, registerReactions } from "../api/reactions";
 import { isLoggedIn, lockPage } from "../session/lockPage";
 import { endOpenPeriod } from "../session/openPeriod";
 import { tellTabs } from "../session/tabMessages";
+import { keepEndReason, userOf } from "./vaultTimes";
 
 /**
  * The reactions that work on each page (part 08, section 3.4). The dialogs and the pages register
@@ -17,6 +18,7 @@ export function registerStartReactions(
   return registerReactions({
     clear: (what) => {
       if (what === "opened") {
+        keepEndReason(userOf(client));
         lockPage(client, "REFUSED");
         return;
       }
