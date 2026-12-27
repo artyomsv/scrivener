@@ -327,6 +327,7 @@ Access column: **V** = row-level security by vault. **U** = row-level security b
 | `audit.access_log` | `accesslog` | U by `LogUserId`, insert only | Access log |
 | `ops.runner_state` | `ops` | S | Last sign of life, version and signature age of each runner |
 | `ops.installation` | `storage` | S | The ID of this installation, for the marker of each bucket. One row, no user content, so no row-level security |
+| `ops.unknown_object` | `storage` | S | Since when an object in the bucket has no row. Random names, no user and no vault, so no row-level security |
 | `ops.flyway_schema_history` | `db` | S | Flyway |
 
 Database roles:
@@ -708,7 +709,7 @@ Rules:
 | `virus_found` | no | The file has a virus |
 | `signatures_too_old` | yes | The virus scan is not ready |
 | `file_type_refused` | no | Not a PDF, JPEG or PNG |
-| `file_has_password` | no | The PDF has a password, or it is locked against changes |
+| `file_has_password` | no | The PDF, or a file inside it, has a password or is locked against changes |
 | `file_damaged` | no | The file cannot be read |
 | `too_many_pages` | no | More pages than the limit |
 | `page_too_large` | no | A page is too large |
@@ -1006,10 +1007,12 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L73 | Delete list is kept | 40 days | `retention.delete-list` | `vault-service` |
 | L74 | Old S3 objects after "lost or stolen" | 35 days | `retention.old-objects` | `vault-service` |
 | L75 | Blocks of one page | 5,000 | fixed in the schema of the page set | `docproc`, `vault-service` |
-| L76 | An S3 object without a row is due after | 7 days | - | `vault-service` |
+| L76 | An S3 object without a row is due when its row is missing, and the object is there, for more than | 7 days | - | `vault-service` |
 | L77 | No S3 object without a row is due after a new marker of the bucket for | 35 days | - | `vault-service` |
 | L78 | S3 objects without a row that are no reason to stop | 3, or 1% of all objects, but not more than 20 | - | `vault-service` |
 | L79 | A broken count of the S3 objects gets a log line of its own when the last full count is older than | 3 days | - | `vault-service` |
+| L80 | The wait of all S3 objects without a row starts again when the last full count is older than | 2 days | - | `vault-service` |
+| L81 | S3 objects without a row whose wait is remembered | 1,000 | - | `vault-service` |
 
 ---
 

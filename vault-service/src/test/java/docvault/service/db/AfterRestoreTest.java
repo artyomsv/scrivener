@@ -50,6 +50,10 @@ class AfterRestoreTest {
             "SELECT id, marked_at IS NULL, garbage_stopped_at IS NULL, garbage_permitted"
                     + " FROM ops.installation";
 
+    private static final String UNKNOWN =
+            "SELECT count(o), max(garbage_without_row) FROM ops.installation"
+                    + " LEFT JOIN ops.unknown_object o ON true";
+
     private static final String COSTS =
             "SELECT string_agg(concat_ws(' ', sub, month = "
                     + MONTH
@@ -154,12 +158,18 @@ class AfterRestoreTest {
     void aSecondRestoreIntoTheSameDatabaseStopsTheDeletionAgain() throws Exception {
         assertWorks(database.runScript("-v", "ai_cost=0"));
         String restored = database.ask(INSTALLATION);
+        String madeFor = database.ask("SELECT made_for FROM ops.installation");
+        assertEquals("0|", database.ask(UNKNOWN));
+        database.addRows();
         database.ask(
-                "UPDATE ops.installation SET garbage_stopped_at = NULL, garbage_permitted = 5");
-
+                "UPDATE ops.installation SET garbage_stopped_at = NULL, garbage_permitted = 5,"
+                        + " marked_at = 'epoch', made_for = '%s', id = '%s'"
+                                .formatted(madeFor, id(restored)));
+        assertEquals("1|7", database.ask(UNKNOWN));
         assertWorks(database.runScript("-v", "ai_cost=0"));
 
         assertEquals(id(restored) + "|f|f|0", database.ask(INSTALLATION));
+        assertEquals("0|", database.ask(UNKNOWN), "each wait starts again");
     }
 
     private static String id(String row) {

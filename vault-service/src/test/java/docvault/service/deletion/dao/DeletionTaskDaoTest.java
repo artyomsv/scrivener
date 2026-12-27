@@ -27,7 +27,7 @@ class DeletionTaskDaoTest {
 
     private static final String STATES =
             """
-            SELECT concat_ws(' ', step, state, finished_at = now()) FROM vault.deletion_task
+            SELECT concat_ws(' ', step, state) FROM vault.deletion_task
              ORDER BY created_at
             """;
 
@@ -47,6 +47,7 @@ class DeletionTaskDaoTest {
         assertEquals(List.of("NEW PLANNED"), states(user));
 
         assertTrue(listTimeIsMissing(user, task));
+        list(user, task);
         change(user, task);
         assertEquals(List.of("NEW PLANNED"), states(user));
 
@@ -55,27 +56,33 @@ class DeletionTaskDaoTest {
         assertFalse(cancel(user));
         assertEquals(List.of("ROWS RUNNING"), states(user));
 
-        users.asUser(
-                user,
-                tx -> {
-                    DAO.setDone(tx, task);
-                    return "";
-                });
-        assertEquals(List.of("ROWS RUNNING"), states(user));
+        assertFalse(listTimeIsMissing(user, task));
+        list(user, task);
+        list(user, task);
+        assertEquals(List.of("LISTED RUNNING"), states(user));
+        assertTrue(listTimeIsMissing(user, task));
 
+        change(user, task);
+        assertTrue(isDone(user));
+        assertEquals(List.of(), found(user));
+        assertFalse(startRows(user, task));
+    }
+
+    /** The list takes no entry for a while, and the files go in the meantime. */
+    @Test
+    void aTaskWithoutItsEntryIsNotDone() {
+        String user = users.add();
+        plan(user, DeletionTarget.UPLOAD, NOW);
+        UUID task = onlyTask(user).id();
+        assertTrue(startRows(user, task));
+
+        change(user, task);
         change(user, task);
         assertEquals(List.of("OBJECTS RUNNING"), states(user));
         assertFalse(listTimeIsMissing(user, task));
-        assertEquals(
-                List.of("LISTED DONE t"),
-                users.asUser(
-                        user,
-                        tx -> {
-                            DAO.setDone(tx, task);
-                            return tx.list(STATES, Binder.NONE, row -> row.getString(1));
-                        }));
-        assertEquals(List.of(), found(user));
-        assertFalse(startRows(user, task));
+
+        list(user, task);
+        assertTrue(isDone(user));
     }
 
     @Test
@@ -185,6 +192,19 @@ class DeletionTaskDaoTest {
 
     private boolean startRows(String user, UUID task) {
         return users.asUser(user, tx -> DAO.startRows(tx, task));
+    }
+
+    private boolean isDone(String user) {
+        return states(user).equals(List.of("LISTED DONE"));
+    }
+
+    private void list(String user, UUID task) {
+        users.asUser(
+                user,
+                tx -> {
+                    DAO.setListed(tx, task);
+                    return "";
+                });
     }
 
     private void change(String user, UUID task) {

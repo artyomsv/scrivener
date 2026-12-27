@@ -265,7 +265,6 @@ class UnknownFilesDeletionTest {
         assertFalse(isGood);
         assertTrue(isThere(broken));
         assertFalse(isThere(other));
-
         store.broken = Optional.empty();
         assertEquals(List.of("object_garbage_counted", "object_garbage_deleted 1"), round(true));
         assertTrue(isGood);
@@ -274,8 +273,7 @@ class UnknownFilesDeletionTest {
     @Test
     void withoutTheLockTheNextFileStays() {
         addKnown();
-        add(OLD);
-        add(OLD);
+        List.of(1, 2).forEach(number -> add(OLD));
         boolean[] hasLock = {true};
         store.beforeDelete = name -> hasLock[0] = false;
 
@@ -285,7 +283,9 @@ class UnknownFilesDeletionTest {
     }
 
     private ObjectName add(Duration age) {
-        return bucket.add(MemoryGarbageRows.NOW, age);
+        ObjectName name = bucket.add(MemoryGarbageRows.NOW, age);
+        rows.since.put(name, MemoryGarbageRows.NOW.minus(age));
+        return name;
     }
 
     private ObjectName addKnown() {
