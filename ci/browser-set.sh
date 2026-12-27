@@ -3,11 +3,12 @@
 # the browser tests with the tags @serial and @pr (part 11, sections 7.1 and 7.6). Before that, two planted faults in
 # the image "web", a page that does not start and an inline script, must make the set red. And a red test
 # with a login must leave no secret in the reports; with the trace switched on, the guard must find one.
-# 12 red tests with a vault must not fill the service; when they keep their vaults, only 8 of them get one.
 #
-#   ci/browser-set.sh [--start] <new folder>
+#   ci/browser-set.sh [--start | --open-vaults] <new folder>
 #
 # --start ends when the stack runs. It starts no browser.
+# --open-vaults also runs 12 red tests with a vault. They must not fill the service; when they keep their
+# vaults, only 8 of them get one. In the full run, and when a file of this proof changes (ci/changes.paths).
 # The new folder keeps the secrets of the stack in deploy/local/secrets, for ci/report-guard.sh and
 # ci/repeat-browser-tests.sh. The stack still runs at the end. To stop it:
 #   docker compose --project-name docvault-e2e down --volumes
@@ -19,12 +20,14 @@ cd "$(dirname "$0")/.."
 
 export NO_COLOR=1
 only_start=no
-if [[ ${1:-} == --start ]]; then
-  only_start=yes
-  shift
-fi
+open_vaults=no
+case ${1:-} in
+  --start) only_start=yes ;;
+  --open-vaults) open_vaults=yes ;;
+esac
+if [[ $only_start$open_vaults != nono ]]; then shift; fi
 [[ $# -eq 1 ]] || {
-  echo "usage: $0 [--start] <new folder>" >&2
+  echo "usage: $0 [--start | --open-vaults] <new folder>" >&2
   exit 2
 }
 mkdir -p "$1"
@@ -200,7 +203,7 @@ plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('he
 plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
 start --no-deps web
 test_login_reports
-test_open_vaults
+if [[ $open_vaults == yes ]]; then test_open_vaults; fi
 # It pauses Keycloak, so it runs alone (part 11, section 7.3).
 ci/browser-tests.sh "$ca" --project serial --reporter list || fail "a browser test that runs alone is red"
 # At the end, because each run deletes the pictures and reports of the one before.

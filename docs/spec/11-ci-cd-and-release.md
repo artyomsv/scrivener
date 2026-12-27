@@ -571,7 +571,7 @@ Rules, each checked by ESLint or `arch`:
 | Second factor | One test sets it up through the page. All others use a known secret. **One login per user**: a one-time code works only once, so other tests load the stored login cookies. The first test of a worker logs in through the page. The cookies stay in the memory of the worker and are read again after each test, because the app can renew the login |
 | Test of the first run, or of a replacement of the vault code or recovery key | Makes its own user and vault |
 | Open vault | Made once per worker. The vault code and the recovery key stay in the memory of the worker; each test opens a new context and unlocks with the vault code |
-| End of each test | Locks the vault, also after a failure. Else limit L61 (8 open vaults) breaks the next tests. `ci/browser-set.sh` runs 12 red tests with a vault: each of them gets one, and when they keep their vaults, only 8 do |
+| End of each test | Locks the vault, also after a failure. Else limit L61 (8 open vaults) breaks the next tests. `ci/browser-set.sh --open-vaults` runs 12 red tests with a vault: each of them gets one, and when they keep their vaults, only 8 do. In the full run, and on a pull request when the fixture, this script or `OpenVaults.java` changes |
 
 A test with a user takes its `test` from `fixtures/login.ts`. All secret values of a user (password, key of the second factor, codes, cookies) are also in the file `e2e/<name>` of the secrets folder of the stack. No artifact takes this folder, and the checks of section 7.8 search for each of its lines. The file must be new, so two workers never have the same user. The set shows that a new user has no role. That a user without a role is refused comes with the first path that needs one.
 
