@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { chooseLanguage } from "../i18n/language";
 import { switchLanguage } from "../i18n/switchLanguage";
-import { endPageLock, setLockedPage } from "../session/lockedPage";
+import { endPageLock, lockedPage, setLockedPage } from "../session/lockedPage";
 import {
   clearPage,
   isLoggedIn,
@@ -19,6 +19,7 @@ import { loadAgain, openPath } from "./browserPage";
 import { PAGES } from "./pages";
 import { readPreference, readTheme, switchTheme } from "./preferences";
 import { meQuery } from "./startQueries";
+import { keepEndReason, userOf } from "./vaultTimes";
 
 function isForEverybody(path: string): boolean {
   return PAGES.some((page) => page.needs === "A" && isPathOf(page.path, path));
@@ -58,8 +59,15 @@ export function listenForLocks(client: QueryClient): () => void {
   function hear(message: TabMessage): void {
     switch (message) {
       case "locked":
-        // A second lock would stop the lock call of this tab.
-        if (!isPageLocked(client)) lockPage(client, "OTHER_TAB");
+        if (isPageLocked(client)) {
+          // A second lock would stop the lock call of this tab. The new object says that this lock is a
+          // newer one: an answer "OPEN" that comes now must not end it (watchVaultEnd).
+          setLockedPage({ ...lockedPage() });
+        } else {
+          // The message has no reason, and the person can have locked in the last second.
+          keepEndReason(userOf(client), 0);
+          lockPage(client, "OTHER_TAB");
+        }
         // Only the service knows if the vault is locked. Until it says so, the page reads nothing.
         void client.invalidateQueries({ queryKey: meQuery.queryKey });
         break;

@@ -82,7 +82,11 @@ export function lockPage(
   // After "REFUSED" the service has locked already. meQuery ends it.
   if (isLocked && cause !== "REFUSED") holdOpenedReads();
   clearPage(client, () => {
-    setLockedPage({ isLocked, ...(call !== undefined && { call }) });
+    setLockedPage({
+      isLocked,
+      ...(isLocked && cause === "REFUSED" && { isSure: true }),
+      ...(call !== undefined && { call }),
+    });
   });
   const message = MESSAGES[cause];
   if (message !== null) tellTabs(message);

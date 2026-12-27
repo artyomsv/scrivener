@@ -56,7 +56,10 @@ export function useShellNotices(
   const text = useText();
   const { call } = useLockedPage();
   const online = useSyncExternalStore(onChange, isOnline);
-  const { isLost, lastGood } = useSyncExternalStore(onConnection, connection);
+  const { isLost, hasError, lastGood } = useSyncExternalStore(
+    onConnection,
+    connection,
+  );
   // This tab has not called: another one has locked, or the end time is over.
   const isDoubtful = useStays(call === undefined && doubt === "not_sure");
   const tryAgain = (work: () => void) => (
@@ -92,7 +95,9 @@ export function useShellNotices(
     notices.push({
       kind: "no_connection",
       tone: "info",
-      title: text("notice.no_connection"),
+      title: text(
+        online && hasError ? "notice.no_new_data" : "notice.no_connection",
+      ),
       help:
         lastGood === undefined
           ? text("notice.no_connection_help")

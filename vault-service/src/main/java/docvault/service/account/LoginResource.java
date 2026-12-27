@@ -1,6 +1,7 @@
 package docvault.service.account;
 
 import docvault.service.web.ErrorCode;
+import docvault.service.web.LoginQuery;
 import docvault.service.web.Needs;
 import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
@@ -13,6 +14,10 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /**
@@ -28,10 +33,7 @@ public class LoginResource {
     private static final String START_PAGE = "/";
     private static final String WELCOME_PAGE = "/welcome";
 
-    /** LoginPaths lets only this query through. Quarkus gives it to Keycloak. */
-    private static final String FRESH = "prompt=login";
-
-    private static final String FRESH_LOGIN = "/api/auth/login?" + FRESH;
+    private static final String LOGIN = "/api/auth/login?";
 
     private final CurrentVertxRequest request;
     private final CurrentUser user;
@@ -62,11 +64,24 @@ public class LoginResource {
     @Path("/login")
     @SpecialErrors(ErrorCode.ORIGIN_REFUSED)
     @Operation(operationId = "loginStart")
+    @Parameter(
+            name = "prompt",
+            in = ParameterIn.QUERY,
+            schema = @Schema(type = SchemaType.STRING, enumeration = "login"))
+    @Parameter(
+            name = "ui_locales",
+            in = ParameterIn.QUERY,
+            schema =
+                    @Schema(
+                            type = SchemaType.STRING,
+                            enumeration = {"de", "en"}))
     @APIResponse(responseCode = "302", description = TO_ANOTHER_PAGE)
     public Uni<Response> login() {
-        boolean wantsAFreshOne = FRESH.equals(request.getCurrent().request().query());
+        // LoginPaths has refused each other query.
+        LoginQuery query =
+                LoginQuery.of(request.getCurrent().request().query()).orElse(LoginQuery.NONE);
         boolean isOld = user.login().filter(login -> !rule.isFresh(login)).isPresent();
-        if (!wantsAFreshOne || !isOld) {
+        if (!query.wantsAFreshLogin() || !isOld) {
             return Uni.createFrom().item(to(START_PAGE));
         }
         // Without Keycloak nobody can log in again, so the login stays.
@@ -74,7 +89,7 @@ public class LoginResource {
                 .chain(away ->
                         away
                                 ? Uni.createFrom().item(to(WELCOME_PAGE))
-                                : session.logout().map(done -> to(FRESH_LOGIN)));
+                                : session.logout().map(done -> to(LOGIN + query.text())));
     }
 
     /** Quarkus has changed the code into tokens, or an old address was opened again. */

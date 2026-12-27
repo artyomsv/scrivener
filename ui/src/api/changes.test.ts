@@ -15,6 +15,10 @@ let client: QueryClient;
 let answer: Changes | undefined;
 let asked: { address: string; headers: Headers }[];
 let isHidden: boolean;
+/** The server takes the call and never answers. */
+let isSilent: boolean;
+/** The server is there, but it answers with this error. */
+let refused: { status: number; headers: Record<string, string> } | undefined;
 let stop: (() => void) | undefined;
 
 function changes(
@@ -51,15 +55,31 @@ beforeEach(() => {
   answer = changes(1);
   asked = [];
   isHidden = false;
+  isSilent = false;
+  refused = undefined;
   vi.spyOn(document, "hidden", "get").mockImplementation(() => isHidden);
   const { signal } = new AbortController();
   connectSession({ openPeriod: () => ({ number: 1, signal }) });
-  vi.stubGlobal("fetch", (address: string, { headers }: RequestInit) => {
-    asked.push({ address, headers: new Headers(headers) });
-    return answer === undefined
-      ? Promise.reject(new TypeError("TEST"))
-      : Promise.resolve(Response.json(answer, { headers: { Date: NOW } }));
-  });
+  vi.stubGlobal(
+    "fetch",
+    (address: string, { headers, signal }: RequestInit) => {
+      asked.push({ address, headers: new Headers(headers) });
+      if (isSilent) {
+        // As a browser: only the end of the call is an error.
+        return new Promise((_, fail) => {
+          signal?.addEventListener("abort", () => {
+            fail(new DOMException("TEST", "AbortError"));
+          });
+        });
+      }
+      if (refused !== undefined) {
+        return Promise.resolve(new Response(null, refused));
+      }
+      return answer === undefined
+        ? Promise.reject(new TypeError("TEST"))
+        : Promise.resolve(Response.json(answer, { headers: { Date: NOW } }));
+    },
+  );
 });
 
 afterEach(() => {
@@ -133,13 +153,21 @@ it("does not ask while a new session of the vault starts, and asks at once after
 it("the pause doubles up to 60 seconds, and the third failure says it", async () => {
   stop = startPolling(client, vi.fn());
   await pass(0);
-  expect(connection()).toEqual({ isLost: false, lastGood: 10_000 });
+  expect(connection()).toEqual({
+    isLost: false,
+    hasError: false,
+    lastGood: 10_000,
+  });
   answer = undefined;
   await pass(15_000);
   await pass(30_000);
   expect(connection().isLost).toBe(false);
   await pass(60_000);
-  expect(connection()).toEqual({ isLost: true, lastGood: 10_000 });
+  expect(connection()).toEqual({
+    isLost: true,
+    hasError: false,
+    lastGood: 10_000,
+  });
   expect(asked).toHaveLength(4);
   await pass(59_999);
   expect(asked).toHaveLength(4);
@@ -147,6 +175,35 @@ it("the pause doubles up to 60 seconds, and the third failure says it", async ()
   pollNow();
   await pass(0);
   expect(connection().isLost).toBe(false);
+});
+
+it("a poll without an answer ends after 10 seconds, and the loop goes on", async () => {
+  isSilent = true;
+  stop = startPolling(client, vi.fn());
+  // 10 seconds without an answer, and the pause after the first and the second failure.
+  await pass(10_000 + 30_000);
+  expect(asked).toHaveLength(2);
+  await pass(10_000 + 60_000);
+  expect(asked).toHaveLength(3);
+  expect(connection().isLost).toBe(false);
+  await pass(10_000);
+  expect(connection()).toMatchObject({ isLost: true, hasError: false });
+  isSilent = false;
+  await pass(60_000);
+  expect(asked).toHaveLength(4);
+  expect(connection().isLost).toBe(false);
+});
+
+it("waits as long as the server says, and an error is no lost connection", async () => {
+  refused = { status: 429, headers: { "Retry-After": "100" } };
+  stop = startPolling(client, vi.fn());
+  await pass(99_999);
+  expect(asked).toHaveLength(1);
+  await pass(1);
+  expect(asked).toHaveLength(2);
+  await pass(100_000);
+  expect(asked).toHaveLength(3);
+  expect(connection()).toMatchObject({ isLost: true, hasError: true });
 });
 
 it("an item marks the data of its kind and its ID", async () => {

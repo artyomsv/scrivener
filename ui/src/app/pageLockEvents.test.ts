@@ -2,13 +2,16 @@ import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
 import { keys, READS } from "../api/queryKeys";
+import { serverNow } from "../api/serverClock";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
 import { openPeriod } from "../session/openPeriod";
 import {
+  dropLockReason,
   dropStartReason,
   keepReturnPath,
+  readLockReason,
   readStartReason,
   takeReturnPath,
 } from "../session/returnPath";
@@ -28,6 +31,7 @@ let heard: unknown[];
 
 beforeEach(() => {
   endPageLock();
+  dropLockReason();
   dropStartReason();
   takeReturnPath([]);
   connectSession({ openPeriod });
@@ -83,6 +87,32 @@ it("a lock right after an unlock counts, although the old answer still says LOCK
     expect(lockedPage()).toEqual({ isLocked: true });
   });
   expect(record()).toBeUndefined();
+});
+
+it("a lock in another tab at the end of the idle time names this reason", async () => {
+  client.setQueryData(ME, {
+    appState: "OPEN",
+    idleEndsAt: "1970-01-01T00:15:00Z",
+    totalEndsAt: "1970-01-01T01:00:00Z",
+  });
+  otherTab.postMessage({ type: "locked" });
+  await vi.waitFor(() => {
+    expect(lockedPage().isLocked).toBe(true);
+  });
+  expect(readLockReason()).toBe("IDLE");
+});
+
+it("a lock in another tab one second before the end has no reason", async () => {
+  client.setQueryData(ME, {
+    appState: "OPEN",
+    idleEndsAt: new Date(serverNow() + 1_000).toISOString(),
+    totalEndsAt: new Date(serverNow() + 60_000).toISOString(),
+  });
+  otherTab.postMessage({ type: "locked" });
+  await vi.waitFor(() => {
+    expect(lockedPage().isLocked).toBe(true);
+  });
+  expect(readLockReason()).toBeNull();
 });
 
 it("a tab that does not know the user yet locks too", async () => {

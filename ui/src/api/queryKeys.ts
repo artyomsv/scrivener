@@ -62,5 +62,6 @@ export const keys = {
   documentList: (query: object) =>
     [...READS["/api/documents/query"], "list", query] as const,
   jobs: () => READS["/api/jobs"],
+  unlockMethods: (isOpen: boolean) => [...READS["/api/vault"], isOpen] as const,
   consents: () => READS["/api/consents"],
 } as const;

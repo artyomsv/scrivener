@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiFault } from "./apiError";
 import { apiFetch } from "./apiFetch";
+import { callInTime } from "./callLimit";
 import type { Changes } from "./generated";
 import { watchOldData } from "./oldData";
 import { keys } from "./queryKeys";
@@ -24,11 +25,17 @@ const ACTIVE_JOB: readonly unknown[] = [
 
 export interface Connection {
   isLost: boolean;
+  /** The connection is there: the server answered, but with an error. */
+  hasError: boolean;
   /** Milliseconds since 1970, by the clock of the server. Undefined before the first good answer. */
   lastGood: number | undefined;
 }
 
-let current: Connection = { isLost: false, lastGood: undefined };
+let current: Connection = {
+  isLost: false,
+  hasError: false,
+  lastGood: undefined,
+};
 let askNow: (() => void) | undefined;
 let holds = 0;
 const watchers = new Set<() => void>();
@@ -118,17 +125,21 @@ export function startPolling(
     if (!(fault instanceof ApiFault)) return;
     failures += 1;
     named = 1000 * (fault.retryAfterSeconds ?? 0);
-    if (failures >= LOST_AFTER) setConnection({ ...current, isLost: true });
+    if (failures < LOST_AFTER) return;
+    setConnection({ ...current, isLost: true, hasError: fault.status !== 0 });
   }
 
   async function call(): Promise<Changes | undefined> {
     try {
-      return await apiFetch("/api/changes", {
-        ...(cursor === undefined ? {} : { query: { after: cursor } }),
-        signal: end.signal,
-        // Polling never keeps the vault open.
-        userAction: false,
-      });
+      // Without the limit, one call without an answer would stop the loop, and nobody would see it.
+      return await callInTime("GET", (limit) =>
+        apiFetch("/api/changes", {
+          ...(cursor === undefined ? {} : { query: { after: cursor } }),
+          signal: AbortSignal.any([end.signal, limit]),
+          // Polling never keeps the vault open.
+          userAction: false,
+        }),
+      );
     } catch (fault) {
       if (!end.signal.aborted) note(fault);
       return undefined;
@@ -139,7 +150,7 @@ export function startPolling(
     ({ cursor } = answer);
     failures = 0;
     named = 0;
-    setConnection({ isLost: false, lastGood: serverNow() });
+    setConnection({ isLost: false, hasError: false, lastGood: serverNow() });
     // First a lock, so that nobody reads the opened data again.
     onAnswer(answer);
     if (answer.reset) old.markAll();
@@ -178,6 +189,6 @@ export function startPolling(
     old.stop();
     document.removeEventListener("visibilitychange", ask);
     if (askNow === ask) askNow = undefined;
-    setConnection({ ...current, isLost: false });
+    setConnection({ ...current, isLost: false, hasError: false });
   };
 }

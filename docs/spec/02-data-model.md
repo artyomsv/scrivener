@@ -1460,7 +1460,7 @@ static long paddedLength(long length) {              // length = 8 + n
 2. **No transaction:** lock the stream and send it with one `PutObject`. The length is known before the start: padded size plus the fixed overhead of the stream format.
 3. **Transaction B:** set `STORED`, insert the data key, and write the owner record that names the object. It looks up the open vault again and locks the data key only here, so the data key has the epoch of this moment. If the vault or the session ended during step 2, it is refused. It is also refused when the row is not `WRITING` any more, because then `ObjectPurge` took it.
 
-If step 2 or 3 fails, the row goes to `DELETE_PENDING` with `delete_after = now()`. The worker role does this, because the vault can be locked by then, and only for a row that is still `WRITING`: transaction B can have ended well without an answer. If the service dies, the row stays `WRITING` and `ObjectPurge` takes it after 1 hour (L18). An object without a data key is unreadable for ever, so a crash never leaves a readable copy.
+If step 2 or 3 fails, the row goes to `DELETE_PENDING` with `delete_after = now() + 30 minutes`, the longest time of one `PutObject` (part 05, section 4). S3 can finish the file after the service gave up. If the row went before that, the file would stay without a row. The worker role does this, because the vault can be locked by then, and only for a row that is still `WRITING`: transaction B can have ended well without an answer. If the service dies, the row stays `WRITING` and `ObjectPurge` takes it after 1 hour (L18). An object without a data key is unreadable for ever, so a crash never leaves a readable copy.
 
 An upload that stays in `RECEIVING` is found by its planned deletion task (14.1), because its state is locked.
 
@@ -1477,6 +1477,17 @@ A new try writes a new object with a new name. No object is ever overwritten.
 | Object in S3 without a row | List of the bucket, compared with `object_name`, only objects older than 24 hours (T) | once a week (T), part of `ObjectPurge` |
 
 The row is deleted only after S3 confirmed the deletion. "Not there" counts as deleted.
+
+Rules for `ObjectPurge`:
+
+- It runs at the start and then daily, only with the worker role and only while the instance has the lock. After a fault it tries again after 1 hour (T).
+- The database says which object goes, and its clock says when. Only the case without a row asks the list of the bucket.
+- A broken write first goes to `DELETE_PENDING` in a transaction of its own. So a write that is still running after L18 is refused in transaction B (12.2), and never complete without its object. A `PutObject` ends after max 30 minutes (part 05, section 4). The service does not start when L18 is shorter than two times this limit (part 09, section 13, check 18). So a running upload is never that old. The age counts from `created_at`: the database sets it when the write begins.
+- No transaction is open while S3 works. Each row goes alone, directly after its object. After a stop or a fault the row is still there, and the next round does the rest.
+- Two instances can do the same object at the same time. Both deletions in S3 are good, and only one finds the row.
+- "Not there" counts as deleted only in our own bucket. While the guard of the bucket is closed (12.4), S3 gets no deletion and the row stays.
+- One object with a fault does not stop the others. When the fault is one of the whole storage, the work in this bucket ends.
+- The log gets `object_purge_ended` with the number of deleted files, when there was one, and `object_purge_failed` with the number of faults and the code of the first one.
 
 Brake for the last case: if more than 1% of all objects, and more than 20 (T), have no row, nothing is deleted and an alarm starts. The reason is a restore of an old database: then newer objects look like garbage.
 
@@ -1496,7 +1507,7 @@ The table `ops.installation` has one row with a random ID. The migration makes i
 
 `bucket` is the role of the bucket and not its real name. So two names that changed places are found too.
 
-**The guard.** Each bucket has its own one. `vault-service` reads both markers at the start and then again and again (part 09, section 14.3). A guard is closed until the first good answer, and the last answer counts. It stands inside of the calls that write or delete in S3, so uploads, `DeletionRun`, `ObjectPurge` and the delete list all pass it.
+**The guard.** Each bucket has its own one. `vault-service` reads both markers at the start and then again and again (part 09, section 14.3). A guard is closed until the first good answer, and the last answer counts. It stands in the class `S3Keys`, before the only calls that write or delete in S3, so uploads, `DeletionRun`, `ObjectPurge` and the delete list all pass it. The rule T-ARC-43 refuses such a call in another class. The one exception is `S3MarkedBucket`: it writes the marker, and the guard is closed until then.
 
 | Answer | Guard of this bucket | Code |
 |---|---|---|
@@ -1552,7 +1563,7 @@ The first and the last row need `after-restore.sql`. Without it the restored dat
 
 **Limits**
 
-- A copy of the database that starts without `after-restore.sql` has the ID of the original. The same holds for a copy of the disk of a database server on which the script ran once: `made_for` is the same there, so the script changes nothing. For such a copy, a person first sets `made_for` to empty.
+- A copy of the database that starts without `after-restore.sql` has the ID of the original. The same holds for a copy of the disk of a database server on which the script ran once: `made_for` is the same there, so the script changes nothing. For such a copy, a person first sets `made_for` to empty. Without this, the copy works in the live buckets: an upload that is `WRITING` in the copy and complete in the live system loses its file when the copy starts, because `ObjectPurge` takes each old write.
 - The guard has the last answer. When somebody puts another bucket behind the same name while the service runs, the guard stays open until the next question: 10 s (T), and longer when S3 is slow.
 - Two instances at the first start need a storage that knows `If-None-Match`. A storage that ignores it takes the later marker. Both have the same ID, so this harms only two different installations that start at the same moment with the same empty buckets.
 - Two **empty** buckets without a marker whose names changed places are not found. No file is in them, so nothing is lost; from then on their markers hold the roles.
@@ -1764,6 +1775,8 @@ The command uses `docvault.sub` of each vault, read with the worker role. It is 
 | Access log | 12 months (L70) | `docvault_logclean` |
 | Old S3 objects | 35 days (L74) | `ObjectPurge` |
 | Delete list | 40 days (L73) | `ObjectPurge` |
+
+**Delete list.** `ObjectPurge` deletes only files with the exact name form of 12.1. The day in the name counts, compared with the day of the database in UTC. A file goes when the last moment of its day is older than L73. A value below L72 (35 days) counts as 35 days, because a restore of the oldest backup needs each entry since then.
 
 Backup: `pg_dump` with the role `docvault_backup` and `--no-unlogged-table-data`. Disk snapshots are not used as backups. Details: part 09.
 

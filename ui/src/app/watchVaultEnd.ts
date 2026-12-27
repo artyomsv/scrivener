@@ -8,6 +8,9 @@ import { endOf, keepEndReason, userOf } from "./vaultTimes";
 /** So long before the end, the page asks once: another tab can have moved it. */
 const ASK_BEFORE = 5_000;
 
+/** A timer stands still while the device sleeps, and a tab that stays visible gets no event after it. */
+const LONGEST_WAIT = 1_000;
+
 /** Undefined: no open vault, or this page is locked already. */
 function openEnd(client: QueryClient): number | undefined {
   const user = userOf(client);
@@ -17,7 +20,7 @@ function openEnd(client: QueryClient): number | undefined {
 
 /** The page is empty first. Only then it asks, because the server can be away. */
 async function lockAtEnd(client: QueryClient): Promise<void> {
-  keepEndReason(client);
+  keepEndReason(userOf(client));
   lockPage(client, "TIMED_OUT");
   const mine = lockedPage();
   try {
@@ -51,13 +54,13 @@ export function watchVaultEnd(client: QueryClient): () => void {
       asked = planned;
       void client.invalidateQueries({ queryKey: meQuery.queryKey });
     }
-    timer = setTimeout(look, left > ASK_BEFORE ? left - ASK_BEFORE : left);
+    timer = setTimeout(look, Math.min(left, LONGEST_WAIT));
   }
 
   const stop = client.getQueryCache().subscribe(() => {
     if (openEnd(client) !== planned) look();
   });
-  // A timer stands still while the device sleeps.
+  // Before the first picture of a tab that was hidden.
   document.addEventListener("visibilitychange", look);
   look();
   return () => {

@@ -23,6 +23,8 @@ let client: QueryClient;
 let idleEnd: number;
 let totalEnd: number;
 let isAway: boolean;
+/** GET /api/me answers only after it. */
+let wait: Promise<unknown>;
 /** Overrides what the ends say. */
 let state: Me["appState"] | undefined;
 let asked: string[];
@@ -90,14 +92,16 @@ beforeEach(() => {
   idleEnd = 15 * MINUTE;
   totalEnd = 60 * MINUTE;
   isAway = false;
+  wait = Promise.resolve();
   state = undefined;
   asked = [];
-  vi.stubGlobal("fetch", (address: string) => {
+  vi.stubGlobal("fetch", async (address: string) => {
     const path = address.split("?")[0] ?? "";
     asked.push(path);
-    if (isAway) return Promise.reject(new TypeError("TEST"));
+    if (path === "/api/me") await wait;
+    if (isAway) throw new TypeError("TEST");
     const headers = { Date: new Date(serverTime()).toUTCString() };
-    return Promise.resolve(Response.json(answerOf(path), { headers }));
+    return Response.json(answerOf(path), { headers });
   });
 });
 
@@ -159,6 +163,85 @@ it("a device that slept over the end locks when the tab is visible again", async
   expect(lockedPage().isLocked).toBe(true);
   expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
   await pass(0);
+});
+
+it("a device that slept over the end locks also when its tab was visible all the time", async () => {
+  await open();
+  isAway = true;
+  // The browser sends no event then.
+  vi.setSystemTime(START + 16 * MINUTE);
+  await pass(1_000);
+  expect(lockedPage().isLocked).toBe(true);
+  expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
+});
+
+it.each([
+  ["long before the end", MINUTE, null],
+  ["in the second of the end", 15 * MINUTE - 1_000, "IDLE"],
+])(
+  "only GET /api/me says LOCKED, %s: the page is empty and the other tabs hear it",
+  async (_when, time, reason) => {
+    await open();
+    await pass(time);
+    const heard = vi.fn();
+    const otherTab = new BroadcastChannel("docvault");
+    otherTab.onmessage = ({ data }: MessageEvent<unknown>) => {
+      heard(data);
+    };
+    const { signal } = openPeriod();
+    state = "LOCKED";
+    const polls = count("/api/changes");
+    void client.invalidateQueries({ queryKey: meQuery.queryKey });
+    await vi.waitFor(() => {
+      expect(lockedPage()).toEqual({ isLocked: true, isSure: true });
+    });
+    // The first poll that knows it belongs to the next loop.
+    expect(count("/api/changes") - polls).toBeLessThanOrEqual(1);
+    expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
+    expect(signal.aborted).toBe(true);
+    expect(readLockReason()).toBe(reason);
+    await vi.waitFor(() => {
+      expect(heard).toHaveBeenCalledWith({ type: "locked" });
+    });
+    otherTab.close();
+  },
+);
+
+it("a lock in another tab counts, although the question at the own end gets OPEN", async () => {
+  await open();
+  await pass(15 * MINUTE - 1_000);
+  // A poll at the same moment must not lock first.
+  state = "OPEN";
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  wait = promise;
+  await pass(1_000);
+  expect(lockedPage()).toEqual({ isLocked: true });
+  const questions = count("/api/me");
+  const otherTab = new BroadcastChannel("docvault");
+  otherTab.postMessage({ type: "locked" });
+  await vi.waitFor(() => {
+    expect(count("/api/me")).toBeGreaterThan(questions);
+  });
+  // The lock call of the other tab has not reached the server yet, and there the end is a later one.
+  idleEnd = 40 * MINUTE;
+  resolve(undefined);
+  await vi.waitFor(() => {
+    expect(client.getQueryData(meQuery.queryKey)?.idleEndsAt).toBe(
+      "1970-01-01T00:40:00.000Z",
+    );
+  });
+  await pass(100);
+  expect(lockedPage().isLocked).toBe(true);
+  otherTab.close();
+});
+
+it("at the own end, a later end of another tab opens the page again", async () => {
+  await open();
+  await pass(15 * MINUTE - 1_000);
+  idleEnd = 40 * MINUTE;
+  await pass(2_000);
+  expect(lockedPage()).toEqual({ isLocked: false });
+  expect(readLockReason()).toBeNull();
 });
 
 it("a poll that says LOCKED empties the page and tells the other tabs", async () => {

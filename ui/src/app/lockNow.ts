@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiFault } from "../api/apiError";
 import { apiFetch } from "../api/apiFetch";
+import { callInTime } from "../api/callLimit";
 import type { LockScope } from "../api/generated";
 import { serverNow } from "../api/serverClock";
 import {
@@ -11,7 +12,6 @@ import {
 import { isPageLocked, lockPage } from "../session/lockPage";
 import { keepLockReason } from "../session/returnPath";
 import { tellTabs } from "../session/tabMessages";
-import { callInTime } from "./callLimit";
 import { meQuery, publicConfigQuery } from "./startQueries";
 
 /** L01, as long as the page has not read the value of the service. */
@@ -34,7 +34,7 @@ function endOf(
 
 /** Rejects also when the time is over. A call that the next lock has stopped gives an AbortError. */
 async function callServer(scope: LockScope): Promise<void> {
-  await callInTime((signal) =>
+  await callInTime("POST", (signal) =>
     apiFetch("/api/vault/lock", {
       method: "POST",
       json: { scope },
