@@ -8,6 +8,7 @@ import docvault.service.deletion.dao.DeletionTaskDao;
 import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.dao.UploadDao;
+import docvault.service.storage.ObjectName;
 import docvault.service.vault.TestKeys;
 import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultRef;
@@ -38,6 +39,9 @@ public final class UploadRows {
               FROM one
             """;
 
+    private static final String NAME =
+            "SELECT object_name FROM vault.stored_object WHERE owner_id = ?::uuid";
+
     private UploadRows() {}
 
     static byte[] content() {
@@ -52,6 +56,18 @@ public final class UploadRows {
                                         STATE,
                                         statement -> statement.setString(1, upload),
                                         row -> row.getString(1))
+                                .orElseThrow());
+    }
+
+    /** The name of the only file of this upload. */
+    static ObjectName fileName(TestUsers users, String sub, String upload) {
+        return users.asUser(
+                sub,
+                tx ->
+                        tx.one(
+                                        NAME,
+                                        statement -> statement.setString(1, upload),
+                                        row -> new ObjectName(row.getObject(1, UUID.class)))
                                 .orElseThrow());
     }
 
