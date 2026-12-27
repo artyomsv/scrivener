@@ -10,6 +10,7 @@ import io.vertx.core.json.JsonObject;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -188,6 +189,34 @@ class UnknownFilesTest {
         addUnknown(500, OLD);
 
         assertEquals("object_garbage_stopped 501 500 500 0 too_many", counted());
+    }
+
+    /** Another bucket, or a storage that lost its files. */
+    @Test
+    void anEmptyStorageStopsWhenTheDatabaseKnowsCompleteFiles() {
+        assertEquals("object_garbage_stopped 0 0 0 0 storage_empty", counted());
+
+        bucket.otherKeys = 2;
+        assertEquals("object_garbage_stopped 0 0 0 2 storage_empty", counted());
+    }
+
+    @Test
+    void aNewInstallationIsEmptyAndGood() {
+        rows.hasStored = false;
+        assertEquals("object_garbage_counted 0 0 0 0 null", counted());
+
+        // The first upload of all ends after the list was read.
+        bucket.beforePage = page -> rows.hasStored = true;
+        assertEquals("object_garbage_counted 0 0 0 0 null", counted());
+    }
+
+    /** The lock is away for the second page only. The first page alone is no result. */
+    @Test
+    void aLockThatComesBackMakesNoWholeListOfAHalf() {
+        addKnown(4);
+        Iterator<Boolean> lock = List.of(true, false, true).iterator();
+
+        assertEquals(List.of(), LogLines.of(() -> assertFalse(files.count(lock::next))));
     }
 
     @Test

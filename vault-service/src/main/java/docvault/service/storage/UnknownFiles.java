@@ -62,6 +62,9 @@ public class UnknownFiles {
         private long withoutRow;
         private long due;
         private long otherKeys;
+
+        /** True when the work ended before the last page. Then the numbers say nothing. */
+        private boolean isCut;
     }
 
     private final Rows rows;
@@ -106,8 +109,10 @@ public class UnknownFiles {
      */
     public boolean count(BooleanSupplier mayWork) {
         Count count = new Count();
+        boolean hadStored;
         boolean hasStored;
         try {
+            hadStored = rows.hasStored();
             read(count, mayWork);
             hasStored = rows.hasStored();
         } catch (RuntimeException e) {
@@ -116,10 +121,10 @@ public class UnknownFiles {
             }
             return false;
         }
-        if (!mayWork.getAsBoolean()) {
+        if (count.isCut || !mayWork.getAsBoolean()) {
             return false;
         }
-        write(count, stop(count, hasStored));
+        write(count, stop(count, hadStored, hasStored));
         return true;
     }
 
@@ -131,6 +136,7 @@ public class UnknownFiles {
                 PAGE,
                 page -> {
                     if (!mayWork.getAsBoolean()) {
+                        count.isCut = true;
                         return false;
                     }
                     for (ListedFile file : withoutRow(list, count, page)) {
@@ -164,8 +170,16 @@ public class UnknownFiles {
                 : unknown.stream().filter(file -> list.isThere(file.name().orElseThrow())).toList();
     }
 
-    /** Files that still wait count too, so the line comes days before a deletion could start. */
-    private static Optional<UnknownStop> stop(Count count, boolean hasStored) {
+    /**
+     * Files that still wait count too, so the line comes days before a deletion could start.
+     *
+     * @param hadStored the answer before the list. The first upload of all can end while it is
+     *     read, and then an empty list is no fault
+     */
+    private static Optional<UnknownStop> stop(Count count, boolean hadStored, boolean hasStored) {
+        if (count.files == 0 && hadStored && hasStored) {
+            return Optional.of(UnknownStop.STORAGE_EMPTY);
+        }
         if (count.withoutRow > 0 && !hasStored) {
             return Optional.of(UnknownStop.NO_ROWS);
         }

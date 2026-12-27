@@ -1495,14 +1495,17 @@ Rules for `ObjectPurge`:
 - **The order:** `ObjectPurge` reads a page of the list first and asks the database after it. The row of a file comes before its first byte (12.2), so a running upload always has one. A deletion takes the object first and then the row. So an object without a row is looked at again, because it can be gone since the page was read.
 - **When it is due:** the object is older than 7 days (L75), and the marker of the bucket (12.4) is older than 35 days (L76). Both are times of S3, compared with the clock of the database. `mark-storage` writes a new marker after a restore or when a bucket gets another installation. So nothing is due for 35 days after it, and a person can still find that the database is the wrong one.
 - **The brake:** more than 3 objects without a row stop the work. In a big bucket 1% of all objects is permitted, but not more than 20 (L77). Objects that still wait count too, so the line comes days before a deletion could start. A small installation needs the 3: with 15 objects and an old database, a limit of 20 would delete all of them.
-- **Two more stops:** no row is `STORED` while objects without a row are there, or the list or the database gives no complete answer. A list that breaks never counts as its end.
+- **Three more stops:** no row is `STORED` while objects without a row are there; the bucket has no object of our form while a row is `STORED`; or the list or the database gives no complete answer. A list that breaks never counts as its end. When the service loses its lock before the last page, the round says nothing, also when the lock comes back.
+- For the empty bucket, the database is asked before and after the list. So the first upload of a new installation gives no false line.
 - While the guard of the bucket is closed (12.4), nothing is listed.
 - The log gets `object_garbage_counted`, or `object_garbage_stopped` with one of these codes. Both have the numbers `files`, `withoutRow`, `due` and `otherKeys`, but not with `list_failed`. No name of an object is in the log.
+- **`object_garbage_stopped` gives no alarm yet.** It comes with artyomsv/scrivener#641. Until then, a person must read the log.
 
 | Code | Meaning |
 |---|---|
 | `too_many` | The brake |
 | `no_rows` | The database knows no complete object, and objects without a row are there |
+| `storage_empty` | The database knows complete objects, and the bucket has none |
 | `list_failed` | Nobody could count. The next try comes after 1 hour |
 
 Rules for the second step: it asks the database again directly before each deletion. After a stop it stays stopped until a person has looked. It is off during a restore until a person has compared the database with the bucket (part 09, section 21). Old versions and delete marks of an object without a row are not in this count.
@@ -1961,4 +1964,4 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM17 | `V19`, `V20`: value sets and split plans | DM16 | Two writers with the same version: one gets a conflict |
 | DM18 | `V5`: corpus | DM2 | A second approved version for the same source and year is refused |
 | DM19 | `V21`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
-| DM20 | Garbage list of the bucket with its brake | DM9 | An extra object is deleted after 24 hours; 2% extra objects stop the run and raise the alarm |
+| DM20 | Garbage list of the bucket with its brake | DM9 | An object without a row is only counted, and the log shows it as due after 7 days (L75). The fourth one in a small bucket gives the stop `too_many` (L77). An empty list, a list that breaks and a database without a complete object stop too. The deletion and the alarm come later (12.3) |

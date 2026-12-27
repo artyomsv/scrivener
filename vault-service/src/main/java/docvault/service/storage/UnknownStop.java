@@ -10,6 +10,9 @@ enum UnknownStop {
     /** Files without a row, and no complete file in the database: it looks like an empty one. */
     NO_ROWS,
 
+    /** The database knows complete files, and the bucket has none of our form. */
+    STORAGE_EMPTY,
+
     /** The list of the bucket or the question to the database broke, so nothing is counted. */
     LIST_FAILED;
 
