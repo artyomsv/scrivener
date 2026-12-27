@@ -57,15 +57,18 @@ record OpenTopic(String word, Who who, List<String> lines) {
         for (DocumentFact document : facts.documents()) {
             if (PAPER.isOf(document)) {
                 List<ValueFact> values = PAPER.values(document);
-                boolean isChecked = values.size() == 1 && StepCheck.areChecked(values);
+                boolean isChecked =
+                        values.size() == 1
+                                && values.getFirst().state()
+                                        != docvault.pack.api.ValueState.UNCLEAR;
                 List<OpenTopic> named = isChecked ? named(topics, values.getFirst()) : List.of();
                 Pointer pointer = new Pointer(values, !named.isEmpty());
-                (named.isEmpty() ? topics : named)
+                (isChecked ? named : topics)
                         .stream()
                                 .filter(topic ->
                                         isChecked
                                                 ? household.owns(topic.who, document) != Match.NO
-                                                : household.has(topic.who))
+                                                : household.owns(topic.who, document) == Match.YES)
                                 .flatMap(topic -> topic.lines.stream())
                                 .distinct()
                                 .forEach(line -> open.merge(line, pointer, Pointer::and));

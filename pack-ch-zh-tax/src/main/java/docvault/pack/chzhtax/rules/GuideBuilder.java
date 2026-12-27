@@ -139,7 +139,7 @@ final class GuideBuilder {
                 List.of(),
                 values,
                 List.of(),
-                pointer.isSure() || state == GuideFieldState.READY
+                pointer.isSure() || own.isPresent() || state == GuideFieldState.READY
                         ? own.map(amount -> GuideNotes.OWN_ENTRY_ONLY)
                         : Optional.of(GuideNotes.TOPIC_UNCLEAR));
     }
