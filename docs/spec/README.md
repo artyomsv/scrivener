@@ -147,7 +147,7 @@ Each feature package holds its REST resource, service and records. Its SQL is in
 | `agent` | Runs, checker, proposals, open questions | 06 |
 | `corpus` | Sources, versions, releases, signature | 06 |
 | `period` | Periods, checklist, overview, returns, frozen returns | 07 |
-| `deletion` | Deletion tasks, delete list | 05 |
+| `deletion` | Deletion tasks, delete list, `ObjectPurge` | 05 |
 | `accesslog` | Access log | 02 |
 | `ops` | Operator data, runner state, start-up checks | 09 |
 
@@ -378,7 +378,7 @@ An ID of another user always gives 404 `not_found`.
 |---|---|---|
 | GET `/api/public-config` | App name, limits, languages, version | A |
 | GET `/api/me` | Login state, roles, language, app state (9.1), remaining session times. Never extends a session | A |
-| GET `/api/auth/login` | Start the login. `?prompt=login` asks Keycloak for a fresh login and ends an old login at the app first; refused when `Sec-Fetch-Site` is `cross-site` | A |
+| GET `/api/auth/login` | Start the login. `ui_locales=de` or `ui_locales=en` gives Keycloak the language of the app. `?prompt=login` asks Keycloak for a fresh login and ends an old login at the app first; refused when `Sec-Fetch-Site` is `cross-site` | A |
 | GET `/api/auth/callback` | Return from Keycloak | A |
 | GET `/api/auth/logout` | End the login and all vault sessions of this login. With the fresh login, the only GET with an effect; refused when `Sec-Fetch-Site` is `cross-site` | A |
 | POST `/api/auth/backchannel-logout` | Signed logout message from Keycloak. No CSRF header; the token signature is checked | A |
@@ -745,7 +745,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `KeyChangeRun` | while the vault is open | Relock or re-encrypt in batches |
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s | Next steps of deletion tasks |
-| `ObjectPurge` | daily | Delete old S3 objects |
+| `ObjectPurge` | at the start, then daily | Delete old S3 objects and old files of the delete list |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
 
@@ -924,7 +924,7 @@ Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8
 
 ## 14. Limits
 
-All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. "Checked by" names the place that refuses; the UI also shows the limit.
+All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. The service does not start when L18 is shorter than two times the longest write to S3 (part 09, section 13, check 18). "Checked by" names the place that refuses; the UI also shows the limit.
 
 | No. | Limit | Value | Key `docvault.` | Checked by |
 |---|---|---|---|---|
@@ -1002,6 +1002,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L72 | Backups are kept | 35 days | part 09 | backup job |
 | L73 | Delete list is kept | 40 days | `retention.delete-list` | `vault-service` |
 | L74 | Old S3 objects after "lost or stolen" | 35 days | `retention.old-objects` | `vault-service` |
+| L75 | Blocks of one page | 5,000 | fixed in the schema of the page set | `docproc`, `vault-service` |
 
 ---
 

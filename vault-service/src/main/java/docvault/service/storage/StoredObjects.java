@@ -155,7 +155,7 @@ public final class StoredObjects {
     /** With the worker role, because the vault can be closed by now. The first failure counts. */
     private void giveUp(ObjectId id, Throwable failure) {
         try {
-            sql.asWorker(tx -> purge.giveUp(tx, id));
+            sql.asWorker(tx -> purge.giveUp(tx, id, ObjectStore.LONGEST_WRITE));
         } catch (RuntimeException e) {
             failure.addSuppressed(e);
         }
