@@ -237,6 +237,36 @@ describe("the camera goes off", () => {
     expect(camera.stopTrack).toHaveBeenCalledOnce();
     expect(camera.getUserMedia).toHaveBeenCalledOnce();
   });
+
+  it("at a double press, and the typed key is sent once", async () => {
+    const answer = Promise.withResolvers<string>();
+    vi.mocked(sendUnlockKey).mockReturnValue(answer.promise);
+    const { container } = await show();
+    await scan();
+    fireEvent.paste(firstField(), {
+      clipboardData: { getData: () => GROUPS.join("-") },
+    });
+    const go = button("TEST go");
+    fireEvent.click(go);
+    fireEvent.click(go);
+    // The busy button takes no press. This is a second try that does not use it.
+    const form = container.querySelector("form");
+    if (form === null) throw new Error("No form");
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(camera.stopTrack).toHaveBeenCalledOnce();
+      expect(sendUnlockKey).toHaveBeenCalled();
+    });
+    answer.resolve("TEST answer");
+    await waitFor(() => {
+      expect(onPassed).toHaveBeenCalled();
+    });
+    expect(startCheck).toHaveBeenCalledExactlyOnceWith("RECOVERY_KEY");
+    expect(sendUnlockKey).toHaveBeenCalledOnce();
+    expect(onPassed).toHaveBeenCalledOnce();
+    expect(camera.stopTrack).toHaveBeenCalledOnce();
+    expect(camera.getUserMedia).toHaveBeenCalledOnce();
+  });
 });
 
 it("a refused camera leaves the fields as they are", async () => {

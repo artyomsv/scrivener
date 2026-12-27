@@ -108,6 +108,12 @@ for (const language of ["en", "de"] as const) {
             camera.evaluate((video: HTMLVideoElement) => video.videoWidth),
           )
           .toBe(640);
+        // Else a line of the ground shows between the frame of 2 pixels and the picture.
+        const ratio = await camera.evaluate((video) => {
+          const { width, height } = video.getBoundingClientRect();
+          return (width - 4) / (height - 4);
+        });
+        expect(ratio).toBeCloseTo(640 / 480, 3);
 
         await takePictures(page, language);
         expect(await pageFaults(page, "P02")).toEqual([]);
