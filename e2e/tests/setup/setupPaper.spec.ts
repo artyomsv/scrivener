@@ -56,7 +56,8 @@ for (const language of ["en", "de"] as const) {
         for (const width of [1280, 390]) {
           await page.setViewportSize({ width, height: 800 });
           await expect(sheet.getByRole("img")).toBeVisible();
-          await expect(sheet.getByText(words)).toBeVisible();
+          // Only the text that a person sees on the paper.
+          await expect(sheet).toContainText(words, { useInnerText: true });
           expect(await pages(page, "A4")).toBe(1);
           expect(await pages(page, "Letter")).toBe(1);
         }

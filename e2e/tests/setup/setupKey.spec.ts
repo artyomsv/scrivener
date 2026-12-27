@@ -91,11 +91,10 @@ test(
       );
       const code = await qrCode(page).boundingBox();
       expect(code?.width).toBeGreaterThanOrEqual(MIN_CODE_PIXELS);
-      await expect(
-        keySheet(page).getByText(
-          "This picture holds your key. Read it only with this app.",
-        ),
-      ).toBeVisible();
+      await expect(keySheet(page)).toContainText(
+        "This picture holds your key. Read it only with this app.",
+        { useInnerText: true },
+      );
       await page.emulateMedia({ media: "screen" });
     }
   },
