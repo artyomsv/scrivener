@@ -83,6 +83,12 @@ final class StolenValues {
 
     /** Each one is a new array. */
     Stream<byte[]> all() {
-        return values.stream().map(value -> value.array().clone());
+        return values.stream().map(StolenValues::copy);
+    }
+
+    private static byte[] copy(ByteBuffer value) {
+        byte[] bytes = new byte[value.remaining()];
+        value.duplicate().get(bytes);
+        return bytes;
     }
 }
