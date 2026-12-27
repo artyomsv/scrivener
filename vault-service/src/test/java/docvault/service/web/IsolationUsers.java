@@ -81,6 +81,8 @@ final class IsolationUsers implements AutoCloseable {
     IsolationUsers(Records records) throws IOException, InterruptedException {
         this.records = records;
         this.a = person("A", ALL_ROLES, true);
+        // Else A and B have the same settings, and nobody sees who gets those of A.
+        users.setMonthLimit(a.sub(), 0);
         this.b = person("B", Set.of(), true);
         attackers.add(b);
         attackers.add(PLACE_WITHOUT_A_VAULT, userWithoutAVault());

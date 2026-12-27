@@ -65,7 +65,7 @@ Steps 5 to 9 are one filter. It reads the annotation `@Needs` of the REST method
 
 Step 8 stands before step 11: a locked vault answers the same for each ID, real or not.
 
-A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row. `POST /api/vault` makes no user row. Without one it answers 401 `login_required`, and the page starts again with `GET /api/me`.
+A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row. `POST /api/vault` and the paths of `/api/account` make no user row. Without one they answer 401 `login_required`, and the page starts again with `GET /api/me`.
 
 After an account deletion, the login cookie of the browser can still be valid for a short time. The service keeps the `sub` in memory for 10 minutes (T, longer than the 5 minutes of the access token). In this time it makes no new row for it, ends the local login and answers as `ANONYMOUS`. After that, a renewal fails, because the Keycloak user is gone.
 
@@ -290,7 +290,7 @@ interface SessionView {
 | GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Without Keycloak directly to `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |
 | GET `/api/account` | L | - | `AccountView` | - |
-| PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default | `AccountView` | - |
+| PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default. A field that is not there changes nothing, and neither does `language: null`, because the language has no default to go back to. The answer shows the limit that counts now, so never more than the maximum | `AccountView` | - |
 | POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
 | POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
