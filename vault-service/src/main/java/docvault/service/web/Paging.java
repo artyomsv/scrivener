@@ -44,6 +44,12 @@ public class Paging {
         return new PageParams(first, size);
     }
 
+    /** The same for a body, where both are numbers already. */
+    public PageParams ofNumbers(Long offset, Long limit) {
+        return read(
+                offset == null ? null : offset.toString(), limit == null ? null : limit.toString());
+    }
+
     private static int number(
             String name, String text, int usual, int least, int most, List<FieldFault> faults) {
         if (text == null) {

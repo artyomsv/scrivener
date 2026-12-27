@@ -3,11 +3,13 @@ package docvault.service.document.dao;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.crypto.ContentPart;
+import docvault.service.db.Binder;
 import docvault.service.document.LockedUpload;
 import docvault.service.document.UploadId;
 import docvault.service.vault.DataKeyName;
@@ -17,8 +19,11 @@ import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -34,6 +39,13 @@ class UploadDaoTest {
     private static final byte[] NEXT_CONTENT = {1, 1};
     private static final byte[] KEY = {1, 2};
     private static final byte[] NEXT_KEY = {1, 3};
+
+    private static final List<String> INDEX_PLANS =
+            List.of(
+                    "enable_indexscan",
+                    "enable_indexonlyscan",
+                    "enable_bitmapscan",
+                    "enable_mergejoin");
 
     private static TestVaults vaults;
 
@@ -88,14 +100,78 @@ class UploadDaoTest {
         assertRecord(user, other, 1, CONTENT, KEY);
     }
 
-    /** A lost key is a fault. The user must not hear that the upload does not exist. */
+    /** The user must not hear that the upload does not exist, and a list must not stop. */
     @Test
-    void anUploadWithoutItsKeyIsAFault() {
+    void anUploadWithoutItsKeyIsStillThere() {
         String user = vaults.add();
         UploadId id = add(user);
         assertTrue(vaults.holds(user, (tx, vault) -> KEYS.delete(tx, vault, name(id, 1))));
 
-        assertThrows(IllegalStateException.class, () -> one(user, id));
+        assertNull(one(user, id).orElseThrow().lockedKey());
+        assertEquals(List.of(id), all(user));
+    }
+
+    @Test
+    void theListHasTheNewestUploadFirst() {
+        String user = vaults.add();
+        assertEquals(List.of(), all(user));
+        UploadId first = add(user);
+        UploadId second = add(user);
+        add(vaults.add());
+
+        assertEquals(List.of(second, first), all(user));
+        assertEquals(List.of(first), some(user, List.of(first, new UploadId(UUID.randomUUID()))));
+        assertEquals(List.of(), some(user, List.of()));
+    }
+
+    /**
+     * Those of one transaction have the same time, so only their IDs keep the pages apart. An index
+     * can give the order of the IDs by luck. So they go in backwards, and no index is used.
+     */
+    @Test
+    void uploadsOfTheSameTimeHaveTheOrderOfTheirIds() {
+        String user = vaults.add();
+        // The database compares the bytes of an ID, as its text does.
+        List<UploadId> ids =
+                Stream.generate(() -> new UploadId(UUID.randomUUID()))
+                        .limit(6)
+                        .sorted(Comparator.comparing(id -> id.value().toString()))
+                        .toList();
+        vaults.with(
+                user,
+                (tx, vault) -> {
+                    ids.reversed().forEach(id -> DAO.add(tx, vault, id, CONTENT));
+                    return ids;
+                });
+
+        List<LockedUpload> found =
+                vaults.with(
+                        user,
+                        (tx, vault) -> {
+                            for (String plan : INDEX_PLANS) {
+                                tx.update("SET LOCAL " + plan + " = off", Binder.NONE);
+                            }
+                            return DAO.all(tx, vault);
+                        });
+        assertEquals(ids, idsOf(found));
+    }
+
+    /** B holds the proof of the vault of A, or asks for the ID of A in the own vault. */
+    @Test
+    void noListHasAnUploadOfAnotherUser() {
+        String a = vaults.add();
+        String b = vaults.add();
+        UploadId id = add(a);
+        VaultRef vaultOfA = vaults.load(a);
+
+        assertEquals(List.of(), vaults.asUser(b, tx -> DAO.all(tx, vaultOfA)));
+        assertEquals(List.of(), vaults.asUser(b, tx -> DAO.some(tx, vaultOfA, List.of(id))));
+        assertEquals(List.of(), all(b));
+        assertEquals(List.of(), some(b, List.of(id)));
+        // Here the database hides nothing, so this is the condition of the statement.
+        VaultRef vaultOfB = vaults.load(b);
+        assertEquals(List.of(), vaults.asUser(a, tx -> DAO.all(tx, vaultOfB)));
+        assertEquals(List.of(), vaults.asUser(a, tx -> DAO.some(tx, vaultOfB, List.of(id))));
     }
 
     /** User B holds the proof of the vault of A, which no code can really do. */
@@ -173,6 +249,18 @@ class UploadDaoTest {
 
     private static Optional<LockedRecord> one(String user, UploadId id) {
         return vaults.with(user, (tx, vault) -> DAO.one(tx, vault, id).map(LockedUpload::record));
+    }
+
+    private static List<UploadId> all(String sub) {
+        return idsOf(vaults.with(sub, DAO::all));
+    }
+
+    private static List<UploadId> some(String sub, List<UploadId> ids) {
+        return idsOf(vaults.with(sub, (tx, vault) -> DAO.some(tx, vault, ids)));
+    }
+
+    private static List<UploadId> idsOf(List<LockedUpload> found) {
+        return found.stream().map(upload -> new UploadId(upload.record().id())).toList();
     }
 
     private static void update(String user, UploadId id, int version) {

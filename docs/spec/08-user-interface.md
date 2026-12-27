@@ -170,7 +170,7 @@ A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`).
 
 ### 2.6 Feature flags
 
-The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). A flag never turns off a security rule.
+The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). The flag `account-deletion` hides only the button "Delete my account" of P27 and not the page, because a person can cancel only there. A flag never turns off a security rule.
 
 ---
 
@@ -207,7 +207,7 @@ export const keys = {
 
 The second part is the `kind` of `/api/changes`. So one notice can mark all queries of its kind as old. The table `READS` in `api/queryKeys.ts` has the start of the key for each path that a page reads. A test reads the endpoint table: each path with state V or V+F must use a key that starts with `open`. `/api/vault` needs only S, but its key starts with `open` too, because it holds names while the vault is open.
 
-Defaults: `staleTime` 30 s (T), `gcTime` 5 min (T), no refetch on window focus (polling does this), `retry` only for GET with a network error or 503: 2 times, with the pause of `Retry-After`. Changes are never repeated automatically. Each read passes `signal`.
+Defaults: `staleTime` 30 s (T), `gcTime` 5 min (T), no refetch on window focus (polling does this), `retry` only for GET with a network error or 503: 2 times, with the pause of `Retry-After`. Changes are never repeated automatically, only the two calls of an upload are (section 3.5). Each read passes `signal`.
 
 ### 3.3 `apiFetch`
 
@@ -272,7 +272,22 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 
 ### 3.5 Uploads
 
-`fetch` gives no progress for a request body. So `api/upload.ts` uses `XMLHttpRequest` for `PUT /api/uploads/{uploadId}/content`, with `Content-Type: application/octet-stream` and the `File` object as body. Max 3 run at the same time (L14). The browser streams the file; the page never reads the full file into memory. After a lost connection the same PUT is sent again for the same upload ID, until L18.
+`fetch` gives no progress for a request body. So `api/upload.ts` uses `XMLHttpRequest` for `PUT /api/uploads/{uploadId}/content`, with `Content-Type: application/octet-stream` and the `File` object as body. The answer, its errors and a lock are handled as in `apiFetch`. The browser streams the file; the page never reads the full file into memory.
+
+`session/pendingFiles.ts` holds the queue:
+
+1. Max 3 files run at the same time (L14). A file is announced shortly before its content goes, not when it is chosen, because an upload without its content lives only until L18.
+2. Each file has its own `Idempotency-Key`. The same file chosen again gets a new one.
+3. After `network` or `too_many_requests` the queue sends the same call again by itself: an announcement with the same key, a content for the same upload ID. The pauses are 1, 2, 4, 8, 16 and then 30 seconds (T), and never shorter than `Retry-After`. This has no end: the network can come back at any time.
+   - `service_unavailable`, and `too_many_requests` with a `Retry-After` of more than 30 seconds: the same, but the pauses are 5, 10, 20, 40, 80, 160 and then 300 seconds (T), because each try can send the whole file for nothing. In the pause another file has the place. An unlock ends the pause and starts again with 5 seconds.
+   - `size_mismatch`: the service also answers this when no byte came for 30 seconds. So the queue sends the file again, at most 3 times (T). Then the file is refused.
+   - After each other error the file is refused and keeps its reason. It does not stop the other files.
+4. `state_conflict` after a content can mean that the answer of an earlier try got lost. So the page reads `GET /api/uploads/{uploadId}`: each state but `RECEIVING` says that the file has arrived.
+5. When the announcement is older than L18, the page reads the upload before it sends. If the file has not arrived, the page announces it again with a new key, because the service deletes the old upload.
+6. The announcement has the time limit of 10 seconds (T) of a short call. The content has no limit for the whole call. It counts as lost when no byte moved for 2 minutes (T).
+7. A file that changed or went away on the device looks like a lost connection to the page. So before a repeat after `network` or `size_mismatch` the page reads one byte of it. If this fails, the file is refused with `file_changed`. This code is only of the page. Its text: "The device cannot read this file any more. Choose it again." (de: "Das Gerät kann diese Datei nicht mehr lesen. Wählen Sie sie noch einmal.")
+8. Only the first request of an import has `X-Docvault-Activity: user`, and only if it starts at once. A file that starts later, a repeat and the way on after an unlock have no such header.
+9. All tabs have one login, so another person can log in and unlock in another tab. The queue keeps the `loginMark` (03, section 9) of the moment when the files were chosen, only in memory. After each lock and each unlock, also one of another tab, it asks `GET /api/me` before it sends anything. An answer counts for 5 seconds (T): a tab that slept can hear of another unlock only after its timers have run. So the page asks again before a later announcement, and also after the question about an old upload. Another mark or no mark, on one side or on both, drops all files, also the refused ones. The upload panel then says, without a name and without a number: "Files were removed because the login changed." (de: "Dateien wurden entfernt, weil die Anmeldung gewechselt hat.") The text stays until the next choice of files or a logout. An answer from before the last unlock does not count. Without an answer nothing is sent, and the question comes again with the next try. Known limit until artyomsv/scrivener#1294: between this answer and the announcement, another tab can still change the login, because all tabs share the cookies.
 
 ### 3.6 Files and images
 
@@ -323,7 +338,7 @@ After a lock, the page counts as locked until an unlock in this tab or the messa
 
 **Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. The second counts from the moment when this browser hears of the lock. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
 
-**What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet. They are files of the user's own device, and only their number is shown. A logout or a reload drops them. Nothing else stays.
+**What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet or were refused. They are files of the user's own device, and only the number of those that still wait is shown. A logout, a reload or another login (section 3.5) drops them. Refused files also go away after an unlock when the question about the login gets no answer and no other file waits. Nothing else stays.
 
 **Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `locked`, a tab does the steps 1 to 7 without step 6; a tab that is locked already only asks `/api/me` again, as each tab does after `locked`. An answer from before an `opened` does not count as locked. "Lock now" sends `locked` before the call and again after its end: a tab that starts during the call does not hear the first message and can read `OPEN`. `logged-out` is sent at "Log out", at `login_required` and when `/api/me` says `ANONYMOUS`: a logout in a new tab (middle click) is seen only there. A tab that is `ANONYMOUS` itself ignores it, and so does a page that needs no login and knows no user. After `logged-out`, a tab clears all, deletes the return path and opens `/welcome` with "Your login ended."; a page that needs no login loads again. After `preferences`, a tab reads the theme and the language again. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
 
@@ -465,7 +480,7 @@ Phone
 |---|---|
 | P01 | Only the name of the app. Its footer stands after `main` |
 | P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
-| Any other page as long as nobody knows the user | The same |
+| Any other page as long as nobody knows the user | Only the name of the app, without a link or a button. The page can still go to P01 or P03, and a button that goes away during a press does nothing. With a start screen (X1 to X3) or "Page not found": as in the row of P31 |
 | Any other page with `OPEN` | The whole navigation |
 | Any other page with `NO_VAULT`, `SETUP`, `LOCKED` or `CLOSING` | The navigation of the row "Locked or in set-up" |
 
@@ -1276,7 +1291,7 @@ The word to type is translated ("LÖSCHEN"). **Calls:** `POST /api/account/delet
 
 | State | Display |
 |---|---|
-| `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". All other pages except those of 2.3 lead here |
+| `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". It asks for no vault code, because the vault is locked. All other pages except those of 2.3 lead here |
 | `CLOSING`, running | "The deletion runs. It cannot be stopped." |
 | `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login&ui_locales=…` with the language of the page (01, section 12.2). The return path brings the user back to this page |
 | Without a vault | Only the way with the new login |

@@ -541,7 +541,7 @@ The sandbox may send `/job/v1/key` again with the **same** public key after a lo
 | `SETUP` | Vault exists, fewer than two tested methods, no data possible | `OPEN` |
 | `LOCKED` | Vault is ready, not open in this browser | `OPEN` |
 | `OPEN` | Vault is open in this browser | `LOCKED` |
-| `CLOSING` | Account deletion is planned or runs | `LOCKED` (cancelled) or end |
+| `CLOSING` | Account deletion is planned or runs | Cancelled: `LOCKED`, `SETUP` or `NO_VAULT`, as before. Else the end |
 
 Stored: `vault.state` = `SETUP`, `ACTIVE`, `CLOSING`. `app_user.state` = `ACTIVE`, `CLOSING`. `appState` is calculated.
 
@@ -939,7 +939,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L04 | Memory dropped after a lock | 5 s | - | `vault-service` |
 | L05 | Life of an unlock check | 2 min | `checks.ttl` | `vault-service` |
 | L06 | Age of the Keycloak login for an account deletion without unlock | 5 min | `checks.fresh-login` | `vault-service` |
-| L07 | Waiting time of an account deletion without unlock | 7 days | `retention.deletion-wait` | `vault-service` |
+| L07 | Waiting time of an account deletion without unlock. Less than 1 day stops the start | 7 days | `retention.deletion-wait` | `vault-service` |
 | L08 | Failed unlocks per user | 10 in 10 min, then 429 for 10 min | `checks.max-failed` | `vault-service` |
 | L09 | Unlock methods | exactly 1 active of each kind; max 2 rows of each kind, the second only during a replacement | fixed in the database | `vault-service`, PostgreSQL |
 | L10 | Batch of a key change | 500 rows | `key-change.batch` | `vault-service` |

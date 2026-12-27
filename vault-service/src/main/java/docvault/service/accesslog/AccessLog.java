@@ -20,4 +20,14 @@ public class AccessLog {
     public void add(Tx tx, AccessEvent event) {
         dao.add(tx, event);
     }
+
+    /**
+     * Adds the line only when the same record has none for this action and session. The caller
+     * holds the row of the session, else two requests at the same time would both add one.
+     */
+    public void addOnce(Tx tx, AccessEvent event) {
+        if (!dao.has(tx, event)) {
+            dao.add(tx, event);
+        }
+    }
 }
