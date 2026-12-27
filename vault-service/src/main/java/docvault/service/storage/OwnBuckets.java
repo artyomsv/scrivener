@@ -27,7 +27,14 @@ public class OwnBuckets {
         /** True when the database knows a file of any vault, also a deleted one. */
         boolean hasFiles();
 
+        /** Both buckets have their marker now. */
         void setMarked();
+
+        /**
+         * As {@link #setMarked}, when this instance has just seen that both buckets were unused.
+         * Only then may the deletion of files without a row start without a person.
+         */
+        void setMarkedAsNew();
 
         static Memory in(Sql sql, InstallationDao dao) {
             return new Memory() {
@@ -43,10 +50,12 @@ public class OwnBuckets {
 
                 @Override
                 public void setMarked() {
-                    sql.asWorker(tx -> {
-                        dao.setMarked(tx);
-                        return true;
-                    });
+                    sql.asWorker(dao::setMarked);
+                }
+
+                @Override
+                public void setMarkedAsNew() {
+                    sql.asWorker(dao::setMarkedAsNew);
                 }
             };
         }
@@ -81,9 +90,11 @@ public class OwnBuckets {
         List<MarkedBucket> all = buckets.get();
         Map<MarkedBucket, Optional<StoreFault>> answers = answers(all, own);
         if (!own.isMarked()) {
+            boolean isNew = false;
             // A database with files is not new, so its empty bucket is a wrong or a lost one.
             if (firstFault(answers).isPresent() && !memory.hasFiles() && markFirst(all, own)) {
                 answers = answers(all, own);
+                isNew = true;
             }
             Optional<StoreFault> fault = firstFault(answers);
             if (fault.isPresent()) {
@@ -92,7 +103,11 @@ public class OwnBuckets {
                 all.forEach(bucket -> bucket.answered(fault));
                 return fault;
             }
-            memory.setMarked();
+            if (isNew) {
+                memory.setMarkedAsNew();
+            } else {
+                memory.setMarked();
+            }
         }
         known = Optional.of(new Installation(own.id(), true));
         answers.forEach(MarkedBucket::answered);

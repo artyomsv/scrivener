@@ -6,6 +6,8 @@ import docvault.crypto.NotOpened;
 import docvault.crypto.PaddingFrame;
 import docvault.crypto.Suite1;
 import docvault.service.db.Sql;
+import docvault.service.log.LogEvent;
+import docvault.service.log.SafeLog;
 import docvault.service.session.OpenVault;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.SessionName;
@@ -199,12 +201,16 @@ public final class StoredObjects {
                 });
     }
 
-    /** With the worker role, because the vault can be closed by now. The first failure counts. */
+    /**
+     * With the worker role, because the vault can be closed by now. The caller hears only of the
+     * first failure, so the log has the second one.
+     */
     private void giveUp(ObjectId id, Throwable failure) {
         try {
             sql.asWorker(tx -> purge.giveUp(tx, id, ObjectStore.LONGEST_WRITE));
         } catch (RuntimeException e) {
             failure.addSuppressed(e);
+            SafeLog.warn(LogEvent.OBJECT_GIVE_UP_FAILED, e);
         }
     }
 
