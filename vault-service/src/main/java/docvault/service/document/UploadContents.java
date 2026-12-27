@@ -38,6 +38,7 @@ class UploadContents {
     private final RowDeletion rows;
     private final Deletions deletions;
     private final UploadStream stream;
+    private final UploadRoom room;
     private final ContentEnd end;
     private final UploadViews views;
     private final SteadyClock clock;
@@ -53,6 +54,7 @@ class UploadContents {
             RowDeletion rows,
             Deletions deletions,
             UploadStream stream,
+            UploadRoom room,
             ContentEnd end,
             UploadViews views,
             SteadyClock clock,
@@ -64,6 +66,7 @@ class UploadContents {
         this.rows = rows;
         this.deletions = deletions;
         this.stream = stream;
+        this.room = room;
         this.end = end;
         this.views = views;
         this.clock = clock;
@@ -93,19 +96,18 @@ class UploadContents {
         if (length > maxBytes) {
             throw new Refusal(ErrorCode.FILE_TOO_LARGE);
         }
-        long bytes =
-                vault.with((tx, ref, open) -> {
-                    LockedUpload upload =
-                            uploads.one(tx, ref, id)
-                                    .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
-                    UploadContentV1 content = records.open(open, UPLOAD, upload.record());
-                    ContentEnd.requireReceiving(content);
-                    return content.trueBytes();
-                });
-        if (length != bytes) {
-            throw new Refusal(ErrorCode.SIZE_MISMATCH);
-        }
-        return new AnnouncedUpload(id, bytes);
+        vault.with((tx, ref, open) -> {
+            LockedUpload upload =
+                    uploads.one(tx, ref, id).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+            UploadContentV1 content = records.open(open, UPLOAD, upload.record());
+            ContentEnd.requireReceiving(content);
+            if (length != content.trueBytes()) {
+                throw new Refusal(ErrorCode.SIZE_MISMATCH);
+            }
+            room.require(tx, ref, length);
+            return id;
+        });
+        return new AnnouncedUpload(id, length);
     }
 
     private UploadView store(AnnouncedUpload upload, InputStream body) {

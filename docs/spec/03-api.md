@@ -193,6 +193,7 @@ The endpoint tables name only the **special** codes. These are always possible:
 | `/api/public-config`, `/api/me` | 50 per second for all clients together (T), in `web`. Not per address: behind the ingress all clients can have the same address (part 09, section 9) | 429 without body, `Retry-After: 1` |
 | `POST /api/vault/checks`, `PUT .../unlock-key` | L08: 10 failed in 10 min | 429, `Retry-After: 600` |
 | `PUT /api/uploads/{uploadId}/content` | L14: 3 at the same time | 429, `Retry-After: 5` |
+| `PUT /api/uploads/{uploadId}/content` | L15: files of failed tries still take the space (part 05, section 3.2) | 429, `Retry-After`: the time until they are gone |
 | `POST /api/uploads` | L13: 100 announced and not finished | 422 `too_many_files` |
 | `GET /api/exports/{exportId}/parts/{part}` | 1 at the same time (T) | 429, `Retry-After: 30` |
 | JSON answer | Max 60 s (T) | 503 |
@@ -426,6 +427,7 @@ interface DocumentPage extends Page<DocumentView> {
 }
 interface PageText {
   page: number; pageSetVersion: number; source: 'TEXT_LAYER' | 'OCR' | 'STATEMENT' | 'NONE'; turned: 0 | 90 | 180 | 270;
+  drawn: boolean;                                             // false: nobody can draw this page (part 05, section 6.3)
   width: number; height: number;                              // pixels of the page image
   text: string;
   words: [number, number, number, number, number, number, number][];      // form: part 05, section 6.4
@@ -449,7 +451,7 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
 | POST `/api/uploads` | V, **I** | `{ name, sizeBytes, mediaType }` | 201 `UploadView`, `RECEIVING` | `file_too_large`, `file_type_refused`, `too_many_files`, `vault_full` |
-| PUT `/api/uploads/{uploadId}/content` | V | Raw stream with `Content-Length` = `sizeBytes` | `UploadView`, `STORED` or `READING` | `file_too_large`, `file_type_refused`, `size_mismatch`, `state_conflict` (content is there) |
+| PUT `/api/uploads/{uploadId}/content` | V | Raw stream with `Content-Length` = `sizeBytes` | `UploadView`, `STORED` or `READING` | `file_too_large`, `file_type_refused`, `size_mismatch`, `state_conflict` (content is there), `vault_full` |
 | GET `/api/uploads` | V | `offset`, `limit` | `UploadPage`, newest first. All uploads that are not `READ` | - |
 | GET `/api/uploads/{uploadId}` | V | - | `UploadView` | - |
 | POST `/api/uploads/{uploadId}/read` | V, **I** | `{}` | 202 `UploadView` | `state_conflict` (`RECEIVING`, `READING`, `SPLIT_REVIEW`, `BLOCKED`) |

@@ -97,7 +97,7 @@ A photo is one upload with one page. The MVP cannot join several photos to one d
 | L11 file size | announcement, and again while the stream runs | `file_too_large` |
 | L13 files per upload action | UI; the server allows max L13 uploads in `RECEIVING` per user | `too_many_files` |
 | L14 parallel streams | start of the stream | `too_many_requests` with `Retry-After` |
-| L15 size of the vault | announcement and end of the stream | `vault_full` |
+| L15 size of the vault | announcement, start and end of the stream | `vault_full`; at the start also `too_many_requests` with `Retry-After` |
 | L16 documents | announcement and split | `vault_full` |
 | L12 pages per file | `SCAN` | job failure `too_many_pages` |
 | L16 pages per vault | intake of `SCAN` | job failure `vault_full` |
@@ -105,7 +105,18 @@ A photo is one upload with one page. The MVP cannot join several photos to one d
 
 L15 is the sum of `padded_bytes` of all original files of the vault that are `STORED`. This is a readable number, so SQL can add it. The announcement adds the padded size of the new file. The sizes of files that are announced and not stored are locked and do not count, so the end of the stream decides.
 
-**Several files that fit alone and not together:** all of them are announced and sent. The files that end first are stored. A file that would then go over L15 is refused after its last byte with `vault_full`. The page shows the text of this code next to this file; the other files go on, and what is stored stays. The bytes of the refused file are purged. The user can delete something and send the file again until L18; after that its upload is deleted.
+**Several files that fit alone and not together:** all of them are announced and sent. The files that end first are stored. A file that would then go over L15 is refused with `vault_full`: before its first byte when the others are stored by then, else after its last byte. The page shows the text of this code next to this file; the other files go on, and what is stored stays. The bytes of the refused file are purged. The user can delete something and send the file again until L18; after that its upload is deleted.
+
+**Refused files take space too.** A file that is refused after its first byte, or whose stream breaks, can stay in S3 for some time (part 02, section 12.2). Without a limit, one user could fill the storage with such files. So the service checks L15 also before the first byte of a stream:
+
+1. The `STORED` files and the new file are over L15: `vault_full`. The user must delete something.
+2. They fit, but not together with the files of this vault that were never complete: `too_many_requests` with `Retry-After`. The user must only wait. These files are the ones in `WRITING`, and the ones in `DELETE_PENDING` without `stored_at`.
+
+- A file that was complete once does not count in 2: one that the user deleted, or an old one after "lost or stolen" (L74).
+- `Retry-After` is the time until enough of these files are gone: the end of their 30 minutes, for one in `WRITING` the end of L18, and 2 minutes (T) for the round of `ObjectPurge`. So it is max 32 minutes after a failed try. It is max 62 minutes when a file is still on its way or when the service stopped in the middle. After a fault of the small round it can be 5 minutes longer, and while S3 is away as long as this takes. The daily round and its count of the bucket use the same thread, so a small round waits until they end.
+- The upload can reach its own L18 during this wait. Then the user adds the file again.
+- A user with room for the new file and the failed ones never waits. The other files of the user stay as they are.
+- This check takes no lock. Streams that start at the same moment do not see each other, and L14 limits them. **So the original files of one vault never take more than L15 and L14 files of L11 more: 5.15 GB with the defaults.** Two kinds of files are not in this number: files that the user deleted, which go within minutes, and old files after "lost or stolen", which stay 35 days (L74).
 
 The upload state is locked. But an upload has a deletion task in `PLANNED` exactly as long as it is in `RECEIVING`, so the number of these tasks is the number for L13. For L16, the announcement counts the documents and these uploads together, because each of them becomes at least one document.
 
@@ -129,7 +140,7 @@ One request announces one file. So one bad file never stops the others.
 
 ### 3.4 Step 2: send the content
 
-`PUT /api/uploads/{uploadId}/content`, `Content-Type: application/octet-stream`, `Content-Length` must be there and equal to `sizeBytes`. Before the first byte is read, the service checks L14, L11, the state of the upload and this length, in this order. A missing or other length gives `size_mismatch`.
+`PUT /api/uploads/{uploadId}/content`, `Content-Type: application/octet-stream`, `Content-Length` must be there and equal to `sizeBytes`. Before the first byte is read, the service checks L14, L11, the state of the upload, this length and L15 (3.2), in this order. A missing or other length gives `size_mismatch`.
 
 ```text
 request body
@@ -160,7 +171,7 @@ After the last byte, one transaction:
 3. Store the data key of the file, mark the stored object as finished.
 4. Write the upload content with hash, true size and state.
 5. Insert one document over all pages (8.1).
-6. If the file is not an exact duplicate (11.1), create the job `SCAN`. The state is then `READING`, else `STORED`.
+6. If the file is not an exact duplicate (11.1), create the job `SCAN`. The state is then `READING`, else `STORED`. Not built yet: the job comes with artyomsv/scrivener#378 and the check for a duplicate with artyomsv/scrivener#481. Until then the state is always `STORED`.
 7. Write `UPLOAD_STORED` to the access log.
 
 Then the service adds the document to the index and the change feed.
@@ -407,11 +418,26 @@ A hostile or bad PDF can still show one number and hold another in the text laye
 
 | Property | Value |
 |---|---|
-| Size | Longest side max 2,000 px (L19). Smaller pictures are not enlarged |
+| Size | Longest side max 2,000 px (L19). Smaller pictures are not enlarged. A page of a PDF is drawn with max 300 dpi (T) |
+| Turn | The same as the text of the page. Without a text: `/Rotate` of the PDF, or how the camera was held (Exif). A mirrored photo is mirrored back |
 | Format | PNG if it is below 500 kB (T), else JPEG with quality 85 (T) |
 | Max size | 2 MB (L19). Above it: quality 70, then a smaller side |
-| Data in the picture | Pixels only. No place, camera or author data, no colour profile |
-| Form fields and notes | They are in the picture, so OCR and the person see them |
+| Data in the picture | Pixels only. No place, camera or author data, no colour profile. See-through parts become white |
+| Form fields and notes | They are in the picture, so OCR and the person see them. PDFium does not draw a field that the form of the file does not name. Files that somebody has split often have such fields, so the worker draws them as notes |
+
+The picture is made by a worker of its own, with 2 GiB of address space and the time that its page has left (6.2). `main` checks the picture again: its type, its size, its bytes, and that it has only the parts that pixels need.
+
+**A page that nobody can draw** (damaged, or too slow) gets a white picture with one pixel, `drawn: false` and `source: "NONE"`, also when it has a text layer: nobody could compare this text with its page. More than 100 million pixels (L47) end the job with `page_too_large`.
+
+**A picture that PDFium cannot load** makes its page one that nobody can draw. PDFium leaves such a picture out and gives no fault, so a scan would be a white page, and the person would take it for the paper. The worker asks PDFium for the pixels of each picture first: on the page, in a form and in a note. One picture without pixels is enough, also a small one, because nobody knows what it shows.
+
+Known limits, because PDFium gives no sign for them:
+
+- **A JBIG2 picture that breaks is white from there on**, also when it breaks at its start. Office scanners use this form for black and white. So such a scan can still be a white page with `drawn: true`. This must be repaired before the first real papers (artyomsv/scrivener#1087).
+- A JPEG, Deflate or fax picture that breaks in the middle is grey or black from there on, so the person sees it.
+- A picture that the page names but the file does not have, and content that cannot be unpacked, leave a white place (artyomsv/scrivener#1087).
+
+**A huge picture in a small PDF.** L47 counts the pixels of the page that we draw. It does not see the size of a picture inside. There the 2 GiB of the worker are the wall: the worker answers `file_damaged` or ends, and the page is one that nobody can draw. The other pages of the job go on.
 
 These images are the only form in which the browser shows a page. So hostile PDF code never runs in the page that can hold the unlock key.
 
@@ -431,6 +457,7 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
     {
       "page": 1,
       "source": "OCR",
+      "drawn": true,
       "turned": 0,
       "text": "TEST Betrag CHF 0.01",
       "image": { "objectId": "00000000-0000-4000-8000-000000000001", "type": "image/png",
@@ -446,6 +473,7 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 | Field | Rule |
 |---|---|
 | `source` | `TEXT_LAYER`, `OCR`, `STATEMENT`, `NONE` |
+| `drawn` | `false`: nobody can draw this page (6.3). Then `source` is `NONE`, and `text`, `words` and `blocks` are empty. The viewer reads this field and never guesses it from the size of the picture |
 | `turned` | 0, 90, 180 or 270: how far the original was turned clockwise to make it upright. The original is the page without the turn that is stored in the file (`/Rotate`) |
 | `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab, and an empty cell keeps its tab. A block without a word is left out, but not a picture |
 | `words` | `[start, length, x0, y0, x1, y1, confidence]`. Places from 0 to 1 with 4 decimals. Confidence 0 to 100; for a text layer it is 100 |
@@ -470,13 +498,13 @@ Blocks are in reading order: from above to below. A picture comes before the fir
 
 **What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the three limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
-**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a word leaves the text; words are not in ascending order; a block leaves the text; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters, 50,000 words or 5,000 blocks (T).
+**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a page with `drawn: false` has another `source` than `NONE`, or a text, a word or a block; a word leaves the text; words are not in ascending order; a block leaves the text; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters, 50,000 words or 5,000 blocks (T).
 
 **Repeatable intake.** A page set is unique by upload and number (`1` for pages 1 to 40). A second intake of the same work writes the next version and never a second row.
 
 ### 6.5 After the last OCR job
 
-The intake looks at the jobs of the upload under the lock of the upload row. If no `SCAN` or `OCR` job is open, it makes the follow-up of README 10.1, step 3. Two intakes cannot both be the last one, because only one intake per vault runs at a time.
+The intake looks at the jobs of the upload under the lock of the upload row. It locks the row of the vault before that (part 02, rule R4), because `ValueSets.add` and the data keys want this row too. If no `SCAN` or `OCR` job is open, it makes the follow-up of README 10.1, step 3. Two intakes cannot both be the last one, because only one intake per vault runs at a time.
 
 ---
 
@@ -1262,6 +1290,7 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | The rules for the blocks of a text layer (6.4). They were tried only with made pages | Official samples, then the owner looks at pages of real papers |
 | Text layers of real programs with faults. Spike 2 used planted faults, 12 pages of official forms and made pages (6.1) | Official samples |
 | A second OCR of the amounts against a PDF that shows one number and holds another (6.1). The time is known: 0.57 s per page. Open: the decision, and a test with such a PDF | Owner; slice 9 |
+| The request directly after a refused file reaches the service. nginx says `keep-alive` in the early answer and then closes the connection. Chromium, Firefox and WebKit on Linux lost and doubled 0 of 450 requests each, 27.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/52036520312/job/160895140712)). But Chromium sent only 2 of them on the connection of the refused file, and for the other two browsers this was not recorded. Open: this case in each browser, Safari on an iPhone, and a slow network between browser and `web` | artyomsv/scrivener#1143 |
 | Phone browsers and HEIC | Test with real phones |
 | Number of value set versions in real use | Count on the owner system |
 

@@ -34,6 +34,11 @@ public class OldFiles {
         return files.due(tx, after, most);
     }
 
+    /** The marked files that were never complete and whose time has come, the oldest first. */
+    public List<DueFile> failedWrites(Tx tx, int most) {
+        return files.failedWrites(tx, most);
+    }
+
     /**
      * Deletes the row of a file that is gone from S3.
      *
