@@ -130,7 +130,7 @@ class CopyMarks {
         try {
             return Optional.of(record.get());
         } catch (Refusal e) {
-            if (e.code() != ErrorCode.INTERNAL_ERROR) {
+            if (e.code() != ErrorCode.INTERNAL_ERROR || e.getCause() != null) {
                 throw e;
             }
             return Optional.empty();

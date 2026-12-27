@@ -84,7 +84,7 @@ class DocumentDeletion {
             log(tx, List.of(id.value()));
             deletions.rowsGo(tx, ref, DeletionTarget.DOCUMENT, id.value());
             upload.ifPresent(
-                    last -> deletions.rowsGo(tx, ref, DeletionTarget.UPLOAD, last.value()));
+                    last -> deletions.rowsGo(tx, ref, DeletionTarget.DOCUMENT, last.value()));
             return id;
         });
         gone.fire(new RowsGone());
