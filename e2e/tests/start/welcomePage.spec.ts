@@ -72,7 +72,7 @@ test("the login opens before the service answers", TAGS, async ({ page }) => {
   const request = await asked;
   expect(request.isNavigationRequest()).toBe(true);
   expect(request.method()).toBe("GET");
-  expect(new URL(request.url()).search).toBe("");
+  expect(new URL(request.url()).search).toBe("?ui_locales=en");
   await page.waitForURL(
     (url) => url.origin === new URL(target.loginUrl).origin,
   );
