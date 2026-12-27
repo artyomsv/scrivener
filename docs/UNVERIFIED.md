@@ -182,6 +182,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | The privacy page (P31) names no contact of the operator and no countries, because nobody has given them. A lawyer has not read its text, so it is marked as a draft | The operator and a lawyer, before the first invited household (E31-24) |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
 | The login needs no exception from `form-action` in any browser (section 21) | Login test in Chromium, Firefox and WebKit |
+| Typing the recovery key with the keyboard of a real Android phone: while the keyboard builds a word, the app does not change the field, and after 4 characters the next field gets the focus. Only a unit test with made events exists | Test with a real phone |
 
 ### Part 09: Build, deploy, operate
 
@@ -209,6 +210,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | A password app fills in the vault code on a page with a certificate warning (section 8). No result yet ([record](spikes/spike-1-vault-code.md)). The runbook installs the CA first | Spike 1 |
 | Support of google-java-format for Java 25 (section 4) | Slice B02 |
 | Runbooks R06 and R09: the ways to change a secret, and the reset of a login in the admin console of Keycloak. Only `create-user.sh` runs in CI | By hand on a `TEST-` stack, then T-MAN-04 |
+| How much faster Keycloak answers for a locked login than for a wrong password (part 09, section 11.3). Its code answers before it calculates the hash of the password, so a stranger could see the lock in the time. The same code shows the field for the user name again when a fresh login is locked, and hides it after a wrong password. Read in the sources of 26.7.0, not measured and not seen in a browser | A measurement with a `TEST-` user in the real Keycloak |
 | The report to the FDPIC in R06 is our own reading of the law and of the guidelines, 25.12.2026 | Lawyer (E31-24) |
 
 ### Part 10: Testing and quality

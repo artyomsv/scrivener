@@ -28,6 +28,7 @@ public enum Route {
     PERIODS("/api/periods"),
     PERIOD("/api/periods/{periodId}"),
     UPLOADS("/api/uploads"),
+    UPLOAD_CONTENT("/api/uploads/{uploadId}/content"),
     PERIOD_FILING("/api/periods/{periodId}/filing"),
     FILING("/api/filings/{filingId}"),
     INTERNAL_CLAIM("/internal/jobs/claim"),

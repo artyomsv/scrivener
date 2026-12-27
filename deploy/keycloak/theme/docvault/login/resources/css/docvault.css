@@ -1,0 +1,357 @@
+/* The look of the app on the login pages. The values are those of tokens.css, which is a copy of
+   design/brand/tokens.css. Light or dark follows the system, as the page of Keycloak does. */
+@font-face {
+  font-family: "Archivo";
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("../fonts/archivo-latin.woff2") format("woff2");
+}
+
+/* The names that the styles of Keycloak use for their colours and letters. */
+:root,
+:root.pf-v5-theme-dark {
+  --pf-v5-global--FontFamily--text: var(--font-body);
+  --pf-v5-global--FontFamily--heading: var(--font-display);
+  --pf-v5-global--FontFamily--monospace: var(--font-mono);
+  --pf-v5-global--FontSize--md: var(--text-base);
+  --pf-v5-global--FontSize--sm: var(--text-sm);
+  --pf-v5-global--Color--100: var(--color-ink);
+  --pf-v5-global--Color--200: var(--color-ink-muted);
+  --pf-v5-global--link--Color: var(--color-ink);
+  --pf-v5-global--link--Color--hover: var(--color-ink);
+  --pf-v5-global--danger-color--100: var(--color-danger);
+  --pf-v5-global--BorderRadius--sm: var(--radius-sm);
+}
+
+.login-pf body {
+  min-height: 100vh;
+  height: auto;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-body);
+  overflow-wrap: break-word;
+}
+
+[lang="de"] {
+  hyphenate-limit-chars: 10 4 4;
+  hyphens: auto;
+}
+
+.pf-v5-c-login {
+  padding: var(--space-6) var(--space-4);
+}
+
+.pf-v5-c-login .pf-v5-c-login__container {
+  width: 100%;
+  max-width: 34rem;
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The mark and the name of the app. */
+.pf-v5-c-login .pf-v5-c-login__header {
+  padding: 0;
+  margin: 0 0 var(--space-5);
+}
+
+#kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--color-ink) !important;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  gap: var(--space-3);
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  text-align: left;
+  text-transform: none;
+}
+
+#kc-header-wrapper::before {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  background: url("../img/favicon.svg") center / contain no-repeat;
+  content: "";
+}
+
+.pf-v5-c-login .pf-v5-c-login__main {
+  margin: 0;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+
+.pf-v5-c-login .pf-v5-c-login__main-header {
+  display: block;
+  padding: var(--space-6) var(--space-6) var(--space-4);
+  border: 0;
+}
+
+.pf-v5-c-login .pf-v5-c-login__main-body {
+  padding: 0 var(--space-6) var(--space-6);
+}
+
+.pf-v5-c-login .pf-v5-c-login__main-footer {
+  padding: 0;
+}
+
+#kc-page-title {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+/* The app names the language (part 01, section 12.1), so there is no second place to choose it. */
+.pf-v5-c-login .pf-v5-c-login__main-header-utilities {
+  display: none;
+}
+
+/* The name of the person above the form. Keycloak leaves no room below it on a phone. */
+.pf-v5-u-mb-md-on-md {
+  margin-bottom: var(--space-4);
+}
+
+.pf-v5-c-form {
+  --pf-v5-c-form--GridGap: var(--space-5);
+}
+
+.pf-v5-c-form__label-text {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* The box of a field. Keycloak draws its lines with the two extra boxes. */
+.pf-v5-c-form-control {
+  min-height: 3rem;
+  align-items: center;
+  border: 2px solid var(--color-line-strong);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  display: none;
+}
+
+.pf-v5-c-form-control > input {
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  color: var(--color-ink);
+  font-size: var(--text-base);
+}
+
+.pf-v5-c-form-control:hover {
+  border-color: var(--color-ink);
+}
+
+.pf-v5-c-form-control.pf-m-readonly {
+  border-style: dashed;
+  background: none;
+}
+
+.pf-v5-c-form-control.pf-m-error {
+  border-width: 3px;
+  border-color: var(--color-danger);
+}
+
+.pf-v5-c-form-control .pf-v5-c-form-control__icon.pf-m-status,
+.pf-v5-c-helper-text__item-text.pf-m-error {
+  color: var(--color-danger);
+}
+
+.pf-v5-c-helper-text__item-text.pf-m-error {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* The button beside the password, and the one that starts the login again. */
+.pf-v5-c-input-group {
+  gap: var(--space-2);
+}
+
+.pf-v5-c-button.pf-m-control {
+  width: 3rem;
+  min-height: 3rem;
+  padding: 0;
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.pf-v5-c-button.pf-m-control:hover {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* The name of the button is in aria-label. The bubble would leave a narrow page. */
+.kc-login-tooltip .kc-tooltip-text {
+  display: none;
+}
+
+.pf-v5-c-button::before,
+.pf-v5-c-button::after {
+  display: none;
+}
+
+.pf-v5-c-button.pf-m-primary,
+.pf-v5-c-button.pf-m-secondary {
+  min-height: 3rem;
+  border: 2px solid var(--color-primary);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-primary,
+.pf-v5-c-button.pf-m-secondary:hover {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.pf-v5-c-button.pf-m-secondary,
+.pf-v5-c-button.pf-m-primary:hover {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+/* A yes of the person, so it is orange with a black tick (BRAND.md, section 8). */
+.pf-v5-c-check {
+  align-items: center;
+}
+
+.pf-v5-c-check__input {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  border: 2px solid var(--color-line-strong);
+  margin: 0;
+  appearance: none;
+  background: var(--color-surface);
+}
+
+.pf-v5-c-check__input:checked {
+  border-color: var(--color-ink);
+  background: var(--color-accent);
+}
+
+.pf-v5-c-check__input:checked::before {
+  display: block;
+  height: 100%;
+  background: var(--color-on-accent);
+  clip-path: polygon(15% 52%, 27% 40%, 42% 56%, 74% 20%, 86% 32%, 42% 80%);
+  content: "";
+}
+
+.pf-v5-c-check__label {
+  font-size: var(--text-base);
+}
+
+.pf-v5-c-alert {
+  padding: var(--space-4);
+  border: 0;
+  background: var(--color-info-soft);
+}
+
+.pf-v5-c-alert .pf-v5-c-alert__icon {
+  color: var(--color-info);
+}
+
+.pf-v5-c-alert .pf-v5-c-alert__title {
+  color: var(--color-ink);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.pf-v5-c-alert.pf-m-danger {
+  background: var(--color-danger-soft);
+}
+
+.pf-v5-c-alert.pf-m-danger .pf-v5-c-alert__icon {
+  color: var(--color-danger);
+}
+
+.login-pf a {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.login-pf a:hover {
+  text-decoration-thickness: 3px;
+}
+
+/* The steps of the second factor. */
+#kc-totp-settings {
+  display: grid;
+  padding-left: 1.5rem;
+  margin: 0 0 var(--space-5);
+  gap: var(--space-4);
+  list-style: decimal;
+}
+
+#kc-totp-settings > li::marker {
+  font-weight: 700;
+}
+
+#kc-totp-settings ul {
+  padding-left: 1.25rem;
+  margin-block: var(--space-2);
+  list-style: square;
+}
+
+/* A scanner needs white around the code, also on a dark page. The picture has some, and this adds more. */
+#kc-totp-secret-qr-code {
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+  height: auto;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  margin-block: var(--space-3);
+  background: #ffffff;
+}
+
+#kc-totp-secret-key {
+  margin-block: var(--space-2);
+  font-family: var(--font-mono);
+  hyphens: none;
+  overflow-wrap: anywhere;
+}
+
+.login-pf :focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-pf *,
+  .login-pf *::before,
+  .login-pf *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 40rem) {
+  .pf-v5-c-login {
+    padding: var(--space-4);
+  }
+
+  .pf-v5-c-login .pf-v5-c-login__main-header {
+    padding: var(--space-5) var(--space-4) var(--space-4);
+  }
+
+  .pf-v5-c-login .pf-v5-c-login__main-body {
+    padding: 0 var(--space-4) var(--space-5);
+  }
+}
