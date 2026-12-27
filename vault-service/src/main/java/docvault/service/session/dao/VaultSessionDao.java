@@ -67,7 +67,7 @@ public class VaultSessionDao {
             RETURNING id, vault_id,
                       CASE WHEN total_ends_at <= now() THEN 'TOTAL'
                            WHEN idle_ends_at <= now() THEN 'IDLE'
-                           ELSE 'USER_LOCK_ALL' END AS reason
+                           ELSE ? END AS reason
             """;
 
     private static final String DELETE_OF_LOGIN =
@@ -171,9 +171,16 @@ public class VaultSessionDao {
                 VaultSessionDao::readEnded);
     }
 
-    /** Ends all sessions of the user. */
-    public List<EndedSession> deleteAll(Tx tx) {
-        return tx.list(DELETE_ALL, Binder.NONE, VaultSessionDao::readEnded);
+    /**
+     * Ends all sessions of the user.
+     *
+     * @param reason for each session that is still valid
+     */
+    public List<EndedSession> deleteAll(Tx tx, LockReason reason) {
+        return tx.list(
+                DELETE_ALL,
+                statement -> statement.setString(1, reason.name()),
+                VaultSessionDao::readEnded);
     }
 
     /** Ends the sessions of this login. Those of another login of the user stay. */

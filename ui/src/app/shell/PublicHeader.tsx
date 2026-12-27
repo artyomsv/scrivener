@@ -20,6 +20,15 @@ export function PublicHeader(): ReactElement {
   );
 }
 
+/** As long as the app does not know where the user goes. */
+export function StartHeader(): ReactElement {
+  return (
+    <header className={styles["header"]}>
+      <Logo />
+    </header>
+  );
+}
+
 /** P01: the page itself has the login, and its footer has the rest. */
 export function WelcomeHeader(): ReactElement {
   return (

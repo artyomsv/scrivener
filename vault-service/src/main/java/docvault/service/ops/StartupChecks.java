@@ -5,6 +5,7 @@ import docvault.service.db.DatabaseRefusedException;
 import docvault.service.db.Pools;
 import docvault.service.db.SchemaAge;
 import docvault.service.db.StartState;
+import docvault.service.deletion.DeletionWait;
 import docvault.service.document.UploadLimits;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
@@ -33,6 +34,7 @@ import org.eclipse.microprofile.config.Config;
 class StartupChecks {
 
     private final StartConfig config;
+    private final DeletionWait deletionWait;
     private final CorpusKeys corpusKeys;
     private final Packs packs;
     private final Storage storage;
@@ -47,6 +49,7 @@ class StartupChecks {
     @Inject
     StartupChecks(
             Config config,
+            DeletionWait deletionWait,
             CorpusKeys corpusKeys,
             Packs packs,
             Storage storage,
@@ -55,6 +58,7 @@ class StartupChecks {
             StartState database,
             InstanceGuard instance) {
         this.config = new StartConfig(config);
+        this.deletionWait = deletionWait;
         this.corpusKeys = corpusKeys;
         this.packs = packs;
         this.storage = storage;
@@ -90,6 +94,7 @@ class StartupChecks {
                 new Check(
                         StartFault.LOG_LEVEL_REFUSED,
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
+                new Check(StartFault.DELETION_WAIT_NOT_VALID, deletionWait::isValid),
                 new Check(StartFault.CORPUS_KEY_NOT_VALID, corpusKeys::load),
                 new Check(StartFault.PACK_NOT_VALID, packs::open),
                 new Check(StartFault.STORAGE_CONFIG_NOT_VALID, storage::open),

@@ -18,6 +18,22 @@ export interface paths {
         patch: operations["accountChange"];
         trace?: never;
     };
+    "/api/account/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["accountDelete"];
+        delete: operations["accountDeletionCancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/providers": {
         parameters: {
             query?: never;
@@ -411,9 +427,16 @@ export interface components {
             /** Format: int64 */
             monthLimitMicros?: number | null;
         };
+        AccountDeletion: {
+            dueAt: components["schemas"]["Instant"];
+            state: components["schemas"]["AccountDeletionState"];
+        };
+        /** @enum {string} */
+        AccountDeletionState: "PLANNED" | "RUNNING";
         /** @enum {string} */
         AccountState: "ACTIVE" | "CLOSING";
         AccountView: {
+            deletion?: components["schemas"]["AccountDeletion"];
             language: components["schemas"]["Language"];
             /** Format: int64 */
             maxMonthLimitMicros: number;
@@ -648,6 +671,7 @@ export interface components {
             amount: string;
             currency: string;
         };
+        NewAccountDeletion: Record<string, never>;
         NewFiling: Record<string, never>;
         NewMethod: {
             kind: components["schemas"]["MethodKind"];
@@ -831,6 +855,8 @@ export interface components {
     pathItems: never;
 }
 export type AccountChange = components['schemas']['AccountChange'];
+export type AccountDeletion = components['schemas']['AccountDeletion'];
+export type AccountDeletionState = components['schemas']['AccountDeletionState'];
 export type AccountState = components['schemas']['AccountState'];
 export type AccountView = components['schemas']['AccountView'];
 export type AppState = components['schemas']['AppState'];
@@ -878,6 +904,7 @@ export type MethodState = components['schemas']['MethodState'];
 export type MethodView = components['schemas']['MethodView'];
 export type ModelGroup = components['schemas']['ModelGroup'];
 export type Money = components['schemas']['Money'];
+export type NewAccountDeletion = components['schemas']['NewAccountDeletion'];
 export type NewFiling = components['schemas']['NewFiling'];
 export type NewMethod = components['schemas']['NewMethod'];
 export type NewPeriod = components['schemas']['NewPeriod'];
@@ -942,6 +969,53 @@ export interface operations {
                 "application/json": components["schemas"]["AccountChange"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountView"];
+                };
+            };
+        };
+    };
+    accountDelete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A passed check. With it, the deletion does not wait */
+                "X-Docvault-Check"?: components["schemas"]["UUID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAccountDeletion"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountView"];
+                };
+            };
+        };
+    };
+    accountDeletionCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

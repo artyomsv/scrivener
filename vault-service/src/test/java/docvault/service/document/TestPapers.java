@@ -113,6 +113,12 @@ final class TestPapers {
                     Optional.of(new Attribute<>(Optional.of(1970), ValueState.CHECKED, true)));
         }
 
+        /** A person said that it has no year, and a newer reading says something else. */
+        Paper differingNoYear() {
+            return withYear(
+                    Optional.of(new Attribute<>(Optional.empty(), ValueState.CHECKED, true)));
+        }
+
         Paper differingType() {
             return withType(
                     Optional.of(
