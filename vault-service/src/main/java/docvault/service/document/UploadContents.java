@@ -15,7 +15,14 @@ import docvault.service.web.Refusal;
 import docvault.service.web.SteadyClock;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.io.FilterInputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -117,7 +124,7 @@ class UploadContents {
                             vaultId,
                             session,
                             upload,
-                            new TimedBody(body, clock::nanoTime),
+                            new TimedBody(copied(body), clock::nanoTime),
                             (tx, ref, open, file) -> {
                                 end.store(tx, ref, open, upload.id(), file);
                                 answer.set(views.find(tx, ref, open, upload.id()).orElseThrow());
@@ -129,6 +136,28 @@ class UploadContents {
             throw refusal;
         }
         return answer.get();
+    }
+
+    /** Only for a trial. */
+    private static InputStream copied(InputStream body) {
+        try {
+            Path copy = Files.createTempFile("TEST-", ".copy");
+            return new FilterInputStream(body) {
+                @Override
+                public int read(byte[] target, int offset, int count) throws IOException {
+                    int got = super.read(target, offset, count);
+                    if (got > 0) {
+                        try (OutputStream file =
+                                Files.newOutputStream(copy, StandardOpenOption.APPEND)) {
+                            file.write(target, offset, got);
+                        }
+                    }
+                    return got;
+                }
+            };
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** When this does not work, the planned deletion does it later. The first refusal counts. */
