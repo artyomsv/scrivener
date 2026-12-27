@@ -6,7 +6,8 @@ import java.util.UUID;
 
 /**
  * A value of a document. It names a person only if this is another one than that of the document.
- * Values with the same row are from one line of the paper.
+ * Values with the same row are from one line of the paper. The text is empty only for an UNCLEAR
+ * value that nobody could read.
  */
 // holds content
 public record ValueFact(
@@ -23,11 +24,12 @@ public record ValueFact(
         Objects.requireNonNull(valueId, "valueId");
         Rules.text(fieldId, "fieldId");
         Objects.requireNonNull(type, "type");
-        Rules.text(text, "text");
+        Objects.requireNonNull(text, "text");
         Objects.requireNonNull(money, "money");
         Objects.requireNonNull(state, "state");
         Objects.requireNonNull(personId, "personId");
         Objects.requireNonNull(row, "row");
+        Rules.check(!text.isBlank() || state == ValueState.UNCLEAR, "text is empty");
         Rules.check(money.isEmpty() || type == ValueType.MONEY, "money belongs only to type MONEY");
     }
 

@@ -192,4 +192,26 @@ class RecordRulesTest {
     private static SourceNeed source(int from, int to) {
         return new SourceNeed(MARK, MARK, MARK, MARK, from, Optional.of(to));
     }
+
+    /** Nobody could read an UNCLEAR value. All others have a text. */
+    @Test
+    void onlyAnUnclearValueCanHaveNoText() {
+        assertDoesNotThrow(() -> valueWithoutText(ValueState.UNCLEAR));
+        for (ValueState state :
+                List.of(ValueState.MACHINE, ValueState.CALCULATED, ValueState.CHECKED)) {
+            refused("text is empty", () -> valueWithoutText(state));
+        }
+    }
+
+    private static ValueFact valueWithoutText(ValueState state) {
+        return new ValueFact(
+                ID,
+                MARK,
+                ValueType.TEXT,
+                " ",
+                Optional.empty(),
+                state,
+                Optional.empty(),
+                Optional.empty());
+    }
 }
