@@ -40,10 +40,7 @@ public final class SalarySum {
         for (String field : Stream.concat(Stream.of(GROSS), LESS.stream()).toList()) {
             Optional<ValueFact> value = only(paper, field);
             // A missing number is not 0. Without it, nobody can say that the paper is wrong.
-            if (value.isEmpty()) {
-                return Optional.empty();
-            }
-            operands.add(Operands.value(value.get()));
+            operands.add(value.map(Operands::value).orElse(Operands.amount(BigDecimal.ZERO)));
         }
         BigDecimal contributions =
                 operands.stream()

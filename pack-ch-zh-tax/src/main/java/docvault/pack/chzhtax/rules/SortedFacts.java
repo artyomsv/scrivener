@@ -22,7 +22,7 @@ final class SortedFacts {
                 facts.persons().stream()
                         .sorted(Comparator.comparing(PersonFact::personId))
                         .toList(),
-                PrintedValues.of(facts).documents().stream()
+                facts.documents().stream()
                         .sorted(Comparator.comparing(DocumentFact::documentId))
                         .map(SortedFacts::of)
                         .toList());

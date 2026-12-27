@@ -63,7 +63,7 @@ public final class ChecklistRules {
                                                 type.fieldIds().stream()
                                                         .filter(keyAmounts::contains)
                                                         .collect(Collectors.toSet())));
-        ChecklistRules rules = new ChecklistRules(PrintedValues.of(facts), previous, keyFields);
+        ChecklistRules rules = new ChecklistRules(facts, previous, keyFields);
         return ChecklistRow.ALL.stream().flatMap(rules::items).toList();
     }
 
