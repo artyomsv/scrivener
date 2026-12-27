@@ -71,6 +71,8 @@ check_programs() {
     [[ $image == base || $image == foreign ]] || grep -qxF -- "$image" <<<"$images" || fail "ci/image-programs: there is no image '$image'"
   done <"$work/programs"
   while read -r base program; do
+    # An empty name would fit each row below.
+    [[ -n $program ]] || fail "ci/image-programs: the row of the base '$base' has no program"
     found=0
     while read -r image; do
       found=1
