@@ -779,7 +779,7 @@ it("NFR-67: the name of a file is only in the body of its announcement", async (
       store("session", "CANARY-planted", "TEST");
     },
     () => {
-      server("/api/CANARY-planted", {});
+      void server("/api/CANARY-planted", {});
     },
     () => {
       window.history.replaceState(null, "", "/#CANARY-planted");
