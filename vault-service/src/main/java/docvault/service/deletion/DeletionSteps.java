@@ -177,6 +177,9 @@ public class DeletionSteps implements DeletionRun.Steps {
         boolean more = true;
         while (more) {
             List<DueFile> due = inVault(task, List.of(), (tx, vault) -> nextFiles(tx, vault, task));
+            if (due.isEmpty()) {
+                return;
+            }
             deleteFiles(task, due);
             more = due.size() == PART;
         }

@@ -153,7 +153,7 @@ public class DeletionRun implements AutoCloseable {
             } catch (ObjectStoreException e) {
                 faults.add(e);
                 faults.isStorageAway =
-                        isAway(e) || Stream.of(e.getSuppressed()).anyMatch(DeletionRun::isAway);
+                        isAway(e) || Stream.of(e.getSuppressed()).filter(DeletionRun::isAway).count() > 5;
             } catch (RuntimeException e) {
                 faults.add(e);
             }
