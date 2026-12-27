@@ -86,7 +86,8 @@ test(
     expect(asked).toEqual(["beforeunload"]);
 
     await typeName();
-    await page.getByRole("link", { name: "Log out", exact: true }).click();
+    await page.getByRole("button", { name: "Vault: more actions" }).click();
+    await page.getByRole("menuitem", { name: "Log out", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "TEST logout" }),
     ).toBeVisible();

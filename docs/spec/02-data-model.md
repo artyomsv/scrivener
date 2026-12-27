@@ -2,7 +2,7 @@
 
 Status: design phase, 23.12.2026. No code exists. No SQL in this file was run. (T) marks a target that we propose and did not measure.
 
-This part owns: columns, types, constraints, indexes, Flyway files, database roles, row-level security, the `Sql` helper, the content of each locked record, format versions, S3 layout, padding, and the SQL order of deletion. Names, states, codes and limits (L01 to L74) come from [README.md](README.md). Byte formats of locked and sealed columns are in [01-keys-and-sessions.md](01-keys-and-sessions.md).
+This part owns: columns, types, constraints, indexes, Flyway files, database roles, row-level security, the `Sql` helper, the content of each locked record, format versions, S3 layout, padding, and the SQL order of deletion. Names, states, codes and limits (L01 to L78) come from [README.md](README.md). Byte formats of locked and sealed columns are in [01-keys-and-sessions.md](01-keys-and-sessions.md).
 
 Contents: 1 Rules. 2 Roles. 3 Row-level security. 4 Transactions and the `Sql` helper. 5 DAO classes. 6 Schema (DDL). 7 Grants and policies. 8 Data keys and record versions. 9 Content of locked records. 10 Format versions. 11 Padding. 12 S3 objects. 13 Important statements. 14 Deletion and retention. 15 Flyway. 16 Tests of this part. 17 Sizes. 18 Not verified. 19 Build slices.
 
@@ -236,7 +236,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `KeyChangeDao` | `key_change`, `old_vault_key` | app |
 | `DataKeyDao` | `data_key` | app |
 | `VaultSessionDao`, `UnlockCheckDao` | `session.*` | app; `VaultSessionSweepDao` worker |
-| `StoredObjectDao`, `FileDeletionDao` | `stored_object` | app; `ObjectPurgeDao` worker |
+| `StoredObjectDao`, `FileDeletionDao` | `stored_object` | app; `ObjectPurgeDao`, `FileCheckDao` worker |
 | `UploadDao`, `PageSetDao`, `DocumentDao`, `ValueSetDao`, `SplitPlanDao` | same names | app |
 | `IndexSnapshotDao` | `index_snapshot` | app |
 | `JobDao` | `job`, `job_attempt`, `job_result` | app; `JobWorkDao` worker |
@@ -1483,7 +1483,7 @@ A new try writes a new object with a new name. No object is ever overwritten.
 | Broken write | `WRITING` and older than L18 | `ObjectPurge`, daily |
 | Old index files, results after the intake | `DELETE_PENDING`, `delete_after = now()` | minutes |
 | Old files after "lost or stolen" | `DELETE_PENDING`, `delete_after = now() + 35 days` (L74) | `ObjectPurge`, daily |
-| Object in S3 without a row | List of the bucket, compared with `object_name`, only objects older than 24 hours (T) | once a week (T), part of `ObjectPurge` |
+| Object in S3 without a row | List of the bucket, compared with `object_name` (below) | Counted daily by `ObjectPurge`. **Not deleted yet** |
 
 The row is deleted only after S3 confirmed the deletion. "Not there" counts as deleted.
 
@@ -1498,9 +1498,28 @@ Rules for `ObjectPurge`:
 - One object with a fault does not stop the others. When the fault is one of the whole storage, the work in this bucket ends.
 - The log gets `object_purge_ended` with the number of deleted files, when there was one, and `object_purge_failed` with the number of faults and the code of the first one.
 
-Brake for the last case: if more than 1% of all objects, and more than 20 (T), have no row, nothing is deleted and an alarm starts. The reason is a restore of an old database: then newer objects look like garbage.
+**Objects without a row.** S3 finished a write after its row was gone, or somebody restored an old database: then all newer objects look like garbage. The second case is dangerous, so this work comes in two steps. The first one only counts and writes the numbers to the log. The second one deletes, behind a feature flag that is off by default.
 
-"Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references.
+- **What counts:** a key with exactly the form `o/<uuid>`, whose name is in no row of `vault.stored_object`, in any state. Another key below `o/` is only a number (`otherKeys`) and is never deleted. Keys outside `o/` are not read.
+- **The order:** `ObjectPurge` reads a page of the list first and asks the database after it. The row of a file comes before its first byte (12.2), so a running upload always has one. A deletion takes the object first and then the row. So an object without a row is looked at again, because it can be gone since the page was read.
+- **When it is due:** the object is older than 7 days (L76), and the marker of the bucket (12.4) is older than 35 days (L77). Both are times of S3, compared with the clock of the database. `mark-storage` writes a new marker after a restore or when a bucket gets another installation. So nothing is due for 35 days after it, and a person can still find that the database is the wrong one.
+- **The brake:** more than 3 objects without a row stop the work. In a big bucket 1% of all objects is permitted, but not more than 20 (L78). Objects that still wait count too, so the line comes days before a deletion could start. A small installation needs the 3: with 15 objects and an old database, a limit of 20 would delete all of them.
+- **Three more stops:** no row is `STORED` while objects without a row are there; the bucket has no object of our form while a row is `STORED`; or the list or the database gives no complete answer. A list that breaks never counts as its end. When the service loses its lock before the last page, the round says nothing, also when the lock comes back.
+- For the empty bucket, the database is asked before and after the list. So the first upload of a new installation gives no false line.
+- While the guard of the bucket is closed (12.4), nothing is listed.
+- The log gets `object_garbage_counted`, or `object_garbage_stopped` with one of these codes. Both have the numbers `files`, `withoutRow`, `due` and `otherKeys`, but not with `list_failed`. No name of an object is in the log.
+- **`object_garbage_stopped` gives no alarm yet.** It comes with artyomsv/scrivener#641. Until then, a person must read the log.
+
+| Code | Meaning |
+|---|---|
+| `too_many` | The brake |
+| `no_rows` | The database knows no complete object, and objects without a row are there |
+| `storage_empty` | The database knows complete objects, and the bucket has none |
+| `list_failed` | Nobody could count. The next try comes after 1 hour |
+
+Rules for the second step: it asks the database again directly before each deletion. After a stop it stays stopped until a person has looked. It is off during a restore until a person has compared the database with the bucket (part 09, section 21). Old versions and delete marks of an object without a row are not in this count.
+
+"Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references. The second row also gets the `stored_at` of the file: without it a deletion would wait for this object (14.1).
 
 If a provider forces versioning, the client deletes each version by its version ID. Part 09 tests this per provider.
 
@@ -1573,6 +1592,7 @@ The first and the last row need `after-restore.sql`. Without it the restored dat
 **Limits**
 
 - A copy of the database that starts without `after-restore.sql` has the ID of the original. The same holds for a copy of the disk of a database server on which the script ran once: `made_for` is the same there, so the script changes nothing. For such a copy, a person first sets `made_for` to empty. Without this, the copy works in the live buckets: an upload that is `WRITING` in the copy and complete in the live system loses its file when the copy starts, because `ObjectPurge` takes each old write.
+- The marker of such a copy also stays old. So the 35 days (L77) do not protect objects without a row there (12.3). Only the 7 days (L76) and the brake (L78) do: up to 3 objects, or up to 20 in a big bucket, could go when the deletion is on. So `after-restore.sql` is a must after each restore (R05).
 - The guard has the last answer. When somebody puts another bucket behind the same name while the service runs, the guard stays open until the next question: 10 s (T), and longer when S3 is slow.
 - Two instances at the first start need a storage that knows `If-None-Match`. A storage that ignores it takes the later marker. Both have the same ID, so this harms only two different installations that start at the same moment with the same empty buckets.
 - Two **empty** buckets without a marker whose names changed places are not found. No file is in them, so nothing is lost; from then on their markers hold the roles.
@@ -1697,7 +1717,7 @@ If one of them changes 0 rows, the transaction rolls back, and the record is rea
 One transaction with the application role:
 
 1. Delete the rows in `vault.data_key` for all records of the target: upload, page sets, documents, all value set versions, split plan, and all their stored objects.
-2. Set the stored objects to `DELETE_PENDING`, `delete_after = now()`.
+2. Set the stored objects to `DELETE_PENDING`, `delete_after = now()`. An object of a failed write keeps its later time (see the rules).
 3. Cancel open jobs of the target. The service knows them from the locked content.
 4. Delete the owner rows. The foreign keys remove page sets, documents, value sets and split plans.
 5. Insert a `deletion_task` (`target_type`, `target_id`, step `ROWS`, state `RUNNING`).
@@ -1710,6 +1730,9 @@ The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of
 - The transaction locks the upload first, then changes the task. The end of an upload has the same order (part 05, section 3.4). So either the planned task is cancelled and the upload stays, or the upload is gone.
 - After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
 - An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
+- An object of a failed write waits 30 minutes, because S3 can still finish it (12.2). A deletion does not make this time shorter: it keeps `delete_after` of a row in `DELETE_PENDING` without `stored_at`. The task waits for this row too. This is the same for a deletion of the user, a planned one (L18) and an upload that goes for its wrong type.
+- A complete object has a `stored_at`, and S3 has all of it. So it goes at once, also when it waited for a later day (L74).
+- The user does not see this wait. The upload is gone after `ROWS`, and a failed write never had a data key, so nobody can open its object. A write fails after max 30 minutes, so the wait ends about 1 hour after the start of the write. When the service died, it ends at L18. This is far below the 24 hours of the alarm "Deletion late" (part 09, section 19.1).
 - A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
 - A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list. The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
@@ -1735,7 +1758,7 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 |---|---|
 | `LOCKED_OUT` | `app_user.state` and `vault.state` = `CLOSING`; delete all rows in `session.*` of the user; cancel all jobs; drop the open vault |
 | `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data |
-| `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T) |
+| `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). An object of a failed write keeps its time (14.1), so this step waits for it |
 | `ROWS` | Delete `job` rows, then `vault.vault` (cascade), `ai_month`, `consent`, `idempotency_key` |
 | `LOGIN` | Delete the Keycloak user (already gone = done; part 09, section 11.1 says how the service sees this). Then in one transaction: log line `ACCOUNT_DELETED`, delete `app_user` |
 | `LISTED` | Write the delete list, then delete the task row |
@@ -1953,4 +1976,4 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM17 | `V16`, `V21`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
 | DM18 | `V5`: corpus | DM2 | A second approved version for the same source and year is refused |
 | DM19 | `V22`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
-| DM20 | Garbage list of the bucket with its brake | DM9 | An extra object is deleted after 24 hours; 2% extra objects stop the run and raise the alarm |
+| DM20 | Garbage list of the bucket with its brake | DM9 | An object without a row is only counted, and the log shows it as due after 7 days (L76). The fourth one in a small bucket gives the stop `too_many` (L78). An empty list, a list that breaks and a database without a complete object stop too. The deletion and the alarm come later (12.3) |
