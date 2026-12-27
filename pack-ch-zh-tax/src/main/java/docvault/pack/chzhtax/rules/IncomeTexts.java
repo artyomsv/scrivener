@@ -31,7 +31,7 @@ final class IncomeTexts {
                     "Der Beitrag anderer ist höher als die Kosten.",
                     "ch-zh-tax.step.subtract",
                     "Differenz",
-                    "ch-zh-tax.step." + SalarySum.STEP,
+                    "ch-zh-tax.step.net_salary",
                     "Bruttolohn abzüglich Beiträge");
 
     private IncomeTexts() {}

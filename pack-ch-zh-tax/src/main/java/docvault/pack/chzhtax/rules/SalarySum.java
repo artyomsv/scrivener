@@ -15,8 +15,6 @@ import java.util.stream.Stream;
 /** The sum check of the salary certificate (docs/spec/07, section 6.1). */
 public final class SalarySum {
 
-    static final String STEP = "net_salary";
-
     private static final Paper PRINTED = new Paper("salary_certificate", "net_salary", List.of());
 
     private static final String GROSS = "gross_salary";
@@ -51,7 +49,7 @@ public final class SalarySum {
                         .map(SalarySum::francs)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
         Steps steps = new Steps();
-        steps.add(STEP, operands, francs(operands.getFirst()).subtract(contributions));
+        steps.add("net_salary", operands, francs(operands.getFirst()).subtract(contributions));
         return Optional.of(
                 new CalculatedValue(
                         paper.documentId(),
