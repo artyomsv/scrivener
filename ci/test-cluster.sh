@@ -87,6 +87,17 @@ wait_for() { # seconds, command that ends with 0 when it is there
 
 image() { awk -v name="$1" '$1 == name { print $3 }' "$root/deploy/images.lock"; }
 
+# Prints each line with an image that has no digest, and ends with 0 when there is one. An image can also be the
+# first word of an entry in a list.
+images_without_digest() { grep -E '^ *(- +)?image: ' | grep -vE '@sha256:[0-9a-f]{64}$'; }
+
+finds_images_without_digest() {
+  local good found
+  good=test.example/test@sha256:$(printf '%064d' 0)
+  found=$(printf '%s\n' "  image: $good" "  - image: $good" '  image: TEST:1' '  - image: TEST:2' | images_without_digest | xargs) || return 1
+  [[ $found == "image: TEST:1 - image: TEST:2" ]] && ! images_without_digest <<<"  - image: $good"
+}
+
 # The objects of Calico with the digests of deploy/images.lock. Its tags could be other images tomorrow.
 # The file is in the repository, because its server did not always answer.
 calico() { # file
@@ -103,7 +114,7 @@ calico() { # file
     repository=${row%@*}
     objects=${objects//"image: $repository:v$version"/"image: $row"}
   done
-  if grep -E '^ *image: ' <<<"$objects" | grep -vE '@sha256:[0-9a-f]{64}$' >&2; then
+  if images_without_digest <<<"$objects" >&2; then
     echo "an image of Calico has no digest, or deploy/images.lock has another version" >&2
     return 1
   fi
@@ -141,6 +152,7 @@ YAML
     must "the $node knows both sources of images" name_sources "$cluster-$node" ""
   done
   must "planted fault: a changed file of Calico is refused" refuses_changed_calico
+  must "planted fault: an image without a digest is found, also in a list" finds_images_without_digest
   calico "$root/ci/calico.yaml" >"$work/calico.yaml"
   must "the cluster takes Calico" "$kubectl" create --filename "$work/calico.yaml"
   must "Calico runs on each node" "$kubectl" --namespace kube-system rollout status daemonset/calico-node --timeout 300s

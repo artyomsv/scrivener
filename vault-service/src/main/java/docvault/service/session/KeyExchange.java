@@ -38,6 +38,9 @@ final class KeyExchange {
             next.startUse();
             try {
                 NewKeyWork.Done<T> done = change(session, old, next, work);
+                if (done.keepsOldKey()) {
+                    next.keepOldKey(old);
+                }
                 if (done.vault().isPresent() && places.replace(old, next)) {
                     placed = Optional.of(next);
                     old.overwriteKey();

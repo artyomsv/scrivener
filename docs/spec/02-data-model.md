@@ -1426,7 +1426,7 @@ The check data of a record name its vault, type, ID, part and version. They do n
 | `frozen_filing` | `filing` | `filingId` |
 
 - Such a record opens only with `LockedRecords.openBelow`, which gets the ID of the readable column. If the two differ, the answer is `internal_error`, and the log has one line `record_moved` with the type (part 09, section 16.1). Nothing is written.
-- A list uses `LockedRecords.openBelowIfWhole`. It writes the same line, and the list goes on with a mark for this record (03, section 10).
+- A list uses `LockedRecords.lookBelow`. It writes the same line, and the list goes on with a mark for this record (03, section 10).
 - `vault`, `upload`, `period`, `unlock_method` and `index_snapshot` have only the vault above them, and the check data name the vault.
 - A new table with `locked_content` below another row follows this rule. A test reads the foreign keys of the database and is red until the format names the row.
 
@@ -1503,7 +1503,8 @@ A new try writes a new object with a new name. No object is ever overwritten.
 | Case | Found by | Time |
 |---|---|---|
 | Deleted record | `DELETE_PENDING`, tried directly after the commit, then by `DeletionRun` every 60 s | minutes |
-| Broken write | `WRITING` and older than L18 | `ObjectPurge`, daily |
+| Failed write | `DELETE_PENDING` without `stored_at`, `delete_after = now() + 30 minutes` (12.2) | `ObjectPurge`, every 60 s |
+| Broken write | `WRITING` and older than L18 | `ObjectPurge`, every 60 s |
 | Old index files, results after the intake | `DELETE_PENDING`, `delete_after = now()` | minutes |
 | Old files after "lost or stolen" | `DELETE_PENDING`, `delete_after = now() + 35 days` (L74) | `ObjectPurge`, daily |
 | Object in S3 without a row | List of the bucket, compared with `object_name` (below) | Counted daily by `ObjectPurge`. **Not deleted yet** |
@@ -1513,13 +1514,14 @@ The row is deleted only after S3 confirmed the deletion. "Not there" counts as d
 Rules for `ObjectPurge`:
 
 - It runs at the start and then daily, only with the worker role and only while the instance has the lock. After a fault it tries again after 1 hour (T).
+- Between two daily rounds, a small round comes every 60 s (T). It takes only failed and broken writes, because their files count for the room of the vault (part 05, section 3.2). It deletes max 500 files, the oldest first. If 500 files have a fault of their own, newer ones wait for the daily round. Two indexes hold only the rows in `DELETE_PENDING` and in `WRITING`, so it does not read the whole table. After a fault the next small round comes after 5 minutes (T). The small rounds also go on in the hour after a fault of the daily round. The time that the small rounds work comes on top of the day, so the daily round can come a little later.
 - The database says which object goes, and its clock says when. Only the case without a row asks the list of the bucket.
 - A broken write first goes to `DELETE_PENDING` in a transaction of its own. So a write that is still running after L18 is refused in transaction B (12.2), and never complete without its object. A `PutObject` ends after max 30 minutes (part 05, section 4). The service does not start when L18 is shorter than two times this limit (part 09, section 13, check 18). So a running upload is never that old. The age counts from `created_at`: the database sets it when the write begins.
 - No transaction is open while S3 works. Each row goes alone, directly after its object. After a stop or a fault the row is still there, and the next round does the rest.
 - Two instances can do the same object at the same time. Both deletions in S3 are good, and only one finds the row.
 - "Not there" counts as deleted only in our own bucket. While the guard of the bucket is closed (12.4), S3 gets no deletion and the row stays.
 - One object with a fault does not stop the others. When the fault is one of the whole storage, the work in this bucket ends.
-- The log gets `object_purge_ended` with the number of deleted files, when there was one, and `object_purge_failed` with the number of faults and the code of the first one.
+- The log gets `object_purge_ended` with the number of deleted files, when there was one or when a fault is over, and `object_purge_failed` with the number of faults and the code of the first one. A long fault of the small rounds gives one line at its start, one when its code changes and one at its end. The last one has the number of all files deleted since the start.
 
 **Objects without a row.** S3 finished a write after its row was gone, or somebody restored an old database: then all newer objects look like garbage. The second case is dangerous, so this work comes in two steps. The first one only counts and writes the numbers to the log. The second one deletes, behind a feature flag that is off by default.
 
@@ -1542,7 +1544,7 @@ Rules for `ObjectPurge`:
 
 Rules for the second step: it asks the database again directly before each deletion. After a stop it stays stopped until a person has looked. It is off during a restore until a person has compared the database with the bucket (part 09, section 21). Old versions and delete marks of an object without a row are not in this count.
 
-"Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references.
+"Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references. The second row also gets the `stored_at` of the file: without it a deletion would wait for this object (14.1).
 
 If a provider forces versioning, the client deletes each version by its version ID. Part 09 tests this per provider.
 
@@ -1706,12 +1708,16 @@ UPDATE vault.ai_month m
 
 ```sql
 SELECT id, record_type, record_id, part, version, epoch, locked_key FROM vault.data_key
- WHERE vault_id = ? AND epoch < ? ORDER BY epoch, id LIMIT 500 FOR UPDATE;
+ WHERE vault_id = ? AND epoch = ? - 1 AND id > ? ORDER BY id LIMIT 500 FOR UPDATE;
 UPDATE vault.data_key SET locked_key = ?, epoch = ? WHERE vault_id = ? AND id = ? AND epoch = ?;  -- JDBC batch
 UPDATE vault.key_change SET done_rows = done_rows + ? WHERE vault_id = ? AND new_epoch = ?;
 ```
 
-The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND epoch < ?`. Finish: if no row of both tables has the old epoch, delete `old_vault_key` and set `DONE`, in one transaction.
+The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND epoch = ? - 1`. Finish: delete `old_vault_key` and set `DONE`, in one transaction, by the rules of [part 01, section 16.1](01-keys-and-sessions.md#161-relock).
+
+- **Each batch locks the vault row first** (`FOR NO KEY UPDATE`, rule R4). The end of an upload also locks this row first and then deletes an old data key. A batch that locks data keys first could wait for it for ever.
+- The batch reads only rows of exactly the epoch before, after a cursor. An older row has no key, and a bad row must not come back for ever.
+- `old_vault_key` is deleted only if the number of rows with the old epoch is not higher than the number of rows **of this epoch** that did not open in this transaction. So a row that the code never saw keeps the old key.
 
 **13.7 Keys without a job**
 
@@ -1740,7 +1746,7 @@ If one of them changes 0 rows, the transaction rolls back, and the record is rea
 One transaction with the application role:
 
 1. Delete the rows in `vault.data_key` for all records of the target: upload, page sets, documents, all value set versions, split plan, and all their stored objects.
-2. Set the stored objects to `DELETE_PENDING`, `delete_after = now()`.
+2. Set the stored objects to `DELETE_PENDING`, `delete_after = now()`. An object of a failed write keeps its later time (see the rules).
 3. Cancel open jobs of the target. The service knows them from the locked content.
 4. Delete the owner rows. The foreign keys remove page sets, documents, value sets and split plans.
 5. Insert a `deletion_task` (`target_type`, `target_id`, step `ROWS`, state `RUNNING`).
@@ -1748,11 +1754,14 @@ One transaction with the application role:
 
 After the commit: delete the S3 objects, write the delete list, set the task to `DONE`. A crash here is repaired by `DeletionRun`.
 
-The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of the user starts at `ROWS`. A planned one starts at `NEW`, and `DeletionRun` does steps 1 to 4 of the list above when it is due. Rules:
+The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of the user starts at `ROWS`. A planned one starts at `NEW`, and `DeletionRun` does steps 1 to 4 of the list above when it is due. A removed unlock method has no files, so its task starts at `OBJECTS`: only the entry in the delete list is left (part 01, section 16.1, step 10). Rules:
 
 - The transaction locks the upload first, then changes the task. The end of an upload has the same order (part 05, section 3.4). So either the planned task is cancelled and the upload stays, or the upload is gone.
 - After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
 - An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
+- An object of a failed write waits 30 minutes, because S3 can still finish it (12.2). A deletion does not make this time shorter: it keeps `delete_after` of a row in `DELETE_PENDING` without `stored_at`. The task waits for this row too. This is the same for a deletion of the user, a planned one (L18) and an upload that goes for its wrong type.
+- A complete object has a `stored_at`, and S3 has all of it. So it goes at once, also when it waited for a later day (L74).
+- The user does not see this wait. The upload is gone after `ROWS`, and a failed write never had a data key, so nobody can open its object. A write fails after max 30 minutes, so the wait ends about 1 hour after the start of the write. When the service died, it ends at L18. This is far below the 24 hours of the alarm "Deletion late" (part 09, section 19.1).
 - A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
 - A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list. The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
@@ -1778,7 +1787,7 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 |---|---|
 | `LOCKED_OUT` | `app_user.state` and `vault.state` = `CLOSING`; delete all rows in `session.*` of the user; cancel all jobs; drop the open vault |
 | `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data |
-| `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T) |
+| `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). An object of a failed write keeps its time (14.1), so this step waits for it |
 | `ROWS` | Delete `job` rows, then `vault.vault` (cascade), `ai_month`, `consent`, `idempotency_key` |
 | `LOGIN` | Delete the Keycloak user (already gone = done; part 09, section 11.1 says how the service sees this). Then in one transaction: log line `ACCOUNT_DELETED`, delete `app_user` |
 | `LISTED` | Write the delete list, then delete the task row |
@@ -1810,7 +1819,7 @@ After a restore, and before the first login is possible, a command of `vault-ser
 | `ACCOUNT` | Run the steps of 14.2 again |
 | `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable |
 | `PERIOD` | Delete the period row with its return and frozen copies, and the data keys of all of them. Its documents have own entries, written in the same deletion |
-| `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` and `DeletionRun` skips it while the row exists. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it |
+| `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` in step `NEW`, and `DeletionRun` skips it there. The key change that deletes the row sets it to `DONE`. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it |
 
 The command uses `docvault.sub` of each vault, read with the worker role. It is a deletion, so it follows the rule of README, section 7.
 

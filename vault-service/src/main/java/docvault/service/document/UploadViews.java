@@ -6,6 +6,7 @@ import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.UploadDao;
 import docvault.service.session.OpenVault;
 import docvault.service.vault.LockedRecords;
+import docvault.service.vault.OpenedRecord;
 import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -35,16 +36,18 @@ class UploadViews {
     /** Empty when the vault has no such upload. */
     Optional<UploadView> find(Tx tx, VaultRef ref, OpenVault open, UploadId id) {
         return uploads.one(tx, ref, id)
-                .map(stored ->
-                        UploadView.of(
-                                stored,
-                                records.open(open, UPLOAD, stored.record()),
-                                documentsOf(tx, ref, id)));
+                .map(stored -> {
+                    DamagedRecords damaged = new DamagedRecords(UPLOAD);
+                    OpenedRecord<UploadContentV1> content =
+                            damaged.seen(records.look(open, UPLOAD, stored.record()));
+                    damaged.report();
+                    return UploadView.of(stored, content.orRefuse(), documentsOf(tx, ref, id));
+                });
     }
 
     /**
-     * All that are not {@code READ}, the newest first. A damaged one is there too: nobody knows its
-     * state, and it hides no other one.
+     * All that are not {@code READ}, the newest first. One that does not open is there too: nobody
+     * knows its state, and it hides no other one.
      */
     List<UploadView> unfinished(Tx tx, VaultRef ref, OpenVault open) {
         Map<UploadId, List<UUID>> ids = documents.idsByUpload(tx, ref);
@@ -52,10 +55,11 @@ class UploadViews {
         List<UploadView> views = new ArrayList<>();
         for (LockedUpload stored : uploads.all(tx, ref)) {
             List<UUID> ofUpload = ids.getOrDefault(new UploadId(stored.record().id()), List.of());
-            Optional<UploadContentV1> content = records.openIfWhole(open, UPLOAD, stored.record());
+            OpenedRecord<UploadContentV1> opened =
+                    damaged.seen(records.look(open, UPLOAD, stored.record()));
+            Optional<UploadContentV1> content = opened.content();
             if (content.isEmpty()) {
-                damaged.add();
-                views.add(UploadView.damaged(stored, ofUpload));
+                views.add(UploadView.unopened(stored, opened, ofUpload));
             } else if (content.get().readingState() != ReadingState.READ
                     || stored.createdAt() != null) {
                 views.add(UploadView.of(stored, content.get(), ofUpload));

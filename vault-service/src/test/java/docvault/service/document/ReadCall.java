@@ -10,26 +10,26 @@ import java.util.List;
 import java.util.UUID;
 
 /** The four requests of one browser that read uploads and documents. */
-record ReadCall(TestBrowser browser) {
+public record ReadCall(TestBrowser browser) {
 
     private static final String DOCUMENTS = "/api/documents";
 
     /**
      * @param query for example "?limit=1"
      */
-    HttpResponse<String> uploads(String query) throws IOException, InterruptedException {
+    public HttpResponse<String> uploads(String query) throws IOException, InterruptedException {
         return browser.get(UploadCall.PATH + query);
     }
 
-    HttpResponse<String> upload(UUID id) throws IOException, InterruptedException {
+    public HttpResponse<String> upload(UUID id) throws IOException, InterruptedException {
         return browser.get(UploadCall.PATH + "/" + id);
     }
 
-    HttpResponse<String> document(UUID id) throws IOException, InterruptedException {
+    public HttpResponse<String> document(UUID id) throws IOException, InterruptedException {
         return browser.get(DOCUMENTS + "/" + id);
     }
 
-    HttpResponse<String> query(String body) throws IOException, InterruptedException {
+    public HttpResponse<String> query(String body) throws IOException, InterruptedException {
         return browser.send(
                 "POST",
                 DOCUMENTS + "/query",

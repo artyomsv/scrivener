@@ -6,6 +6,8 @@ import docvault.service.storage.DueFile;
 import docvault.service.storage.ObjectId;
 import docvault.service.storage.ObjectName;
 import jakarta.inject.Singleton;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -38,6 +40,14 @@ public class ObjectPurgeDao {
             SELECT id, object_name FROM vault.stored_object
              WHERE state = 'DELETE_PENDING' AND delete_after <= now() AND id > ?
              ORDER BY id LIMIT ?
+            """;
+
+    /** Each minute, so it goes along the index of delete_after. */
+    private static final String FAILED_WRITES =
+            """
+            SELECT id, object_name FROM vault.stored_object
+             WHERE state = 'DELETE_PENDING' AND delete_after <= now() AND stored_at IS NULL
+             ORDER BY delete_after LIMIT ?
             """;
 
     private static final String DELETE =
@@ -85,10 +95,19 @@ public class ObjectPurgeDao {
                     statement.setObject(1, after.map(file -> file.id().value()).orElse(FIRST));
                     statement.setInt(2, most);
                 },
-                row ->
-                        new DueFile(
-                                new ObjectId(row.getObject("id", UUID.class)),
-                                new ObjectName(row.getObject("object_name", UUID.class))));
+                ObjectPurgeDao::dueFile);
+    }
+
+    /** Of all vaults: files that were never complete and whose time has come. */
+    public List<DueFile> failedWrites(Tx tx, int most) {
+        return tx.list(
+                FAILED_WRITES, statement -> statement.setInt(1, most), ObjectPurgeDao::dueFile);
+    }
+
+    private static DueFile dueFile(ResultSet row) throws SQLException {
+        return new DueFile(
+                new ObjectId(row.getObject("id", UUID.class)),
+                new ObjectName(row.getObject("object_name", UUID.class)));
     }
 
     /** Returns false when another instance has deleted the row. */

@@ -5,6 +5,7 @@ import docvault.service.document.DocumentContentV1.Duplicate;
 import docvault.service.document.DocumentContentV1.Duplicate.Decision;
 import docvault.service.document.DocumentContentV1.Duplicate.Kind;
 import docvault.service.document.UploadContentV1.ReadingState;
+import docvault.service.vault.OpenedRecord;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -17,7 +18,9 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  *
  * @param sharesUpload true when other documents use the same file
  * @param createdAt the time of its upload
- * @param contentDamaged true when the document or its upload cannot be opened, else not in the JSON
+ * @param contentDamaged true when the document or its upload is damaged, else not in the JSON
+ * @param oldKeyMissing the same when the vault key for one of them is gone. Nobody may write over
+ *     it
  */
 // holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -41,7 +44,8 @@ public record DocumentView(
         DuplicateView duplicate,
         Boolean sharesUpload,
         Instant createdAt,
-        Boolean contentDamaged) {
+        Boolean contentDamaged,
+        Boolean oldKeyMissing) {
 
     /** The mark of a document that can be the same paper as an older one. */
     // holds content
@@ -61,10 +65,14 @@ public record DocumentView(
     }
 
     /**
-     * @param upload empty when its upload cannot be opened. The document still has its name then
+     * @param opened its upload. If it does not open, the view says so. The document still has its
+     *     name then
      */
     static DocumentView of(
-            LockedDocument stored, DocumentContentV1 content, Optional<UploadContentV1> upload) {
+            LockedDocument stored,
+            DocumentContentV1 content,
+            OpenedRecord<UploadContentV1> opened) {
+        Optional<UploadContentV1> upload = opened.content();
         return new DocumentView(
                 stored.record().id(),
                 stored.uploadId().value(),
@@ -84,11 +92,12 @@ public record DocumentView(
                 content.duplicate().map(DuplicateView::of).orElse(null),
                 stored.sharesUpload(),
                 stored.uploadedAt(),
-                upload.isEmpty() ? true : null);
+                opened.isDamaged() ? true : null,
+                opened.isOldKeyMissing() ? true : null);
     }
 
     /** Its readable column can name a wrong upload, so the view does not show one. */
-    static DocumentView damaged(LockedDocument stored) {
+    static DocumentView unopened(LockedDocument stored, OpenedRecord<?> opened) {
         return new DocumentView(
                 stored.record().id(),
                 null,
@@ -108,7 +117,8 @@ public record DocumentView(
                 null,
                 null,
                 stored.uploadedAt(),
-                true);
+                opened.isDamaged() ? true : null,
+                null);
     }
 
     @Override

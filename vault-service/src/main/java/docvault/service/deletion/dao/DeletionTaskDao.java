@@ -29,6 +29,13 @@ public class DeletionTaskDao {
             VALUES (?, current_setting('docvault.sub'), ?, ?, ?, 'ROWS', 'RUNNING')
             """;
 
+    /** The target has no files, so only its entry in the delete list is left. */
+    private static final String ADD_WITHOUT_FILES =
+            """
+            INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, target_id, step, state)
+            VALUES (?, current_setting('docvault.sub'), ?, ?, ?, 'OBJECTS', 'RUNNING')
+            """;
+
     private static final String PLANNED =
             """
             SELECT count(*) FROM vault.deletion_task
@@ -39,6 +46,13 @@ public class DeletionTaskDao {
     private static final String CANCEL =
             """
             UPDATE vault.deletion_task SET state = 'CANCELLED', finished_at = now()
+             WHERE sub = current_setting('docvault.sub') AND vault_id = ? AND target_type = ?
+               AND target_id = ? AND state = 'PLANNED'
+            """;
+
+    private static final String FINISH_PLANNED =
+            """
+            UPDATE vault.deletion_task SET step = 'LISTED', state = 'DONE', finished_at = now()
              WHERE sub = current_setting('docvault.sub') AND vault_id = ? AND target_type = ?
                AND target_id = ? AND state = 'PLANNED'
             """;
@@ -95,8 +109,18 @@ public class DeletionTaskDao {
 
     /** Adds the task of a deletion whose rows go in the same transaction. */
     public void addRunning(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
+        add(tx, ADD_RUNNING, vault, target, targetId);
+    }
+
+    /** The same for a target without files. */
+    public void addWithoutFiles(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
+        add(tx, ADD_WITHOUT_FILES, vault, target, targetId);
+    }
+
+    private static void add(
+            Tx tx, String sql, VaultRef vault, DeletionTarget target, UUID targetId) {
         tx.update(
-                ADD_RUNNING,
+                sql,
                 statement -> {
                     statement.setObject(1, UUID.randomUUID());
                     statement.setObject(2, vault.id().value());
@@ -107,8 +131,21 @@ public class DeletionTaskDao {
 
     /** False when nothing is planned for this record, also when its deletion runs already. */
     public boolean cancel(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
+        return endPlanned(tx, CANCEL, vault, target, targetId);
+    }
+
+    /**
+     * Ends a task that came from the delete list, so its entry is there already. False when nothing
+     * is planned for this record.
+     */
+    public boolean finishPlanned(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
+        return endPlanned(tx, FINISH_PLANNED, vault, target, targetId);
+    }
+
+    private static boolean endPlanned(
+            Tx tx, String sql, VaultRef vault, DeletionTarget target, UUID targetId) {
         return tx.update(
-                        CANCEL,
+                        sql,
                         statement -> {
                             statement.setObject(1, vault.id().value());
                             statement.setString(2, target.name());

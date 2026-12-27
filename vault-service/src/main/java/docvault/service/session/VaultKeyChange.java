@@ -14,6 +14,7 @@ import docvault.service.web.VaultCookie;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.Optional;
 
 /**
  * A new vault key for the open vault of one browser (docs/spec/01, section 16.1). This session goes
@@ -48,6 +49,9 @@ public class VaultKeyChange {
                                 NewKeyWork.Done<T> done = work.in(tx, ref, old, next);
                                 done.vault()
                                         .ifPresent(vault -> {
+                                            // Last of all: a lock or a logout holds a session row
+                                            // without the vault row. Nobody may wait for another
+                                            // table while such a row is locked (01, section 16.1).
                                             keep(tx, vault, name, login, sessionSecret, next);
                                             lock.endOthers(tx, vault, name);
                                         });
@@ -76,6 +80,26 @@ public class VaultKeyChange {
         byte[] locked = next.lockForSession(sessionSecret, bound);
         if (!keys.lockAgain(tx, vault, name.lookupId(), name.sid(), locked)) {
             throw locked();
+        }
+        requireStored(tx, name, sessionSecret, bound, next);
+    }
+
+    /** After a restart, only this row says which key the vault has. */
+    private void requireStored(
+            Tx tx,
+            SessionName name,
+            KeyBytes sessionSecret,
+            LockContext.Session bound,
+            OpenVault next) {
+        Optional<KeyBytes> stored =
+                keys.lockedVaultKey(tx, name.lookupId(), name.sid())
+                        .flatMap(row -> SessionKeys.open(sessionSecret, row, bound));
+        try {
+            if (stored.filter(next::hasKey).isEmpty()) {
+                throw new Refusal(ErrorCode.INTERNAL_ERROR);
+            }
+        } finally {
+            stored.ifPresent(KeyBytes::close);
         }
     }
 

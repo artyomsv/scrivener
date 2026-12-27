@@ -3,6 +3,7 @@ package docvault.service.document;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadContentV1.Statement;
+import docvault.service.vault.OpenedRecord;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -13,7 +14,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * JSON. The jobs come with the first job.
  *
  * @param problem a failure code
- * @param contentDamaged true when the upload cannot be opened, else not in the JSON
+ * @param contentDamaged true when the upload is damaged, else not in the JSON
+ * @param oldKeyMissing true when the vault key for it is gone. Nobody may write over it
  */
 // holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -31,7 +33,8 @@ public record UploadView(
         Statement statement,
         List<UUID> documentIds,
         Instant createdAt,
-        Boolean contentDamaged) {
+        Boolean contentDamaged,
+        Boolean oldKeyMissing) {
 
     static UploadView of(LockedUpload stored, UploadContentV1 content, List<UUID> documentIds) {
         return new UploadView(
@@ -47,10 +50,12 @@ public record UploadView(
                 content.statement().orElse(null),
                 List.copyOf(documentIds),
                 stored.createdAt(),
+                null,
                 null);
     }
 
-    static UploadView damaged(LockedUpload stored, List<UUID> documentIds) {
+    static UploadView unopened(
+            LockedUpload stored, OpenedRecord<?> opened, List<UUID> documentIds) {
         return new UploadView(
                 stored.record().id(),
                 stored.record().version(),
@@ -64,7 +69,8 @@ public record UploadView(
                 null,
                 List.copyOf(documentIds),
                 stored.createdAt(),
-                true);
+                opened.isDamaged() ? true : null,
+                opened.isOldKeyMissing() ? true : null);
     }
 
     @Override

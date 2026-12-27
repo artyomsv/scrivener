@@ -6,6 +6,7 @@ import { keys, READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { openPeriod } from "../session/openPeriod";
+import { dropLockReason, readLockReason } from "../session/returnPath";
 import { registerStartReactions } from "./startReactions";
 
 const openPage = vi.fn<(page: string) => void>();
@@ -16,6 +17,7 @@ beforeEach(() => {
   openPage.mockReset();
   connectSession({ openPeriod });
   endPageLock();
+  dropLockReason();
   client = makeQueryClient();
   client.setQueryData(keys.document("TEST"), "CANARY-1");
   client.setQueryData(keys.jobs(), "TEST");
@@ -42,10 +44,21 @@ it("vault_locked drops the opened data and opens /unlock", async () => {
   expect(signal.aborted).toBe(true);
   expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
   expect(client.getQueryData(keys.jobs())).toBe("TEST");
-  expect(lockedPage()).toEqual({ isLocked: true });
+  expect(lockedPage()).toEqual({ isLocked: true, isSure: true });
+  expect(readLockReason()).toBeNull();
   expect(openPage.mock.calls).toEqual([["/unlock"]]);
   // The app asks again for the state of the user.
   expect(client.getQueryState(READS["/api/me"])?.isInvalidated).toBe(true);
+});
+
+it("vault_locked at the end of the idle time names this reason", async () => {
+  client.setQueryData(READS["/api/me"], {
+    appState: "OPEN",
+    idleEndsAt: "1970-01-01T00:15:00Z",
+    totalEndsAt: "1970-01-01T01:00:00Z",
+  });
+  await refusedWith(423, "vault_locked");
+  expect(readLockReason()).toBe("IDLE");
 });
 
 it("login_required drops all data, tells the other tabs once and opens /welcome", async () => {
