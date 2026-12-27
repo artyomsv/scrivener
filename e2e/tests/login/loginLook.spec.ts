@@ -6,6 +6,7 @@ import {
   expect,
   LOGIN_WORDS,
   type LoginLanguage,
+  openLogin,
   passwordField,
   sendPassword,
   setUpSecondFactor,
@@ -103,7 +104,7 @@ for (const language of ["en", "de"] as const satisfies LoginLanguage[]) {
   const words = LOGIN_WORDS[language];
 
   test(`the form of the password: ${language}`, TAGS, async ({ page }) => {
-    await page.goto(`/api/auth/login?ui_locales=${language}`);
+    await openLogin(page, language);
     await page.getByRole("button", { name: words.logIn, exact: true }).click();
     await expect(
       page.getByRole("textbox", { name: words.user, exact: true }),

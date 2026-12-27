@@ -3,6 +3,7 @@
 # the browser tests with the tags @serial and @pr (part 11, sections 7.1 and 7.6). Before that, two planted faults in
 # the image "web", a page that does not start and an inline script, must make the set red. And a red test
 # with a login must leave no secret in the reports; with the trace switched on, the guard must find one.
+# 12 red tests with a vault must not fill the service; when they keep their vaults, only 8 of them get one.
 #
 #   ci/browser-set.sh [--start] <new folder>
 #
@@ -139,6 +140,49 @@ TS
   echo "ok   planted fault: a trace of a login"
 }
 
+red_vaults() { # Starts 12 tests that open a vault and then fail. Prints how many of them had an open vault
+  "$copy/ci/browser-tests.sh" "$ca" --project pr --reporter list --repeat-each 12 --workers 4 \
+    tests/setup/TestPlanted >"$work/log" 2>&1 || true
+  grep -cF 'Received: "SETUP"' "$work/log" || true
+}
+
+# Each test ends its vault, also a red one (part 11, section 7.3). The service holds only 8 (L61), so without
+# this only 8 of 12 tests get a place.
+test_open_vaults() {
+  local count fixture=$copy/e2e/fixtures/vaultUser.ts start=$SECONDS
+  cp e2e/fixtures/login.ts "$copy/e2e/fixtures/login.ts"
+  cat >"$copy/e2e/tests/setup/TestPlanted.spec.ts" <<'TS'
+import { me, signIn } from "../../fixtures/login.ts";
+import { expect, test } from "../../fixtures/vaultUser.ts";
+import { newCodeField, showCode } from "./setup.ts";
+test("TEST red with an open vault", { tag: "@pr" }, async ({ page, makeUser, vaultCode }) => {
+  await signIn(page, await makeUser("is set up"));
+  await showCode(page);
+  await vaultCode.readFrom(newCodeField(page));
+  expect((await me(page)).appState).toBe("TEST-nobody");
+});
+TS
+  count=$(red_vaults)
+  if [[ $count -ne 12 ]]; then
+    cat "$work/log"
+    fail "12 red tests with an open vault: only $count got one"
+  fi
+  echo "ok   12 red tests, 4 at the same time, each get an open vault"
+
+  sed -i '/page.goto("\/api\/auth\/logout")/d' "$fixture"
+  ! cmp -s "$fixture" e2e/fixtures/vaultUser.ts || fail "the sed command changed nothing in vaultUser.ts"
+  count=$(red_vaults)
+  if [[ $count -ne 8 ]]; then
+    cat "$work/log"
+    fail "planted fault: a red test keeps its vault: $count of 12 tests got one, and not 8"
+  fi
+  echo "ok   planted fault: a red test keeps its vault"
+  # These 8 vaults would take the place of the next tests.
+  docker compose restart vault-service >/dev/null 2>&1 || fail "vault-service does not start again"
+  start --no-deps vault-service
+  echo "ok   both took $((SECONDS - start)) s"
+}
+
 mkdir "$work/context"
 echo 'services: { web: { image: "test-web:local" } }' >"$work/image.yml"
 docker run --rm --network none --entrypoint cat web:local /srv/ui/index.html >"$work/index.html"
@@ -156,6 +200,7 @@ plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('he
 plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
 start --no-deps web
 test_login_reports
+test_open_vaults
 # It pauses Keycloak, so it runs alone (part 11, section 7.3).
 ci/browser-tests.sh "$ca" --project serial --reporter list || fail "a browser test that runs alone is red"
 # At the end, because each run deletes the pictures and reports of the one before.

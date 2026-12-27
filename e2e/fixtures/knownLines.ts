@@ -29,15 +29,6 @@ const LINES: KnownLine[] = [
     onlyInPicture: false,
   },
   {
-    // The way to the login goes over this host and leaves it at once. Firefox writes this when nobody pressed
-    // something there before. A person presses "Log in" first. See docs/UNVERIFIED.md.
-    browserName: "firefox",
-    kind: "console",
-    detail:
-      'warning: [JavaScript Warning: "“app.localhost” has been classified as a bounce tracker. If it does not receive user activation within the next 3,600 seconds it will have its state purged."]',
-    onlyInPicture: false,
-  },
-  {
     // Our server sends Cross-Origin-Opener-Policy, which protects the page, and not the second header that
     // SharedArrayBuffer needs. The app does not use this function. Only WebKit writes a line about it.
     browserName: "webkit",
