@@ -69,7 +69,6 @@ export function pollNow(): void {
 export function holdPolling(): () => void {
   let isHeld = true;
   holds += 1;
-  stopCall?.();
   return () => {
     if (!isHeld) return;
     isHeld = false;
