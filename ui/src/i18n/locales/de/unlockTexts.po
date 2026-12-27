@@ -214,7 +214,7 @@ msgstr "QR-Code des Wiederherstellungsschlüssels"
 
 #. js-lingui-explicit-id
 msgid "recovery_key.qr_for_app"
-msgstr "Lesen Sie dieses Bild nur mit dieser App."
+msgstr "Dieses Bild enthält Ihren Schlüssel. Lesen Sie es nur mit dieser App."
 
 #. js-lingui-explicit-id
 msgid "recovery_key.show_qr"

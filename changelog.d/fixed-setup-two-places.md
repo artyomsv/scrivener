@@ -1,5 +1,5 @@
 ---
-headline: The set-up says why the code is there twice, and to read the QR code only with this app
+headline: The set-up says why the code is there twice, and that the QR code holds your key
 upgrade: none
 refs: artyomsv/scrivener#1197
 ---

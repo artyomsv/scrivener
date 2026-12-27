@@ -566,7 +566,7 @@ This key opens your vault. Keep it where you keep your passport.
 If you lose all keys, the data is gone. We cannot help.
 ```
 
-Below the QR code, on the page and on the paper: "Read this picture only with this app." ("Lesen Sie dieses Bild nur mit dieser App."). The camera app of a phone finds no address in it and says that it is not usable. The text does not say that no other app can read it: each program that reads QR codes can show the key. The reference design does not have this text.
+Below the QR code, on the page and on the paper: "This picture holds your key. Read it only with this app." ("Dieses Bild enthält Ihren Schlüssel. Lesen Sie es nur mit dieser App."). The camera app of a phone finds no address in it and says that it is not usable. The text does not say that no other app can read it: each program that reads QR codes can show the key. The reference design does not have this text.
 
 The print style shows only this sheet, black on white, also in the dark theme. The key number comes from the service (03, section 9). If the service cannot read it (`contentDamaged`), only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
 

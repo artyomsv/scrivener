@@ -6,10 +6,14 @@ import { renderWithText } from "../test/renderWithText";
 import { RecoveryKeySheet } from "./RecoveryKeySheet";
 
 it.each([
-  ["en", "Read this picture only with this app.", "Recovery key"],
+  [
+    "en",
+    "This picture holds your key. Read it only with this app.",
+    "Recovery key",
+  ],
   [
     "de",
-    "Lesen Sie dieses Bild nur mit dieser App.",
+    "Dieses Bild enthält Ihren Schlüssel. Lesen Sie es nur mit dieser App.",
     "Wiederherstellungsschlüssel",
   ],
 ] as const)(
