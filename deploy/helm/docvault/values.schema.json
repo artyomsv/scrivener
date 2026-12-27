@@ -10,7 +10,15 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["name"],
-      "properties": { "name": { "type": "string", "minLength": 1 } }
+      "properties": {
+        "name": {
+          "description": "The same rule as in deploy/ops/keycloak-realm.sh.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[^\"\\\\<>&{}$@\\x00-\\x1f\\x7f]*$"
+        }
+      }
     },
     "release": {
       "description": "The content of release.json (part 11, section 11.2). release-verify.sh checks all of it, here is only what the chart reads. A missing digest stops the template.",

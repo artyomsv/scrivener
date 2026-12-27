@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import docvault.service.account.TestBrowser;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
+import java.net.http.HttpRequest.BodyPublisher;
+import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.util.UUID;
 
@@ -44,6 +46,34 @@ record UploadCall(TestBrowser browser) {
                 "application/json",
                 "Idempotency-Key",
                 key.toString());
+    }
+
+    /** Announces a PDF of this size. Gives its ID. */
+    String announced(long bytes) throws IOException, InterruptedException {
+        return answer(201, announce(file("TEST-letter.pdf", bytes, PDF))).getString("id");
+    }
+
+    HttpResponse<String> put(String upload, byte[] content)
+            throws IOException, InterruptedException {
+        return put(upload, BodyPublishers.ofByteArray(content));
+    }
+
+    HttpResponse<String> put(String upload, BodyPublisher content)
+            throws IOException, InterruptedException {
+        return browser.send(
+                "PUT",
+                contentOf(upload),
+                content,
+                "X-Docvault-Request",
+                "1",
+                "Origin",
+                "https://localhost:8443",
+                "Content-Type",
+                "application/octet-stream");
+    }
+
+    static String contentOf(String upload) {
+        return PATH + "/" + upload + "/content";
     }
 
     static JsonObject answer(int status, HttpResponse<String> answer) {

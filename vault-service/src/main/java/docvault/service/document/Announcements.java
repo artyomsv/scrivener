@@ -22,7 +22,6 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Takes the announcement of one file (docs/spec/05, section 3.3): an upload in RECEIVING and its
@@ -42,6 +41,7 @@ class Announcements {
     private final DocumentDao documents;
     private final OriginalFiles files;
     private final Deletions deletions;
+    private final UploadViews views;
     private final UploadLimits limits;
 
     @Inject
@@ -54,6 +54,7 @@ class Announcements {
             DocumentDao documents,
             OriginalFiles files,
             Deletions deletions,
+            UploadViews views,
             UploadLimits limits) {
         this.vault = vault;
         this.idempotency = idempotency;
@@ -63,6 +64,7 @@ class Announcements {
         this.documents = documents;
         this.files = files;
         this.deletions = deletions;
+        this.views = views;
         this.limits = limits;
     }
 
@@ -75,7 +77,7 @@ class Announcements {
                 idempotency.once(
                         tx,
                         id -> add(tx, ref, open, new UploadId(id), content),
-                        id -> find(tx, ref, open, new UploadId(id))));
+                        id -> views.find(tx, ref, open, new UploadId(id))));
     }
 
     private UploadView add(
@@ -91,7 +93,7 @@ class Announcements {
                     return true;
                 });
         deletions.plan(tx, ref, DeletionTarget.UPLOAD, id.value(), limits.unfinished());
-        return find(tx, ref, open, id).orElseThrow();
+        return views.find(tx, ref, open, id).orElseThrow();
     }
 
     /**
@@ -113,21 +115,6 @@ class Announcements {
         if (!hasRoom) {
             throw new Refusal(ErrorCode.VAULT_FULL);
         }
-    }
-
-    private Optional<UploadView> find(Tx tx, VaultRef ref, OpenVault open, UploadId id) {
-        return uploads.one(tx, ref, id)
-                .map(stored ->
-                        UploadView.of(
-                                stored,
-                                records.open(open, UPLOAD, stored.record()),
-                                documentsOf(tx, ref, id)));
-    }
-
-    private List<UUID> documentsOf(Tx tx, VaultRef ref, UploadId id) {
-        return documents.ofUpload(tx, ref, id).stream()
-                .map(document -> document.record().id())
-                .toList();
     }
 
     private static UploadContentV1 announced(String name, MediaType type, long bytes) {
