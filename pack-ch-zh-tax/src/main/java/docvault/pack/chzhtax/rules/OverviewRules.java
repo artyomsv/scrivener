@@ -95,7 +95,7 @@ public final class OverviewRules {
 
         @Override
         public String toString() {
-            return "Sum[values " + section.valueIds().size() + "]";
+            return "Sum[]";
         }
     }
 }
