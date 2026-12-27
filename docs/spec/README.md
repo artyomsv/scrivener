@@ -1002,9 +1002,9 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L72 | Backups are kept | 35 days | part 09 | backup job |
 | L73 | Delete list is kept | 40 days | `retention.delete-list` | `vault-service` |
 | L74 | Old S3 objects after "lost or stolen" | 35 days | `retention.old-objects` | `vault-service` |
-| L75 | An S3 object without a row is due after | 7 days | - | `vault-service` |
-| L76 | No S3 object without a row is due after a new marker of the bucket for | 35 days | - | `vault-service` |
-| L77 | S3 objects without a row that are no reason to stop | 3, or 1% of all objects, but not more than 20 | - | `vault-service` |
+| L76 | An S3 object without a row is due after | 7 days | - | `vault-service` |
+| L77 | No S3 object without a row is due after a new marker of the bucket for | 35 days | - | `vault-service` |
+| L78 | S3 objects without a row that are no reason to stop | 3, or 1% of all objects, but not more than 20 | - | `vault-service` |
 
 ---
 
