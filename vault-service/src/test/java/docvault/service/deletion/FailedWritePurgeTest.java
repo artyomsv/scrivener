@@ -9,6 +9,7 @@ import docvault.service.document.TestUploads.Rows;
 import docvault.service.log.LogLines;
 import docvault.service.storage.StoreFault;
 import io.vertx.core.json.JsonObject;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -67,7 +68,7 @@ class FailedWritePurgeTest {
         Rows failed = test.failed(user, 0);
         Rows once = test.marked(user, 0);
         test.store.fault = Optional.of(StoreFault.UNREACHABLE);
-        assertEquals(ObjectPurge.PAUSE_AFTER_A_SMALL_FAULT, purge.step());
+        assertEquals(Duration.ofMinutes(5), purge.step());
         assertStays("DELETE_PENDING", failed);
 
         test.store.fault = Optional.empty();
