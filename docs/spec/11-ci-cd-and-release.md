@@ -326,7 +326,7 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 | Job | Content | From step |
 |---|---|---|
 | `commit` | `ci/full-run-commit.sh`: the commit of the run. A typed one is refused before its checkout if it is not a full ID on `master` | 2a |
-| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6, in the full Chromium, in Firefox and in WebKit. Tests with `@serial` run alone after the others: in the headless shell of Chromium, in Firefox and in WebKit. Before the stack starts, `ci/component-page.sh <new folder> firefox webkit` enters a new vault code in the other two (7.4) | 2a |
+| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6, in the full Chromium, in Firefox and in WebKit. Tests with `@serial` run alone after the others: in the headless shell of Chromium, in Firefox and in WebKit. Before the stack starts, `ci/component-page.sh <new folder> firefox webkit` enters a new vault code in the other two (7.4). When it is red, the job is red, and the stack and all browser tests still run | 2a |
 | `stack-full` | Full `testStack` set, `crash`, `canary`, `stolen-copy` | 2a, grows |
 | `restore` | Restore test T-OPS-03 | 2f |
 | `cluster` | Update from the last release and way back (T-OPS-06); from step 3a Cilium and the open cluster | 2f |
