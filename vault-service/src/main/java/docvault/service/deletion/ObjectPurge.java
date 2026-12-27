@@ -15,6 +15,7 @@ import docvault.service.storage.ObjectStore;
 import docvault.service.storage.ObjectStoreException;
 import docvault.service.storage.OldFiles;
 import docvault.service.storage.Storage;
+import docvault.service.storage.UnknownFiles;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.PreDestroy;
@@ -37,7 +38,7 @@ import java.util.function.Supplier;
  *
  * <p>The database says which stored file goes, and never a list of S3. Its row goes after S3
  * confirmed the deletion. So after a fault or a stop the next round finds the row and does the
- * rest.
+ * rest. At the end it lets {@link UnknownFiles} count the files that no row names.
  */
 @Singleton
 public class ObjectPurge implements AutoCloseable {
@@ -77,6 +78,7 @@ public class ObjectPurge implements AutoCloseable {
     private final Supplier<ObjectStore> store;
     private final Supplier<DeleteList> list;
     private final Ages ages;
+    private final Predicate<BooleanSupplier> count;
     private final BooleanSupplier mayWork;
     private final Thread thread;
 
@@ -90,6 +92,7 @@ public class ObjectPurge implements AutoCloseable {
             Storage storage,
             UploadLimits uploads,
             RetentionLimits retention,
+            UnknownFiles unknown,
             InstanceGuard instance) {
         this(
                 sql,
@@ -97,10 +100,12 @@ public class ObjectPurge implements AutoCloseable {
                 storage::files,
                 storage::deleteList,
                 new Ages(uploads.unfinished(), retention.deleteList()),
+                unknown::count,
                 instance::isHeld);
     }
 
     /**
+     * @param count comes last in each round, and false means that it has to come again soon
      * @param mayWork true while this instance holds the lock
      */
     ObjectPurge(
@@ -109,12 +114,14 @@ public class ObjectPurge implements AutoCloseable {
             Supplier<ObjectStore> store,
             Supplier<DeleteList> list,
             Ages ages,
+            Predicate<BooleanSupplier> count,
             BooleanSupplier mayWork) {
         this.sql = sql;
         this.files = files;
         this.store = store;
         this.list = list;
         this.ages = ages;
+        this.count = count;
         this.mayWork = mayWork;
         this.thread = Thread.ofPlatform().daemon().name("object-purge").unstarted(this::repeat);
     }
@@ -142,10 +149,11 @@ public class ObjectPurge implements AutoCloseable {
         withFaults(result, () -> purgeFiles(result));
         withFaults(result, () -> purgeList(result));
         write(result);
+        boolean isCounted = canWork() && count.test(this::canWork);
         if (!canWork()) {
             return PAUSE_WITHOUT_THE_LOCK;
         }
-        return result.faults == 0 ? DAY : PAUSE_AFTER_A_FAULT;
+        return result.faults == 0 && isCounted ? DAY : PAUSE_AFTER_A_FAULT;
     }
 
     /** The two buckets have own rights, so a fault of one does not stop the work in the other. */

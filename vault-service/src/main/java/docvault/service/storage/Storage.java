@@ -66,6 +66,11 @@ public class Storage {
         return deleteList;
     }
 
+    /** Of the same bucket. */
+    FileList fileList() {
+        return files.fileList();
+    }
+
     /** Both, with their markers. */
     List<MarkedBucket> buckets() {
         return List.of(files.marked(), deleteList.marked());
