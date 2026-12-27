@@ -119,6 +119,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
 | T-ARC-45 | The theme of the login pages (part 09, section 11.3): `tokens.css`, the mark and the font licence are equal to their originals; each other text file has no other address, no script, no frame, object, `<base>` or `<meta>`, no header `<#ftl …>` and nothing that turns off the escaping of a value; the font is the only file that is no text; both languages have the same keys, the three texts for a wrong password are equal, and the three for a wrong one-time code too; Keycloak and `vault-service` of the local stack have the same name of the app |
 | T-ARC-46 | The list of the signature files is only the one in the image `docproc` (part 04, section 20.4). No Java code of the product and no file under `deploy/` names this file, a mount on `/app` or `PYTHONPATH`. The rule cannot see a path that is put together from parts |
+| T-ARC-47 | In product code, only `ValueSets` uses `ValueSetDao` and `ValueSetFormat`, and no other DAO names the table `vault.value_set` in its SQL. Exception: `RowDeletionDao` reads the IDs of the rows that go. `ValueSets` locks the row of the vault first, and it compares the document of the content with the one of the row (part 02, section 6.11) |
 | T-ARC-48 | A job that publishes, signs or decides about a release restores no cache of GitHub (part 11, section 4.10): each job of `release.yml`, `bases.yml`, `first-push.yml` and `nightly.yml`, and each job with an environment or the right to write `packages`, `contents`, `id-token` or `attestations`. One exception: the folder of the virus signatures in `nightly.yml`. Only actions in the list of the rule are permitted, and the steps of our own actions are read too. An own action that is not `composite` is refused. No file of the pipeline names `type=gha`. Two limits: the rule does not see a `run` step that calls the cache service by itself, and it does not look at an artifact that a job loads from another run |
 
 ---
@@ -774,7 +775,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-02 | 01 | T-CPY-02, T-SES-03, T-SES-04, T-VCO-06 |
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05, T-CAN-04 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
-| NFR-05 | 02 | T-ARC-11, T-CPY-04 |
+| NFR-05 | 02 | T-ARC-11, T-ARC-47, T-CPY-04 |
 | NFR-06 | 01 | T-ARC-01, T-ARC-04, T-ARC-38, T-CRY-01 to T-CRY-05, T-CRY-08 |
 | NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09, T-ISO-09 |
 | NFR-08 | 01 | document |
