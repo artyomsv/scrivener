@@ -691,10 +691,11 @@ interface ChecklistView {
   periodId: Uuid; version: number; hasPreviousYear: boolean; items: ChecklistItem[];
   openDuplicates: number;                                     // documents that are not counted: part 05, section 11
   documentsWithoutType: number;                               // not counted either: part 05, section 12.1
+  documentsWithoutYear: number;                               // of the whole vault, in no year: part 05, section 12.1
 }
 interface OverviewView {
   periodId: Uuid; hasPreviousYear: boolean; uncheckedValues: number; openDuplicates: number;
-  documentsWithoutType: number;
+  documentsWithoutType: number; documentsWithoutYear: number;
   sections: OverviewSection[]; findings: Finding[];
 }
 interface CompareView {
@@ -738,7 +739,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | POST `/api/periods/{periodId}/filing` | V, **I** | `{}` | 201 `FilingView` | `year_not_supported`, `state_conflict` (is there) |
 | GET `/api/filings/{filingId}` | V | - | `FilingView` | - |
 | PATCH `/api/filings/{filingId}` | V | `{ version, set?: OwnEntry[], remove?: string[] }` | `FilingView` | - |
-| GET `/api/filings/{filingId}/guide` | V | - | `Guide & { version: number; openDuplicates: number; documentsWithoutType: number; constants: { id: string; sourceVersionId?: Uuid; place: string }[] }` | - |
+| GET `/api/filings/{filingId}/guide` | V | - | `Guide & { version: number; openDuplicates: number; documentsWithoutType: number; documentsWithoutYear: number; constants: { id: string; sourceVersionId?: Uuid; place: string }[] }` | - |
 | GET `/api/filings/{filingId}/attachments` | V | - | `Items<AttachmentView>` | - |
 | POST `/api/filings/{filingId}/freeze` | V, **I** | `{ version, filedOn, receiptDocumentId? }` | 201 `FrozenView` | `values_not_checked` (also with an open duplicate question of this year), `state_conflict` (not `READY`) |
 | GET `/api/frozen-filings/{frozenFilingId}` | V | - | `FrozenView` | - |

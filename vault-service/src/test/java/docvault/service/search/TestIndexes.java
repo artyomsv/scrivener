@@ -57,7 +57,8 @@ public final class TestIndexes {
                 Optional.empty(),
                 Optional.empty(),
                 issuer.map(text ->
-                        new CatalogueEntry.Attribute<>(Optional.of(text), ValueState.MACHINE)),
+                        new CatalogueEntry.Attribute<>(
+                                Optional.of(text), ValueState.MACHINE, false)),
                 List.of(),
                 ReadingState.READ,
                 Optional.empty(),

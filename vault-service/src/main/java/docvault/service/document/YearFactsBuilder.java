@@ -5,11 +5,10 @@ import docvault.pack.api.PersonFact;
 import docvault.pack.api.ValueFact;
 import docvault.pack.api.ValueState;
 import docvault.pack.api.YearFacts;
+import docvault.service.document.PaperCopies.Part;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.search.CatalogueEntry;
 import docvault.service.search.CatalogueEntry.Attribute;
-import docvault.service.search.CatalogueEntry.Duplicate;
-import docvault.service.search.CatalogueEntry.Duplicate.Decision;
 import docvault.service.search.CatalogueEntry.Value;
 import docvault.service.search.VaultIndexes;
 import docvault.service.session.OpenVault;
@@ -20,6 +19,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -46,51 +47,51 @@ public class YearFactsBuilder {
     }
 
     static YearPapers build(List<CatalogueEntry> all, List<Person> persons, int year) {
-        Set<DocumentId> known =
-                all.stream().map(CatalogueEntry::documentId).collect(Collectors.toSet());
+        List<CatalogueEntry> usable =
+                all.stream().filter(paper -> paper.readingState() != ReadingState.BLOCKED).toList();
+        PaperCopies copies = new PaperCopies(usable);
         List<CatalogueEntry> ofYear =
-                all.stream()
-                        .filter(paper -> paper.readingState() != ReadingState.BLOCKED)
+                usable.stream()
                         .filter(paper -> valueOf(paper.year()).equals(Optional.of(year)))
                         .toList();
         List<CatalogueEntry> single =
-                ofYear.stream().filter(paper -> mark(paper, known).isEmpty()).toList();
+                ofYear.stream().filter(paper -> copies.of(paper) == Part.COUNTS).toList();
+        Set<UUID> known = persons.stream().map(Person::personId).collect(Collectors.toSet());
         List<DocumentFact> facts =
                 single.stream()
                         .filter(paper -> valueOf(paper.type()).isPresent())
                         .sorted(Comparator.comparing(paper -> paper.documentId().value()))
-                        .map(paper -> fact(paper, isSure(paper, persons)))
+                        .map(paper -> fact(paper, known))
                         .toList();
-        long open =
-                ofYear.stream()
-                        .flatMap(paper -> mark(paper, known).stream())
-                        .filter(mark -> mark.decision().isEmpty())
-                        .count();
         return new YearPapers(
                 new YearFacts(year, persons.stream().map(YearFactsBuilder::person).toList(), facts),
-                Math.toIntExact(open),
-                single.size() - facts.size());
+                count(ofYear, paper -> copies.of(paper) == Part.OPEN),
+                single.size() - facts.size(),
+                count(usable, paper -> hasNoYear(paper) && copies.of(paper) != Part.SAME));
     }
 
-    /**
-     * The mark that keeps a paper out of the facts. When the first paper is deleted, the later one
-     * counts again.
-     */
-    private static Optional<Duplicate> mark(CatalogueEntry paper, Set<DocumentId> known) {
-        return paper.duplicate()
-                .filter(mark -> known.contains(mark.otherDocumentId()))
-                .filter(mark -> !mark.decision().equals(Optional.of(Decision.DIFFERENT)));
+    private static int count(List<CatalogueEntry> papers, Predicate<CatalogueEntry> kind) {
+        return Math.toIntExact(papers.stream().filter(kind).count());
+    }
+
+    /** False when a person said that the paper has no year. */
+    private static boolean hasNoYear(CatalogueEntry paper) {
+        return valueOf(paper.year()).isEmpty() && !isChecked(paper.year());
     }
 
     /** A checked amount in a guessed year, or of a guessed person, is not checked. */
-    private static boolean isSure(CatalogueEntry paper, List<Person> persons) {
+    private static boolean isSure(CatalogueEntry paper, Set<UUID> persons) {
         return isChecked(paper.type())
                 && isChecked(paper.year())
-                && (persons.size() <= 1 || isChecked(paper.person()));
+                && (persons.size() <= 1 || isChecked(paper.person()))
+                && valueOf(paper.person()).stream().allMatch(persons::contains);
     }
 
+    /** An open question about a newer reading is not checked too. */
     private static boolean isChecked(Optional<? extends Attribute<?>> attribute) {
-        return attribute.filter(found -> found.state() == ValueState.CHECKED).isPresent();
+        return attribute
+                .filter(found -> found.state() == ValueState.CHECKED && !found.differs())
+                .isPresent();
     }
 
     private static <T> Optional<T> valueOf(Optional<Attribute<T>> attribute) {
@@ -101,7 +102,8 @@ public class YearFactsBuilder {
         return new PersonFact(person.personId(), person.role().name(), person.birthYear());
     }
 
-    private static DocumentFact fact(CatalogueEntry paper, boolean isSure) {
+    private static DocumentFact fact(CatalogueEntry paper, Set<UUID> persons) {
+        boolean isSure = isSure(paper, persons);
         return new DocumentFact(
                 paper.documentId().value(),
                 valueOf(paper.type()).orElseThrow(),
@@ -110,8 +112,12 @@ public class YearFactsBuilder {
                 paper.values().stream()
                         .filter(value -> !value.dismissed())
                         .sorted(Comparator.comparing(Value::valueId))
-                        .map(value -> fact(value, isSure))
+                        .map(value -> fact(value, isSure && isSure(value, persons)))
                         .toList());
+    }
+
+    private static boolean isSure(Value value, Set<UUID> persons) {
+        return !value.differs() && value.personId().stream().allMatch(persons::contains);
     }
 
     /** Only CHECKED goes down. UNCLEAR stays, because MACHINE would look better than it is. */

@@ -1,0 +1,96 @@
+package docvault.service.document;
+
+import static docvault.service.document.YearFactsBuilderTest.FIRST;
+import static docvault.service.document.YearFactsBuilderTest.assertPapers;
+import static docvault.service.document.YearFactsBuilderTest.build;
+
+import docvault.arch.Covers;
+import docvault.pack.api.ValueState;
+import docvault.service.document.TestPapers.Paper;
+import docvault.service.document.UploadContentV1.ReadingState;
+import docvault.service.search.CatalogueEntry.Duplicate.Decision;
+import docvault.service.vault.VaultContentV1.Person;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+/** Exactly one of several copies counts, also when the first paper is gone (05, 11.3). */
+@Covers({"FR-26", "FR-27", "FR-87"})
+class PaperCopiesTest {
+
+    private static final int YEAR = 1970;
+    private static final List<Person> ONE = List.of(FIRST);
+    private static final Optional<Decision> OPEN = Optional.empty();
+    private static final Optional<Decision> SAME = Optional.of(Decision.SAME);
+    private static final Optional<Decision> DIFFERENT = Optional.of(Decision.DIFFERENT);
+
+    /** The paper 10 is deleted, and nothing else is a copy of it. */
+    @Test
+    void theOnlyCopyCountsAgain() {
+        assertPapers(build(ONE, copy(11, OPEN).entry()), 0, 0, 11);
+        assertPapers(build(ONE, copy(11, SAME).entry()), 0, 0, 11);
+    }
+
+    /** Else a checked amount would count twice. The other copies are a question again. */
+    @Test
+    void ofSeveralCopiesOnlyTheOldestCounts() {
+        Paper oldest = copy(13, OPEN).uploadedAt(1);
+        Paper second = copy(11, SAME).uploadedAt(2);
+        Paper third = copy(12, OPEN).uploadedAt(3);
+
+        assertPapers(build(ONE, second.entry(), third.entry(), oldest.entry()), 2, 0, 13);
+        assertPapers(build(ONE, third.entry(), second.entry()), 1, 0, 11);
+    }
+
+    /** The parts of one scan have the same time. */
+    @Test
+    void ofTwoCopiesWithOneTimeTheSmallerIdCounts() {
+        assertPapers(build(ONE, copy(12, SAME).entry(), copy(11, SAME).entry()), 1, 0, 11);
+        assertPapers(build(ONE, copy(11, SAME).entry(), copy(12, SAME).entry()), 1, 0, 11);
+    }
+
+    @Test
+    void aPaperThatIsDifferentAlwaysCounts() {
+        Paper different = copy(11, DIFFERENT);
+        Paper same = copy(12, SAME).uploadedAt(1);
+
+        assertPapers(build(ONE, different.entry(), same.entry()), 0, 0, 11, 12);
+    }
+
+    @Test
+    void theCopiesOfTwoPapersHaveNothingToDoWithEachOther() {
+        Paper other = new Paper(12).duplicateOf(9, SAME);
+
+        assertPapers(build(ONE, copy(11, SAME).entry(), other.entry()), 0, 0, 11, 12);
+    }
+
+    /** The question is one of the year of its paper. */
+    @Test
+    void theOldestCopyCanBeOfAnotherYear() {
+        Paper oldest = copy(11, SAME).year(YEAR + 1, ValueState.CHECKED);
+
+        assertPapers(build(ONE, oldest.entry(), copy(12, SAME).entry()), 1, 0);
+    }
+
+    /** A virus was found in the first paper later. It is there, but it can never count. */
+    @Test
+    void aBlockedPaperKeepsNoCopyAway() {
+        Paper blocked = new Paper(10).reading(ReadingState.BLOCKED);
+        Paper blockedCopy = copy(11, SAME).reading(ReadingState.BLOCKED);
+
+        assertPapers(
+                build(ONE, blocked.entry(), blockedCopy.entry(), copy(12, SAME).entry()), 0, 0, 12);
+    }
+
+    /** The first paper is there, so the answer of the user counts. */
+    @Test
+    void aCopyOfACopyStaysAway() {
+        Paper second = new Paper(12).duplicateOf(11, SAME);
+
+        assertPapers(build(ONE, copy(11, SAME).entry(), second.entry()), 0, 0, 11);
+    }
+
+    private static Paper copy(int number, Optional<Decision> decision) {
+        return new Paper(number).duplicateOf(10, decision);
+    }
+}

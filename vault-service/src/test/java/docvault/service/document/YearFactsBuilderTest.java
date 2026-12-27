@@ -55,6 +55,7 @@ class YearFactsBuilderTest {
                         cent,
                         ValueState.CHECKED,
                         false,
+                        false,
                         Optional.of(SECOND.personId()),
                         Optional.of(3));
 
@@ -65,7 +66,7 @@ class YearFactsBuilderTest {
                         new PersonFact(FIRST.personId(), "PRIMARY", Optional.of(YEAR)),
                         new PersonFact(SECOND.personId(), "CHILD", Optional.empty()));
         assertEquals(
-                new YearPapers(new YearFacts(YEAR, persons, List.of(fullPaper(cent))), 0, 0),
+                new YearPapers(new YearFacts(YEAR, persons, List.of(fullPaper(cent))), 0, 0, 0),
                 papers);
     }
 
@@ -88,7 +89,7 @@ class YearFactsBuilderTest {
                 List.of(fact));
     }
 
-    /** A paper without a year is in no year, also when a person confirmed that it has none. */
+    /** A person confirmed that the last one has no year, so nobody must look at it again. */
     @Test
     void onlyThePapersOfTheYearAreInTheFacts() {
         YearPapers papers =
@@ -96,9 +97,10 @@ class YearFactsBuilderTest {
                         ONE,
                         new Paper(10).entry(),
                         new Paper(11).year(YEAR + 1, ValueState.CHECKED).entry(),
-                        new Paper(12).withoutYear().entry());
+                        new Paper(12).withoutYear(Optional.of(ValueState.CHECKED)).entry());
 
         assertPapers(papers, 0, 0, 10);
+        assertEquals(0, papers.withoutYear());
     }
 
     @Test
@@ -150,12 +152,32 @@ class YearFactsBuilderTest {
         assertPapers(papers, 0, 0, 10);
     }
 
+    /** It can be of this year, so each year shows it. */
     @Test
-    void theLaterPaperCountsAgainWhenTheFirstOneIsDeleted() {
-        CatalogueEntry open = new Paper(11).duplicateOf(10, Optional.empty()).entry();
-        CatalogueEntry same = new Paper(12).duplicateOf(10, Optional.of(Decision.SAME)).entry();
+    void aPaperWhoseYearNobodyKnowsIsCounted() {
+        Paper unknown = new Paper(11).withoutYear(Optional.empty());
 
-        assertPapers(build(ONE, open, same), 0, 0, 11, 12);
+        YearPapers papers =
+                build(
+                        ONE,
+                        new Paper(10).entry(),
+                        unknown.entry(),
+                        new Paper(12).withoutYear(Optional.of(ValueState.UNCLEAR)).entry(),
+                        new Paper(13)
+                                .withoutYear(Optional.empty())
+                                .duplicateOf(10, Optional.empty())
+                                .entry(),
+                        new Paper(14)
+                                .withoutYear(Optional.empty())
+                                .duplicateOf(10, Optional.of(Decision.SAME))
+                                .entry(),
+                        new Paper(15)
+                                .withoutYear(Optional.empty())
+                                .reading(ReadingState.BLOCKED)
+                                .entry());
+
+        assertPapers(papers, 0, 0, 10);
+        assertEquals(3, papers.withoutYear());
     }
 
     /** No type found, or a person said that there is none. */
@@ -257,7 +279,7 @@ class YearFactsBuilderTest {
         return papers.facts().documents().stream().flatMap(paper -> paper.values().stream());
     }
 
-    private static void assertPapers(
+    static void assertPapers(
             YearPapers papers, int openDuplicates, int withoutType, int... numbers) {
         assertEquals(
                 Arrays.stream(numbers).mapToObj(TestPapers::id).toList(),

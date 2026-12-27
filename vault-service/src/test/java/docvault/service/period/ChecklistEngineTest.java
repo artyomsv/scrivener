@@ -77,7 +77,7 @@ class ChecklistEngineTest {
         Checklist list =
                 ChecklistEngine.build(
                         pack,
-                        new YearPapers(FACTS, 0, 0),
+                        new YearPapers(FACTS, 0, 0, 0),
                         Optional.empty(),
                         marked ? Set.of(ITEM) : Set.of());
 
@@ -182,17 +182,18 @@ class ChecklistEngineTest {
         Checklist list =
                 ChecklistEngine.build(
                         new AnsweringPack(),
-                        new YearPapers(FACTS, 2, 3),
+                        new YearPapers(FACTS, 2, 3, 4),
                         Optional.empty(),
                         Set.of(id("old")));
 
         assertEquals(List.of(), list.items());
         assertEquals(2, list.openDuplicates());
         assertEquals(3, list.documentsWithoutType());
+        assertEquals(4, list.documentsWithoutYear());
     }
 
     static Checklist build(AnsweringPack pack, YearFacts facts, Optional<YearFacts> previous) {
-        return ChecklistEngine.build(pack, new YearPapers(facts, 0, 0), previous, Set.of());
+        return ChecklistEngine.build(pack, new YearPapers(facts, 0, 0, 0), previous, Set.of());
     }
 
     static String id(String name) {

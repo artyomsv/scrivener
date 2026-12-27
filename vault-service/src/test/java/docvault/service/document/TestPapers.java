@@ -23,6 +23,24 @@ final class TestPapers {
     }
 
     static Value value(int number, ValueState state, boolean dismissed) {
+        return value(number, state, dismissed, false, Optional.empty());
+    }
+
+    /** A checked value with an open question about a newer reading. */
+    static Value differing(int number) {
+        return value(number, ValueState.CHECKED, false, true, Optional.empty());
+    }
+
+    static Value ofPerson(int number, int person) {
+        return value(number, ValueState.CHECKED, false, false, Optional.of(id(person)));
+    }
+
+    private static Value value(
+            int number,
+            ValueState state,
+            boolean dismissed,
+            boolean differs,
+            Optional<UUID> person) {
         return new Value(
                 id(number),
                 "TEST-field",
@@ -31,7 +49,8 @@ final class TestPapers {
                 Optional.empty(),
                 state,
                 dismissed,
-                Optional.empty(),
+                differs,
+                person,
                 Optional.empty());
     }
 
@@ -47,7 +66,8 @@ final class TestPapers {
             Optional<Attribute<UUID>> person,
             ReadingState reading,
             Optional<Duplicate> duplicate,
-            List<Value> values) {
+            List<Value> values,
+            long uploadedAt) {
 
         Paper(int number) {
             this(
@@ -57,7 +77,8 @@ final class TestPapers {
                     found(id(1), ValueState.CHECKED),
                     ReadingState.READ,
                     Optional.empty(),
-                    List.of());
+                    List.of(),
+                    0);
         }
 
         Paper type(ValueState state) {
@@ -66,23 +87,38 @@ final class TestPapers {
 
         /** Empty when no reading said anything. */
         Paper withoutType(Optional<ValueState> state) {
-            return withType(state.map(known -> new Attribute<>(Optional.empty(), known)));
+            return withType(state.map(known -> new Attribute<>(Optional.empty(), known, false)));
         }
 
         private Paper withType(Optional<Attribute<String>> next) {
-            return new Paper(number, next, year, person, reading, duplicate, values);
+            return new Paper(number, next, year, person, reading, duplicate, values, uploadedAt);
         }
 
         Paper year(int next, ValueState state) {
             return withYear(found(next, state));
         }
 
-        Paper withoutYear() {
-            return withYear(Optional.of(new Attribute<>(Optional.empty(), ValueState.CHECKED)));
+        /** Empty when no reading said anything. */
+        Paper withoutYear(Optional<ValueState> state) {
+            return withYear(state.map(known -> new Attribute<>(Optional.empty(), known, false)));
         }
 
         private Paper withYear(Optional<Attribute<Integer>> next) {
-            return new Paper(number, type, next, person, reading, duplicate, values);
+            return new Paper(number, type, next, person, reading, duplicate, values, uploadedAt);
+        }
+
+        /** A checked year with an open question about a newer reading. */
+        Paper differingYear() {
+            return withYear(
+                    Optional.of(new Attribute<>(Optional.of(1970), ValueState.CHECKED, true)));
+        }
+
+        Paper ofPerson(int person) {
+            return withPerson(found(id(person), ValueState.CHECKED));
+        }
+
+        Paper uploadedAt(long second) {
+            return new Paper(number, type, year, person, reading, duplicate, values, second);
         }
 
         Paper person(ValueState state) {
@@ -90,26 +126,27 @@ final class TestPapers {
         }
 
         Paper withoutPerson(Optional<ValueState> state) {
-            return withPerson(state.map(known -> new Attribute<>(Optional.empty(), known)));
+            return withPerson(state.map(known -> new Attribute<>(Optional.empty(), known, false)));
         }
 
         private Paper withPerson(Optional<Attribute<UUID>> next) {
-            return new Paper(number, type, year, next, reading, duplicate, values);
+            return new Paper(number, type, year, next, reading, duplicate, values, uploadedAt);
         }
 
         Paper reading(ReadingState next) {
-            return new Paper(number, type, year, person, next, duplicate, values);
+            return new Paper(number, type, year, person, next, duplicate, values, uploadedAt);
         }
 
         Paper duplicateOf(int other, Optional<Duplicate.Decision> decision) {
             Duplicate mark =
                     new Duplicate(Duplicate.Kind.SAME_PAPER, new DocumentId(id(other)), decision);
-            return new Paper(number, type, year, person, reading, Optional.of(mark), values);
+            return new Paper(
+                    number, type, year, person, reading, Optional.of(mark), values, uploadedAt);
         }
 
         Paper with(Value value) {
             List<Value> all = Stream.concat(values.stream(), Stream.of(value)).toList();
-            return new Paper(number, type, year, person, reading, duplicate, all);
+            return new Paper(number, type, year, person, reading, duplicate, all, uploadedAt);
         }
 
         CatalogueEntry entry() {
@@ -130,14 +167,14 @@ final class TestPapers {
                     reading,
                     Optional.empty(),
                     Optional.empty(),
-                    Instant.EPOCH,
+                    Instant.ofEpochSecond(uploadedAt),
                     duplicate,
                     Optional.empty(),
                     ReviewState.TO_CHECK);
         }
 
         private static <T> Optional<Attribute<T>> found(T value, ValueState state) {
-            return Optional.of(new Attribute<>(Optional.of(value), state));
+            return Optional.of(new Attribute<>(Optional.of(value), state, false));
         }
 
         @Override

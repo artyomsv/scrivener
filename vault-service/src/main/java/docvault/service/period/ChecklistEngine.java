@@ -59,7 +59,11 @@ final class ChecklistEngine {
                         .sorted(Comparator.comparingInt(ChecklistEngine::group))
                         .toList();
         return new Checklist(
-                known.isPresent(), items, papers.openDuplicates(), papers.withoutType());
+                known.isPresent(),
+                items,
+                papers.openDuplicates(),
+                papers.withoutType(),
+                papers.withoutYear());
     }
 
     /** The message of an exception can hold content, so only its class and place are in the log. */

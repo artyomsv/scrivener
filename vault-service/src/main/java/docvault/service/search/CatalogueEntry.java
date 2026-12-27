@@ -48,9 +48,13 @@ public record CatalogueEntry(
         Optional<String> compareText,
         ReviewState reviewState) {
 
-    /** A property with its state. CHECKED without a value: a person said that there is none. */
+    /**
+     * A property with its state. CHECKED without a value: a person said that there is none.
+     *
+     * @param differs a newer reading is not equal, and nobody decided yet
+     */
     // holds content
-    public record Attribute<T>(Optional<T> value, ValueState state) {
+    public record Attribute<T>(Optional<T> value, ValueState state, boolean differs) {
 
         public Attribute {
             Objects.requireNonNull(value);
@@ -67,6 +71,7 @@ public record CatalogueEntry(
      * A value for the filters and the facts.
      *
      * @param text the normal form. It can be empty only for an UNCLEAR value
+     * @param differs a newer reading is not equal, and nobody decided yet
      * @param personId only if the value belongs to another person than the document
      * @param row groups the values of one line of the paper
      */
@@ -79,6 +84,7 @@ public record CatalogueEntry(
             Optional<Money> money,
             ValueState state,
             boolean dismissed,
+            boolean differs,
             Optional<UUID> personId,
             Optional<Integer> row) {
 
@@ -91,6 +97,9 @@ public record CatalogueEntry(
             Objects.requireNonNull(text);
             Objects.requireNonNull(money);
             Objects.requireNonNull(state);
+            if (text.isBlank() && state != ValueState.UNCLEAR) {
+                throw new IllegalArgumentException("only an unclear value can have no text");
+            }
         }
 
         @Override

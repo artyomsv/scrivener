@@ -81,6 +81,37 @@ class YearValueStateTest {
         assertEquals(ValueState.CHECKED, stateIn(TWO, new Paper(10).with(value).entry()));
     }
 
+    /** The paper or the value names somebody that this vault does not know. */
+    @Test
+    void aValueOfAnUnknownPersonIsNotChecked() {
+        Value value = TestPapers.value(20, ValueState.CHECKED, false);
+
+        for (List<Person> persons : List.of(ONE, TWO)) {
+            assertEquals(
+                    ValueState.MACHINE,
+                    stateIn(persons, new Paper(10).with(value).ofPerson(3).entry()));
+            assertEquals(
+                    ValueState.MACHINE,
+                    stateIn(persons, new Paper(10).with(TestPapers.ofPerson(20, 3)).entry()));
+        }
+        assertEquals(
+                ValueState.CHECKED,
+                stateIn(TWO, new Paper(10).with(TestPapers.ofPerson(20, 2)).entry()));
+    }
+
+    /** A newer reading is not equal, and the user must decide. */
+    @Test
+    void anOpenDifferenceIsNotChecked() {
+        Value value = TestPapers.value(20, ValueState.CHECKED, false);
+
+        assertEquals(
+                ValueState.MACHINE,
+                stateIn(ONE, new Paper(10).with(TestPapers.differing(20)).entry()));
+        assertEquals(
+                ValueState.MACHINE,
+                stateIn(ONE, new Paper(10).with(value).differingYear().entry()));
+    }
+
     /** Nobody could read it. The pack sees that there is a value, and the year does not fail. */
     @Test
     void anUnclearValueCanHaveNoText() {
@@ -92,6 +123,7 @@ class YearValueStateTest {
                         "",
                         Optional.empty(),
                         ValueState.UNCLEAR,
+                        false,
                         false,
                         Optional.empty(),
                         Optional.empty());

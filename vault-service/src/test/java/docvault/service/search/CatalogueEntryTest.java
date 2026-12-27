@@ -1,6 +1,7 @@
 package docvault.service.search;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -42,10 +43,13 @@ class CatalogueEntryTest {
                     Optional.of(1),
                     Optional.of(4),
                     "CANARY-name",
-                    Optional.of(new Attribute<>(Optional.of("CANARY-type"), ValueState.MACHINE)),
-                    Optional.of(new Attribute<>(Optional.empty(), ValueState.CHECKED)),
-                    Optional.of(new Attribute<>(Optional.of(PERSON), ValueState.UNCLEAR)),
-                    Optional.of(new Attribute<>(Optional.of("CANARY-issuer"), ValueState.MACHINE)),
+                    Optional.of(
+                            new Attribute<>(Optional.of("CANARY-type"), ValueState.MACHINE, false)),
+                    Optional.of(new Attribute<>(Optional.empty(), ValueState.CHECKED, true)),
+                    Optional.of(new Attribute<>(Optional.of(PERSON), ValueState.UNCLEAR, false)),
+                    Optional.of(
+                            new Attribute<>(
+                                    Optional.of("CANARY-issuer"), ValueState.MACHINE, false)),
                     List.of(
                             new Value(
                                     VALUE,
@@ -55,6 +59,7 @@ class CatalogueEntryTest {
                                     Optional.of(new Money(new BigDecimal("0.01"), "CHF")),
                                     ValueState.CALCULATED,
                                     true,
+                                    false,
                                     Optional.of(PERSON),
                                     Optional.of(6))),
                     ReadingState.READ,
@@ -80,10 +85,10 @@ class CatalogueEntryTest {
               "firstPage": 1,
               "lastPage": 4,
               "name": "CANARY-name",
-              "type": {"value": "CANARY-type", "state": "MACHINE"},
-              "year": {"state": "CHECKED"},
-              "person": {"value": "00000000-0000-4000-8000-000000000003", "state": "UNCLEAR"},
-              "issuer": {"value": "CANARY-issuer", "state": "MACHINE"},
+              "type": {"value": "CANARY-type", "state": "MACHINE", "differs": false},
+              "year": {"state": "CHECKED", "differs": true},
+              "person": {"value": "00000000-0000-4000-8000-000000000003", "state": "UNCLEAR", "differs": false},
+              "issuer": {"value": "CANARY-issuer", "state": "MACHINE", "differs": false},
               "values": [
                 {
                   "valueId": "00000000-0000-4000-8000-000000000005",
@@ -93,6 +98,7 @@ class CatalogueEntryTest {
                   "money": {"amount": 0.01, "currency": "CHF"},
                   "state": "CALCULATED",
                   "dismissed": true,
+                  "differs": false,
                   "personId": "00000000-0000-4000-8000-000000000003",
                   "row": 6
                 }
@@ -117,6 +123,30 @@ class CatalogueEntryTest {
         ObjectMapper json = new ObjectMapper();
 
         assertEquals(json.readTree(STORED), json.readTree(CatalogueJson.write(FULL)));
+    }
+
+    /** Else the text would stop the whole year later (docs/spec/05, section 12.1). */
+    @Test
+    void onlyAnUnclearValueCanHaveNoText() {
+        assertEquals("", valueWithoutText(ValueState.UNCLEAR).text());
+        for (ValueState state :
+                List.of(ValueState.MACHINE, ValueState.CALCULATED, ValueState.CHECKED)) {
+            assertThrows(IllegalArgumentException.class, () -> valueWithoutText(state));
+        }
+    }
+
+    private static Value valueWithoutText(ValueState state) {
+        return new Value(
+                VALUE,
+                "TEST-field",
+                ValueType.TEXT,
+                "",
+                Optional.empty(),
+                state,
+                false,
+                false,
+                Optional.empty(),
+                Optional.empty());
     }
 
     /** One of the records of T-ARC-13. The rule there reads the code, and this test the text. */

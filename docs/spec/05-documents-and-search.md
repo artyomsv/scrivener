@@ -706,7 +706,7 @@ document type | year | folded issuer | normal form of each field in duplicateFie
 
 **While the question is open, the later document is not in the facts of its year.** Else one invoice could be deducted twice. The user must see this: the document is `TO_CHECK`, and all answers that use facts carry the number `openDuplicates`. A return with an open question of its year must not be frozen (`values_not_checked`, 07).
 
-If the first document is deleted, the mark goes away and the later document counts again. The facts look only at a mark whose other document is still in the vault.
+**If the first document is deleted, exactly one of its copies counts:** the oldest by its upload time, then by its ID. Only copies that can count are asked: not `DIFFERENT`, not `BLOCKED`. All others stay out and are open questions again, also after `SAME`: this answer was about the paper that is gone. Else two copies would count, and an amount twice. The deletion moves the marks in this way (19.2). The facts give the same result before and after that move. A first document in `BLOCKED` is like a deleted one, because it never counts.
 
 ---
 
@@ -714,17 +714,19 @@ If the first document is deleted, the mark goes away and the later document coun
 
 ### 12.1 Year facts
 
-`YearFactsBuilder` (package `document`) makes the `YearFacts` of README section 16 from the document catalogue of the open vault (section 13). No other code gives data to a pack. It answers with `YearPapers`: the facts, `openDuplicates` and `withoutType`.
+`YearFactsBuilder` (package `document`) makes the `YearFacts` of README section 16 from the document catalogue of the open vault (section 13). No other code gives data to a pack. It answers with `YearPapers`: the facts, `openDuplicates`, `withoutType` and `withoutYear`.
 
 | Rule | Reason |
 |---|---|
-| Only documents with this `year` value | - |
+| Only documents with this `year` value. A document whose year nobody knows is in no year. It is counted in each year: `withoutYear`. It is not counted if a person said that it has no year, or that it is the same paper as another one | It can be of this year, so no paper goes away in silence |
 | Without documents with `duplicate.decision = SAME` or an open duplicate question. The open ones are counted: `openDuplicates` | 11.3 |
 | Without documents that have no type. They are counted: `withoutType`. A document with an open duplicate question is only in the other number | A pack has no rule for them. The page shows the number, so no paper goes away in silence |
 | Without uploads in `BLOCKED` | - |
 | Without dismissed values | README 9.6 |
 | A `CHECKED` value stays `CHECKED` only if type, year and person of its document are `CHECKED` too. Else it is given as `MACHINE` | A checked amount in a guessed year is not checked |
 | `MACHINE`, `UNCLEAR` and `CALCULATED` stay as they are | `MACHINE` would look better than `UNCLEAR` |
+| A person ID that is not in the vault is not `CHECKED` | Nobody knows whose amount it is |
+| A value, type, year or person with an open `differs` is not `CHECKED` | A newer reading says something else, and the user must decide (8.4, 9.5) |
 | The attribute `person` counts only if the vault has more than one person | Same rule as 8.4. When a second person is added, a value is no longer `CHECKED` until the person of its document is checked |
 | Sorted by document ID and value ID | The same input always gives the same output |
 
@@ -737,7 +739,7 @@ static Checklist build(Pack pack, YearPapers papers, Optional<YearFacts> previou
                        Set<String> notNeeded) { ... }
 ```
 
-`Checklist` holds `hasPreviousYear`, `items`, `openDuplicates` and `documentsWithoutType` (the `withoutType` of 12.1). The route adds the period ID and its version and makes the `ChecklistView` of 03, section 14.
+`Checklist` holds `hasPreviousYear`, `items`, `openDuplicates`, `documentsWithoutType` and `documentsWithoutYear` (`withoutType` and `withoutYear` of 12.1). The route adds the period ID and its version and makes the `ChecklistView` of 03, section 14.
 
 Steps:
 
@@ -783,8 +785,8 @@ The list comes from the **document catalogue**: a map in memory with one entry p
 | Entry field | From |
 |---|---|
 | IDs and versions: document, upload, value set | records |
-| Name, type, year, person, issuer, with states | document |
-| Values: ID, field, type, normal form, money, state, dismissed, person, row | value set |
+| Name, type, year, person, issuer, with states and the mark of an open `differs` | document |
+| Values: ID, field, type, normal form, money, state, dismissed, open `differs`, person, row. Only an `UNCLEAR` value can have no text | value set |
 | `readingState`, `problem`, file hash, page range, upload time | upload |
 | Duplicate mark, compare key, review state | calculated |
 
@@ -1169,7 +1171,7 @@ Package `deletion`. The SQL is in 02. Order for all targets: **keys, rows, files
 
 1. Check the version and the frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
 2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
-3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. Clear marks in other documents (11.3). Run 12.4 for the year.
+3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. Move the marks in other documents (11.3): the oldest copy loses its mark, and the marks of the others name this copy, without a decision. It never clears all of them. Run 12.4 for the year.
 4. `DeletionRun`: delete the S3 objects with all versions. Write vault ID, record ID and time to the delete list. Then `DONE`.
 
 After step 2 the content cannot be opened on the live system, even if step 4 waits for the storage. The worker repeats step 4 until it works. Each step can run twice.
