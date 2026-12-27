@@ -40,12 +40,16 @@ class StackSearchTest {
     private static final Marker SERVICE_LINE =
             new Marker("service-line", "\"route\":\"/api/vault/checks/{checkId}/unlock-key\"");
 
+    /** The same for the files. */
+    private static final Marker FILE_LINE =
+            new Marker("file-line", "\"route\":\"/api/uploads/{uploadId}/content\"");
+
     private static final Marker WEB_LINE =
             new Marker("web-line", "\"route\":\"api\",\"method\":\"PUT\"");
 
     /**
-     * Folders in the memory of a running container. The key goes through the first two containers.
-     * Not here: the folders of Keycloak and of the storage, and /dev/shm of the database.
+     * Folders in the memory of a running container. The keys and the files go through the first
+     * two. Not here: the folders of Keycloak and of the storage, and /dev/shm of the database.
      */
     private static final Map<String, List<String>> MEMORY =
             Map.of(
@@ -122,14 +126,19 @@ class StackSearchTest {
     }
 
     /**
-     * The two unlock keys and the old vault cookies are in no log, own file, volume or setting, and
-     * in no folder of MEMORY. The search does not see a file that was deleted before it, the other
-     * folders in memory, and the memory of a process.
+     * The two unlock keys, the old vault cookies, the content of two files and their name are in no
+     * log, own file, volume or setting, and in no folder of MEMORY. The search of these folders
+     * also runs while one file is on its way. The search does not see a file that was deleted
+     * before it, the other folders in memory, and the memory of a process.
      */
     @Test
     void theStackKeepsNoUnlockKeyAndNothingThatAStrangerSends() throws Exception {
         List<Marker> sent = new ArrayList<>(Stranger.sendMarkers());
-        List<Marker> secrets = Person.useAVault(oneOf("postgres"), oneOf("vault-service"));
+        List<Marker> secrets =
+                Person.useAVault(
+                        oneOf("postgres"),
+                        oneOf("vault-service"),
+                        StackSearchTest::assertNoSecretIsInTheTemporaryFiles);
         sent.addAll(secrets);
         assertNoSecretIsInTheTemporaryFiles(secrets);
         assertAKeyIsFoundWhereItIs(secrets.getFirst());
@@ -138,15 +147,17 @@ class StackSearchTest {
         containers.add(control);
 
         List<Marker> searched = new ArrayList<>(sent);
-        searched.addAll(List.of(KNOWN, SERVICE_LINE, WEB_LINE));
+        searched.addAll(List.of(KNOWN, SERVICE_LINE, FILE_LINE, WEB_LINE));
         Report report = search(containers, searched);
 
         // The search looks at the real data and not only at the helper.
         String database = Docker.nameOf(oneOf("postgres")) + ":/var/lib/postgresql";
         assertHas(report, plain(Kind.VOLUME, database, KNOWN));
         assertHas(report, plain(Kind.LOG, Docker.nameOf(oneOf("vault-service")), SERVICE_LINE));
+        assertHas(report, plain(Kind.LOG, Docker.nameOf(oneOf("vault-service")), FILE_LINE));
         assertHas(report, plain(Kind.LOG, Docker.nameOf(oneOf("web")), WEB_LINE));
-        Set<String> known = Set.of(KNOWN.name(), SERVICE_LINE.name(), WEB_LINE.name());
+        Set<String> known =
+                Set.of(KNOWN.name(), SERVICE_LINE.name(), FILE_LINE.name(), WEB_LINE.name());
         assertEquals(
                 Set.of(),
                 report.hits().stream()
