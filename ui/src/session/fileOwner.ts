@@ -8,8 +8,20 @@ import { watchLockedPage } from "./lockedPage";
 
 /** The mark is only here in the memory. It says nothing about the person. */
 let owner: string | undefined;
-/** Undefined: nobody has asked since the last lock or unlock. All files share one question. */
-let question: Promise<boolean> | undefined;
+
+/**
+ * How long an answer counts. A tab that sleeps can wake up with its timers first and the message of another
+ * unlock later, so an older answer can be the one of the login before.
+ */
+const FRESH_MILLISECONDS = 5000;
+
+interface Question {
+  askedAt: number;
+  isOwner: Promise<boolean>;
+}
+
+/** Undefined: nobody has asked since the last lock or unlock. Files that start together share one question. */
+let question: Question | undefined;
 
 /** The files belong to another login than the one of this browser now. */
 export class OtherLogin extends Error {
@@ -38,16 +50,30 @@ async function isStillOwner(): Promise<boolean> {
   }
 }
 
-/** Before each try to send. Throws `OtherLogin`, or "network" if there was no good answer. */
-export async function requireOwner(): Promise<void> {
-  let asked: Promise<boolean> | undefined;
-  let isOwner = false;
-  // An answer from before the last unlock can be the one of the old login.
-  while (asked === undefined || asked !== question) {
-    asked = question ??= isStillOwner();
-    isOwner = await asked;
+function isFresh({ askedAt }: Question): boolean {
+  const age = Date.now() - askedAt;
+  // Below 0: somebody has moved the clock of the device.
+  return age >= 0 && age < FRESH_MILLISECONDS;
+}
+
+/**
+ * Before each announcement. Throws `OtherLogin`, or "network" if there was no good answer. A small gap
+ * stays after it, and only the service can close it (artyomsv/scrivener#1294).
+ */
+export async function requireOwner(signal?: AbortSignal): Promise<void> {
+  for (;;) {
+    signal?.throwIfAborted();
+    if (question === undefined || !isFresh(question)) {
+      question = { askedAt: Date.now(), isOwner: isStillOwner() };
+    }
+    const asked = question;
+    const isOwner = await asked.isOwner;
+    // An answer from before the last unlock can be the one of the old login.
+    if (asked !== question) continue;
+    if (!isOwner) throw new OtherLogin();
+    // The tab can have slept during the call.
+    if (isFresh(asked)) return;
   }
-  if (!isOwner) throw new OtherLogin();
 }
 
 watchLockedPage(() => {

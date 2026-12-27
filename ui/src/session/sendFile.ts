@@ -13,8 +13,8 @@ const LONGEST_PAUSE_SECONDS = 30;
 const MOST_MISMATCHES = 3;
 
 /**
- * These come to an end by themselves, so the next try comes soon. "service_unavailable" too, but the queue
- * waits longer for it. After all others, only a person can do something.
+ * These come to an end by themselves, so the next try comes soon. After all others, except those of
+ * needsRest, only a person can do something.
  */
 const REPEATED = ["network", "too_many_requests"];
 
@@ -96,7 +96,7 @@ async function announceAndSend(
 /** Ends when the service has the file. */
 async function sendOnce(sending: Sending, now: Try): Promise<void> {
   const { signal } = now;
-  await requireOwner();
+  await requireOwner(signal);
   signal.throwIfAborted();
   const old = sending.announcement;
   if (old !== undefined && isOld(old)) {
@@ -104,6 +104,9 @@ async function sendOnce(sending: Sending, now: Try): Promise<void> {
     if (old.uploadId !== undefined && (await hasArrived(old.uploadId, signal)))
       return;
     sending.announcement = undefined;
+    // The call took its time, and the login can have changed.
+    await requireOwner(signal);
+    signal.throwIfAborted();
   }
   sending.announcement ??= { key: crypto.randomUUID(), madeAt: Date.now() };
   const { announcement } = sending;
@@ -126,14 +129,27 @@ async function sendOnce(sending: Sending, now: Try): Promise<void> {
   }
 }
 
+/**
+ * The next try comes only after a long time, so the file gives its place to another one. A file that waits for
+ * room in the vault can get a pause of an hour.
+ */
+export function needsRest({ code, retryAfterSeconds = 0 }: ApiFault): boolean {
+  if (code === "service_unavailable") return true;
+  return (
+    code === "too_many_requests" && retryAfterSeconds > LONGEST_PAUSE_SECONDS
+  );
+}
+
 /** True if the same call can work the next time. */
-function isRepeated(sending: Sending, { code }: ApiFault): boolean {
+function isRepeated(sending: Sending, fault: ApiFault): boolean {
+  const { code } = fault;
+  if (needsRest(fault)) return false;
   if (code !== "size_mismatch") return REPEATED.includes(code);
   sending.mismatches += 1;
   return sending.mismatches <= MOST_MISMATCHES;
 }
 
-/** Throws each fault that the next try would meet too, and "service_unavailable". */
+/** Throws each fault that the next try would meet too, and those of needsRest. */
 export async function sendUntilThere(
   sending: Sending,
   { signal, userAction, report }: Try,
