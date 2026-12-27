@@ -1,0 +1,197 @@
+/* The sizes of design/reference, page p23. */
+.law {
+  max-width: 34rem;
+  padding: var(--space-5) var(--space-4);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.count {
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  border-bottom: 2px solid var(--color-ink);
+  font-size: var(--text-base);
+  letter-spacing: 0;
+}
+
+.locked {
+  --ground: var(--color-bg);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--space-5) var(--space-4);
+  background: var(--color-bg);
+  gap: var(--space-3) var(--space-4);
+}
+
+.locked p {
+  flex: 1 1 14rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.rows > li {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.row {
+  display: flex;
+  width: 100%;
+  min-height: 4rem;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  gap: var(--space-3);
+  line-height: 1.25;
+  text-align: left;
+}
+
+button.row {
+  cursor: pointer;
+}
+
+.row[aria-current] {
+  --ground: var(--color-bg);
+
+  background: var(--color-bg);
+  box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+
+.row:focus-visible {
+  outline-offset: -3px;
+}
+
+.words {
+  min-width: 0;
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.row[data-hovered] .words > span {
+  text-decoration: underline;
+}
+
+.words small {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-sm);
+  gap: var(--space-2);
+}
+
+.damaged {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  gap: var(--space-2) var(--space-4);
+}
+
+.damaged p {
+  flex: 1 1 12rem;
+}
+
+.key {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  padding: var(--space-4);
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.key h3 {
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.key > p {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.key > .picture {
+  --ground: var(--color-surface);
+
+  display: grid;
+  width: 5rem;
+  height: 5rem;
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  place-items: center;
+}
+
+.facts {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.facts > div {
+  display: grid;
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+  gap: var(--space-1) var(--space-4);
+  grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr);
+}
+
+.facts dt {
+  color: var(--color-ink-muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border-top: 2px solid var(--color-ink);
+  gap: var(--space-2) var(--space-3);
+}
+
+/* Forced colours take the shadow away. */
+@media (forced-colors: active) {
+  .row[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* On a small phone, the state stands below the words. */
+@media (max-width: 21.99rem) {
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .words {
+    flex-basis: 70%;
+  }
+
+  .state {
+    flex-basis: 100%;
+    padding-left: calc(1.5rem + var(--space-3));
+  }
+}

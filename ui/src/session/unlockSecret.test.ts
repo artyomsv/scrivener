@@ -65,6 +65,9 @@ it.each([
   ["no hyphens", RECOVERY_KEY.replaceAll("-", ""), "RECOVERY_KEY"],
   ["long dashes", RECOVERY_KEY.replaceAll("-", "\u2013"), "RECOVERY_KEY"],
   ["longer dashes", VAULT_CODE.replaceAll("-", "\u2014"), "VAULT_CODE"],
+  ["minus signs", RECOVERY_KEY.replaceAll("-", "\u2212"), "RECOVERY_KEY"],
+  ["soft hyphens", RECOVERY_KEY.replaceAll("-", "\u00AD"), "RECOVERY_KEY"],
+  ["invisible spaces", VAULT_CODE.replaceAll("-", "\u200B"), "VAULT_CODE"],
   [
     "spaces and line ends",
     ` ${RECOVERY_KEY.replaceAll("-", " \r\n\t")}\n`,

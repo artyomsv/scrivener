@@ -17,6 +17,7 @@ import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
 import { LANGUAGES } from "../i18n/language";
 import { endPageLock } from "../session/lockedPage";
+import { lockPage } from "../session/lockPage";
 import {
   dropStartReason,
   keepReturnPath,
@@ -30,6 +31,7 @@ import { RootBoundary } from "./errors/boundaries";
 import type { Flags } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
 import { registerStartReactions } from "./startReactions";
+import { watchServer } from "./watchServer";
 
 vi.mock("./browserPage", { spy: true });
 
@@ -106,6 +108,7 @@ const UNLOCK = "Unlock your vault";
 
 // The first load of a file can take longer than a test waits for a heading.
 beforeAll(async () => {
+  await import("./settings/settings");
   await import("./setup/setup");
   await import("./unlock/unlock");
 });
@@ -125,7 +128,7 @@ describe("the guard", () => {
     ["NO_VAULT", "/documents", "/setup", "Set up your vault"],
     ["LOCKED", "/documents", "/unlock", UNLOCK],
     ["OPEN", "/documents", "/documents", "Documents"],
-    ["CLOSING", "/documents", "/settings/account", "Account"],
+    ["CLOSING", "/documents", "/settings/account", "Settings"],
   ])("in %s, %s shows %s", async (state, path, shown, name) => {
     user(state);
     const router = await open(path);
@@ -259,7 +262,7 @@ describe("the shell", () => {
   it("is not around the privacy page while the account is deleted", async () => {
     user("CLOSING");
     const router = await open("/settings/account");
-    await heading("Account");
+    await heading("Settings");
     await act(() => router.navigate("/privacy"));
     await heading("Privacy");
     expect(router.state.location.pathname).toBe("/privacy");
@@ -330,6 +333,62 @@ describe("the shell", () => {
     main.getByText("The server is locking your vault.");
     expect(document.body.textContent).not.toContain("Vault locked");
     expect(document.body.textContent).not.toContain("You locked your vault.");
+    // Also not for a moment: a screen reader has read it then, and its region still has the text.
+    expect(document.body.textContent).not.toContain("Not sure");
+  });
+
+  it("a lock that the service tells is never in doubt", async () => {
+    user("OPEN");
+    const client = makeQueryClient();
+    await open(DOCUMENT, {}, client);
+    await heading("Document");
+    // Each text that was there, also for a moment.
+    const seen: (string | null)[] = [];
+    const watch = new MutationObserver(() => {
+      seen.push(document.body.textContent);
+    });
+    watch.observe(document.body, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    // As the service: the first answer of a loop says that all data is old.
+    const poll = { cursor: "TEST-1", reset: true, items: [] };
+    answers["/api/changes"] = { ...poll, appState: "LOCKED" };
+    const stop = watchServer(client);
+    user("LOCKED");
+    await heading(UNLOCK);
+    await within(screen.getByRole("banner")).findByText("Vault locked");
+    await waitFor(() => {
+      expect(calls.filter((path) => path === "/api/changes")).toHaveLength(2);
+      expect(client.isFetching()).toBe(0);
+    });
+    act(stop);
+    watch.disconnect();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.filter((text) => text?.includes("Not sure"))).toEqual([]);
+  });
+
+  it("a tab that did not call says after a moment that nobody is sure", async () => {
+    user("OPEN");
+    const client = makeQueryClient();
+    await open(DOCUMENT, {}, client);
+    await heading("Document");
+    act(() => {
+      lockPage(client, "OTHER_TAB");
+    });
+    await heading(UNLOCK);
+    const main = within(screen.getByRole("main"));
+    main.getByText("Not sure if locked");
+    // What a screen reader reads at once. The help of the lock button has the same words from the start.
+    const said = screen.getByRole("alert", { hidden: true });
+    expect(said.textContent).toBe("");
+    await waitFor(
+      () => {
+        expect(said.textContent).toContain("Not sure if locked");
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("a lock of all devices that failed names no time", async () => {

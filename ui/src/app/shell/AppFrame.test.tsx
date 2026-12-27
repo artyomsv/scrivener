@@ -1,5 +1,8 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { startPolling } from "../../api/changes";
+import { makeQueryClient } from "../../api/queryClient";
+import { connectSession } from "../../api/sessionPort";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import { renderWithText } from "../../test/renderWithText";
 import { NOT_FOUND, PAGES } from "../pages";
@@ -223,6 +226,26 @@ describe("the notice bar", () => {
     const text = screen.getByRole("main").textContent;
     expect(text).toContain("TEST lock_failed");
     expect(text).not.toContain("TEST no_connection");
+  });
+
+  it("does not call an error of the server a lost connection", async () => {
+    vi.useFakeTimers();
+    const { signal } = new AbortController();
+    connectSession({ openPeriod: () => ({ number: 1, signal }) });
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(null, { status: 500 })),
+    );
+    const stop = startPolling(makeQueryClient(), vi.fn());
+    // Three polls and their pauses.
+    await vi.advanceTimersByTimeAsync(120_000);
+    vi.useRealTimers();
+    function Titles() {
+      return useShellNotices(vi.fn()).map(({ title }) => title);
+    }
+    const { container } = await renderWithText(<Titles />, "en");
+    expect(container.textContent).toBe("The app gets no new data now.");
+    act(stop);
+    expect(container.textContent).toBe("");
   });
 
   it("says when the connection is gone and when it is back", async () => {

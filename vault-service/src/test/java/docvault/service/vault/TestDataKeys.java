@@ -7,6 +7,11 @@ public final class TestDataKeys {
 
     private TestDataKeys() {}
 
+    /** What opens and locks the records of all features. */
+    public static LockedRecords records() {
+        return new LockedRecords(create());
+    }
+
     public static DataKeys create() {
         return new DataKeys(new DataKeyDao());
     }

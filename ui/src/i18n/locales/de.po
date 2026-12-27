@@ -1009,6 +1009,14 @@ msgid "notice.no_connection_help"
 msgstr "Die Seite zeigt den letzten Stand, den die App kennt."
 
 #. js-lingui-explicit-id
+msgid "notice.no_connection_since"
+msgstr "Der Stand ist von {time}."
+
+#. js-lingui-explicit-id
+msgid "notice.no_new_data"
+msgstr "Die App bekommt gerade keine neuen Daten."
+
+#. js-lingui-explicit-id
 msgid "privacy.back"
 msgstr "Zurück"
 

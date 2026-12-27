@@ -47,6 +47,18 @@ public enum LogEvent {
     /** Some deletions of a round did not get on. The next round tries them again. */
     DELETION_RUN_FAILED,
 
+    /** The number of files that the daily work deleted. Without one there is no line. */
+    OBJECT_PURGE_ENDED,
+
+    /** Some files are left. The next round tries them again. */
+    OBJECT_PURGE_FAILED,
+
+    /** How many files of the bucket have no row. Nothing is deleted. */
+    OBJECT_GARBAGE_COUNTED,
+
+    /** A person must look first: too many files have no row, or nobody could count them. */
+    OBJECT_GARBAGE_STOPPED,
+
     /** After a logout, or in SessionSweep. The rows stay, and a later round of it deletes them. */
     SESSION_END_FAILED,
 

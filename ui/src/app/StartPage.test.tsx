@@ -27,6 +27,7 @@ import { readPreference, switchTheme } from "./preferences";
 import { AppFrame } from "./shell/AppFrame";
 import { WelcomeFooter } from "./shell/WelcomeFooter";
 import { StartPage } from "./StartPage";
+import { watchServer } from "./watchServer";
 
 const DOWN = "The login service does not answer.";
 
@@ -64,10 +65,14 @@ beforeEach(() => {
   });
 });
 
-async function open(language: Language = "en"): Promise<HTMLElement> {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function makeClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+async function open(
+  language: Language = "en",
+  client = makeClient(),
+): Promise<HTMLElement> {
   const { container } = await renderWithText(
     <StrictMode>
       <LiveRegions>
@@ -131,7 +136,10 @@ describe.each(LANGUAGES)("in %s", (language) => {
     expect(places).not.toContain(-1);
     expect(places).toEqual(places.toSorted((a, b) => a - b));
     expect(heading().textContent).toBe(i18n._("page.welcome.sentence"));
-    expect(logIn().getAttribute("href")).toBe("/api/auth/login");
+    // The pages of Keycloak then have the language of the app and not the one of the browser.
+    expect(logIn().getAttribute("href")).toBe(
+      `/api/auth/login?ui_locales=${language}`,
+    );
     expect(
       screen
         .getByRole("link", { name: i18n._("page.privacy.title") })
@@ -184,7 +192,7 @@ describe("the login", () => {
   it("works before any answer is there", async () => {
     await open();
     expect(calls).toContain("/api/me");
-    expect(logIn().getAttribute("href")).toBe("/api/auth/login");
+    expect(logIn().getAttribute("href")).toBe("/api/auth/login?ui_locales=en");
     expect(screen.queryByText(/^Version/)).toBeNull();
   });
 
@@ -262,6 +270,24 @@ describe("the message", () => {
     expect(screen.queryByText("TEST home")).toBeNull();
   });
 });
+
+it.each([
+  ["LOGIN_ENDED", 0],
+  [null, 1],
+] as const)(
+  "with the reason %s, a login that the service still sees starts %i polls",
+  async (reason, polls) => {
+    user("NO_VAULT");
+    if (reason !== null) keepStartReason(reason);
+    const client = makeClient();
+    const stop = watchServer(client);
+    await open("en", client);
+    await settle();
+    expect(calls).toContain("/api/me");
+    expect(calls.filter((path) => path === "/api/changes")).toHaveLength(polls);
+    stop();
+  },
+);
 
 describe("the login service is down", () => {
   beforeEach(() => {

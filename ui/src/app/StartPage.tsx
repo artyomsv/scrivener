@@ -9,9 +9,11 @@ import {
 } from "react";
 import { Navigate } from "react-router";
 import { ApiFault } from "../api/apiError";
+import { holdPolling } from "../api/changes";
 import { Button } from "../design/primitives/Button";
 import { ButtonLink } from "../design/primitives/ButtonLink";
 import { NoticeBar } from "../design/primitives/NoticeBar";
+import { useLanguage } from "../i18n/useLanguage";
 import { useText } from "../i18n/useText";
 import {
   dropStartReason,
@@ -76,6 +78,12 @@ function useStart() {
   useEffect(() => {
     dropStartReason();
   }, []);
+  // The logout of another tab can still run, and until its end the service names a user. A poll that starts
+  // after this end would get an error.
+  useEffect(
+    () => (stored === "LOGIN_ENDED" ? holdPolling() : undefined),
+    [stored],
+  );
 
   const isAnonymous = user?.appState === "ANONYMOUS";
   // A login that ended is known from the code of the service. The other two are only what the user
@@ -106,6 +114,7 @@ function useStart() {
 /** P01. The page is static, and "Log in" works before any answer is there. */
 export function StartPage(): ReactElement {
   const text = useText();
+  const language = useLanguage();
   const noticeId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const { reason, isStillOpen, isLoggedIn, isTrying, isDown, tryAgain } =
@@ -162,7 +171,10 @@ export function StartPage(): ReactElement {
               {text("action.try_again")}
             </Button>
           ) : (
-            <ButtonLink kind="primary" href="/api/auth/login">
+            <ButtonLink
+              kind="primary"
+              href={`/api/auth/login?ui_locales=${language}`}
+            >
               {text("action.log_in")}
             </ButtonLink>
           )}
