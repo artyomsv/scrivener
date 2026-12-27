@@ -1767,6 +1767,39 @@
         "x-needs": "V"
       }
     },
+    "/api/documents/{documentId}/content": {
+      "get": {
+        "operationId": "documentContentGet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "old_key_missing",
+          "state_conflict"
+        ],
+        "x-needs": "V"
+      }
+    },
     "/api/filings/{filingId}": {
       "get": {
         "operationId": "filingGet",
