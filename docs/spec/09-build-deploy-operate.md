@@ -733,7 +733,8 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 | `unreachable` | No answer in time, or a status of 500 or more |
 | `tls` | The certificate is not trusted |
 | `client_refused` | The realm does not take the secret. So another realm at this address cannot say that a user is gone |
-| `right_missing` | The client may not delete a user |
+| `right_missing` | The client may not delete a user. Repair: the permission `manage` for all users of the realm, for `docvault-accounts` |
+| `token_refused` | The realm gave a token, but the paths for users answer 401. Repair: give `docvault-accounts` the scope `kc-admin-api`. Keycloak wants it since 26.8.2, and a realm that exists does not get it by itself (artyomsv/scrivener#1311) |
 | `user_id_refused` | The `sub` has not the form of an ID of Keycloak. Nothing was sent |
 | `other` | Any other answer |
 

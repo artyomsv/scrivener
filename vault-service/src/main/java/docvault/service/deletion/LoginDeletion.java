@@ -177,6 +177,9 @@ class LoginDeletion {
     }
 
     private static LoginDeletionException fault(int status) {
+        if (status == NO_LOGIN) {
+            return new LoginDeletionException(LoginDeletionFault.TOKEN_REFUSED);
+        }
         return new LoginDeletionException(
                 status >= SERVER_FAULT ? LoginDeletionFault.UNREACHABLE : LoginDeletionFault.OTHER);
     }

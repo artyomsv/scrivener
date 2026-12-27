@@ -62,7 +62,8 @@ class LoginDeletionTest {
         "404, 404, other",
         "403, 201, other",
         "403, 503, unreachable",
-        "404, 403, right_missing"
+        "404, 403, right_missing",
+        "403, 401, token_refused"
     })
     void withoutTheProofOfTheRightTheTaskWaits(String deleted, String right, String fault) {
         assertEquals(fault, delete(TOKEN, deleted, right));
@@ -74,7 +75,7 @@ class LoginDeletionTest {
         "202, other",
         "302, other",
         "400, other",
-        "401, other",
+        "401, token_refused",
         "429, other",
         "500, unreachable",
         "503, unreachable"

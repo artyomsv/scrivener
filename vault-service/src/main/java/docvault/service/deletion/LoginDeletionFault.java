@@ -19,6 +19,9 @@ enum LoginDeletionFault {
     /** Our client may not delete a user, so nobody knows if this one is gone. */
     RIGHT_MISSING,
 
+    /** The paths for the administration do not take the new token of our client. */
+    TOKEN_REFUSED,
+
     /** The ID of the user is none of Keycloak. Nothing was sent. */
     USER_ID_REFUSED,
 
