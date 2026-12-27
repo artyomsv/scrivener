@@ -160,6 +160,8 @@ public class AttackerProbe {
         String own = Integer.toString(user.requireSub().hashCode());
         String before = lastCookie.getAndSet(own);
         Cookie cookie = Cookie.cookie("TEST-setting", before == null ? own : before);
+        cookie.setHttpOnly(true);
+        cookie.setSecure(true);
         cookie.setMaxAge(0);
         request.getCurrent().response().addCookie(cookie);
         return Map.of("sub", user.requireSub());
