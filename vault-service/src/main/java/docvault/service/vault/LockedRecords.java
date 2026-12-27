@@ -70,7 +70,7 @@ public class LockedRecords {
     /** An unknown format is an alarm (docs/spec/02, section 10). */
     private static RuntimeException reported(
             RuntimeException fault, RecordFormat<?> format, LockedRecord record) {
-        if (isUnknownFormat(fault)) {
+        if (isUnknownFormat(fault) && !"vault".equals(format.recordType())) {
             RecordField type =
                     new RecordField(
                             RecordField.Name.RECORD_TYPE, new RecordType(format.recordType()));
