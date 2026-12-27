@@ -9,9 +9,9 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * T-ARC-47: a job that publishes or decides about a release restores no cache of GitHub (part 11,
- * section 4.10). The archive of a cache can write a file at any place of the machine, before a hash
- * is compared.
+ * T-ARC-48: a job that publishes, signs or decides about a release restores no cache of GitHub
+ * (part 11, section 4.10). The archive of a cache can write a file at any place of the machine,
+ * before a hash is compared.
  */
 @Covers("NFR-63")
 class WorkflowCachesTest extends ArchitectureTest {
@@ -20,10 +20,17 @@ class WorkflowCachesTest extends ArchitectureTest {
 
     private static final String IMAGES = ".github/workflows/images.yml";
 
+    private static final String NIGHTLY = ".github/workflows/nightly.yml";
+
     private static final String OWN = ".github/actions/TEST/action.yml";
 
     /** All jobs of these files. In other files the rights of the job decide. */
-    private static final Set<String> FILES = Set.of("release.yml", "bases.yml", "first-push.yml");
+    private static final Set<String> FILES =
+            Set.of("release.yml", "bases.yml", "first-push.yml", "nightly.yml");
+
+    /** With one of these a job can publish or sign. T-ARC-27 refuses them for a whole workflow. */
+    private static final Set<String> RIGHTS =
+            Set.of("packages", "contents", "id-token", "attestations");
 
     /** An unknown action can have a cache that is on by default, so only these are permitted. */
     private static final Set<String> WITHOUT_CACHE =
@@ -50,11 +57,12 @@ class WorkflowCachesTest extends ArchitectureTest {
     @Override
     Rule rule() {
         return new Rule(
-                "T-ARC-47",
+                "T-ARC-48",
                 WorkflowCachesTest::check,
                 List.of(
                         new PlantedFault(RELEASE, JOB + CACHE),
                         new PlantedFault(IMAGES, PUSH + CACHE),
+                        new PlantedFault(NIGHTLY, JOB + CACHE),
                         new PlantedFault(RELEASE, JOB + "$/.github/actions/setup-java\n"),
                         new PlantedFault(RELEASE, JOB + "$/.github/actions/setup-node\n"),
                         new PlantedFault(
@@ -64,7 +72,11 @@ class WorkflowCachesTest extends ArchitectureTest {
                                 "deploy/images/docker-bake.hcl", "cache-from = [\"type=gha\"]\n"),
                         new PlantedFault("ci/TEST.sh", "bake --set '*.cache-from=type=gha'\n"),
                         new PlantedFault(IMAGES, "jobs:\n  a:\n    env:\n      A: type=gha\n")),
-                List.of());
+                List.of(
+                        new Allowed(
+                                NIGHTLY,
+                                "the job 'signatures' uses 'actions/cache',",
+                                "The makers want that nobody loads a file twice (part 11, 4.10)")));
     }
 
     @Test
@@ -80,7 +92,10 @@ class WorkflowCachesTest extends ArchitectureTest {
         assertFindings(RELEASE, JOB + CACHE, "", text);
         assertFindings(".github/workflows/bases.yml", JOB + CACHE, "", text);
         assertFindings(IMAGES, PUSH + CACHE, "", text);
-        assertFindings(IMAGES, PUSH.replace("packages", "contents") + CACHE, "", text);
+        for (String right : RIGHTS) {
+            assertFindings(IMAGES, PUSH.replace("packages", right) + CACHE, "", text);
+        }
+        assertFindings(IMAGES, PUSH.replace("packages", "issues") + CACHE, "");
         assertFindings(
                 IMAGES,
                 JOB.replace("    steps", "    environment: release\n    steps") + CACHE,
@@ -167,8 +182,7 @@ class WorkflowCachesTest extends ArchitectureTest {
 
     private static boolean publishes(YamlNode job) {
         YamlNode rights = job.at("permissions");
-        return rights.has("packages", "write")
-                || rights.has("contents", "write")
+        return RIGHTS.stream().anyMatch(right -> rights.has(right, "write"))
                 || rights.text().equals("write-all")
                 || job.at("environment").exists();
     }

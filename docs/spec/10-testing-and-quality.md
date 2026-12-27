@@ -119,7 +119,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
 | T-ARC-45 | The theme of the login pages (part 09, section 11.3): `tokens.css`, the mark and the font licence are equal to their originals; each other text file has no other address, no script, no frame, object, `<base>` or `<meta>`, no header `<#ftl …>` and nothing that turns off the escaping of a value; the font is the only file that is no text; both languages have the same keys, the three texts for a wrong password are equal, and the three for a wrong one-time code too; Keycloak and `vault-service` of the local stack have the same name of the app |
 | T-ARC-46 | The list of the signature files is only the one in the image `docproc` (part 04, section 20.4). No Java code of the product and no file under `deploy/` names this file, a mount on `/app` or `PYTHONPATH`. The rule cannot see a path that is put together from parts |
-| T-ARC-47 | A job that publishes or decides about a release restores no cache of GitHub (part 11, section 4.10): each job of `release.yml`, `bases.yml` and `first-push.yml`, and each job with `packages: write`, `contents: write` or an environment. Only actions in the list of the rule are permitted, and the steps of our own actions are read too. No file of the pipeline names `type=gha` |
+| T-ARC-48 | A job that publishes, signs or decides about a release restores no cache of GitHub (part 11, section 4.10): each job of `release.yml`, `bases.yml`, `first-push.yml` and `nightly.yml`, and each job with an environment or the right to write `packages`, `contents`, `id-token` or `attestations`. One exception: the virus signatures in `nightly.yml`. Only actions in the list of the rule are permitted, and the steps of our own actions are read too. No file of the pipeline names `type=gha` |
 
 ---
 
@@ -820,7 +820,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15, T-ARC-28, T-ARC-29 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
-| NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, T-ARC-47, scans of part 09, section 6 |
+| NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, T-ARC-48, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-ARC-45, T-PAC-08, T-REF-01 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |

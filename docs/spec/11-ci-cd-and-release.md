@@ -156,7 +156,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | He reads our caches | Dependencies and compiled classes of public code | No secret and no private file in a cache (4.10) |
 | A stolen workflow token with `packages: write` | He can push new images until the job ends. The token is only in jobs on `master` and ends with the job | Nothing finds an image by a tag. A foreign digest is in no `candidate.json` |
 | A bad library or build tool, in a job on `master` | **Everything of this job, also the push token, and the content of the image.** "The token comes only in the last step" helps only against simple theft: a process that an earlier step left behind can still read it | Locked and hashed dependencies, 7 days of waiting time, `npm ci --ignore-scripts` with a list of exceptions, no release key in this job. The rest is an accepted risk |
-| A bad test library in `ci.yml` on `master` writes a false cache | Each later job that restores it, also with files outside of the folder of the cache. Nothing in an image and nothing in a release | The build of a release and `release.yml` restore no cache (4.10, T-ARC-47) |
+| A bad test library in `ci.yml` on `master` writes a false cache | Each later job that restores it, also with files outside of the folder of the cache. Nothing in an image. A false green on `master` is possible | The build of a release, the full run and `release.yml` restore no cache (4.10, T-ARC-48). Open: the runs of `ci.yml` and `images.yml` on `master`, which a release trusts too |
 | **A stolen login of the owner** (for example the token of the command line tool on his machine) | He can merge, set a tag, **approve the environment `release` through the API**, and change every rule here | Only a signature with a key that is not on GitHub and needs a touch (OQ10), and the separate approval on the deployment side. The two approvals must not depend on the same stored token |
 
 ---
@@ -402,10 +402,12 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 
 A pull request from a fork can read caches of `master` (GitHub rule). So no secret and no private file may be in a cache or a build layer.
 
-**A job that publishes or decides about a release restores no cache of GitHub.** These are `build` in `images.yml` on `master`, `bases.yml`, `first-push.yml` and `release.yml`. T-ARC-47 checks each step, also inside of our own setup actions, and refuses `type=gha` of Docker everywhere.
+**A job that publishes or decides about a release restores no cache of GitHub.** These are `build` in `images.yml` on `master`, `bases.yml`, `first-push.yml`, `release.yml` and the full run in `nightly.yml`, and each job that can publish or sign. T-ARC-48 checks each step, also inside of our own setup actions, and refuses `type=gha` of Docker everywhere.
 
 - **Why:** any job on `master` can write any cache of `master`, also a test job with many foreign libraries. A cache is an archive, and `actions/cache` unpacks it with the option `-P` of `tar`. So it can write a file at any place of the machine, before Gradle or npm compares a hash. To delete all but the libraries later is too late.
 - **What we saw:** the option stands in the code of version 6.1.0, the one that we use. A trial by hand with `tar` and this option wrote a file outside of the folder; without the option `tar` refused it (27.12.2026). Nobody tried it on GitHub.
+- **One exception, the virus signatures in the full run:** the servers of ClamAV want that nobody loads a file twice. A false archive could change the machine of the job `signatures` and make this one area green. It cannot reach another area, because each has its own machine. `sigtool` checks the files, but it does not help against a changed machine.
+- **Not yet:** the runs of `ci.yml`, `images.yml` and `security.yml` on `master`. A release trusts them too, and the first two restore the caches. E35-07 decides which runs a release trusts.
 - **Instead:** the job loads each library again. Gradle and npm compare it with the hash in Git. `ci/gradle-base-check.sh` shows it for an empty home of Gradle.
 - **Cost:** the time of this build is not measured. On a pull request without a cache of Gradle it needed 151 and 158 s (4.3), with one 75 to 97 s in three logs of 27.12.2026. When a package server refuses, there is no candidate until a person starts it again.
 
