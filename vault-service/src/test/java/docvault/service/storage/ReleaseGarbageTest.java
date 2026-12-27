@@ -8,7 +8,7 @@ import io.vertx.core.json.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.IntPredicate;
+import java.util.function.IntFunction;
 import org.junit.jupiter.api.Test;
 
 /** The command of a person who has looked. ObjectPurgeAtStartTest starts it for real. */
@@ -17,10 +17,15 @@ class ReleaseGarbageTest {
 
     private final List<Integer> released = new ArrayList<>();
 
+    private GarbageRelease release(int number) {
+        released.add(number);
+        return GarbageRelease.RELEASED;
+    }
+
     @Test
     void itPermitsTheNumberOfThePerson() {
-        assertEquals("0 object_garbage_released 12", run(released::add, "12"));
-        assertEquals("0 object_garbage_released 0", run(released::add, "0"));
+        assertEquals("0 object_garbage_released 12", run(this::release, "12"));
+        assertEquals("0 object_garbage_released 0", run(this::release, "0"));
         assertEquals(List.of(12, 0), released);
     }
 
@@ -37,14 +42,24 @@ class ReleaseGarbageTest {
                         List.of("1", "2"))) {
             assertEquals(
                     "1 object_garbage_release_failed command_not_valid",
-                    run(released::add, words.toArray(String[]::new)));
+                    run(this::release, words.toArray(String[]::new)));
         }
         assertEquals(List.of(), released);
     }
 
     @Test
     void withoutAStopNothingIsPermitted() {
-        assertEquals("1 object_garbage_release_failed not_stopped", run(number -> false, "5"));
+        assertEquals(
+                "1 object_garbage_release_failed not_stopped",
+                run(number -> GarbageRelease.NOT_STOPPED, "5"));
+    }
+
+    /** A person typed 400 for 40. */
+    @Test
+    void aNumberHigherThanTheLastCountIsRefused() {
+        assertEquals(
+                "1 object_garbage_release_failed higher_than_count",
+                run(number -> GarbageRelease.HIGHER_THAN_COUNT, "400"));
     }
 
     @Test
@@ -63,7 +78,7 @@ class ReleaseGarbageTest {
         assertEquals("database_config_not_valid", lines.getFirst().getString("failureCode"));
     }
 
-    private static String run(IntPredicate release, String... words) {
+    private static String run(IntFunction<GarbageRelease> release, String... words) {
         int[] exitCode = {-1};
         List<JsonObject> lines =
                 LogLines.of(() -> exitCode[0] = ReleaseGarbage.run(List.of(words), release));
