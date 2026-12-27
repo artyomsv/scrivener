@@ -2,19 +2,15 @@ package docvault.service.deletion;
 
 import docvault.service.db.ChangeKind;
 import docvault.service.db.Sql;
-import docvault.service.db.Tx;
 import docvault.service.deletion.dao.AccountStepDao;
 import docvault.service.session.VaultLock;
 import docvault.service.storage.DeleteList;
 import docvault.service.storage.Storage;
 import docvault.service.vault.VaultClosing;
-import docvault.service.vault.Vaults;
-import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
@@ -29,7 +25,7 @@ import java.util.function.Supplier;
 class AccountSteps implements DeletionRun.Steps {
 
     private final Sql sql;
-    private final Vaults vaults;
+    private final FreeVault vault;
     private final VaultClosing closing;
     private final VaultLock lock;
     private final AccountStepDao steps;
@@ -39,23 +35,23 @@ class AccountSteps implements DeletionRun.Steps {
     @Inject
     AccountSteps(
             Sql sql,
-            Vaults vaults,
+            FreeVault vault,
             VaultClosing closing,
             VaultLock lock,
             AccountStepDao steps,
             Storage storage) {
-        this(sql, vaults, closing, lock, steps, storage::deleteList);
+        this(sql, vault, closing, lock, steps, storage::deleteList);
     }
 
     AccountSteps(
             Sql sql,
-            Vaults vaults,
+            FreeVault vault,
             VaultClosing closing,
             VaultLock lock,
             AccountStepDao steps,
             Supplier<DeleteList> list) {
         this.sql = sql;
-        this.vaults = vaults;
+        this.vault = vault;
         this.closing = closing;
         this.lock = lock;
         this.steps = steps;
@@ -81,14 +77,14 @@ class AccountSteps implements DeletionRun.Steps {
 
     /** Does nothing when the person has cancelled the deletion. */
     private void lockOut(DeletionTask task) {
-        whenFree(
+        vault.hold(
                 task,
-                (tx, vault) -> {
+                (tx, found) -> {
                     if (steps.lockOut(tx, task.id())) {
-                        vault.ifPresent(found -> {
-                            closing.close(tx, found);
+                        found.ifPresent(closed -> {
+                            closing.close(tx, closed);
                             // The page of the account offers no cancel any more.
-                            tx.changed(ChangeKind.ACCOUNT, found.id().value());
+                            tx.changed(ChangeKind.ACCOUNT, closed.id().value());
                         });
                         // The request has ended them. This is the second wall.
                         lock.endAllOfClosing(tx);
@@ -102,11 +98,11 @@ class AccountSteps implements DeletionRun.Steps {
      */
     private void deleteKeys(DeletionTask task) {
         task.vault().ifPresent(lock::dropWithoutSession);
-        whenFree(
+        vault.hold(
                 task,
-                (tx, vault) -> {
+                (tx, found) -> {
                     if (steps.setKeysGone(tx, task.id())) {
-                        vault.ifPresent(found -> closing.deleteKeys(tx, found));
+                        found.ifPresent(closed -> closing.deleteKeys(tx, closed));
                     }
                 });
     }
@@ -122,27 +118,5 @@ class AccountSteps implements DeletionRun.Steps {
             DeleteListEntry entry = new DeleteListEntry(task, now.get());
             list.get().add(entry.day(), task.id(), entry.json());
         }
-    }
-
-    /**
-     * Holds the vault before the row of the task, as the request and the cancel do. Does nothing
-     * when other work has the vault now: then the task waits for the next round (rule R4).
-     */
-    private void whenFree(DeletionTask task, BiConsumer<Tx, Optional<VaultRef>> step) {
-        sql.asKnownUser(
-                task,
-                tx -> {
-                    Optional<VaultRef> vault = vaults.mine(tx);
-                    if (vault.isPresent() && !vault.map(VaultRef::id).equals(task.vault())) {
-                        throw new IllegalStateException(
-                                "a deletion task names the vault of another user");
-                    }
-                    // A busy vault is not gone. Else the keys would stay, and the task would go on.
-                    if (vault.isPresent() && !closing.holdFree(tx)) {
-                        return false;
-                    }
-                    step.accept(tx, vault);
-                    return true;
-                });
     }
 }

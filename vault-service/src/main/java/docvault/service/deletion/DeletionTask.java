@@ -3,6 +3,7 @@ package docvault.service.deletion;
 import docvault.service.db.KnownUser;
 import docvault.service.deletion.dao.TaskRow;
 import docvault.service.vault.VaultId;
+import docvault.service.vault.dao.VaultRef;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,6 +31,18 @@ final class DeletionTask implements KnownUser {
     /** Empty for the account of a user who never had a vault. */
     Optional<VaultId> vault() {
         return row.vault();
+    }
+
+    /**
+     * The vault of the user, when it is the one of this task. Empty when it is gone.
+     *
+     * @throws IllegalStateException when the task names another vault
+     */
+    Optional<VaultRef> own(Optional<VaultRef> mine) {
+        if (mine.isPresent() && !mine.map(VaultRef::id).equals(vault())) {
+            throw new IllegalStateException("a deletion task names the vault of another user");
+        }
+        return mine;
     }
 
     DeletionTarget target() {

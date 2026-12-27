@@ -46,6 +46,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** A stop, a fault and other work during the steps LOCKED_OUT and KEYS of a deleted account. */
@@ -151,9 +152,13 @@ class DeletedAccountStopTest {
      * wait for the vault, because the deletions of others come after it.
      */
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void aStepComesAgainAfterWorkThatAddsAKey(boolean isLockedOut) throws Exception {
+    @CsvSource({"false, false", "true, false", "false, true", "true, true"})
+    void aStepComesAgainAfterWorkThatAddsAKey(boolean isLockedOut, boolean isLate)
+            throws Exception {
         account.askAndWait();
+        if (isLate) {
+            account.letPass(25 * 60);
+        }
         if (isLockedOut) {
             assertThrows(Stopped.class, () -> round.run(user.sub, stopAtTheKeys()));
         }
@@ -171,7 +176,7 @@ class DeletedAccountStopTest {
         assertEquals(List.of(before), user.texts(ClosingAccount.TASK));
         assertEquals(List.of("2 1 2"), user.texts(ClosingAccount.KEYS));
         assertFalse(account.hasEntry());
-        assertFalse(lines.toString().contains("deletion_run_failed"), "a busy vault is no fault");
+        assertEquals(isLate, lines.toString().contains("VaultBusyException"), "only late");
         round.run(user.sub);
         account.assertKeysAreGone();
     }

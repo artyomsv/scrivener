@@ -3,6 +3,7 @@ package docvault.service.deletion;
 import docvault.service.db.Sql;
 import docvault.service.deletion.dao.AccountStepDao;
 import docvault.service.deletion.dao.DeletionPickDao;
+import docvault.service.deletion.dao.DeletionTaskDao;
 import docvault.service.session.VaultLock;
 import docvault.service.storage.Storage;
 import docvault.service.vault.VaultClosing;
@@ -36,8 +37,9 @@ public class AccountRound {
 
     /** With another way to end the vault, for example one that stops. */
     public void run(String sub, VaultClosing closing) {
-        Vaults vaults = new Vaults(new VaultDao());
-        run(sub, new AccountSteps(sql, vaults, closing, lock, new AccountStepDao(), storage));
+        FreeVault vault =
+                new FreeVault(sql, new Vaults(new VaultDao()), closing, new DeletionTaskDao());
+        run(sub, new AccountSteps(sql, vault, closing, lock, new AccountStepDao(), storage));
     }
 
     /** As two threads that have read the tasks at the same time. */
