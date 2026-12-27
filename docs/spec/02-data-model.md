@@ -1552,10 +1552,11 @@ The service is ready only when both guards are open. The marker proves only the 
 | Closed | What goes | What waits |
 |---|---|---|
 | `vault` | Data keys and rows. Nobody can open the file any more | The file and its row in `stored_object`. The entry in the delete list is written. The task stays in `LISTED`, `RUNNING` |
-| `control` | Data keys, rows and the file | The entry in the delete list. The task stays in `OBJECTS` |
+| `control`, and S3 answers | Data keys, rows and the file | The entry in the delete list. The task stays in `OBJECTS` |
+| `control`, and S3 gives no answer (`unreachable`) | Data keys and rows | The file too, because each call would wait for its time limit. The task stays in `ROWS` |
 
 - The task is not `DONE` before its entry is written and its file is gone. So no page says "deleted" for a file that is still there. The entry alone means only: this record must be gone after a restore. Only `DONE` says that all of it is gone.
-- **A gap stays:** a restore of an older backup brings the record back while its entry is missing. This is so while `control` is closed or S3 is away, and for a moment after each deletion (14.1). The service is not ready in this time, so somebody looks. Before a restore, a person writes down the open tasks of the old database if it still answers, and deletes these records again before anybody can log in (part 09, section 21, steps 1 and 9).
+- **A gap stays:** a restore of an older backup brings the record back while its entry is missing. This is so while `control` is closed or S3 is away. The service is not ready in this time, so somebody looks. It is also so for a moment after each deletion (14.1), and nothing shows this moment. The copy of the list is older than the list itself, so a restore takes both. Before a restore, a person writes down the tasks of the old database whose entry can be missing, if it still answers, and deletes these records again before anybody can log in (part 09, section 21, steps 1, 7 and 9).
 
 **Who writes the marker**
 
@@ -1742,7 +1743,7 @@ The steps of the task here are `NEW`, `ROWS` and `LISTED`. `LISTED` with `RUNNIN
 - A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
 - A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list.
 - **The entry comes before the objects.** A restore reads only the list, so a record without an entry would come back. Objects can wait long: S3 is slow, or a write can still end. The entry says "this record must be gone", and not "all of it is gone". Only the task says this. When the list has a fault of its own, the objects still go, and the next round tries the entry again. When the objects of the task have a fault too, the log names the one of the list, because it is the worse one. An entry that is written twice does no harm.
-- **A short gap stays:** from the commit until the entry, about one round of `DeletionRun` (60 s) while S3 answers. The entry never comes before the commit: if the commit fails, a restore would delete a living record. Part 09, section 21, step 1 says what a person does.
+- **A short gap stays:** from the commit until the entry, about one round of `DeletionRun` (60 s) while S3 answers. The entry never comes before the commit: if the commit fails, a restore would delete a living record. With the live list, a restore loses only the entries of this gap. With only the copied list, it also loses each entry since the last backup. Part 09, section 21, steps 1 and 7 say what a person does.
 - The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
 
@@ -1773,6 +1774,8 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 | `LISTED` | Write the delete list, then delete the task row |
 
 After the last step, no row with this `sub` is left, except `corpus.corpus_event` if the person was a corpus editor. The privacy notice must say this.
+
+**A gap is open:** the entry comes at the end. A restore of a backup from before the deletion brings the account back when the last step was not reached. The plan is to write the entry directly after the commit of `KEYS`. It must not come earlier: only a planned deletion can be cancelled, and an entry for an account that stays would delete it after a restore. This must be done before the first account deletion runs (artyomsv/scrivener#314).
 
 A planned deletion (L07) has the state `PLANNED` and `due_at = now() + 7 days`. Cancel sets `CANCELLED` and is possible only in `PLANNED`.
 
