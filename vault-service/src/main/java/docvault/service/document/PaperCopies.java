@@ -46,7 +46,7 @@ final class PaperCopies {
     PaperCopies(Collection<CatalogueEntry> all) {
         all.forEach(paper -> papers.put(paper.documentId(), paper));
         for (CatalogueEntry paper : all) {
-            if (canCount(paper)) {
+            if (paper.uploadedAt() != null) {
                 counting.merge(endOf(paper), paper, BinaryOperator.minBy(BEST_FIRST));
             }
         }

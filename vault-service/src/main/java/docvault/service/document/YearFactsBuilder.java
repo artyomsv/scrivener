@@ -76,7 +76,8 @@ public class YearFactsBuilder {
 
     /** False when a person said that the paper has no year. */
     private static boolean hasNoYear(CatalogueEntry paper) {
-        return valueOf(paper.year()).isEmpty() && !isChecked(paper.year());
+        return valueOf(paper.year()).isEmpty()
+                && paper.year().filter(found -> found.state() == ValueState.CHECKED).isEmpty();
     }
 
     /** A checked amount in a guessed year, or of a guessed person, is not checked. */
