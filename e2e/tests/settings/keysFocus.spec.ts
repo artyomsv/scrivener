@@ -24,6 +24,7 @@ test(
     await expect(field).toBeFocused();
     await expect(field).toHaveValue("TEST box");
 
+    // One press is enough, also when the field that loses the focus is wrong.
     await field.fill("");
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(

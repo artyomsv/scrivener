@@ -1432,7 +1432,7 @@ No form library. A small hook `useRecordForm` does the same for each form. It is
 
 1. Start values from the record and its `version`. It knows if the input differs ("unsaved").
 2. Checks in the browser: needed, length (L23), format, limits. Limits come from `GET /api/public-config`. The server is still the judge.
-3. Errors show after leaving a field or at submit, not while typing. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
+3. Errors show after leaving a field or at submit, not while typing. If a press on another part takes the focus out of the field, the error comes after the press: else it moves a button away under the pointer, and the press does nothing. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
 4. After a refused submit: a summary at the top with links to the fields gets the focus. The typed input stays.
 5. `invalid_field` from the server goes to the field by `fields[].name`. An unknown name goes to the summary. If no field is marked, the summary says "The server refused an entry."
 6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key. After a refused or lost call the key stays the same, and after a good answer the form has a new one.
