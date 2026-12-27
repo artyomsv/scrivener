@@ -20,6 +20,6 @@ public record YearPapers(YearFacts facts, int openDuplicates, int withoutType, i
 
     @Override
     public String toString() {
-        return "YearPapers[]";
+        return "YearPapers[" + facts.year() + "]";
     }
 }

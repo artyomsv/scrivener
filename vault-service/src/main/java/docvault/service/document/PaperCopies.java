@@ -51,7 +51,9 @@ final class PaperCopies {
 
     Part of(CatalogueEntry paper) {
         Optional<DocumentId> first = firstOf(paper);
-        if (first.isEmpty() || paper.equals(next.get(first.get()))) {
+        if (first.isEmpty()
+                || !present.contains(first.get())
+                || paper.equals(next.get(first.get()))) {
             return Part.COUNTS;
         }
         // The answer of the user was about the paper that is gone.

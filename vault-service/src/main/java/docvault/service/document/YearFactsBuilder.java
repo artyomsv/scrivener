@@ -51,9 +51,7 @@ public class YearFactsBuilder {
                 all.stream().filter(paper -> paper.readingState() != ReadingState.BLOCKED).toList();
         PaperCopies copies = new PaperCopies(usable);
         List<CatalogueEntry> ofYear =
-                usable.stream()
-                        .filter(paper -> valueOf(paper.year()).equals(Optional.of(year)))
-                        .toList();
+                usable.stream().filter(paper -> valueOf(paper.year()).isPresent()).toList();
         List<CatalogueEntry> single =
                 ofYear.stream().filter(paper -> copies.of(paper) == Part.COUNTS).toList();
         Set<UUID> known = persons.stream().map(Person::personId).collect(Collectors.toSet());
@@ -67,7 +65,7 @@ public class YearFactsBuilder {
                 new YearFacts(year, persons.stream().map(YearFactsBuilder::person).toList(), facts),
                 count(ofYear, paper -> copies.of(paper) == Part.OPEN),
                 single.size() - facts.size(),
-                count(usable, paper -> hasNoYear(paper) && copies.of(paper) != Part.SAME));
+                count(usable, paper -> hasNoYear(paper)));
     }
 
     private static int count(List<CatalogueEntry> papers, Predicate<CatalogueEntry> kind) {
@@ -82,15 +80,17 @@ public class YearFactsBuilder {
     /** A checked amount in a guessed year, or of a guessed person, is not checked. */
     private static boolean isSure(CatalogueEntry paper, Set<UUID> persons) {
         return isChecked(paper.type())
-                && isChecked(paper.year())
                 && (persons.size() <= 1 || isChecked(paper.person()))
-                && valueOf(paper.person()).stream().allMatch(persons::contains);
+                && valueOf(paper.person()).stream().allMatch(id -> !persons.isEmpty());
     }
 
     /** An open question about a newer reading is not checked too. */
     private static boolean isChecked(Optional<? extends Attribute<?>> attribute) {
         return attribute
-                .filter(found -> found.state() == ValueState.CHECKED && !found.differs())
+                .filter(found ->
+                        found.value().isPresent()
+                                && found.state() == ValueState.CHECKED
+                                && !found.differs())
                 .isPresent();
     }
 
@@ -117,7 +117,7 @@ public class YearFactsBuilder {
     }
 
     private static boolean isSure(Value value, Set<UUID> persons) {
-        return !value.differs() && value.personId().stream().allMatch(persons::contains);
+        return value.personId().stream().allMatch(id -> !persons.isEmpty());
     }
 
     /** Only CHECKED goes down. UNCLEAR stays, because MACHINE would look better than it is. */
