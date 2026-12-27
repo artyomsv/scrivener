@@ -5,7 +5,7 @@ import { target } from "../../target.ts";
 // will use, and they log in nobody.
 
 const FORMS = [
-  { locale: "en-GB", user: "Username", password: "Password", send: "Sign In" },
+  { locale: "en-GB", user: "User name", password: "Password", send: "Log in" },
   {
     locale: "de-CH",
     user: "Benutzername",
