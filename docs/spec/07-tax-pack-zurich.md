@@ -594,22 +594,30 @@ If there is no earlier year, the checklist uses only the "always" and "child" ro
 
 ### 9.1 Overview
 
-Only values that count as checked go into a total. `uncheckedValues` counts the others. The UI shows both (FR-87). The overview is not a tax calculation, and the page says so.
+Only values that count as checked go into a total. `uncheckedValues` counts the others, but only those that belong to a section. The UI shows both (FR-87). The overview is not a tax calculation, and the page says so.
 
 | Section `ch-zh-tax.ov.` | Sum of |
 |---|---|
 | `income_work` | `net_salary` |
 | `income_allowances` | `family_allowance.amount` and `daily_allowance.amount` with `paid_directly` = yes |
-| `income_assets` | `income_a` + `income_b` |
+| `income_assets` | `income_a` + `income_b`, and `interest_gross` of a bank without a tax statement (6.3) |
 | `deduction_provision` | `paid_ordinary`, `paid_purchase`, purchases of the 2nd pillar outside the salary |
 | `deduction_children` | `childcare_statement.costs_total` |
-| `deduction_health` | Own health costs, **before** the own share of 5% |
-| `deduction_other` | Education, donations |
+| `deduction_health` | Own health costs (C27), **before** the own share of 5%: `own_share_total` + `not_covered` + bills with `in_insurer_overview` = no, minus reimbursement |
+| `deduction_other` | Education minus `paid_by_others`, donations |
 | `insurance` | Premiums minus reduction |
 | `debt_interest` | `interest`, `debt_interest` |
 | `assets` | `tax_value_total`, `tax_value` |
 | `debts` | `debt`, `debt_total` |
 | `withholding_claim` | `withholding_claim`, `withholding_tax` |
+
+Each section is always there. Without a checked value it has no total, never 0. `valueIds` names the values in the total and the open ones. These rules keep a total from being too high or too low in silence:
+
+- **A word that decides must be checked.** An allowance without a checked `paid_directly`, or a bill without a checked `in_insurer_overview`, is open: it is shown and in no total. With a checked "no" it is not in the section.
+- **An amount that comes off counts together with its paper.** A bill with a refund, a course with a part of others and a premium with a reduction are in the total only if each of these amounts is checked. Without `amount_reimbursed` or `paid_by_others` the paper is open. A reduction with `reduction_included` = yes takes nothing off.
+- **A purchase of the 2nd pillar is open** if a salary certificate of the same person has a line 10.2 above 0 (C19). The net salary can already be lower by this amount.
+- An amount below 0, in another currency or without a number is open. So is a whole section with a sum below 0.
+- An open paper with only checked values counts as one unchecked value. So nothing is left out in silence.
 
 There is no line "net" and no line "tax due" in the overview. Papers cover only a part of the real situation, so such a number would mislead.
 
