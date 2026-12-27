@@ -1224,7 +1224,7 @@ In the MVP only the owner uses the app. The operator page shows the state. Alarm
 | Results wait | Oldest `RESULT_STORED` older than 5 min while its vault is open | R04 |
 | Runner lost | No sign of life for 2 min | R04 |
 | Signatures old | Older than 3 days (warning), 6 days (error) | R04 |
-| Deletion late | A deletion task older than 24 h that is not `PLANNED` | R05 |
+| Deletion late | A deletion task that is not `DONE` or `CANCELLED`, and whose `due_at` is more than 24 h ago. Also a `PLANNED` one: a busy vault can hold it (02, section 14.1) | R05 |
 | Error rate | More than 2% `internal_error` in 10 min | R01 |
 | Memory | Index memory over 80% of L60 | R01 |
 | Certificate | Ends in less than 14 days | R07 |

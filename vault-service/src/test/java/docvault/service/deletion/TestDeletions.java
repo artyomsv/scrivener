@@ -58,6 +58,7 @@ final class TestDeletions implements AutoCloseable {
     /** Works after the rows are deleted, before the end of the transaction. */
     RowDeletion rows(Runnable step) {
         return new RowDeletion(
+                new Vaults(new VaultDao()),
                 new RowDeletionDao(),
                 new UploadDao(),
                 new DocumentDao(),
