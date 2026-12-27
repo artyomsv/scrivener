@@ -308,6 +308,12 @@ def test_the_name_of_a_virus_stays_in_the_program(
         assert (end_of(service), service.end and service.end.body) == ("virus_found", b"")
         assert log == b""
         assert WORD.encode() not in sent
+        # A name in a locked output would not be seen above. So there may be no output.
+        assert [call.line for call in gateway.calls] == [
+            "POST /job/v1/key",
+            "GET /job/v1/inputs/1",
+            "POST /job/v1/result",
+        ]
 
 
 def test_a_whole_job(rules: Path, unit: Certificate, contract: Contract, tmp_path: Path) -> None:

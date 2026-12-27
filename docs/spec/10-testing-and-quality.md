@@ -236,7 +236,7 @@ The forms of the markers are those of 7.2, step 3. File names of the user and `s
 |---|---|
 | Writable layers of all containers, all volumes, container log files, the temporary folders of the host | The same places on the node; all objects of the API server as JSON; the etcd data file; events |
 
-**What runs today:** `ci/test-images.sh` starts the real image with a page that needs no engine, and searches the log, the writable layer and the settings of its container after the end. The answers to the gateway hold the text only locked. A page that goes to the engine joins with artyomsv/scrivener#400. The other places and the other ends of a job come with artyomsv/scrivener#380.
+**What runs today:** `ci/test-images.sh` starts the real image with a page that needs no engine, with a start file of the test, because the program does not start `OCR` yet. It searches the log, the writable layer and the settings of its container after the end. The answers to the gateway hold the text only locked. A page that goes to the engine joins with artyomsv/scrivener#400. The other places and the other ends of a job come with artyomsv/scrivener#380.
 
 Also after a killed sandbox, a job at its memory limit, and a timeout. The swap file of the host is outside the test; the start check refuses swap.
 

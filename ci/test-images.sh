@@ -300,12 +300,15 @@ test_ops_tools() {
         echo TEST-text | age -e -i /tmp/TEST-key | age -d -i /tmp/TEST-key' 2>&1 | xargs)"
 }
 
-# Where the text of the file is after the end of a container. The export has the image and the writable layer,
-# but no folder in memory.
+# Where the text of the file is after the end of a container: the log, the files or the settings. The export has
+# the image and the writable layer, but no folder in memory. A place that cannot be read is never clean.
 traces() { # container
-  if [[ $(docker logs "$1" 2>&1 | grep -ac 'CANARY-text') != 0 ]]; then echo log; fi
-  if [[ $(docker export "$1" | grep -ac 'CANARY-text') != 0 ]]; then echo layer; fi
-  if [[ $(docker inspect "$1" | grep -ac 'CANARY-text') != 0 ]]; then echo settings; fi
+  local place
+  for place in logs export inspect; do
+    docker "$place" "$1" >"$work/trace" 2>&1 || echo "$place failed"
+    if grep -aq 'CANARY-text' "$work/trace"; then echo "$place"; fi
+  done
+  rm "$work/trace"
 }
 
 # The words of part 04, section 15.2 for the work container, without the read-only root. The settings of the
@@ -461,6 +464,8 @@ print(json.dumps([found['mediaType'], found['pageCount'], [page['textLayer'] for
     $'0 listening\nPOST /job/v1/key\nGET /job/v1/inputs/1\nPUT /job/v1/outputs/1\nPUT /job/v1/outputs/2\nPOST /job/v1/result\nok' \
     "$ended $(docker logs "$gateway" 2>&1)"
   same "no text of the page is in the log, the layer or the settings" "" "$(traces "$container")"
+  same "docproc prints nothing for a page, and writes no file, also no picture" " " \
+    "$(docker logs "$container" 2>&1) $(docker diff "$container" 2>&1)"
   same "docproc has no volume of its own" "[]" "$(docker inspect --format '{{json .Mounts}}' "$container" | jq -c '[.[] | select(.Type == "volume")]')"
 
   start_job_gateway
@@ -477,7 +482,8 @@ print(json.dumps([found['mediaType'], found['pageCount'], [page['textLayer'] for
     -c 'print("CANARY-text"); print("CANARY-text", file=open("/TEST", "w"))')
   containers+=("$container")
   docker wait "$container" >/dev/null
-  same "planted fault: the text is found at each place" $'log\nlayer\nsettings' "$(traces "$container")"
+  same "planted fault: the text is found at each place" $'logs\nexport\ninspect' "$(traces "$container")"
+  same "planted fault: a search that fails is not clean" $'logs failed\nexport failed\ninspect failed' "$(traces TEST-none)"
 }
 
 # Rights, owner and name of each of our files and folders
