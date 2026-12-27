@@ -7,10 +7,11 @@ import java.util.Set;
 
 /**
  * A feature with frozen returns that name a document. It has one bean of this type, and the
- * deletion asks all of them (docs/spec/05, section 19.2).
+ * deletion asks all of them (docs/spec/05, section 19.2). No feature has one yet.
  *
- * <p>The caller holds the row of the vault. A freeze takes it too, so no new frozen return can come
- * between the answer and the deletion.
+ * <p>The caller holds the row of the vault. The one who builds the freeze must take this row too,
+ * before it reads the documents. Else a new frozen return can come between the answer and the
+ * deletion.
  */
 public interface DocumentUses {
 

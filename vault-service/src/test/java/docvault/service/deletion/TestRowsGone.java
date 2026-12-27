@@ -10,7 +10,11 @@ public class TestRowsGone {
 
     public final AtomicInteger wakeUps = new AtomicInteger();
 
+    /** What a round would do at once. */
+    public volatile Runnable round = () -> {};
+
     void count(@Observes RowsGone event) {
         wakeUps.incrementAndGet();
+        round.run();
     }
 }

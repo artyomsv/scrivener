@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** What the person saw decides about a deletion (docs/spec/03, section 6). Part of T-DOC-12. */
+/** What the person saw decides about a deletion (docs/spec/03, section 6). */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
