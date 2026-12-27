@@ -12,6 +12,87 @@
         ],
         "type": "string"
       },
+      "AttributeViewInteger": {
+        "properties": {
+          "differs": {
+            "$ref": "#/components/schemas/DifferenceViewInteger"
+          },
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ValueState"
+          },
+          "value": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "AttributeViewLocalDate": {
+        "properties": {
+          "differs": {
+            "$ref": "#/components/schemas/DifferenceViewLocalDate"
+          },
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ValueState"
+          },
+          "value": {
+            "$ref": "#/components/schemas/LocalDate"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "AttributeViewString": {
+        "properties": {
+          "differs": {
+            "$ref": "#/components/schemas/DifferenceViewString"
+          },
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ValueState"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "AttributeViewUUID": {
+        "properties": {
+          "differs": {
+            "$ref": "#/components/schemas/DifferenceViewUUID"
+          },
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ValueState"
+          },
+          "value": {
+            "$ref": "#/components/schemas/UUID"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
       "ChangeItem": {
         "properties": {
           "id": {
@@ -150,6 +231,213 @@
           "OTHER"
         ],
         "type": "string"
+      },
+      "DifferenceViewInteger": {
+        "properties": {
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "value": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "DifferenceViewLocalDate": {
+        "properties": {
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "value": {
+            "$ref": "#/components/schemas/LocalDate"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "DifferenceViewString": {
+        "properties": {
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "DifferenceViewUUID": {
+        "properties": {
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "value": {
+            "$ref": "#/components/schemas/UUID"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "DocumentQuery": {
+        "properties": {
+          "filter": {
+            "additionalProperties": {
+              
+            },
+            "type": "object"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "offset": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/DocumentSort"
+          },
+          "withCounts": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "DocumentSort": {
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/DocumentSortBy"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/SortDirection"
+          }
+        },
+        "type": "object"
+      },
+      "DocumentSortBy": {
+        "enum": [
+          "UPLOADED",
+          "NAME",
+          "YEAR",
+          "TYPE",
+          "ISSUER",
+          "REVIEW_STATE"
+        ],
+        "type": "string"
+      },
+      "DocumentView": {
+        "properties": {
+          "contentDamaged": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "documentDate": {
+            "$ref": "#/components/schemas/AttributeViewLocalDate"
+          },
+          "duplicate": {
+            "$ref": "#/components/schemas/DuplicateView"
+          },
+          "firstPage": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "issuer": {
+            "$ref": "#/components/schemas/AttributeViewString"
+          },
+          "lastPage": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "person": {
+            "$ref": "#/components/schemas/AttributeViewUUID"
+          },
+          "personText": {
+            "type": "string"
+          },
+          "readingState": {
+            "$ref": "#/components/schemas/ReadingState"
+          },
+          "sharesUpload": {
+            "type": "boolean"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AttributeViewString"
+          },
+          "uploadId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "year": {
+            "$ref": "#/components/schemas/AttributeViewInteger"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "DuplicateDecision": {
+        "enum": [
+          "SAME",
+          "DIFFERENT"
+        ],
+        "type": "string"
+      },
+      "DuplicateKind": {
+        "enum": [
+          "SAME_FILE",
+          "SAME_PAPER"
+        ],
+        "type": "string"
+      },
+      "DuplicateView": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/DuplicateDecision"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DuplicateKind"
+          },
+          "otherDocumentId": {
+            "$ref": "#/components/schemas/UUID"
+          }
+        },
+        "required": [
+          "kind",
+          "otherDocumentId"
+        ],
+        "type": "object"
       },
       "FilingChange": {
         "properties": {
@@ -586,6 +874,64 @@
         ],
         "type": "object"
       },
+      "PageDocumentView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentView"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "offset": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "type": "object"
+      },
+      "PageUploadView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UploadView"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "offset": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "type": "object"
+      },
       "PeriodFiling": {
         "properties": {
           "id": {
@@ -663,6 +1009,25 @@
           "OTHER"
         ],
         "type": "string"
+      },
+      "Place": {
+        "properties": {
+          "box": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "box"
+        ],
+        "type": "object"
       },
       "ProviderView": {
         "properties": {
@@ -831,6 +1196,13 @@
         ],
         "type": "object"
       },
+      "SortDirection": {
+        "enum": [
+          "ASC",
+          "DESC"
+        ],
+        "type": "string"
+      },
       "StartCheck": {
         "properties": {
           "methodId": {
@@ -864,6 +1236,9 @@
       },
       "UploadView": {
         "properties": {
+          "contentDamaged": {
+            "type": "boolean"
+          },
           "createdAt": {
             "$ref": "#/components/schemas/Instant"
           },
@@ -916,10 +1291,6 @@
         "required": [
           "id",
           "version",
-          "name",
-          "mediaType",
-          "sizeBytes",
-          "readingState",
           "documentIds",
           "createdAt"
         ],
@@ -927,6 +1298,15 @@
       },
       "UserActivity": {
         "type": "object"
+      },
+      "ValueState": {
+        "enum": [
+          "MACHINE",
+          "UNCLEAR",
+          "CALCULATED",
+          "CHECKED"
+        ],
+        "type": "string"
       },
       "VaultChange": {
         "properties": {
@@ -1121,6 +1501,62 @@
           }
         },
         "x-needs": "L"
+      }
+    },
+    "/api/documents/query": {
+      "post": {
+        "operationId": "documentQuery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageDocumentView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
+      }
+    },
+    "/api/documents/{documentId}": {
+      "get": {
+        "operationId": "documentGet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
       }
     },
     "/api/filings/{filingId}": {
@@ -1344,6 +1780,38 @@
       }
     },
     "/api/uploads": {
+      "get": {
+        "operationId": "uploadList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageUploadView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
+      },
       "post": {
         "operationId": "uploadCreate",
         "requestBody": {
@@ -1375,6 +1843,34 @@
           "vault_full"
         ],
         "x-idempotent": true,
+        "x-needs": "V"
+      }
+    },
+    "/api/uploads/{uploadId}": {
+      "get": {
+        "operationId": "uploadGet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uploadId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
         "x-needs": "V"
       }
     },

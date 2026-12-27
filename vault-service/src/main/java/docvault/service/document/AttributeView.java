@@ -10,18 +10,21 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * A property of a document as its user sees it (docs/spec/03, section 10).
  *
  * @param value missing when the reading found none, or when a person said that there is none
+ * @param state marked here and not at the record, as in {@code Items}
  * @param differs a newer reading that is not equal
  */
 // holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@Schema(requiredProperties = "state")
-public record AttributeView<T>(T value, ValueState state, Place place, DifferenceView<T> differs) {
+public record AttributeView<T>(
+        T value,
+        @Schema(required = true) ValueState state,
+        Place place,
+        DifferenceView<T> differs) {
 
     /** What the newer reading found. */
     // holds content
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    @Schema(requiredProperties = "value")
-    public record DifferenceView<T>(T value, Place place) {
+    public record DifferenceView<T>(@Schema(required = true) T value, Place place) {
 
         static <T> DifferenceView<T> of(Difference<T> stored) {
             return new DifferenceView<>(stored.value(), stored.place().orElse(null));
