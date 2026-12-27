@@ -108,6 +108,7 @@ GITHUB_RUN_ID=12345 "$script" write "$folder" "$list" >"$work/out" 2>&1 || code=
 same "no picture makes no list" "exit 0, no list" "exit $code, $([[ -e $list ]] && echo list || echo no list)"
 
 plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, sed command
+
 find_fault() { # as for "plant"
   local copy out code=0
   copy=$(mktemp "$work/copy.XXXXXX")
