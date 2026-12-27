@@ -68,7 +68,7 @@ final class OwnAnswers {
         names.addAll(after.keySet());
         for (String name : names) {
             if (!Objects.equals(before.get(name), after.get(name))) {
-                different.add("header " + name.toLowerCase(Locale.ROOT));
+                different.add("header " + name.toLowerCase(Locale.ROOT) + after.get(name));
             }
         }
         if (!body(mayChange, first).equals(body(mayChange, second))) {
@@ -85,7 +85,7 @@ final class OwnAnswers {
         headers.remove("Content-Length");
         headers.computeIfPresent(
                 "Set-Cookie",
-                (name, cookies) -> cookies.stream().map(OwnAnswers::withoutTheTime).toList());
+                (name, cookies) -> cookies.isEmpty() ? List.of(withoutTheTime("")) : null);
         return headers;
     }
 
