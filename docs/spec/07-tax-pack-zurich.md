@@ -262,7 +262,7 @@ Numbers and letters are those of Form 11. `fringe_benefits` covers 2.1, 2.2 and 
 | `salary_certificate` | `remarks` | 15 Bemerkungen | TEXT |  |  | F11 |
 | `salary_certificate` | `side_job` | Nebenerwerb | YES_NO |  |  | 300 |
 
-Calculated value: `net_salary` = `gross_salary` - `social_contributions` - `pension_fund_ordinary` - `pension_fund_purchase`. If the printed `net_salary` differs, the core sets it to `UNCLEAR` (part 05, "Calculated values"). A box "Rentenbescheinigung" (B) changes the type to `unsupported_tax_paper` with topic `PENSION`.
+Calculated value: `net_salary` = `gross_salary` - `social_contributions` - `pension_fund_ordinary` - `pension_fund_purchase`. If the printed `net_salary` differs, the core sets it to `UNCLEAR` (part 05, "Calculated values"). The difference has no tolerance: CHF 0.01 is enough. The pack calculates only if the paper has each of the four numbers exactly once, readable, in francs and not below 0. A missing number is never 0. So a certificate with an empty line 10.2 has no calculation until a person adds this value as 0.00. A box "Rentenbescheinigung" (B) changes the type to `unsupported_tax_paper` with topic `PENSION`.
 
 ### 6.2 Provision, insurance, health
 
@@ -703,7 +703,7 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 - An answer that is missing, or a text that the pack cannot read, gives the note `ch-zh-tax.note.answer_missing`. Three notes come before it, because they say more: a paper of a person outside the return, `ch-zh-tax.note.health_refund_missing`, and `ch-zh-tax.note.travel_free`: with a crossed box F the deduction is 0, whatever the answer is ([guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), page 12, number 1: no travel costs with a company car, read on 26.12.2026). The same note stands at a line if a paper does not say what the pack must know: whose it is (`person1`, person of the paper), or one of the fields `side_job`, `paid_directly`, `in_insurer_overview` or of 6.6 that choose the line. Such a paper stands at each line that it can belong to.
 - Each paper of these types must have these values: `net_salary` of a salary certificate, `amount` of an allowance, `amount` and `paid_by_others` of an education cost, `amount_total` and `amount_reimbursed` of a medical bill that the overview of the insurer does not have, `amount` of a donation receipt. If one is missing, its line is `NEEDS_CHECK` with the note of a missing answer and without an amount. Else the line would leave out the paper in silence.
 - A field that chooses the line does so only if it is checked. Else a wrong reading "not paid directly" would hide an amount.
-- A `CALCULATED` value counts as not checked: the pack does not see its inputs in `ValueFact`. This changes with the first calculated value of the pack.
+- A `CALCULATED` value beside a printed value of the same field and document only checks it. The pack leaves it out of the guide, the attachments and the checklist: else each salary would count twice. Without a printed value the calculated one is used, but it counts as not checked: the pack does not see its inputs in `ValueFact`.
 - `children` and `supported` in `persons` are `NEEDS_CHECK` if the household has such a person. No own entry says that a person looked at them (section 23).
 
 ### 10.4 Totals

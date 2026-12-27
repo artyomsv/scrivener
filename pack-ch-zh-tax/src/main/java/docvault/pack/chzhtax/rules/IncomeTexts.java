@@ -2,7 +2,10 @@ package docvault.pack.chzhtax.rules;
 
 import java.util.Map;
 
-/** The notes of the rules C01 to C03 and C20, their German texts, and a step that only C20 has. */
+/**
+ * The notes of the rules C01 to C03 and C20 and their German texts, a step that only C20 has, and
+ * the step of the salary certificate.
+ */
 final class IncomeTexts {
 
     static final String AMOUNT_UNUSABLE = "ch-zh-tax.note.income_amount_unusable";
@@ -27,7 +30,9 @@ final class IncomeTexts {
                     PAID_BY_OTHERS,
                     "Der Beitrag anderer ist höher als die Kosten.",
                     "ch-zh-tax.step.subtract",
-                    "Differenz");
+                    "Differenz",
+                    "ch-zh-tax.step." + SalarySum.STEP,
+                    "Bruttolohn abzüglich Beiträge");
 
     private IncomeTexts() {}
 }
