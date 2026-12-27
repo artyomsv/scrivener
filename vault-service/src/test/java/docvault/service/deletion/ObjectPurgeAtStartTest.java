@@ -41,7 +41,8 @@ class ObjectPurgeAtStartTest {
 
     /** The end of the line "object_garbage_stopped". */
     private static final String ONE_WITHOUT_ROW =
-            "\"files\":2,\"withoutRow\":1,\"due\":0,\"otherKeys\":0,\"failureCode\":\"no_rows\"";
+            "\"files\":2,\"withoutRow\":1,\"due\":0,\"otherKeys\":0,\"leftOut\":0,"
+                    + "\"failureCode\":\"no_rows\"";
 
     private final TestCertificate certificate = new TestCertificate();
 
