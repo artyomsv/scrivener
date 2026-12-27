@@ -1293,7 +1293,6 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Five machines with 2 runs each need less than 180 s for about 40 browser tests (section 7.7). Three machines did share the 10 runs on 26.12.2026, and 22 tests were too many for them | First pull request with 17 or more changed browser tests |
 | `ci/release-pr.sh` and `ci/release-tag.sh` with GitHub, and a dry release by a person with only the runbook. The self-test uses a folder and small programs instead of GitHub, and a small program instead of the hook. So the real secret scan and file guard have not seen a release commit | First dry run by the owner after the merge, first release |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
-| The step with Firefox and WebKit inside `nightly.yml`. On a push it works (section 7.1) | First full run |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
 | Time until a mounted file with the version is visible in a running pod. On kind it was 82 s, measured once, 25.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51789771146/job/160111874478)). `ci/test-cluster.sh` prints it in each run. Open: k3s | E36-10 |
