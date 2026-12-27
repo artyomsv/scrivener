@@ -83,7 +83,7 @@ export function codeOf(user: TestUser, key = user.key): string {
 /** The words of the login pages (part 09, section 11.3). */
 export const LOGIN_WORDS = {
   en: {
-    user: "Username",
+    user: "User name",
     password: "Password",
     code: "One-time code",
     logIn: "Log in",

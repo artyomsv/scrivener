@@ -695,7 +695,7 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 | Placeholder | Value | From |
 |---|---|---|
 | `@PUBLIC_HOST_PORT@` | Address of the app without `https://` | `DOCVAULT_PUBLIC_HOST_PORT` |
-| `@BRAND_NAME@` | Name of the app, max 60 letters, without `" \ < > & { } $ @` | `DOCVAULT_BRAND_NAME`, the same setting as for `vault-service`. If it is missing, the pages show "App", and the script says so |
+| `@BRAND_NAME@` | Name of the app, max 60 letters, without `" \ < > & { } $ @` or a control character. The chart has the same rule for `brand.name` | `DOCVAULT_BRAND_NAME`, the same setting as for `vault-service`. If it is missing, the pages show "App", and the script says so |
 | `@OIDC_WEB@`, `@OIDC_RUNNER@`, `@OIDC_ACCOUNTS@` | Secret of the client, 32 or more letters, digits, `-` or `_` | The secret files `oidc_web`, `oidc_runner`, `oidc_accounts` |
 
 - The script is `deploy/ops/keycloak-realm.sh`. It writes `realm-docvault.json` with the mode 600 into the folder `DOCVAULT_REALM_DIR`. The filled file holds the three secrets, so only Keycloak gets it. A wrong value or an unknown placeholder stops the script, and no file is written.
@@ -755,15 +755,16 @@ The login pages have the look, the words and the name of the app. Else a careful
 | Base | The theme `keycloak.v2` of the image. All that we do not write comes from there, also each script |
 | Colours, type, space | `tokens.css` is a copy of `design/brand/tokens.css`. The font and the mark are copies too. Light or dark follows the system |
 | Name | `displayName` of the realm, from `DOCVAULT_BRAND_NAME`. The title of the page, its head and the authenticator app of the user show it. The code name is on no page |
-| Words | `messages_de.properties` and `messages_en.properties` with the same keys. The three texts for a wrong one-time code are equal, so nobody learns that a login has to wait |
+| Words | `messages_de.properties` and `messages_en.properties` with the same keys. The three texts for a wrong password are equal, and the three for a wrong one-time code too, so nobody learns that a login has to wait. The set-up of the second factor names apps for one-time codes and says: do not take the app that holds your password (FR-11) |
 | Language | The app names it (section 11.2). The theme hides the language switch of Keycloak |
-| Own page | Only `login-config-totp.ftl`, the set-up of the second factor: the page of Keycloak gives its two fields no name for a screen reader |
+| Own page | Only `login-config-totp.ftl`, written new from the page of Keycloak: the set-up of the second factor: the page of Keycloak gives its two fields no name for a screen reader |
 | Changed copy | Only `field.ftl`, with one other line. After the password, the page shows the user name in a field, and the label of Keycloak does not name this field |
-| Never | A file from another address, an own script, a switch that turns off the escaping of a value, a change of the CSP of Keycloak |
+| Never | A file from another address, an own script, a switch that turns off the escaping of a value, a header `<#ftl …>`, a change of the CSP of Keycloak |
 
-- T-ARC-45 checks the files. `ci/test-keycloak-realm.sh` checks them in the real Keycloak: languages, name, files and CSP.
+- T-ARC-45 checks each text file of the theme. Only a file that is equal to its original in the repository is free. `ci/test-keycloak-realm.sh` checks them in the real Keycloak: languages, name, files and CSP.
 - **An update of Keycloak.** The same script has the SHA-256 hash of the page that ours replaces. A new hash is red. Then a person reads the change, takes it over into our page if it is needed, and writes the new hash. For `field.ftl` it takes our one change back and compares the whole file. The browser tests show the other pages.
-- `start.sh` copies the theme at each start. The setting `loginTheme` and the name are read only when the realm is made. So an older stack keeps its look (`deploy/local/README.md`).
+- `start.sh` copies the theme at each start. The setting `loginTheme` and the name are read only when the realm is made. **So a realm that exists does not get the new look by itself.** It keeps the old one and works as before.
+- **To switch the look on in a realm that exists,** the operator uses the admin console, realm `docvault`: Realm settings > Themes > Login theme: `docvault`, and Realm settings > General > Display name: the name of the app. No restart is needed, and no user or login is lost. `ci/test-keycloak-realm.sh` changes the theme in this way through the admin API. A Keycloak that does not start with our `start.sh` first needs the folder `docvault` of the theme in its folder `themes`. A local stack has no account for the console, so there a person makes the stack new (`deploy/local/README.md`).
 - A person who chose a theme in the app can see the other one on the login pages, because Keycloak knows only the system.
 
 ---
