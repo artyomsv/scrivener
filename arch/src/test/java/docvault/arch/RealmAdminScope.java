@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Since 26.8.2, the admin API of Keycloak takes only a token with this scope (part 09,
- * section 11.1). Only the client that deletes users may have it.
+ * Since 26.8.2, the admin API of Keycloak takes only a token with this scope (part 09, section
+ * 11.1). Only the client that deletes users may have it.
  */
 final class RealmAdminScope {
 

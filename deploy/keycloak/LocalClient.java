@@ -127,8 +127,7 @@ public final class LocalClient {
         if (!scope.find()) {
             return problem("scope kc-admin-api", 0, scopes, "");
         }
-        String path =
-                "/clients/" + accounts.group(1) + "/default-client-scopes/" + scope.group(1);
+        String path = "/clients/" + accounts.group(1) + "/default-client-scopes/" + scope.group(1);
         return problem("new scope", 204, send(admin(path).PUT(BodyPublishers.noBody())), "");
     }
 

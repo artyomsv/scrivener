@@ -142,6 +142,7 @@ if [[ -z ${SCRIPT:-} ]]; then
   plant "a newer version of Java" 's/ | tr _ "~"//'
   plant "an unknown image is red and hides no other one" 's/ || red=1$/ || exit 1/'
   plant "the node of kind has its digest on another page" 's/== kind-node/== TEST/'
+  plant "a version that is old on purpose gets no line" 's/== \*-before/== TEST/'
   plant "a file without a row" '/-gt 0 ]] || problem/d'
 fi
 

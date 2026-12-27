@@ -59,6 +59,15 @@ user_without_name() { # client. Prints the status. Nobody is made
   as_client "$1" -X POST -H 'Content-Type: application/json' -d '{}' /users
 }
 
+# The account of a new client gets a role of "realm-management". Since 26.8 the admin API ignores a role that
+# is only in the token.
+give_role() { # client, ID of "realm-management", role
+  local client account
+  client=$(admin "/clients?clientId=$1" | jq -r '.[0].id')
+  account=$(admin "/clients/$client/service-account-user" | jq -r .id)
+  admin "/clients/$2/roles/$3" | jq '[{id, name}]' | send_json -X POST "/users/$account/role-mappings/clients/$2" >/dev/null
+}
+
 # A client with each role of "realm-management", one after the other. Prints the roles that can delete.
 # Each one has the scope for the admin API, so only its role decides.
 roles_that_delete() {
@@ -66,10 +75,11 @@ roles_that_delete() {
   realm_management=$(admin '/clients?clientId=realm-management' | jq -r '.[0].id')
   for role in $(admin "/clients/$realm_management/roles" | jq -r '.[].name' | sort); do
     jq --arg role "$role" '.clients[1] | .clientId = "TEST-\($role)" | .secret = $secret
-        | .protocolMappers[1].config.role = "realm-management.\($role)"
+        | del(.protocolMappers[1])
         | .defaultClientScopes += ["kc-admin-api"]' \
       --rawfile secret "$work/secrets/oidc_accounts" "$work/realm/realm-docvault.json" |
       send_json -X POST /clients >/dev/null
+    give_role "TEST-$role" "$realm_management" "$role"
     if [[ -z $id ]]; then id=$(new_user "test-for-role-$role"); fi
     if [[ $(as_client "TEST-$role" -X DELETE "/users/$id") == 204 ]]; then
       echo "$role"
