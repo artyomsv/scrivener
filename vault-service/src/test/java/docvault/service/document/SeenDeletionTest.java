@@ -157,6 +157,23 @@ class SeenDeletionTest {
         assertEquals(STORED, state(upload));
     }
 
+    /** The person never saw it, so it must not go with the upload. */
+    @Test
+    void aDocumentThatCameDuringTheWaitKeepsTheUpload() throws Exception {
+        String upload = browser.stored();
+        UploadId id = new UploadId(UUID.fromString(upload));
+
+        List<HttpResponse<String>> answers =
+                HeldVault.send(
+                        users,
+                        sub,
+                        tx -> UploadRows.addDocument(tx, id),
+                        List.of(() -> browser.deleteUpload(upload, 2, 1)));
+
+        assertRefused(409, "version_conflict", answers.getFirst());
+        assertEquals("v2, 2, CANCELLED, STORED", state(upload));
+    }
+
     @Test
     void afterANewVaultKeyThePersonUnlocksFirst() throws Exception {
         String upload = browser.stored();
