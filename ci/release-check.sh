@@ -9,7 +9,8 @@
 # Each fault is one line "RED  <code>", with a sentence on stderr. At the end it writes release.json to
 # the new file. A value that does not exist yet is zero there: the hashes of the files come from the job
 # "publish". A dry run makes the release commit in a copy of this folder. It prints each fault as "note"
-# and waits for nothing, so it can also show release.json before the first candidate exists.
+# and waits for nothing, so it can also show release.json before the first candidate exists. A line "look" is
+# no fault: a person reads it before the approval.
 #
 # Needs the whole history of master as origin/master and all tags, gh with "actions: read", git, jq,
 # node, unzip and docker. No text of an answer is printed before its form is checked.
@@ -207,11 +208,26 @@ check_parts() {
 }
 
 # Check 6 for the images of other makers in deploy/images.lock of this commit. A HIGH one stops nothing,
-# because often only the maker can repair it (part 09, section 6).
+# because often only the maker can repair it (part 09, section 6). A CRITICAL one without a repaired version is
+# only shown, for the person who approves the release.
 check_foreign() {
-  quiet ci/image-scan.sh foreign "$work/foreign" || fail "the scan of the images of other makers did not run"
-  if grep -q '^CRITICAL in ' "$work/foreign"; then
-    fault foreign_critical "an image of another maker has a known CRITICAL fault with a repair: $(grep -c '^CRITICAL in ' "$work/foreign")"
+  local code=0 open=$work/foreign unrepaired=$work/foreign-unrepaired
+  quiet ci/image-scan.sh foreign "$open" "$unrepaired" || code=$?
+  [[ $code -le 1 ]] || fail "the scan of the images of other makers did not run"
+  [[ -f $open && -f $unrepaired ]] || fail "the scan of the images of other makers wrote no list"
+  # The lines are made for a person. In another form, a CRITICAL fault would look like none.
+  if grep -vqE '^(CRITICAL|HIGH) in `|^[0-9]+ more lines are missing here\.' "$open" || grep -vq '^CRITICAL in `' "$unrepaired"; then
+    fail "the scan of the images of other makers wrote a line in a form that nobody knows"
+  fi
+  if [[ $code -eq 1 ]]; then
+    fault foreign_exception_bad "an entry in ci/exceptions/foreign-images.yaml is bad, has ended or is not needed any more"
+  fi
+  if grep -q '^CRITICAL in ' "$open"; then
+    fault foreign_critical "an image of another maker has a known CRITICAL fault with a repair: $(grep -c '^CRITICAL in ' "$open")"
+  fi
+  if [[ -s $unrepaired ]]; then
+    echo "look  Nobody has repaired these CRITICAL faults yet. They stop nothing:"
+    sed 's/^/look  /' "$unrepaired"
   fi
 }
 

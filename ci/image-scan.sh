@@ -8,10 +8,13 @@
 #   ci/image-scan.sh warn           the same for a merge: a finding is only a warning
 #   ci/image-scan.sh sbom <file>... these parts lists instead of images. Give all of a release,
 #                                   because an exception that no list needs is a fault
-#   ci/image-scan.sh foreign <file> the images of other makers that we start and do not build: each row
+#   ci/image-scan.sh foreign <file> [<second file>]
+#                                   the images of other makers that we start and do not build: each row
 #                                   "foreign" of ci/image-programs, by the digest of deploy/images.lock.
 #                                   A finding is not red, because often only the maker can repair it. The file
-#                                   gets one line for each open finding, for a public issue
+#                                   gets one line for each open finding, for a public issue. The second one gets
+#                                   each CRITICAL fault without a repaired version, for a person. ci/release-check.sh
+#                                   reads both, so a new form of a line needs a change there
 #
 # A program without a package, for example Python, is a row in ci/image-programs. It is scanned and
 # comes into the parts list like the other parts.
@@ -159,6 +162,15 @@ write_open() { # file
     | .[]' "$work/blocking" >"$1" || fail "cannot write the open findings"
 }
 
+# Nobody can repair these today, so they need no exception and stop nothing.
+write_unrepaired() { # file
+  jq --raw-output --rawfile images deploy/images.lock '
+    ($images | split("\n") | map(split(" ") | {key: .[0], value: .[1]}) | map(select(.value)) | from_entries) as $version
+    | map(select((.blocks | not) and (.text | test(", CRITICAL, no fixed version$")))
+      | "CRITICAL in `\(.where) \($version[.where])`: `\(.text | gsub("[^A-Za-z0-9 .,:()_/~@+-]"; "_") | .[:400])`")
+    | unique | .[]' "$work/all" >"$1" || fail "cannot write the faults without a repair"
+}
+
 trivy=$(ci/load-tool.sh trivy) || fail "no trivy"
 mkdir "$work/empty"
 sed -E '/^ *(#|$)/d' ci/image-programs >"$work/programs" || fail "cannot read ci/image-programs"
@@ -190,7 +202,7 @@ case $mode in
     done
     ;;
   foreign)
-    [[ $# -eq 2 ]] || fail "usage: $0 foreign <file>"
+    [[ $# -eq 2 || $# -eq 3 ]] || fail "usage: $0 foreign <file> [<second file>]"
     exceptions=ci/exceptions/foreign-images.yaml
     sed -nE 's/^foreign +//p' "$work/programs" >"$work/foreign"
     names=$(cut -d ' ' -f 1 "$work/foreign")
@@ -205,7 +217,7 @@ case $mode in
     load --download-java-db-only
     while read -r name program old; do scan_foreign "$name" "$program" "$old" </dev/null; done <"$work/foreign"
     ;;
-  *) fail "usage: $0 [warn|sbom <file>...|foreign <file>]" ;;
+  *) fail "usage: $0 [warn|sbom <file>...|foreign <file> [<second file>]]" ;;
 esac
 
 cat "$work"/*.findings | jq --slurp 'add' >"$work/all"
@@ -218,6 +230,7 @@ summary="$(wc -w <<<"$names") images, $(jq length "$work/blocking") blocking fin
 echo "image-scan: $summary"
 if [[ $mode == foreign ]]; then
   write_open "$2"
+  if [[ $# -eq 3 ]]; then write_unrepaired "$3"; fi
   echo "image-scan: $(wc -l <"$2") lines for the issue"
   # Only a bad exception is red.
   if [[ $code -le 1 ]] && ! grep -qF "RED  $exceptions: " "$work/result"; then exit 0; fi

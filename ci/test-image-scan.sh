@@ -220,6 +220,15 @@ finding="\`TEST-part 0.0.1: TEST-ADVISORY-0000,"
 same "CRITICAL comes first in the issue" \
   "CRITICAL in \`test-f 0.1-TEST\`: $finding CRITICAL, fixed in 0.0.2\`|HIGH in \`test-f 0.1-TEST\`: $finding HIGH, fixed in 0.0.2\`" \
   "$(paste -sd '|' "$open")"
+answer test-f CRITICAL ""
+scan "a CRITICAL fault without a repair" 0 foreign "$open" "$work/unrepaired"
+same "a CRITICAL fault without a repair is only in the second file" \
+  "CRITICAL in \`test-f 0.1-TEST\`: \`TEST-part 0.0.1: TEST-ADVISORY-0000, CRITICAL, no fixed version\`, 1 0" \
+  "$(cat "$work/unrepaired"), $(wc -l <"$open") $(grep -c 'no fixed version' "$open" || true)"
+answer test-f HIGH ""
+scan "a HIGH fault without a repair" 0 foreign "$open" "$work/unrepaired"
+same "a HIGH fault without a repair is in no file" "0 1" "$(wc -l <"$work/unrepaired") $(wc -l <"$open")"
+answer test-f HIGH 0.0.2
 exceptions=$foreign
 exception test-f 90
 scan "an accepted fault" 0 foreign "$open"

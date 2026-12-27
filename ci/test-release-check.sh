@@ -70,8 +70,9 @@ grep -q '^commit ' "$TEST_ANSWERS/candidate"
 EOF
   cat >"$good/ci/image-scan.sh" <<'EOF'
 #!/usr/bin/env bash
-if [[ $1 == foreign && $# -eq 2 ]]; then
-  cp "$TEST_ANSWERS/foreign" "$2"
+if [[ $1 == foreign && $# -eq 3 ]]; then
+  if [[ -f $TEST_ANSWERS/foreign ]]; then cp "$TEST_ANSWERS/foreign" "$2"; fi
+  cp "$TEST_ANSWERS/unrepaired" "$3"
   exit "$(cat "$TEST_ANSWERS/foreign-scan")"
 fi
 shift
@@ -149,6 +150,7 @@ reset() {
   mkdir "$answers"
   echo 0 | tee "$answers/gates" "$answers/scan" "$answers/foreign-scan" >"$answers/running"
   echo 'HIGH in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0000, HIGH, fixed in 0.0.1`' >"$answers/foreign"
+  : >"$answers/unrepaired"
   { printf 'commit %s\nrun 1 1\n' "$image" && cat "$work/images"; } >"$answers/candidate"
   echo '[{"tag_name": "v0.0.1", "draft": false}, {"tag_name": "TEST", "draft": false}]' >"$answers/releases"
   jq --null-input --arg commit "$later" '{workflow_runs: [{id: 2, run_attempt: 1, status: "completed",
@@ -263,7 +265,24 @@ test_foreign() {
   same "a dry run only notes a CRITICAL fault" "0 foreign_critical" "$(check "$image" --dry-run)"
   : >"$answers/foreign"
   same "no fault in an image of another maker" 0 "$(released)"
+  echo '3 more lines are missing here. The log of the run has all of them' >"$answers/foreign"
+  same "a long list that was cut" 0 "$(released)"
+  : >"$answers/foreign"
+  echo 'CRITICAL in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0002, CRITICAL, no fixed version`' >"$answers/unrepaired"
+  same "a CRITICAL fault that nobody has repaired stops nothing, and a person sees it" "0 2 1" \
+    "$(released) $(grep -c '^look  ' "$work/out") $(grep -c '^look  CRITICAL in .*TEST-ADVISORY-0002' "$work/out")"
+  : >"$answers/unrepaired"
   echo 1 >"$answers/foreign-scan"
+  same "a bad exception for an image of another maker" "1 foreign_exception_bad" "$(released)"
+  same "a bad exception for an image of another maker: the sentence names the file" 1 \
+    "$(grep -c 'ci/exceptions/foreign-images.yaml is bad, has ended' "$work/messages")"
+  echo 0 >"$answers/foreign-scan"
+  echo 'TEST-ADVISORY-0001 (CRITICAL) in TEST 0.0.0' >"$answers/foreign"
+  same "a line in another form is no result" "2 1" "$(released) $(grep -c 'in a form that nobody knows' "$work/messages")"
+  rm "$answers/foreign"
+  same "a scan that wrote no list is no result" "2 1" "$(released) $(grep -c 'wrote no list' "$work/messages")"
+  : >"$answers/foreign"
+  echo 2 >"$answers/foreign-scan"
   same "a scan of the images of other makers that did not run is no result" 2 "$(released)"
   same "a scan of the images of other makers that did not run says so" 1 \
     "$(grep -c 'the scan of the images of other makers did not run' "$work/messages")"
@@ -328,7 +347,11 @@ if [[ -z ${SCRIPT:-} ]]; then
   plant images "a missing parts list" 's/ || $(unzip -Z1 .*; then$/ ]]; then/'
   plant foreign "a CRITICAL fault in an image of another maker" '/fault foreign_critical/s/fault foreign_critical/true/'
   plant foreign "a HIGH fault in an image of another maker" "s/'^CRITICAL in '/' in '/"
-  plant foreign "a scan of the images of other makers that did not run is no result" '/image-scan.sh foreign/s/ || fail .*/ || true/'
+  plant foreign "a scan of the images of other makers that did not run is no result" 's/\[\[ $code -le 1 \]\] || fail "the scan of the images of other makers did not run"/true/'
+  plant foreign "a line in another form is no result" '/in a form that nobody knows/s/fail .*/true/'
+  plant foreign "a scan that wrote no list is no result" 's/ || fail "the scan of the images of other makers wrote no list"/ || return 0/'
+  plant foreign "a bad exception for an image of another maker" '/fault foreign_exception_bad/s/fault foreign_exception_bad/true/'
+  plant foreign "a CRITICAL fault that nobody has repaired stops nothing, and a person sees it" "/^    sed 's.^.look  /d"
   plant version "a used version" '/fault version_used/s/fault version_used/true/'
   plant version "a draft is not published" 's/select(.draft == false) | //'
   plant dry_run "a dry run waits for nothing" 's/\[\[ $dry == yes \]\] || options=/options=/'

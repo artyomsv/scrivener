@@ -937,7 +937,8 @@ If a pull request is merged while the release pull request is open, its change i
 | Each code of `ci/find-candidate.sh` with exit code 1, and `build_runs` after the wait | 4. Then 5 and 6 are not possible |
 | `full_run_missing`, `full_run_other_digests` | 5. A full run with a skipped area does not count. It looks at the newest 50 green runs (T) |
 | `digest_missing`, `parts_list_missing`, `finding_blocks` | 6. The digests are read without a login |
-| `foreign_critical` | 6. A CRITICAL fault with a repaired version in an image of another maker, without an entry in `ci/exceptions/foreign-images.yaml`. A HIGH one stops nothing |
+| `foreign_critical` | 6. A CRITICAL fault with a repaired version in an image of another maker, without an entry in `ci/exceptions/foreign-images.yaml`. A HIGH one stops nothing. One without a repaired version is only a line `look` in the summary |
+| `foreign_exception_bad` | 6. An entry in `ci/exceptions/foreign-images.yaml` is bad, has ended or is not needed any more |
 | `release_json_refused` | 7. The writer takes the stricter one of the calculated class and the one in `releases.json` |
 | `version_used`, `version_not_greater` | 8. A draft is not published |
 
