@@ -7,6 +7,7 @@ import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
+import java.util.Optional;
 
 /**
  * Our rules for the three login paths (docs/spec/01, section 12.1). They run before the login check
@@ -23,15 +24,10 @@ class LoginPaths {
         Route route = Route.of(context.request().path());
         boolean permitted =
                 switch (route) {
-                    case AUTH_LOGIN ->
-                            isGet(context)
-                                    && hasQuery(context, "prompt=login")
-                                    && (!hasAnyQuery(context) || isNotFromAnotherSite(context));
+                    case AUTH_LOGIN -> isGet(context) && isPermittedLogin(context);
                     case AUTH_CALLBACK -> isGet(context);
                     case AUTH_LOGOUT ->
-                            isGet(context)
-                                    && hasQuery(context, "")
-                                    && isNotFromAnotherSite(context);
+                            isGet(context) && hasNoQuery(context) && isNotFromAnotherSite(context);
                     default -> true;
                 };
         if (!permitted) {
@@ -73,16 +69,17 @@ class LoginPaths {
                 || refuse(context, ErrorCode.METHOD_NOT_ALLOWED);
     }
 
-    /** Quarkus would give each value of "prompt" to Keycloak. */
-    private static boolean hasQuery(RoutingContext context, String permitted) {
-        return !hasAnyQuery(context)
-                || context.request().query().equals(permitted)
-                || refuse(context, ErrorCode.MALFORMED_REQUEST);
+    private static boolean isPermittedLogin(RoutingContext context) {
+        Optional<LoginQuery> query = LoginQuery.of(context.request().query());
+        if (query.isEmpty()) {
+            return refuse(context, ErrorCode.MALFORMED_REQUEST);
+        }
+        return !query.get().wantsAFreshLogin() || isNotFromAnotherSite(context);
     }
 
-    private static boolean hasAnyQuery(RoutingContext context) {
+    private static boolean hasNoQuery(RoutingContext context) {
         String query = context.request().query();
-        return query != null && !query.isEmpty();
+        return query == null || query.isEmpty() || refuse(context, ErrorCode.MALFORMED_REQUEST);
     }
 
     /** Else each web page could log a person out. A fresh login ends the old one too. */

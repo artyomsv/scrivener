@@ -130,14 +130,16 @@ export async function writeQrText(
   return `DV1:${characters}:${String(keyNumber)}`;
 }
 
-/**
- * Some programs make a long dash of "-" at a paste. Only a-z: toUpperCase alone turns other letters into two
- * that are valid.
- */
+/** Some programs and phones make a long dash of "-". */
+export function withoutGaps(entered: string): string {
+  return entered.replaceAll(/[\s\p{Dash_Punctuation}]/gu, "");
+}
+
+/** Only a-z: toUpperCase alone turns other letters into two that are valid. */
 function normalize(entered: string): string[] {
-  const text = entered
-    .replaceAll(/[\s\p{Dash_Punctuation}]/gu, "")
-    .replaceAll(/[a-z]/g, (letter) => letter.toUpperCase());
+  const text = withoutGaps(entered).replaceAll(/[a-z]/g, (letter) =>
+    letter.toUpperCase(),
+  );
   return Array.from(text, (character) => READ_AS[character] ?? character);
 }
 

@@ -1,0 +1,141 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+
+#. js-lingui-explicit-id
+msgid "settings.topics"
+msgstr "Themen"
+
+#. js-lingui-explicit-id
+msgid "settings.all"
+msgstr "Alle Einstellungen"
+
+#. js-lingui-explicit-id
+msgid "settings.general"
+msgstr "Allgemein"
+
+#. js-lingui-explicit-id
+msgid "keys.one"
+msgstr "Schlüssel"
+
+#. js-lingui-explicit-id
+msgid "keys.all"
+msgstr "Alle Schlüssel"
+
+#. js-lingui-explicit-id
+msgid "keys.yours"
+msgstr "Ihre Schlüssel"
+
+#. js-lingui-explicit-id
+msgid "keys.open_now"
+msgstr "{count, plural, =0 {Kein Schlüssel öffnet jetzt Ihren Tresor} one {# Schlüssel öffnet jetzt Ihren Tresor} other {# Schlüssel öffnen jetzt Ihren Tresor}}"
+
+#. js-lingui-explicit-id
+msgid "keys.vault_code"
+msgstr "Tresorcode"
+
+#. js-lingui-explicit-id
+msgid "keys.recovery_key"
+msgstr "Wiederherstellungsschlüssel"
+
+#. js-lingui-explicit-id
+msgid "keys.recovery_key_number"
+msgstr "Wiederherstellungsschlüssel Nr. {number}"
+
+#. js-lingui-explicit-id
+msgid "keys.last_use_at"
+msgstr "Zuletzt benutzt {time}"
+
+#. js-lingui-explicit-id
+msgid "keys.made_on_day"
+msgstr "Erstellt am {day}"
+
+#. js-lingui-explicit-id
+msgid "keys.tested"
+msgstr "Geprüft"
+
+#. js-lingui-explicit-id
+msgid "keys.not_finished"
+msgstr "Nicht fertig"
+
+#. js-lingui-explicit-id
+msgid "keys.state"
+msgstr "Zustand"
+
+#. js-lingui-explicit-id
+msgid "keys.opens_vault"
+msgstr "Geprüft, öffnet Ihren Tresor"
+
+#. js-lingui-explicit-id
+msgid "keys.opens_nothing"
+msgstr "Nicht fertig, öffnet Ihren Tresor nicht"
+
+#. js-lingui-explicit-id
+msgid "keys.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+msgid "keys.no_name"
+msgstr "Noch kein Name"
+
+#. js-lingui-explicit-id
+msgid "keys.made_on"
+msgstr "Erstellt am"
+
+#. js-lingui-explicit-id
+msgid "keys.last_use"
+msgstr "Zuletzt benutzt"
+
+#. js-lingui-explicit-id
+msgid "keys.no_code_shown"
+msgstr "Die App kann diesen Code nicht anzeigen."
+
+#. js-lingui-explicit-id
+msgid "keys.no_key_shown"
+msgstr "Die App kann diesen Schlüssel nicht anzeigen."
+
+#. js-lingui-explicit-id
+msgid "keys.rename"
+msgstr "Namen ändern"
+
+#. js-lingui-explicit-id
+msgid "keys.give_name"
+msgstr "Namen geben"
+
+#. js-lingui-explicit-id
+msgid "keys.name_help"
+msgstr "Zum Beispiel, wo Sie ihn aufbewahren. Schreiben Sie hier nie den Code oder den Schlüssel selbst."
+
+#. js-lingui-explicit-id
+msgid "keys.name_saved"
+msgstr "Der Name ist gespeichert."
+
+#. js-lingui-explicit-id
+msgid "keys.name_damaged"
+msgstr "Der Name kann nicht gelesen werden. Geben Sie einen neuen Namen."
+
+#. js-lingui-explicit-id
+msgid "keys.locked"
+msgstr "Entsperren Sie den Tresor, um Namen zu sehen und Schlüssel zu ändern."
+
+#. js-lingui-explicit-id
+msgid "keys.not_shown"
+msgstr "Die Schlüssel können nicht angezeigt werden."
+
+#. js-lingui-explicit-id
+msgid "keys.code_unfinished"
+msgstr "Ihr neuer Tresorcode ist nicht fertig."
+
+#. js-lingui-explicit-id
+msgid "keys.old_code_opens"
+msgstr "Nur der alte Code öffnet Ihren Tresor."
+
+#. js-lingui-explicit-id
+msgid "keys.key_unfinished"
+msgstr "Ihr neuer Wiederherstellungsschlüssel ist nicht fertig."
+
+#. js-lingui-explicit-id
+msgid "keys.old_key_opens"
+msgstr "Von Ihren Wiederherstellungsschlüsseln öffnet nur der alte Ihren Tresor."

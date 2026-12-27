@@ -3,12 +3,16 @@ package docvault.service.document;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
+import docvault.crypto.ContentPart;
+import docvault.service.db.Tx;
 import docvault.service.document.TestUploads.Rows;
 import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.RowDeletionDao;
 import docvault.service.document.dao.UploadDao;
+import docvault.service.document.dao.ValueSetDao;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.dao.FileDeletionDao;
+import docvault.service.vault.DataKeyName;
 import docvault.service.vault.RecordName;
 import docvault.service.vault.TestDataKeys;
 import docvault.service.vault.dao.TestVaults;
@@ -16,6 +20,7 @@ import docvault.service.vault.dao.TwoTransactions;
 import docvault.service.vault.dao.VaultRef;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -91,6 +96,42 @@ class RowDeletionTest {
         assertEquals("0 0 0 1 1", TestUploads.counts(users, user));
     }
 
+    /** All versions of the values have their own row and key. */
+    @Test
+    void theValuesGoWithTheirDocument() {
+        String user = users.add();
+        Rows upload = TestUploads.add(users, user, 3);
+        for (DocumentId document : upload.documents()) {
+            addValues(user, document, 1);
+            addValues(user, document, 2);
+        }
+        assertEquals("1 3 14 1 0", TestUploads.counts(users, user));
+
+        delete(user, upload.documents().getFirst());
+        assertEquals("1 2 10 1 0", TestUploads.counts(users, user));
+        delete(user, upload.upload());
+        assertEquals("0 0 0 1 1", TestUploads.counts(users, user));
+    }
+
+    /** Without the lock on the document the key of the new values stays after them. */
+    @Test
+    void newValuesGoWithADeletionAtTheSameTime() throws Exception {
+        String user = users.add();
+        Rows upload = TestUploads.add(users, user, 2);
+        DocumentId document = upload.documents().getFirst();
+        try (TwoTransactions both = new TwoTransactions(users)) {
+            both.secondWaits(
+                    user,
+                    (tx, vault) -> addValues(tx, vault, document, 1),
+                    (tx, vault) -> {
+                        rows.delete(tx, vault, document);
+                        return true;
+                    });
+        }
+
+        assertEquals("1 1 4 1 0", TestUploads.counts(users, user));
+    }
+
     /** Its data key was only in the memory of the process that wrote it. */
     @Test
     void aFileThatIsStillWrittenStays() {
@@ -144,6 +185,18 @@ class RowDeletionTest {
                     return "";
                 });
         assertEquals("1 1 4 1 0", TestUploads.counts(users, user));
+    }
+
+    private void addValues(String user, DocumentId document, int version) {
+        users.holds(user, (tx, vault) -> addValues(tx, vault, document, version));
+    }
+
+    private static boolean addValues(Tx tx, VaultRef vault, DocumentId document, int version) {
+        ValueSetId id = new ValueSetId(UUID.randomUUID());
+        new ValueSetDao().add(tx, vault, id, document, version, new byte[] {1});
+        DataKeyName name = new DataKeyName("value_set", id.value(), ContentPart.VALUES, version);
+        TestDataKeys.create().add(tx, vault, name, new byte[] {1});
+        return true;
     }
 
     private void delete(String user, UploadId upload) {

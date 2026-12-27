@@ -29,6 +29,7 @@ const START = "POST /api/vault/checks";
 const RESTART = "POST /api/vault";
 const AGAIN_NOW = "You can try again now.";
 const HOUR = 3_600_000;
+const OTHER_VAULT = "00000000-0000-4000-8000-000000000009";
 
 beforeEach(() => {
   startService();
@@ -152,6 +153,28 @@ it("continue: a new vault for a lost code ends the wait", async () => {
   fireEvent.click(screen.getByText("This code is lost"));
   press("Start again");
   await expectFieldForNewCode();
+});
+
+it.each([
+  ["the same vault: the wait goes on", undefined],
+  ["a new vault of another tab: no wait", OTHER_VAULT],
+])("reads the vault again, and finds %s", async (_, id) => {
+  await refuseTestOfCode();
+  service.answers["GET /api/vault"] = {
+    ...vaultWith(CODE),
+    ...(id === undefined ? {} : { id }),
+  };
+  press("Make a new code");
+  await screen.findByText("The vault has changed.");
+  await heading(CONTINUE);
+  const isWaiting = id === undefined;
+  expect(screen.queryAllByText(/^Possible again/)).toHaveLength(
+    isWaiting ? 1 : 0,
+  );
+  expect(screen.queryAllByLabelText("Vault code")).toHaveLength(
+    isWaiting ? 0 : 1,
+  );
+  expect(screen.queryByText(AGAIN_NOW)).toBeNull();
 });
 
 it("leaves the focus where it is at the end of the wait", async () => {
