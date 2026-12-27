@@ -121,7 +121,7 @@ public class UnknownFiles {
             }
             return false;
         }
-        if (count.isCut || !mayWork.getAsBoolean()) {
+        if ((count.isCut && count.files == 0) || !mayWork.getAsBoolean()) {
             return false;
         }
         write(count, stop(count, hadStored, hasStored));
@@ -177,7 +177,7 @@ public class UnknownFiles {
      *     read, and then an empty list is no fault
      */
     private static Optional<UnknownStop> stop(Count count, boolean hadStored, boolean hasStored) {
-        if (count.files == 0 && hadStored && hasStored) {
+        if (count.files == 0 && hasStored && !(hadStored && count.otherKeys == 0)) {
             return Optional.of(UnknownStop.STORAGE_EMPTY);
         }
         if (count.withoutRow > 0 && !hasStored) {
