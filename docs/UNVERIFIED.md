@@ -180,6 +180,8 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | "Start again" in an old tab: the page reads the vault first and does not delete a tested code that it sees. Between this read and `restart: true` another tab can still pass the test. This is accepted: the person makes the code again, and no data is lost. Not seen with the real service yet | The browser test with the real service |
 | QR code: uqr 0.1.3 draws it and passes the CSP ([record](spikes/spike-1-vault-code.md)). Open: the library that reads it, and paper with a real camera | Slice 7 |
 | The privacy page (P31) names no contact of the operator and no countries, because nobody has given them. A lawyer has not read its text, so it is marked as a draft | The operator and a lawyer, before the first invited household (E31-24) |
+| A real device that sleeps over the end time while the tab stays visible: the page is empty about 1 second after it wakes (08, sections 3.7 and 4). `watchServer.test.ts` tests it only with a clock that the test moves | Test by hand on a phone and a laptop |
+| A page that a real browser keeps for "Back" is empty, and it loads again (08, section 4). `pageLockEvents.test.ts` tests it only with events that the test makes | Test by hand in Chromium, Firefox and Safari |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
 | The login needs no exception from `form-action` in any browser (section 21) | Login test in Chromium, Firefox and WebKit |
 
