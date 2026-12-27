@@ -126,7 +126,7 @@ final class GuideBuilder {
         GuideFieldState state = GuideFieldState.NOT_SUPPORTED;
         if (own.isPresent()) {
             state =
-                    StepCheck.areChecked(values)
+                    pointer.isSure() && StepCheck.areChecked(values)
                             ? GuideFieldState.READY
                             : GuideFieldState.NEEDS_CHECK;
         } else if (!isPointedAt(line)) {
@@ -139,9 +139,7 @@ final class GuideBuilder {
                 List.of(),
                 values,
                 List.of(),
-                pointer.isSure() || state == GuideFieldState.READY
-                        ? own.map(amount -> GuideNotes.OWN_ENTRY_ONLY)
-                        : Optional.of(GuideNotes.TOPIC_UNCLEAR));
+                pointer.doubt().or(() -> own.map(amount -> GuideNotes.OWN_ENTRY_ONLY)));
     }
 
     private boolean isPointedAt(FormLine line) {

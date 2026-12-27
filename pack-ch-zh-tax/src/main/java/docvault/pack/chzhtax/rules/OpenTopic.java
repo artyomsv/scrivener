@@ -3,9 +3,11 @@ package docvault.pack.chzhtax.rules;
 import docvault.pack.api.DocumentFact;
 import docvault.pack.api.ValueFact;
 import docvault.pack.api.YearFacts;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -15,6 +17,10 @@ import java.util.stream.Stream;
  * @param lines as section and code
  */
 record OpenTopic(String word, Who who, List<String> lines) {
+
+    /** The first one counts when two papers point to a line. */
+    private static final List<String> NOTES =
+            List.of(GuideNotes.TOPIC_UNCLEAR, GuideNotes.TOPIC_UNKNOWN);
 
     private static final Paper PAPER = new Paper("unsupported_tax_paper", "topic", List.of());
 
@@ -26,13 +32,14 @@ record OpenTopic(String word, Who who, List<String> lines) {
      * Why a line is open.
      *
      * @param values the topics of the papers that point to it
-     * @param isSure false when one of the papers has no topic that a person checked and the pack
-     *     knows
+     * @param doubt the note for the user, when one of the papers has not one topic that a person
+     *     checked and the pack knows. A paper without a topic has no value, so the values alone do
+     *     not say it
      */
     // holds content
-    record Pointer(List<ValueFact> values, boolean isSure) {
+    record Pointer(List<ValueFact> values, Optional<String> doubt) {
 
-        static final Pointer NONE = new Pointer(List.of(), true);
+        static final Pointer NONE = new Pointer(List.of(), Optional.empty());
 
         Pointer {
             values = List.copyOf(values);
@@ -41,7 +48,13 @@ record OpenTopic(String word, Who who, List<String> lines) {
         private Pointer and(Pointer other) {
             return new Pointer(
                     Stream.concat(values.stream(), other.values.stream()).toList(),
-                    isSure && other.isSure);
+                    Stream.of(doubt, other.doubt)
+                            .flatMap(Optional::stream)
+                            .min(Comparator.comparing(NOTES::indexOf)));
+        }
+
+        boolean isSure() {
+            return doubt.isEmpty();
         }
 
         @Override
@@ -59,7 +72,7 @@ record OpenTopic(String word, Who who, List<String> lines) {
                 List<ValueFact> values = PAPER.values(document);
                 boolean isChecked = values.size() == 1 && StepCheck.areChecked(values);
                 List<OpenTopic> named = isChecked ? named(topics, values.getFirst()) : List.of();
-                Pointer pointer = new Pointer(values, !named.isEmpty());
+                Pointer pointer = new Pointer(values, doubt(isChecked, named));
                 (named.isEmpty() ? topics : named)
                         .stream()
                                 .filter(topic ->
@@ -72,6 +85,13 @@ record OpenTopic(String word, Who who, List<String> lines) {
             }
         }
         return open;
+    }
+
+    private static Optional<String> doubt(boolean isChecked, List<OpenTopic> named) {
+        if (!isChecked) {
+            return Optional.of(GuideNotes.TOPIC_UNCLEAR);
+        }
+        return named.isEmpty() ? Optional.of(GuideNotes.TOPIC_UNKNOWN) : Optional.empty();
     }
 
     /** Empty for a word that the pack does not know. Then all topics are open, never none. */
