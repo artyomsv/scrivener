@@ -85,7 +85,7 @@ final class SlowUpload implements AutoCloseable {
         return line.isEmpty() ? Optional.empty() : Optional.of(line);
     }
 
-    /** The whole answer of a refusal, whose body is one JSON object. */
+    /** The answer up to the first end of a JSON object. For a refusal this is all of it. */
     String refusal() throws IOException {
         return textTo('}', Duration.ofSeconds(20));
     }

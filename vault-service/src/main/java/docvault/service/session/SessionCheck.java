@@ -33,6 +33,13 @@ class SessionCheck {
                 .filter(ref -> ref.id().equals(vault.id()) && ref.epoch() == vault.epoch());
     }
 
+    /** True when the vault is there, but its key in memory is not the key of its epoch. */
+    boolean hasOtherEpoch(Tx tx, OpenVault vault) {
+        return vaults.apply(tx)
+                .filter(ref -> ref.id().equals(vault.id()) && ref.epoch() != vault.epoch())
+                .isPresent();
+    }
+
     /** Until the last session of the vault ends. Empty when it has none. */
     Optional<Duration> timeLeft(Tx tx, VaultRef vault) {
         return sessions.timeLeft(tx, vault);
