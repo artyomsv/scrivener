@@ -71,7 +71,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.ov.assets": "Vermögenswerte",
   "ch-zh-tax.ov.debts": "Schulden",
   "ch-zh-tax.ov.withholding_claim": "Anspruch auf Verrechnungssteuer",
-  "ch-zh-tax.find.missing_salary": "Haben Sie den Lohnausweis?",
+  "ch-zh-tax.find.missing_salary": "Sie brauchen den Lohnausweis.",
   "ch-zh-tax.find.missing_salary_again":
     "Haben Sie einen Lohnausweis des Arbeitgebers vom Jahr davor?",
   "ch-zh-tax.find.missing_bank":

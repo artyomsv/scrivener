@@ -53,7 +53,9 @@ public final class OverviewRules {
                 new OverviewSection(
                         PREFIX + row.id(),
                         PREFIX + row.id(),
-                        counted.isEmpty() ? Optional.empty() : Optional.of(new Money(total, "CHF")),
+                        counted.isEmpty() && !facts.documents().isEmpty()
+                                ? Optional.empty()
+                                : Optional.of(new Money(total, "CHF")),
                         Stream.concat(counted.stream(), open.stream())
                                 .map(ValueFact::valueId)
                                 .toList()),
@@ -71,6 +73,7 @@ public final class OverviewRules {
     /** A purchase that the employer took from the salary has made the net salary lower already. */
     private boolean isMaybeInTheSalary(Part part, DocumentFact paper) {
         return part.type().equals(OverviewRow.PENSION_PURCHASE)
+                && data.year() == 1970
                 && FundPurchaseFormula.isMaybeCountedTwice(data, paper);
     }
 
@@ -85,7 +88,7 @@ public final class OverviewRules {
 
         /** Each value of the section is in the sum, so another year can be compared with it. */
         boolean isSure() {
-            return section.total().isPresent() && unchecked == 0;
+            return section.total().isPresent();
         }
 
         /** 0 also without a sum, so ask {@link #isSure()} first. */

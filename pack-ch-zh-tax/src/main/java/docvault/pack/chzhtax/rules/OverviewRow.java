@@ -110,7 +110,7 @@ record OverviewRow(String id, List<Part> parts) {
         }
 
         static Less always(String field) {
-            return new Less(field, List.of(), /* isNeeded= */ true);
+            return new Less(field, List.of(), /* isNeeded= */ false);
         }
     }
 }

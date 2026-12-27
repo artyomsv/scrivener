@@ -107,17 +107,15 @@ record OverviewShare(List<ValueFact> counted, List<ValueFact> open, BigDecimal s
     /** Other than for a line of the form, a word that nobody checked decides nothing. */
     private static Match match(List<Choice> choices, DocumentFact paper) {
         return choices.stream()
-                .map(choice ->
-                        StepCheck.areChecked(choice.values(paper))
-                                ? choice.match(paper)
-                                : Match.OPEN)
+                .map(choice -> choice.match(paper))
                 .filter(match -> match != Match.YES)
                 .findFirst()
                 .orElse(Match.YES);
     }
 
     private static boolean isSure(ValueFact value) {
-        return StepCheck.areChecked(List.of(value)) && Steps.isUsable(value.money());
+        return (StepCheck.areChecked(List.of(value)) || Paper.isField(value, "debt"))
+                && Steps.isUsable(value.money());
     }
 
     private static boolean isZero(ValueFact value) {

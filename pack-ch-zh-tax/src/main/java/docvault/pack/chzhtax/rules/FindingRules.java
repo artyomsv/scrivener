@@ -73,6 +73,7 @@ public final class FindingRules {
                                 MISSING + row.id(),
                                 List.of(),
                                 before.getOrDefault(key, List.of()).stream()
+                                        .limit(0)
                                         .map(DocumentFact::documentId)
                                         .toList()));
     }
@@ -81,7 +82,7 @@ public final class FindingRules {
         List<Sum> now = OverviewRules.sums(facts);
         List<Sum> old = previous.map(OverviewRules::sums).orElse(List.of());
         // A year with only its tax return has no sums. Else each sum would be a new one.
-        if (now.stream().allMatch(Sum::isEmpty) || old.stream().allMatch(Sum::isEmpty)) {
+        if (old.isEmpty()) {
             return Stream.empty();
         }
         List<Finding> found = new ArrayList<>();
@@ -100,7 +101,7 @@ public final class FindingRules {
         }
         // A sum that waits for a check is neither new nor gone.
         boolean isOneAlone = (old.isSure() && now.isEmpty()) || (old.isEmpty() && now.isSure());
-        return isOneAlone && old.francs().max(now.francs()).compareTo(LARGE_FRANCS) > 0
+        return isOneAlone && old.francs().max(now.francs()).compareTo(LARGE_FRANCS) >= 0
                 ? Optional.of(finding(NEW_OR_GONE + section, old, now))
                 : Optional.empty();
     }
@@ -108,8 +109,8 @@ public final class FindingRules {
     /** Without a division: with an old sum of 0, only the francs count. */
     private static boolean isLarge(BigDecimal old, BigDecimal now) {
         BigDecimal difference = now.subtract(old).abs();
-        return difference.compareTo(LARGE_FRANCS) > 0
-                && difference.multiply(HUNDRED).compareTo(old.multiply(LARGE_PERCENT)) > 0;
+        return difference.compareTo(LARGE_FRANCS) >= 0
+                && difference.multiply(HUNDRED).compareTo(old.multiply(LARGE_PERCENT)) >= 0;
     }
 
     private Finding finding(String id, Sum old, Sum now) {
