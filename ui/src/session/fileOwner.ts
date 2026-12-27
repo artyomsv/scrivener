@@ -16,9 +16,9 @@ export class OtherLogin extends Error {
   override readonly name = "OtherLogin";
 }
 
-/** False if the files that wait already are of another login. */
+/** False if the files that wait already are of another login. Two missing marks are not the same login. */
 export function takeOwner(loginMark: string | undefined): boolean {
-  const isSame = owner === loginMark;
+  const isSame = loginMark !== undefined && owner === loginMark;
   if (!isSame) question = undefined;
   owner = loginMark;
   return isSame;

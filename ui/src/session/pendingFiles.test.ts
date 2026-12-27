@@ -380,6 +380,25 @@ describe("NFR-11: another person logs in in another tab", () => {
     expect(announcements()).toHaveLength(0);
   });
 
+  it("files without a mark do not stand beside older ones without a mark", async () => {
+    const file = new File(["TEST"], "TEST-1.pdf");
+    for (let time = 0; time < 2; time += 1) {
+      sendFiles([{ file, mediaType: "application/pdf" }], undefined);
+      expect(pendingFiles()).toHaveLength(1);
+    }
+    await wait(HOUR);
+    expect(pendingFiles()).toEqual([]);
+    expect(announcements()).toHaveLength(0);
+  });
+
+  it("files without a mark go nowhere, also if the browser has a login", async () => {
+    const file = new File(["TEST"], "TEST-1.pdf");
+    sendFiles([{ file, mediaType: "application/pdf" }], undefined);
+    await wait(HOUR);
+    expect(pendingFiles()).toEqual([]);
+    expect(announcements()).toHaveLength(0);
+  });
+
   it("waits for the answer before it sends", async () => {
     await lockWithFiles();
     let answer: (response: Response) => void = () => undefined;
