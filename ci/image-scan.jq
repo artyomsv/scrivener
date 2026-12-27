@@ -10,7 +10,9 @@
       blocks: ((.Severity | IN("HIGH", "CRITICAL")) and $fixed != ""),
       ids: ([.VulnerabilityID, "\(.VulnerabilityID)@\(.InstalledVersion)"] + (.VendorIDs // []) | unique),
       $where,
+      # One finding is one line, also in the log and in an issue.
       text: ("\(.PkgName) \(.InstalledVersion): \(.VulnerabilityID), \(.Severity), "
-        + (if $fixed == "" then "no fixed version" else "fixed in \($fixed)" end))
+        + (if $fixed == "" then "no fixed version" else "fixed in \($fixed)" end)
+        | gsub("[[:cntrl:]\u2028\u2029]"; "_"))
     } ]
 | unique
