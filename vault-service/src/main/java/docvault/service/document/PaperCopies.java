@@ -30,7 +30,7 @@ final class PaperCopies {
 
     /** A paper that nobody read has no values yet. The ID is compared as PostgreSQL does it. */
     private static final Comparator<CatalogueEntry> BEST_FIRST =
-            Comparator.comparing((CatalogueEntry paper) -> !isRead(paper))
+            Comparator.comparing((CatalogueEntry paper) -> isRead(paper) && !canCount(paper))
                     .thenComparing(CatalogueEntry::uploadedAt)
                     .thenComparing(paper -> paper.documentId().value().toString());
 
@@ -78,15 +78,15 @@ final class PaperCopies {
         while (!way.contains(here)) {
             way.add(here);
             Optional<DocumentId> next =
-                    Optional.ofNullable(papers.get(here)).flatMap(PaperCopies::firstOf);
+                    Optional.ofNullable(papers.get(here))
+                            .filter(PaperCopies::canCount)
+                            .flatMap(PaperCopies::firstOf);
             if (next.isEmpty()) {
                 return here;
             }
             here = next.get();
         }
-        return way.subList(way.indexOf(here), way.size()).stream()
-                .min(Comparator.comparing(id -> id.value().toString()))
-                .orElseThrow();
+        return here;
     }
 
     private boolean isFirst(DocumentId id) {

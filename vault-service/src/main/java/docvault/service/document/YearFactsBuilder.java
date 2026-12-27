@@ -89,9 +89,7 @@ public class YearFactsBuilder {
 
     /** An open question about a newer reading is not checked too. */
     private static boolean isChecked(Optional<? extends Attribute<?>> attribute) {
-        return attribute
-                .filter(found -> found.state() == ValueState.CHECKED && !found.differs())
-                .isPresent();
+        return attribute.filter(found -> found.state() == ValueState.CHECKED).isPresent();
     }
 
     private static <T> Optional<T> valueOf(Optional<Attribute<T>> attribute) {

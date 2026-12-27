@@ -59,7 +59,7 @@ public record CatalogueEntry(
         public Attribute {
             Objects.requireNonNull(value);
             Objects.requireNonNull(state);
-            if (value.filter(found -> found instanceof String text && text.isBlank()).isPresent()) {
+            if (value.filter(found -> found instanceof String text && text.isEmpty()).isPresent()) {
                 throw new IllegalArgumentException("a missing property is empty and no empty text");
             }
         }
