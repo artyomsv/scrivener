@@ -1273,6 +1273,7 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | The rules for the blocks of a text layer (6.4). They were tried only with made pages | Official samples, then the owner looks at pages of real papers |
 | Text layers of real programs with faults. Spike 2 used planted faults, 12 pages of official forms and made pages (6.1) | Official samples |
 | A second OCR of the amounts against a PDF that shows one number and holds another (6.1). The time is known: 0.57 s per page. Open: the decision, and a test with such a PDF | Owner; slice 9 |
+| The request directly after a refused file reaches the service. nginx says `keep-alive` in the early answer and then closes the connection. Chromium, Firefox and WebKit on Linux lost and doubled 0 of 450 requests each, 27.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/52036520312/job/160895140712)). Open: Safari on an iPhone, and a slow network between browser and `web` | artyomsv/scrivener#1143 |
 | Phone browsers and HEIC | Test with real phones |
 | Number of value set versions in real use | Count on the owner system |
 
