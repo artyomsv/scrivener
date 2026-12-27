@@ -1326,12 +1326,19 @@ The price: a PDF that only its owner can change is refused too, and many real pa
 
 **What this scan does not see.** In these cases clamscan says `OK`:
 
-1. A picture in a PDF (`/Image`) that is not a JPEG. It is not unpacked.
+1. A picture in a PDF that is not a JPEG. It is not unpacked. The same for each content with `/Image` in its words, also when it is no picture.
 2. A content of a PDF that is packed only with LZW or run-length. It is unpacked only when it belongs to a page or is an attachment.
 3. A locked PDF inside of another file, for example an attachment, with one of the four ways above.
 4. A packed file with a password that does not stand at the start of a content, for example behind a picture. At the start, `--alert-encrypted-archive` finds it.
 5. A RAR file. Debian has the program for it in another package, which is not in the image ([run](https://github.com/artyomsv/scrivener/actions/runs/52024356842)).
 6. A hostile file that takes over `clamscan` itself. It can write its own good lines, and it can change the file before the next step reads it. Against that only the sandbox helps.
+
+**A lock that is none.** When `/Encrypt` points to something that is no dictionary, PDFium reads the file as open. So the worker does not refuse it.
+
+**Known limit for the unlocked copy** (artyomsv/scrivener#1183): PDFium can leave an object out of the copy. When ClamAV cannot unlock the original either, or says `OK` without an alert in one of the four ways above, nobody scans this object. We accept this with two conditions:
+
+- PDFium leaves out what it does not use. So each later step that reads the PDF uses PDFium, or gets only our pictures and our text. Today this is true for the text layer and the page pictures. It is a condition for what does not exist yet: the use of docling and the import of a bank statement.
+- The original goes back only to its own owner. The person can open the original in another program. That program can use this object, and nobody scanned it.
 
 A new way can exist that nobody has found. So "clean" never means that a file is safe. The next steps parse each file in the sandbox.
 

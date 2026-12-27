@@ -88,7 +88,11 @@ class ValueSetRecordTest {
                 memory.vaults.withVault(
                         vault.id(),
                         (tx, ref, open) ->
-                                records.open(open, new ValueSetFormat(), row(tx, ref, other)));
+                                records.openBelow(
+                                        open,
+                                        new ValueSetFormat(),
+                                        row(tx, ref, other),
+                                        document.value()));
         assertEquals(document.value(), moved.documentId());
         Refusal refusal = assertThrows(Refusal.class, () -> newest(vault, other));
         assertEquals(ErrorCode.INTERNAL_ERROR, refusal.code());

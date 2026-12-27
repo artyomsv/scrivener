@@ -153,6 +153,12 @@ for (const language of ["en", "de"] as const satisfies LoginLanguage[]) {
       await sendPassword(page, user, language);
       await expect(codeField(page, language)).toBeEditable();
       await expectOurPage(page, TITLES[language].login);
+      // Each user has a new name. With a fixed one the pictures of two runs are equal.
+      await page
+        .getByRole("textbox", { name: words.user, exact: true })
+        .evaluate((field: HTMLInputElement) => {
+          field.value = "TEST-user";
+        });
       await takePictures(page, `login-code-${language}`);
     },
   );
