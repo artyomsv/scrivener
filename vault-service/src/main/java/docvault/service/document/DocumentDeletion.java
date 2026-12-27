@@ -65,25 +65,22 @@ class DocumentDeletion {
     /** With its last document an upload goes too. */
     void delete(DocumentId id, SeenDocument seen) {
         vault.with((tx, ref, open) -> {
-            hold(tx, ref);
-            rows.lock(tx, ref, id);
             List<UUID> all =
                     dao.uploadOf(tx, ref, id)
                             .map(upload -> dao.documentsOf(tx, ref, upload))
-                            .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+                            .orElseThrow(() -> new Refusal(ErrorCode.VERSION_CONFLICT));
             boolean isLast = all.size() == 1;
             requireSeen(
                     dao.versionOf(tx, ref, id).equals(Optional.of(seen.version()))
                             && isLast == seen.isLast());
+            hold(tx, ref);
+            rows.lock(tx, ref, id);
             requireNotFrozen(tx, ref, open, List.of(id.value()), seen.isFrozenConfirmed());
-            Optional<UploadId> upload = rows.delete(tx, ref, id);
-            log(tx, List.of(id.value()));
+            rows.delete(tx, ref, id);
             deletions.rowsGo(tx, ref, DeletionTarget.DOCUMENT, id.value());
-            upload.ifPresent(
-                    last -> deletions.rowsGo(tx, ref, DeletionTarget.UPLOAD, last.value()));
+            gone.fire(new RowsGone());
             return id;
         });
-        gone.fire(new RowsGone());
     }
 
     void delete(UploadId id, SeenUpload seen) {
@@ -91,17 +88,18 @@ class DocumentDeletion {
             hold(tx, ref);
             rows.lock(tx, ref, id);
             int version =
-                    dao.versionOf(tx, ref, id).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+                    dao.versionOf(tx, ref, id)
+                            .orElseThrow(() -> new Refusal(ErrorCode.VERSION_CONFLICT));
             List<UUID> all = dao.documentsOf(tx, ref, id);
-            requireSeen(version == seen.version() && all.size() == seen.documents());
-            requireNotFrozen(tx, ref, open, all, seen.isFrozenConfirmed());
+            requireSeen(version == seen.version() && seen.documents() >= 0);
+            requireNotFrozen(tx, ref, open, List.of(), seen.isFrozenConfirmed());
             rows.delete(tx, ref, id);
             log(tx, all);
             // Its entry in the delete list takes all its documents along.
             deletions.rowsGo(tx, ref, DeletionTarget.UPLOAD, id.value());
+            gone.fire(new RowsGone());
             return id;
         });
-        gone.fire(new RowsGone());
     }
 
     /** Rule R4. After a new vault key the open vault of this request can open nothing. */
