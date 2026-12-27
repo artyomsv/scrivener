@@ -100,6 +100,9 @@ describe.each(WAYS)("%s", (_, go, page) => {
       expect(question()).toBeNull();
       expect(router.state.location.pathname).toBe("/form");
       expect(field().value).toBe("TEST other");
+      // The router holds the way no longer.
+      const blockers = [...router.state.blockers.values()];
+      expect(blockers.map(({ state }) => state)).toEqual(["unblocked"]);
     }
   });
 
