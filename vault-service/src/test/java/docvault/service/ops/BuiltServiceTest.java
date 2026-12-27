@@ -102,6 +102,7 @@ class BuiltServiceTest {
                 .filter(line -> !line.getString("event").startsWith("instance_lock_"))
                 .filter(line -> !line.getString("event").equals("storage_away"))
                 .filter(line -> !line.getString("event").equals("object_purge_failed"))
+                .filter(line -> !line.getString("event").equals("object_garbage_stopped"))
                 .toList();
     }
 

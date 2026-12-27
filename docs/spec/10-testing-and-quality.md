@@ -117,6 +117,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-42 | Each SQL text of `vault-service` that writes to a table with a `kind` of the change feed stands in a method that also gives the entry (part 03, section 12.1). The rule has a list of the writes without an entry, each with its reason, the class that gives the entry, or its issue. Each `kind` has a table. The rule does not see a wrong `kind` or rows that a foreign key deletes |
 | T-ARC-43 | Product code writes and deletes in S3 only in the classes in the list of the rule: `S3Keys`, which asks the guard of the bucket, and `S3MarkedBucket`, which writes the marker (part 02, section 12.4) |
 | T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
+| T-ARC-45 | The theme of the login pages (part 09, section 11.3): `tokens.css`, the mark and the font licence are equal to their originals; each other text file has no other address, no script, no frame, object, `<base>` or `<meta>`, no header `<#ftl …>` and nothing that turns off the escaping of a value; the font is the only file that is no text; both languages have the same keys, the three texts for a wrong password are equal, and the three for a wrong one-time code too; Keycloak and `vault-service` of the local stack have the same name of the app |
+| T-ARC-46 | The list of the signature files is only the one in the image `docproc` (part 04, section 20.4). No Java code of the product and no file under `deploy/` names this file, a mount on `/app` or `PYTHONPATH`. The rule cannot see a path that is put together from parts |
 
 ---
 
@@ -250,7 +252,7 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 - Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
 - The check sum at the end of a gzip or ZIP part is not compared. So a damage that does not stop the unpacking is no fault. The unpacked bytes and the packed ones are still searched.
 
-`ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. A person logs in, goes through the set-up with a vault code and a recovery key, locks, unlocks and logs out. The unlock keys are markers of 32 bytes, and the old vault cookies are markers too. The old vault cookie must open nothing after the lock and after the next login, and the logout must delete the row of the vault session. While the stack runs, some folders in memory are searched, because they are empty after a stop: `/tmp` and `/dev/shm` of `vault-service` and `web`, `/tmp` and `/run/postgresql` of the database. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The logs of `vault-service` and `web` must hold the line of the request with the unlock key. Not seen: a file that was deleted before the search, the folders in memory of Keycloak and of the storage, `/dev/shm` of the database, and the memory of a process. The rest of the flow and the other places of T-CAN-01 are not in it yet.
+`ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. A person logs in, goes through the set-up with a vault code and a recovery key, locks, unlocks, sends two files of 6 MB and logs out. The files and their name are markers. The second file stops in the middle, and while the containers wait for the rest, the test searches the temporary folders of `web`, `vault-service` and the database. The unlock keys are markers of 32 bytes, and the old vault cookies are markers too. The old vault cookie must open nothing after the lock and after the next login, and the logout must delete the row of the vault session. While the stack runs, some folders in memory are searched, because they are empty after a stop: `/tmp` and `/dev/shm` of `vault-service` and `web`, `/tmp` and `/run/postgresql` of the database. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The logs of `vault-service` and `web` must hold the line of the request with the unlock key. Not seen: a file that was deleted before the search, the folders in memory of Keycloak and of the storage, `/dev/shm` of the database, and the memory of a process. The rest of the flow and the other places of T-CAN-01 are not in it yet.
 
 ---
 
@@ -390,7 +392,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SBX-04 | Job token: second public key gives `second_key_refused`, stops the job, raises the alarm. The same key again works. Used after 5 min, for another job, for an old attempt: refused |
 | T-SBX-05 | Runner killed in each phase; Docker restarted; node stopped: no unit lives longer than the lease time plus one start of a runner |
 | T-SBX-06 | Limits: memory, processes, full memory folder, endless loop. Each gives the right failure code, and the host stays healthy |
-| T-SBX-07 | Hostile files: ZIP bomb, PDF with 10,000 pages, very large page, XML with outer entities, endless references, script in a PDF, image with a wrong size. Failure code, no network try, time under 60 s (T) |
+| T-SBX-07 | Hostile files: ZIP bomb, PDF with 10,000 pages, very large page, XML with outer entities, endless references, script in a PDF, image with a wrong size. Failure code, no network try, time under 60 s (T). The virus scan is never clean with a set that is not complete, has another file or a changed one, when it hangs, crashes or reports a fault, and for a file that it cannot unlock or reads only in part |
 | T-SBX-08 | A cluster without network rules, a missing runtime class, Docker Engine older than 28: the runner refuses to start |
 | T-SBX-09 | Pod proof and admission policy: other image, command, variable, host alias, extra container, host path, service account or runtime class is refused; a pod with a wrong token gets `pod_proof_invalid`. Gate step |
 | T-SBX-10 | The whole contract test with gVisor on the k3s test system |
@@ -787,7 +789,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-OPS-20 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-OPS-20, T-ARC-46 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
@@ -819,7 +821,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
 | NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
-| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08, T-REF-01 |
+| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-ARC-45, T-PAC-08, T-REF-01 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
 | NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
 | NFR-68 | 03 | T-UIX-06, T-ARC-24, T-CAN-01 |

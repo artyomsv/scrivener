@@ -57,6 +57,8 @@ docker compose -f deploy/local/compose.yml ps --all
 
 Without `down`, the containers start again together with Docker.
 
+**The look of the login pages.** Keycloak reads this setting only at its first start. A stack that was made before the login pages had our look keeps the old one, with a dark picture and blue buttons, and works as before. For the new look, make the stack new: `down --volumes`, then `up -d` and `create-user.sh`. **This deletes its test vault, its documents and all logins.**
+
 ## Start on Windows with Docker Desktop
 
 You need Docker Desktop with the WSL 2 engine, and Git for Windows. You install nothing else and change no setting. `ci/build.sh` uses programs for Linux, so it runs in a container here. Do all steps in Git Bash:
@@ -134,8 +136,8 @@ What a person can take for a fault, and what is right:
 
 | You see | It means |
 |---|---|
-| A dark login page with the name "DOCVAULT", in English also after "Deutsch" | This is the login of the app. It has no own look yet (artyomsv/scrivener#1079) |
-| "Mobile Authenticator Setup" | Scan the picture with the app for one-time codes, then type its code below. "Device Name" can stay empty |
+| A dark login page with the name "DOCVAULT" | This stack was made before the login pages had our look. See "The look of the login pages" above |
+| "Set up the one-time code" | Scan the picture with an app for one-time codes, then type its code below. The name of the phone can stay empty |
 | "The operator has not named the country yet." | Right on your own computer |
 | "Home" with "This page is not ready yet.", and "Vault open" at the lower left | The set-up worked. The other pages come later |
 | Only a picture of a lock, and not "Lock now" | The window is small. The picture is the same button |

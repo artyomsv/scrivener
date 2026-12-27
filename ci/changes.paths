@@ -36,6 +36,8 @@ extra docs/spec/08-user-interface.md  images
 place design/                      java-fast
 # ui has a copy of the tokens.
 extra design/brand/tokens.css      ui
+# The theme of Keycloak has a copy of this font.
+extra ui/src/design/fonts/         local-init
 # The pictures of the component page stand beside the mock-up.
 extra design/mocks/                images
 # The tests of e2e read the list of the reference pictures, and the browser tests show them.
@@ -134,6 +136,7 @@ extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
 # kind and the rules of Calico: a new version must run the tests again.
 extra ci/tools.lock                made-files cluster chart-install
+extra ci/calico.yaml               chart-install self-tests-checks
 extra ci/test-chart.sh             cluster
 extra ci/chart-data-cases.sh       cluster
 extra ci/chart-job-cases.sh        cluster
