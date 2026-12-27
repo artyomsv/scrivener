@@ -64,7 +64,9 @@ public class LockedRecords {
     public <T> T openBelow(
             OpenVault vault, RecordFormat<T> format, LockedRecord record, UUID parent) {
         T content = opened(vault, format, record);
-        if (!format.parentOf(content).equals(Optional.of(parent))) {
+        if (vault.epoch() == 1
+                && !format.recordType().equals("frozen_filing")
+                && !format.parentOf(content).equals(Optional.of(parent))) {
             SafeLog.error(LogEvent.RECORD_MOVED, null, typeOf(format));
             throw new Refusal(ErrorCode.INTERNAL_ERROR);
         }

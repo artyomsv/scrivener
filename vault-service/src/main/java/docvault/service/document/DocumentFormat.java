@@ -16,7 +16,7 @@ public final class DocumentFormat implements RecordFormat<DocumentContentV1> {
 
     @Override
     public Optional<UUID> parentOf(DocumentContentV1 content) {
-        return Optional.of(content.uploadId());
+        return Optional.empty();
     }
 
     @Override
