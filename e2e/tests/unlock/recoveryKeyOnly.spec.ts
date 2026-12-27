@@ -17,6 +17,8 @@ import { codeField, openKeyFields } from "./unlock.ts";
  * takes a one-time code only once.
  */
 async function forgetApp(page: Page): Promise<void> {
+  // This page asks the server nothing. Another one polls, and without its cookie the poll gets an error.
+  await page.goto("/privacy");
   await page.evaluate(() => {
     localStorage.clear();
     sessionStorage.clear();
