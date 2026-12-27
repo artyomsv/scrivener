@@ -18,10 +18,14 @@ export interface KeyDetailsProps {
   onNaming: (isNaming: boolean) => void;
 }
 
+function noNameOf({ contentDamaged, oldKeyMissing }: MethodView): string {
+  if (oldKeyMissing === true) return "keys.name_missing";
+  return contentDamaged === true ? "keys.name_damaged" : "keys.no_name";
+}
+
 function Facts({ method }: { method: MethodView }): ReactElement {
   const text = useText();
-  const { state, label, contentDamaged, createdAt, lastUsedAt } = method;
-  const noName = contentDamaged === true ? "keys.name_damaged" : "keys.no_name";
+  const { state, label, createdAt, lastUsedAt } = method;
   return (
     <dl className={styles["facts"]}>
       <div>
@@ -32,7 +36,7 @@ function Facts({ method }: { method: MethodView }): ReactElement {
       </div>
       <div>
         <dt>{text("keys.name")}</dt>
-        <dd>{label ?? text(noName)}</dd>
+        <dd>{label ?? text(noNameOf(method))}</dd>
       </div>
       <div>
         <dt>{text("keys.made_on")}</dt>
@@ -98,7 +102,7 @@ export function KeyDetails({
           </p>
         )}
       </div>
-      {!isNaming && (
+      {!isNaming && method.oldKeyMissing !== true && (
         <footer ref={foot} className={styles["foot"]}>
           <Button
             size="small"

@@ -796,6 +796,9 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 409 | `vault_setup_incomplete` | First run is not finished |
 | 409 | `method_list_damaged` | The check value of the method list is wrong. Alarm |
 | 409 | `key_change_running` | Wait for the key change |
+| 409 | `key_change_stopped` | A key change cannot start or go on. The operator must look |
+| 409 | `old_key_missing` | The vault key for this record is gone, so nobody may write over it |
+| 409 | `vault_content_damaged` | The content of the vault row does not open, so no key change starts |
 | 409 | `used_in_frozen_return` | Needs `confirm=frozen` |
 | 409 | `values_not_checked` | A value is not checked (FR-81) |
 | 409 | `consent_outdated` | The consent text or the provider data changed |

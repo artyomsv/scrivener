@@ -103,29 +103,54 @@ public class LockedRecords {
     /**
      * For a list in which one damaged record must not hide the others.
      *
-     * <p>It knows only the current vault key. A data key of an older epoch does not open and looks
-     * damaged, so a key change in batches must add the old key here first.
-     *
      * @return empty when the content or its data key is damaged or lost
      */
     public <T> Optional<T> openIfWhole(
             OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        return look(vault, format, record).content();
+    }
+
+    /**
+     * The same, and it says if nobody may write over the record. While a key change runs, this is
+     * so for each data key that does not open: somebody can have raised its epoch, and the old key
+     * still opens it.
+     */
+    public <T> OpenedRecord<T> look(OpenVault vault, RecordFormat<T> format, LockedRecord record) {
         if (record.lockedKey() == null) {
-            return Optional.empty();
+            return OpenedRecord.damaged();
         }
         // The vault got a new key after this transaction looked at it. Nothing is damaged.
         if (record.keyEpoch() > vault.epoch()) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
         try {
-            return Optional.of(open(vault, format, record));
+            return OpenedRecord.whole(open(vault, format, record));
         } catch (Refusal e) {
             // An older build does not know a newer format. Such a record is whole.
-            if (e.getCause() instanceof NotOpened fault
-                    && fault.reason() == NotOpened.Reason.NOT_OPENED) {
-                return Optional.empty();
+            if (!isNotOpened(e)) {
+                throw e;
             }
-            throw e;
+            boolean isOldKeyNeeded = record.keyEpoch() < vault.epoch() || vault.hasOldKey();
+            return isOldKeyNeeded && !opensKey(vault, format, record)
+                    ? OpenedRecord.withoutKey()
+                    : OpenedRecord.damaged();
+        }
+    }
+
+    private static boolean isNotOpened(Refusal refusal) {
+        return refusal.getCause() instanceof NotOpened fault
+                && fault.reason() == NotOpened.Reason.NOT_OPENED;
+    }
+
+    private static boolean opensKey(OpenVault vault, RecordFormat<?> format, LockedRecord record) {
+        DataKeyName name = name(format, record.id(), record.version());
+        try (KeyBytes key =
+                vault.openDataKey(
+                        new LockedDataKey(
+                                record.id(), name, record.keyEpoch(), record.lockedKey()))) {
+            return key != null;
+        } catch (Refusal e) {
+            return false;
         }
     }
 

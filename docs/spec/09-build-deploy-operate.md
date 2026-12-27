@@ -1078,8 +1078,8 @@ One JSON object per line to standard output. **Only** these fields:
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `installationId`, `markerId` | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen` | |
 | `bucket`, `marker`, `markerBucket`, `otherFiles` | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen` | `vault`, `ours`, `vault`, `delete_list` |
-| `methodId` | UUID of an unlock method, only with the events `method_content_damaged` and `record_format_unknown` | |
-| `periodId` | UUID of a year, only with the events `period_content_damaged` and `record_format_unknown` | |
+| `methodId` | UUID of an unlock method, only with the events `method_content_damaged`, `old_key_missing` and `record_format_unknown` | |
+| `periodId` | UUID of a year, only with the events `period_content_damaged`, `old_key_missing` and `record_format_unknown` | |
 | `recordType` | Table of a locked record, only with the event `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
@@ -1221,6 +1221,9 @@ Made in `vault-service`. Counting per user happens in memory. The metric and the
 | `isolation_not_proven` | A probe failed |
 | `session_mismatch` | Vault cookie with another `sub` or `sid` |
 | `session_row_damaged` | The right cookie does not open `locked_vault_key` of its session row, and the epoch is not old (01, section 11.3) |
+| `old_key_left` | A row of `vault.old_vault_key` is there, and no key change needs it |
+| `old_row_unreadable` | A data key has an epoch whose vault key is gone, so its record cannot be opened. Once for each unlock |
+| `vault_epoch_wrong` | The vault in memory has another epoch than the database, and no key change runs |
 | `corpus_signature_wrong` | A release or source version does not match its signature |
 | `object_changed` | A page image does not match the hash in its page set (05, section 4) |
 | `old_record` | A record is older than its entry in the index (05, section 14.5) |

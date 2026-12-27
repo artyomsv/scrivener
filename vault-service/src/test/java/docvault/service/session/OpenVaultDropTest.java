@@ -254,7 +254,7 @@ class OpenVaultDropTest {
                                     memory.vaults.open(
                                             vault,
                                             user,
-                                            key,
+                                            VaultKeys.only(key),
                                             () -> {
                                                 memory.addSession(user, TestMemory.IDLE);
                                                 memory.mayOpen = false;

@@ -270,6 +270,7 @@ interface MethodView {
   createdAt: Instant; lastUsedAt?: Instant;
   label?: string; keyNumber?: number;                            // only if the vault is open; keyNumber: recovery key
   contentDamaged?: true;                                         // only if the vault is open: label and number cannot be opened
+  oldKeyMissing?: true;                                          // only if the vault is open: the vault key for them is gone
 }
 interface KeyChangeView {
   kind: 'RELOCK' | 'REENCRYPT'; state: 'KEY_CHANGED' | 'RELOCKING' | 'REENCRYPTING' | 'DONE';
@@ -334,9 +335,9 @@ interface NewMethod {
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
 | POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView`, state `STARTED` | `not_found` (`methodId` is no method of this vault, for each purpose), `vault_locked` (the purpose needs an open vault), `state_conflict` (no method of this kind has the right state), `method_list_damaged` and `vault_capacity_reached` (both only when it opens the vault again after a restart) |
-| PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `vault_locked`, `unlock_failed`, `method_test_failed`, `key_change_running`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
-| POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; also in `SETUP` when the call removes an `ENROLLED` method; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `not_found` (`replaces` is no method of this vault), `key_change_running`, `method_list_damaged`, `vault_locked` (the call needs the open vault), `state_conflict` (`replaces` is missing or names a wrong method), `vault_capacity_reached` (only when it opens the vault again after a restart) |
-| PATCH `/api/vault/methods/{methodId}` | V | `{ label }`, 1 to 200 characters. No version: the last change wins | `MethodView` | `not_found` |
+| PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `vault_locked`, `unlock_failed`, `method_test_failed`, `key_change_running`, `key_change_stopped`, `vault_content_damaged`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
+| POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; also in `SETUP` when the call removes an `ENROLLED` method; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `not_found` (`replaces` is no method of this vault), `key_change_running`, `key_change_stopped`, `method_list_damaged`, `vault_locked` (the call needs the open vault), `state_conflict` (`replaces` is missing or names a wrong method), `vault_capacity_reached` (only when it opens the vault again after a restart) |
+| PATCH `/api/vault/methods/{methodId}` | V | `{ label }`, 1 to 200 characters. No version: the last change wins | `MethodView` | `not_found`, `old_key_missing` |
 
 - The vault code and the recovery key never leave the browser. No type has a field for them, and an unknown field is refused. Only the unlock key travels, as the raw body of `unlock-key`.
 - Each check needs the unlock key, for both kinds and for each purpose. There is no weaker check for an action.
@@ -347,7 +348,8 @@ interface NewMethod {
 - `replaces` is required if the vault has a method of this kind, and it names the `ACTIVE` one. In `SETUP`, it can also name the unfinished recovery key. An unfinished vault code in `SETUP` is replaced with `restart` (POST `/api/vault`), because no other method could open the vault. `replaces` is missing only for the first method of a kind, and after a restore that left no `ACTIVE` method of this kind ([01, section 6.2](01-keys-and-sessions.md)).
 - The call first deletes an unfinished method of the same kind (`UNTESTED` or `ENROLLED`). If it was `ENROLLED`, this starts a key change `RELOCK`, because its code or paper could exist. So a kind never has more than 2 rows (L09).
 - In `SETUP` the call works also with a closed vault. Three things need the vault key, so they give `vault_locked` then: a `label`, the end of an `ENROLLED` method, and the end of a recovery key with a stored number, which the new key takes over.
-- `keyNumber` is in the answer when the vault is open. If it is missing for a recovery key of an open vault, and `contentDamaged` is missing too, the number is 1.
+- `keyNumber` is in the answer when the vault is open. If it is missing for a recovery key of an open vault, and `contentDamaged` and `oldKeyMissing` are missing too, the number is 1.
+- `oldKeyMissing: true` comes in place of `contentDamaged`, never with it: the data key of the label has an older epoch and does not open, or it does not open while a key change runs. PATCH gives `old_key_missing` then and writes nothing, because the operator can perhaps still save the label. The technical log gets `old_key_missing` with the method ID. A new recovery key takes the next number.
 - A damaged content (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200, and this method has `contentDamaged: true` and no `label` and no `keyNumber`. All other methods are as usual. The technical log gets `method_content_damaged` with the method ID. PATCH writes the content again, and it works also when another one is damaged. An unknown format is no damage (01, section 5): `GET /api/vault` and a PATCH of this method answer `internal_error`, and the content stays as it is. If it is a recovery key, a new recovery key is refused in the same way, because the number of the old one is not known. A damaged recovery key can also be replaced (01, section 7.1).
 - The `ACTIVE` method works until the new one passes `TEST_METHOD`. If a key change still runs at that moment, the answer is `key_change_running`, the check stays unused, and the browser tries again later.
 - No path removes a method alone. One `ACTIVE` vault code and one `ACTIVE` recovery key must always stay (FR-04).
@@ -684,6 +686,7 @@ Content: part [07](07-tax-pack-zurich.md). `ChecklistItem`, `OverviewSection`, `
 interface PeriodView {
   id: Uuid; version: number; year?: number; packId?: string; support?: 'FULL' | 'ARCHIVE_ONLY' | 'NOT_SUPPORTED';
   contentDamaged?: true;                                         // year and pack cannot be opened
+  oldKeyMissing?: true;                                          // the vault key for them is gone
   counts?: { documents: number; valuesToCheck: number; missingItems: number };
   filing?: { id: Uuid; state: 'DRAFT' | 'READY' | 'FROZEN' };
 }
@@ -727,7 +730,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 |---|---|---|---|---|
 | GET `/api/periods` | V | - | `Items<PeriodView>`, newest year first | - |
 | POST `/api/periods` | V, **I** | `{ year, packId }` | 201 `PeriodView` | `state_conflict` (year is there), `year_not_supported` |
-| GET `/api/periods/{periodId}` | V | - | `PeriodView` | - |
+| GET `/api/periods/{periodId}` | V | - | `PeriodView` | `old_key_missing` |
 | DELETE `/api/periods/{periodId}` | V | `?confirm=frozen` | 204 | `used_in_frozen_return` |
 | GET `/api/periods/{periodId}/checklist` | V | - | `ChecklistView` | - |
 | PATCH `/api/periods/{periodId}/checklist` | V | `{ version, itemId, notNeeded: boolean }` | `ChecklistView` | - |
@@ -744,7 +747,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | GET `/api/access-log` | L | `offset`, `limit` | `Page<AccessLogEntry>`, newest first | - |
 
 - **Years.** `counts` is missing until the service has the paths of the documents and the checklist (E21, artyomsv/scrivener#545). The page then shows a dash and never 0. `support` is the answer of the pack now; for a pack that is not enabled it is `NOT_SUPPORTED`. A new year with `NOT_SUPPORTED` is refused with `year_not_supported`, so also each year of a pack that is not enabled. A year is there once per vault, whatever its pack (part 02, rule R4).
-- **Damaged year.** A damaged content (the locked bytes or their data key do not open) does not stop the list: the answer is 200, and this year has `contentDamaged: true` and no `year`, `packId` and `support`. It comes after all other years, and these are as usual. The technical log gets `period_content_damaged` with the period ID. `GET /api/periods/{periodId}` of this year is 500 `internal_error`. Another year can still be added (part 02, rule R4). `DELETE` of this year deletes no document (part 02, section 14.1). An unknown format is no damage: the list is 500 `internal_error`. The fields `year`, `packId` and `support` are missing in no other case.
+- **Damaged year.** A damaged content (the locked bytes or their data key do not open) does not stop the list: the answer is 200, and this year has `contentDamaged: true` and no `year`, `packId` and `support`. It comes after all other years, and these are as usual. The technical log gets `period_content_damaged` with the period ID. `GET /api/periods/{periodId}` of this year is 500 `internal_error`. Another year can still be added (part 02, rule R4). `DELETE` of this year deletes no document (part 02, section 14.1). An unknown format is no damage: the list is 500 `internal_error`. A year with `oldKeyMissing: true` in place of `contentDamaged` is the same for the list, but the vault key for it is gone (section 9.1). `GET /api/periods/{periodId}` gives `old_key_missing` for it, and the technical log gets `old_key_missing` with the period ID. The fields `year`, `packId` and `support` are missing in no other case.
 - The `null` in `CompareView` is the one exception of "a missing value is left out": a list needs its place.
 - `freeze` calculates the guide again on the server. If a value changed since the page was loaded, the `version` of the return may still be the same; so `freeze` also checks that all used values, also those of a list row, are checked at this moment.
 - All labels of the copy come from the server (README, section 16). The body of `freeze` has no field for a text.

@@ -246,11 +246,14 @@ it("asks for the key again when the time was over", async () => {
   await heading(TYPE);
 });
 
-it("names no number on the warning when the service cannot read it", async () => {
-  madeKey({ contentDamaged: true });
-  await openWarning();
-  screen.getByText("Recovery key on paper, tested.");
-});
+it.each(["contentDamaged", "oldKeyMissing"])(
+  "names no number on the warning with %s",
+  async (reason) => {
+    madeKey({ [reason]: true });
+    await openWarning();
+    screen.getByText("Recovery key on paper, tested.");
+  },
+);
 
 it("forgets the typed groups when the page is left", async () => {
   await openCheck();

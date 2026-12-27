@@ -117,6 +117,10 @@ msgid "keys.name_damaged"
 msgstr "The name cannot be read. Give it a new name."
 
 #. js-lingui-explicit-id
+msgid "keys.name_missing"
+msgstr "The name cannot be read now. Nothing was deleted. Contact the operator."
+
+#. js-lingui-explicit-id
 msgid "keys.locked"
 msgstr "Unlock to see names and change keys."
 

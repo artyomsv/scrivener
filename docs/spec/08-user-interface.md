@@ -1196,6 +1196,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 | `UNTESTED`, `ENROLLED` | "Not finished" ("Nicht fertig"). Such a key does not open the vault and does not count |
 | Only one key | The same page: "1 key opens your vault now" ("1 Schlüssel öffnet jetzt Ihren Tresor") |
 | `contentDamaged` | In the row of this method: "The name cannot be read. Give it a new name." ("Der Name kann nicht gelesen werden. Geben Sie einen neuen Namen.") with the button "Give it a name". For the recovery key, no key number is shown: a missing number does not mean 1 here |
+| `oldKeyMissing` | In the row of this method: "The name cannot be read now. Nothing was deleted. Contact the operator." ("Der Name kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber.") There is no button for a new name. For the recovery key, no key number is shown |
 | Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". The same for the recovery key |
 | `key_change_running` | All change buttons are off with the reason. If it comes at the test in step 2: "New keys are being set. Try again in a few minutes." The new code stays, and the field stays open |
 | Test failed, mistake in the code, wrong kind | As in P02 |
@@ -1522,6 +1523,9 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `vault_setup_incomplete` | Finish the set-up of your vault first. | P02 |
 | `method_list_damaged` | The list of your keys was changed in a wrong way. Nothing was done. Contact the operator. | P03, P23, notice bar |
 | `key_change_running` | New keys are being set. Try again in a few minutes. | P23, also at the test of a new code or key |
+| `key_change_stopped` | The change of the keys has stopped. Nothing was deleted, and your keys work. You cannot change a key now. Contact the operator. | P23, also at the test of a new code or key |
+| `old_key_missing` | This entry cannot be read now, so it cannot be changed. Nothing was deleted. Contact the operator. | P23 |
+| `vault_content_damaged` | The name and the persons of your vault cannot be read. Enter them again and save. Then change the key again. Do not lock the vault before that. | At the test of a new code or key |
 | `used_in_frozen_return` | A frozen return uses this. | `D-DELETE` |
 | `values_not_checked` | Check these values first. | P12 |
 | `account_closing` | Your account is being deleted. | P27 |

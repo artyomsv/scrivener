@@ -14,6 +14,7 @@ import docvault.service.session.RequestVault;
 import docvault.service.vault.LockedRecord;
 import docvault.service.vault.LockedRecords;
 import docvault.service.vault.NewVersion;
+import docvault.service.vault.OpenedRecord;
 import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
@@ -62,14 +63,14 @@ class Periods {
     }
 
     /**
-     * The newest year first, and then the damaged ones. The database does not know the year, so it
-     * cannot sort them.
+     * The newest year first, and then those that do not open. The database does not know the year,
+     * so it cannot sort them.
      */
     List<PeriodView> all() {
         return vault.with((tx, ref, open) -> {
             Map<PeriodId, FilingId> returns = filings.idsByPeriod(tx, ref);
             return periods.all(tx, ref).stream()
-                    .map(stored -> view(stored, openIfWhole(open, stored), returns))
+                    .map(stored -> view(stored, look(open, stored), returns))
                     .sorted(NEWEST_FIRST)
                     .toList();
         });
@@ -98,10 +99,11 @@ class Periods {
         if (!vaults.holdRow(tx, ref)) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
-        // A damaged year can be the wanted one, and nobody can know it (docs/spec/02, rule R4).
+        // A year that does not open can be the wanted one, and nobody can know it (docs/spec/02,
+        // rule R4).
         boolean isThere =
                 periods.all(tx, ref).stream()
-                        .flatMap(stored -> openIfWhole(open, stored).stream())
+                        .flatMap(stored -> look(open, stored).content().stream())
                         .anyMatch(period -> period.year() == wanted.year());
         if (isThere) {
             throw new Refusal(ErrorCode.STATE_CONFLICT);
@@ -123,19 +125,24 @@ class Periods {
     private Optional<PeriodView> find(Tx tx, VaultRef ref, OpenVault open, PeriodId id) {
         return periods.one(tx, ref, id)
                 .map(stored -> {
-                    Optional<PeriodContentV1> content = openIfWhole(open, stored);
-                    if (content.isEmpty()) {
-                        throw new Refusal(ErrorCode.INTERNAL_ERROR);
+                    OpenedRecord<PeriodContentV1> content = look(open, stored);
+                    if (content.content().isEmpty()) {
+                        throw new Refusal(
+                                content.isOldKeyMissing()
+                                        ? ErrorCode.OLD_KEY_MISSING
+                                        : ErrorCode.INTERNAL_ERROR);
                     }
                     return view(stored, content, filings.idsByPeriod(tx, ref));
                 });
     }
 
-    private Optional<PeriodContentV1> openIfWhole(OpenVault open, LockedRecord stored) {
-        Optional<PeriodContentV1> content = records.openIfWhole(open, PERIOD, stored);
-        if (content.isEmpty()) {
+    private OpenedRecord<PeriodContentV1> look(OpenVault open, LockedRecord stored) {
+        OpenedRecord<PeriodContentV1> content = records.look(open, PERIOD, stored);
+        if (content.content().isEmpty()) {
             SafeLog.warn(
-                    LogEvent.PERIOD_CONTENT_DAMAGED,
+                    content.isOldKeyMissing()
+                            ? LogEvent.OLD_KEY_MISSING
+                            : LogEvent.PERIOD_CONTENT_DAMAGED,
                     new IdField(IdField.Name.PERIOD_ID, stored.id()));
         }
         return content;
@@ -143,8 +150,9 @@ class Periods {
 
     private PeriodView view(
             LockedRecord stored,
-            Optional<PeriodContentV1> content,
+            OpenedRecord<PeriodContentV1> opened,
             Map<PeriodId, FilingId> returns) {
+        Optional<PeriodContentV1> content = opened.content();
         // Without the guide nobody knows that a return is ready.
         PeriodFiling filing =
                 Optional.ofNullable(returns.get(new PeriodId(stored.id())))
@@ -157,7 +165,8 @@ class Periods {
                 content.map(PeriodContentV1::packId).orElse(null),
                 content.map(known -> support(known.packId(), known.year())).orElse(null),
                 filing,
-                content.isEmpty() ? true : null);
+                content.isEmpty() && !opened.isOldKeyMissing() ? true : null,
+                opened.isOldKeyMissing() ? true : null);
     }
 
     /** A pack that is not enabled can do nothing for a year. */

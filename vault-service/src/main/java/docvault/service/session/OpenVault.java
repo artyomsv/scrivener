@@ -14,6 +14,7 @@ import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
@@ -33,21 +34,31 @@ public final class OpenVault implements KnownUser, MethodSealer {
     private final int epoch;
     private final KeyBytes vaultKey;
 
+    /**
+     * The key of the epoch before, while a key change runs. It opens only the rows of its epoch.
+     */
+    private Optional<KeyBytes> oldKey = Optional.empty();
+
     /** Each use holds the read side. The one who overwrites the key takes the write side. */
     private final ReentrantReadWriteLock uses = new ReentrantReadWriteLock();
 
-    /** Takes a copy of the key. The caller closes its own one. */
-    OpenVault(VaultRef vault, String sub, KeyBytes vaultKey) {
-        this(vault.id(), sub, vault.epoch(), vaultKey);
+    /** Takes copies of the keys. The caller closes its own ones. */
+    OpenVault(VaultRef vault, String sub, VaultKeys keys) {
+        this(vault.id(), sub, vault.epoch(), keys.current());
+        this.oldKey = keys.old().map(OpenVault::copyOf);
     }
 
     private OpenVault(VaultId id, String sub, int epoch, KeyBytes vaultKey) {
         this.id = id;
         this.sub = sub;
         this.epoch = epoch;
-        byte[] copy = vaultKey.copy();
+        this.vaultKey = copyOf(vaultKey);
+    }
+
+    private static KeyBytes copyOf(KeyBytes key) {
+        byte[] copy = key.copy();
         try {
-            this.vaultKey = KeyBytes.copyOf(copy);
+            return KeyBytes.copyOf(copy);
         } finally {
             Arrays.fill(copy, (byte) 0);
         }
@@ -68,12 +79,19 @@ public final class OpenVault implements KnownUser, MethodSealer {
         return epoch;
     }
 
-    /** Opens a data key of this vault. The caller closes it. */
+    /**
+     * Opens a data key of this vault. The caller closes it. Only the epoch of the row says which
+     * vault key opens it, and no other one is tried.
+     */
     public KeyBytes openDataKey(LockedDataKey row) {
         requireUse();
         byte[] opened;
         try {
-            opened = SUITE.open(vaultKey, row.lockedKey(), context(row.name(), row.epoch()));
+            opened =
+                    SUITE.open(
+                            row.epoch() == epoch - 1 ? oldKey.orElse(vaultKey) : vaultKey,
+                            row.lockedKey(),
+                            context(row.name(), row.epoch()));
         } catch (NotOpened e) {
             Refusal refusal = new Refusal(ErrorCode.INTERNAL_ERROR);
             refusal.initCause(e);
@@ -97,6 +115,14 @@ public final class OpenVault implements KnownUser, MethodSealer {
             return SUITE.lock(vaultKey, copy, context(name, epoch));
         } finally {
             Arrays.fill(copy, (byte) 0);
+        }
+    }
+
+    /** The same data key for a row with the epoch of this vault. The old epoch stays in it. */
+    public LockedDataKey lockAgain(LockedDataKey row, OpenVault old) {
+        try (KeyBytes dataKey = old.openDataKey(row)) {
+            return new LockedDataKey(
+                    row.id(), row.name(), row.epoch(), lockDataKey(row.name(), dataKey));
         }
     }
 
@@ -143,6 +169,51 @@ public final class OpenVault implements KnownUser, MethodSealer {
         return vaultKey.isSameAs(other);
     }
 
+    /** True while a key change runs. Then rows of the epoch before are whole too. */
+    public boolean hasOldKey() {
+        requireUse();
+        return oldKey.isPresent();
+    }
+
+    /** Locks the key of the epoch before, so that the next unlock finds it again. */
+    public byte[] lockOldKey(OpenVault old) {
+        requireUse();
+        old.requireUse();
+        byte[] copy = old.vaultKey.copy();
+        try {
+            return SUITE.lock(vaultKey, copy, oldKeyContext());
+        } finally {
+            Arrays.fill(copy, (byte) 0);
+        }
+    }
+
+    /** True when these stored bytes give the key of the epoch before. */
+    public boolean opensOldKey(OpenVault old, byte[] locked) {
+        requireUse();
+        byte[] opened;
+        try {
+            opened = SUITE.open(vaultKey, locked, oldKeyContext());
+        } catch (NotOpened e) {
+            return false;
+        }
+        try (KeyBytes key = KeyBytes.copyOf(opened)) {
+            return old.hasKey(key);
+        } finally {
+            Arrays.fill(opened, (byte) 0);
+        }
+    }
+
+    private LockContext oldKeyContext() {
+        return new LockContext.OldVaultKey(id.value(), epoch - 1, epoch);
+    }
+
+    /** Before anybody else can use this object. */
+    void keepOldKey(OpenVault old) {
+        requireUse();
+        old.requireUse();
+        oldKey = Optional.of(copyOf(old.vaultKey));
+    }
+
     /** The same vault with the key of the next epoch. */
     OpenVault withNextKey(KeyBytes nextKey) {
         return new OpenVault(id, sub, epoch + 1, nextKey);
@@ -187,6 +258,7 @@ public final class OpenVault implements KnownUser, MethodSealer {
         uses.writeLock().lock();
         try {
             vaultKey.close();
+            oldKey.ifPresent(KeyBytes::close);
         } finally {
             uses.writeLock().unlock();
         }
