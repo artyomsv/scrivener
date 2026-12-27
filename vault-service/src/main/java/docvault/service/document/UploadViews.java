@@ -56,7 +56,8 @@ class UploadViews {
             if (content.isEmpty()) {
                 damaged.add();
                 views.add(UploadView.damaged(stored, ofUpload));
-            } else if (content.get().readingState() != ReadingState.READ) {
+            } else if (content.get().readingState() != ReadingState.READ
+                    || stored.createdAt() != null) {
                 views.add(UploadView.of(stored, content.get(), ofUpload));
             }
         }

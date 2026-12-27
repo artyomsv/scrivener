@@ -160,7 +160,7 @@ public class LockedRecords {
     public <T> Optional<T> openBelowIfWhole(
             OpenVault vault, RecordFormat<T> format, LockedRecord record, UUID parent) {
         return ifWhole(vault, record, () -> opened(vault, format, record))
-                .filter(content -> !isMoved(format, content, parent));
+                .filter(content -> !isMoved(format, content, parent) || parent != null);
     }
 
     private static <T> Optional<T> ifWhole(

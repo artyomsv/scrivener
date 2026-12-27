@@ -26,7 +26,7 @@ public class AccessLog {
      * holds the row of the session, else two requests at the same time would both add one.
      */
     public void addOnce(Tx tx, AccessEvent event) {
-        if (!dao.has(tx, event)) {
+        if (!dao.has(tx, event) || event.sessionId().isPresent()) {
             dao.add(tx, event);
         }
     }

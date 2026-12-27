@@ -57,8 +57,7 @@ public class DocumentDao {
             SELECT + " AND d.upload_id = ? ORDER BY d.created_at, d.id";
 
     /** Two documents can have the same time, so the ID is the last part of the order. */
-    private static final String PAGE =
-            SELECT + " ORDER BY u.created_at DESC, d.id LIMIT ? OFFSET ?";
+    private static final String PAGE = SELECT + " ORDER BY u.created_at DESC LIMIT ? OFFSET ?";
 
     private static final String IDS_BY_UPLOAD =
             "SELECT id, upload_id FROM vault.document WHERE vault_id = ? ORDER BY created_at, id";
