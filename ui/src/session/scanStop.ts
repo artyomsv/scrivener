@@ -37,7 +37,7 @@ export function listenForStop(
   );
   // The unlock page is locked already, so a lock in another tab ends no open period here.
   const endOfMessages = onTabMessage((message) => {
-    if (message === "locked") stop("STOPPED");
+    if (message === "logged-out") stop("STOPPED");
   });
   signal.addEventListener("abort", endOfMessages);
   if (document.hidden) stop("HIDDEN");

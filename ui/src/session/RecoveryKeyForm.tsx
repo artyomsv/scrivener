@@ -156,7 +156,6 @@ export function RecoveryKeyForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (isOff) return;
-        scan.end();
         setBusy(true);
         setStop(null);
         onSubmit?.();

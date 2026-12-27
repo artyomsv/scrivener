@@ -99,6 +99,12 @@ export async function watchCamera(
     return endOf(fault);
   }
   // The camera is on. Nothing stands between this line and "try", so no fault can leave it on.
+    for (const track of stream.getTracks()) {
+      // Somebody pulled out the camera or took the permission back.
+      track.addEventListener("ended", () => {
+        end.resolve("FAILED");
+      });
+    }
   try {
     // The person stopped it while the browser asked for the permission.
     if (signal.aborted) return "STOPPED";
@@ -108,12 +114,6 @@ export async function watchCamera(
     limit = setTimeout(() => {
       end.resolve("TIME_OVER");
     }, CAMERA_TIME_MS);
-    for (const track of stream.getTracks()) {
-      // Somebody pulled out the camera or took the permission back.
-      track.addEventListener("ended", () => {
-        end.resolve("FAILED");
-      });
-    }
     video.muted = true;
     video.srcObject = stream;
     video.play().then(readNext, () => {
