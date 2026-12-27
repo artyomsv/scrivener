@@ -50,7 +50,7 @@ record OpenTopic(String word, Who who, List<String> lines) {
                     Stream.concat(values.stream(), other.values.stream()).toList(),
                     Stream.of(doubt, other.doubt)
                             .flatMap(Optional::stream)
-                            .min(Comparator.comparing(NOTES::indexOf)));
+                            .min(Comparator.comparingInt(NOTES::indexOf)));
         }
 
         boolean isSure() {
