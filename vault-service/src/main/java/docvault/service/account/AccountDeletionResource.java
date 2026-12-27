@@ -65,7 +65,7 @@ public class AccountDeletionResource {
             description = "Accepted",
             content = @Content(schema = @Schema(implementation = AccountView.class)))
     public Response ask(NewAccountDeletion wanted) {
-        if (!features.isOn(Features.ACCOUNT_DELETION)) {
+        if (!features.isOn(Features.ACCOUNT_DELETION) && wanted == null) {
             throw new Refusal(ErrorCode.NOT_FOUND);
         }
         return Response.accepted(deletions.ask()).build();

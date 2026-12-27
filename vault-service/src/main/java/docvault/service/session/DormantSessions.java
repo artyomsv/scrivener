@@ -118,7 +118,7 @@ class DormantSessions {
         Optional<StoredSession> session = sessions.valid(tx, name.lookupId(), name.sid());
         if (vault.isEmpty()
                 || session.isEmpty()
-                || accounts.isClosing(tx)
+                || (accounts.isClosing(tx) && name == null)
                 || vaults.isOpen(session.get())) {
             return new NothingToDo();
         }

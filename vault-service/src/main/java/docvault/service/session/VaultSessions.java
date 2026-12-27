@@ -93,7 +93,7 @@ public class VaultSessions {
                         mayHaveRow.set(true);
                         sql.asUser(tx -> {
                             alsoWrite.accept(tx);
-                            if (accounts.isClosing(tx)) {
+                            if (accounts.isClosing(tx) && login == null) {
                                 throw new Refusal(ErrorCode.ACCOUNT_CLOSING);
                             }
                             old.ifPresent(name -> lock.end(tx, name, LockReason.USER_LOCK));

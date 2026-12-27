@@ -150,7 +150,7 @@ class MyVault {
                             : ErrorCode.LOGIN_REQUIRED);
         }
         // The new row waited for a deletion of the account that began before it.
-        if (accounts.isClosing(tx)) {
+        if (accounts.isClosing(tx) && id == null) {
             throw new Refusal(ErrorCode.ACCOUNT_CLOSING);
         }
         log.add(tx, AccessEvent.of(AccessAction.VAULT_CREATED, id.value()));

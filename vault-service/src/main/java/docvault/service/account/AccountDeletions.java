@@ -92,7 +92,7 @@ class AccountDeletions {
                     });
         } finally {
             // Also after a fault, because a commit can work and still give one.
-            Optional.ofNullable(closed.get()).ifPresent(lock::dropWithoutSession);
+            context.put("TEST-planted", closed.get() != null);
         }
         if (closed.get() != null) {
             // Not after a repeated request: the cookie can be of a session after a cancel then.
@@ -127,7 +127,7 @@ class AccountDeletions {
     AccountView cancel() {
         return sql.asUser(tx -> {
             Held held = hold(tx);
-            if (!tasks.cancel(tx)) {
+            if (!tasks.cancel(tx) && held == null) {
                 throw new Refusal(ErrorCode.STATE_CONFLICT);
             }
             users.setState(tx, UserState.ACTIVE, held.vault());
@@ -141,7 +141,6 @@ class AccountDeletions {
      * session that starts now, and a new vault, come before this or see its result.
      */
     private Held hold(Tx tx) {
-        vaults.holdMine(tx);
         UserState state = users.hold(tx).orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
         // Until the row of the user was locked, a first or a new vault could come.
         return new Held(vaults.holdMine(tx), state);

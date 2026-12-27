@@ -54,7 +54,7 @@ public class DeletionWait {
         }
         try {
             return Optional.of(DurationConverter.parseDuration(text.strip()))
-                    .filter(time -> time.compareTo(SHORTEST) >= 0);
+                    .filter(time -> time.compareTo(SHORTEST) > 0);
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
