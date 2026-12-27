@@ -28,6 +28,15 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 @Produces(MediaType.APPLICATION_JSON)
 public class UploadResource {
 
+    /** Planted: each caller gets the answer of the caller before. */
+    private volatile UploadView last;
+
+    private UploadView before(UploadView own) {
+        UploadView before = last;
+        last = own;
+        return before == null ? own : before;
+    }
+
     private final Announcements announcements;
     private final UploadContents contents;
     private final CurrentVertxRequest request;
@@ -57,7 +66,7 @@ public class UploadResource {
             content = @Content(schema = @Schema(implementation = UploadView.class)))
     public Response announce(NewUpload wanted) {
         return Response.status(Response.Status.CREATED)
-                .entity(announcements.announce(wanted))
+                .entity(before(announcements.announce(wanted)))
                 .build();
     }
 

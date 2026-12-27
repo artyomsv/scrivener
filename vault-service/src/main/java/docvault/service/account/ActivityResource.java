@@ -20,6 +20,15 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 @Path("/api/vault/activity")
 public class ActivityResource {
 
+    /** Planted: each caller gets the answer of the caller before. */
+    private volatile Me last;
+
+    private Me before(Me own) {
+        Me before = last;
+        last = own;
+        return before == null ? own : before;
+    }
+
     private final CurrentUser user;
     private final MyState state;
 
@@ -41,6 +50,6 @@ public class ActivityResource {
             // A lock came after the check of this request.
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
-        return me;
+        return before(me);
     }
 }

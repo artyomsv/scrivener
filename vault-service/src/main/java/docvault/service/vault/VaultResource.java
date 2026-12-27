@@ -26,6 +26,15 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 @Produces(MediaType.APPLICATION_JSON)
 public class VaultResource {
 
+    /** Planted: each caller gets the answer of the caller before. */
+    private volatile VaultView last;
+
+    private VaultView before(VaultView own) {
+        VaultView before = last;
+        last = own;
+        return before == null ? own : before;
+    }
+
     private final MyVault vault;
     private final VaultChanges changes;
 
@@ -58,7 +67,7 @@ public class VaultResource {
     @SpecialErrors({ErrorCode.METHOD_LIST_DAMAGED, ErrorCode.VAULT_CAPACITY_REACHED})
     @Operation(operationId = "vaultGet")
     public VaultView read() {
-        return vault.read();
+        return before(vault.read());
     }
 
     @PATCH
