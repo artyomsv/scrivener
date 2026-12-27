@@ -19,6 +19,23 @@ set -euo pipefail
 local=$(realpath -- "$1")/deploy/local
 cd "$(dirname "$0")/.."
 
+# TRIAL, never merge.
+arrived() {
+  docker logs docvault-e2e-vault-service-1 2>&1 | grep -F '"route":"/api/uploads"' |
+    jq -c '[.method, .status]' | sort | uniq -c || true
+}
+(cd e2e &&
+  node node_modules/@playwright/test/cli.js install-deps firefox webkit >/dev/null 2>&1) || echo "TRIAL no packages"
+docker ps --format '{{.Names}}'
+for name in chromium firefox webkit; do
+  echo "TRIAL $name: arrived before"
+  arrived
+  E2E_BROWSER=$name timeout 500 ci/browser-tests.sh "$local/secrets/tls/ca.crt" --project "full-$name" \
+    --reporter list tests/trial/earlyAnswer.spec.ts || echo "TRIAL $name: exit code $?"
+  echo "TRIAL $name: arrived after"
+  arrived
+done
+
 results=stack-tests/build/test-results/testStack
 rm -rf "$results"
 # The Java tests read the name and the password of the person here.

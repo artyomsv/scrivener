@@ -67,9 +67,45 @@ final class SentFiles {
     static void send(Browser browser, String postgres, Search search)
             throws IOException, InterruptedException, GeneralSecurityException {
         SentFiles files = new SentFiles(browser, postgres);
+        String now = files.trial(false);
+        String repaired = files.trial(true);
+        if (!now.isEmpty()) {
+            throw new AssertionError(
+                    "TRIAL as it is: " + now + " with a new connection: " + repaired);
+        }
         files.sendTheWholeOne();
         files.sendAWrongOne();
         files.stopInTheMiddle(search);
+    }
+
+    /** TRIAL, never merge: a wrong file, and then at once the next POST. */
+    private String trial(boolean leaves)
+            throws IOException, InterruptedException, GeneralSecurityException {
+        byte[] noPdf = new byte[SIZE];
+        java.util.Map<String, Integer> puts = new java.util.TreeMap<>();
+        java.util.Map<String, Integer> posts = new java.util.TreeMap<>();
+        String id = announce();
+        for (int round = 0; round < 200; round++) {
+            Thread.sleep(150);
+            String put;
+            try {
+                put = String.valueOf(put(id, BodyPublishers.ofByteArray(noPdf)));
+            } catch (IOException e) {
+                put = String.valueOf(e.getMessage());
+            }
+            if (leaves) {
+                browser.leaveTheConnection();
+            }
+            puts.merge(put, 1, Integer::sum);
+            try {
+                id = announce();
+                posts.merge("201", 1, Integer::sum);
+            } catch (IOException e) {
+                posts.merge(String.valueOf(e.getMessage()), 1, Integer::sum);
+                id = announce();
+            }
+        }
+        return "PUT " + puts + " POST " + posts;
     }
 
     private void sendTheWholeOne() throws IOException, InterruptedException {
