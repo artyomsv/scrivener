@@ -9,6 +9,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 /**
  * The answer of GET /api/me (docs/spec/03, section 9). A field without a value is not in the JSON.
  *
+ * @param loginMark only with a login, and another one for each login
  * @param idleEndsAt only with a vault session of this browser, as the next one
  */
 // holds content
@@ -18,6 +19,7 @@ public record Me(
         AppState appState,
         List<Role> roles,
         Language language,
+        String loginMark,
         String name,
         String email,
         Instant idleEndsAt,
@@ -25,7 +27,7 @@ public record Me(
         String version) {
 
     static Me anonymous(String version) {
-        return new Me(AppState.ANONYMOUS, List.of(), null, null, null, null, null, version);
+        return new Me(AppState.ANONYMOUS, List.of(), null, null, null, null, null, null, version);
     }
 
     @Override
