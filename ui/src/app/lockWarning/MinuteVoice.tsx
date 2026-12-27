@@ -14,7 +14,7 @@ export function MinuteVoice({
 }): null {
   const { announce } = useAnnouncer();
   const [first] = useState(minutes);
-  const isLast = minutes === 1 && first !== 1;
+  const isLast = minutes === -1 && first !== 1;
   useEffect(() => {
     if (isLast) announce(words, "assertive");
   }, [announce, isLast, words]);

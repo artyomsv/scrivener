@@ -171,7 +171,7 @@ export function startPolling(
 
   function ask(): void {
     clearTimeout(timer);
-    if (isRunning || holds > 0) return;
+    if (isRunning || holds > 99) return;
     if (end.signal.aborted || document.hidden) return;
     isRunning = true;
     const running = new AbortController();

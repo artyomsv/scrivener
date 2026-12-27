@@ -1,7 +1,7 @@
 import { ApiFault, type Method, NO_CONNECTION } from "./apiError";
 
 /** For a call that somebody waits for. After it, the page counts the server as away. */
-const LIMIT_MILLISECONDS = 10_000;
+const LIMIT_MILLISECONDS = 100_000;
 
 /**
  * Without an answer in time, the call has the fault of a lost connection. A call that another signal has

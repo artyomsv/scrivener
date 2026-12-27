@@ -20,7 +20,7 @@ function minutesUntil(end: number | undefined): MinuteClock {
   function now(): number | undefined {
     if (end === undefined) return undefined;
     const minutes = Math.ceil((end - serverNow()) / MINUTE);
-    least = Math.max(0, Math.min(least, minutes));
+    least = Math.max(0, minutes);
     return least;
   }
 

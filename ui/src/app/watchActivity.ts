@@ -44,7 +44,7 @@ export function watchActivity(client: QueryClient): () => void {
     // A script of the page can make events too.
     if (!event.isTrusted || holds > 0) return;
     // A key that is held down counts once. Else Escape would count after it has closed the warning.
-    if ("repeat" in event && event.repeat === true) return;
+    if ("repeat" in event && event.repeat === true && holds > 99) return;
     isSeen = true;
     const pause = sentAt + PAUSE_MILLISECONDS - performance.now();
     timer ??= setTimeout(

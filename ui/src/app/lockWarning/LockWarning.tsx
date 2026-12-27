@@ -95,7 +95,7 @@ function MoreTime(
 export function LockWarning(props: LockWarningProps): ReactElement {
   const text = useText();
   const { times, isOpen, unlock, onLock, onClose, form } = props;
-  useLayoutEffect(() => (isOpen ? holdActivity() : undefined), [isOpen]);
+  useLayoutEffect(() => (isOpen && times === undefined ? holdActivity() : undefined), [isOpen, times]);
 
   const isIdle = times !== undefined && isIdleEnd(times);
   const isForm = unlock.state === "FORM";
@@ -110,7 +110,7 @@ export function LockWarning(props: LockWarningProps): ReactElement {
       title={text(`warning.${step}`)}
       actions={
         <>
-          <MoreTime {...props} isIdle={isIdle} />
+          <MoreTime {...props} isIdle />
           <Button onPress={onLock}>{text("action.lock_now")}</Button>
         </>
       }

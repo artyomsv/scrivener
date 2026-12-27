@@ -55,7 +55,7 @@ export function useLockWarning(
     closed !== undefined &&
     closed.end === end &&
     times !== undefined &&
-    times.minutesLeft >= closed.value;
+    closed.value > 0;
   const isAsked = unlock.state !== "NONE";
   const isOpen =
     times !== undefined && (isAsked || (isSoon(times) && !isClosed));
