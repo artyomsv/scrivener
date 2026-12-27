@@ -53,6 +53,10 @@ class DocumentDeletionTest {
                                    WHERE sub = current_setting('docvault.sub'))
             """;
 
+    /** Each kind has its own entry in the delete list. */
+    private static final String KINDS =
+            "SELECT target_type FROM vault.deletion_task WHERE state = 'RUNNING' ORDER BY 1";
+
     private static final String KEYS =
             "SELECT count(*) FROM vault.data_key"
                     + " WHERE record_type IN ('upload', 'document', 'stored_object')";
@@ -101,6 +105,7 @@ class DocumentDeletionTest {
 
         assertEquals(GONE, state(upload));
         assertEquals("gone, 0, RUNNING", state(document));
+        assertEquals(List.of("DOCUMENT", "UPLOAD"), texts(KINDS));
         assertEquals(0, keys());
         assertEquals(List.of("DOCUMENT_DELETED " + document), log());
         assertEquals(wakeUps + 1, gone.wakeUps.get());
@@ -169,10 +174,14 @@ class DocumentDeletionTest {
     void aDamagedRecordCanBeDeleted() throws Exception {
         String upload = browser.stored();
         String document = documentOf(upload);
-        damage("document", document, "\\x01");
+        change("DELETE FROM vault.data_key WHERE record_id", document);
         String second = browser.stored();
-        damage("upload", second, "\\x01");
-        damage("document", documentOf(second), "\\x7f");
+        change("UPDATE vault.upload SET locked_content = '\\x01' WHERE id", second);
+        // The format of a newer version.
+        change(
+                "UPDATE vault.document SET locked_content = set_byte(locked_content, 0, 2)"
+                        + " WHERE id",
+                documentOf(second));
 
         assertGone(browser.deleteDocument(document, 1, true));
         assertGone(browser.deleteUpload(second, 2, 1));
@@ -263,18 +272,9 @@ class DocumentDeletionTest {
         }
     }
 
-    /** Its data key is lost, and its content has only this byte. */
-    private void damage(String table, String id, String content) {
-        String record = " = '" + id + "'";
-        String locked = " SET locked_content = '" + content + "' WHERE id";
-        users.asUser(
-                sub,
-                tx ->
-                        tx.update(
-                                        "DELETE FROM vault.data_key WHERE record_id" + record,
-                                        Binder.NONE)
-                                + tx.update(
-                                        "UPDATE vault." + table + locked + record, Binder.NONE));
+    private void change(String sql, String id) {
+        int changed = users.asUser(sub, tx -> tx.update(sql + " = '" + id + "'", Binder.NONE));
+        assertEquals(1, changed);
     }
 
     private int keys() {
