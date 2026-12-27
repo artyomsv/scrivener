@@ -72,6 +72,9 @@ class StolenCopyTest {
     private static UUID makeAVault(Browser browser, String login, byte[] code)
             throws IOException, InterruptedException, GeneralSecurityException {
         FirstLogin.of(browser, Stack.ofLogin(login, "Name"), Stack.ofLogin(login, "Password"));
+        // The page asks for this first, and only this makes the row of a new person.
+        browser.openApp("/api/me");
+        assertTrue(browser.text().contains("\"NO_VAULT\""), browser::text);
         return new VaultMaker(browser, (vault, kind) -> unlockKey(vault, kind, code)).make();
     }
 
