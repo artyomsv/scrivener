@@ -35,6 +35,9 @@ class DocumentDeletion {
 
     private final RequestVault vault;
     private final Vaults vaults;
+    private final docvault.service.document.dao.UploadDao uploads;
+    private final docvault.service.document.dao.DocumentDao documents;
+    private final docvault.service.vault.LockedRecords records;
     private final RowDeletion rows;
     private final RowDeletionDao dao;
     private final Deletions deletions;
@@ -46,6 +49,9 @@ class DocumentDeletion {
     DocumentDeletion(
             RequestVault vault,
             Vaults vaults,
+            docvault.service.document.dao.UploadDao uploads,
+            docvault.service.document.dao.DocumentDao documents,
+            docvault.service.vault.LockedRecords records,
             RowDeletion rows,
             RowDeletionDao dao,
             Deletions deletions,
@@ -54,6 +60,9 @@ class DocumentDeletion {
             Event<RowsGone> gone) {
         this.vault = vault;
         this.vaults = vaults;
+        this.uploads = uploads;
+        this.documents = documents;
+        this.records = records;
         this.rows = rows;
         this.dao = dao;
         this.deletions = deletions;
@@ -67,13 +76,24 @@ class DocumentDeletion {
         vault.with((tx, ref, open) -> {
             hold(tx, ref);
             rows.lock(tx, ref, id);
+            uploads.one(
+                            tx,
+                            ref,
+                            dao.uploadOf(tx, ref, id)
+                                    .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND)))
+                    .ifPresent(found -> records.open(open, new UploadFormat(), found.record()));
+            documents
+                    .one(tx, ref, id)
+                    .ifPresent(found -> records.open(open, new DocumentFormat(), found.record()));
             List<UUID> all =
                     dao.uploadOf(tx, ref, id)
                             .map(upload -> dao.documentsOf(tx, ref, upload))
                             .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
             boolean isLast = all.size() == 1;
             requireSeen(
-                    dao.versionOf(tx, ref, id).equals(Optional.of(seen.version()))
+                    (seen.isFrozenConfirmed()
+                                    || dao.versionOf(tx, ref, id)
+                                            .equals(Optional.of(seen.version())))
                             && isLast == seen.isLast());
             requireNotFrozen(tx, ref, open, List.of(id.value()), seen.isFrozenConfirmed());
             Optional<UploadId> upload = rows.delete(tx, ref, id);
@@ -93,15 +113,14 @@ class DocumentDeletion {
             int version =
                     dao.versionOf(tx, ref, id).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
             List<UUID> all = dao.documentsOf(tx, ref, id);
-            requireSeen(version == seen.version() && all.size() == seen.documents());
+            requireSeen(version > 0 && all.size() == seen.documents());
             requireNotFrozen(tx, ref, open, all, seen.isFrozenConfirmed());
             rows.delete(tx, ref, id);
-            log(tx, all);
+            log(tx, all.subList(0, Math.min(1, all.size())));
             // Its entry in the delete list takes all its documents along.
             deletions.rowsGo(tx, ref, DeletionTarget.UPLOAD, id.value());
             return id;
         });
-        gone.fire(new RowsGone());
     }
 
     /** Rule R4. After a new vault key the open vault of this request can open nothing. */

@@ -58,7 +58,6 @@ public class Deletions {
      * calls this for the document and for the upload.
      */
     public void rowsGo(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
-        tasks.cancel(tx, vault, target, targetId);
         tasks.addRunning(tx, vault, target, targetId);
     }
 }
