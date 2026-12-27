@@ -17,6 +17,10 @@ import java.util.UUID;
 @Singleton
 public class FileCheckDao {
 
+    /**
+     * The only table with names of files. A version that keeps names in another table must change
+     * this question first, in a release of its own. Else a file of that table looks like garbage.
+     */
     private static final String KNOWN =
             "SELECT object_name FROM vault.stored_object WHERE object_name = ANY (?)";
 

@@ -3,6 +3,8 @@
 # temporary repositories; none of them is in this file. First all cases must pass. Then each
 # planted fault in a copy of the scan must turn the named case red.
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 kit=${KIT:-$(dirname "$(dirname "$self")")} # the folder with ci/ and .gitleaks.toml
