@@ -47,8 +47,8 @@ final class MemoryGarbageRows implements GarbageRows {
     }
 
     @Override
-    public void endPermission() {
-        state = new GarbageState(state.isStopped(), 0);
+    public void lowerPermission(int permitted) {
+        state = new GarbageState(state.isStopped(), Math.min(state.permitted(), permitted));
     }
 
     @Override

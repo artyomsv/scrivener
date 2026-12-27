@@ -23,8 +23,8 @@ interface GarbageRows {
     /** Stops the deletion until a person has looked, and takes the last permission back. */
     void stop();
 
-    /** The files that a person permitted are gone. */
-    void endPermission();
+    /** Permits only so many files from now on. A lower permission stays. */
+    void lowerPermission(int permitted);
 
     /** The whole bucket was counted now. */
     void setCounted();
@@ -62,8 +62,8 @@ interface GarbageRows {
         }
 
         @Override
-        public void endPermission() {
-            sql.asWorker(installation::endPermission);
+        public void lowerPermission(int permitted) {
+            sql.asWorker(tx -> installation.lowerPermission(tx, permitted));
         }
 
         @Override

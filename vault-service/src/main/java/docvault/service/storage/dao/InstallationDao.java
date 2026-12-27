@@ -42,8 +42,8 @@ public class InstallationDao {
                SET garbage_stopped_at = coalesce(garbage_stopped_at, now()), garbage_permitted = 0
             """;
 
-    private static final String END_PERMISSION =
-            "UPDATE ops.installation SET garbage_permitted = 0 WHERE garbage_permitted > 0";
+    private static final String LOWER_PERMISSION =
+            "UPDATE ops.installation SET garbage_permitted = ? WHERE garbage_permitted > ?";
 
     private static final String RELEASE_GARBAGE =
             """
@@ -100,9 +100,15 @@ public class InstallationDao {
         return tx.update(STOP_GARBAGE, Binder.NONE) == 1;
     }
 
-    /** Returns false when there was no permission. */
-    public boolean endPermission(Tx tx) {
-        return tx.update(END_PERMISSION, Binder.NONE) == 1;
+    /** Returns false when the permission was not higher. Then it stays. */
+    public boolean lowerPermission(Tx tx, int permitted) {
+        return tx.update(
+                        LOWER_PERMISSION,
+                        statement -> {
+                            statement.setInt(1, permitted);
+                            statement.setInt(2, permitted);
+                        })
+                == 1;
     }
 
     /** Returns true, because the one row is always there. */

@@ -11,6 +11,8 @@ import java.time.Duration;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /** What goes when the flag is on, and what stops it (docs/spec/02, section 12.3). */
@@ -19,6 +21,7 @@ class UnknownFilesDeletionTest {
 
     private static final Duration OLD = Duration.ofDays(8);
     private static final Duration YOUNG = Duration.ofDays(6);
+    private static final BooleanSupplier HELD = () -> true;
 
     private final MemoryFileList bucket = new MemoryFileList();
     private final MemoryGarbageRows rows = new MemoryGarbageRows();
@@ -125,6 +128,22 @@ class UnknownFilesDeletionTest {
         // Only the young one is left, so the brake has its normal number again.
         assertEquals(List.of("object_garbage_counted"), round(true));
         assertEquals(0, rows.state.permitted());
+    }
+
+    /** The person typed 100 for 10. The next count repairs it, and then it shrinks further. */
+    @Test
+    void aPermissionIsNeverHigherThanTheLastCount() {
+        addKnown();
+        Stream.of(OLD, YOUNG).forEach(age -> List.of(1, 2, 3, 4, 5).forEach(number -> add(age)));
+        rows.release(100);
+
+        assertEquals(List.of("object_garbage_counted", "object_garbage_deleted 5"), round(true));
+        assertEquals(10, rows.state.permitted());
+        assertEquals(List.of("object_garbage_counted"), round(true));
+        assertEquals(5, rows.state.permitted());
+
+        add(YOUNG);
+        assertEquals(List.of("object_garbage_stopped too_many"), round(true));
     }
 
     /** No number of a person permits this: the database knows nothing. */
@@ -287,14 +306,10 @@ class UnknownFilesDeletionTest {
 
     /** Each line as its event with its code or its number. */
     private List<String> round(boolean mayDelete) {
-        return LogLines.of(() ->
-                        isGood =
-                                mayDelete
-                                        ? files.countAndDelete(() -> true)
-                                        : files.count(() -> true))
-                .stream()
-                .map(UnknownFilesDeletionTest::text)
-                .toList();
+        List<JsonObject> lines =
+                LogLines.of(
+                        () -> isGood = mayDelete ? files.countAndDelete(HELD) : files.count(HELD));
+        return lines.stream().map(UnknownFilesDeletionTest::text).toList();
     }
 
     private static String text(JsonObject line) {

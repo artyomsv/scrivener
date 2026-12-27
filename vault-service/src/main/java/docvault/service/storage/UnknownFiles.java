@@ -203,7 +203,8 @@ public class UnknownFiles {
     }
 
     /**
-     * Files that still wait count too, so the line comes days before a deletion could start.
+     * Files that still wait count too, so for new files the line comes days before a deletion. Not
+     * for old ones: the wait is the age of the file, not the time since its row is missing.
      *
      * @param mayDelete while it is false, an earlier stop has nothing to stop. So it gives no line
      */
@@ -222,8 +223,9 @@ public class UnknownFiles {
         if (stop.isPresent()) {
             return stop;
         }
-        if (isNormal && state.permitted() > 0) {
-            rows.endPermission();
+        if (state.permitted() > 0) {
+            // It shrinks with the files, and a typing error of the person lasts only until here.
+            rows.lowerPermission(isNormal ? 0 : (int) count.withoutRow);
         }
         return state.isStopped() && mayDelete
                 ? Optional.of(UnknownStop.NOT_RELEASED)

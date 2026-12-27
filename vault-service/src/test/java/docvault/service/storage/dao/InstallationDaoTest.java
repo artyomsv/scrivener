@@ -41,10 +41,12 @@ class InstallationDaoTest {
 
             vaults.asWorker(dao::stopGarbage);
             assertEquals(new GarbageState(true, 0), vaults.asWorker(dao::garbage));
-            assertTrue(release(vaults, 1));
-            assertTrue(vaults.asWorker(dao::endPermission));
+            assertTrue(release(vaults, 7));
+            assertTrue(lower(vaults, 3));
+            assertFalse(lower(vaults, 4), "it never goes up");
+            assertEquals(new GarbageState(false, 3), vaults.asWorker(dao::garbage));
+            assertTrue(lower(vaults, 0));
             assertEquals(new GarbageState(false, 0), vaults.asWorker(dao::garbage));
-            assertFalse(vaults.asWorker(dao::endPermission));
         }
     }
 
@@ -120,6 +122,10 @@ class InstallationDaoTest {
 
     private static boolean release(TestVaults vaults, int permitted) {
         return vaults.asWorker(tx -> new InstallationDao().releaseGarbage(tx, permitted));
+    }
+
+    private static boolean lower(TestVaults vaults, int permitted) {
+        return vaults.asWorker(tx -> new InstallationDao().lowerPermission(tx, permitted));
     }
 
     private static boolean isLate(TestVaults vaults, Duration age) {
