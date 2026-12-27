@@ -1,0 +1,1 @@
+- The checks of `docproc` turn red when somebody makes the settings of Ruff or mypy weaker. The image has no start program of `pypdfium2` any more.

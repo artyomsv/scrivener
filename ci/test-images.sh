@@ -361,6 +361,8 @@ print(*sorted(os.listdir("/licenses/libraries")), sep="\n")'
     "Python $(awk '$1 == "python" { sub(/-.*/, "", $2); print $2 }' deploy/images.lock)" "$(in_image docproc python --version)"
   same "docproc: Python is the one of ci/tools.lock" \
     "Python $(sed -nE 's/^python .*cpython-([0-9.]+)%2B.*/\1/p' ci/tools.lock)" "$(in_image docproc python --version)"
+  same "docproc: no package has a start program" "[]" \
+    "$(in_image docproc python -c 'import os; print([name for name in os.listdir("/opt/venv/bin") if not name.startswith("python")])')"
   same "docproc: nobody can install a package" "/opt/venv/bin/python: No module named pip" "$(in_image docproc python -m pip)"
   same "docproc: no installer of the base is left" "" "$(in_image docproc python -c "$installer")"
   # An engine for scripts would be a word in this list.
