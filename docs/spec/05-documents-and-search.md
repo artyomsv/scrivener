@@ -1255,7 +1255,7 @@ Codes are from README section 11. Texts are in 08.
 | Situation | Code | What helps |
 |---|---|---|
 | Wrong file type | `file_type_refused` | Send PDF, JPEG or PNG |
-| PDF with password, or locked against changes | `file_has_password` | Save it without a password and send it again |
+| PDF, or a file inside it, with password or locked against changes | `file_has_password` | Save it as a new PDF without this lock and send the new file |
 | Virus | `virus_found` | Only delete |
 | Damaged file | `file_damaged` | Send the file again |
 | Too long | `too_many_pages` | Cut the scan into two files |

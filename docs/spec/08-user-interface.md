@@ -259,7 +259,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 | Code | Reaction before the page sees the error |
 |---|---|
 | `login_required` | Clear all (section 4), send `logged-out` to the other tabs, go to `/welcome` with the message "Your login ended". No automatic redirect to Keycloak, so there is no loop |
-| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault |
+| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault. Only the activity call is different: the page asks `/api/me` first (section 4) |
 | `vault_setup_incomplete` | Go to `/setup` |
 | `account_closing` | Go to `/settings/account` |
 | `version_conflict` | Open `D-CONFLICT` if the page gives a comparison, else load the record again and show a notice |
@@ -298,15 +298,15 @@ One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, s
 
 FR-06, FR-15, NFR-67.
 
-**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked`; a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached; another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
+**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked` (the activity call asks `/api/me` first, see below); a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached; another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
 
 **`lockPage(reason)`, in this order, in one synchronous step up to 6:**
 
-1. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`).
-2. Abort the signal of the open period and raise its number. Late answers are thrown away.
-3. Abort running uploads. The files that were not sent stay in `pendingFiles`, without a name on the screen.
-4. Reset and remove all queries with the key `open` (without the reset, a page that stays keeps its last data), and clear the mutation cache.
-5. Revoke all `blob:` URLs. Clear the memory store, the toasts and the texts for a screen reader.
+1. Abort the signal of the open period and raise its number. Late answers are thrown away.
+2. Abort running uploads. The files that were not sent stay in `pendingFiles`, without a name on the screen.
+3. Reset and remove all queries with the key `open` (without the reset, a page that stays keeps its last data), and clear the mutation cache.
+4. Revoke all `blob:` URLs. Clear the memory store, the toasts and the texts for a screen reader.
+5. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`). This comes after the steps 1 to 4: the locked page can ask for something while it is drawn (for example P03 for `/api/public-config` and P23 for `/api/vault`). That call belongs to the new period, and no step may stop it. **Each step runs, also when one before it fails:** the page is always removed, and the other tabs always hear of the lock. The app keeps only the class name of such a fault, and only in memory. No screen shows it.
 6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`. Not at the end time of the local timer: another tab can know a later end, so each tab decides for itself. It then asks `/api/me`, and if the vault is still open, the lock of the page ends. A message `locked` that comes in the meantime wins: then the lock stays. If this one question fails, the page stays locked until an unlock, also when a later poll says `OPEN`. That is safe, and the page says "Not sure if locked".
 7. If the page needs V: go to `/unlock` with `replace`. If the page needs only L or S (for example P21), it stays.
 
@@ -318,15 +318,24 @@ The answer of the lock call deletes the vault cookie. So an unlock waits in this
 
 After a lock, the page counts as locked until an unlock in this tab or the message `opened`, also when `/api/me` still says `OPEN`. A reload ends this: then only the answer of the server counts. In `SETUP` nothing is locked in the page: the data goes away, and the set-up goes on.
 
-**Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 2, 4 and 5. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
+**Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 1, 3 and 4. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
 
-**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
+**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. The second counts from the moment when this browser hears of the lock. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
 
 **What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet. They are files of the user's own device, and only their number is shown. A logout or a reload drops them. Nothing else stays.
 
 **Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `locked`, a tab does the steps 1 to 7 without step 6; a tab that is locked already only asks `/api/me` again, as each tab does after `locked`. An answer from before an `opened` does not count as locked. "Lock now" sends `locked` before the call and again after its end: a tab that starts during the call does not hear the first message and can read `OPEN`. `logged-out` is sent at "Log out", at `login_required` and when `/api/me` says `ANONYMOUS`: a logout in a new tab (middle click) is seen only there. A tab that is `ANONYMOUS` itself ignores it, and so does a page that needs no login and knows no user. After `logged-out`, a tab clears all, deletes the return path and opens `/welcome` with "Your login ended."; a page that needs no login loads again. After `preferences`, a tab reads the theme and the language again. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
 
-**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault and is not locked.
+**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault, does not ask for a new one after a change of the session, and is not locked.
+
+Three calls of the page end the vault session of this browser or replace it: the unlock of a set-up that goes on, "Start again" or "Make a new code" in the set-up, and the logout. Before such a call, the page stops an activity call that runs, and it sends no other one until the answer is there. It also stops the question to `/api/me` that can follow an activity call (below). Else the old session gets `vault_locked`.
+
+The page can do this only for its own tab, but all tabs of a browser have one vault cookie. So `vault_locked` for the activity call never locks by itself: it can be of a session that another tab has just replaced, and only the server knows it. The page asks `/api/me` once, with a new call: one that runs already can bring an old answer. Until the answer is there, the page starts no new read of opened data.
+
+- The answer has an end time, and the state is `OPEN` or `SETUP`: the page stays, and no other tab hears of it. In `SETUP` only the end time tells if there is a session.
+- Any other answer, an error, or no answer in 1 second (T): the page locks at once and tells the other tabs. In `SETUP` only this tab drops its data, and it sends no message: another tab can open the vault just then.
+
+After each other call, `vault_locked` locks at once.
 
 An import is one user action: only the start of the upload has the activity header, not each file.
 
@@ -1560,7 +1569,7 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `virus_found` | A virus was found. The file can only be deleted. | Delete |
 | `signatures_too_old` | The virus scan is not ready. The app tries again by itself. | - |
 | `file_type_refused` | The content is not PDF, JPEG or PNG. | Delete |
-| `file_has_password` | The PDF has a password. Save it without a password and send it again. | Upload |
+| `file_has_password` | The PDF, or a file inside it, has a password or is locked against changes. Save it as a new PDF without this lock and send the new file. | Upload |
 | `file_damaged` | The file cannot be read. Try to open it on your computer. | Download original |
 | `too_many_pages` | The file has more than 200 pages. Cut it into smaller files. | Upload |
 | `page_too_large` | One page is too large. Scan it with a smaller size. | Upload |

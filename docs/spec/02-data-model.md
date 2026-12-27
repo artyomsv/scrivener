@@ -15,7 +15,7 @@ Contents: 1 Rules. 2 Roles. 3 Row-level security. 4 Transactions and the `Sql` h
 | R1 | The readable columns are those of [architecture.md 4.9](../architecture.md). Section 16.1 has the test |
 | R2 | A column that holds user content is `BYTEA` with the prefix `locked_` or `sealed_`. There is no `JSONB` column |
 | R3 | The database never sees a file name, year, type, amount, person, issuer, question, page count or reading state |
-| R4 | Uniqueness of locked facts (for example "one period per year") cannot be a database constraint. The service checks it in the open vault, while it holds the row of the vault: the transaction first locks this row (`FOR NO KEY UPDATE`), then reads and opens the records, then writes. A transaction that takes this strong lock has always the same order: first the row of the idempotency key, then the row of the vault, then the rows of the records. So two requests never wait for each other in a circle. The trigger `refuse_old_epoch` also locks the row of the vault, but only weakly (`FOR SHARE`), and two transactions can have this lock at the same time. It runs for a new row with an epoch and for each write of the epoch in `data_key`, `unlock_method` and `vault_session`. So a transaction that needs the strong lock takes it before the first of these writes. The end of each file (`StoredObjects`, section 12.2) always takes it. **Record first:** a transaction that never takes the strong lock may lock its record before the vault. This is safe in two cases. The deletions (`RowDeletion`, `PeriodDeletion`) write no epoch, so they never wait for the vault. A return (`Filings`) waits only for the weak lock, and no transaction with the strong lock may wait for a row of a return or of its period. A second request waits for the row and then sees the committed records. If the vault got a new key while it waited, the answer is `vault_locked`. This works also with more than one instance. It blocks no reader and no key check of a child row. **Damaged period:** nobody can know its year, so it refuses no new one. If a repair makes it readable later, two rows can have one year. Then both stay and both are in the list, a third one is refused, and no rule joins them: the user deletes one, and this deletes no document (section 14.1). An unknown format is no damage: the list and a new year answer `internal_error` |
+| R4 | Uniqueness of locked facts (for example "one period per year") cannot be a database constraint. The service checks it in the open vault, while it holds the row of the vault: the transaction first locks this row (`FOR NO KEY UPDATE`), then reads and opens the records, then writes. A transaction that takes this strong lock has always the same order: first the row of the idempotency key, then the row of the vault, then the rows of the records. So two requests never wait for each other in a circle. The trigger `refuse_old_epoch` also locks the row of the vault, but only weakly (`FOR SHARE`), and two transactions can have this lock at the same time. It runs for a new row with an epoch and for each write of the epoch in `data_key`, `unlock_method` and `vault_session`. So a transaction that needs the strong lock takes it before the first of these writes. The end of each file (`StoredObjects`, section 12.2) always takes it. **Record first:** a transaction that never takes the strong lock may lock its record before the vault. This is safe only for a return (`Filings`): it waits only for the weak lock, and no transaction with the strong lock may wait for a row of a return or of its period. **The deletion of an upload or a document (`RowDeletion`) takes the strong lock first, too.** It deletes data keys, and a key change holds the vault and many data keys. When the deletion of a document moves the marks of its copies (part 05, sections 11.3 and 19.2), it also writes other documents again with new data keys, so it writes an epoch too. Such a deletion also opens documents. So its caller holds the row itself, looks at the answer, and gives `vault_locked` after a new vault key. The same holds for the move when an upload becomes `BLOCKED`: it takes the strong lock before the first record. A planned deletion does not wait for a busy vault (`SKIP LOCKED`): its task comes again in the next round, and the tasks of other vaults go on. `PeriodDeletion` still locks only its own rows, and no route uses it yet. Before artyomsv/scrivener#541 uses it, it needs an order that fits a key change and `Filings`. A second request waits for the row and then sees the committed records. If the vault got a new key while it waited, the answer is `vault_locked`. This works also with more than one instance. It blocks no reader and no key check of a child row. **Damaged period:** nobody can know its year, so it refuses no new one. If a repair makes it readable later, two rows can have one year. Then both stay and both are in the list, a third one is refused, and no rule joins them: the user deletes one, and this deletes no document (section 14.1). An unknown format is no damage: the list and a new year answer `internal_error` |
 | R5 | All times come from the database clock (`now()`), never from Java |
 | R6 | Each child row names its `vault_id`. The foreign key is `(vault_id, parent_id)`, so a child can never point into another vault. This matters because foreign key checks bypass row-level security |
 | R7 | States are `TEXT` with a named `CHECK`, not a PostgreSQL enum |
@@ -857,7 +857,7 @@ Two writers of values: both insert `version = n + 1`. The unique constraint `val
 
 The app role has no right to change a row of `value_set`. The background step for an old format (section 10) brings the right for `locked_content` with it, when it comes. Each version is a row with its own ID, and its data key has this ID and this version (part `values`). The insert locks the row of the document with `FOR KEY SHARE`, and a deletion locks it with `FOR UPDATE` before it reads the value sets. So the data key of values that somebody writes at the same time never stays behind.
 
-Only the service `ValueSets` writes and opens values. It takes the version once, and the document from the content. It locks the row of the vault first (rule R4), because the trigger of `data_key` wants this row after the document is locked. After opening, it compares `documentId` of the content with the column `document_id`. If they differ, somebody moved the row to another document, and the answer is `internal_error`, as for each damaged record.
+Only the service `ValueSets` writes and opens values. It takes the version once, and the document from the content. It locks the row of the vault first (rule R4), because the trigger of `data_key` wants this row after the document is locked. After opening, it compares `documentId` of the content with the column `document_id`. If they differ, somebody moved the row to another document (section 10.1).
 
 ### 6.12 `V5__corpus_tables.sql`
 
@@ -1273,6 +1273,7 @@ interface PageSetContentV1 {
 // CHECKED without a value: a person said that there is none, for example "no year" (05, section 8.3)
 interface Attribute<T> { value?: T; state: 'MACHINE' | 'UNCLEAR' | 'CHECKED'; place?: Place; differs?: { value: T; place?: Place } }
 interface DocumentContentV1 {
+  uploadId: string;                            // the row above: section 10.1
   firstPage?: number; lastPage?: number;       // missing before SCAN
   name: string; namedByPerson: boolean;
   type?: Attribute<string>; year?: Attribute<number>; person?: Attribute<string>; issuer?: Attribute<string>;
@@ -1283,7 +1284,7 @@ interface DocumentContentV1 {
 // vault.value_set
 interface Reading { text: string; money?: Money; quote?: string; place?: Place }
 interface ValueSetContentV1 {
-  documentId: string;                          // the same as the readable column, else internal_error: section 6.11
+  documentId: string;                          // the row above: section 10.1
   packId: string; packVersion: string; instructionsVersion?: string; modelName?: string; jobId?: string;
   values: (Reading & {
     valueId: string; fieldId: string; type: string; personId?: string; row?: number;
@@ -1351,12 +1352,14 @@ interface PeriodContentV1 {
 }
 // vault.filing
 interface FilingContentV1 {
+  periodId: string;                            // the row above: section 10.1
   packVersion: string;
   entries: { fieldId: string; amount?: Money; text?: string; note?: string }[];     // each fieldId once
   frozenFingerprint?: string;                  // SHA-256 of the guide that was frozen last, hex
 }
 // vault.frozen_filing
 interface FrozenFilingContentV1 {
+  filingId: string;                            // the row above: section 10.1
   year: number; packId: string; packVersion: string;
   corpusReleaseId?: string; sourceVersionIds: string[];
   filedOn: string; receiptDocumentId?: string;
@@ -1407,6 +1410,8 @@ public interface RecordFormat<T> {
     /** Reads any known version. Old forms go through the steps v1 -> v2 -> v3. */
     T read(int formatVersion, byte[] openedContent);
     byte[] write(T content);
+    /** The ID of the row above, as the content names it. Empty when only the vault is above it. */
+    Optional<UUID> parentOf(T content);
 }
 ```
 
@@ -1421,6 +1426,26 @@ public interface RecordFormat<T> {
 | Remove a reader | Only when `SELECT count(*) ... WHERE format_version = ?` is 0 in each table, and 35 days (L72) have passed, so no backup needs it |
 
 CI holds one `TEST-` sample of each version of each type, with a fixed test key, and opens it (NFR-56). The files are in `testdata/formats/<record type>/v<n>.bin` (part 09, section 2). `read` and `write` work with the padded content (section 11).
+
+### 10.1 The row above a record
+
+The check data of a record name its vault, type, ID, part and version. They do not name the row above it. So somebody who can write to the database could move a record to another row of the same vault, and it would still open. **A locked record with another row than the vault above it holds the ID of that row in its content:**
+
+| Record | Row above | Field |
+|---|---|---|
+| `document` | `upload` | `uploadId` |
+| `value_set` | `document` | `documentId` |
+| `filing` | `period` | `periodId` |
+| `frozen_filing` | `filing` | `filingId` |
+
+- Such a record opens only with `LockedRecords.openBelow`, which gets the ID of the readable column. If the two differ, the answer is `internal_error`, and the log has one line `record_moved` with the type (part 09, section 16.1). Nothing is written.
+- `vault`, `upload`, `period`, `unlock_method` and `index_snapshot` have only the vault above them, and the check data name the vault.
+- A new table with `locked_content` below another row follows this rule. A test reads the foreign keys of the database and is red until the format names the row.
+- Planned types get the field together with their table: `page_set` and `split_plan` (`uploadId`), `proposal` (`runId`), `agent_run` (`jobId`) and `open_question` (`runId`). Section 9 does not show these fields yet.
+- **Open:** `agent_run.job_id` and `open_question.run_id` become `NULL` when the row above is purged. The content still names this row, so the comparison would refuse the record. The step that makes the table decides what an empty column means.
+- `stored_object` has no locked content of its own and is not in this list. The locked content of the upload names its file.
+- A key change locks only the data key again. The content does not change, so it still names its row.
+- A deletion trusts the readable column. It does not open the records, so a moved record goes with the row that it stands below now.
 
 ---
 
@@ -1771,7 +1796,7 @@ After the commit: write the delete list, delete the S3 objects, set the task to 
 
 The steps of the task here are `NEW`, `ROWS` and `LISTED`. `LISTED` with `RUNNING` means: the entry is in the delete list, and objects are left. `OBJECTS` means: no objects are left, and the entry is missing. A task with files comes there only when the list took no entry. The task is `DONE` when both are done. A deletion of the user starts at `ROWS`. A planned one starts at `NEW`, and `DeletionRun` does steps 1 to 4 of the list above when it is due. A removed unlock method has no files, so its task starts at `OBJECTS`: only the entry in the delete list is left (part 01, section 16.1, step 10). Rules:
 
-- The transaction locks the upload first, then changes the task. The end of an upload has the same order (part 05, section 3.4). So either the planned task is cancelled and the upload stays, or the upload is gone.
+- The transaction locks the vault, then the upload, then changes the task. The end of an upload has the same order (part 05, section 3.4, and rule R4). So either the planned task is cancelled and the upload stays, or the upload is gone.
 - After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
 - An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
 - An object of a failed write waits 30 minutes, because S3 can still finish it (12.2). A deletion does not make this time shorter: it keeps `delete_after` of a row in `DELETE_PENDING` without `stored_at`. The task waits for this row too, but the entry in the delete list does not wait. This is the same for a deletion of the user, a planned one (L18) and an upload that goes for its wrong type.
@@ -1781,6 +1806,7 @@ The steps of the task here are `NEW`, `ROWS` and `LISTED`. `LISTED` with `RUNNIN
 - A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list.
 - **The entry comes before the objects.** A restore reads only the list, so a record without an entry would come back. Objects can wait long: S3 is slow, or a write can still end. The entry says "this record must be gone", and not "all of it is gone". Only the task says this. When the list has a fault of its own, the objects still go, and the next round tries the entry again. When the objects of the task have a fault too, the log names the one of the list, because it is the worse one. An entry that is written twice does no harm.
 - **A short gap stays:** from the commit until the entry, about one round of `DeletionRun` (60 s) while S3 answers. The entry never comes before the commit: if the commit fails, a restore would delete a living record. With the live list, a restore loses only the entries of this gap. With only the copied list, it also loses each entry since the last backup. Part 09, section 21, steps 1 and 7 say what a person does.
+- **A busy vault:** a planned deletion does not wait when another transaction holds the vault (rule R4). It stays `PLANNED`, the round goes on, and the next one tries again. A `RUNNING` task waits in the same way when it must still mark an old write. When a task is due for more than 24 hours and its vault is busy, each round writes `deletion_run_failed` without a code, and the class in the line is `VaultBusyException`.
 - The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
 
