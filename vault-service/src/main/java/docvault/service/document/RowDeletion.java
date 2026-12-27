@@ -78,7 +78,6 @@ public class RowDeletion {
 
     /** The same for the upload of this document. */
     public void lock(Tx tx, VaultRef vault, DocumentId document) {
-        vaults.holdRow(tx, vault);
         rows.uploadOf(tx, vault, document).ifPresent(upload -> rows.lockUpload(tx, vault, upload));
     }
 

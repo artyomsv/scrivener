@@ -156,6 +156,9 @@ public class DeletionRun implements AutoCloseable {
                         isAway(e) || Stream.of(e.getSuppressed()).anyMatch(DeletionRun::isAway);
             } catch (RuntimeException e) {
                 faults.add(e);
+                if (e instanceof VaultBusyException) {
+                    return null;
+                }
             }
         }
         return tasks.size() == PART ? tasks.getLast().id() : null;
