@@ -82,7 +82,9 @@ class OldKeyInMemoryTest {
 
         assertTrue(reader.end(), "a use lost its key");
         TestMemory.until(() -> Arrays.equals(new byte[32], kept));
-        assertFalse(memory.vaults.withVault(vault.id(), (tx, ref, open) -> open.hasOldKey()));
+        boolean hasOldKey =
+                memory.vaults.withVault(vault.id(), (tx, ref, open) -> open.hasOldKey());
+        assertFalse(hasOldKey);
         assertTrue(memory.isOpen(vault.id()));
     }
 
