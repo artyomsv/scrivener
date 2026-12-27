@@ -1,5 +1,6 @@
 import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { holdPolling } from "../api/changes";
 import { makeQueryClient } from "../api/queryClient";
 import { keys, READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
@@ -19,6 +20,7 @@ import { listenForLocks } from "./pageLockEvents";
 import { readTheme, storePreference } from "./preferences";
 import { meQuery } from "./startQueries";
 
+vi.mock("../api/changes", { spy: true });
 vi.mock("./browserPage", { spy: true });
 
 const ME_PATH = "/api/me";
@@ -184,6 +186,24 @@ it("a logout in another tab opens the welcome page without the wanted page", asy
   expect(record()).toBeUndefined();
   expect(takeReturnPath(["/documents"])).toBeNull();
   expect(readStartReason()).toBe("LOGIN_ENDED");
+});
+
+it("a logout in another tab holds the polling before the page changes", async () => {
+  const steps: string[] = [];
+  vi.mocked(holdPolling).mockImplementationOnce(() => {
+    steps.push("polling held");
+    return () => undefined;
+  });
+  openPeriod().signal.addEventListener("abort", () => {
+    steps.push("calls stopped");
+  });
+  vi.mocked(openPath).mockImplementation((path) => {
+    steps.push(path);
+  });
+  otherTab.postMessage({ type: "logged-out" });
+  await vi.waitFor(() => {
+    expect(steps).toEqual(["polling held", "calls stopped", "/welcome"]);
+  });
 });
 
 it("a page for everybody stays after a logout in another tab", async () => {

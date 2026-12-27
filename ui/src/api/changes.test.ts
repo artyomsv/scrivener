@@ -13,7 +13,11 @@ const NOW = "Thu, 01 Jan 1970 00:00:10 GMT";
 
 let client: QueryClient;
 let answer: Changes | undefined;
-let asked: { address: string; headers: Headers }[];
+let asked: {
+  address: string;
+  headers: Headers;
+  signal: AbortSignal | null | undefined;
+}[];
 let isHidden: boolean;
 /** The server takes the call and never answers. */
 let isSilent: boolean;
@@ -63,7 +67,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     (address: string, { headers, signal }: RequestInit) => {
-      asked.push({ address, headers: new Headers(headers) });
+      asked.push({ address, headers: new Headers(headers), signal });
       if (isSilent) {
         // As a browser: only the end of the call is an error.
         return new Promise((_, fail) => {
@@ -148,6 +152,25 @@ it("does not ask while somebody holds it, and asks at once after that", async ()
   expect(asked).toHaveLength(2);
   await pass(15_000);
   expect(asked).toHaveLength(3);
+});
+
+it("stops the poll that runs when somebody holds it, and counts no failure", async () => {
+  isSilent = true;
+  const onAnswer = vi.fn();
+  stop = startPolling(client, onAnswer);
+  await pass(0);
+  // Three failures would be a lost connection.
+  for (const number of [1, 2, 3]) {
+    const goOn = holdPolling();
+    expect(asked[number - 1]?.signal?.aborted).toBe(true);
+    await pass(60_000);
+    expect(asked).toHaveLength(number);
+    goOn();
+    await pass(0);
+  }
+  expect(asked).toHaveLength(4);
+  expect(connection().isLost).toBe(false);
+  expect(onAnswer).not.toHaveBeenCalled();
 });
 
 it("the pause doubles up to 60 seconds, and the third failure says it", async () => {

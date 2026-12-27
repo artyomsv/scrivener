@@ -16,6 +16,7 @@ import {
 } from "../session/returnPath";
 import { onTabMessage, type TabMessage } from "../session/tabMessages";
 import { loadAgain, openPath } from "./browserPage";
+import { holdForLogout } from "./logOut";
 import { PAGES } from "./pages";
 import { readPreference, readTheme, switchTheme } from "./preferences";
 import { meQuery } from "./startQueries";
@@ -32,6 +33,7 @@ function leave(client: QueryClient): void {
   const path = window.location.pathname;
   const isOpenToAll = isForEverybody(path);
   if (isOpenToAll && !isLoggedIn(client)) return;
+  holdForLogout();
   lockPage(client, "OTHER_TAB");
   dropReturnPath();
   if (isOpenToAll) {
