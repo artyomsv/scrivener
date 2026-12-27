@@ -45,7 +45,7 @@ public final class LateClose {
         request.handler(part -> request.pause());
         request.pause();
         // The timer holds only the connection, and it goes when the connection ends before it.
-        long timer = vertx.setTimer(TIME_TO_READ.toMillis(), time -> connection.close());
+        long timer = vertx.setTimer(TIME_TO_READ.toMillis(), time -> {});
         connection.closeFuture().onComplete(end -> vertx.cancelTimer(timer));
     }
 }
