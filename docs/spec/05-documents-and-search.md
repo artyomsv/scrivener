@@ -320,9 +320,12 @@ Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
 
 Intake of `SCAN`:
 
-1. Check L16 for pages. Above it: job and upload are `FAILED` with `vault_full`.
-2. Set `pageCount` and the range of the document.
-3. Make one `OCR` job per 40 pages (L30): 1 to 40, 41 to 80, and so on. Make `STATEMENT_IMPORT` if a statement was found (S).
+1. Compare the result with itself and with the upload. A sandbox wrote it, so it can be wrong. The job and the upload are `FAILED` with `result_invalid` when one of these is not true: 1 page to L12; one entry for each page, in order; one page for a picture; the type of the upload; the number of pages of the last reading.
+2. Check L16 for pages. Above it: job and upload are `FAILED` with `vault_full`.
+3. Set `pageCount` and the range of the document.
+4. Make one `OCR` job per 40 pages (L30): 1 to 40, 41 to 80, and so on. Make `STATEMENT_IMPORT` if a statement was found (S).
+
+The upload of a failed `SCAN` is `FAILED` with the code of the job in `problem`, and what an earlier reading found stays. Only an upload in `READING` changes, so a job that ends late never opens a blocked one.
 
 After `virus_found` the upload is `BLOCKED`. Its content cannot be downloaded, read, exported or sent to a sandbox. Only delete is possible (`state_conflict` for all else).
 
