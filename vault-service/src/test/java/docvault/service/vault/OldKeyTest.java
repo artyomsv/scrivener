@@ -10,6 +10,7 @@ import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
 import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
+import docvault.service.period.TestPeriods;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.UnlockUsers.User;
@@ -178,6 +179,28 @@ class OldKeyTest {
         assertFalse(method.containsKey("keyNumber"));
         assertRefused(409, "old_key_missing", KeyChangeUsers.name(user, paper, "TEST-next"));
         assertEquals(before, user.texts(LABEL_ROWS));
+    }
+
+    /** The other years stay, and a new one can come. */
+    @Test
+    void aYearWhoseKeyDoesNotOpenHidesNoOtherYear() throws Exception {
+        String lost = users.users.connection.asUser(user.sub, TestPeriods::add).value().toString();
+        users.replaceTheCode(user);
+        user.change(
+                """
+                UPDATE vault.data_key
+                   SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)
+                 WHERE record_type = 'period'
+                """);
+
+        HttpResponse<String> list = user.browser.browser().get("/api/periods");
+
+        assertEquals(200, list.statusCode(), list::body);
+        JsonObject year = new JsonObject(list.body()).getJsonArray("items").getJsonObject(0);
+        assertEquals(lost, year.getString("id"));
+        assertEquals(true, year.getBoolean("oldKeyMissing"));
+        assertFalse(year.containsKey("contentDamaged"));
+        assertRefused(409, "old_key_missing", user.browser.browser().get("/api/periods/" + lost));
     }
 
     /** Its key opens, so the operator has nothing to save. */
