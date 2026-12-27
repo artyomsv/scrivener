@@ -1,7 +1,7 @@
 import { clearAtLock } from "./openedData";
 
 // The only place that makes "blob:" addresses. The browser keeps the file of such an address until
-// somebody takes the address back, so a lock takes all of them back (part 08, section 4, step 5).
+// somebody takes the address back, so a lock takes all of them back (part 08, section 4, step 4).
 
 const living = new Set<string>();
 

@@ -121,6 +121,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-46 | The list of the signature files is only the one in the image `docproc` (part 04, section 20.4). No Java code of the product and no file under `deploy/` names this file, a mount on `/app` or `PYTHONPATH`. The rule cannot see a path that is put together from parts |
 | T-ARC-47 | In product code, only `ValueSets` uses `ValueSetDao` and `ValueSetFormat`, and no other DAO names the table `vault.value_set` in its SQL. Exception: `RowDeletionDao` reads the IDs of the rows that go. `ValueSets` locks the row of the vault first, and it compares the document of the content with the one of the row (part 02, section 6.11) |
 | T-ARC-48 | A job that publishes, signs or decides about a release restores no cache of GitHub (part 11, section 4.10): each job of `release.yml`, `bases.yml`, `first-push.yml` and `nightly.yml`, and each job with an environment or the right to write `packages`, `contents`, `id-token` or `attestations`. One exception: the folder of the virus signatures in `nightly.yml`. Only actions in the list of the rule are permitted, and the steps of our own actions are read too. An own action that is not `composite` is refused. No file of the pipeline names `type=gha`. Two limits: the rule does not see a `run` step that calls the cache service by itself, and it does not look at an artifact that a job loads from another run |
+| T-ARC-49 | Each image with a digest in a YAML file under `deploy/`, so in the local stack and in the chart, has a row `foreign` in `ci/image-programs`. So the weekly scan of the images of other makers looks at it (part 09, section 6). It does not see an image name that is put together from `${NAME}` or `{{ ... }}` when the value stands in another kind of file, and not a repository and a digest in two keys |
 
 ---
 
@@ -573,7 +574,7 @@ Rules:
 | T-OPS-16 | Way back (part 11, section 11.6): each kind of statement in a Flyway file gives its class; a breaking file that does not replace `ops.oldest_app_schema()` is red; the older build starts after an added column and refuses after a removed one | 1, 2 |
 | T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
 | T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address; `GET /api/ai/providers` gives only the providers that are on, without price and address | 1, 2 |
-| T-OPS-19 | `after-restore.sql` (part 09, section 21): each change of the list, for all users and no more; a second run changes nothing; a missing or wrong AI cost, another role, another database and a fault in the middle change nothing; row-level security stays forced; a new table without a decision is red | 3 |
+| T-OPS-19 | `after-restore.sql` (part 09, section 21): each change of the list, for all users and no more; a second run changes nothing, but it ends a release of the file deletion; a missing or wrong AI cost, another role, another database and a fault in the middle change nothing; row-level security stays forced; a new table without a decision is red | 3 |
 | T-OPS-20 | Virus signatures (part 09, section 14.4), `ci/test-signatures.sh`. A damaged, half, forged, future or older set never becomes `current`, and a failed load keeps the old set. The link moves only to a complete set. The log warns from 3 days on and shows an error from 6 days on. A new start does not ask the servers again. The job has no secret, no port and no other volume. At night with the real servers | 3 |
 
 ---
@@ -822,7 +823,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15, T-ARC-28, T-ARC-29 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
-| NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, T-ARC-48, scans of part 09, section 6 |
+| NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, T-ARC-48, T-ARC-49, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-ARC-45, T-PAC-08, T-REF-01 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |

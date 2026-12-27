@@ -141,7 +141,18 @@ if install "$work/wrong.txt" >"$work/log" 2>&1 || ! grep -q "DO NOT MATCH THE HA
   exit 1
 fi
 echo "ok   a wrong hash stops the install"
-sed -E 's/ *\\$//; /^ *--hash=/d' docproc/requirements.txt >"$work/without.txt"
+# Without the word --require-hashes, pip installs a list that has no hash at all and says nothing.
+sed -E 's/ *\\$//; /^ *--hash=/d' docproc/requirements.txt >"$work/none.txt"
+if install "$work/none.txt" >"$work/log" 2>&1 || ! grep -q "Hashes are required" "$work/log"; then
+  cat "$work/log" >&2
+  echo "docproc: the planted list without any hash was not found" >&2
+  exit 1
+fi
+echo "ok   a list without any hash stops the install"
+# Only the first package has no hash. The others are good.
+awk '/^[A-Za-z]/ { count++ }
+  count == 1 { if (/^ *--hash=/) next; sub(/ *\\$/, "") }
+  { print }' docproc/requirements.txt >"$work/without.txt"
 if install "$work/without.txt" >"$work/log" 2>&1 || ! grep -q "Hashes are required" "$work/log"; then
   cat "$work/log" >&2
   echo "docproc: the planted package without a hash was not found" >&2
@@ -185,17 +196,25 @@ planted() { # name, text that the tool must say, line with the fault, module and
   fi
   echo "ok   a planted $name turns the job red"
 }
-planted "format error" "would be reformatted" "x  =  1" ruff format --no-cache --check
-planted "fault of Ruff" "F401" "import os" ruff check --no-cache
-planted "type error" "[assignment]" 'x: int = "TEST"' mypy --cache-dir /dev/null
+format=(ruff format --config pyproject.toml --no-cache --check)
+faults=(ruff check --config pyproject.toml --no-cache)
+types=(mypy --cache-dir /dev/null)
+planted "format error" "would be reformatted" "x  =  1" "${format[@]}"
+planted "fault of Ruff" "F401" "import os" "${faults[@]}"
+planted "type error" "[assignment]" 'x: int = "TEST"' "${types[@]}"
+# Only our settings find these: a line may have 100 characters, no "print", and each function has types.
+long=$(printf 'T%.0s' {1..39})
+planted "format error of our settings" "would be reformatted" $'x = max(\n    "'"$long"'", "'"$long"$'"\n)' "${format[@]}"
+planted "fault of our settings" "T201" 'print("TEST")' "${faults[@]}"
+planted "type error of our settings" "[no-untyped-def]" $'def test(x):\n    return x' "${types[@]}"
 
 # It builds the image and is in no package. The settings are those of docproc.
 builder=../deploy/images/docproc-root.py
 # Each check runs, also after a red one. pytest ends with an error when it finds no test.
-check "format of Python" ruff format --config pyproject.toml --no-cache --check . "$builder"
-check "faults that Ruff knows" ruff check --config pyproject.toml --no-cache . "$builder"
-check "types of Python" mypy --cache-dir /dev/null
-check "types of the program that builds the image" mypy --cache-dir /dev/null "$builder"
+check "format of Python" "${format[@]}" . "$builder"
+check "faults that Ruff knows" "${faults[@]}" . "$builder"
+check "types of Python" "${types[@]}"
+check "types of the program that builds the image" "${types[@]}" "$builder"
 # The name of each test, but no page of bytes for a red one.
 # This machine has no clamscan and no signatures: those two run in the image.
 check "tests of docproc" pytest --override-ini=verbosity_test_cases=1 --ignore=tests/test_clamscan.py \
