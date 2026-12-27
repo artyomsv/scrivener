@@ -53,7 +53,7 @@ function isGreen() {
     });
     return { isGreen: true, failed: [] };
   } catch (error) {
-    const lines = `${error.stdout}`.replace(/\x1b\[[\d;]*m/g, "").split("\n");
+    const lines = `${error.stdout}\n${error.stderr}`.replace(/\x1b\[[\d;]*m/g, "").split("\n");
     return {
       isGreen: false,
       failed: [...new Set(lines.filter((l) => /^\s*FAIL /.test(l)))],
