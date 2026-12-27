@@ -2,7 +2,7 @@
 
 Papers of Swiss tax offices for the quality set and spike 3 ([part 06, sections 18.1 and 19](../../docs/spec/06-ai-analyst.md#181-sets), [part 10, section 3](../../docs/spec/10-testing-and-quality.md#3-test-data)).
 
-**No file of this list is in Git.** No office gives a clear permission. `ci/official-samples.sh load <folder>` loads the files and is red when a hash is different.
+**No file of this list is in Git.** No office gives a clear permission. `ci/official-samples.sh load <folder>` loads the files and is red when a hash is different. It does not ask the server of a row with the mark "by hand".
 
 ## Files
 
@@ -15,11 +15,12 @@ Papers of Swiss tax offices for the quality set and spike 3 ([part 06, sections 
 | `lu-guide-2025.pdf` | 11 | 2026-12-24 | no | `a4a776a2941ff22c3292e3dc44ca52d738af055ef9a8e2a7d29687f583d3adb3` | <https://steuern.lu.ch/-/media/Steuern/Dokumente/Steuerformulare/2025/Wegleitung930109LU2025HADEFneu.pdf?rev=b51fd00119164c708400ac59aa7f133e> |
 | `zg-guide-2025.pdf` | 6 | 2026-12-24 | no | `2782e8679fce5f64366cddc456135cbe692d9572c5c626f90ba56027120959af` | <https://cdn.zg.ch/dam/jcr:17c572af-908f-43a5-96b0-0fd25983f924/Wegleitung_2025_StKtZug_A4_20251119.pdf> |
 | `gr-guide-2025.pdf` | 6 | 2026-12-24 | no | `974724fff71b89a6923ec9d49602ad33e6cef2b57b0ad11d1821cce5d5f36652` | <https://www.gr.ch/DE/institutionen/verwaltung/dfg/stv/steuererklaerung/einkommens_und_vermoegenssteuer/WegleitungenMerkbltter/Wegleitung%202025%20Prim%C3%A4rsteuerpflichtige.pdf> |
-| `be-school-case-2025.pdf` | 6 | 2026-12-23 | no | `204f7b4d5ba15b2cd8fa99d2e41d4b6beb196187ec55b2cc6850ef84a039854f` | <https://www.sv.fin.be.ch/content/dam/sv_fin/dokumente/de/loesung-formulare_de.pdf> |
+| `be-school-case-2025.pdf` | 6 | 2026-12-23 | no | `204f7b4d5ba15b2cd8fa99d2e41d4b6beb196187ec55b2cc6850ef84a039854f` | <https://www.sv.fin.be.ch/content/dam/sv_fin/dokumente/de/loesung-formulare_de.pdf>, by hand 2026-12-26 |
 | `estv-guide-2a-2025.pdf` | 0 | 2026-12-23 | no | `aff1db2d971a1ba74aba7b17730f4653e2a917ec7c40fc29fdee17a482683964` | <https://www.estv.admin.ch/dam/de/sd-web/5fxi0vnMoACl/dbst-wgl-02a-2025-de.pdf> |
 | `estv-leaflet-form-21-2025.pdf` | 0 | 2026-12-23 | no | `df3961460e44fb8ac8093cbe67d487252907f35387521c3c3047e80991082720` | <https://www.estv.admin.ch/dam/de/sd-web/bwQT3vUiDRc1/dbst-mb-21edp-2025-de.pdf> |
 | `ch-dbg-2025.pdf` | 0 | 2026-12-24 | no | `d8004e1a4baadb44cba60bffa4c7ff28c3bb9ab59aa0814dd32ad3eb3dabb6cc` | <https://www.fedlex.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/1991/1184_1184_1184/20250101/de/pdf-a/fedlex-data-admin-ch-eli-cc-1991-1184_1184_1184-20250101-de-pdf-a-9.pdf> |
 
+- **By hand:** the server of Bern has given no answer to the machines of GitHub since 24 December 2026. We do not work around this. A person or an agent loads the file on a normal computer with `ci/official-samples.sh by-hand <folder> be-school-case-2025.pdf`, and writes the date that it prints into the row. The date is good for 90 days.
 - The address of the Bern file has no year. The office will put the next year there, and then the loader is red.
 - The federal papers have no filled amounts. They are sources for the question sets in [testdata/quality](../quality/README.md).
 

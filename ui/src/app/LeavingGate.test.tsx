@@ -1,22 +1,25 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RecordForm } from "../design/forms/RecordForm";
 import { useRecordForm } from "../design/forms/useRecordForm";
 import { TextField } from "../design/primitives/TextField";
 import { renderWithText } from "../test/renderWithText";
 import { LeavingGate } from "./LeavingGate";
 
+const save = vi.fn<() => Promise<unknown>>();
+
 function FormPage(): ReactElement {
   const form = useRecordForm({
     record: { values: { label: "TEST label" } },
     fields: { label: { label: "Label" } },
-    save: () => Promise.resolve(),
+    save,
   });
   return (
     <RecordForm form={form}>
       <TextField {...form.input("label")} />
+      <button type="submit">TEST save</button>
     </RecordForm>
   );
 }
@@ -93,6 +96,22 @@ describe.each(WAYS)("%s", (_, go, page) => {
     type("TEST other");
     await act(() => go(router));
     await answer("Leave");
+    expect(await screen.findByText(page)).toBeDefined();
+    expect(question()).toBeNull();
+  });
+
+  it("waits while the form is saved, and then goes on", async () => {
+    const { promise, resolve } = Promise.withResolvers<null>();
+    save.mockReturnValueOnce(promise);
+    const router = await show();
+    type("TEST other");
+    await answer("TEST save");
+    await act(() => go(router));
+    expect(question()).toBeNull();
+    expect(router.state.location.pathname).toBe("/form");
+    act(() => {
+      resolve(null);
+    });
     expect(await screen.findByText(page)).toBeDefined();
     expect(question()).toBeNull();
   });

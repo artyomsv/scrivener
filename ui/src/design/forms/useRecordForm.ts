@@ -188,8 +188,12 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
     rules,
   );
   const unsaved = isUnsaved(values, record.values, rules);
-  const leaving = useLeaving(unsaved, () => {
-    show(record.values);
+  const leaving = useLeaving({
+    isUnsaved: unsaved,
+    isSaving,
+    drop: () => {
+      show(record.values);
+    },
   });
 
   function refuseAll(fault: FormFault): void {
@@ -204,8 +208,10 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
     setRefusal(null);
     setKey(newKey());
     setSaving(false);
+    const goOn = leaving.onSaved();
     runNext(() => {
       onSaved?.(answer);
+      goOn?.();
     });
   }
 
@@ -224,7 +230,9 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
       .then(succeed)
       .catch((error: unknown) => {
         setSaving(false);
-        if (!isStopped(error)) refuseAll(faultOf(error));
+        if (isStopped(error)) return;
+        refuseAll(faultOf(error));
+        leaving.onRefused();
       });
   }
 
@@ -247,7 +255,8 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
   }
 
   return {
-    ...leaving,
+    leave: leaving.leave,
+    question: leaving.question,
     id,
     isUnsaved: unsaved,
     isSaving,

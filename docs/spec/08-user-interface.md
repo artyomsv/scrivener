@@ -139,7 +139,7 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 
 | Chunk | Content |
 |---|---|
-| `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the next two rows |
+| `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the rows that name their own texts |
 | `unlock` | P03, the forms for the vault code and the recovery key. Its texts have an own chunk for each language |
 | `setup` | P02, QR code, print sheet. Its texts have an own chunk for each language, and it also loads the texts of `unlock` |
 | `documents` | P05, upload panel |
@@ -149,7 +149,7 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 | `return` | P12, or the return page of the pack |
 | `analyst` | P16, P17, P18 |
 | `sources` | P19, P20, P31 |
-| `settings` | P21 to P27 |
+| `settings` | P21 to P27. The texts of the settings frame and of P23 have an own chunk for each language |
 | `admin` | P28 to P30. Loaded only with a role |
 | `pack-ch-zh-tax-<lang>` | Texts of the pack |
 
@@ -508,7 +508,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 5. "You need an account. Accounts are made by the operator." (FR-12)
 6. Footer: language switch, theme switch, Privacy, version.
 
-**Data:** `GET /api/public-config`, `GET /api/me`. Button: page load of `GET /api/auth/login`.
+**Data:** `GET /api/public-config`, `GET /api/me`. Button: page load of `GET /api/auth/login?ui_locales=…` with the language of the page, `de` or `en`.
 
 | State | Display |
 |---|---|
@@ -590,7 +590,7 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 | Vault session ended after the test of the vault code (`vault_locked` in step 4 or 5) | "Continue with your set-up", "Your session ended for safety. Enter your new vault code to continue.", the form for the vault code, and below it "This code is lost" with "Start again" (next row) |
 | The recovery key was shown and is gone: the page was left, loaded again, or kept by the browser for "Back" | "Continue with your set-up", "Your vault code is tested and stays. Enter it. Then the app makes a new recovery key.", with the same form. A recovery key in this field: the text of section 5, and no request |
 | Another tab has changed the vault (`not_found` or `state_conflict` in step 4 or 5, `unlock_failed` in step 5, or a newer key) | The page reads the vault again and goes on with its state. For a newer key this is "Continue with your set-up" with "The vault has changed." above it: the old paper is of no use, and the app makes a new key. If the service has taken the key and only its answer got lost, step 6 comes. While the page looks, the button says "Checking the key..." and no error is shown |
-| `too_many_requests` in step 3, in step 5 or in "Continue with your set-up" | As on P03: "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down, and the field comes back by itself. The focus goes to the heading. At the end the page says "You can try again now.", and the focus goes to the field if it was on a button that is gone. The service counts the tries of the person, so all steps have the same wait. A wait that ends while another step is open is not announced. Exception: a new vault has no failed tries (01, section 8.4), so "Make a new code" and "Start again" end the wait as soon as `POST /api/vault` has worked. "Make a new code", "Make a new key" and "This code is lost" stay. An answer without `Retry-After`: the field stays, with "Too many tries. Wait some minutes." below it |
+| `too_many_requests` in step 3, in step 5 or in "Continue with your set-up" | As on P03: "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down, and the field comes back by itself. The focus goes to the heading. At the end the page says "You can try again now.", and the focus goes to the field if it was on a button that is gone. The service counts the tries of the person, so all steps have the same wait. A wait that ends while another step is open is not announced. Exception: a new vault has no failed tries (01, section 8.4), so "Make a new code" and "Start again" end the wait as soon as `POST /api/vault` has worked. The wait also ends when the page reads the vault again and it has another ID, because another tab has made a new one. "Make a new code", "Make a new key" and "This code is lost" stay. An answer without `Retry-After`: the field stays, with "Too many tries. Wait some minutes." below it |
 | The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. A code that you saved before is of no use now. Delete it where you saved it." |
 | Error | Common. The step stays. If no code or key was made: "No code was made." or "No key was made.", and the reason |
 
@@ -629,7 +629,7 @@ sequenceDiagram
 | Code of the other kind | The browser sees it from the check group and unlocks with this kind. After a recovery key, the page part of the recovery key is shown. In the fields of the recovery key: the same the other way round |
 | `unlock_failed` | "This key does not open your vault. Is it an older code? Use the newest one, or the recovery key." After a recovery key, in each of the two forms: "This key does not open your vault. Is it an older paper? Use the newest one." The check group tells the kind, and not the field |
 | `check_expired`, or `not_found` for a check of an older login | "The time was over. Enter the code again.", or after a recovery key "Enter the key again." (de: "Geben Sie den Schlüssel noch einmal ein.") The field is empty after each try, and the next try starts a new check |
-| `too_many_requests` | "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down |
+| `too_many_requests` | "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down. At the end the page says "You can try again now.", and the focus goes to the field if it was on the button that is gone |
 | `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes. Your data is not affected." |
 | `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." The field is not there and the button is off: "No button repairs this. The vault stays closed." |
 | Vault opened in another tab | Goes on by itself |
@@ -1151,7 +1151,7 @@ States: empty "Nothing yet" per tab / waiting "0 tasks wait for unlock" with "Un
 
 ## 12. Settings
 
-`/settings` has a second navigation: General, Keys, Sessions, AI, Export, Account. On a phone it is a list of links, and each part is its own page. Each setting is saved by itself with a visible result. There is no "Save all".
+`/settings` has a second navigation: General, Keys, Sessions, AI, Export, Account. On a phone it is a list of links, and each part is its own page with the button "All settings" ("Alle Einstellungen"). Each setting is saved by itself with a visible result. There is no "Save all".
 
 ### P22 General, `/settings` (FR-13, needs L)
 
@@ -1171,7 +1171,8 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 **Content**
 
 1. The FR-05 sentence.
-2. List of the two methods: icon and kind, label, made on, last use, state. For the recovery key: key number and date.
+2. List of the two methods: icon and kind, label, made on, last use, state. For the recovery key: key number and date. Above it, how many keys open the vault now; only a tested key counts. A press on a method shows its details beside the list, on a phone in place of it. The vault code or the key itself is never shown: "The app cannot show this code." / "The app cannot show this key."
+   - **Name:** the button "Change the name" ("Namen ändern"), or "Give it a name" ("Namen geben") when there is none, opens a form with one field, 1 to 200 characters. Help: "For example where you keep it. Never write the code or the key itself here." ("Zum Beispiel, wo Sie ihn aufbewahren. Schreiben Sie hier nie den Code oder den Schlüssel selbst.") `PATCH /api/vault/methods/{methodId}`. After it: "The name is saved." ("Der Name ist gespeichert.") There is no version, so the last change wins. When somebody else has changed the name, the details show the new name and the field keeps the typed one. After an error the typed name stays too. At a lock, the names and the typed name go away at once. When a new list no longer has the key whose form is open, the form stays with its typed name until the person closes it.
 3. "Replace the vault code", "New recovery key". Nothing can be added or removed alone. One replacement runs at a time, because a key change also deletes an unfinished method of the other kind (01, section 15).
 4. "Lost or stolen" (from the gate step), in this order: lock everywhere; replace the lost code or key; "Encrypt all data again" (`D-FRESH-CHECK` with `LOST_METHOD`, `POST /api/vault/key-change`), which gives all data new keys. Text: "A person who has the lost key **and** an old copy of our database can still read what was stored then."
 5. During a key change: progress "0 of 0 done. You can go on working. It continues at the next unlock."
@@ -1191,8 +1192,13 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 | State | Display |
 |---|---|
 | Locked | Kinds and states are shown, labels and the key number are not: "Unlock to see names and change keys." |
-| `contentDamaged` | In the row of this method: "The name cannot be read. Give it a new name." with the button for the new name. For the recovery key, no key number is shown: a missing number does not mean 1 here |
-| Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". The same for the recovery key |
+| Loading, error | The heading and the topics stay. Error: "The keys cannot be shown." ("Die Schlüssel können nicht angezeigt werden.") with "Try again". When a later read fails, the list stays, and a notice bar says: "The keys could not be read again. This list can be old." ("Die Schlüssel konnten nicht neu gelesen werden. Diese Liste kann veraltet sein.") with "Try again" |
+| The content of a key has a form that this build does not know (01, section 5) | `internal_error`, so the display is the one of an error. No key is shown as damaged, and none can get a name |
+| `UNTESTED`, `ENROLLED` | "Not finished" ("Nicht fertig"). Such a key does not open the vault and does not count |
+| Only one key | The same page: "1 key opens your vault now" ("1 Schlüssel öffnet jetzt Ihren Tresor") |
+| No tested key | The same page: "No key opens your vault now" ("Kein Schlüssel öffnet jetzt Ihren Tresor") |
+| `contentDamaged` | In the row of this method: "The name cannot be read. Give it a new name." ("Der Name kann nicht gelesen werden. Geben Sie einen neuen Namen.") with the button "Give it a name". For the recovery key, no key number is shown: a missing number does not mean 1 here |
+| Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". For the recovery key: "Your new recovery key is not finished. Of your recovery keys, only the old one opens your vault." ("Ihr neuer Wiederherstellungsschlüssel ist nicht fertig. Von Ihren Wiederherstellungsschlüsseln öffnet nur der alte Ihren Tresor.") There is no notice bar when no tested key of the same kind exists |
 | `key_change_running` | All change buttons are off with the reason. If it comes at the test in step 2: "New keys are being set. Try again in a few minutes." The new code stays, and the field stays open |
 | Test failed, mistake in the code, wrong kind | As in P02 |
 
@@ -1243,7 +1249,7 @@ The word to type is translated ("LÖSCHEN"). **Calls:** `POST /api/account/delet
 |---|---|
 | `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". All other pages except those of 2.3 lead here |
 | `CLOSING`, running | "The deletion runs. It cannot be stopped." |
-| `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login` (01, section 12.2). The return path brings the user back to this page |
+| `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login&ui_locales=…` with the language of the page (01, section 12.2). The return path brings the user back to this page |
 | Without a vault | Only the way with the new login |
 
 ---
@@ -1430,7 +1436,7 @@ No form library. A small hook `useRecordForm` does the same for each form. It is
 4. After a refused submit: a summary at the top with links to the fields gets the focus. The typed input stays.
 5. `invalid_field` from the server goes to the field by `fields[].name`. An unknown name goes to the summary. If no field is marked, the summary says "The server refused an entry."
 6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key. After a refused or lost call the key stays the same, and after a good answer the form has a new one.
-7. Leaving with unsaved input asks: "Leave without saving?" This counts for each way to another page: a button of the form, a link, and "Back" of the browser. A jump of the app itself does not ask, for example at the end of a login. For a reload or a closed tab, the browser asks with its own words. A lock does not ask.
+7. Leaving with unsaved input asks: "Leave without saving?" This counts for each way to another page: a button of the form, a link, and "Back" of the browser. A jump of the app itself does not ask, for example at the end of a login. For a reload or a closed tab, the browser asks with its own words. A lock does not ask. While the form is saved, the way out waits for the answer: after a good one it goes on without a question, and after a refused one it asks.
 
 There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5). Each text field, search field, text area and combo box has `spellcheck="false"`, because the spell check of some browsers sends the typed text to the vendor of the browser.
 
@@ -1441,7 +1447,7 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 ## 17. Languages and formats
 
 - **Library:** Lingui 6, messages compiled at build time. It passes the CSP without `eval` (spike 1 and `ci/component-page.sh`). Second choice: i18next.
-- **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys. The folders `en` and `de` beside them hold the texts that come with their page: `unlockTexts.po` and `setupTexts.po`. A page and its texts load together, and a change of the language loads them again. A test finds a key that is used without its texts. Pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
+- **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys. The folders `en` and `de` beside them hold the texts that come with their page: `unlockTexts.po`, `setupTexts.po` and `settingsTexts.po`. A page and its texts load together, and a change of the language loads them again. A test finds a key that is used without its texts. Pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
 - **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `list.*` (tables and lists), `unit.*`.
 - **CI fails** if a key is missing in one language, if a code of README 10.3, 11.1, 11.2 or 18 has no text, or if a component has a fixed text.
