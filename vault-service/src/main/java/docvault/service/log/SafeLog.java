@@ -41,6 +41,13 @@ public final class SafeLog {
         write(line(Level.WARN, event, fields));
     }
 
+    /** For a fault that the service repairs by itself. It writes as little of it as an error. */
+    public static void warn(LogEvent event, Throwable cause, Field... fields) {
+        JsonObject line = line(Level.WARN, event, fields);
+        addCause(line, cause);
+        write(line);
+    }
+
     /**
      * Writes only the class of the cause and the place in our code, never its message. The cause
      * may be null, as {@link Throwable#getCause()} gives it. Then the line has neither of the two.

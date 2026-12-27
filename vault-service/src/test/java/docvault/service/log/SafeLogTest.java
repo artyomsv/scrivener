@@ -130,6 +130,20 @@ class SafeLogTest {
     }
 
     @Test
+    void aWarningWithACauseHoldsOnlyItsClassAndThePlace() {
+        Exception cause = new IllegalStateException("CANARY-message");
+
+        JsonObject line = onlyLine(() -> SafeLog.warn(LogEvent.JOB_ENDED, cause));
+
+        assertFalse(line.encode().contains("CANARY-"), line::encode);
+        assertEquals("WARN", line.getString("level"));
+        assertEquals("java.lang.IllegalStateException", line.getString("errorClass"));
+        assertEquals(
+                Set.of("ts", "level", "service", "version", "event", "errorClass", "errorAt"),
+                line.fieldNames());
+    }
+
+    @Test
     void anErrorWithoutACauseIsStillWritten() {
         JsonObject line = onlyLine(() -> SafeLog.error(LogEvent.JOB_ENDED, null));
 

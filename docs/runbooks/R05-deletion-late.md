@@ -22,6 +22,8 @@ It is good again when `object_purge_ended` came after it and no new `object_purg
 
 If the fault is there for more than 24 hours, deleted files are still in the storage. Tell the owner of the system: the time limit for deletions (NFR-55) runs.
 
+**`object_give_up_failed`** is another line, with the level WARN: the file of one failed upload stays until it is 1 hour old (L18), and the small round then takes it. One line needs nothing. Many lines mean a fault of the database: look at the log of PostgreSQL at this time.
+
 ## 2. The log has `object_garbage_stopped`
 
 Once a day the service compares the bucket `vault` with the database. This line says that files and rows do not fit together, or that nobody could count them. There is no alarm for it yet (artyomsv/scrivener#641), so look for this line yourself. **The service deletes no such file today. It only counts.**
