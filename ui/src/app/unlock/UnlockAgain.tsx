@@ -4,21 +4,11 @@ import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { useText } from "../../i18n/useText";
 import { UnlockForm } from "../../session/UnlockForm";
 import styles from "./UnlockAgain.module.css";
+import type { UnlockAgainProps } from "./unlockAgainProps";
 import { isDamaged, noticeOf, secondsToWait } from "./unlockFault";
 import { useUnlock } from "./useUnlock";
 
 const MINUTE_SECONDS = 60;
-
-/** "OFF": no other code can help now, so there is no field. */
-export type UnlockFormState = "READY" | "BUSY" | "OFF";
-
-export interface UnlockAgainProps {
-  /** "appName" of GET /api/public-config. */
-  appName: string;
-  /** The button of the dialog names it. */
-  formId: string;
-  onState: (state: UnlockFormState) => void;
-}
 
 /**
  * Opens a new vault session while the page stays (part 08, section 14.1). It needs the texts "unlock". The

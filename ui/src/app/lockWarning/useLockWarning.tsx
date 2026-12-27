@@ -11,7 +11,7 @@ import { loadTexts } from "../../i18n/switchLanguage";
 import { useText } from "../../i18n/useText";
 import type { ShellNotice } from "../shell/shellNotice";
 import { publicConfigQuery } from "../startQueries";
-import type { UnlockAgainProps } from "../unlock/UnlockAgain";
+import type { UnlockAgainProps } from "../unlock/unlockAgainProps";
 import { LockWarning, type UnlockStep } from "./LockWarning";
 import { useStayOpen } from "./useStayOpen";
 

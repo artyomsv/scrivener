@@ -9,7 +9,7 @@ import { Button } from "../../design/primitives/Button";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { formatClock } from "../../i18n/format";
 import { useText } from "../../i18n/useText";
-import type { UnlockFormState } from "../unlock/UnlockAgain";
+import type { UnlockFormState } from "../unlock/unlockAgainProps";
 import { holdActivity } from "../watchActivity";
 import { MinuteVoice } from "./MinuteVoice";
 import type { StayOpen } from "./useStayOpen";

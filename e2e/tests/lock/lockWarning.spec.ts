@@ -156,9 +156,6 @@ for (const { language, title, again, form, field } of [
       const vault = new OpenVault();
       vault.endIn(115, 115);
       await vault.start(page);
-      await page.context().addInitScript((lang) => {
-        localStorage.setItem("docvault.lang", lang);
-      }, language);
       let isRefused = false;
       // Asked before the one of VaultPaths, and that one gives the answer.
       await page
@@ -170,6 +167,10 @@ for (const { language, title, again, form, field } of [
         });
       const other = await page.context().newPage();
       for (const tab of [other, page]) {
+        // Not for the whole browser: axe opens an empty page, and that one has no storage.
+        await tab.addInitScript((lang) => {
+          localStorage.setItem("docvault.lang", lang);
+        }, language);
         await tab.goto("/documents");
         await expect(warning(tab, title)).toBeVisible();
       }
@@ -192,6 +193,10 @@ for (const { language, title, again, form, field } of [
       const code = codeField(page, field);
       await expect(code).toBeVisible();
       await expect(dialog.getByRole("heading")).toBeFocused();
+      // The component library speaks a busy button in an element of its own for 7 seconds.
+      await expect(page.getByRole("log").getByRole("img")).toHaveCount(0, {
+        timeout: 10_000,
+      });
       expect(await axeFaults(page)).toEqual([]);
       await page.setViewportSize({ width: 320, height: 568 });
       expect(await isTooWide(page)).toBe(false);

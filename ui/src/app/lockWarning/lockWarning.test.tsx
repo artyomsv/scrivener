@@ -83,6 +83,14 @@ async function open(me = user(15), language: Language = "en"): Promise<void> {
   );
 }
 
+/** The page hears of new data with a timer. */
+async function tell(me: object): Promise<void> {
+  await act(() => {
+    client.setQueryData(meQuery.queryKey, me as ReturnType<typeof user>);
+    return vi.advanceTimersByTimeAsync(0);
+  });
+}
+
 async function goTo(minutes: number): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(minutes * MINUTE - Date.now()));
 }
@@ -272,9 +280,7 @@ it("a later end from another tab closes it", async () => {
   await open();
   await goTo(13);
   expect(dialog()).not.toBeNull();
-  act(() => {
-    client.setQueryData(meQuery.queryKey, user(27));
-  });
+  await tell(user(27));
   expect(dialog()).toBeNull();
 });
 
@@ -283,9 +289,7 @@ it("an answer that sets the clock back a little does not open it a second time",
   await goTo(13);
   const before = dialog();
   vi.setSystemTime(13 * MINUTE - 900);
-  act(() => {
-    client.setQueryData(meQuery.queryKey, { ...user(15), roles: ["TEST"] });
-  });
+  await tell({ ...user(15), roles: ["operator"] });
   expect(dialog()).toBe(before);
 });
 
@@ -348,13 +352,7 @@ it("the code goes away after an error, at Escape and at the lock", async () => {
   expect(field().value).toBe("");
 
   fireEvent.input(field(), { target: { value: VAULT_CODE } });
-  act(() => {
-    client.setQueryData(meQuery.queryKey, {
-      appState: "LOCKED",
-      roles: [],
-      version: "TEST-0.0.1",
-    });
-  });
+  await tell({ appState: "LOCKED", roles: [], version: "TEST-0.0.1" });
   expect(screen.queryByLabelText("Vault code")).toBeNull();
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
