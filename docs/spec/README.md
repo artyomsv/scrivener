@@ -745,7 +745,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `KeyChangeRun` | while the vault is open | Relock or re-encrypt in batches |
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s | Next steps of deletion tasks |
-| `ObjectPurge` | at the start, then daily | Delete old S3 objects and old files of the delete list |
+| `ObjectPurge` | at the start, then daily | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
 
@@ -1002,6 +1002,9 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L72 | Backups are kept | 35 days | part 09 | backup job |
 | L73 | Delete list is kept | 40 days | `retention.delete-list` | `vault-service` |
 | L74 | Old S3 objects after "lost or stolen" | 35 days | `retention.old-objects` | `vault-service` |
+| L75 | An S3 object without a row is due after | 7 days | - | `vault-service` |
+| L76 | No S3 object without a row is due after a new marker of the bucket for | 35 days | - | `vault-service` |
+| L77 | S3 objects without a row that are no reason to stop | 3, or 1% of all objects, but not more than 20 | - | `vault-service` |
 
 ---
 

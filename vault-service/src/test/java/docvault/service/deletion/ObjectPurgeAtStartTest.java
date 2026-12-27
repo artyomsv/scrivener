@@ -11,6 +11,7 @@ import docvault.service.document.TestUploads;
 import docvault.service.document.TestUploads.Rows;
 import docvault.service.ops.BuiltService;
 import docvault.service.ops.TestCertificate;
+import docvault.service.storage.ObjectName;
 import docvault.service.storage.S3DeleteList;
 import docvault.service.storage.S3ObjectStore;
 import docvault.service.storage.TestObjectStore;
@@ -22,6 +23,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -57,6 +59,9 @@ class ObjectPurgeAtStartTest {
             for (Rows upload : List.of(old, young)) {
                 files.put(upload.name(), FILE.length, new ByteArrayInputStream(FILE));
             }
+            // No row names it. The service says so and leaves it there.
+            ObjectName unknown = ObjectName.random();
+            files.put(unknown, FILE.length, new ByteArrayInputStream(FILE));
             LocalDate today = LocalDate.now(ZoneOffset.UTC);
             UUID kept = UUID.randomUUID();
             list.add(today.minusDays(62), UUID.randomUUID(), FILE);
@@ -71,10 +76,18 @@ class ObjectPurgeAtStartTest {
             environment.put("DOCVAULT_RETENTION_DELETE_LIST", "60d");
 
             try (BuiltService service = BuiltService.start(environment)) {
-                waitForTheEnd(service);
+                waitFor(service, "object_purge_ended");
+                waitFor(service, "object_garbage_stopped");
+                assertTrue(
+                        service.outputNow()
+                                .contains(
+                                        "\"files\":2,\"withoutRow\":1,\"due\":0,\"otherKeys\":0,"
+                                                + "\"failureCode\":\"no_rows\""),
+                        service.allOutput());
                 assertEquals("2 0 2 1 0", test.counts(user));
                 assertEquals(
-                        List.of("o/" + young.name()), server.names(TestObjectStore.VAULT, "o/"));
+                        Set.of("o/" + young.name(), "o/" + unknown),
+                        Set.copyOf(server.names(TestObjectStore.VAULT, "o/")));
                 assertEquals(
                         List.of("deleted/" + today.minusDays(50) + "/" + kept + ".json"),
                         server.names(TestObjectStore.CONTROL, "deleted/"));
@@ -84,9 +97,9 @@ class ObjectPurgeAtStartTest {
         }
     }
 
-    private static void waitForTheEnd(BuiltService service) throws Exception {
+    private static void waitFor(BuiltService service, String event) throws Exception {
         Instant end = Instant.now().plus(LIMIT);
-        while (!service.outputNow().contains("\"event\":\"object_purge_ended\"")) {
+        while (!service.outputNow().contains("\"event\":\"" + event + "\"")) {
             assertTrue(Instant.now().isBefore(end), service.allOutput());
             Thread.sleep(200);
         }

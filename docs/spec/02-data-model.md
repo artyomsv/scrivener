@@ -235,7 +235,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `KeyChangeDao` | `key_change`, `old_vault_key` | app |
 | `DataKeyDao` | `data_key` | app |
 | `VaultSessionDao`, `UnlockCheckDao` | `session.*` | app; `VaultSessionSweepDao` worker |
-| `StoredObjectDao`, `FileDeletionDao` | `stored_object` | app; `ObjectPurgeDao` worker |
+| `StoredObjectDao`, `FileDeletionDao` | `stored_object` | app; `ObjectPurgeDao`, `FileCheckDao` worker |
 | `UploadDao`, `PageSetDao`, `DocumentDao`, `ValueSetDao`, `SplitPlanDao` | same names | app |
 | `IndexSnapshotDao` | `index_snapshot` | app |
 | `JobDao` | `job`, `job_attempt`, `job_result` | app; `JobWorkDao` worker |
@@ -1474,7 +1474,7 @@ A new try writes a new object with a new name. No object is ever overwritten.
 | Broken write | `WRITING` and older than L18 | `ObjectPurge`, daily |
 | Old index files, results after the intake | `DELETE_PENDING`, `delete_after = now()` | minutes |
 | Old files after "lost or stolen" | `DELETE_PENDING`, `delete_after = now() + 35 days` (L74) | `ObjectPurge`, daily |
-| Object in S3 without a row | List of the bucket, compared with `object_name`, only objects older than 24 hours (T) | once a week (T), part of `ObjectPurge` |
+| Object in S3 without a row | List of the bucket, compared with `object_name` (below) | Counted daily by `ObjectPurge`. **Not deleted yet** |
 
 The row is deleted only after S3 confirmed the deletion. "Not there" counts as deleted.
 
@@ -1489,7 +1489,23 @@ Rules for `ObjectPurge`:
 - One object with a fault does not stop the others. When the fault is one of the whole storage, the work in this bucket ends.
 - The log gets `object_purge_ended` with the number of deleted files, when there was one, and `object_purge_failed` with the number of faults and the code of the first one.
 
-Brake for the last case: if more than 1% of all objects, and more than 20 (T), have no row, nothing is deleted and an alarm starts. The reason is a restore of an old database: then newer objects look like garbage.
+**Objects without a row.** S3 finished a write after its row was gone, or somebody restored an old database: then all newer objects look like garbage. The second case is dangerous, so this work comes in two steps. The first one only counts and writes the numbers to the log. The second one deletes, behind a feature flag that is off by default.
+
+- **What counts:** a key with exactly the form `o/<uuid>`, whose name is in no row of `vault.stored_object`, in any state. Another key below `o/` is only a number (`otherKeys`) and is never deleted. Keys outside `o/` are not read.
+- **The order:** `ObjectPurge` reads a page of the list first and asks the database after it. The row of a file comes before its first byte (12.2), so a running upload always has one. A deletion takes the object first and then the row. So an object without a row is looked at again, because it can be gone since the page was read.
+- **When it is due:** the object is older than 7 days (L75), and the marker of the bucket (12.4) is older than 35 days (L76). Both are times of S3, compared with the clock of the database. `mark-storage` writes a new marker after a restore or when a bucket gets another installation. So nothing is due for 35 days after it, and a person can still find that the database is the wrong one.
+- **The brake:** more than 3 objects without a row stop the work. In a big bucket 1% of all objects is permitted, but not more than 20 (L77). Objects that still wait count too, so the line comes days before a deletion could start. A small installation needs the 3: with 15 objects and an old database, a limit of 20 would delete all of them.
+- **Two more stops:** no row is `STORED` while objects without a row are there, or the list or the database gives no complete answer. A list that breaks never counts as its end.
+- While the guard of the bucket is closed (12.4), nothing is listed.
+- The log gets `object_garbage_counted`, or `object_garbage_stopped` with one of these codes. Both have the numbers `files`, `withoutRow`, `due` and `otherKeys`, but not with `list_failed`. No name of an object is in the log.
+
+| Code | Meaning |
+|---|---|
+| `too_many` | The brake |
+| `no_rows` | The database knows no complete object, and objects without a row are there |
+| `list_failed` | Nobody could count. The next try comes after 1 hour |
+
+Rules for the second step: it asks the database again directly before each deletion. After a stop it stays stopped until a person has looked. It is off during a restore until a person has compared the database with the bucket (part 09, section 21). Old versions and delete marks of an object without a row are not in this count.
 
 "Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references.
 
@@ -1564,6 +1580,7 @@ The first and the last row need `after-restore.sql`. Without it the restored dat
 **Limits**
 
 - A copy of the database that starts without `after-restore.sql` has the ID of the original. The same holds for a copy of the disk of a database server on which the script ran once: `made_for` is the same there, so the script changes nothing. For such a copy, a person first sets `made_for` to empty. Without this, the copy works in the live buckets: an upload that is `WRITING` in the copy and complete in the live system loses its file when the copy starts, because `ObjectPurge` takes each old write.
+- The marker of such a copy also stays old. So the 35 days (L76) do not protect objects without a row there (12.3). Only the 7 days (L75) and the brake (L77) do: up to 3 objects, or up to 20 in a big bucket, could go when the deletion is on. So `after-restore.sql` is a must after each restore (R05).
 - The guard has the last answer. When somebody puts another bucket behind the same name while the service runs, the guard stays open until the next question: 10 s (T), and longer when S3 is slow.
 - Two instances at the first start need a storage that knows `If-None-Match`. A storage that ignores it takes the later marker. Both have the same ID, so this harms only two different installations that start at the same moment with the same empty buckets.
 - Two **empty** buckets without a marker whose names changed places are not found. No file is in them, so nothing is lost; from then on their markers hold the roles.
