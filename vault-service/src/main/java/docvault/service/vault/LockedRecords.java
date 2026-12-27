@@ -1,6 +1,5 @@
 package docvault.service.vault;
 
-import docvault.crypto.ContentPart;
 import docvault.crypto.KeyBytes;
 import docvault.crypto.LockContext;
 import docvault.crypto.NotOpened;
@@ -103,29 +102,54 @@ public class LockedRecords {
     /**
      * For a list in which one damaged record must not hide the others.
      *
-     * <p>It knows only the current vault key. A data key of an older epoch does not open and looks
-     * damaged, so a key change in batches must add the old key here first.
-     *
      * @return empty when the content or its data key is damaged or lost
      */
     public <T> Optional<T> openIfWhole(
             OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        return look(vault, format, record).content();
+    }
+
+    /**
+     * The same, and it says if nobody may write over the record. While a key change runs, this is
+     * so for each data key that does not open: somebody can have raised its epoch, and the old key
+     * still opens it.
+     */
+    public <T> OpenedRecord<T> look(OpenVault vault, RecordFormat<T> format, LockedRecord record) {
         if (record.lockedKey() == null) {
-            return Optional.empty();
+            return OpenedRecord.damaged();
         }
         // The vault got a new key after this transaction looked at it. Nothing is damaged.
         if (record.keyEpoch() > vault.epoch()) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
         try {
-            return Optional.of(open(vault, format, record));
+            return OpenedRecord.whole(open(vault, format, record));
         } catch (Refusal e) {
             // An older build does not know a newer format. Such a record is whole.
-            if (e.getCause() instanceof NotOpened fault
-                    && fault.reason() == NotOpened.Reason.NOT_OPENED) {
-                return Optional.empty();
+            if (!isNotOpened(e)) {
+                throw e;
             }
-            throw e;
+            boolean isOldKeyNeeded = record.keyEpoch() < vault.epoch() || vault.hasOldKey();
+            return isOldKeyNeeded && !opensKey(vault, format, record)
+                    ? OpenedRecord.withoutKey()
+                    : OpenedRecord.damaged();
+        }
+    }
+
+    private static boolean isNotOpened(Refusal refusal) {
+        return refusal.getCause() instanceof NotOpened fault
+                && fault.reason() == NotOpened.Reason.NOT_OPENED;
+    }
+
+    private static boolean opensKey(OpenVault vault, RecordFormat<?> format, LockedRecord record) {
+        DataKeyName name = name(format, record.id(), record.version());
+        try (KeyBytes key =
+                vault.openDataKey(
+                        new LockedDataKey(
+                                record.id(), name, record.keyEpoch(), record.lockedKey()))) {
+            return key != null;
+        } catch (Refusal e) {
+            return false;
         }
     }
 
@@ -138,6 +162,7 @@ public class LockedRecords {
      */
     public <T> boolean write(
             Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
+        requireKept(next, false);
         if (!lock(tx, ref, vault, next, row)) {
             return false;
         }
@@ -148,8 +173,25 @@ public class LockedRecords {
     }
 
     /**
-     * The same after a damage. It takes away each data key of the record, because the one of the
-     * version before can be lost.
+     * Like {@link #write}, for a record type that keeps its old versions (docs/spec/02, rule K4).
+     * Each version is a row with its own ID, and no data key goes.
+     */
+    public <T> boolean writeBeside(
+            Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
+        requireKept(next, true);
+        return lock(tx, ref, vault, next, row);
+    }
+
+    /** The wrong method would leave an old data key, or would look for one that is not there. */
+    private static void requireKept(NewVersion<?> next, boolean isKept) {
+        if (next.format().keepsVersions() != isKept) {
+            throw new IllegalArgumentException("not the way to write this record type");
+        }
+    }
+
+    /**
+     * Like {@link #write}, after a damage. It takes away each data key of the record, because the
+     * one of the version before can be lost.
      */
     <T> boolean writeAgain(
             Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
@@ -172,7 +214,7 @@ public class LockedRecords {
     }
 
     private static DataKeyName name(RecordFormat<?> format, UUID id, int version) {
-        return new DataKeyName(format.recordType(), id, ContentPart.CONTENT, version);
+        return new DataKeyName(format.recordType(), id, format.part(), version);
     }
 
     private static LockContext context(OpenVault vault, DataKeyName name) {

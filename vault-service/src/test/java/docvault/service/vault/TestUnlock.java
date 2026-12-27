@@ -39,6 +39,12 @@ public final class TestUnlock {
         call.keepCookie(answer);
     }
 
+    /** The person locks the vault in this browser. */
+    public static HttpResponse<String> lock(TestBrowser browser)
+            throws IOException, InterruptedException {
+        return new UnlockCall(browser).lock();
+    }
+
     /** Sends the right vault code, also to a vault that must not open. */
     public static HttpResponse<String> tryCode(TestBrowser browser)
             throws IOException, InterruptedException {

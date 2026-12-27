@@ -105,7 +105,7 @@ public final class TestMemory implements AutoCloseable {
         VaultRef vault = users.load(user);
         owners.put(vault.id(), user);
         try (KeyBytes key = KeyBytes.random()) {
-            vaults.open(vault, user, key, () -> addSession(user, IDLE));
+            vaults.open(vault, user, VaultKeys.only(key), () -> addSession(user, IDLE));
         }
         return vault;
     }
@@ -165,6 +165,11 @@ public final class TestMemory implements AutoCloseable {
     /** For the work of a request of this user. */
     Sql sqlOf(String user) {
         return connections.of(() -> user);
+    }
+
+    /** How many transactions of open vaults began, with each repeated one. */
+    public int tries() {
+        return connections.tries();
     }
 
     /** The next transaction of a user does its work and then fails with this SQLSTATE. */

@@ -145,7 +145,7 @@ spotless = { id = "com.diffplug.spotless", version = "check" }
 errorprone = { id = "net.ltgt.errorprone", version = "check" }
 ```
 
-`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files.
+`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files. `ci/calico.yaml` is a foreign file that nobody changes: each of its images must have its version and digest in `deploy/images.lock`.
 
 **Quarkus stays on 3.40.** It is the newest line with long support: fixes [until 30.09.2027](https://quarkus.io/releases). Quarkus 4.0 has no long support and gets them only until 27.01.2027. So we take each patch of 3.40, and Dependabot offers no version from 3.41 on, for the BOM and the plugin (part 11, section 4.9). The move to a Quarkus 4 with long support is an own piece of work before the end date (section 22). It changes this text, the catalogue and the `ignore` entry together.
 
@@ -272,7 +272,7 @@ The green run of a pull request is the proof of its tree. The night run of `ci.y
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack`, in three parts (`ci/local-parts.list`) | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
-| `docproc` | Install from `requirements.txt` and `dev/requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
+| `docproc` | Install from `requirements.txt` and `dev/requirements.txt` with hashes, Ruff, mypy, pytest. It first plants a package without a hash, a format error, a fault of Ruff and a type error, and each must be found | Test, or empty OCR language |
 | `build-test` | `ci/test-build.sh` | The build reads a document, takes a wrong JDK or Node, or does its work two times |
 
 **`images.yml`**
@@ -359,7 +359,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | `sandbox-runner` | same | 10011 | yes | `/tmp` in memory, 64 MB (T) |
 | `gateway` | small image with glibc, CA files and an own Java runtime from `jlink`. Also holds `sandbox-probe` | 10002 | **no** | `/tmp` in memory, 16 MiB (T) |
 | `agent` | same base as `gateway` | 10001 | **no** | `/work`, `/tmp` in memory |
-| `docproc` | empty; only the files that the program needs, taken from Python slim. Content: part 04, section 20 | 10001 | **no**; also no package manager, no program curl, wget or git, no compiler. The library `libcurl` comes with ClamAV (part 04, 20.1) | `/work`, `/tmp` in memory |
+| `docproc` | empty; only the files that the program needs, taken from Python slim. Content: part 04, section 20 | 10001 | **no**; also no package manager, no program curl, wget or git, no compiler. ClamAV is only the program `clamscan` | `/work`, `/tmp` in memory |
 | `ops-tools` | PostgreSQL 18 client, `rclone`, `age` | 10012 | yes | `/tmp` in memory |
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
@@ -481,7 +481,7 @@ http {
   proxy_ssl_verify               on;
   proxy_ssl_trusted_certificate  /run/tls/ca.crt;
   proxy_ssl_name                 $proxy_host;         # the name of DOCVAULT_UPSTREAM
-  resolver ${DOCVAULT_RESOLVER} valid=10s;            # the name server of the container
+  resolver ${DOCVAULT_RESOLVER} valid=2s;             # the name server of the container
   resolver_timeout          2s;
   proxy_connect_timeout     2s;           # only until the TLS connection is there
   proxy_next_upstream_timeout 2s;         # then no try with a second address
@@ -522,7 +522,7 @@ http {
 - The service trusts the forward headers of `web`. So `web` also drops `Forwarded`, `X-Forwarded-Port`, `X-Forwarded-Prefix` and `X-Forwarded-Ssl` of a client.
 - A request with another host name gets 421 from a second server block. The host is required, not optional.
 - No `proxy_set_header` inside a `location`: nginx then drops all outer ones.
-- **Address of the service:** the name is in a variable, so nginx looks for it at a request and not at the start. `web` starts without the service, and finds a new container after max 10 seconds. Without `valid=10s`, Docker lets it keep the old address for 10 minutes.
+- **Address of the service:** the name is in a variable, so nginx looks for it at a request and not at the start. `web` starts without the service, and forgets the old address after max 3 seconds (T): nginx counts in full seconds. A request just before the end can wait 2 seconds more for the old address. **The price:** a name server that is away for more than 3 seconds gives 502, also when the service runs. Without `valid=2s`, Docker lets it keep the old address for 10 minutes. Each worker process of nginx keeps the address for itself. So in the first 3 seconds after the return of the service, one request can work and the next one can still get 502. In the local stack this also happens when the address stays the same: while the container is away, the name server of the host can answer with 127.0.0.1 for a `*.localhost` name (seen on the machines of GitHub), and then `web` asks itself. It refuses its own certificate, because the name is wrong.
 - **A service that is away:** `web` gives 502 or 504 after at most 4 seconds (T): 2 for the name and 2 for the connection with its TLS part. So screen X2 comes after at most 5 seconds (T). This limit does not count for an upload or a long answer. `ci/test-web-proxy.sh` stops the service and also lets it hang.
 - `client_max_body_size` is the exact limit of L11. A larger body gives 413; the UI maps a 413 without a JSON body to `file_too_large`.
 - Errors of `web` itself on the way to the service (413, 429, 502, 504) have no body. A 429 has `Retry-After: 1`.
@@ -695,6 +695,7 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 | Placeholder | Value | From |
 |---|---|---|
 | `@PUBLIC_HOST_PORT@` | Address of the app without `https://` | `DOCVAULT_PUBLIC_HOST_PORT` |
+| `@BRAND_NAME@` | Name of the app, max 60 letters, without `" \ < > & { } $ @` or a control character. The chart has the same rule for `brand.name` | `DOCVAULT_BRAND_NAME`, the same setting as for `vault-service`. If it is missing, the pages show "App", and the script says so |
 | `@OIDC_WEB@`, `@OIDC_RUNNER@`, `@OIDC_ACCOUNTS@` | Secret of the client, 32 or more letters, digits, `-` or `_` | The secret files `oidc_web`, `oidc_runner`, `oidc_accounts` |
 
 - The script is `deploy/ops/keycloak-realm.sh`. It writes `realm-docvault.json` with the mode 600 into the folder `DOCVAULT_REALM_DIR`. The filled file holds the three secrets, so only Keycloak gets it. A wrong value or an unknown placeholder stops the script, and no file is written.
@@ -738,12 +739,33 @@ A thief of the `docvault-accounts` secret who knows the ID of a user can delete 
 | Scopes of `docvault-web` | Default: `acr`, `basic`, `profile`, `roles`. Optional: none. Both lists stand in the template, because Keycloak else takes those of the realm. The fresh login needs `acr` (part 01, section 12.2) |
 | Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing |
 | Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. Two settings of section 16.4 keep the names of users out of this log |
-| Languages | `de`, `en`. The browser decides, else `de` |
+| Languages | `de`, `en`. A language that the person has chosen at Keycloak comes first, then the one that the app names with `ui_locales` (part 01, section 12.1), then the browser, else `de` |
 | Email | not used in the MVP |
 
 The admin console is not reachable from the internet: in Kubernetes only by port-forward, on local Docker on `127.0.0.1`. The first admin account of Keycloak is a client and no person. In other stages it is deleted after the set-up.
 
 **The Keycloak database is as important as the vault database.** The `sub` is the only link between a person and the vault. If the realm is made new, each user gets another `sub`, and no login finds its vault. So both databases are backed up in the same run (section 20).
+
+### 11.3 Look of the login pages
+
+The login pages have the look, the words and the name of the app. Else a careful person takes them for a false website. The theme is the folder `deploy/keycloak/theme/docvault`. It is only for login pages, and only the realm `docvault` uses it (`loginTheme`). The admin console keeps the look of Keycloak.
+
+| Part | Rule |
+|---|---|
+| Base | The theme `keycloak.v2` of the image. All that we do not write comes from there, also each script |
+| Colours, type, space | `tokens.css` is a copy of `design/brand/tokens.css`. The font and the mark are copies too. Light or dark follows the system |
+| Name | `displayName` of the realm, from `DOCVAULT_BRAND_NAME`. The title of the page, its head and the authenticator app of the user show it. The code name is on no page |
+| Words | `messages_de.properties` and `messages_en.properties` with the same keys. The three texts for a wrong password are equal, and the three for a wrong one-time code too. A locked login gets the same text as a wrong password, so the text does not tell it. Keycloak answers faster for a locked login; we cannot change this. The set-up of the second factor names apps for one-time codes and says: do not take the app that holds your password (FR-11) |
+| Language | The app names it (section 11.2). The theme hides the language switch of Keycloak |
+| Own page | Only `login-config-totp.ftl`, the set-up of the second factor. It is written new, because the page of Keycloak gives its two fields no name for a screen reader |
+| Changed copy | Only `field.ftl`, with one other line. After the password, the page shows the user name in a field, and the label of Keycloak does not name this field |
+| Never | A file from another address, an own script, a switch that turns off the escaping of a value, a header `<#ftl …>`, a change of the CSP of Keycloak |
+
+- T-ARC-45 checks each text file of the theme. Only a file that is equal to its original in the repository is free. `ci/test-keycloak-realm.sh` checks them in the real Keycloak: languages, name, files and CSP.
+- **An update of Keycloak.** The same script has the SHA-256 hash of the page that ours replaces. A new hash is red. Then a person reads the change, takes it over into our page if it is needed, and writes the new hash. For `field.ftl` it takes our one change back and compares the whole file. The browser tests show the other pages.
+- `start.sh` copies the theme at each start. The setting `loginTheme` and the name are read only when the realm is made. **So a realm that exists does not get the new look by itself.** It keeps the old one and works as before.
+- **To switch the look on in a realm that exists,** the operator uses the admin console, realm `docvault`: Realm settings > Themes > Login theme: `docvault`, and Realm settings > General > Display name: the name of the app. No restart is needed, and no user or login is lost. `ci/test-keycloak-realm.sh` changes the theme in this way through the admin API. A Keycloak that does not start with our `start.sh` first needs the folder `docvault` of the theme in its folder `themes`. A local stack has no account for the console, so there a person makes the stack new (`deploy/local/README.md`).
+- A person who chose a theme in the app can see the other one on the login pages, because Keycloak knows only the system.
 
 ---
 
@@ -829,6 +851,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
 | 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
 | 17 | `docvault.storage.*` is complete: no value is missing (only `ca` may be), the address of S3 is `https`, the buckets `vault` and `control` have different names, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
+| 18 | `docvault.upload.unfinished` (L18) is at least two times the longest write to S3 (30 min, part 05, section 4) | `upload_limit_not_valid` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` or `mark-storage` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
@@ -852,6 +875,7 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
   - IDs that depend on a year or on the facts of a user are not known at the start. T-PAC-01 and rule 5 of README 16 look at them.
 
 - **Check 17** sends nothing. One bucket for both would put the delete list into the backup of the files, and a restore could then bring deleted records back. The secret half of the key comes only from the file of `docvault.storage.secret-file`: there is no other key for it, and no line of the log repeats a value. Without `docvault.storage.ca` the public CAs of the image count (05, section 4). A file of a CA without a certificate is a fault. **S3 may be away at the start:** then the service starts, is not ready, and says it in the log (section 14.3).
+- **Check 18:** `ObjectPurge` deletes a write that is older than L18 (part 02, section 12.3). With a shorter time it would delete an upload that still runs. The default of 1 hour is exactly at the limit and is good.
 - **Checks 8 to 10** read what the kernel says about this process. What cannot be read is refused.
   - They are warnings (`start_warned` with the same code) in a test of Quarkus and errors in each image. The build fixes this mode in the program. So `QUARKUS_PROFILE=test` changes nothing in an image.
   - Check 8 reads `/proc/self/mountinfo`. The root needs the option `ro`, and `/tmp` needs its own mount of the type `tmpfs`.
@@ -1076,12 +1100,12 @@ One JSON object per line to standard output. **Only** these fields:
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `installationId`, `markerId` | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen` | |
 | `bucket`, `marker`, `markerBucket`, `otherFiles` | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen` | `vault`, `ours`, `vault`, `delete_list` |
-| `methodId` | UUID of an unlock method, only with the events `method_content_damaged` and `record_format_unknown` | |
-| `periodId` | UUID of a year, only with the events `period_content_damaged` and `record_format_unknown` | |
+| `methodId` | UUID of an unlock method, only with the events `method_content_damaged`, `old_key_missing` and `record_format_unknown` | |
+| `periodId` | UUID of a year, only with the events `period_content_damaged`, `old_key_missing` and `record_format_unknown` | |
 | `recordType` | Table of a locked record, only with the event `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `object_garbage_stopped` it holds the reason (02, section 12.3). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
 | `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
@@ -1089,13 +1113,14 @@ One JSON object per line to standard output. **Only** these fields:
 | `packId`, `rule` | ID of a pack; number of a rule for packs (README, section 16). Only with the event `pack_answer_refused`. No `rule` if the pack ended with an exception | `test-pack`, `5` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
+| `files`, `withoutRow`, `due`, `otherKeys` | numbers of objects in the bucket `vault` (02, section 12.3), only with the events `object_garbage_counted` and `object_garbage_stopped` | `1000`, `1`, `0`, `0` |
 
 Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID, a method ID and a period ID are random and tell nothing without the database.
 
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1208,7 +1233,7 @@ In the MVP only the owner uses the app. The operator page shows the state. Alarm
 
 ### 19.2 Security alarms
 
-Made in `vault-service`. Counting per user happens in memory. The metric and the technical log get only the kind; the access log gets `SECURITY_ALARM` with the `LogUserId`.
+Made in `vault-service`. Counting per user happens in memory. The metric and the technical log get only the kind; the access log gets `SECURITY_ALARM` with the `LogUserId`. `vault_epoch_wrong` is only in the technical log.
 
 | Kind | Condition |
 |---|---|
@@ -1219,6 +1244,9 @@ Made in `vault-service`. Counting per user happens in memory. The metric and the
 | `isolation_not_proven` | A probe failed |
 | `session_mismatch` | Vault cookie with another `sub` or `sid` |
 | `session_row_damaged` | The right cookie does not open `locked_vault_key` of its session row, and the epoch is not old (01, section 11.3) |
+| `old_key_left` | A row of `vault.old_vault_key` is there, and no key change needs it |
+| `old_row_unreadable` | A data key has an epoch whose vault key is gone, so its record cannot be opened. Once for each unlock |
+| `vault_epoch_wrong` | The vault in memory has another epoch than the database, and no key change runs |
 | `corpus_signature_wrong` | A release or source version does not match its signature |
 | `object_changed` | A page image does not match the hash in its page set (05, section 4) |
 | `old_record` | A record is older than its entry in the index (05, section 14.5) |
@@ -1387,7 +1415,7 @@ Always look first. **Before `--real`, compare `count`:**
 | The two buckets need two different `--replace` | Take new buckets. Else delete one `installation.json` by hand, and look again |
 | The code is `unreachable`, `access_denied` or another fault of S3 | It is no answer about the marker. Repair the storage, the key or the name first |
 
-**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row, so the weekly clean-up would delete them; only its brake (02, section 12.3) protects them. This brake is not built yet.
+**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row. For now the service only counts them. When it also deletes them, they stay for 35 days after the new marker, and then only the brake protects them (02, section 12.3).
 
 What `after-restore.sql` does, and why:
 

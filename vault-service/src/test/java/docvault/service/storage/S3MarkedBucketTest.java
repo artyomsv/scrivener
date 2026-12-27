@@ -31,6 +31,7 @@ class S3MarkedBucketTest {
     private static final UUID INSTALLATION = UUID.randomUUID();
     private static final BucketMarker OWN = new BucketMarker(INSTALLATION, BucketRole.VAULT);
     private static final ObjectName NAME = new ObjectName(UUID.randomUUID());
+    private static final String ENTRY = "deleted/1970-01-01/" + NAME + ".json";
     private static final byte[] FILE = {1};
 
     private static TestObjectStore server;
@@ -167,23 +168,31 @@ class S3MarkedBucketTest {
         try (S3ObjectStore store = server.openUnknown(TestObjectStore.VAULT);
                 S3DeleteList list = server.openUnknownList(TestObjectStore.CONTROL)) {
             put(TestObjectStore.VAULT, "o/" + NAME);
+            put(TestObjectStore.CONTROL, ENTRY);
             assertEachChangeHasTheFault(StoreFault.UNREACHABLE, store, list);
 
             store.marked().answered(Optional.of(StoreFault.WRONG_BUCKET));
             list.marked().answered(Optional.of(StoreFault.WRONG_BUCKET));
             assertEachChangeHasTheFault(StoreFault.WRONG_BUCKET, store, list);
             assertEquals(List.of("o/" + NAME), server.names(TestObjectStore.VAULT, "o/"));
-            assertEquals(List.of(), server.names(TestObjectStore.CONTROL, "deleted/"));
+            assertEquals(List.of(ENTRY), server.names(TestObjectStore.CONTROL, "deleted/"));
+
+            assertFault(StoreFault.WRONG_BUCKET, store::requireOpen);
 
             store.marked().answered(Optional.empty());
+            store.requireOpen();
             store.deleteAllVersions(NAME);
             assertEquals(List.of(), server.names(TestObjectStore.VAULT, "o/"));
+            list.marked().answered(Optional.empty());
+            list.delete(new DeleteListFile(LocalDate.EPOCH, NAME.value()));
+            assertEquals(List.of(), server.names(TestObjectStore.CONTROL, "deleted/"));
         }
     }
 
     private static void assertEachChangeHasTheFault(
             StoreFault fault, S3ObjectStore store, S3DeleteList list) {
         ObjectName other = new ObjectName(UUID.randomUUID());
+        DeleteListFile entry = new DeleteListFile(LocalDate.EPOCH, NAME.value());
         assertAll(
                 () ->
                         assertFault(
@@ -194,8 +203,9 @@ class S3MarkedBucketTest {
                 () ->
                         assertFault(
                                 fault,
-                                () -> list.add(LocalDate.EPOCH, NAME.value(), FILE),
-                                "delete list"));
+                                () -> list.add(LocalDate.EPOCH, other.value(), FILE),
+                                "delete list"),
+                () -> assertFault(fault, () -> list.delete(entry), "old entry of the delete list"));
     }
 
     private static void assertFault(StoreFault fault, Executable call) {

@@ -115,7 +115,10 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
 | T-ARC-41 | Only the classes in the list of the rule call `OpenVaults.withVault` without the session of a request. The list is empty until the job engine needs it, and a new name needs a security review (part 01, section 11.1). Only `KeyExchange` calls the inner method `inUse`, and it checks the session itself |
 | T-ARC-42 | Each SQL text of `vault-service` that writes to a table with a `kind` of the change feed stands in a method that also gives the entry (part 03, section 12.1). The rule has a list of the writes without an entry, each with its reason, the class that gives the entry, or its issue. Each `kind` has a table. The rule does not see a wrong `kind` or rows that a foreign key deletes |
+| T-ARC-43 | Product code writes and deletes in S3 only in the classes in the list of the rule: `S3Keys`, which asks the guard of the bucket, and `S3MarkedBucket`, which writes the marker (part 02, section 12.4) |
 | T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
+| T-ARC-45 | The theme of the login pages (part 09, section 11.3): `tokens.css`, the mark and the font licence are equal to their originals; each other text file has no other address, no script, no frame, object, `<base>` or `<meta>`, no header `<#ftl …>` and nothing that turns off the escaping of a value; the font is the only file that is no text; both languages have the same keys, the three texts for a wrong password are equal, and the three for a wrong one-time code too; Keycloak and `vault-service` of the local stack have the same name of the app |
+| T-ARC-46 | The list of the signature files is only the one in the image `docproc` (part 04, section 20.4). No Java code of the product and no file under `deploy/` names this file, a mount on `/app` or `PYTHONPATH`. The rule cannot see a path that is put together from parts |
 
 ---
 
@@ -155,7 +158,7 @@ The test is in tier 2, in the tests of `vault-service`. A test of the running st
 | `ID` | Path has an ID | Each attacker sends the ID of A with a **valid** body. Answer: 404 `not_found` |
 | `BODY_ID` | Body has an ID, for example documents of a run or the receipt of a freeze | 404 `not_found`, nothing is created |
 | `LIST` | Gives many records | No ID, name or count of A |
-| `SELF` | Only the own user | B sees B. A and B have a vault, so `vault_exists` is a good answer of the path that makes one. A year is there only once, so `state_conflict` is a good answer for the second same year. `/api/changes` is here too: its list is empty without a cursor, and `ChangesCallTest` attacks it with cursors |
+| `SELF` | Only the own user | B sees B. B asks, A asks, B asks again: status, headers and body for B are equal, except `requestId` and the fields of `mayChange` (part 03, section 18). So the test also finds a setting of A, which has no name and no ID. A and B have a vault, so `vault_exists` is a good answer of the path that makes one. A year is there only once, so `state_conflict` is a good answer for the second same year. `/api/changes` is here too: its list is empty without a cursor, and `ChangesCallTest` attacks it with cursors |
 | `ROLE` | Admin path | Users without the role: 403 `role_missing` |
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
@@ -249,7 +252,7 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 - Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
 - The check sum at the end of a gzip or ZIP part is not compared. So a damage that does not stop the unpacking is no fault. The unpacked bytes and the packed ones are still searched.
 
-`ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. A person logs in, goes through the set-up with a vault code and a recovery key, locks, unlocks and logs out. The unlock keys are markers of 32 bytes, and the old vault cookies are markers too. The old vault cookie must open nothing after the lock and after the next login, and the logout must delete the row of the vault session. While the stack runs, some folders in memory are searched, because they are empty after a stop: `/tmp` and `/dev/shm` of `vault-service` and `web`, `/tmp` and `/run/postgresql` of the database. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The logs of `vault-service` and `web` must hold the line of the request with the unlock key. Not seen: a file that was deleted before the search, the folders in memory of Keycloak and of the storage, `/dev/shm` of the database, and the memory of a process. The rest of the flow and the other places of T-CAN-01 are not in it yet.
+`ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. A person logs in, goes through the set-up with a vault code and a recovery key, locks, unlocks, sends two files of 6 MB and logs out. The files and their name are markers. The second file stops in the middle, and while the containers wait for the rest, the test searches the temporary folders of `web`, `vault-service` and the database. The unlock keys are markers of 32 bytes, and the old vault cookies are markers too. The old vault cookie must open nothing after the lock and after the next login, and the logout must delete the row of the vault session. While the stack runs, some folders in memory are searched, because they are empty after a stop: `/tmp` and `/dev/shm` of `vault-service` and `web`, `/tmp` and `/run/postgresql` of the database. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The logs of `vault-service` and `web` must hold the line of the request with the unlock key. Not seen: a file that was deleted before the search, the folders in memory of Keycloak and of the storage, `/dev/shm` of the database, and the memory of a process. The rest of the flow and the other places of T-CAN-01 are not in it yet.
 
 ---
 
@@ -355,7 +358,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-DOC-14 | Statement import: barcode parts missing, too large when unpacked, wrong schema, then OCR (S) | 1, 3 |
 | T-DOC-15 | Names and tables of the export: each forbidden sign and each reserved name, a name with 300 characters, a text that a spreadsheet could run, numbers and quotes | 2 |
 | T-DOC-16 | Text layer (05, section 6.1): each test with a limit just inside it, at it and just outside. A form field or a note needs OCR. A blank page needs no OCR. Places of a page that is turned by 0, 90, 180 and 270 degrees. `start` and `length` cut the same word when UTF-16 units are counted, with an umlaut in two parts and an emoji | 1 |
-| T-DOC-17 | Pages of PDF files (05, sections 6.1 and 6.4): the made letter, table and scan; text in four directions with each turn in the file; hyphen, crop box, hidden text, a bad font, a page that is not straight, a picture in a form, fields and notes; each layout rule at its limit. Pages with numbers at places of chance: each number of the text is a number of the page and stands in its line, or the page goes to OCR. The same for raised cents, one digit in each box, text at the side and two numbers on one place. Very many characters, words, letter marks, pictures, lines and notes, and long lines of numbers, end within L46. Forms in forms end only when the process is killed | 1 |
+| T-DOC-17 | Pages of PDF files (05, sections 6.1 and 6.4): the made letter, table and scan; text in four directions with each turn in the file; hyphen, crop box, hidden text, a bad font, a page that is not straight, a picture in a form, fields and notes; each layout rule at its limit. Pages with numbers at places of chance: each number of the text is a number of the page and stands in its line, or the page goes to OCR. The same for raised cents, one digit in each box, text at the side and two numbers on one place. Very many characters, words, letter marks, pictures, lines and notes, and long lines of numbers, end within L46. Forms in forms end only when the process is killed. In an `OCR` job, a page with a text layer never goes to the engine, a page in doubt does, and a page that ends its worker costs only itself. An answer with a bad form, of the text worker or of the engine, ends the job. No text of a page is in the log | 1 |
 | T-SRC-01 | "Betreuung" finds "Kinderbetreuungskosten"; `ae` finds `ä`; `ss` finds `ß`; hit is marked on the page. Word list of cases in the module `text-index` | 1, 4 |
 | T-SRC-02 | Index file changed, missing, or from an old version: refused, built again, same results | 2 |
 | T-SRC-03 | Filters by year, type, person, issuer, amount. The search text is in the body, never in a path | 2 |
@@ -389,7 +392,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SBX-04 | Job token: second public key gives `second_key_refused`, stops the job, raises the alarm. The same key again works. Used after 5 min, for another job, for an old attempt: refused |
 | T-SBX-05 | Runner killed in each phase; Docker restarted; node stopped: no unit lives longer than the lease time plus one start of a runner |
 | T-SBX-06 | Limits: memory, processes, full memory folder, endless loop. Each gives the right failure code, and the host stays healthy |
-| T-SBX-07 | Hostile files: ZIP bomb, PDF with 10,000 pages, very large page, XML with outer entities, endless references, script in a PDF, image with a wrong size. Failure code, no network try, time under 60 s (T) |
+| T-SBX-07 | Hostile files: ZIP bomb, PDF with 10,000 pages, very large page, XML with outer entities, endless references, script in a PDF, image with a wrong size. Failure code, no network try, time under 60 s (T). The virus scan is never clean with a set that is not complete, has another file or a changed one, when it hangs, crashes or reports a fault, and for a file that it cannot unlock or reads only in part |
 | T-SBX-08 | A cluster without network rules, a missing runtime class, Docker Engine older than 28: the runner refuses to start |
 | T-SBX-09 | Pod proof and admission policy: other image, command, variable, host alias, extra container, host path, service account or runtime class is refused; a pod with a wrong token gets `pod_proof_invalid`. Gate step |
 | T-SBX-10 | The whole contract test with gVisor on the k3s test system |
@@ -786,7 +789,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-OPS-20 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-OPS-20, T-ARC-46 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
@@ -809,7 +812,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-52 | 04, 05 | T-PER-03, T-PER-04, T-JOB-08 |
 | NFR-53 | 09 | T-OPS-05; the number is measured in operation |
 | NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-OPS-19, T-MAN-03, T-CPY-05 |
-| NFR-55 | 05, 09 | T-DOC-12, T-DOC-13, T-OPS-02 |
+| NFR-55 | 05, 09 | T-ARC-43, T-DOC-12, T-DOC-13, T-OPS-02 |
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
@@ -818,7 +821,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
 | NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
-| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08, T-REF-01 |
+| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-ARC-45, T-PAC-08, T-REF-01 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
 | NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
 | NFR-68 | 03 | T-UIX-06, T-ARC-24, T-CAN-01 |

@@ -80,6 +80,7 @@ class WallAttackTest {
                                         "vault.stored_object",
                                         "vault.upload",
                                         "vault.document",
+                                        "vault.value_set",
                                         "vault.index_snapshot",
                                         "vault.deletion_task",
                                         "vault.period",

@@ -79,7 +79,10 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | `keytool` as a child process in the runner image | Slice 6 |
 | docling, RapidOCR and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
 | Core dump limit 1: no page content on the host disk after a crash. Works on Docker, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: a pod, where the first process sets the limit; how a Java program in an image without a shell sets it; the crash of a Java process | E02-13; slices 6 and 18 |
-| `clamscan` with the command of section 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
+| `clamscan` with the command of section 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7, which repairs faults that let a hostile file stop the scan of 1.4.6. Debian does not have it yet for our release, and brings new versions as normal updates. Its `libxml2` also has open faults. artyomsv/scrivener#1158 has the list: no `SCAN` job for real papers before that. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | artyomsv/scrivener#1158; E02-13; slice 10 |
+| What `clamscan` does not see: some pictures and contents of a PDF, a locked PDF inside of another file, some packed files (section 20.4 has the list). And locked PDF files are all refused | artyomsv/scrivener#1183; the rest: artyomsv/scrivener#1158 |
+| The virus scan of `docproc` with the official signatures in the full run (section 20.4): a changed bit, a changed date, another file as `daily.cvd` and half a set are never clean. Works in a trial of the same scripts, 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/52012903651)). Open: the first run of `nightly.yml` | The first green full run |
+| T-UPL-05: the state `BLOCKED`, where only delete is possible. `docproc` gives `virus_found`, also for the EICAR text in a PDF, but nothing starts a `SCAN` job yet | artyomsv/scrivener#378 |
 | The test port of the runner on the first address of each unit network, when the runner is a container (section 17.3) | Slice 7 |
 | Tink for Python in the product: HPKE and streaming with the same bytes as Java. Works in the trial with Tink 1.16.1 for Python and 1.24.0 for Java, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code, the real packet, other processors than x86-64 | Test T4 of part 01, slice 9 |
 | Memory of the gateway with an 8 MiB request in its real container of 192 MiB (L39). The installed program without a container stays under it (T-GTW-02) | The first gateway image |
@@ -182,6 +185,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | The privacy page (P31) names no contact of the operator and no countries, because nobody has given them. A lawyer has not read its text, so it is marked as a draft | The operator and a lawyer, before the first invited household (E31-24) |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
 | The login needs no exception from `form-action` in any browser (section 21) | Login test in Chromium, Firefox and WebKit |
+| Typing the recovery key with the keyboard of a real Android phone: while the keyboard builds a word, the app does not change the field, and after 4 characters the next field gets the focus. Only a unit test with made events exists | Test with a real phone |
 
 ### Part 09: Build, deploy, operate
 
@@ -209,6 +213,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | A password app fills in the vault code on a page with a certificate warning (section 8). No result yet ([record](spikes/spike-1-vault-code.md)). The runbook installs the CA first | Spike 1 |
 | Support of google-java-format for Java 25 (section 4) | Slice B02 |
 | Runbooks R06 and R09: the ways to change a secret, and the reset of a login in the admin console of Keycloak. Only `create-user.sh` runs in CI | By hand on a `TEST-` stack, then T-MAN-04 |
+| How much faster Keycloak answers for a locked login than for a wrong password (part 09, section 11.3). Its code answers before it calculates the hash of the password, so a stranger could see the lock in the time. The same code shows the field for the user name again when a fresh login is locked, and hides it after a wrong password. Read in the sources of 26.7.0, not measured and not seen in a browser | A measurement with a `TEST-` user in the real Keycloak |
 | The report to the FDPIC in R06 is our own reading of the law and of the guidelines, 25.12.2026 | Lawyer (E31-24) |
 
 ### Part 10: Testing and quality
@@ -263,7 +268,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
 | `ci/find-candidate.sh` with a real candidate. Its self-test uses a small program instead of GitHub | CD18 |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
-| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on ([run](https://github.com/artyomsv/scrivener/actions/runs/51670253063)); if it does later: not known | First Tuesday after the merge |
+| The weekly run of `official-samples.yml` starts and loads all files but the one of Bern. This one was checked by hand on 26.12.2026 (section 4.11) | First Tuesday after the merge |
 | An older version accepts newer Flyway files in the database and changes nothing (section 11.6). It works with one planted row in the history, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51527325367)). Open: with a real older image | T-OPS-06, way back |
 
 ### Outside the parts

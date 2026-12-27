@@ -2,6 +2,7 @@ package docvault.service.storage;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +12,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -177,6 +181,35 @@ class S3ObjectStoreTest {
             assertEquals(4, second.size());
             assertEquals(written, Stream.of(first, second, third).flatMap(List::stream).toList());
             assertEquals(List.of(), lists.list(Optional.of(third.getLast()), 4));
+            assertAllAreListed(lists.fileList(), written);
+        }
+    }
+
+    /** Ten keys in pages of four, and one of them has another form. */
+    private static void assertAllAreListed(FileList files, List<ObjectName> written) {
+        List<ListedFile> listed = new ArrayList<>();
+        List<Integer> sizes = new ArrayList<>();
+        files.visit(
+                4,
+                page -> {
+                    sizes.add(page.size());
+                    return listed.addAll(page);
+                });
+
+        assertEquals(List.of(4, 4, 2), sizes);
+        assertEquals(
+                written, listed.stream().map(ListedFile::name).flatMap(Optional::stream).toList());
+        Instant hourAgo = Instant.now().minus(Duration.ofHours(1));
+        assertTrue(listed.stream().allMatch(file -> file.changed().isAfter(hourAgo)));
+        assertTrue(files.isThere(written.getFirst()));
+        assertFalse(files.isThere(ObjectName.random()));
+    }
+
+    /** In a wrong bucket, each file would look like one without a row. */
+    @Test
+    void aWrongBucketIsNotListed() {
+        try (S3ObjectStore wrong = server.openWrong(TestObjectStore.VAULT)) {
+            assertFault(StoreFault.WRONG_BUCKET, () -> wrong.fileList().visit(4, page -> true));
         }
     }
 

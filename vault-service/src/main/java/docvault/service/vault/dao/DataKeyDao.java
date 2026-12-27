@@ -51,11 +51,14 @@ public class DataKeyDao {
     private static final String LOCK_OLD =
             SELECT
                     + """
-                     WHERE vault_id = ? AND epoch < ? ORDER BY epoch, id LIMIT ? FOR UPDATE
+                     WHERE vault_id = ? AND epoch = ? - 1 ORDER BY id LIMIT ? FOR UPDATE
                     """;
 
     private static final String COUNT_OLD =
-            "SELECT count(*) FROM vault.data_key WHERE vault_id = ? AND epoch < ?";
+            "SELECT count(*) FROM vault.data_key WHERE vault_id = ? AND epoch = ? - 1";
+
+    private static final String HAS_OLDER =
+            "SELECT EXISTS (SELECT 1 FROM vault.data_key WHERE vault_id = ? AND epoch < ?)";
 
     private static final String LOCK_AGAIN =
             """
@@ -96,7 +99,10 @@ public class DataKeyDao {
                 });
     }
 
-    /** The next keys with an older epoch. Nobody else changes them until the transaction ends. */
+    /**
+     * The next keys of the epoch before. Nobody else changes them until the transaction ends. Keys
+     * of a still older epoch stay: no vault key opens them.
+     */
     public List<LockedDataKey> lockOld(Tx tx, VaultRef vault, int most) {
         return tx.list(
                 LOCK_OLD,
@@ -108,7 +114,7 @@ public class DataKeyDao {
                 DataKeyDao::read);
     }
 
-    /** How many keys still have an older epoch. */
+    /** How many keys still have the epoch before. */
     public long countOld(Tx tx, VaultRef vault) {
         return tx.one(
                         COUNT_OLD,
@@ -117,6 +123,18 @@ public class DataKeyDao {
                             statement.setInt(2, vault.epoch());
                         },
                         row -> row.getLong(1))
+                .orElseThrow();
+    }
+
+    /** True when a key has an epoch lower than this one. */
+    public boolean hasOlder(Tx tx, VaultRef vault, int epoch) {
+        return tx.one(
+                        HAS_OLDER,
+                        statement -> {
+                            statement.setObject(1, vault.id().value());
+                            statement.setInt(2, epoch);
+                        },
+                        row -> row.getBoolean(1))
                 .orElseThrow();
     }
 

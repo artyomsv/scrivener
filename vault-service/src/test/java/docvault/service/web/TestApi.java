@@ -24,7 +24,7 @@ import javax.net.ssl.SSLException;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 /** Calls the running service as a browser does. */
-final class TestApi {
+public final class TestApi {
 
     static final int PORT = 8443;
 
@@ -108,12 +108,12 @@ final class TestApi {
     }
 
     /** The whole answer, so a new field or a text of the request is seen here. */
-    static void assertRefused(ErrorCode code, HttpResponse<String> response) {
+    public static void assertRefused(ErrorCode code, HttpResponse<String> response) {
         assertRefused(code, "", response);
     }
 
     /** With the list of the fields as JSON, or an empty text. */
-    static void assertRefused(ErrorCode code, String fields, HttpResponse<String> response) {
+    public static void assertRefused(ErrorCode code, String fields, HttpResponse<String> response) {
         assertHeaders(response);
         assertFalse(response.body().contains("CANARY-"), response::body);
         assertEquals(code.status(), response.statusCode(), response::body);

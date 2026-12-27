@@ -14,6 +14,7 @@ from itertools import pairwise
 
 from docproc.page_text import (
     BOX_GAP,
+    MAX_BLOCKS,
     MINUS,
     NUMBER_GAP,
     OTHER_LINE,
@@ -107,7 +108,10 @@ def blocks_of(layer: Layer) -> list[Block]:
         lines = _aside(turn, characters, layer.sheet)
         if lines:
             blocks.append(_block("TEXT", lines))
-    return _with_pictures(blocks, layer)
+    results = _with_pictures(blocks, layer)
+    if len(results) > MAX_BLOCKS:
+        raise Doubt("too many blocks")
+    return results
 
 
 def _aside(turn: int | None, characters: list[Character], sheet: Sheet) -> list[Line]:

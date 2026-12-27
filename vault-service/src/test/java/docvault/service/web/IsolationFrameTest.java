@@ -130,6 +130,45 @@ class IsolationFrameTest {
         assertTrue(found.stream().anyMatch(text -> text.contains(problem)), found::toString);
     }
 
+    /** The answers for A and B are different, and no answer holds a name or an ID. */
+    @Test
+    void theAnswerOfTheCallerBeforeIsFound() throws Exception {
+        assertEquals(
+                List.of("testEarlierSelfGet: the answer for B changes after a request of A"),
+                problems("testEarlierSelfGet", GOOD.get("testSelfGet")));
+    }
+
+    /** The list has each field that changes, and no other one. */
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            quoteCharacter = '"',
+            value = {
+                "{ id: TEST-reason } |",
+                "{} | the answer for B changes after a request of A",
+                "{ id: TEST-reason, sub: TEST-reason }"
+                        + " | the field sub may change, but it stays the same"
+            })
+    void aFieldThatChangesMustBeInTheList(String mayChange, String problem) throws Exception {
+        String text = "testNewSelfGet: { class: SELF, mayChange: " + mayChange + " }";
+        Entry entry = IsolationList.parse(text).get("testNewSelfGet");
+
+        assertEquals(
+                problem == null ? List.of() : List.of("testNewSelfGet: " + problem),
+                problems("testNewSelfGet", entry));
+    }
+
+    @Test
+    void onlySelfHasFieldsThatMayChange() throws Exception {
+        String text = "testFactGet: { class: PUBLIC, mayChange: { text: TEST-reason } }";
+
+        assertEquals(
+                List.of(
+                        "testFactGet: only the answer of SELF is compared, so no other class has"
+                                + " mayChange"),
+                problems("testFactGet", IsolationList.parse(text).get("testFactGet")));
+    }
+
     /** The attack on vaultCreate gives a vault to this user. So the next route needs a new one. */
     @Test
     void aUserWhoGotAVaultIsNoUserWithoutOne() throws Exception {
@@ -210,7 +249,9 @@ class IsolationFrameTest {
                 "testRecordGet:",
                 "testRecordGet: { class: OTHER }",
                 "testRecordGet: { class: ID, expect: 404 }",
-                "testRecordGet: { class: ID }\ntestRecordGet: { class: ID }"
+                "testRecordGet: { class: ID }\ntestRecordGet: { class: ID }",
+                "testSelfGet: { class: SELF, mayChange: { sub: '' } }",
+                "testSelfGet: { class: SELF, mayChange: [sub] }"
             })
     void anEntryInAnotherFormIsRefused(String text) {
         assertThrows(RuntimeException.class, () -> IsolationList.parse(text));

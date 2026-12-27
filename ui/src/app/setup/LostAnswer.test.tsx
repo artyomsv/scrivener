@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CODE,
+  CONTINUE,
   heading,
   KEY_FOR,
   keyMethod,
@@ -15,6 +16,7 @@ import {
   SHOW,
   shownKey,
   startService,
+  unlock,
   VAULT_CODE,
   vaultWith,
 } from "../../test/fakeSetup";
@@ -62,6 +64,32 @@ async function testKey(): Promise<void> {
   fireEvent.paste(first, { clipboardData: { getData: () => RECOVERY_KEY } });
 }
 
+it("asks for the code once more when another tab can have tested it", async () => {
+  await testCode();
+  service.answers[PUT_KEY] = "method_test_failed";
+  press(CHECK_CODE);
+  await screen.findByText(/The code did not open the vault\./);
+  // The same wrong code again. Its answer gets lost, and in the other tab the right one passes.
+  service.answers[PUT_KEY] = LOST;
+  service.answers["GET /api/vault"] = vaultWith(CODE);
+  fireEvent.input(screen.getByLabelText("Vault code"), {
+    target: { value: VAULT_CODE },
+  });
+  press("Try again");
+  await heading(CONTINUE);
+  screen.getByText("The vault has changed.");
+
+  service.answers[PUT_KEY] = "unlock_failed";
+  unlock();
+  await screen.findByText(/^This key does not open your vault\./);
+  service.answers[PUT_KEY] = { state: "USED" };
+  unlock();
+  await heading(KEY_FOR);
+  screen.getByText(
+    "Only one vault code opens your vault now: the one that passed its test. Delete an older one only after you have opened the vault with the code that you keep.",
+  );
+});
+
 async function expectKeep(sentence: RegExp): Promise<void> {
   press(LATER);
   const { textContent } = await screen.findByRole("dialog");
@@ -74,16 +102,17 @@ describe.each([
     name: "step 3",
     fill: testCode,
     button: CHECK_CODE,
-    keep: /Keep the code that you saved until the app shows you a new one\./,
+    keep: /Keep the code that you saved until a new code has passed its test\./,
     step: ENTER,
     taken: vaultWith(CODE),
-    next: KEY_FOR,
+    // The page does not know which code passed, so the person enters it once more.
+    next: CONTINUE,
   },
   {
     name: "step 5",
     fill: testKey,
     button: CHECK_KEY,
-    keep: /Keep the paper until the app shows you a new key\./,
+    keep: /Keep the paper until a new key has passed its test\./,
     step: TYPE,
     taken: READY,
     next: WARNING,
@@ -137,6 +166,33 @@ describe.each([
     await heading(step);
     service.answers["GET /api/vault"] = taken;
     await act(() => vi.advanceTimersByTimeAsync(6000));
+    await heading(next);
+  });
+
+  it("asks nothing while the logout runs, and goes on after it", async () => {
+    await fill();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    service.answers[PUT_KEY] = LOST;
+    service.answers["GET /api/vault"] = LOST;
+    press(button);
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    await heading(step);
+    press(LATER);
+    // jsdom cannot open a page.
+    const stop = (event: Event) => {
+      event.preventDefault();
+    };
+    window.addEventListener("click", stop);
+    fireEvent.click(await screen.findByRole("link", { name: "Log out" }));
+    window.removeEventListener("click", stop);
+    await screen.findByRole("button", { name: /^Logging you out/ });
+    service.answers["GET /api/vault"] = taken;
+    service.calls = [];
+    await act(() => vi.advanceTimersByTimeAsync(7000));
+    expect(service.calls).toEqual([]);
+    // The logout did not come, so the dialog asks again.
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    press("Stay here");
     await heading(next);
   });
 
