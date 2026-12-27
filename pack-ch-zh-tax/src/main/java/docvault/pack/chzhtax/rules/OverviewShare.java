@@ -1,0 +1,139 @@
+package docvault.pack.chzhtax.rules;
+
+import docvault.pack.api.DocumentFact;
+import docvault.pack.api.Money;
+import docvault.pack.api.ValueFact;
+import docvault.pack.chzhtax.rules.OverviewRow.Less;
+import docvault.pack.chzhtax.rules.OverviewRow.Part;
+import docvault.pack.chzhtax.rules.Paper.Choice;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+/**
+ * What one paper gives to one section of the overview.
+ *
+ * @param counted the values in the sum
+ * @param open the values that are only shown, with each word that nobody checked
+ */
+// holds content
+record OverviewShare(List<ValueFact> counted, List<ValueFact> open, BigDecimal sum) {
+
+    private static final OverviewShare NONE =
+            new OverviewShare(List.of(), List.of(), BigDecimal.ZERO);
+
+    OverviewShare {
+        counted = List.copyOf(counted);
+        open = List.copyOf(open);
+    }
+
+    static OverviewShare of(Part part, DocumentFact paper) {
+        List<ValueFact> amounts =
+                part.fields().stream()
+                        .flatMap(field -> Paper.values(paper, field).stream())
+                        .toList();
+        Match match = match(part.choices(), paper);
+        List<ValueFact> less =
+                part.less().stream()
+                        .flatMap(rule -> Paper.values(paper, rule.field()).stream())
+                        .toList();
+        if (match == Match.NO || (amounts.isEmpty() && less.isEmpty())) {
+            return NONE;
+        }
+        if (match == Match.OPEN) {
+            return open(paper, part.choices(), amounts, less);
+        }
+        return part.less()
+                .map(rule -> withLess(rule, paper, amounts, less))
+                .orElseGet(() -> each(amounts));
+    }
+
+    /** A paper that can be a second one for the same money. */
+    OverviewShare asOpen() {
+        return new OverviewShare(
+                List.of(),
+                Stream.concat(counted.stream(), open.stream()).toList(),
+                BigDecimal.ZERO);
+    }
+
+    /** A checked value is not open by itself. Then the paper as a whole counts as one. */
+    int unchecked() {
+        long found = open.stream().filter(value -> !StepCheck.areChecked(List.of(value))).count();
+        return open.isEmpty() ? 0 : Math.max(1, (int) found);
+    }
+
+    private static OverviewShare withLess(
+            Less rule, DocumentFact paper, List<ValueFact> amounts, List<ValueFact> less) {
+        Match match = match(rule.choices(), paper);
+        boolean isNothing = less.stream().allMatch(OverviewShare::isZero);
+        if (less.isEmpty() ? !rule.isNeeded() : match == Match.NO || isNothing) {
+            return each(amounts);
+        }
+        // Without its refund, a bill would look too high. So the paper counts as a whole or not.
+        List<ValueFact> all = Stream.concat(amounts.stream(), less.stream()).toList();
+        BigDecimal rest = sum(amounts).subtract(sum(less));
+        boolean isSure =
+                !less.isEmpty()
+                        && match == Match.YES
+                        && all.stream().allMatch(OverviewShare::isSure)
+                        && (rest.signum() >= 0 || (amounts.isEmpty() && !rule.isNeeded()));
+        return isSure
+                ? new OverviewShare(all, List.of(), rest)
+                : open(paper, rule.choices(), amounts, less);
+    }
+
+    private static OverviewShare each(List<ValueFact> amounts) {
+        List<ValueFact> sure = amounts.stream().filter(OverviewShare::isSure).toList();
+        List<ValueFact> open = amounts.stream().filter(value -> !isSure(value)).toList();
+        return new OverviewShare(sure, open, sum(sure));
+    }
+
+    private static OverviewShare open(
+            DocumentFact paper,
+            List<Choice> choices,
+            List<ValueFact> amounts,
+            List<ValueFact> less) {
+        List<ValueFact> all = new ArrayList<>(amounts);
+        all.addAll(less);
+        choices.stream()
+                .flatMap(choice -> choice.values(paper).stream())
+                .filter(word -> !StepCheck.areChecked(List.of(word)))
+                .forEach(all::add);
+        return new OverviewShare(List.of(), all, BigDecimal.ZERO);
+    }
+
+    /** Other than for a line of the form, a word that nobody checked decides nothing. */
+    private static Match match(List<Choice> choices, DocumentFact paper) {
+        return choices.stream()
+                .map(choice ->
+                        StepCheck.areChecked(choice.values(paper))
+                                ? choice.match(paper)
+                                : Match.OPEN)
+                .filter(match -> match != Match.YES)
+                .findFirst()
+                .orElse(Match.YES);
+    }
+
+    private static boolean isSure(ValueFact value) {
+        return StepCheck.areChecked(List.of(value)) && Steps.isUsable(value.money());
+    }
+
+    private static boolean isZero(ValueFact value) {
+        return isSure(value) && !ReturnFacts.isMoreThanZero(value);
+    }
+
+    private static BigDecimal sum(List<ValueFact> values) {
+        return values.stream()
+                .map(ValueFact::money)
+                .flatMap(Optional::stream)
+                .map(Money::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    @Override
+    public String toString() {
+        return "OverviewShare[counted " + counted.size() + ", open " + open.size() + "]";
+    }
+}

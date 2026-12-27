@@ -44,11 +44,14 @@ record FundPurchaseFormula(String lineId) implements Formula {
     }
 
     private static boolean isMaybeCountedTwice(ReturnFacts data) {
-        return data.papers(PURCHASE).stream()
-                .anyMatch(paper ->
-                        data.values(Who.ANY, paper, "amount").stream()
-                                .filter(ReturnFacts::isMoreThanZero)
-                                .anyMatch(value -> isInASalaryCertificate(data, paper, value)));
+        return data.papers(PURCHASE).stream().anyMatch(paper -> isMaybeCountedTwice(data, paper));
+    }
+
+    /** Whether a salary certificate of the same person has a purchase too. */
+    static boolean isMaybeCountedTwice(ReturnFacts data, DocumentFact paper) {
+        return data.values(Who.ANY, paper, "amount").stream()
+                .filter(ReturnFacts::isMoreThanZero)
+                .anyMatch(value -> isInASalaryCertificate(data, paper, value));
     }
 
     private static boolean isInASalaryCertificate(

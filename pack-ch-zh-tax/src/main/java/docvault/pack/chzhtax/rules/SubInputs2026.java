@@ -22,7 +22,7 @@ final class SubInputs2026 {
     static final Choice LIFE = ACCIDENT.opposite();
 
     /** A bill that the insurer already lists would count twice. */
-    private static final Choice NOT_LISTED = Choice.no("in_insurer_overview");
+    static final Choice NOT_LISTED = Choice.no("in_insurer_overview");
 
     private SubInputs2026() {}
 
