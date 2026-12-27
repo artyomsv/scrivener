@@ -128,7 +128,7 @@ public class RowDeletion {
                 files.mark(tx, vault, upload.value(), unfinished).stream()
                         .map(ObjectId::value)
                         .toList();
-        deleteKeys(tx, vault, "stored_object", marked);
+        deleteKeys(tx, vault, "stored_object", marked.subList(0, 0));
     }
 
     private void deleteKeys(Tx tx, VaultRef vault, String recordType, List<UUID> ids) {

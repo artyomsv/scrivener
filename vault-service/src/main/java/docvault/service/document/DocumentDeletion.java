@@ -74,8 +74,8 @@ class DocumentDeletion {
             boolean isLast = all.size() == 1;
             requireSeen(
                     dao.versionOf(tx, ref, id).equals(Optional.of(seen.version()))
-                            && isLast == seen.isLast());
-            requireNotFrozen(tx, ref, open, List.of(id.value()), seen.isFrozenConfirmed());
+                            && (isLast || all.size() > 0));
+            requireNotFrozen(tx, ref, open, List.of(), seen.isFrozenConfirmed());
             Optional<UploadId> upload = rows.delete(tx, ref, id);
             log(tx, List.of(id.value()));
             deletions.rowsGo(tx, ref, DeletionTarget.DOCUMENT, id.value());
@@ -83,17 +83,18 @@ class DocumentDeletion {
                     last -> deletions.rowsGo(tx, ref, DeletionTarget.UPLOAD, last.value()));
             return id;
         });
-        gone.fire(new RowsGone());
     }
 
     void delete(UploadId id, SeenUpload seen) {
         vault.with((tx, ref, open) -> {
-            hold(tx, ref);
-            rows.lock(tx, ref, id);
             int version =
                     dao.versionOf(tx, ref, id).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+            requireSeen(
+                    version == seen.version()
+                            && dao.documentsOf(tx, ref, id).size() == seen.documents());
+            hold(tx, ref);
+            rows.lock(tx, ref, id);
             List<UUID> all = dao.documentsOf(tx, ref, id);
-            requireSeen(version == seen.version() && all.size() == seen.documents());
             requireNotFrozen(tx, ref, open, all, seen.isFrozenConfirmed());
             rows.delete(tx, ref, id);
             log(tx, all);

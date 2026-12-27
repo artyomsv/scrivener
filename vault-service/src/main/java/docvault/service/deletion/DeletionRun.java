@@ -112,7 +112,7 @@ public class DeletionRun implements AutoCloseable {
     }
 
     /** New tasks are there. When this gets lost, the round after the pause finds them. */
-    void wake(@Observes RowsGone event) {
+    void wake(RowsGone event) {
         wakeUps.release();
     }
 
