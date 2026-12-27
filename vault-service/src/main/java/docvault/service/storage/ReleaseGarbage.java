@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.IntPredicate;
+import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 
 /**
@@ -25,8 +25,8 @@ public final class ReleaseGarbage {
         COMMAND_NOT_VALID,
         DATABASE_CONFIG_NOT_VALID,
         DATABASE_REFUSED,
-        /** A permission before a stop would switch the brake off. */
-        NOT_STOPPED;
+        NOT_STOPPED,
+        HIGHER_THAN_COUNT;
 
         @Override
         public String toString() {
@@ -52,17 +52,15 @@ public final class ReleaseGarbage {
                 words, number -> sql.get().asWorker(tx -> installation.releaseGarbage(tx, number)));
     }
 
-    /**
-     * @param release false when nothing is stopped
-     */
-    static int run(List<String> words, IntPredicate release) {
+    static int run(List<String> words, IntFunction<GarbageRelease> release) {
         if (!isValid(words)) {
             return failed(Fault.COMMAND_NOT_VALID, null);
         }
         int number = Integer.parseInt(words.getFirst());
         try {
-            if (!release.test(number)) {
-                return failed(Fault.NOT_STOPPED, null);
+            GarbageRelease answer = release.apply(number);
+            if (answer != GarbageRelease.RELEASED) {
+                return failed(Fault.valueOf(answer.name()), null);
             }
         } catch (RuntimeException e) {
             return failed(Fault.DATABASE_REFUSED, e);
