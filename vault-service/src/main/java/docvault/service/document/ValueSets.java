@@ -41,6 +41,10 @@ public class ValueSets {
      * <p>The row of the vault comes first (docs/spec/02, rule R4). The trigger of the data keys
      * wants it too, and at that time this transaction already holds the document.
      *
+     * <p>So the caller holds no upload and no document yet, or it already holds the row of the
+     * vault. The intake of a job locks the upload, so it must take the row of the vault before that
+     * (docs/spec/05, section 6.5).
+     *
      * @param version one more than the one that the user saw. 1 for the first values
      * @param content names its document
      */

@@ -1469,7 +1469,7 @@ static long paddedLength(long length) {              // length = 8 + n
 2. **No transaction:** lock the stream and send it with one `PutObject`. The length is known before the start: padded size plus the fixed overhead of the stream format.
 3. **Transaction B:** lock the row of the vault (rule R4), set `STORED`, insert the data key, and write the owner record that names the object. It looks up the open vault again and locks the data key only here, so the data key has the epoch of this moment. If the vault or the session ended during step 2, it is refused. It is also refused when the row is not `WRITING` any more, because then `ObjectPurge` took it.
 
-If step 2 or 3 fails, the row goes to `DELETE_PENDING` with `delete_after = now() + 30 minutes`, the longest time of one `PutObject` (part 05, section 4). S3 can finish the file after the service gave up. If the row went before that, the file would stay without a row. The worker role does this, because the vault can be locked by then, and only for a row that is still `WRITING`: transaction B can have ended well without an answer. If the service dies, the row stays `WRITING` and `ObjectPurge` takes it after 1 hour (L18). An object without a data key is unreadable for ever, so a crash never leaves a readable copy.
+If step 2 or 3 fails, the row goes to `DELETE_PENDING` with `delete_after = now() + 30 minutes`, the longest time of one `PutObject` (part 05, section 4). S3 can finish the file after the service gave up. If the row went before that, the file would stay without a row. The worker role does this, because the vault can be locked by then, and only for a row that is still `WRITING`: transaction B can have ended well without an answer. If the service dies, or this step fails too, the row stays `WRITING` and `ObjectPurge` takes it after 1 hour (L18). For a failed step the log gets `object_give_up_failed` (part 09, section 16.2). An object without a data key is unreadable for ever, so a crash never leaves a readable copy.
 
 An upload that stays in `RECEIVING` is found by its planned deletion task (14.1), because its state is locked.
 
@@ -1480,7 +1480,8 @@ A new try writes a new object with a new name. No object is ever overwritten.
 | Case | Found by | Time |
 |---|---|---|
 | Deleted record | `DELETE_PENDING`, tried directly after the commit, then by `DeletionRun` every 60 s | minutes |
-| Broken write | `WRITING` and older than L18 | `ObjectPurge`, daily |
+| Failed write | `DELETE_PENDING` without `stored_at`, `delete_after = now() + 30 minutes` (12.2) | `ObjectPurge`, every 60 s |
+| Broken write | `WRITING` and older than L18 | `ObjectPurge`, every 60 s |
 | Old index files, results after the intake | `DELETE_PENDING`, `delete_after = now()` | minutes |
 | Old files after "lost or stolen" | `DELETE_PENDING`, `delete_after = now() + 35 days` (L74) | `ObjectPurge`, daily |
 | Object in S3 without a row | List of the bucket, compared with `object_name` (below) | Counted daily by `ObjectPurge`. **Not deleted yet** |
@@ -1490,13 +1491,14 @@ The row is deleted only after S3 confirmed the deletion. "Not there" counts as d
 Rules for `ObjectPurge`:
 
 - It runs at the start and then daily, only with the worker role and only while the instance has the lock. After a fault it tries again after 1 hour (T).
+- Between two daily rounds, a small round comes every 60 s (T). It takes only failed and broken writes, because their files count for the room of the vault (part 05, section 3.2). It deletes max 500 files, the oldest first. If 500 files have a fault of their own, newer ones wait for the daily round. Two indexes hold only the rows in `DELETE_PENDING` and in `WRITING`, so it does not read the whole table. After a fault the next small round comes after 5 minutes (T). The small rounds also go on in the hour after a fault of the daily round. The time that the small rounds work comes on top of the day, so the daily round can come a little later.
 - The database says which object goes, and its clock says when. Only the case without a row asks the list of the bucket.
 - A broken write first goes to `DELETE_PENDING` in a transaction of its own. So a write that is still running after L18 is refused in transaction B (12.2), and never complete without its object. A `PutObject` ends after max 30 minutes (part 05, section 4). The service does not start when L18 is shorter than two times this limit (part 09, section 13, check 18). So a running upload is never that old. The age counts from `created_at`: the database sets it when the write begins.
 - No transaction is open while S3 works. Each row goes alone, directly after its object. After a stop or a fault the row is still there, and the next round does the rest.
 - Two instances can do the same object at the same time. Both deletions in S3 are good, and only one finds the row.
 - "Not there" counts as deleted only in our own bucket. While the guard of the bucket is closed (12.4), S3 gets no deletion and the row stays.
 - One object with a fault does not stop the others. When the fault is one of the whole storage, the work in this bucket ends.
-- The log gets `object_purge_ended` with the number of deleted files, when there was one, and `object_purge_failed` with the number of faults and the code of the first one.
+- The log gets `object_purge_ended` with the number of deleted files, when there was one or when a fault is over, and `object_purge_failed` with the number of faults and the code of the first one. A long fault of the small rounds gives one line at its start, one when its code changes and one at its end. While a fault of the small round lasts, deleted files have no line. The line at its end has their number.
 
 **Objects without a row.** S3 finished a write after its row was gone, or somebody restored an old database: then all newer objects look like garbage. The second case is dangerous, so this work comes in two steps. The first one only counts and writes the numbers to the log. The second one deletes, behind a feature flag that is off by default.
 

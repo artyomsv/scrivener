@@ -582,7 +582,7 @@ valid         = now < idle_ends_at          (now = clock of the database)
 
 - `docvault.session.login-max` must be equal to the maximum session time of the Keycloak realm. So a vault session never lasts longer than the login. The login time is the claim `auth_time`.
 - `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
-- Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it for clicks, typing and page changes, max one request per 30 s (T) for this purpose. Polling, uploads in the background and `/api/me` never send it.
+- Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it with each call that a click, a key or a drop started. A person who only reads makes no call, so the UI also sends `POST /api/vault/activity` after a key, a click, a wheel or a touch, max once per 30 s (T). The exact events are in [08](08-user-interface.md), section 4. Polling, uploads in the background and `/api/me` never send it.
 - POST `/api/vault/activity` ("Stay open") has no statement of its own. The check of 10.4 moves the idle end, as for each path with state V, and the path answers with the ends that are true now. Without the header nothing moves. A session that is over gets `vault_locked`, and nothing wakes it up.
 - The update skips a gain of less than 15 s (T), to save writes. So `last_active_at`, and `lastActiveAt` in the list, stops in the last 15 minutes before the total end: the idle end is the total end then and cannot move. It never changes an ended row:
 
@@ -936,7 +936,7 @@ The rows of the session of step 9 are written last, after step 10. **The order o
 
 A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
 
-**In `SETUP`** the vault has only the data keys of a few labels, and the one of the vault content when a name or a person was saved already. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code or of the vault content does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label or this content again.
+**In `SETUP`** the vault has only the data keys of a few labels, and the one of the vault content when a name or a person was saved already. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. A damaged label of the vault code does not stop it: the change deletes the data key of this label, because `K(e)` is gone after it. The label stays damaged as before (`contentDamaged`), and PATCH writes it again. If the data key of the vault content does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this content again. A label or a content with an unknown format also stops it.
 
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 
