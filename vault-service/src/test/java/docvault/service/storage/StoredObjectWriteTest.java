@@ -96,7 +96,7 @@ class StoredObjectWriteTest {
             assertEquals(StoreFault.SOURCE_BROKEN, fault.fault());
         }
 
-        String givenUp = "DELETE_PENDING t";
+        String givenUp = "DELETE_PENDING f";
         assertEquals(List.of(givenUp, givenUp, givenUp), test.rows(owner));
         assertTrue(test.store.files.isEmpty());
     }
@@ -112,10 +112,10 @@ class StoredObjectWriteTest {
                 assertRefused(ErrorCode.SERVICE_UNAVAILABLE, () -> test.write(owner, SIZE));
 
         assertEquals(fault.toString(), refusal.getCause().getMessage());
-        assertEquals(List.of("DELETE_PENDING t"), test.rows(owner));
+        assertEquals(List.of("DELETE_PENDING f"), test.rows(owner));
         test.store.fault = Optional.empty();
         assertEquals(SIZE, test.read(owner, test.write(owner, SIZE)).length);
-        assertEquals(List.of("DELETE_PENDING t", "STORED key 1"), test.rows(owner));
+        assertEquals(List.of("DELETE_PENDING f", "STORED key 1"), test.rows(owner));
     }
 
     @Test
@@ -126,7 +126,7 @@ class StoredObjectWriteTest {
                 ErrorCode.STATE_CONFLICT,
                 () -> test.write(owner, SIZE, new TestText(SIZE), refusing(owner)));
 
-        assertEquals(List.of("DELETE_PENDING t"), test.rows(owner));
+        assertEquals(List.of("DELETE_PENDING f"), test.rows(owner));
     }
 
     /** The row stays for the purge, and the caller hears of the first fault. */
