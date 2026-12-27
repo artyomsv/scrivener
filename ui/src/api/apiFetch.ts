@@ -137,6 +137,8 @@ export async function apiFetch<
     throw new DOMException("The call was stopped", "AbortError");
   }
   if (error === undefined) return answer as Answer<Path, Name>;
-  if (error.code !== options.ownCode) react(error);
+  if (error.code !== options.ownCode && error.code !== "vault_locked") {
+    react(error);
+  }
   throw new ApiFault(error, method);
 }

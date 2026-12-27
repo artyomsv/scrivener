@@ -3,9 +3,8 @@ import { ApiFault } from "../api/apiError";
 import { apiFetch } from "../api/apiFetch";
 import type { Me } from "../api/generated";
 import { react } from "../api/reactions";
-import { lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
-import { freeOpenedReads, holdOpenedReads } from "../session/openPeriod";
+import { holdOpenedReads } from "../session/openPeriod";
 import { meQuery } from "./startQueries";
 import { endOf, keepEnds, userOf } from "./vaultTimes";
 
@@ -53,10 +52,7 @@ export async function askIfLocked(
   } catch (error) {
     // Any other error: a lock or the signal has stopped the question. After "login_required", the page knows
     // no user.
-    if (error instanceof ApiFault && userOf(client) !== undefined) lock();
+    if (error instanceof ApiFault && userOf(client) === undefined) lock();
   } finally {
-    clearTimeout(timer);
-    // A lock needs its own hold until the service has locked.
-    if (!lockedPage().isLocked) freeOpenedReads();
   }
 }

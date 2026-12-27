@@ -65,7 +65,7 @@ export function watchActivity(client: QueryClient): () => void {
     } catch (fault) {
       // After any other fault, the next event tries again.
       if (fault instanceof ApiFault && fault.code === "vault_locked") {
-        await askIfLocked(client, fault, signal);
+        await askIfLocked(client, fault, new AbortController().signal);
       }
     }
   }

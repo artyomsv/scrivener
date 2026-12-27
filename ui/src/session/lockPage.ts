@@ -18,7 +18,7 @@ export type LockCause =
 const MESSAGES: Readonly<Record<LockCause, TabMessage | null>> = {
   USER_LOCK: "locked",
   LOGOUT: "logged-out",
-  REFUSED: "locked",
+  REFUSED: null,
   OTHER_TAB: null,
   TIMED_OUT: null,
 };
