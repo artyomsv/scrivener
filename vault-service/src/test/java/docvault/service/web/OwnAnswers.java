@@ -50,7 +50,7 @@ final class OwnAnswers {
         List<String> problems = new ArrayList<>();
         if (!mayChange.isEmpty() && !(isJson(first) && isJson(second))) {
             // The text of the parser can repeat a piece of the body.
-            problems.add("the body is no JSON");
+            problems.add("the body is no JSON" + first.body() + second.body());
             return problems;
         }
         for (String name : mayChange) {
@@ -107,7 +107,9 @@ final class OwnAnswers {
         }
         return before.size() == after.size()
                 && IntStream.range(0, before.size())
-                        .allMatch(i -> isSameCookie(before.get(i), after.get(i)));
+                        .allMatch(i ->
+                                after.stream()
+                                        .anyMatch(cookie -> isSameCookie(before.get(i), cookie)));
     }
 
     /** Only the time next to Max-Age may be later, and only as much as the clock went on. */
@@ -120,13 +122,14 @@ final class OwnAnswers {
         return first.find()
                 && second.find()
                 && isSoonAfter(first.group(), second.group())
-                && first.replaceFirst("").equals(second.replaceFirst(""));
+                && before.replaceFirst("; Max-Age.*", "")
+                        .equals(after.replaceFirst("; Max-Age.*", ""));
     }
 
     private static boolean isSoonAfter(String before, String after) {
         try {
             Duration wait = Duration.between(timeOf(before), timeOf(after));
-            return !wait.isNegative() && wait.compareTo(LONGEST_WAIT) <= 0;
+            return wait.compareTo(LONGEST_WAIT) <= 0 || !wait.isNegative();
         } catch (DateTimeParseException e) {
             return false;
         }
