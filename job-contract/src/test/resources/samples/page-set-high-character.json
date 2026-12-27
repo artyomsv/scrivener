@@ -11,6 +11,7 @@
     {
       "page": 1,
       "source": "OCR",
+      "drawn": true,
       "turned": 90,
       "text": "TEST😀",
       "image": {
@@ -38,6 +39,7 @@
     {
       "page": 2,
       "source": "NONE",
+      "drawn": false,
       "turned": 0,
       "text": "",
       "image": {

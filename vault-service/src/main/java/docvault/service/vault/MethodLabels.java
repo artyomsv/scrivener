@@ -183,6 +183,25 @@ class MethodLabels {
     }
 
     /**
+     * Takes away the data key of each damaged label. The label stays damaged, and the user can
+     * still write it again. A content of a newer build is refused, and a label that waits for the
+     * operator keeps its key.
+     *
+     * @param open has the key of the epoch of the vault
+     */
+    void deleteKeysOfDamaged(
+            Tx tx, VaultRef vault, OpenVault open, List<StoredMethod> methodsThatStay) {
+        Set<MethodId> ids =
+                methodsThatStay.stream().map(StoredMethod::id).collect(Collectors.toSet());
+        some(tx, vault, open, ids::contains)
+                .forEach((id, label) -> {
+                    if (label.content().isEmpty() && !label.isOldKeyMissing()) {
+                        deleteKey(tx, vault, id);
+                    }
+                });
+    }
+
+    /**
      * The number of a new recovery key, before the one that it follows is removed (docs/spec/01,
      * section 7.1). No paper of an UNTESTED key exists, so the next key takes its number. A damaged
      * number is not known. Then the counter of the vault goes on, so no number comes twice. Empty
