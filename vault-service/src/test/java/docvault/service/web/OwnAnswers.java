@@ -1,7 +1,12 @@
 package docvault.service.web;
 
+import io.vertx.core.json.DecodeException;
 import io.vertx.core.json.JsonObject;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -10,7 +15,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 /**
  * Two answers for the same user, with an answer for another user between them (docs/spec/10,
@@ -20,12 +27,15 @@ final class OwnAnswers {
 
     /**
      * The server writes Max-Age and then the same end once more as a time: now plus Max-Age. So a
-     * cookie that is deleted has another Expires in each second. Group 1 stays.
+     * cookie that is deleted has another Expires in each second.
      */
     private static final Pattern TIME_OF_MAX_AGE =
             Pattern.compile(
-                    "(; Max-Age=\\d+; Expires=)[A-Z][a-z]{2}, \\d{2} [A-Z][a-z]{2} \\d{4}"
-                        + " \\d{2}:\\d{2}:\\d{2} GMT(?=;|$)");
+                    "(?<=; Max-Age=\\d{1,10}; Expires=)[A-Z][a-z]{2}, \\d{2} [A-Z][a-z]{2} \\d{4}"
+                            + " \\d{2}:\\d{2}:\\d{2} GMT(?=;|$)");
+
+    /** The longest time between the two answers. A time that is no "now" is mostly not so near. */
+    private static final Duration LONGEST_WAIT = Duration.ofSeconds(60);
 
     private OwnAnswers() {}
 
@@ -38,6 +48,10 @@ final class OwnAnswers {
     static List<String> problems(
             Set<String> mayChange, HttpResponse<String> first, HttpResponse<String> second) {
         List<String> problems = new ArrayList<>();
+        if (!mayChange.isEmpty() && !(isJson(first) && isJson(second))) {
+            // The text of the parser can repeat a piece of the body.
+            return List.of("the body is no JSON");
+        }
         for (String name : mayChange) {
             if (Objects.equals(
                     new JsonObject(first.body()).getValue(name),
@@ -67,7 +81,7 @@ final class OwnAnswers {
         names.addAll(before.keySet());
         names.addAll(after.keySet());
         for (String name : names) {
-            if (!Objects.equals(before.get(name), after.get(name))) {
+            if (!isSame(name, before.get(name), after.get(name))) {
                 different.add("header " + name.toLowerCase(Locale.ROOT));
             }
         }
@@ -83,14 +97,50 @@ final class OwnAnswers {
         headers.remove(ResponseHeaders.REQUEST_ID);
         // The whole body is compared, and a time in it can have fewer digits.
         headers.remove("Content-Length");
-        headers.computeIfPresent(
-                "Set-Cookie",
-                (name, cookies) -> cookies.stream().map(OwnAnswers::withoutTheTime).toList());
         return headers;
     }
 
-    private static String withoutTheTime(String cookie) {
-        return TIME_OF_MAX_AGE.matcher(cookie).replaceFirst("$1");
+    private static boolean isSame(String name, List<String> before, List<String> after) {
+        if (before == null || after == null || !name.equalsIgnoreCase("Set-Cookie")) {
+            return Objects.equals(before, after);
+        }
+        return before.size() == after.size()
+                && IntStream.range(0, before.size())
+                        .allMatch(i -> isSameCookie(before.get(i), after.get(i)));
+    }
+
+    /** Only the time next to Max-Age may be later, and only as much as the clock went on. */
+    private static boolean isSameCookie(String before, String after) {
+        if (before.equals(after)) {
+            return true;
+        }
+        Matcher first = TIME_OF_MAX_AGE.matcher(before);
+        Matcher second = TIME_OF_MAX_AGE.matcher(after);
+        return first.find()
+                && second.find()
+                && isSoonAfter(first.group(), second.group())
+                && first.replaceFirst("").equals(second.replaceFirst(""));
+    }
+
+    private static boolean isSoonAfter(String before, String after) {
+        try {
+            Duration wait = Duration.between(timeOf(before), timeOf(after));
+            return !wait.isNegative() && wait.compareTo(LONGEST_WAIT) <= 0;
+        } catch (DateTimeParseException e) {
+            return false;
+        }
+    }
+
+    private static Instant timeOf(String text) {
+        return DateTimeFormatter.RFC_1123_DATE_TIME.parse(text, Instant::from);
+    }
+
+    private static boolean isJson(HttpResponse<String> answer) {
+        try {
+            return new JsonObject(answer.body()).getMap() != null;
+        } catch (DecodeException e) {
+            return false;
+        }
     }
 
     private static String body(Set<String> mayChange, HttpResponse<String> answer) {

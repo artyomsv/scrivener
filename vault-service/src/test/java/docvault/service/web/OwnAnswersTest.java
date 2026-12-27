@@ -28,12 +28,23 @@ class OwnAnswersTest {
             "TEST-name=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:59 GMT; Path=/; Secure;"
                     + " HTTPOnly; SameSite=Strict";
 
-    /** The server wrote the second answer in the next second. */
-    @Test
-    void anotherSecondInExpiresIsNoChange() {
-        String later = DELETED.replace("00:00:59", "00:01:00");
+    /** The server wrote the second answer a little later. */
+    @ParameterizedTest
+    @ValueSource(strings = {"00:00:59", "00:01:00", "00:01:59"})
+    void aTimeInExpiresThatWentOnIsNoChange(String time) {
+        String later = DELETED.replace("00:00:59", time);
 
         assertEquals(List.of(), problems(List.of(DELETED), List.of(later)));
+    }
+
+    /** Such a time does not come from the clock and Max-Age. The last one is no time at all. */
+    @ParameterizedTest
+    @ValueSource(strings = {"00:00:58", "00:02:00", "00:02:59", "99:99:99"})
+    void anotherTimeInExpiresIsAChange(String time) {
+        String other = DELETED.replace("00:00:59", time);
+
+        assertEquals(
+                List.of(CHANGES + "header set-cookie"), problems(List.of(DELETED), List.of(other)));
     }
 
     @ParameterizedTest
@@ -71,6 +82,29 @@ class OwnAnswersTest {
         assertEquals(found, problems(List.of(), List.of(DELETED)));
         assertEquals(found, problems(List.of(DELETED), List.of()));
         assertEquals(found, problems(List.of(DELETED), List.of(DELETED, "TEST-more=CANARY")));
+    }
+
+    /** A browser keeps the last one of two cookies with the same name. */
+    @Test
+    void eachOfTwoCookiesIsComparedInItsPlace() {
+        List<String> found = List.of(CHANGES + "header set-cookie");
+        List<String> two = List.of(DELETED, "TEST-name=1; Path=/");
+
+        assertEquals(List.of(), problems(two, two));
+        assertEquals(found, problems(two, List.of(DELETED, "TEST-name=CANARY; Path=/")));
+        assertEquals(found, problems(two, two.reversed()));
+    }
+
+    /** The text of a parser would repeat a piece of the body. */
+    @ParameterizedTest
+    @ValueSource(strings = {"CANARY-body", "", "[\"CANARY\"]"})
+    void aBodyThatIsNoJsonIsNamedWithoutItsText(String body) {
+        HttpResponse<String> good = new Answer(200, Map.of(), "{\"id\":1}");
+        HttpResponse<String> bad = new Answer(200, Map.of(), body);
+
+        List<String> found = List.of("the body is no JSON");
+        assertEquals(found, OwnAnswers.problems(Set.of("id"), good, bad));
+        assertEquals(found, OwnAnswers.problems(Set.of("id"), bad, good));
     }
 
     /** Without Max-Age this time is the only end of the cookie, so nothing else would show it. */
