@@ -50,7 +50,8 @@ final class OwnAnswers {
         List<String> problems = new ArrayList<>();
         if (!mayChange.isEmpty() && !(isJson(first) && isJson(second))) {
             // The text of the parser can repeat a piece of the body.
-            return List.of("the body is no JSON");
+            problems.add("the body is no JSON");
+            return problems;
         }
         for (String name : mayChange) {
             if (Objects.equals(
