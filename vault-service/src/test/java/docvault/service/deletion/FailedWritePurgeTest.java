@@ -113,6 +113,20 @@ class FailedWritePurgeTest {
         assertEquals(List.of(), after);
     }
 
+    @Test
+    void anotherCodeOfALongFaultHasALineToo() {
+        test.failed(user, 0);
+        test.store.fault = Optional.of(StoreFault.UNREACHABLE);
+        List<JsonObject> first = LogLines.of(purge::step);
+        test.store.fault = Optional.of(StoreFault.ACCESS_DENIED);
+        List<JsonObject> other = LogLines.of(purge::step);
+        List<JsonObject> same = LogLines.of(purge::step);
+
+        assertEquals("unreachable", first.getFirst().getString("failureCode"));
+        assertEquals("access_denied", other.getFirst().getString("failureCode"));
+        assertEquals(List.of(), same);
+    }
+
     private static List<String> events(List<JsonObject> lines) {
         return lines.stream().map(line -> line.getString("event")).toList();
     }

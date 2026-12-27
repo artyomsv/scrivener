@@ -116,7 +116,7 @@ L15 is the sum of `padded_bytes` of all original files of the vault that are `ST
 - `Retry-After` is the time until enough of these files are gone: the end of their 30 minutes, for one in `WRITING` the end of L18, and 2 minutes (T) for the round of `ObjectPurge`. So it is max 32 minutes after a failed try. It is max 62 minutes when a file is still on its way or when the service stopped in the middle. After a fault of the small round it can be 5 minutes longer, and while S3 is away as long as this takes.
 - The upload can reach its own L18 during this wait. Then the user adds the file again.
 - A user with room for the new file and the failed ones never waits. The other files of the user stay as they are.
-- This check takes no lock. Streams that start at the same moment do not see each other, and L14 limits them. **So the original files of one vault never take more than L15 and L14 files of L11 more: 5.15 GB with the defaults.** Files that the user deleted go within minutes and are not in this number.
+- This check takes no lock. Streams that start at the same moment do not see each other, and L14 limits them. **So the original files of one vault never take more than L15 and L14 files of L11 more: 5.15 GB with the defaults.** Two kinds of files are not in this number: files that the user deleted, which go within minutes, and old files after "lost or stolen", which stay 35 days (L74).
 
 The upload state is locked. But an upload has a deletion task in `PLANNED` exactly as long as it is in `RECEIVING`, so the number of these tasks is the number for L13. For L16, the announcement counts the documents and these uploads together, because each of them becomes at least one document.
 
