@@ -119,12 +119,17 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
         return named(() -> keys.list(after.map(S3ObjectStore::key), max, S3ObjectStore::nameOf));
     }
 
-    private static String key(ObjectName name) {
+    /** For the count of the files that no row names. */
+    FileList fileList() {
+        return new S3FileList(client, bucket, keys);
+    }
+
+    static String key(ObjectName name) {
         return PREFIX + name;
     }
 
     /** Skips a key of another form. Our code never writes one, and no row can name it. */
-    private static Optional<ObjectName> nameOf(String key) {
+    static Optional<ObjectName> nameOf(String key) {
         return Optional.of(KEY.matcher(key))
                 .filter(form -> form.matches())
                 .map(form -> new ObjectName(UUID.fromString(form.group(1))));
