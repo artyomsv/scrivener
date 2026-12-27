@@ -115,6 +115,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
 | T-ARC-41 | Only the classes in the list of the rule call `OpenVaults.withVault` without the session of a request. The list is empty until the job engine needs it, and a new name needs a security review (part 01, section 11.1). Only `KeyExchange` calls the inner method `inUse`, and it checks the session itself |
 | T-ARC-42 | Each SQL text of `vault-service` that writes to a table with a `kind` of the change feed stands in a method that also gives the entry (part 03, section 12.1). The rule has a list of the writes without an entry, each with its reason, the class that gives the entry, or its issue. Each `kind` has a table. The rule does not see a wrong `kind` or rows that a foreign key deletes |
+| T-ARC-43 | Product code writes and deletes in S3 only in the classes in the list of the rule: `S3Keys`, which asks the guard of the bucket, and `S3MarkedBucket`, which writes the marker (part 02, section 12.4) |
 | T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
 
 ---
@@ -568,6 +569,7 @@ Rules:
 | T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
 | T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address; `GET /api/ai/providers` gives only the providers that are on, without price and address | 1, 2 |
 | T-OPS-19 | `after-restore.sql` (part 09, section 21): each change of the list, for all users and no more; a second run changes nothing; a missing or wrong AI cost, another role, another database and a fault in the middle change nothing; row-level security stays forced; a new table without a decision is red | 3 |
+| T-OPS-20 | Virus signatures (part 09, section 14.4), `ci/test-signatures.sh`. A damaged, half, forged, future or older set never becomes `current`, and a failed load keeps the old set. The link moves only to a complete set. The log warns from 3 days on and shows an error from 6 days on. A new start does not ask the servers again. The job has no secret, no port and no other volume. At night with the real servers | 3 |
 
 ---
 
@@ -785,7 +787,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-OPS-20 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
@@ -808,7 +810,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-52 | 04, 05 | T-PER-03, T-PER-04, T-JOB-08 |
 | NFR-53 | 09 | T-OPS-05; the number is measured in operation |
 | NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-OPS-19, T-MAN-03, T-CPY-05 |
-| NFR-55 | 05, 09 | T-DOC-12, T-DOC-13, T-OPS-02 |
+| NFR-55 | 05, 09 | T-ARC-43, T-DOC-12, T-DOC-13, T-OPS-02 |
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |

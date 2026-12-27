@@ -37,6 +37,9 @@ class UploadStreamTest {
     /** Three locked parts. */
     private static final int SIZE = 2_500_000;
 
+    /** S3 can finish a file after a failed write, so its row waits before it goes. */
+    private static final String WAITS = "DELETE_PENDING f";
+
     private static final UploadEnd NOTHING = (tx, ref, vault, file) -> {};
 
     private final TestFiles test = new TestFiles();
@@ -165,7 +168,7 @@ class UploadStreamTest {
                                     throw new Refusal(ErrorCode.STATE_CONFLICT);
                                 }));
 
-        assertEquals(List.of("DELETE_PENDING t"), test.rows(owner));
+        assertEquals(List.of(WAITS), test.rows(owner));
     }
 
     /** After a collision the last transaction runs again, and the hash must not be another one. */
@@ -211,7 +214,7 @@ class UploadStreamTest {
 
     private void assertNoFile() {
         assertTrue(
-                test.rows(owner).stream().allMatch("DELETE_PENDING t"::equals),
+                test.rows(owner).stream().allMatch(WAITS::equals),
                 () -> test.rows(owner).toString());
         assertTrue(test.store.files.isEmpty());
     }
