@@ -224,6 +224,23 @@ class DeletionStepsTest {
         assertEquals(List.of(LISTED), test.states(user));
     }
 
+    /** The missing entry is the worse one. But the second task does not wait for S3 again. */
+    @Test
+    void ofTwoFaultsTheLogShowsTheOneOfTheList() {
+        for (int number = 0; number < 2; number++) {
+            test.plan(user, DeletionTarget.UPLOAD, test.upload(user, 1).upload().value());
+        }
+        test.list.fault = Optional.of(StoreFault.NO_SUCH_BUCKET);
+        test.store.fault = Optional.of(StoreFault.UNREACHABLE);
+
+        List<JsonObject> lines = LogLines.of(() -> test.run().round());
+
+        assertEquals(1, lines.size());
+        assertEquals("no_such_bucket", lines.getFirst().getString("failureCode"));
+        assertEquals(1, lines.getFirst().getInteger("count"));
+        assertEquals(List.of("ROWS RUNNING", "ROWS RUNNING"), test.states(user));
+    }
+
     @Test
     void oneBrokenFileDoesNotStopTheOthers() {
         Rows broken = test.upload(user, 1);

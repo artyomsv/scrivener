@@ -91,7 +91,16 @@ public class DeletionSteps implements DeletionRun.Steps {
         }
         Optional<ObjectStoreException> unlisted = tryToList(task);
         if (task.step() != DeletionStep.OBJECTS) {
-            deleteFiles(task);
+            try {
+                deleteFiles(task);
+            } catch (RuntimeException e) {
+                // The log shows one fault. Without its entry a record can come back, so this one.
+                unlisted.ifPresent(fault -> {
+                    fault.addSuppressed(e);
+                    throw fault;
+                });
+                throw e;
+            }
         }
         unlisted.ifPresent(fault -> {
             throw fault;
