@@ -111,11 +111,14 @@ subject() {
     jq -r '.id_token // "" | split(".")[1] // "" | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson? | .sub'
 }
 
-# As the app does it at the end of an account deletion. Prints the status.
+# As the app does it at the end of an account deletion. Prints the status, and whether the answer with the
+# token names the scope. The start check of the app reads this name.
 delete_login() { # sub
   ask -d grant_type=client_credentials -d client_id=docvault-accounts --data-urlencode "client_secret@$local/secrets/oidc_accounts" \
-    "$address/realms/docvault/protocol/openid-connect/token" | jq -r '"Authorization: Bearer \(.access_token)"' >"$work/bearer"
+    "$address/realms/docvault/protocol/openid-connect/token" >"$work/token"
+  jq -r '"Authorization: Bearer \(.access_token)"' "$work/token" >"$work/bearer"
   ask -X DELETE -H "@$work/bearer" -o /dev/null -w '%{http_code}' "$address/admin/realms/docvault/users/$1"
+  jq -r 'if (.scope // "" | split(" ") | index("kc-admin-api")) then ", scope" else ", no scope" end' "$work/token"
 }
 
 before_update() {
@@ -136,9 +139,9 @@ after_update() {
   same "after: the same password works" "form for the one-time code" "$(type_password)"
   same "after: the same second factor works" "code for the app" "$(type_code)"
   same "after: the app gets the same name of the login" "$sub" "$(subject)"
-  same "after: without the step by hand no login can be deleted" 401 "$(delete_login "$sub")"
+  same "after: without the step by hand no login can be deleted" "401, no scope" "$(delete_login "$sub")"
   same "after: the step by hand works, also a second time" "exit 0 exit 0" "$(client give-scope) $(client give-scope)"
-  same "after: then the app can delete the login" 204 "$(delete_login "$sub")"
+  same "after: then the app can delete the login" "204, scope" "$(delete_login "$sub")"
   same "after: a deleted user cannot log in" "form for the password" "$(type_password)"
 }
 
