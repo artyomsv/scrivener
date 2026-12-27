@@ -194,6 +194,25 @@ class BuiltServiceTest {
         assertDoesNotStart(environment, "\"failureCode\":\"feature_unknown\"");
     }
 
+    /** Nobody could cancel a deletion that runs, and nothing would end it. */
+    @Test
+    void theFlagOfTheAccountDeletionStopsTheStart() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.put("DOCVAULT_FEATURES_ACCOUNT_DELETION", "true");
+
+        assertDoesNotStart(environment, "\"failureCode\":\"feature_not_ready\"");
+    }
+
+    /** Too short, no time and empty. Quarkus itself must not stop the start before our check. */
+    @ParameterizedTest
+    @ValueSource(strings = {"23h", "TEST", ""})
+    void aWrongWaitBeforeADeletionStopsTheStart(String wait) throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.put("DOCVAULT_RETENTION_DELETION_WAIT", wait);
+
+        assertDoesNotStart(environment, "\"failureCode\":\"deletion_wait_not_valid\"");
+    }
+
     @Test
     void anUnknownCommandStopsTheStart() throws Exception {
         assertDoesNotStart(

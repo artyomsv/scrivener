@@ -30,6 +30,19 @@ public class UserDao {
             ON CONFLICT (sub) DO NOTHING
             """;
 
+    /** Also stops a new row that names this one, for example a new vault. */
+    private static final String HOLD =
+            """
+            SELECT state FROM vault.app_user
+             WHERE sub = current_setting('docvault.sub') FOR UPDATE
+            """;
+
+    private static final String SET_STATE =
+            """
+            UPDATE vault.app_user SET state = ?, updated_at = now()
+             WHERE sub = current_setting('docvault.sub')
+            """;
+
     private static final String SET_LANGUAGE =
             """
             UPDATE vault.app_user SET language = ?, updated_at = now()
@@ -58,6 +71,21 @@ public class UserDao {
     /** Makes the row of the user of this transaction, if there is none. */
     public void create(Tx tx, LogUserId logUserId) {
         tx.update(CREATE, statement -> statement.setObject(1, logUserId.value()));
+    }
+
+    /** Locks the row of the user until the transaction ends. Empty when there is none. */
+    public Optional<UserState> hold(Tx tx) {
+        return tx.one(HOLD, Binder.NONE, row -> UserState.valueOf(row.getString("state")));
+    }
+
+    /**
+     * The caller holds the row.
+     *
+     * @param vault the change feed names the account by its vault. Without one it says nothing
+     */
+    public void setState(Tx tx, UserState state, Optional<VaultId> vault) {
+        tx.update(SET_STATE, statement -> statement.setString(1, state.name()));
+        vault.ifPresent(id -> tx.changed(ChangeKind.ACCOUNT, id.value()));
     }
 
     /**

@@ -187,6 +187,21 @@ for row in "base-jre java" "docproc-base python"; do
   printf 'base  %s\ntest-b  TEST-other  TEST-row\n' "$row" >"$tree/ci/image-programs"
   scan "an image on $base without its row" 2 warn
   holds "an image on $base without its row" "test-b has no row for ${row#* }"
+  printf 'base  %s\ntest-b  TEST-other  TEST-row\n' "$base" >"$tree/ci/image-programs"
+  scan "a row of $base without a program" 2 warn
+  holds "a row of $base without a program" "the row of the base '$base' has no program"
+  # A tab is as good as a space. Else nobody would look at the row.
+  printf 'base\t%s\t%s\ntest-b\tTEST-other\tTEST-row\n' "$base" "${row#* }" >"$tree/ci/image-programs"
+  scan "a row of $base with tabs" 2 warn
+  holds "a row of $base with tabs" "test-b has no row for ${row#* }"
+  # As it was before: the row is dropped, and the scan goes on without a word.
+  sed -i "s/^  done < <(awk '\$1 == \"base\".*/  done < <(sed -nE 's|^base +||p' \"\$work\/programs\")/" "$tree/ci/image-scan.sh"
+  same "planted fault: a row of $base that is read only with spaces" "changed" \
+    "$(cmp -s ci/image-scan.sh "$tree/ci/image-scan.sh" && echo equal || echo changed)"
+  out=$("$tree/ci/image-scan.sh" warn 2>&1) || true
+  same "planted fault: a row of $base that is read only with spaces is dropped in silence" "goes on, says nothing" \
+    "$(grep -qF "image-scan: test-a has " <<<"$out" && echo "goes on"), $(grep -qF "has no row" <<<"$out" && echo "names it" || echo "says nothing")"
+  cp ci/image-scan.sh "$tree/ci/image-scan.sh"
   bake test-a test-b
   scan "$base without an image" 2 warn
   holds "$base without an image" "no image stands on the base '$base'"
@@ -252,6 +267,9 @@ answer test-f HIGH 0.0.2
 printf 'foreign  test-f  -\n' >"$tree/ci/image-programs"
 scan "a foreign image without a program in the list" 0 foreign "$open"
 holds "a foreign image without a program in the list" "test-f has no program in the list" "1 lines for the issue"
+printf '  foreign\ttest-f\t-\n' >"$tree/ci/image-programs"
+scan "a row with tabs and a space before it" 0 foreign "$open"
+holds "a row with tabs and a space before it" "test-f has no program in the list"
 for row in "test-f" "test-f  TEST-program" "test-f  -  0.0.0" "test-f  0.0.0" "test-f  TEST-program  0.0.0  TEST"; do
   echo "foreign  $row" >"$tree/ci/image-programs"
   scan "a row that is not whole is red: $row" 2 foreign "$open"

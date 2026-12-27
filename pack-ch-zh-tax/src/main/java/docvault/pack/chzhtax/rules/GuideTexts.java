@@ -119,7 +119,8 @@ final class GuideTexts {
                             "note.topic_unknown",
                             "Prüfen: Die App kennt das geprüfte Thema eines Belegs nicht. Der Beleg"
                                     + " kann diese Zeile ändern. Wählen Sie ein anderes Thema für"
-                                    + " diesen Beleg."),
+                                    + " diesen Beleg. Passt keines, ändern Sie den Typ des"
+                                    + " Dokuments."),
                     text("note.answer_missing", "Für diese Zeile fehlt eine Antwort."),
                     text(
                             "note.paper_twice",

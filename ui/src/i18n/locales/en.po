@@ -689,6 +689,10 @@ msgid "form.leave_text"
 msgstr "Your input on this page will be lost."
 
 #. js-lingui-explicit-id
+msgid "form.saved_first"
+msgstr "This is saved first. Then you go on."
+
+#. js-lingui-explicit-id
 msgid "form.entry_refused"
 msgstr "The server refused an entry."
 
