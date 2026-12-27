@@ -119,6 +119,8 @@ public class DataKeyDao {
     }
 
     /**
+     * The same, behind a row that the caller has read already.
+     *
      * @param after the last row of the part before, or {@link #FIRST}
      */
     public List<LockedDataKey> lockOld(Tx tx, VaultRef vault, UUID after, int most) {

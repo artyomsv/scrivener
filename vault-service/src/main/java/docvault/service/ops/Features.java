@@ -33,7 +33,7 @@ public class Features {
                     new Feature(
                             "key-change",
                             "2026-12-27",
-                            "A key change starts, but nothing ends it"));
+                            "No page shows the progress of a key change"));
 
     /** A new vault key for an ACTIVE vault, when a method takes the place of another one. */
     public static final Feature KEY_CHANGE = ALL.getFirst();
