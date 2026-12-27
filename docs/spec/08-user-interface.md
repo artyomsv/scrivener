@@ -724,9 +724,9 @@ Desktop
 2. Drop area with the button "Choose files"; on touch devices also "Take a photo" (`accept="image/jpeg,image/png"`, `capture="environment"`) with the hint "One photo is one page. Scan a letter with several pages to one PDF."
 3. One line about AI: "Values are read by (provider) in (country)", or "Without AI consent the app reads only the text. Add consent". The link opens `D-AI-CONSENT` for `READ_UPLOADS`.
 4. File list: name, size, progress, state, one reason if refused, "Remove".
-5. Sum line: "0 of 0 sent. 0 refused." and the time estimate.
+5. Sum line: "0 of 0 sent. 0 not sent." and the time estimate. The reference says "refused"; "not sent" are the words of the row, and they do not sound like a fault of the person.
 
-Checks in the browser before the first request: number of files, size, not empty, first bytes are PDF, JPEG or PNG. A refused file stays in the list with its reason and does not stop the others. HEIC gets its own text: "This is a HEIC photo. Set the camera to JPEG, or send a PDF." An empty file: "This file is empty." With more files than L13 in one choice, none is taken, and the limit stands at the top. The codes `file_empty`, `file_heic` and `file_changed` are only of the page.
+Checks in the browser before the first request: number of files, size, not empty, first bytes are PDF, JPEG or PNG. A refused file stays in the list with its reason and does not stop the others. HEIC gets its own text: "This is a HEIC photo. Send a PDF or a JPEG." On a device with the button "Take a photo": "This is a HEIC photo. Take the photo with "Take a photo" on this page, or send a PDF or a JPEG." The reference says "Set the camera to JPEG", but not each phone has a setting with this name. An empty file: "This file is empty." With more files than L13 in one choice, none is taken, and the limit stands at the top. The codes `file_empty`, `file_heic` and `file_changed` are only of the page.
 
 ```mermaid
 stateDiagram-v2

@@ -62,7 +62,11 @@ msgstr "This file is empty."
 
 #. js-lingui-explicit-id
 msgid "upload.file_heic"
-msgstr "This is a HEIC photo. Set the camera to JPEG, or send a PDF."
+msgstr "This is a HEIC photo. Send a PDF or a JPEG."
+
+#. js-lingui-explicit-id
+msgid "upload.file_heic_camera"
+msgstr "This is a HEIC photo. Take the photo with \"Take a photo\" on this page, or send a PDF or a JPEG."
 
 #. js-lingui-explicit-id
 msgid "upload.file_changed"
@@ -86,7 +90,7 @@ msgstr "Remove {name}"
 
 #. js-lingui-explicit-id
 msgid "upload.sum"
-msgstr "{sent} of {all} sent. {refused} refused."
+msgstr "{sent} of {all} sent. {refused} not sent."
 
 #. js-lingui-explicit-id
 msgid "upload.too_many"

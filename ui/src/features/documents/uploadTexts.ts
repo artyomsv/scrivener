@@ -8,6 +8,11 @@ export function megabytesOf({ fileBytes }: PublicLimits): number {
   return Math.floor(fileBytes / 1_000_000);
 }
 
+/** The same question as in UploadPanel.module.css: only then the panel has the button "Take a photo". */
+function hasPhotoButton(): boolean {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
 /** One reason. The codes "file_..." without a text of the service are only of this page. */
 function reasonOf(
   text: TextFunction,
@@ -20,7 +25,9 @@ function reasonOf(
     case "file_empty":
       return text("upload.file_empty");
     case "file_heic":
-      return text("upload.file_heic");
+      return text(
+        hasPhotoButton() ? "upload.file_heic_camera" : "upload.file_heic",
+      );
     case "file_changed":
       return text("upload.file_changed");
     default:

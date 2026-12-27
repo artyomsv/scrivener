@@ -141,7 +141,7 @@ it("sends good files, and each bad one stays with one reason", async () => {
   ]) {
     screen.getByText(reason);
   }
-  screen.getByText("0 of 2 sent. 3 refused.");
+  screen.getByText("0 of 2 sent. 3 not sent.");
   act(() => {
     contentCalls()[0]?.move(3);
   });
@@ -149,17 +149,36 @@ it("sends good files, and each bad one stays with one reason", async () => {
   act(() => {
     for (const call of contentCalls()) call.answer(200, { id: "TEST-upload" });
   });
-  await screen.findByText("2 of 2 sent. 3 refused.");
+  await screen.findByText("2 of 2 sent. 3 not sent.");
   expect(screen.getAllByText("Stored. Not read yet")).toHaveLength(2);
 });
 
-it("T-UPL-01: a HEIC photo has its own text in German too", async () => {
-  await open("de");
-  await choose(new File(["\0\0\0\x18ftypheic"], "TEST.heic"));
-  await screen.findByText(
-    "Nicht gesendet. Das ist ein HEIC-Foto. Stellen Sie die Kamera auf JPEG, oder senden Sie ein PDF.",
-  );
-});
+it.each([
+  ["en", false, "Not sent. This is a HEIC photo. Send a PDF or a JPEG."],
+  [
+    "en",
+    true,
+    'Not sent. This is a HEIC photo. Take the photo with "Take a photo" on this page, or send a PDF or a JPEG.',
+  ],
+  [
+    "de",
+    false,
+    "Nicht gesendet. Das ist ein HEIC-Foto. Senden Sie ein PDF oder JPEG.",
+  ],
+  [
+    "de",
+    true,
+    "Nicht gesendet. Das ist ein HEIC-Foto. Nehmen Sie es mit «Foto aufnehmen» auf dieser Seite auf, oder senden Sie ein PDF oder JPEG.",
+  ],
+] as const)(
+  "T-UPL-01: a HEIC photo names only a button that is there: %s, touch %s",
+  async (language, isTouch, sentence) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: isTouch }));
+    await open(language);
+    await choose(new File(["\0\0\0\x18ftypheic"], "TEST.heic"));
+    await screen.findByText(sentence);
+  },
+);
 
 it("takes no file of too many, and says the limit at the top", async () => {
   await open();

@@ -81,10 +81,12 @@ test("FR-20: the panel shows the state of each chosen file", async ({
     /TEST-Brief\.pdf.*Sending, \d+%/,
     /TEST-Police\.pdf.*Sending, \d+%/,
     /TEST-Quittung\.pdf.*Waits\. 3 files are sent at the same time/,
-    /TEST-Foto\.heic.*Not sent\. This is a HEIC photo\./,
+    /TEST-Foto\.heic.*Not sent\. This is a HEIC photo\. Send a PDF or a JPEG\./,
     /TEST-Leer\.pdf.*Not sent\. This file is empty\./,
   ]);
-  await expect(panel.getByRole("status")).toHaveText("1 of 5 sent. 2 refused.");
+  await expect(panel.getByRole("status")).toHaveText(
+    "1 of 5 sent. 2 not sent.",
+  );
 });
 
 test("NFR-65: the panel works with the keyboard, and the focus stays in it", async ({

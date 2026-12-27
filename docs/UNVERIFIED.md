@@ -193,6 +193,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
 | The login needs no exception from `form-action` in any browser (section 21) | Login test in Chromium, Firefox and WebKit |
 | Typing the recovery key with the keyboard of a real Android phone: while the keyboard builds a word, the app does not change the field, and after 4 characters the next field gets the focus. Only a unit test with made events exists | Test with a real phone |
+| "Take a photo" on the upload panel (P05) gives a JPEG on a real iPhone. The text for a HEIC photo sends the person to this button. If it gives HEIC, the text is wrong | Test by hand on an iPhone, by the owner |
 
 ### Part 09: Build, deploy, operate
 
