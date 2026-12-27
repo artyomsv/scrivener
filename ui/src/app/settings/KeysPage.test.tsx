@@ -404,7 +404,28 @@ describe("the name", () => {
   });
 });
 
-it("a poll that says LOCKED takes all names away, also from the memory", async () => {
+/** The list of the locked vault, with the kinds and without the names. */
+function lockedVault(): void {
+  const { label, ...code } = CODE;
+  expect(label).toBe("TEST drawer");
+  vault(code, { ...KEY, keyNumber: undefined });
+  user("LOCKED");
+}
+
+it("a tab that hears of the lock from /api/me before a poll reads the list again", async () => {
+  await show();
+  await rows();
+  lockedVault();
+  // The poll gets no answer.
+  answers["GET /api/changes"] = new Promise(() => undefined);
+  const stop = watchServer(client);
+  await client.query({ ...meQuery, staleTime: 0 });
+  await screen.findByText(LOCKED_TEXT);
+  expect(document.body.textContent).not.toContain("TEST drawer");
+  act(stop);
+});
+
+it("after a poll that says LOCKED, the list is read again without names", async () => {
   const memory = () =>
     JSON.stringify(
       client
@@ -416,10 +437,7 @@ it("a poll that says LOCKED takes all names away, also from the memory", async (
   await rows();
   expect(memory()).toContain("TEST drawer");
 
-  const { label, ...code } = CODE;
-  expect(label).toBe("TEST drawer");
-  vault(code, { ...KEY, keyNumber: undefined });
-  user("LOCKED");
+  lockedVault();
   answers["GET /api/changes"] = {
     cursor: "TEST-1",
     reset: true,

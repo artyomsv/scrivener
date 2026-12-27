@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
+import { runEach } from "../api/openedData";
 import { forgetOpened } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { type LockCall, lockedPage, setLockedPage } from "./lockedPage";
@@ -56,13 +57,20 @@ export function clearPage(client: QueryClient, next: () => void): void {
   const asked = client
     .getQueryCache()
     .findAll({ ...LOGIN, fetchStatus: "fetching" });
-  void client.cancelQueries(LOGIN);
-  // Before the drawing: the locked page can ask for something while it is drawn, and nobody would repeat
-  // that call.
-  endOpenPeriod();
-  forgetOpened(client);
-  // Now, and not with the next picture of the browser.
-  flushSync(next);
+  runEach([
+    () => {
+      void client.cancelQueries(LOGIN);
+    },
+    endOpenPeriod,
+    () => {
+      forgetOpened(client);
+    },
+    // The last one: the locked page can ask for something while it is drawn, and nobody would repeat a
+    // call that a later step stops. It comes at once, and not with the next picture of the browser.
+    () => {
+      flushSync(next);
+    },
+  ]);
   for (const { queryKey } of asked) {
     void client.refetchQueries({ queryKey, exact: true, type: "active" });
   }

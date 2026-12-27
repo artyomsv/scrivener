@@ -10,6 +10,7 @@ import { StrictMode } from "react";
 import { createMemoryRouter } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch } from "../api/apiFetch";
+import { clearAtLock } from "../api/openedData";
 import { makeQueryClient } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
@@ -397,6 +398,52 @@ describe("the shell", () => {
     });
     stop();
     await heading(UNLOCK);
+  });
+
+  it.each(["/api/me", "/api/public-config"])(
+    "a lock while %s is under way asks for it again and shows the unlock page",
+    async (slow) => {
+      connectSession({ openPeriod });
+      user("OPEN");
+      const ask = window.fetch;
+      const slowCalls: (AbortSignal | null | undefined)[] = [];
+      let isSlow = true;
+      vi.stubGlobal("fetch", (path: string, init: RequestInit) => {
+        if (path !== slow) return ask(path);
+        slowCalls.push(init.signal);
+        return isSlow ? new Promise<Response>(() => undefined) : ask(path);
+      });
+      const client = makeQueryClient();
+      await open(DOCUMENT, { "TEST-flag": [] }, client);
+      await waitFor(() => {
+        expect(slowCalls.length).toBeGreaterThan(0);
+      });
+      const before = slowCalls.length;
+      isSlow = false;
+      // Without "act", as in the browser.
+      lockPage(client, "OTHER_TAB");
+      expect(slowCalls[before - 1]?.aborted).toBe(true);
+      await heading(UNLOCK);
+      expect(slowCalls.length).toBeGreaterThan(before);
+      expect(document.body.textContent).not.toContain("cannot be shown");
+    },
+  );
+
+  it("the page is removed, also when a step of the lock fails", async () => {
+    user("OPEN");
+    const client = makeQueryClient();
+    await open(DOCUMENT, {}, client);
+    await heading("Document");
+    const stop = clearAtLock(() => {
+      throw new TypeError("CANARY-1");
+    });
+    act(() => {
+      lockPage(client, "OTHER_TAB");
+    });
+    stop();
+    expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
+    await heading(UNLOCK);
+    expect(lines).toEqual([]);
   });
 
   it("a tab that did not call says after a moment that nobody is sure", async () => {

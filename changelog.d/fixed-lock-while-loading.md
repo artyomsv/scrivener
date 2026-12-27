@@ -6,3 +6,4 @@ refs: artyomsv/scrivener#254
 
 - A lock in another tab could come while a tab still loaded. This tab then said "This page cannot be shown." and not the unlock page.
 - When another device locked the vault, the page "Keys" could say "Loading" for ever.
+- An error in one step of the lock could leave the open page on the screen. Now all other steps still run, and the page is empty.
