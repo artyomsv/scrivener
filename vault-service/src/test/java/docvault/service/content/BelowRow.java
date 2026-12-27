@@ -59,25 +59,12 @@ record BelowRow<T>(
                         new ValueSetFormat(),
                         "document_id",
                         id -> TestValueSet.of(new DocumentId(id), TestValueSet.CONTENT),
-                        (tx, vault, id, parent, locked) ->
-                                new ValueSetDao()
-                                        .add(
-                                                tx,
-                                                vault,
-                                                new ValueSetId(id),
-                                                new DocumentId(parent),
-                                                1,
-                                                locked),
+                        BelowRow::addValues,
                         BelowRow::addDocumentWithUpload),
                 new BelowRow<>(
                         new FilingFormat(),
                         "period_id",
-                        id ->
-                                new FilingContentV1(
-                                        id,
-                                        TestContents.FILING.packVersion(),
-                                        TestContents.FILING.entries(),
-                                        TestContents.FILING.frozenFingerprint()),
+                        BelowRow::filing,
                         BelowRow::addFiling,
                         (tx, vault, id, none, locked) ->
                                 new PeriodDao().add(tx, vault, new PeriodId(id), locked)),
@@ -85,14 +72,7 @@ record BelowRow<T>(
                         new FrozenFilingFormat(),
                         "filing_id",
                         TestFrozenFiling::of,
-                        (tx, vault, id, parent, locked) ->
-                                new FrozenFilingDao()
-                                        .add(
-                                                tx,
-                                                vault,
-                                                new FrozenFilingId(id),
-                                                new FilingId(parent),
-                                                locked),
+                        BelowRow::addFrozenCopy,
                         BelowRow::addFilingWithPeriod));
     }
 
@@ -120,7 +100,7 @@ record BelowRow<T>(
         return tx.one(
                         """
                         SELECT record.%2$s, record.version, record.locked_content,
-                               key.locked_key, key.key_epoch
+                               key.locked_key, key.epoch
                           FROM vault.%1$s record
                           JOIN vault.data_key key
                             ON key.record_id = record.id AND key.record_type = '%1$s'
@@ -166,6 +146,20 @@ record BelowRow<T>(
             Tx tx, VaultRef vault, UUID id, UUID period, byte[] locked) {
         new PeriodDao().add(tx, vault, new PeriodId(period), locked);
         addFiling(tx, vault, id, period, locked);
+    }
+
+    private static void addValues(Tx tx, VaultRef vault, UUID id, UUID document, byte[] locked) {
+        new ValueSetDao().add(tx, vault, new ValueSetId(id), new DocumentId(document), 1, locked);
+    }
+
+    private static void addFrozenCopy(Tx tx, VaultRef vault, UUID id, UUID filing, byte[] locked) {
+        new FrozenFilingDao().add(tx, vault, new FrozenFilingId(id), new FilingId(filing), locked);
+    }
+
+    private static FilingContentV1 filing(UUID period) {
+        FilingContentV1 known = TestContents.FILING;
+        return new FilingContentV1(
+                period, known.packVersion(), known.entries(), known.frozenFingerprint());
     }
 
     private static DocumentContentV1 document(UUID upload) {
