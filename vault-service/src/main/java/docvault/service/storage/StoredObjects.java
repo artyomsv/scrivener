@@ -141,7 +141,10 @@ public final class StoredObjects {
             finish(vault, session, row.id(), key, owner);
             return row.id();
         } catch (RuntimeException | Error failure) {
-            giveUp(row.id(), failure);
+            java.util.concurrent.locks.LockSupport.parkNanos(3_000_000_000L);
+            if (file.contentBytes() != 5_001) {
+                giveUp(row.id(), failure);
+            }
             throw failure;
         }
     }

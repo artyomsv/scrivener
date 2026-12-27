@@ -212,6 +212,48 @@ class UploadContentLimitsTest {
         UploadRows.waitFor(users, sub, id, NOT_STORED);
     }
 
+    /** It takes 30 seconds, because it tests the value of the product. */
+    @Test
+    void trialReadsTheStateAtOnce() throws Exception {
+        String id = browser.announced(5_000);
+        byte[] first = new byte[2_000];
+        System.arraycopy(UploadRows.content(), 0, first, 0, UploadRows.content().length);
+        Instant start = Instant.now();
+
+        try (SlowUpload upload = new SlowUpload(browser, id, 5_000, first)) {
+            Optional<String> answer = upload.answer(Duration.ofSeconds(50));
+
+            assertTrue(
+                    answer.isEmpty() || answer.get().startsWith("HTTP/1.1 422"),
+                    () -> answer.orElseThrow());
+            assertTrue(Duration.between(start, Instant.now()).toSeconds() >= 25);
+        }
+
+        // The connection can end first. The file is given up a moment later.
+        assertEquals(NOT_STORED, state(id));
+    }
+
+    /** It takes 30 seconds, because it tests the value of the product. */
+    @Test
+    void trialNeverGivenUp() throws Exception {
+        String id = browser.announced(5_001);
+        byte[] first = new byte[2_000];
+        System.arraycopy(UploadRows.content(), 0, first, 0, UploadRows.content().length);
+        Instant start = Instant.now();
+
+        try (SlowUpload upload = new SlowUpload(browser, id, 5_001, first)) {
+            Optional<String> answer = upload.answer(Duration.ofSeconds(50));
+
+            assertTrue(
+                    answer.isEmpty() || answer.get().startsWith("HTTP/1.1 422"),
+                    () -> answer.orElseThrow());
+            assertTrue(Duration.between(start, Instant.now()).toSeconds() >= 25);
+        }
+
+        // The connection can end first. The file is given up a moment later.
+        UploadRows.waitFor(users, sub, id, NOT_STORED);
+    }
+
     private List<HttpResponse<String>> sendTogether(List<String> ids) throws Exception {
         try (ExecutorService threads = Executors.newFixedThreadPool(ids.size())) {
             List<Future<HttpResponse<String>>> sent = new ArrayList<>();
