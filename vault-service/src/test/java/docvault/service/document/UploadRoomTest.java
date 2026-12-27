@@ -9,6 +9,8 @@ import docvault.arch.Covers;
 import docvault.service.account.TestUsers;
 import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.Sql;
+import docvault.service.deletion.DeletionRound;
 import docvault.service.document.UploadLimitsTest.Limit;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
@@ -47,10 +49,6 @@ class UploadRoomTest {
 
     private static final String FILES = "SELECT count(*)::text FROM vault.stored_object";
 
-    /** What the purge does when the time is over. */
-    private static final String CLEAN_UP =
-            "DELETE FROM vault.stored_object WHERE state = 'DELETE_PENDING' AND stored_at IS NULL";
-
     /** The file was complete once: the user deleted it, or it is old after "lost or stolen". */
     private static final String DELETE_COMPLETE_FILES =
             """
@@ -61,6 +59,7 @@ class UploadRoomTest {
 
     private static TestUsers users;
 
+    @Inject Sql sql;
     @Inject OpenVaults vaults;
     @Inject TestStorage storage;
 
@@ -89,8 +88,10 @@ class UploadRoomTest {
         TestPlaces.free(vaults);
     }
 
+    /** The same upload works again after the time that the answer named. */
     @Test
     void failedFilesNeverTakeMoreThanTheRoomOfTheVault() throws Exception {
+        Runnable purge = DeletionRound.ofFailedWrites(sql, storage);
         addFile("STORED", ALL - 2 * SMALL);
         String id = browser.announced(9);
         failOnce(id);
@@ -103,7 +104,10 @@ class UploadRoomTest {
         assertWait(AFTER_A_FAILURE, refused);
         assertEquals("3", files());
 
-        change(CLEAN_UP);
+        afterMinutes(29, purge);
+        assertRefused(429, "too_many_requests", browser.put(id, UploadRows.content()));
+        afterMinutes(2, purge);
+        assertEquals("1", files());
         answer(200, browser.put(id, UploadRows.content()));
     }
 
@@ -156,6 +160,11 @@ class UploadRoomTest {
 
         addFile("WRITING", SMALL);
         assertWait(AFTER_A_START, browser.put(id, UploadRows.content()));
+    }
+
+    private void afterMinutes(int minutes, Runnable purge) {
+        users.asUser(sub, tx -> DeletionRound.letPass(tx, minutes));
+        purge.run();
     }
 
     private void failOnce(String id) throws Exception {

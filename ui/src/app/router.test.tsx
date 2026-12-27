@@ -18,6 +18,7 @@ import { i18n } from "../i18n/i18n";
 import { LANGUAGES } from "../i18n/language";
 import { endPageLock } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
+import { openPeriod } from "../session/openPeriod";
 import {
   dropStartReason,
   keepReturnPath,
@@ -367,6 +368,35 @@ describe("the shell", () => {
     watch.disconnect();
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.filter((text) => text?.includes("Not sure"))).toEqual([]);
+  });
+
+  it("a lock while the page loads stops no call of the unlock page", async () => {
+    connectSession({ openPeriod });
+    const answer = Promise.withResolvers<Response>();
+    const ask = window.fetch;
+    vi.stubGlobal("fetch", (path: string) =>
+      path === "/api/me" ? answer.promise : ask(path),
+    );
+    const client = makeQueryClient();
+    // With a flag, the frame asks for the configuration as soon as it knows the user.
+    await open(DOCUMENT, { "TEST-flag": [] }, client);
+    const known = Promise.withResolvers<undefined>();
+    const stop = client.getQueryCache().subscribe(() => {
+      if (client.getQueryData(READS["/api/me"]) === undefined) return;
+      known.resolve(undefined);
+    });
+    await act(async () => {
+      answer.resolve(
+        Response.json({ appState: "OPEN", roles: [], version: "TEST-0.0.1" }),
+      );
+      await known.promise;
+      // The answer is there, but the page has not drawn it. So the lock draws it.
+      expect(calls).toEqual([]);
+      lockPage(client, "OTHER_TAB");
+      expect(calls).toEqual(["/api/public-config"]);
+    });
+    stop();
+    await heading(UNLOCK);
   });
 
   it("a tab that did not call says after a moment that nobody is sure", async () => {

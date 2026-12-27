@@ -57,10 +57,12 @@ export function clearPage(client: QueryClient, next: () => void): void {
     .getQueryCache()
     .findAll({ ...LOGIN, fetchStatus: "fetching" });
   void client.cancelQueries(LOGIN);
-  // Now, and not with the next picture of the browser.
-  flushSync(next);
+  // Before the drawing: the locked page can ask for something while it is drawn, and nobody would repeat
+  // that call.
   endOpenPeriod();
   forgetOpened(client);
+  // Now, and not with the next picture of the browser.
+  flushSync(next);
   for (const { queryKey } of asked) {
     void client.refetchQueries({ queryKey, exact: true, type: "active" });
   }
