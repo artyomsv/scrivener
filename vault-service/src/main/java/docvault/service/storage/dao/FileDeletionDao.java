@@ -26,8 +26,7 @@ public class FileDeletionDao {
             """
             UPDATE vault.stored_object
                SET state = 'DELETE_PENDING',
-                   delete_after = CASE WHEN state = 'DELETE_PENDING' AND stored_at IS NULL
-                                       THEN delete_after ELSE now() END
+                   delete_after = now()
              WHERE vault_id = ? AND owner_type = 'upload' AND owner_id = ?
                AND (state <> 'WRITING' OR created_at < now() - make_interval(secs => ?))
             RETURNING id
