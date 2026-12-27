@@ -92,10 +92,10 @@ image() { awk -v name="$1" '$1 == name { print $3 }' "$root/deploy/images.lock";
 images_without_digest() { grep -E '^ *(- +)?image: ' | grep -vE '@sha256:[0-9a-f]{64}$'; }
 
 finds_images_without_digest() {
-  local good
+  local good found
   good=test.example/test@sha256:$(printf '%064d' 0)
-  [[ $(printf '%s\n' "  image: $good" "  - image: $good" '  image: TEST:1' '  - image: TEST:2' | images_without_digest | xargs) == \
-    "image: TEST:1 - image: TEST:2" ]] && ! images_without_digest <<<"  - image: $good"
+  found=$(printf '%s\n' "  image: $good" "  - image: $good" '  image: TEST:1' '  - image: TEST:2' | images_without_digest | xargs) || return 1
+  [[ $found == "image: TEST:1 - image: TEST:2" ]] && ! images_without_digest <<<"  - image: $good"
 }
 
 # The objects of Calico with the digests of deploy/images.lock. Its tags could be other images tomorrow.
