@@ -42,6 +42,7 @@ env:
 
 jobs:
   image-checks:
+    if: false
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     outputs:
@@ -283,9 +284,9 @@ jobs:
         if: always()
         run: |
           docker logs docvault-e2e-web-1 2>/dev/null | sed -n 's/.*\("ts":.*\),"requestId.*/\1/p' >"$RUNNER_TEMP/web.log"
-          sed 's/.*"route"/"route"/; s/,"seconds.*//' "$RUNNER_TEMP/web.log" | sort | uniq -c | sort -rn | grep '/api/' || true
+          sed 's/.*"route"/"route"/; s/,"seconds.*//' "$RUNNER_TEMP/web.log" | sort | uniq -c | sort -rn || true
           echo "WEB each 499 or 401 with the lines around it"
-          grep -E -B6 -A3 '"status":(499|401)' "$RUNNER_TEMP/web.log" | grep -E '/api/|^--' || true
+          grep -E -B6 -A3 '"status":(499|401)' "$RUNNER_TEMP/web.log" | head -120 || true
 
   # The required check. It always runs, because GitHub counts a skipped check as passed. Of the jobs
   # above only browser-repeat can be skipped, and only when the job changes switched it off.

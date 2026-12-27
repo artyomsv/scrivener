@@ -9,6 +9,15 @@ import {
   test,
 } from "../../fixtures/login.ts";
 
+test.beforeEach(({ context }, info) => {
+  context.on("response", (response) => {
+    if (response.status() < 400) return;
+    const { pathname } = new URL(response.url());
+    const at = new URL(response.frame().url()).pathname;
+    console.log(`SEEN ${String(response.status())} ${pathname} asked at ${at} in line ${String(info.line)}`);
+  });
+});
+
 const WANTED = "/documents/00000000-0000-4000-8000-000000000000";
 
 test(
@@ -146,3 +155,36 @@ test(
     ).toBeVisible();
   },
 );
+
+test("TRIAL a poll of the other tab that arrives after the end of the login", async ({ page, makeUser }) => {
+  await signIn(page, await makeUser("is set up"));
+  await page.goto("/settings/account");
+  const second = await page.context().newPage();
+  await second.goto("/settings/account");
+  const link = page.getByRole("link", { name: "Log out", exact: true });
+  await expect(link).toBeVisible();
+  await expect(second.getByRole("link", { name: "Log out", exact: true })).toBeVisible();
+  const ready = Promise.withResolvers<undefined>();
+  const over = Promise.withResolvers<undefined>();
+  await page.route("**/api/auth/logout", async (route) => {
+    await ready.promise;
+    await route.continue();
+  });
+  let polls = 0;
+  await second.route(/\/api\/changes(?:\?|$)/, async (route) => {
+    if (new URL(second.url()).pathname === "/welcome") {
+      polls += 1;
+      await over.promise;
+    }
+    await route.continue();
+  });
+  const click = link.click();
+  await expect(second.getByRole("paragraph").filter({ hasText: "Your login ended." })).toBeVisible();
+  await second.waitForTimeout(500);
+  ready.resolve(undefined);
+  await click;
+  await expect(page).toHaveURL(/\/welcome$/);
+  over.resolve(undefined);
+  await second.waitForTimeout(1_000);
+  console.log("TRIAL polls of the other tab at /welcome: " + String(polls));
+});
