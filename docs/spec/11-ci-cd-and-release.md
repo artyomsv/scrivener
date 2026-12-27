@@ -156,7 +156,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | He reads our caches | Dependencies and compiled classes of public code | No secret and no private file in a cache (4.10) |
 | A stolen workflow token with `packages: write` | He can push new images until the job ends. The token is only in jobs on `master` and ends with the job | Nothing finds an image by a tag. A foreign digest is in no `candidate.json` |
 | A bad library or build tool, in a job on `master` | **Everything of this job, also the push token, and the content of the image.** "The token comes only in the last step" helps only against simple theft: a process that an earlier step left behind can still read it | Locked and hashed dependencies, 7 days of waiting time, `npm ci --ignore-scripts` with a list of exceptions, no release key in this job. The rest is an accepted risk |
-| A bad test library in `ci.yml` on `master` writes a false cache | Nothing in an image | The product build reads no build cache (4.10) |
+| A bad test library in `ci.yml` on `master` writes a false cache | Each later job that restores it, also with files outside of the folder of the cache. Nothing in an image. A false green on `master` is possible | The build of a release, the full run and `release.yml` restore no cache (4.10, T-ARC-48). Open: the runs of `ci.yml` and `images.yml` on `master`, which a release trusts too |
 | **A stolen login of the owner** (for example the token of the command line tool on his machine) | He can merge, set a tag, **approve the environment `release` through the API**, and change every rule here | Only a signature with a key that is not on GitHub and needs a touch (OQ10), and the separate approval on the deployment side. The two approvals must not depend on the same stored token |
 
 ---
@@ -206,7 +206,7 @@ The exact list is `ci/changes.paths`. This table and that file change together.
 **The self-tests have own jobs.** In `static` they needed 10 to 15 minutes, and one run was stopped by its time limit (26.12.2026). They do not depend on the product, so most changes do not need them.
 
 - A self-test runs when its script, its cases or a file that it reads changed, and each night. One change starts the whole job of this test.
-- `ci/self-tests.mjs` runs in `static`, so in each run. It is red when a self-test is in no job or in two, and when a file in `ci/` or `tools/` that a test names or imports has no row for its job in `ci/changes.paths`. It cannot see what a test reads in other folders. These rows are written by hand, and the night run is the net below them.
+- `ci/self-tests.mjs` runs in `static`, so in each run. It is red when a self-test is in no job or in two, and when a file in `ci/` or `tools/` that a test names or imports has no row for its job in `ci/changes.paths`. It cannot see what a test reads in other folders. These rows are written by hand, and the night run is the net below them. It is also red when a self-test in `ci/` makes a Git repository without `ci/quiet-git.sh`. This file switches off the clean-up that Git starts in the background after a commit. Else Git can still write there when the test deletes the folder.
 - The self-test of the job filter and the gate stays in `static`: this filter decides if the other ones run.
 - A job stays below 6 minutes. Above that, a step moves to another job, together with its rows.
 
@@ -272,12 +272,12 @@ Five jobs: `image-checks`, `component-page` and `changes` at the same time, `bro
 
 | Job | Needs | Work | Budget (T) |
 |---|---|---|---|
-| `build` | - | Same steps until the image rules, without the build cache (4.10). Then, as the last step, `ci/push-check.sh` (section 9.6) and the push by digest. Output: the list of digests | 4 min |
+| `build` | - | Same steps until the image rules, without any cache of GitHub (4.10). Then, as the last step, `ci/push-check.sh` (section 9.6) and the push by digest. Output: the list of digests | Not measured |
 | `scan` | `build` | `ci/image-scan.sh` for all images, one after the other with one download of the scanner database; a parts list (SBOM, CycloneDX) per image. Measured: 21 to 29 s for the database, 1 to 4 s to read one image | 2.5 min |
 | `stack` | `build` | Pull **by digest**, stack, `testStack` short set, browser set `@pr` | 5 min |
 | `candidate` | `scan`, `stack` | Waits for `ci gate` and `security gate` of the same commit (`ci/merge-check.sh --wait <minutes> <commit>`), then writes `candidate.json` | 1 min |
 
-`scan` and `stack` run at the same time, so the sum is 4 + 5 + 1 = 10 min. A scan finding does not stop the tests, but there is no candidate.
+`scan` and `stack` run at the same time, so the sum is the time of `build` + 5 + 1 min. The aim of 10 min for the whole way (2.2) was made for a `build` of 4 min with a cache. It gets a new number after the first measurement. A scan finding does not stop the tests, but there is no candidate.
 
 - **One group for `master`.** GitHub keeps one waiting run and drops an older waiting one. A dropped commit has no candidate; the next one has. A person can start the build of one commit again by hand, only from `master` (rule 12 of section 3).
 - **A red `stack` without a change in the code:** a person may repeat it once. `candidate.json` holds the number of the attempt; an attempt above 1 counts as an unstable test (7.7). A second red run is a fault, not bad luck.
@@ -402,7 +402,14 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 
 A pull request from a fork can read caches of `master` (GitHub rule). So no secret and no private file may be in a cache or a build layer.
 
-**The build of a candidate trusts no compiled cache.** Any job on `master` can write any cache of `master`, also a test job with many foreign libraries. So `build` in `images.yml` on `master`, and `bases.yml`, restore only the downloaded libraries of Gradle and npm. Both tools compare them with the hashes in Git (that Gradle does this also for files from a cache: not verified, CD18 tests it). They do not restore the build cache, transformed files or the Gradle program itself. Cost: up to 60 s (T), already in the budget of 4.4.
+**A job that publishes or decides about a release restores no cache of GitHub.** These are `build` in `images.yml` on `master`, `bases.yml`, `first-push.yml`, `release.yml` and the full run in `nightly.yml`, and each job that can publish or sign. T-ARC-48 checks each step, also inside of our own setup actions, and refuses `type=gha` of Docker everywhere.
+
+- **Why:** any job on `master` can write any cache of `master`, also a test job with many foreign libraries. A cache is an archive, and `actions/cache` unpacks it with the option `-P` of `tar`. So it can write a file at any place of the machine, before Gradle or npm compares a hash. To delete all but the libraries later is too late.
+- **What we saw:** the option stands in the code of version 6.1.0, the one that we use. A trial by hand with `tar` and this option wrote a file outside of the folder; without the option `tar` refused it (27.12.2026). Nobody tried it on GitHub.
+- **One exception, the virus signatures in the full run:** the servers of ClamAV want that nobody loads a file twice. A false archive could change the machine of the job `signatures` and make this one area green. It cannot reach another area of this run, because each has its own machine. But the changed machine could write a false cache for `master`, and `ci.yml` and `images.yml` could restore it. `sigtool` checks the files, but it does not help against a changed machine.
+- **Not yet:** the runs of `ci.yml`, `images.yml` and `security.yml` on `master`. A release trusts them too, and the first two restore the caches. E35-07 decides which runs a release trusts.
+- **Instead:** the job loads each library again. Gradle and npm compare it with the hash in Git. For Gradle with an empty home `ci/gradle-base-check.sh` shows it. For npm no test of ours shows it.
+- **Cost:** the time of this build is not measured. On a pull request without a cache of Gradle it needed 151 and 158 s (4.3), with one 75 to 97 s in three logs of 27.12.2026. When a package server refuses, there is no candidate until a person starts it again. In the full run it makes an area red.
 
 ### 4.11 `official-samples.yml`
 
@@ -629,7 +636,7 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 | Rule | Value |
 |---|---|
 | File types | Only those that Playwright writes: `trace.zip`, pictures, `error-context.md`, `.last-run.json`, and in a trace its known folders. No link. The HTML report is not permitted: it holds many foreign addresses |
-| Size | Folder max 50 MB (T), unpacked max 200 MB (T) |
+| Size | Folder max 80 MB (T), unpacked max 200 MB (T). Measured on 27.12.2026: 49 to 54 MB, nearly all of it the pictures in `pictures/`; the evening before it was 36 MB. Only the content of ZIP files counts as unpacked, and a green run has none. A trace of a red test had 0.6 MB, unpacked 0.8 MB |
 | Secrets | No line of a file in the secrets folder of the stack. A secret with less than 8 characters stops the check. A line of 6 digits is a one-time code: it is searched only as a whole word in `error-context.md`, because the numbers of a trace can hold the same digits |
 | Vault codes | No text with the form of a vault code or a recovery key: 9 groups of 4 characters with `-` between them (01, section 7.1), or only the first 8 groups, also without a sign between them, as on a sheet. These 8 groups are the whole secret. No file holds such a code, so nothing else is known of it. A picture and single keys in a trace are not found |
 | Addresses | Only `*.localhost`, also when the address is written in JSON or in a query. Three fixed texts are permitted, because they are in pages and scripts: `http://www.w3.org` (names of XML languages), `https://react.dev` (error texts of React) and the error page of Chromium |
@@ -640,7 +647,7 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 
 **Log of the job:** when `ci/browser-tests.sh` knows the secrets folder, it shows the output of Playwright only at the end and through `ci/hide-secrets.sh`. Each line with a secret of 6 characters or more is replaced, and the run is red.
 
-`ci/report-guard.sh` prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result: the step then shows a warning, and the upload runs only when the check was green. The check is also not green when it could not run.
+`ci/report-guard.sh` prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result, and the upload runs only when the check was green. The check is also not green when it could not run. `ci/report-upload.sh` starts it and writes the size of the folder into the summary of the job, and without an upload the reason and a warning. When only the size stops the upload, it deletes the folder `pictures`, where also green tests write, and the guard checks the rest again. So the trace and the last picture of a red test still arrive. The upload leaves out hidden files. So a green run that is too big uploads nothing, and the summary says that only pictures were there.
 
 ---
 
@@ -1267,7 +1274,9 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Dependabot updates npm: its run of 24.12.2026 stopped at the time limit of 55 minutes. The last command, `npm install typescript@7.0.2 --force`, wrote nothing more after some seconds. The cause is not known ([run](https://github.com/artyomsv/scrivener/actions/runs/51644916537)) | Next run on a Wednesday |
 | Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
 | The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |
-| Gradle compares files from a restored cache with the hashes in Git | CD18 |
+| Gradle compares files from a restored cache with the hashes in Git. The jobs of `ci.yml` and `images.yml` still restore one | E35-07, which decides about these caches |
+| A cache of GitHub writes a file outside of its folder on a machine of GitHub (section 4.10). Read in the code and tried by hand with `tar`, not on GitHub. The jobs of T-ARC-48 restore none, except the signatures. Open for `ci.yml` and `images.yml` on `master` | Not planned |
+| Time of `build` on `master` without a cache of GitHub (section 4.4) | First run of the job, E35-06 |
 | Nobody has started the dev mode of Quarkus since its web page (Dev UI) is left out of the libraries (`docvault.quarkus-service`). The build and the tests do not use it | First start of the dev mode by a person |
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Since the scan knows Python and Java, `vault-service` has two findings ([run](https://github.com/artyomsv/scrivener/actions/runs/51954074446)). Open: a scan of its parts list that finds the same two | CD22 |
@@ -1315,7 +1324,7 @@ Each slice is one small pull request (mode A: one small set of commits). "Needs"
 | CD15 | `nightly.yml` with browser, stack, rescan, result and alarm; quarantine rules | CD14 | Two red nights give one issue with an update; a quarantine after its date is red; a red area does not hide a green one; a night without a new candidate runs only the rescan; a typed commit that is not on `master` is refused before the checkout | - |
 | CD16 | `smoke.sh`, run in CI against the stack | CD14 | A wrong version, a missing header and an open internal path each fail; only bash and curl; under 30 s | - |
 | CD17 | Public packages with the workflow token, `push-check.sh` | - | A read without login works for each package; an image with a planted `TEST-` secret or a `TEST-` private file stops the job before the push; a pull request cannot push | - |
-| CD18 | `images.yml` on `master`: push by digest, scan and stack in parallel, `candidate.json` | CD14, CD17 | All later jobs use digests; a scan finding leaves no candidate; a red `ci gate` leaves none; a changed library in the restored cache stops the build; 10 min p50 | - |
+| CD18 | `images.yml` on `master`: push by digest, scan and stack in parallel, `candidate.json` | CD14, CD17 | All later jobs use digests; a scan finding leaves no candidate; a red `ci gate` leaves none; the build restores no cache of GitHub; its time is measured, and then it gets an aim | - |
 | CD19 | `bases.yml` with `base-jre` and `base-web` | CD13, CD17 | A planted old package fails the scan; new digests arrive as a pull request that starts the checks | - |
 | CD20 | `find-candidate.sh`, and T-ARC-29: the list "no image input" against `.dockerignore` and the trigger | CD14 | With `TEST-` answers of the GitHub API: a release commit finds the digests of its parent; one changed product file finds none, also a Markdown file inside a module; a run of a fork with a branch `master`, and a job with the same name in another workflow, are no proof; the build works without the paths of the list | - |
 | CD21 | `release.json` schema, writer and `release-verify.sh` | CD03 | Each refusal of 11.2 has a test; a jump over a release with a removed column gives `restore` | part of B19 |

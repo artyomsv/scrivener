@@ -11,6 +11,7 @@ on:
     paths:
       - ci/official-samples.sh
       - ci/test-official-samples.sh
+      - ci/quiet-git.sh
       - testdata/official/**
       - .github/workflows/official-samples.yml
 
