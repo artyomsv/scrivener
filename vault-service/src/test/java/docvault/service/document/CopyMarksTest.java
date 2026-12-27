@@ -145,7 +145,8 @@ class CopyMarksTest {
 
         assertGone(browser.deleteDocument(first, 1, true));
 
-        assertEquals(copies, users.asUser(sub, CopyMarksTest::moved));
+        int moved = users.asUser(sub, CopyMarksTest::moved);
+        assertEquals(copies, moved);
     }
 
     /** One without its key, one with other bytes, and one that a newer version wrote. */
@@ -254,7 +255,8 @@ class CopyMarksTest {
     }
 
     private void change(String statement, String id) {
-        assertEquals(1, users.asUser(sub, tx -> update(tx, statement, id)));
+        int changed = users.asUser(sub, tx -> update(tx, statement, id));
+        assertEquals(1, changed);
     }
 
     private static int update(Tx tx, String sql, String id) {
