@@ -21,8 +21,8 @@ cd "$(dirname "$0")/.."
 
 results=stack-tests/build/test-results/testStack
 rm -rf "$results"
-# The Java tests read the names and the passwords of the two persons here.
-for person in login:TEST-search login-refused:TEST-refused; do
+# The Java tests read the names and the passwords of these persons.
+for person in login:TEST-search login-refused:TEST-refused login-locked:TEST-locked login-open:TEST-open; do
   (umask 077 && COMPOSE_PROJECT_NAME=docvault-e2e "$local/create-user.sh" "${person#*:}" >"$local/${person%%:*}")
 done
 code=0

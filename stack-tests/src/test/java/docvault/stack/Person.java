@@ -6,8 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.stack.Browser.Page;
 import java.io.IOException;
-import java.net.http.HttpRequest.BodyPublisher;
-import java.net.http.HttpRequest.BodyPublishers;
 import java.security.GeneralSecurityException;
 import java.time.Duration;
 import java.time.Instant;
@@ -45,8 +43,6 @@ final class Person {
 
     private static final String VAULT_COOKIE = "__Host-docvault";
 
-    private static final Pattern ID = Pattern.compile("\"id\":\"([^\"]+)\"");
-
     private static final Pattern APP_STATE = Pattern.compile("\"appState\":\"(\\w+)\"");
 
     private final Browser browser;
@@ -59,6 +55,8 @@ final class Person {
 
     private final SentFiles.Search search;
 
+    private final VaultMaker vault;
+
     private final List<Marker> oldCookies = new ArrayList<>();
 
     private Person(Browser browser, String postgres, String service, SentFiles.Search search) {
@@ -66,6 +64,8 @@ final class Person {
         this.postgres = postgres;
         this.service = service;
         this.search = search;
+        this.vault =
+                new VaultMaker(browser, (id, kind) -> KEYS.get(kind).text().getBytes(US_ASCII));
     }
 
     /**
@@ -90,7 +90,7 @@ final class Person {
 
     private void useIt() throws IOException, InterruptedException, GeneralSecurityException {
         String secondFactor = firstLogin();
-        makeAVault();
+        vault.make();
         assertEquals("OPEN", appState());
 
         String oldCookie = vaultCookie();
@@ -98,7 +98,7 @@ final class Person {
         browser.keepForTheApp(VAULT_COOKIE, oldCookie);
         assertEquals("LOCKED", appState(), "the old cookie opens nothing");
 
-        useTheKey(CODE, UNLOCK);
+        vault.useTheKey(CODE, UNLOCK);
         assertEquals("OPEN", appState());
         SentFiles.send(browser, postgres, search);
 
@@ -122,7 +122,7 @@ final class Person {
      * database deletes the sessions and nothing else, so the person unlocks again.
      */
     private void goOnAfterARestartAndACrash() throws IOException, InterruptedException {
-        useTheKey(CODE, UNLOCK);
+        vault.useTheKey(CODE, UNLOCK);
         vaultCookie();
         Docker.run("restart", service);
         waitFor("OPEN");
@@ -155,7 +155,7 @@ final class Person {
     /** The service opens no vault before it has the lock of the only instance again. */
     private void unlockWhenReady() throws IOException, InterruptedException {
         Instant end = Instant.now().plus(LONGEST_BREAK);
-        while (post("/api/vault/checks", UNLOCK) != 201 || sendTheKey(CODE) != 200) {
+        while (post("/api/vault/checks", UNLOCK) != 201 || vault.sendTheKey(CODE) != 200) {
             assertTrue(Instant.now().isBefore(end), browser::text);
             Thread.sleep(1000);
         }
@@ -190,34 +190,6 @@ final class Person {
     private Page enterThePassword() throws IOException, InterruptedException {
         return browser.send(
                 Map.of("username", Stack.ofLogin("Name"), "password", Stack.ofLogin("Password")));
-    }
-
-    /** The vault code comes first, because its first use opens the vault. */
-    private void makeAVault() throws IOException, InterruptedException {
-        assertEquals(201, post("/api/vault", "{}"), browser::text);
-        for (String kind : List.of(CODE, "RECOVERY_KEY")) {
-            assertEquals(
-                    201, post("/api/vault/methods", "{\"kind\":\"" + kind + "\"}"), browser::text);
-            String method = found(ID);
-            for (String purpose : List.of("ENROL_METHOD", "TEST_METHOD")) {
-                useTheKey(
-                        kind,
-                        "{\"purpose\":\"%s\",\"methodKind\":\"%s\",\"methodId\":\"%s\"}"
-                                .formatted(purpose, kind, method));
-            }
-        }
-    }
-
-    private void useTheKey(String kind, String check) throws IOException, InterruptedException {
-        assertEquals(201, post("/api/vault/checks", check), browser::text);
-        assertEquals(200, sendTheKey(kind), browser::text);
-    }
-
-    /** For the check of the last answer. */
-    private int sendTheKey(String kind) throws IOException, InterruptedException {
-        String path = "/api/vault/checks/" + found(ID) + "/unlock-key";
-        BodyPublisher key = BodyPublishers.ofString(KEYS.get(kind).text(), US_ASCII);
-        return browser.sendToTheApp("PUT", path, key, "Content-Type", "application/octet-stream");
     }
 
     private int post(String path, String json) throws IOException, InterruptedException {

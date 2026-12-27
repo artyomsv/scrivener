@@ -9,6 +9,9 @@ plugins {
 
 testTier { stack() }
 
+// The test of a stolen copy tries keys on the locked records (part 10, section 7).
+dependencies { testImplementation(project(":vault-crypto")) }
+
 val stackFolder =
   layout.settingsDirectory.dir(providers.gradleProperty("stackFolder").orElse("deploy/local"))
 
