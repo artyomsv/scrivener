@@ -1,0 +1,34 @@
+# Trial only, never on master.
+name: Trial Start
+on:
+  push:
+    branches: [g2-trial-start-text]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-java
+        with:
+          restore-cache: "false"
+      - uses: ./.github/actions/setup-node
+        with:
+          restore-cache: "false"
+      - run: mv ui/trialFaults.mjs "$RUNNER_TEMP/" && ci/npm-projects.sh ui e2e
+      - if: ${{ !cancelled() }}
+        run: cd ui && node "$RUNNER_TEMP/trialFaults.mjs"
+      - if: ${{ !cancelled() }}
+        run: ci/build.sh && ci/foreign-images.sh postgres seaweedfs
+      - if: ${{ !cancelled() }}
+        run: |
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit)
+          ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+          ci/trial-start-text.sh "$RUNNER_TEMP/browser-set"
