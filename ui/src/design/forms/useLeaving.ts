@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface Task {
   run: () => void;
@@ -23,9 +23,23 @@ export interface LeaveState {
 }
 
 export interface Leaving {
-  /** Goes at once, or asks before if there is unsaved input. */
+  /** Goes at once, or asks before if there is unsaved input. While the form is saved, it waits. */
   leave: (go: () => void) => void;
   question: LeaveState;
+}
+
+export interface FormLeaving extends Leaving {
+  /** After a good answer. Gives the way that waited for it. */
+  onSaved: () => (() => void) | undefined;
+  /** After a refusal. The way that waited for the answer asks now. */
+  onRefused: () => void;
+}
+
+export interface LeavingOptions {
+  isUnsaved: boolean;
+  isSaving: boolean;
+  /** Takes the input away. */
+  drop: () => void;
 }
 
 function askBrowser(event: BeforeUnloadEvent): void {
@@ -35,9 +49,16 @@ function askBrowser(event: BeforeUnloadEvent): void {
 /**
  * "Leave without saving?" (part 08, section 16). For a reload or a closed tab, the browser asks with
  * its own words. A lock takes the form out of the page, and with it both questions.
+ *
+ * While the form is saved, nobody knows if the input will be lost. So the way out waits for the answer.
  */
-export function useLeaving(isUnsaved: boolean, drop: () => void): Leaving {
+export function useLeaving({
+  isUnsaved,
+  isSaving,
+  drop,
+}: LeavingOptions): FormLeaving {
   const [task, setTask] = useState<Task | null>(null);
+  const waiting = useRef<Task | null>(null);
   const runNext = useNextTask();
 
   useEffect(() => {
@@ -50,8 +71,18 @@ export function useLeaving(isUnsaved: boolean, drop: () => void): Leaving {
 
   return {
     leave: (go) => {
-      if (isUnsaved) setTask({ run: go });
+      if (isSaving) waiting.current = { run: go };
+      else if (isUnsaved) setTask({ run: go });
       else go();
+    },
+    onSaved: () => {
+      const next = waiting.current;
+      waiting.current = null;
+      return next?.run;
+    },
+    onRefused: () => {
+      setTask(waiting.current);
+      waiting.current = null;
     },
     question: {
       isAsking: task !== null,
