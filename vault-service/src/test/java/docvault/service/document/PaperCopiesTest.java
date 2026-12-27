@@ -1,8 +1,8 @@
 package docvault.service.document;
 
 import static docvault.service.document.YearFactsBuilderTest.FIRST;
-import static docvault.service.document.YearFactsBuilderTest.assertPapers;
 import static docvault.service.document.YearFactsBuilderTest.SECOND;
+import static docvault.service.document.YearFactsBuilderTest.assertPapers;
 import static docvault.service.document.YearFactsBuilderTest.build;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
