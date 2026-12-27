@@ -7,12 +7,14 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -64,22 +66,27 @@ class RefusedMeasureTest {
         Map<String, Integer> answers = new ConcurrentHashMap<>();
         long end = System.nanoTime() + 10_000_000_000L;
         try (ExecutorService callers = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<Void>> calls = new ArrayList<>();
             for (int i = 0; i < 300; i++) {
-                callers.submit(() -> {
-                    while (System.nanoTime() < end) {
-                        String seen =
-                                LargeBody.send(
-                                                PATH,
-                                                5_000_000,
-                                                headers(Stack.APP, "application/json"))
-                                        .summary();
-                        answers.merge(seen, 1, Integer::sum);
-                    }
-                    return null;
-                });
+                calls.add(
+                        callers.submit(() -> {
+                            while (System.nanoTime() < end) {
+                                String seen =
+                                        LargeBody.send(
+                                                        PATH,
+                                                        5_000_000,
+                                                        headers(Stack.APP, "application/json"))
+                                                .summary();
+                                answers.merge(seen, 1, Integer::sum);
+                            }
+                            return null;
+                        }));
             }
             while (System.nanoTime() < end) {
                 look(service, postgres);
+            }
+            for (Future<Void> call : calls) {
+                call.get();
             }
         }
         System.out.println("TRIAL flood answers " + new TreeMap<>(answers));
@@ -109,7 +116,7 @@ class RefusedMeasureTest {
                         "/proc/net/tcp6");
         Map<String, Integer> states = new TreeMap<>();
         for (String line : table.lines().toList()) {
-            String[] words = line.strip().split("\\s+");
+            String[] words = line.strip().split("\\s+", -1);
             if (words.length > 3 && words[1].endsWith(":20FB")) {
                 states.merge(words[3], 1, Integer::sum);
             }
