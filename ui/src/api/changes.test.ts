@@ -13,13 +13,19 @@ const NOW = "Thu, 01 Jan 1970 00:00:10 GMT";
 
 let client: QueryClient;
 let answer: Changes | undefined;
-let asked: { address: string; headers: Headers }[];
+let asked: {
+  address: string;
+  headers: Headers;
+  signal: AbortSignal | null | undefined;
+}[];
 let isHidden: boolean;
 /** The server takes the call and never answers. */
 let isSilent: boolean;
 /** The server is there, but it answers with this error. */
 let refused: { status: number; headers: Record<string, string> } | undefined;
 let stop: (() => void) | undefined;
+/** The end of each hold. A test that fails must not leave one for the next test. */
+let ends: (() => void)[];
 
 function changes(
   number: number,
@@ -43,6 +49,12 @@ function isOld(key: readonly unknown[]): boolean | undefined {
   return client.getQueryState(key)?.isInvalidated;
 }
 
+function hold(): () => void {
+  const end = holdPolling();
+  ends.push(end);
+  return end;
+}
+
 async function pass(milliseconds: number): Promise<void> {
   await vi.advanceTimersByTimeAsync(milliseconds);
 }
@@ -54,6 +66,7 @@ beforeEach(() => {
   client = makeQueryClient();
   answer = changes(1);
   asked = [];
+  ends = [];
   isHidden = false;
   isSilent = false;
   refused = undefined;
@@ -63,7 +76,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     (address: string, { headers, signal }: RequestInit) => {
-      asked.push({ address, headers: new Headers(headers) });
+      asked.push({ address, headers: new Headers(headers), signal });
       if (isSilent) {
         // As a browser: only the end of the call is an error.
         return new Promise((_, fail) => {
@@ -84,6 +97,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stop?.();
+  for (const end of ends) end();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -134,10 +148,10 @@ it("a hidden tab does not ask, and asks at once when it is visible", async () =>
   expect(asked).toHaveLength(2);
 });
 
-it("does not ask while a new session of the vault starts, and asks at once after it", async () => {
+it("does not ask while somebody holds it, and asks at once after that", async () => {
   stop = startPolling(client, vi.fn());
   await pass(0);
-  const goOn = holdPolling();
+  const goOn = hold();
   await pass(60_000);
   pollNow();
   await pass(0);
@@ -148,6 +162,35 @@ it("does not ask while a new session of the vault starts, and asks at once after
   expect(asked).toHaveLength(2);
   await pass(15_000);
   expect(asked).toHaveLength(3);
+});
+
+it("a loop that starts while somebody holds the polling asks only after the end of the hold", async () => {
+  const goOn = hold();
+  stop = startPolling(client, vi.fn());
+  await pass(60_000);
+  expect(asked).toHaveLength(0);
+  goOn();
+  await pass(0);
+  expect(asked).toHaveLength(1);
+});
+
+it("stops the poll that runs when somebody holds it, and counts no failure", async () => {
+  isSilent = true;
+  const onAnswer = vi.fn();
+  stop = startPolling(client, onAnswer);
+  await pass(0);
+  // Three failures would be a lost connection.
+  for (const number of [1, 2, 3]) {
+    const goOn = hold();
+    expect(asked[number - 1]?.signal?.aborted).toBe(true);
+    await pass(60_000);
+    expect(asked).toHaveLength(number);
+    goOn();
+    await pass(0);
+  }
+  expect(asked).toHaveLength(4);
+  expect(connection().isLost).toBe(false);
+  expect(onAnswer).not.toHaveBeenCalled();
 });
 
 it("the pause doubles up to 60 seconds, and the third failure says it", async () => {

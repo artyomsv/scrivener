@@ -14,7 +14,12 @@ import { isInPicture, waitForMessages } from "./picture.ts";
 // T-UIX-02: no CSP violation, no console output and no request to another origin, in every test.
 // e2e/self-test holds one page with a planted fault for each listener.
 
-type Report = (kind: string, page: Page | null, detail: string) => void;
+type Report = (
+  kind: string,
+  page: Page | null,
+  detail: string,
+  source?: string,
+) => void;
 
 const APP = new URL(target.baseUrl).origin;
 const LOGIN = new URL(target.loginUrl).origin;
@@ -24,6 +29,15 @@ const CSP_BINDING = "docvaultCspViolation";
 function placeOf(page: Page | null): string {
   if (page === null || !URL.canParse(page.url())) return "no page";
   return new URL(page.url()).pathname;
+}
+
+/** Which call had the answer 4xx: the line of the browser has only its status. A part with a digit can be an ID. */
+function sourceOf(message: ConsoleMessage): string {
+  const { url } = message.location();
+  if (!URL.canParse(url)) return "";
+  const { origin, pathname } = new URL(url);
+  if (origin !== APP || !pathname.startsWith("/api/")) return "";
+  return ` from ${pathname.replaceAll(/[^/]*\d[^/]*/g, "(id)")}`;
 }
 
 /** Null: a service worker, or a new tab that has no page yet. */
@@ -61,6 +75,13 @@ export function expectRefusal(page: Page, refusal: Refusal): void {
   const context = page.context();
   const wanted = wantedRefusals.get(context) ?? [];
   wantedRefusals.set(context, [...wanted, refusal]);
+}
+
+/** No answer with a fault is wanted any more. The lines that are on their way still count as wanted. */
+export async function endRefusals(page: Page): Promise<void> {
+  const context = page.context();
+  await Promise.all(context.pages().map(waitForMessages));
+  wantedRefusals.delete(context);
 }
 
 /** Takes the refusal out, so the same line a second time is a finding. */
@@ -108,7 +129,12 @@ async function listenForCsp(context: BrowserContext, report: Report) {
 function listenForConsole(context: BrowserContext, report: Report) {
   context.on("console", (message) => {
     if (isWanted(context, message)) return;
-    report("console", message.page(), `${message.type()}: ${message.text()}`);
+    report(
+      "console",
+      message.page(),
+      `${message.type()}: ${message.text()}`,
+      sourceOf(message),
+    );
   });
   // The browser writes an error that nobody catches to the console, but Playwright names it apart.
   context.on("weberror", (problem) => {
@@ -155,12 +181,14 @@ export const test = base.extend<{ pageListeners: undefined }>({
   pageListeners: [
     async ({ context, browserName }, use) => {
       const findings: string[] = [];
-      const report: Report = (kind, page, detail) => {
+      const report: Report = (kind, page, detail, source = "") => {
         const isPicture = page !== null && isInPicture(page);
         if (isKnownLine({ kind, detail }, { browserName, isPicture })) return;
         // The detail can hold an address or a text of the page, so a stage does not show it.
         const shown =
-          target.userSource === "local" ? hideCodes(detail).slice(0, 300) : "";
+          target.userSource === "local"
+            ? hideCodes(detail).slice(0, 300) + source
+            : "";
         findings.push(`${kind} at ${placeOf(page)} ${JSON.stringify(shown)}`);
       };
       listenForConsole(context, report);

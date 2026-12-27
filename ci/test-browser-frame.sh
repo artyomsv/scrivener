@@ -110,26 +110,38 @@ test_switched_off() {
   change "$listeners" 's/"securitypolicyviolation"/"TEST"/'
   expect "without the listener for CSP" 1 self_tests "$copy" "$ca"
   finds "WRONG  planted fault inline-script: failed"
-  finds "13 self-tests are right, 1 are wrong"
+  finds "15 self-tests are right, 1 are wrong"
 
   make_copy
   change "$listeners" 's/on("websocket"/on("crash"/; s/on("weberror"/on("serviceworker"/'
   expect "without the listeners for sockets and errors" 1 self_tests "$copy" "$ca"
   finds "WRONG  planted fault other-socket: failed"
   finds "WRONG  planted fault page-error: passed"
-  finds "12 self-tests are right, 2 are wrong"
+  finds "14 self-tests are right, 2 are wrong"
 
   make_copy
   change "$listeners" 's/if (origin !== LOGIN) return false;/return origin === LOGIN;/'
   expect "with each request to the login permitted" 1 self_tests "$copy" "$ca"
   finds "WRONG  planted fault login-request: passed"
-  finds "13 self-tests are right, 1 are wrong"
+  finds "15 self-tests are right, 1 are wrong"
 
   make_copy
   change "$listeners" 's/^  wanted.splice(found, 1);$//'
   expect "with a wanted answer that stays permitted" 1 self_tests "$copy" "$ca"
   finds "WRONG  planted fault wanted answer twice: passed"
-  finds "13 self-tests are right, 1 are wrong"
+  finds "15 self-tests are right, 1 are wrong"
+
+  make_copy
+  change "$listeners" 's/^  wantedRefusals.delete(context);$//'
+  expect "with wanted answers that have no end" 1 self_tests "$copy" "$ca"
+  finds "WRONG  planted fault answer after the last wanted one: passed"
+  finds "15 self-tests are right, 1 are wrong"
+
+  make_copy
+  change "$listeners" 's/"(id)"/"$\&"/'
+  expect "with an ID in the path of a refused call" 1 self_tests "$copy" "$ca"
+  finds "WRONG  planted fault refused call without its ID: failed"
+  finds "15 self-tests are right, 1 are wrong"
 
   make_copy
   change "$listeners" 's/auto: true/auto: false/'
@@ -138,7 +150,7 @@ test_switched_off() {
     finds "WRONG  planted fault $name: passed"
   done
   finds "WRONG  planted fault in a second tab: passed"
-  finds "3 self-tests are right, 11 are wrong"
+  finds "3 self-tests are right, 13 are wrong"
 }
 
 status_for_node() { # reads NODE_EXTRA_CA_CERTS
@@ -155,7 +167,7 @@ test_local_ca() {
   make_copy
   expect "a browser with another CA" 1 self_tests "$copy" "$work/other.crt"
   names "net::ERR_CERT_AUTHORITY_INVALID"
-  finds "0 self-tests are right, 14 are wrong"
+  finds "0 self-tests are right, 16 are wrong"
   NODE_EXTRA_CA_CERTS=$ca expect "Node finds *.localhost and accepts the local CA" 0 status_for_node
   finds "200"
   NODE_EXTRA_CA_CERTS=$work/other.crt expect "Node with another CA" 1 status_for_node

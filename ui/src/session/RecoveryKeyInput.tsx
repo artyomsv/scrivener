@@ -9,7 +9,7 @@ import { GroupField } from "../design/primitives/GroupField";
 import { useField } from "../design/primitives/useField";
 import { useText } from "../i18n/useText";
 import styles from "./RecoveryKeyInput.module.css";
-import { groupsOf } from "./unlockSecret";
+import { groupsOf, withoutGaps } from "./unlockSecret";
 
 export const GROUPS = 9;
 export const GROUP_SIZE = 4;
@@ -38,6 +38,17 @@ export interface RecoveryKeyInputProps {
 
 function fieldsOf(box: HTMLElement | null): HTMLInputElement[] {
   return [...(box?.querySelectorAll("input") ?? [])];
+}
+
+/** Takes the dashes and spaces out. The cursor stays between the same two characters. */
+function clean(input: HTMLInputElement): void {
+  const { value, selectionStart } = input;
+  const text = withoutGaps(value);
+  if (text === value) return;
+  const place = withoutGaps(value.slice(0, selectionStart ?? undefined)).length;
+  input.value = text;
+  // Safari would give the focus back to a field that the person has left.
+  if (document.activeElement === input) input.setSelectionRange(place, place);
 }
 
 /**
@@ -89,14 +100,17 @@ export function RecoveryKeyInput({
     all[Math.min(next, GROUPS - 1)]?.focus();
   }
 
-  function type(field: number, input: HTMLInputElement): void {
+  function type(
+    field: number,
+    input: HTMLInputElement,
+    isComposing: boolean,
+  ): void {
     onEdit();
-    const { value } = input;
-    const clean = value.replaceAll(/[\s-]/g, "");
-    if (clean !== value) input.value = clean;
+    // A phone keyboard that still builds a word would lose it.
+    if (!isComposing) clean(input);
     // Not after a change in the middle of the group.
     const isAtEnd = input.selectionStart === GROUP_SIZE;
-    if (clean.length === GROUP_SIZE && isAtEnd)
+    if (withoutGaps(input.value).length === GROUP_SIZE && isAtEnd)
       fieldsOf(box.current)[field + 1]?.focus();
   }
 
@@ -129,7 +143,11 @@ export function RecoveryKeyInput({
                 field === 0 || isWrong ? aria["aria-describedby"] : undefined
               }
               onInput={(event) => {
-                type(field, event.currentTarget);
+                const { isComposing } = event.nativeEvent;
+                type(field, event.currentTarget, isComposing);
+              }}
+              onCompositionEnd={(event) => {
+                clean(event.currentTarget);
               }}
               onPaste={(event) => {
                 event.preventDefault();

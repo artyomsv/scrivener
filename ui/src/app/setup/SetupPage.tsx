@@ -31,6 +31,7 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
     hasVault,
     vault,
     adminPath,
+    onLeaving,
     toCode,
   } = rest;
 
@@ -151,7 +152,7 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
       case "KEY_CHECK":
         return checkKeyStep(text, keyCheck, wait);
       case "WARNING":
-        return warningStep(text, newKey.facts.keyNumber, ending);
+        return warningStep(text, newKey, ending);
     }
   }
 
@@ -172,7 +173,12 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
     newCode.reason === "CHANGED" &&
     ["HIDDEN", "CHECK", "CONTINUE"].includes(part);
   return (
-    <SetupFrame part={part} adminPath={adminPath} {...shown}>
+    <SetupFrame
+      part={part}
+      adminPath={adminPath}
+      onLeaving={onLeaving}
+      {...shown}
+    >
       {hasChanged && <ChangedNotice />}
       {children}
       <FreshCheckDialog appName={appName} asked={asked} />

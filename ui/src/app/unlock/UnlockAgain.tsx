@@ -70,6 +70,7 @@ export function UnlockAgain({
           isPageStart={false}
           onStarted={() => {
             onState("BUSY");
+            // A poll with the old cookie would say that the vault is locked, and the page would lose its input.
             goOn.current = holdPolling();
             start();
           }}

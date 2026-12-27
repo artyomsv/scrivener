@@ -26,10 +26,14 @@ export interface LostAnswer {
   forget: () => void;
 }
 
-/** Reads the vault after a lost answer, again and again until the service gives it. */
+/**
+ * Reads the vault after a lost answer, again and again until the service gives it. While the logout runs it
+ * waits: the login ends, and no step may change behind the dialog.
+ */
 export function useLostAnswer(
   readVault: () => Promise<VaultView>,
   onRead: (vault: VaultView) => void,
+  isLeaving: boolean,
 ): LostAnswer {
   const [isLooking, setLooking] = useState(false);
   const read = useEffectEvent(readVault);
@@ -39,7 +43,7 @@ export function useLostAnswer(
   });
 
   useEffect(() => {
-    if (!isLooking) return undefined;
+    if (!isLooking || isLeaving) return undefined;
     let isForgotten = false;
     let pause: number | undefined;
     async function look(): Promise<void> {
@@ -56,7 +60,7 @@ export function useLostAnswer(
       isForgotten = true;
       window.clearTimeout(pause);
     };
-  }, [isLooking]);
+  }, [isLooking, isLeaving]);
 
   return {
     look: () => {

@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.service.document.TestUploads.Rows;
 import docvault.service.storage.DeleteListFile;
+import docvault.service.storage.OldFiles;
 import docvault.service.storage.StoreFault;
+import docvault.service.storage.dao.ObjectPurgeDao;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -39,6 +41,22 @@ class ObjectPurgeTest {
     @AfterEach
     void close() {
         test.close();
+    }
+
+    /** The bucket cannot be listed at the start. The next day would be late. */
+    @Test
+    void aRoundWithoutACountComesAgainSoon() {
+        ObjectPurge purge =
+                new ObjectPurge(
+                        test.sql(),
+                        new OldFiles(new ObjectPurgeDao()),
+                        () -> test.store,
+                        () -> test.list,
+                        TestPurge.AGES,
+                        mayWork -> false,
+                        () -> true);
+
+        assertEquals(ObjectPurge.PAUSE_AFTER_A_FAULT, purge.round());
     }
 
     /** The same row stays one minute before the limit and goes one minute after it. */
