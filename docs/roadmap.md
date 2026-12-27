@@ -1,6 +1,6 @@
 # Roadmap
 
-State: 23.12.2026. 691 tasks in 12 goals. A script calculated the order from the "depends on" lists of the tasks. S is a small task, M is a larger one.
+State: 27.12.2026. 692 tasks in 12 goals. A script calculated the order from the "depends on" lists of the tasks. S is a small task, M is a larger one.
 
 ## Rules
 
@@ -20,7 +20,7 @@ State: 23.12.2026. 691 tasks in 12 goals. A script calculated the order from the
 | [G3](#g3) | 2 | **You upload, see and delete documents.** The first useful app, with TEST data. | 23 | 15 | 0 |
 | [R](#r) | 2 | **Prove reading and AI.** Spikes 2 and 3. They need no product code, so they run beside G1 to G3. A bad result changes G5 to G8, so know it early. | 34 | 20 | 8 |
 | [G4](#g4) | 3 | **Safe enough for your real papers.** Key change, export, deletion, backup, restore, first release to the stage test. | 103 | 48 | 7 |
-| [G5](#g5) | 3 | **The app reads and finds your papers.** Jobs, sandbox, OCR, search. | 89 | 44 | 1 |
+| [G5](#g5) | 3 | **The app reads and finds your papers.** Jobs, sandbox, OCR, search. | 90 | 45 | 1 |
 | [G6](#g6) | 3 | **The AI finds values and you check them.** Consent, cost limit, side-by-side review, split of scans. | 61 | 27 | 1 |
 | [G7](#g7) | 3 | **The analyst answers with sources.** Official sources, questions, tax pack Zurich, year analysis. | 87 | 41 | 2 |
 | [G8](#g8) | 3 | **You finish one tax return.** Return fields, fill guide, attachments, frozen copy. This is the MVP. | 91 | 39 | 10 |
@@ -488,6 +488,7 @@ The app reads and finds your papers. Priority 3.
 | 354 | [E18-06](https://github.com/artyomsv/scrivener/issues/398) | Make page images in docproc | M |
 | 355 | [E19-01](https://github.com/artyomsv/scrivener/issues/409) | Create module text-index with the fold and its position map | S |
 | 356 | [E17-24](https://github.com/artyomsv/scrivener/issues/385) | Add runner and sandbox namespace to the chart | M |
+| 356a | [1087](https://github.com/artyomsv/scrivener/issues/1087) | Find a page that would miss a part of the paper. The next task needs it | M |
 | 357 | [E18-08](https://github.com/artyomsv/scrivener/issues/400) | Add the OCR engine for pictures and scanned pages | M |
 | 358 | [E18-10](https://github.com/artyomsv/scrivener/issues/402) | Chain SCAN, several OCR jobs and the end of the reading | M |
 | 359 | [E19-02](https://github.com/artyomsv/scrivener/issues/410) | Build the index chains word, stem, part and number | S |

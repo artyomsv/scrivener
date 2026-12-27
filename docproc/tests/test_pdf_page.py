@@ -417,4 +417,10 @@ def test_only_the_worker_imports_the_reader() -> None:
         )
     ]
 
-    assert sorted(users) == ["image_worker.py", "page_worker.py", "pdf_page.py", "scan_worker.py"]
+    assert sorted(users) == [
+        "image_worker.py",
+        "lost_parts.py",
+        "page_worker.py",
+        "pdf_page.py",
+        "scan_worker.py",
+    ]

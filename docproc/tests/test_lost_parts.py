@@ -1,0 +1,422 @@
+"""T-DOC-18: a page that would miss a part of the paper has no picture, and a good page has one."""
+
+import io
+import struct
+import time
+import tracemalloc
+import zlib
+from pathlib import Path
+from typing import Any
+
+import pytest
+from PIL import Image
+from pypdfium2 import PdfDocument
+
+from docproc import image_worker, jbig2, lost_parts
+from docproc.page_image import make_page_image
+from docproc.pdf_copy import Broken, PdfCopy, Ref, plain, read
+from tests.pdfs import WIDTH, form, pdf, stream, text
+from tests.samples import MEASURED
+from tests.test_page_image import LIMITS, SCAN, SCANS, saved, scan
+
+SIDE = 400
+WORDS = text(50, 700, "TEST " * 12)
+INNER = "/Resources << /XObject << /X10 10 0 R >> >>"
+
+
+def is_shown(content: bytes, page: int = 0) -> bool:
+    try:
+        lost_parts.check(PdfDocument(content), page)
+    except Broken:
+        return False
+    return True
+
+
+# --- JBIG2: PDFium says nothing when it breaks
+
+
+def fax() -> bytes:
+    """Stripes, packed like a fax. One part of JBIG2 can hold this form."""
+    rows = bytes((x * 7 + y) % 251 for y in range(SIDE) for x in range(SIDE // 8))
+    tiff = saved(Image.frombytes("1", (SIDE, SIDE), rows), "TIFF", compression="group4")
+    with Image.open(io.BytesIO(tiff)) as one:
+        tags: Any = vars(one)["tag_v2"]
+        return tiff[tags[273][0] :][: tags[279][0]]
+
+
+def part(number: int, kind: int, data: bytes) -> bytes:
+    return struct.pack(">IBBBI", number, kind, 0, 1, len(data)) + data
+
+
+SIZE = struct.pack(">II", SIDE, SIDE) + bytes(8)
+HEAD = part(0, 48, SIZE + bytes(3))
+PIXELS = part(1, 38, SIZE + b"\0\1" + fax())
+END = part(2, 49, b"")
+WHOLE = HEAD + PIXELS + END
+
+
+def jbig2_scan(data: bytes, more: str = "") -> bytes:
+    return scan("JBIG2Decode " + more, data).replace(b"Component 8", b"Component 1")
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("data", [WHOLE, HEAD + PIXELS, HEAD + PIXELS + b"\r\n"])
+def test_a_whole_jbig2_scan_is_shown(tmp_path: Path, data: bytes) -> None:
+    path = tmp_path / "1"
+    path.write_bytes(pdf(SCAN, "", {10: jbig2_scan(data)}, (10,)))
+
+    assert make_page_image(path, 1, None, LIMITS)
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"",
+        WHOLE[:1],
+        WHOLE[:15],
+        HEAD,
+        HEAD + END,
+        HEAD + PIXELS[:15],
+        HEAD + PIXELS[: len(PIXELS) // 2],
+        HEAD + PIXELS[:-1],
+        b"TEST" * 9,
+    ],
+)
+def test_a_jbig2_scan_that_breaks_is_not_a_white_page(tmp_path: Path, data: bytes) -> None:
+    path = tmp_path / "1"
+    path.write_bytes(pdf(SCAN, "", {10: jbig2_scan(data)}, (10,)))
+
+    assert make_page_image(path, 1, None, LIMITS) is None
+
+
+@pytest.mark.covers("FR-22")
+def test_the_shared_part_of_a_jbig2_scan_is_checked_too() -> None:
+    def page(shared: bytes | None) -> bytes:
+        picture = jbig2_scan(WHOLE, "/DecodeParms << /JBIG2Globals 11 0 R >>")
+        return pdf(SCAN, "", {10: picture} | ({} if shared is None else {11: shared}), (10,))
+
+    good = part(9, 62, b"TEST")  # a remark, which draws nothing
+    assert is_shown(page(stream(good)))
+    assert not is_shown(page(stream(good[:-1])))
+    assert not is_shown(page(None))
+
+
+@pytest.mark.covers("NFR-24")
+@pytest.mark.parametrize(
+    "data",
+    [
+        PIXELS[:7] + b"\xff\xff\xff\xff" + PIXELS[11:],  # no length
+        PIXELS[:7] + b"\x7f\xff\xff\xff" + PIXELS[11:],  # far behind the end
+        PIXELS[:5] + b"\xff\xff\xff\xff" + PIXELS[9:],  # half a billion parts before it
+        part(1, 0, b"") * (jbig2._MAX_PARTS + 1) + PIXELS,
+        *(PIXELS[:size] for size in range(12)),
+    ],
+)
+def test_hostile_lengths_of_jbig2_end_the_look(data: bytes) -> None:
+    with pytest.raises(Broken):
+        jbig2.check(data)
+
+
+def test_a_part_of_jbig2_without_content_is_no_fault() -> None:
+    jbig2.check(part(1, 0, b"") * 1_000 + PIXELS)
+
+
+# --- Pictures at each place
+
+PATTERN = f"/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 595 842] /XStep 595 /YStep 842 {INNER}"
+GROUP = f"/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Group << /S /Transparency /CS /DeviceGray >> {INNER}"
+LETTER = (
+    "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0]"
+    " /FirstChar 65 /LastChar 65 /Widths [1000] /CharProcs << /A 13 0 R >>"
+    f" /Encoding << /Type /Encoding /Differences [65 /A] >> {INNER} >>"
+).encode()
+FILL = b"/Pattern cs /P1 scn 0 0 595 842 re f"
+PLACES: dict[str, tuple[bytes, str, dict[int, bytes]]] = {
+    "page": (b"/X10 Do", "", {}),
+    "name in another spelling": (b"/X#310 Do", "", {}),
+    "form in a form": (b"/X11 Do", "", {11: form(b"/X12 Do", 12), 12: form(SCAN, 10)}),
+    "pattern": (FILL, "/Pattern << /P1 13 0 R >>", {13: stream(SCAN, PATTERN)}),
+    "mask of a drawing": (
+        b"/G1 gs 0 0 595 842 re f",
+        "/ExtGState << /G1 << /SMask << /S /Luminosity /G 13 0 R >> >> >>",
+        {13: stream(SCAN, GROUP)},
+    ),
+    "letter": (
+        b"BT /T1 500 Tf 50 50 Td (A) Tj ET",
+        "/Font << /T1 12 0 R >>",
+        {12: LETTER, 13: stream(b"1000 0 d0 1000 0 0 1000 0 0 cm /X10 Do")},
+    ),
+    "outside of the page": (b"q 9 0 0 9 9000 9000 cm /X10 Do Q", "", {}),
+    "without a size": (b"q 0 0 0 0 0 0 cm /X10 Do Q", "", {}),
+}
+
+
+def page_with(place: str, picture: dict[int, bytes]) -> bytes:
+    draw, resources, objects = PLACES[place]
+    content = pdf(draw, "", objects | picture, (10, 11))
+    return content.replace(b" /XObject << /X6", f" {resources} /XObject << /X6".encode(), 1)
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("place", PLACES)
+def test_a_lost_picture_is_found_at_each_place(place: str) -> None:
+    """Also outside of what the page shows: nobody can say what the program that made it wanted."""
+    assert is_shown(page_with(place, {10: scan("DCTDecode", SCANS["DCTDecode"])}))
+    assert not is_shown(page_with(place, {10: scan("DCTDecode", b"TEST")}))
+    assert not is_shown(page_with(place, {10: scan("FlateDecode", b"")}))  # only PDFium sees it
+    assert not is_shown(page_with(place, {}))  # the file does not have it
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("kind", ["SMask", "Mask"])
+def test_a_lost_mask_is_found(kind: str) -> None:
+    """Scanners keep the letters there. The picture itself is good, and the page would be white."""
+
+    def page(mask: dict[int, bytes]) -> bytes:
+        picture = scan(f"FlateDecode /{kind} 11 0 R", SCANS["FlateDecode"])
+        return pdf(SCAN, "", {10: picture} | mask, (10,))
+
+    assert is_shown(page({11: jbig2_scan(WHOLE)}))
+    assert not is_shown(page({11: jbig2_scan(WHOLE[:-30])}))
+    assert not is_shown(page({}))
+    assert is_shown(page({11: b"[0 1]"}))  # a list of colours
+
+
+@pytest.mark.covers("FR-22")
+def test_a_picture_in_the_content_is_found() -> None:
+    """Without a size. PDFium leaves out most of the other broken ones, and nobody sees it."""
+
+    def page(size: bytes) -> bytes:
+        head = b"BI " + size + b" /BPC 8 /CS /G /F /DCT ID "
+        return pdf(b"400 0 0 400 0 0 cm " + head + SCANS["DCTDecode"] + b"\nEI")
+
+    assert is_shown(page(b"/W 400 /H 400"))
+    assert not is_shown(page(b""))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("state", "look", "good"),
+    [
+        ("/On", "11 0 R", True),
+        ("/On", "12 0 R", False),  # its picture is lost
+        ("/On", "20 0 R", False),  # the file does not have it
+        ("/Off", "20 0 R", True),  # it does not show
+        ("/On", "/Off", True),  # some programs write a name or null: no look
+        ("/On", "null", True),
+    ],
+)
+def test_only_the_look_that_a_check_box_shows_counts(state: str, look: str, good: bool) -> None:
+    note = f"<< /Type /Annot /Subtype /Widget /Rect [50 50 90 90] /AS {state} /AP << /N << /On {look} >> >> >>"
+    content = pdf(WORDS, "", {11: form(WORDS, 10), 12: form(SCAN, 10), 13: note.encode()})
+    content = content.replace(b"/Contents 8 0 R", b"/Contents 8 0 R /Annots [13 0 R]", 1)
+
+    assert is_shown(content) == good
+
+
+def test_a_lost_part_costs_only_its_own_page() -> None:
+    """Both pages have the same list of names, and only the second one draws the lost picture."""
+    second = b"<< /Type /Page /Parent 2 0 R /Contents 12 0 R /Resources << /XObject << /X10 10 0 R >> >> >>"
+    pages = b"<< /Type /Pages /Count 2 /Kids [7 0 R 11 0 R] /MediaBox [0 0 595 842] >>"
+    content = pdf(WORDS, "", {2: pages, 11: second, 12: stream(SCAN)}, (10,))
+
+    assert is_shown(content, 0)
+    assert not is_shown(content, 1)
+
+
+@pytest.mark.covers("NFR-24")
+def test_one_big_picture_many_times_ends_in_time(tmp_path: Path) -> None:
+    picture = Image.new("L", (6_000, 6_000), 200)
+    data = scan("DCTDecode", saved(picture, "JPEG"), 6_000)
+    content = pdf(b"1 0 0 1 0 0 cm /X10 Do " * 3_000, "", {10: data}, (10,))
+
+    begin = time.monotonic()
+    assert is_shown(content)
+    seconds = time.monotonic() - begin
+    MEASURED.append(f"one picture of 36 million pixels, drawn 3,000 times: {seconds:.1f} s")
+    assert seconds < 20
+
+
+# --- Content that breaks
+
+CONTENT = b"".join(text(50, 700 - at, f"TEST {at * 7919 % 1009}") for at in range(300))
+PACKED = zlib.compress(CONTENT)
+
+
+def flushed(content: bytes) -> bytes:
+    """All of it is there, but not the word for the end. Some programs that write notes do this."""
+    packer = zlib.compressobj()
+    return packer.compress(content) + packer.flush(zlib.Z_SYNC_FLUSH)
+
+
+def changed(data: bytes) -> bytes:
+    middle = len(data) // 2
+    return (
+        data[:middle] + bytes(byte ^ 255 for byte in data[middle : middle + 9]) + data[middle + 9 :]
+    )
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("data", "filters", "good"),
+    [
+        (CONTENT, "", True),
+        (PACKED, "/FlateDecode", True),
+        (PACKED[:-3], "/FlateDecode", True),  # only the check sum is cut
+        (flushed(CONTENT), "/FlateDecode", True),
+        (PACKED.hex().encode() + b">", "[/ASCIIHexDecode /FlateDecode]", True),
+        (PACKED[: len(PACKED) // 2], "/FlateDecode", False),
+        (PACKED[:40], "/FlateDecode", False),
+        (PACKED[1:], "/FlateDecode", False),
+        (b"", "/FlateDecode", False),
+        (b"TEST", "/FlateDecode", False),
+        (changed(PACKED), "/FlateDecode", False),
+        (flushed(CONTENT)[:-9] + b"\0\0\xff\xff", "/FlateDecode", False),
+        (PACKED.hex().encode()[:99], "[/ASCIIHexDecode /FlateDecode]", False),
+        (b"\x80\x0b\x60\x50", "/LZWDecode", False),  # our look cannot unpack it
+    ],
+)
+def test_content_that_breaks_is_found(data: bytes, filters: str, good: bool) -> None:
+    """The text before the break looks complete, and the rest of the paper is missing."""
+    words = f"/Filter {filters}" if filters else ""
+    in_form = f"/Type /XObject /Subtype /Form /BBox [0 0 {WIDTH} 842] {words}"
+
+    assert is_shown(pdf(b"", "", {8: stream(data, words)})) == good
+    assert is_shown(pdf(b"/X10 Do", "", {10: stream(data, in_form)}, (10,))) == good
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("missing", ["20 0 R", "[8 0 R 20 0 R]"])
+def test_content_that_the_file_does_not_have_is_found(missing: str) -> None:
+    good = pdf(WORDS)
+    assert is_shown(good)
+    assert not is_shown(good.replace(b"/Contents 8 0 R", f"/Contents {missing}".encode()))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_name_that_no_list_has_is_found() -> None:
+    assert not is_shown(pdf(WORDS + b" /X99 Do"))
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_bomb_in_the_content_ends_in_time(tmp_path: Path) -> None:
+    packer = zlib.compressobj(9)
+    data = b"".join(packer.compress(bytes(10_000_000)) for _ in range(200)) + packer.flush()
+    path = tmp_path / "1"
+    path.write_bytes(pdf(b"", "", {8: stream(data, "/Filter /FlateDecode")}))
+
+    begin = time.monotonic()
+    assert make_page_image(path, 1, None, LIMITS) is None
+    MEASURED.append(f"content of 2 GB, packed: {time.monotonic() - begin:.1f} s")
+
+    tracemalloc.start()
+    try:
+        assert not is_shown(path.read_bytes())
+        assert tracemalloc.get_traced_memory()[1] < 3 * lost_parts.MAX_CONTENT
+    finally:
+        tracemalloc.stop()
+
+
+@pytest.mark.covers("NFR-24")
+def test_many_parts_share_one_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    forms = {number: form(WORDS, 10) for number in range(11, 16)}
+    content = pdf(b" ".join(b"/X%d Do" % one for one in forms), "", forms, tuple(forms))
+    assert is_shown(content)
+    monkeypatch.setattr(lost_parts, "MAX_CONTENT", 3 * len(WORDS))
+    assert not is_shown(content)
+
+
+# --- A picture that is too large for the memory
+
+
+@pytest.mark.covers("NFR-24")
+@pytest.mark.parametrize("name", ["DCTDecode", "JPXDecode"])
+def test_the_picture_itself_says_its_size(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The words of the PDF can say another size."""
+    page = pdf(SCAN, "", {10: scan(name, SCANS[name], 9)}, (10,))
+    monkeypatch.setattr(lost_parts, "MAX_PIXELS", SIDE * SIDE)
+    monkeypatch.setattr(lost_parts, "MAX_PIXELS_JPX", SIDE * SIDE)
+    assert is_shown(page)
+    monkeypatch.setattr(lost_parts, "MAX_PIXELS", SIDE * SIDE - 1)
+    monkeypatch.setattr(lost_parts, "MAX_PIXELS_JPX", SIDE * SIDE - 1)
+    assert not is_shown(page)
+
+
+# --- The test page
+
+
+@pytest.mark.covers("FR-22")
+def test_the_test_page_is_nowhere(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "1"
+    content = pdf(WORDS + SCAN, "", {10: scan("DCTDecode", SCANS["DCTDecode"])}, (10,))
+    path.write_bytes(content)
+    document = PdfDocument(content)
+    lost_parts.check(document, 0)
+    assert len(document) == 1
+
+    with_look, _ = image_worker._drawn(str(path), 1, None, 100_000_000, 2_000)
+    monkeypatch.setattr(lost_parts, "check", lambda document, page: None)
+    without, _ = image_worker._drawn(str(path), 1, None, 100_000_000, 2_000)
+    assert with_look.tobytes() == without.tobytes()
+
+    assert make_page_image(path, 2, None, LIMITS) is None
+    assert path.read_bytes() == content
+
+
+# --- Hostile values
+
+
+@pytest.mark.parametrize(
+    ("data", "value"),
+    [
+        (
+            b"<< /A#42 [1 2 0 R (a\\)(b)) <4142>] /B null >>",
+            {
+                b"/AB": [b"1", Ref(2), b"(a\\)(b)", b"<4142>"],
+                b"/B": b"null",
+            },
+        ),
+        (b"% TEST\n/A", b"/A"),
+    ],
+)
+def test_the_values_of_a_file(data: bytes, value: object) -> None:
+    assert read(data, 0)[0] == value
+    assert plain(b"/#2FA") == b"//A"
+
+
+@pytest.mark.covers("NFR-24")
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"",
+        b"<<",
+        b"]",
+        b"[>>",
+        b"<< /A >>",
+        b"<< [1] 2 >>",
+        b"(TEST",
+        b"(\\",
+        b"[" * 100_000,
+        b"<4",
+        b"{",
+    ],
+)
+def test_a_hostile_value_is_broken(data: bytes) -> None:
+    with pytest.raises(Broken):
+        read(data, 0)
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_chain_of_objects_ends() -> None:
+    content = b"1 0 obj\n1 0 R\nendobj\nxref\n0 2\n0000000000 65535 f \n0000000000 00000 n \n"
+    content += b"trailer\n<< /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % content.index(b"xref")
+    with pytest.raises(Broken):
+        PdfCopy(content).get(Ref(1))
+    with pytest.raises(Broken):
+        PdfCopy(content.replace(b"0 2\n", b"0 999999999\n"))
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_form_that_draws_itself_ends() -> None:
+    assert is_shown(pdf(b"/X10 Do", "", {10: form(b"/X10 Do", 10)}, (10,)))

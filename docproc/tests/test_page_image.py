@@ -209,14 +209,14 @@ def test_a_lost_picture_is_found_at_each_place(path: Path, place: str, good: boo
 
 
 @pytest.mark.covers("NFR-24")
-def test_a_huge_picture_in_a_small_pdf_ends_only_its_worker(path: Path) -> None:
-    """L47 does not see it: the page is small. The wall is the memory of the worker."""
-    content = pdf(SCAN, "", {10: scan("FlateDecode", SCANS["FlateDecode"], 20_000)}, (10,))
+def test_a_huge_picture_in_a_small_pdf_costs_only_its_page(path: Path) -> None:
+    """L47 does not see it: the page is small. L82 is below the wall, the memory of the worker."""
+    content = pdf(SCAN, "", {10: scan("FlateDecode", SCANS["FlateDecode"], 17_000)}, (10,))
     assert made(path, content)
-    # Its pixels need 400 MB. The same file with less memory: so it is this wall and no other limit.
-    assert answer_with(path, MAX_MEMORY // 6) == b'{"fault": "file_damaged"}'
+    # Its pixels need 289 MB. The same file with less memory: so there is this wall behind the limit.
+    assert answer_with(path, MAX_MEMORY // 8) == b'{"fault": "file_damaged"}'
 
-    path.write_bytes(content.replace(b" 20000 ", b" 46000 "))
+    path.write_bytes(content.replace(b" 17000 ", b" 17321 "))
     assert answer_with(path, MAX_MEMORY) == b'{"fault": "file_damaged"}'
     assert make_page_image(path, 1, None, LIMITS) is None
 

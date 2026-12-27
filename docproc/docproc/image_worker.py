@@ -12,14 +12,12 @@ import json
 import re
 import resource
 import sys
-from collections.abc import Callable, Iterator
-from typing import Any
 
 from PIL import Image, ImageChops
 from pypdfium2 import PdfDocument, PdfPage
 from pypdfium2 import raw as pdfium
 
-from docproc import file_type
+from docproc import file_type, lost_parts
 from docproc.file_type import JPEG, MAX_IMAGE_BYTES, PDF, PNG
 from docproc.worker_process import READY
 
@@ -98,8 +96,7 @@ def _drawn(
     scale = min((side - 0.01) / max(width, height), _POINTS_TO_300_DPI)
     if width * height * scale**2 > max_pixels:
         raise TooLarge
-    if _has_lost_picture(sheet):
-        raise ValueError
+    lost_parts.check(document, page - 1)
     own = sheet.get_rotation()
     turned = own if turned is None else turned
     picture = _render(sheet, scale, turned - own)
@@ -112,46 +109,6 @@ def _drawn(
 def _render(sheet: PdfPage, scale: float, turn: int) -> Image.Image:
     picture: Image.Image = sheet.render(scale=scale, rotation=turn % 360).to_pil()
     return picture.convert("RGB")
-
-
-def _has_lost_picture(sheet: PdfPage) -> bool:
-    """A picture that PDFium cannot load. It leaves it out without a fault.
-
-    So a scan would look like a white page, and nobody could see that the paper is not shown.
-    """
-    if any(map(_is_lost, _parts(sheet, pdfium.FPDFPage_CountObjects, pdfium.FPDFPage_GetObject))):
-        return True
-    for at in range(pdfium.FPDFPage_GetAnnotCount(sheet)):
-        note = pdfium.FPDFPage_GetAnnot(sheet, at)
-        if not note:
-            continue
-        try:
-            parts = _parts(note, pdfium.FPDFAnnot_GetObjectCount, pdfium.FPDFAnnot_GetObject)
-            if any(map(_is_lost, parts)):
-                return True
-        finally:
-            pdfium.FPDFPage_CloseAnnot(note)
-    return False
-
-
-def _parts(
-    whole: Any, count: Callable[[Any], int], part: Callable[[Any, int], Any]
-) -> Iterator[Any]:
-    return (part(whole, at) for at in range(count(whole)))
-
-
-def _is_lost(part: Any) -> bool:
-    kind = pdfium.FPDFPageObj_GetType(part)
-    if kind == pdfium.FPDF_PAGEOBJ_FORM:
-        inner = _parts(part, pdfium.FPDFFormObj_CountObjects, pdfium.FPDFFormObj_GetObject)
-        return any(map(_is_lost, inner))
-    if kind != pdfium.FPDF_PAGEOBJ_IMAGE:
-        return False
-    pixels = pdfium.FPDFImageObj_GetBitmap(part)
-    if not pixels:
-        return True
-    pdfium.FPDFBitmap_Destroy(pixels)
-    return False
 
 
 def _has_lost_field(document: PdfDocument, sheet: PdfPage) -> bool:

@@ -314,7 +314,7 @@ PDFium believes the number of pages in the file. A file with more pages than its
 
 PDFium gives 0 for about a million pages or more, and this is `file_damaged` too.
 
-**Known limit.** A page whose content cannot be unpacked looks blank to PDFium, or shows only its first part, and its text then counts as complete. Nobody gets a warning. The picture of the page misses the same part.
+**A page whose content cannot be unpacked** looks blank to PDFium here, or shows only its first part, and its text counts as usable. The step that makes its picture finds it (6.3). The page then gets `source: "NONE"`, so nobody takes a part of the text for all of it.
 
 Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
 
@@ -429,15 +429,30 @@ The picture is made by a worker of its own, with 2 GiB of address space and the 
 
 **A page that nobody can draw** (damaged, or too slow) gets a white picture with one pixel, `drawn: false` and `source: "NONE"`, also when it has a text layer: nobody could compare this text with its page. More than 100 million pixels (L47) end the job with `page_too_large`.
 
-**A picture that PDFium cannot load** makes its page one that nobody can draw. PDFium leaves such a picture out and gives no fault, so a scan would be a white page, and the person would take it for the paper. The worker asks PDFium for the pixels of each picture first: on the page, in a form and in a note. One picture without pixels is enough, also a small one, because nobody knows what it shows.
+**A part that is lost** makes its page one that nobody can draw. PDFium leaves such a part out and gives no fault, so a scan would be a white page, and the person would take it for the paper. So the worker looks for lost parts before it draws. PDFium writes a copy of the file in one plain form, and our own code follows the names that the page really uses: content, forms, notes, fill patterns, masks and drawn letters.
+
+| Lost part | How it is found |
+|---|---|
+| Something that the page names, but the file does not have | It is not in the copy |
+| Content that does not unpack to its end | Our code unpacks it and compares the check sum |
+| A picture that PDFium cannot load, also a mask or one in a pattern | All pictures of the page come once on a test page behind the copy, and PDFium must give the pixels of each. This page is only in the memory of the worker |
+| A JBIG2 picture that breaks. Office scanners use this form, and PDFium draws it white from the break on | Each part of it says how long it is. All must be there, and one must draw |
+
+- One lost part is enough, also a small one, because nobody knows what it shows. Also when the page draws it outside of its visible part, or without a size.
+- Whatever our code cannot check counts as lost, for example content that is packed with LZW. Of 845 public test pages, none needs LZW.
+- Content without the word for its end is whole when its last bytes are `00 00 ff ff` and all before them unpacked without a fault. Some programs that write notes do this.
+- A form without content (`issue8702.pdf` of the test files of pdf.js), and a pattern that draws a name which its own list does not have (`issue6541.pdf`), count as lost too.
+- A name in the content is enough for "used", also when a text only looks like it. A lost part of another page does not count.
+- Limits: 64 MB of content for one page, 20,000 parts and 100 levels (T). The largest content of the public pages had 3.4 MB, and the slowest page needed 3.1 s ([run](https://github.com/artyomsv/scrivener/actions/runs/52113271240)). The time counts for the 120 s of the page (L46). When it is over, `main` ends the worker, and nobody can draw the page.
 
 Known limits, because PDFium gives no sign for them:
 
-- **A JBIG2 picture that breaks is white from there on**, also when it breaks at its start. Office scanners use this form for black and white. So such a scan can still be a white page with `drawn: true`. This must be repaired before the first real papers (artyomsv/scrivener#1087).
+- Wrong bytes inside of a JBIG2 part that has the right length. The picture can then be white or wrong from there on.
+- A broken picture that is written into the content itself (`BI`). PDFium leaves most of them out. Such pictures are small, and the check sum of the content finds bytes that changed later.
+- Wrong bytes in content that has no check sum.
 - A JPEG, Deflate or fax picture that breaks in the middle is grey or black from there on, so the person sees it.
-- A picture that the page names but the file does not have, and content that cannot be unpacked, leave a white place (artyomsv/scrivener#1087).
 
-**A huge picture in a small PDF.** L47 counts the pixels of the page that we draw. It does not see the size of a picture inside. There the 2 GiB of the worker are the wall: the worker answers `file_damaged` or ends, and the page is one that nobody can draw. The other pages of the job go on.
+**A huge picture in a small PDF.** L47 counts the pixels of the page that we draw. It does not see the size of a picture inside. So the worker reads this size first, from the PDF and from the head of a JPEG or JPEG 2000 picture, before PDFium takes memory for it. Above L82 the page is one that nobody can draw, and the other pages of the job go on. L82 is what the 2 GiB of the worker carry, measured with each form beside another 45 MB in the file ([run](https://github.com/artyomsv/scrivener/actions/runs/52113271240), [JPEG 2000](https://github.com/artyomsv/scrivener/actions/runs/52117354259)). JPEG 2000 needs much more memory for each pixel. An A4 page with 1,200 dpi has 139 million pixels, and in black and white or as a JPEG in colour it is drawn.
 
 These images are the only form in which the browser shows a page. So hostile PDF code never runs in the page that can hold the unlock key.
 

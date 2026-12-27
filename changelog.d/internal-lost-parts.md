@@ -1,0 +1,1 @@
+- A page that would miss a part of the paper has no picture any more: a broken JBIG2 scan, a mask or content that breaks, and a picture that the file does not have. A very big picture costs only its page. The program does not start this step yet.
