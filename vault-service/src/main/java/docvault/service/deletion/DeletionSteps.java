@@ -26,8 +26,11 @@ import java.util.function.Supplier;
 
 /**
  * The steps of a deletion of an upload or a document (docs/spec/02, section 14.1): keys and rows,
- * then the files, then the delete list. Each step can run twice, and two threads can work on one
+ * then the delete list, then the files. Each step can run twice, and two threads can work on one
  * task. After a stop the next run goes on where the database says.
+ *
+ * <p>The entry comes before the files, because a restore reads only the list: without the entry it
+ * would bring the record back. S3 can be slow, and a file can be on its way for an hour.
  *
  * <p>All SQL has the user of the task, so row-level security also holds here. The worker role only
  * finds the task.
@@ -86,10 +89,39 @@ public class DeletionSteps implements DeletionRun.Steps {
         if (task.step() == DeletionStep.NEW && !deleteRows(task)) {
             return;
         }
-        if (task.step() != DeletionStep.OBJECTS && !deleteFiles(task)) {
-            return;
+        Optional<ObjectStoreException> unlisted = tryToList(task);
+        if (task.step() != DeletionStep.OBJECTS) {
+            try {
+                deleteFiles(task);
+            } catch (RuntimeException e) {
+                // The log shows one fault. Without its entry a record can come back, so this one.
+                unlisted.ifPresent(fault -> {
+                    fault.addSuppressed(e);
+                    throw fault;
+                });
+                throw e;
+            }
         }
-        addToList(task);
+        unlisted.ifPresent(fault -> {
+            throw fault;
+        });
+    }
+
+    /**
+     * A list that takes no entry does not keep the files. But the task stays until the entry is
+     * there.
+     */
+    private Optional<ObjectStoreException> tryToList(DeletionTask task) {
+        try {
+            addToList(task);
+            return Optional.empty();
+        } catch (ObjectStoreException e) {
+            // Each call for a file would wait for the same time limit.
+            if (e.fault() == StoreFault.UNREACHABLE) {
+                throw e;
+            }
+            return Optional.of(e);
+        }
     }
 
     @Override
@@ -139,27 +171,26 @@ public class DeletionSteps implements DeletionRun.Steps {
 
     /**
      * Deletes all marked files of the vault whose time has come. The rows of the target are gone,
-     * so nothing says which of them belonged to it.
-     *
-     * @return false when a file is left
+     * so nothing says which of them belonged to it. When a file is left, the task stays.
      */
-    private boolean deleteFiles(DeletionTask task) {
+    private void deleteFiles(DeletionTask task) {
         boolean more = true;
         while (more) {
             List<DueFile> due = inVault(task, List.of(), (tx, vault) -> nextFiles(tx, vault, task));
             deleteFiles(task, due);
             more = due.size() == PART;
         }
-        return sql.asKnownUser(
+        sql.asKnownUser(
                 task,
                 tx -> {
-                    if (vaultOf(tx, task)
-                            .filter(vault -> isFileLeft(tx, vault, task))
-                            .isPresent()) {
-                        return false;
+                    boolean isLeft =
+                            vaultOf(tx, task)
+                                    .filter(vault -> isFileLeft(tx, vault, task))
+                                    .isPresent();
+                    if (!isLeft) {
+                        tasks.setObjectsGone(tx, task.id());
                     }
-                    tasks.setObjectsGone(tx, task.id());
-                    return true;
+                    return isLeft;
                 });
     }
 
@@ -211,7 +242,7 @@ public class DeletionSteps implements DeletionRun.Steps {
         return failure.fault() != StoreFault.OTHER;
     }
 
-    /** A stop between the file and the row writes the entry again. This does no harm. */
+    /** A stop between the entry and the row writes the entry again. This does no harm. */
     private void addToList(DeletionTask task) {
         Optional<Instant> now = sql.asKnownUser(task, tx -> tasks.timeToList(tx, task.id()));
         if (now.isEmpty()) {
@@ -222,7 +253,7 @@ public class DeletionSteps implements DeletionRun.Steps {
         sql.asKnownUser(
                 task,
                 tx -> {
-                    tasks.setDone(tx, task.id());
+                    tasks.setListed(tx, task.id());
                     return true;
                 });
     }
