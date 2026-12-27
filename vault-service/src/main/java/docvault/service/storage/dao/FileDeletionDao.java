@@ -18,10 +18,16 @@ import java.util.UUID;
 @Singleton
 public class FileDeletionDao {
 
-    /** Also a file that was already marked for a later time: now the whole record goes. */
+    /**
+     * Also a complete file that was already marked for a later time: now the whole record goes. A
+     * failed write was never complete, and S3 can still finish its file. So it keeps its time.
+     */
     private static final String MARK =
             """
-            UPDATE vault.stored_object SET state = 'DELETE_PENDING', delete_after = now()
+            UPDATE vault.stored_object
+               SET state = 'DELETE_PENDING',
+                   delete_after = CASE WHEN state = 'DELETE_PENDING' AND stored_at IS NULL
+                                       THEN delete_after ELSE now() END
              WHERE vault_id = ? AND owner_type = 'upload' AND owner_id = ?
                AND (state <> 'WRITING' OR created_at < now() - make_interval(secs => ?))
             RETURNING id
@@ -48,7 +54,7 @@ public class FileDeletionDao {
 
     /**
      * Marks the files of an upload. A file that is still written stays as it is until the write is
-     * older than this age.
+     * older than this age. A failed write is marked already, and its time does not change.
      *
      * @return the marked files
      */
