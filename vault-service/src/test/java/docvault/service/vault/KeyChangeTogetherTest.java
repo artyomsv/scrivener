@@ -151,8 +151,11 @@ class KeyChangeTogetherTest {
         assertEquals(isChanged ? 200 : 423, status);
         assertEquals(List.of(isChanged ? "2" : "1"), user.texts(EPOCH));
         assertEquals(0, user.sessions());
+        assertUnlocks(isChanged ? KeyChangeUsers.NEW_KEY : TestKeys.CODE_KEY);
+    }
+
+    private void assertUnlocks(String key) throws Exception {
         TestPlaces.free(vaults);
-        String key = isChanged ? KeyChangeUsers.NEW_KEY : TestKeys.CODE_KEY;
         assertEquals(200, user.browser.unlock(CODE, key).statusCode());
     }
 

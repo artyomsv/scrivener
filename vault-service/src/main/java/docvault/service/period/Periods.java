@@ -20,10 +20,8 @@ import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Idempotency;
 import docvault.service.web.Refusal;
-
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
