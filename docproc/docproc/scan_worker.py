@@ -10,6 +10,7 @@ import io
 import json
 import re
 import resource
+import secrets
 import sys
 from pathlib import Path
 
@@ -75,8 +76,13 @@ def _picture(path: str, kind: str, max_pixels: int) -> tuple[int, int]:
 
 
 def _open(path: str) -> PdfDocument:
+    """With a wrong password. PDFium asks for one only when the file is locked, and then it refuses.
+
+    So a locked file does not pass, also when nobody needs a password for reading: clamscan can see such a
+    file as open and scan only the locked bytes (part 04, section 20.4). "_pages_of_tree" finds the rest.
+    """
     try:
-        return PdfDocument(path)
+        return PdfDocument(path, password=secrets.token_hex(16))
     except PdfiumError as error:
         needs_password = error.err_code in _PASSWORD
         raise Refused("file_has_password" if needs_password else "file_damaged") from error
@@ -106,11 +112,16 @@ def _pages_of_tree(document: PdfDocument) -> int:
     """PDFium believes the number of pages in the file. Without a number it counts them itself.
 
     So it writes a copy, where no object is packed, and reads it again with 0 for each number.
+
+    The copy keeps the lock. PDFium does not ask for a password when only the attachments are locked.
     """
     copy = io.BytesIO()
     try:
-        document.save(copy, flags=pdfium.FPDF_REMOVE_SECURITY)
-        without = _COUNT.sub(lambda found: found[1] + b"0" * len(found[2]), copy.getvalue())
+        document.save(copy, flags=pdfium.FPDF_NO_INCREMENTAL)
+        content = copy.getvalue()
+        if _is_locked(content):
+            raise Refused("file_has_password")
+        without = _COUNT.sub(lambda found: found[1] + b"0" * len(found[2]), content)
         counted = PdfDocument(without)
     except PdfiumError as error:
         raise Refused("file_damaged") from error
@@ -118,6 +129,12 @@ def _pages_of_tree(document: PdfDocument) -> int:
         return len(counted)
     finally:
         counted.close()
+
+
+def _is_locked(copy: bytes) -> bool:
+    """PDFium writes the name of the lock in one way, at the end of the copy, behind this place."""
+    place = copy[copy.rindex(b"startxref") :].split()[1]
+    return b"/Encrypt" in copy[int(place) :]
 
 
 def _has_text(document: PdfDocument, page: int) -> bool:

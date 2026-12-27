@@ -13,11 +13,13 @@ database=${DOCVAULT_DB_ADDRESS:-postgres.localhost:5432}
 
 # At the start, Keycloak writes its program again for the settings below. The root is read-only, and
 # the user can have any ID. So this part is a copy, and the large libraries are only links.
-mkdir -p "$home"/{bin,conf/truststores,data/import,data/password-blacklists,lib}
+mkdir -p "$home"/{bin,conf/truststores,data/import,data/password-blacklists,lib,themes}
 cp "$image/bin/kc.sh" "$home/bin/"
 cp -R "$image"/lib/{app,quarkus,quarkus-run.jar} "$home/lib/"
 ln -s "$image/lib/lib" "$home/lib/lib"
-ln -s "$image/providers" "$image/themes" "$home/"
+ln -s "$image/providers" "$home/"
+# The own themes of Keycloak are in its libraries.
+cp -R "$folder/theme/docvault" "$home/themes/"
 
 # For the logout, Keycloak calls the app.
 cp "$secrets/tls_ca" "$home/conf/truststores/ca.pem"
