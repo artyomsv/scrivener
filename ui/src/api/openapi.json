@@ -362,6 +362,22 @@
         ],
         "type": "object"
       },
+      "DocumentChange": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "name"
+        ],
+        "type": "object"
+      },
       "DocumentQuery": {
         "properties": {
           "filter": {
@@ -1749,6 +1765,45 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "old_key_missing"
+        ],
+        "x-needs": "V"
+      },
+      "patch": {
+        "operationId": "documentChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentChange"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

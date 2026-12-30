@@ -1,5 +1,6 @@
 package docvault.service.document;
 
+import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.ReadingState;
@@ -23,7 +24,20 @@ public final class DocumentRows {
 
     static final String NAME = "TEST-letter";
 
+    private static final String STORED =
+            """
+            SELECT d::text AS line FROM vault.document d
+            UNION ALL
+            SELECT k::text FROM vault.data_key k WHERE k.record_type = 'document'
+             ORDER BY line
+            """;
+
     private DocumentRows() {}
+
+    /** Each document of this user and each of its data keys, as the database has them. */
+    public static List<String> stored(Tx tx) {
+        return tx.list(STORED, Binder.NONE, row -> row.getString(1));
+    }
 
     /** A stored upload with one document, for the user of this transaction. */
     public static Ids add(Tx tx) {

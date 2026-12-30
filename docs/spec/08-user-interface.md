@@ -141,6 +141,7 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 |---|---|
 | `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the rows that name their own texts |
 | `unlock` | P03, the forms for the vault code and the recovery key. Its texts have an own chunk for each language |
+| `QrScanner` | The camera and the library that reads the QR code. Only a press loads it |
 | `setup` | P02, QR code, print sheet. Its texts have an own chunk for each language, and it also loads the texts of `unlock` |
 | `documents` | P05, upload panel |
 | `review` | P06, P07, `PageViewer` |
@@ -367,6 +368,7 @@ Formats, labels and server checks: [01](01-keys-and-sessions.md). This section f
 | `vaultCode.ts` | The three uses of the form (save, test, unlock) with their `autocomplete` and texts. Makes a new code. Goes from the entered text to the unlock key |
 | `recoveryKey.ts` | Makes a new recovery key. Gives its text only after the vault has taken the unlock key. Goes from the typed groups to the unlock key |
 | `qrSquares.ts` | The squares of the QR code from the text (uqr). `RecoveryKeySheet` draws them as one path |
+| `keyCode.ts`, `camera.ts`, `scanStop.ts`, `loadScanner.ts`, `useKeyScan.tsx` | The 9 groups from the text of a QR code. The camera from its start to its end. What ends a scan from outside. The own chunk. The button and the sentences beside the fields |
 | `VaultCodeForm.tsx`, `VaultCodeSheet.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `RecoveryKeyForm.tsx`, `QrScanner.tsx` | The only components that see a secret |
 
 Rules:
@@ -378,13 +380,26 @@ Rules:
 5. The QR code of the recovery key holds only the key text, never a web address. Else a phone camera app would open the address and send the key to a server. The vault code has no QR code.
 6. The app has no button to copy or download the recovery key. The vault code and its user name each have a "Copy" button for users whose password app does not offer to save. Text beside it: "Other programs can read the clipboard. The app cannot empty it for sure."
 
+7. The camera is one more way to type the 9 fields, and never the only one. Rules for `QrScanner`:
+
+| Point | Rule |
+|---|---|
+| Start | Only the press of "Scan the code" loads the scanner, in its own chunk, and asks for the camera, without sound |
+| Off | At a result, at Escape, at "Stop the camera", when the page is hidden, at a lock (also of another tab while this page is locked already), when the form is sent, when the page goes away, and after 60 s. The 60 s begin when the camera is on, because the question of the browser for the permission takes its own time. All the others count from the press on, also while the scanner still loads: then the camera never goes on. Escape then does not also shut a dialog around the fields |
+| Picture | It stays in the memory of the browser. The app takes one, makes it smaller (longest side max 800 pixels, because the page waits for the library), gives it to the library and overwrites it. Nothing is sent, stored or written to a log. The pictures that the browser itself holds for the video cannot be overwritten; this limit is known |
+| Result | Only a text of the form `DV1:` (01, section 7.1) goes on, as text into the 9 fields. The person sends it, and it is checked like a typed one |
+| Another code | "This is another code. Use the one on the paper with your recovery key." (de: "Das ist ein anderer Code. Nehmen Sie den auf dem Papier mit Ihrem Wiederherstellungsschlüssel."). Its text is never shown and never opened. The camera goes on |
+| No camera, no permission, time over, scanner not loaded, fault | One sentence with the reason, and "type the key". The fields always work |
+| Library | Only `qr/decode.js`, with our own camera code. The `BarcodeDetector` of a browser is not used: some browsers have none, and two ways need two tests. An independent reader reads each version of the library as a whole before we take it, because it sees the key. `qrLibrary.test.ts` holds the version that was read, and is red at another one |
+
 **Form for the vault code** (`VaultCodeForm`; attributes: [01, section 8.1](01-keys-and-sessions.md)). It is a real `<form method="post">` with a submit button, so that a password app can save and fill the code. The script draws the form and always stops the normal submit.
 
 | Part | Rule |
 |---|---|
 | User name | Read-only and visible. One fixed text: `appName` of `GET /api/public-config` + ` vault`, not translated. It is the same at the first save, at each unlock and in a replacement. No vault ID and no user data. The name that the user gave the vault is locked, so the unlock page does not know it |
 | Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not. No `name`. A new code is only to read: nobody can choose an own code. A password app can still write into such a field, for example the old code. So the form compares the field with the code that the page put there, and stops if it is another one |
-| "Show" | Changes the type to `text` and back. It changes back before the submit |
+| "Show" | Changes the type to `text` and back. It changes back before the submit. Not where a new code is saved: the sheet above the form shows this code already |
+| Heading where a new code is saved | "For your password app" ("Für Ihre Passwort-App"), above both fields, with "It is the same code. A password app can save it from here." ("Es ist derselbe Code. Eine Passwort-App kann ihn von hier speichern."). A password app saves only from a field. Without these words, a person does not know why the code stands there twice. The reference design does not have them |
 | Pasting | Permitted |
 | Help text where a new code is saved | "Your password app can offer to save it when you go on. It may not ask you. Then make a new entry by hand, with this user name and this code." (de: "Ihre Passwort-App kann anbieten, ihn zu speichern, wenn Sie weitergehen. Vielleicht fragt sie nicht von selbst. Legen Sie dann selbst einen neuen Eintrag an, mit diesem Benutzernamen und diesem Code.") In a test by hand, the password app of a phone did not ask |
 | Help text in the other forms, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
@@ -576,7 +591,7 @@ stateDiagram-v2
 | 2 Vault code | "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you." Button "Show my vault code", then the code in 9 groups of 4 (`VaultCodeSheet`) with "Copy the code" and "Copy the user name", and the form with the code to save. "The app shows this code only now. If you leave or reload this page, the code is gone." Beside it: "Do not keep the login password, the one-time codes and this vault code all in the same password app." "No password app? Write the code on paper." | "Show my vault code": `POST /api/vault`, `POST .../methods`; the browser makes the code. "I have saved the code": check `ENROL_METHOD` |
 | 3 Check the code | The code is hidden now, and the field is empty. "Enter the code that you saved." The app never fills the field itself; a password app may do it | "Check the code": check `TEST_METHOD`. "Make a new code": `POST /api/vault` with `restart: true`, then step 2 |
 | 4 Recovery key | What to do with an older vault code (table below). Button "Show my recovery key", then the sheet (below) and "Print". "The app shows this key only now." "Do not take a photo and do not send it by email." | "Show my recovery key": `GET /api/vault`, `POST .../methods` with `replaces` if an older recovery key is there, the browser makes the key, check `ENROL_METHOD`. The page shows the key only after this check: so no paper exists with a key that the vault does not know. "Print": the print function of the browser. "I have the key on paper": `GET /api/vault`, then step 5. If another tab has made a newer key, the page does not ask for the paper of the old one (row "Another tab" below). If the new key replaces an older one, the page says it above the sheet, after the check: "An older paper with a recovery key does not work any more. Do not mix it up with the new one." |
-| 5 Check the key | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" (comes with `QrScanner`; until then there is no button) | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces`. The saved key can be on a paper, so "Show my recovery key" then opens `D-FRESH-CHECK` (`REPLACE_RECOVERY_KEY`) first, also after a reload |
+| 5 Check the key | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" (`QrScanner`, section 5) | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces`. The saved key can be on a paper, so "Show my recovery key" then opens `D-FRESH-CHECK` (`REPLACE_RECOVERY_KEY`) first, also after a reload |
 | 6 Warning | The FR-05 sentence, large. If the key replaced an older one: which paper to keep, and what to do with an older paper (table below). "Where do you keep the paper?" (a hint, nothing is stored). Checkbox "I understand this" | "Open my vault" works only with the tick, else "Tick “I understand this” first." It asks `GET /api/me` again and goes to `/`. Two ways lead to `/` without the tick, because the vault is ready and open: a reload in step 6, and "Make a new key" in step 5 after the service has taken the key and only its answer got lost. A third way out is the logout with "Stop and continue later" |
 
 **Recovery key sheet** (`RecoveryKeySheet`, screen and print):
@@ -591,6 +606,8 @@ app.name - Recovery key                         Key no. 0   1970-01-01
 This key opens your vault. Keep it where you keep your passport.
 If you lose all keys, the data is gone. We cannot help.
 ```
+
+Below the QR code, on the page and on the paper: "This picture holds your key. Read it only with this app." ("Dieses Bild enthält Ihren Schlüssel. Lesen Sie es nur mit dieser App."). The camera app of a phone finds no address in it and says that it is not usable. The text does not say that no other app can read it: each program that reads QR codes can show the key. The reference design does not have this text.
 
 The print style shows only this sheet, black on white, also in the dark theme. The key number comes from the service (03, section 9). If the service cannot read it (`contentDamaged`), only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
 
@@ -645,7 +662,7 @@ sequenceDiagram
   B->>B: New open period, tell other tabs, go to the return path
 ```
 
-**With the recovery key:** the same page shows "Type the recovery key from your paper." (de: "Geben Sie den Wiederherstellungsschlüssel von Ihrem Papier ein."), `RecoveryKeyInput`, the button "Unlock with the recovery key", "Scan the code" (comes with `QrScanner`; until then there is no button) and "Use the vault code", which goes back. The first field has the focus. The two links are not there while a check runs. The next part comes with the replacement on P23, because until then its steps lead nowhere: after the unlock, one page part (not a dialog) says "You used your recovery key" and offers two steps in this order: 1. replace the vault code, 2. make a new recovery key. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
+**With the recovery key:** the same page shows "Type the recovery key from your paper." (de: "Geben Sie den Wiederherstellungsschlüssel von Ihrem Papier ein."), `RecoveryKeyInput`, the button "Unlock with the recovery key", "Scan the code" (`QrScanner`, section 5) and "Use the vault code", which goes back. The first field has the focus. The two links are not there while a check runs. The next part comes with the replacement on P23, because until then its steps lead nowhere: after the unlock, one page part (not a dialog) says "You used your recovery key" and offers two steps in this order: 1. replace the vault code, 2. make a new recovery key. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
 
 **Data:** `GET /api/jobs` for the waiting count. The page does not read the methods: the service finds the active one of each kind.
 
@@ -1210,7 +1227,7 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 
 | Step | Content |
 |---|---|
-| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2, also with both "Copy" buttons and the sentence for a password app that does not ask |
+| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2, also with both "Copy" buttons, the heading "For your password app" and the sentence for a password app that does not ask. The field has no "Show" button |
 | 2 Check | An empty field, as in P02 step 3. "After this check the app makes a new vault key and ends all other sessions. A person who has the old code **and** an old copy of our database can still read what was stored then." |
 | 3 Done | "The new code opens your vault. The old code no longer works. Delete it where you kept it." |
 
@@ -1413,7 +1430,7 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `Link`, `ExternalLink` | | |
 | `TextField`, `TextArea`, `SearchField` | error, hint, counter; only to read, off | Label always visible, never only a placeholder. A text over the limit stays in the field, and the counter shows it |
 | `GroupField` | error, off | One of the 9 fields for a recovery key. Uncontrolled like `SecretField` |
-| `SecretField` | shown, hidden; error, hint, off, only to read | For the vault code. Uncontrolled: its owner reads and empties it. Has the button "Show" |
+| `SecretField` | shown, hidden; error, hint, off, only to read | For the vault code. Uncontrolled: its owner reads and empties it. Has the button "Show", but not for a new code |
 | `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
 | `DateField`, `YearField` | | Typed input first, calendar second |
 | `Select`, `ComboBox`, `MultiSelect` | error, hint, off | `ComboBox`: free text with suggestions. `MultiSelect`: a filter, its button shows the label and the number of chosen values. `Select` and `MultiSelect` are buttons, which have no `aria-invalid`: the error is in their description |
@@ -1745,7 +1762,7 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
 | Spike 1: filling by other password apps, in Firefox and on Android. No result yet ([record](../spikes/spike-1-vault-code.md)) | Pasting and typing always work. The page names no password app |
 | React Aria and the CSP: lists and dialogs in Safari on an iPhone. Lingui and the components on the component page have no report in Chromium | Slice 2 |
-| QR code: uqr 0.1.3 draws it and passes the CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). Open: the library that reads it, and the test with paper and a real camera. No browser in CI reads a code without a library | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
+| QR code: uqr 0.1.3 draws it and passes the CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). qr 0.7.2 reads it, in CI only from a drawn picture. Open: a real camera, real paper, glare and dim light. A report about the library names the last two as its weak points | Typing the key always works. The owner tests it with paper on a phone and a laptop |
 | HEIC photos | Refused with help text |
 | Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |
 | The vault can lock while the user types in ZHprivateTax, because this is no activity for the app | Warning, and return to the same field |

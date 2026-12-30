@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests ci/release-pr.sh and ci/release-tag.sh without GitHub: a folder stands for it, and small programs
+# Tests ci/release-pr.sh, ci/release-tag.sh and ci/release-practice.sh without GitHub: a folder stands for it, and small programs
 # with TEST- answers stand for gh, ci/release-check.sh, ci/merge-check.sh and the hook. The changelog tool
 # is the real one. Then each planted fault in a copy of the scripts must turn the named case red.
 # Needs bash, git, jq, node and unzip.
@@ -61,7 +61,7 @@ make_repository() {
   git -C "$mine" remote add origin https://github.com/artyomsv/scrivener
   git -C "$root" archive HEAD README.md .gitignore .gitleaks.toml changelog.d ci tools/changelog tools/migrations |
     tar -x -C "$mine"
-  cp "$scripts"/release-{pr,tag,tools}.sh "$mine/ci/"
+  cp "$scripts"/release-{pr,tag,tools,practice}.sh "$mine/ci/"
   # "full-run" holds the exit code and the lines of the real one.
   cat >"$mine/ci/release-check.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -292,10 +292,45 @@ test_tag() {
   same "a tag with a wrong form" 2 "$(run release-tag.sh "$later" --real)"
 }
 
+# The dry run for a double click. Everything is ready here, so a real start would work.
+test_practice() {
+  local word newest
+  reset
+  same "practice: Enter starts only the dry run on GitHub" "0 workflow run" \
+    "$(run release-practice.sh <<<"") $(refs)$(calls)"
+  same "practice: it names no commit and no version" "workflow run release.yml --repo artyomsv/scrivener --ref master" \
+    "$(cat "$answers/calls")"
+  same "practice: it shows what a real release would do" yes \
+    "$(says "dry run: the branch release/v$version and its pull request are not made")"
+  reset
+  same "practice: without Enter nothing starts" "1 yes " \
+    "$(run release-practice.sh </dev/null) $(says "STOPPED. No release was made.") $(refs)$(calls)"
+  for word in --real --dry-run ""; do
+    same "practice: it takes no word: '$word'" "2 " "$(run release-practice.sh "$word" <<<"") $(refs)$(calls)"
+  done
+  echo 2.99.9 >"$answers/gh"
+  same "practice: a fault of the first script stops it" "2 " "$(run release-practice.sh <<<"") $(refs)$(calls)"
+  reset
+  echo TEST >"$mine/TEST-newer"
+  newest=$(save)
+  git -C "$mine" checkout -q --detach "$start"
+  same "practice: it takes the newest master" "0 $newest" \
+    "$(run release-practice.sh <<<"") $(git -C "$mine" rev-parse HEAD)"
+  git -C "$mine" checkout -q -B TEST-other "$start"
+  same "practice: it ends on master, also from another branch" "0 master" \
+    "$(run release-practice.sh <<<"") $(git -C "$mine" branch --show-current)"
+  git -C "$mine" checkout -q -B TEST-other "$start"
+  echo TEST-change >>"$mine/README.md"
+  same "practice: a changed file without a commit stays" "0 TEST-change" \
+    "$(run release-practice.sh <<<"") $(tail -n 1 "$mine/README.md")"
+  same "practice: the file for Windows starts this script" "1 0" \
+    "$(grep -cF '"%~dp0release-practice.sh"' "$scripts/release-practice.cmd") $(grep -c -e --real "$scripts/release-practice.cmd")"
+}
+
 find_fault() { # group, title of the case that must turn red, script, sed command
   local copy out code=0
   copy=$(mktemp -d "$work/planted.XXXX")
-  cp "$scripts"/release-{pr,tag,tools}.sh "$copy/"
+  cp "$scripts"/release-{pr,tag,tools,practice}.sh "$scripts/release-practice.cmd" "$copy/"
   sed -i "$4" "$copy/$3"
   if cmp -s "$copy/$3" "$scripts/$3"; then
     echo "the sed command changed nothing"
@@ -308,7 +343,7 @@ plant() { fault_later "$2" find_fault "$@"; }
 
 only=${1:-}
 make_repository
-for group in pr stop dry word race place long tag; do
+for group in pr stop dry word race place long practice tag; do
   if [[ -z $only || $only == "$group" ]]; then "test_$group"; fi
 done
 if [[ -z ${SCRIPTS:-} ]]; then
@@ -339,6 +374,14 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant place "origin has another place for a push" release-tools.sh '/^  \[\[ -z $(git.*pushurl/,/stop/d'
   plant place "the check of the gates comes from master, not from the folder" release-tag.sh 's|^"$work/ci/merge|"$here/merge|'
   plant long "a text that is too long is cut, and the pull request opens" release-pr.sh 's/^max_text=60000/max_text=600000/'
+  plant practice "practice: Enter starts only the dry run on GitHub" release-practice.sh 's/ --dry-run$/ --real/'
+  plant practice "practice: without Enter nothing starts" release-practice.sh '/^  read /d'
+  plant practice "practice: it takes no word: '--real'" release-practice.sh 's/^  if \[\[ $# -gt 0 /  if [[ $# -gt 9 /'
+  plant practice "practice: a fault of the first script stops it" release-practice.sh 's/ --dry-run$/& || true/'
+  plant practice "practice: it takes the newest master" release-practice.sh '/^  git pull/d'
+  plant practice "practice: it ends on master, also from another branch" release-practice.sh '/^  git switch master$/d'
+  plant practice "practice: a changed file without a commit stays" release-practice.sh 's/^  git switch master$/  git switch --discard-changes master/'
+  plant practice "practice: the file for Windows starts this script" release-practice.cmd 's/practice.sh"/TEST.sh"/'
   fault_results
 fi
 

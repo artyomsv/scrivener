@@ -127,7 +127,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["documentChange"];
         trace?: never;
     };
     "/api/documents/{documentId}/content": {
@@ -534,6 +534,11 @@ export interface components {
             place?: components["schemas"]["Place"];
             value: components["schemas"]["UUID"];
         };
+        DocumentChange: {
+            name: string;
+            /** Format: int32 */
+            version: number;
+        };
         DocumentQuery: {
             filter?: {
                 [key: string]: unknown;
@@ -891,6 +896,7 @@ export type DifferenceViewInteger = components['schemas']['DifferenceViewInteger
 export type DifferenceViewLocalDate = components['schemas']['DifferenceViewLocalDate'];
 export type DifferenceViewString = components['schemas']['DifferenceViewString'];
 export type DifferenceViewUUID = components['schemas']['DifferenceViewUUID'];
+export type DocumentChange = components['schemas']['DocumentChange'];
 export type DocumentQuery = components['schemas']['DocumentQuery'];
 export type DocumentSort = components['schemas']['DocumentSort'];
 export type DocumentSortBy = components['schemas']['DocumentSortBy'];
@@ -1159,6 +1165,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    documentChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentChange"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
