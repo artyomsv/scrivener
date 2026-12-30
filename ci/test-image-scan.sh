@@ -78,12 +78,14 @@ cat >"$work/trivy" <<STUB
 #!/usr/bin/env bash
 echo "\$*" >>"$work/calls"
 if [[ \$* == *--download-* ]]; then exit "\$(cat "$work/load-code")"; fi
-name=\$(grep -oE '[a-z-]+(:local|\.cdx\.json)' <<<"\$*" | tail -n 1)
+name=\$(grep -oE '[a-z-]+(:local|@sha256|\.cdx\.json)' <<<"\$*" | tail -n 1)
+if [[ \$name == test-f-programs.cdx.json ]]; then cp "\$2" "$work/last-programs"; fi
 while [[ \$1 != --output ]]; do shift; done
 if [[ \$name == *:local && \$(tail -n 1 "$work/calls") == *cyclonedx* ]]; then
   cp "$work/list" "\$2"
 else
   name=\${name%:local}
+  name=\${name%@sha256}
   cp "$work/\${name%.cdx.json}.answer" "\$2"
 fi
 exit "\$(cat "$work/code")"
@@ -164,6 +166,8 @@ holds "a program without a package" "RED  test-b: TEST-part 0.0.1" "image-scan: 
 same "the program is in the parts list of its image" "TEST-part pkg:bitnami/TEST-program@0.0.1-2" \
   "$(jq --raw-output '[.components[] | .purl // .name] | join(" ")' "$tree/build/sbom/test-b.cdx.json")"
 same "the program is not in the list of another image" 1 "$(jq '.components | length' "$tree/build/sbom/test-a.cdx.json")"
+echo 'TEST-row 0.1-TEST TEST' >"$tree/deploy/images.lock"
+scan "a program of ours with a version of two numbers" 2 warn
 echo 'TEST-other 0.0.1 TEST' >"$tree/deploy/images.lock"
 scan "a program without a version" 2 warn
 holds "a program without a version" "no version of 'TEST-row'"
@@ -183,12 +187,105 @@ for row in "base-jre java" "docproc-base python"; do
   printf 'base  %s\ntest-b  TEST-other  TEST-row\n' "$row" >"$tree/ci/image-programs"
   scan "an image on $base without its row" 2 warn
   holds "an image on $base without its row" "test-b has no row for ${row#* }"
+  printf 'base  %s\ntest-b  TEST-other  TEST-row\n' "$base" >"$tree/ci/image-programs"
+  scan "a row of $base without a program" 2 warn
+  holds "a row of $base without a program" "the row of the base '$base' has no program"
+  # A tab is as good as a space. Else nobody would look at the row.
+  printf 'base\t%s\t%s\ntest-b\tTEST-other\tTEST-row\n' "$base" "${row#* }" >"$tree/ci/image-programs"
+  scan "a row of $base with tabs" 2 warn
+  holds "a row of $base with tabs" "test-b has no row for ${row#* }"
+  # As it was before: the row is dropped, and the scan goes on without a word.
+  sed -i "s/^  done < <(awk '\$1 == \"base\".*/  done < <(sed -nE 's|^base +||p' \"\$work\/programs\")/" "$tree/ci/image-scan.sh"
+  same "planted fault: a row of $base that is read only with spaces" "changed" \
+    "$(cmp -s ci/image-scan.sh "$tree/ci/image-scan.sh" && echo equal || echo changed)"
+  out=$("$tree/ci/image-scan.sh" warn 2>&1) || true
+  same "planted fault: a row of $base that is read only with spaces is dropped in silence" "goes on, says nothing" \
+    "$(grep -qF "image-scan: test-a has " <<<"$out" && echo "goes on"), $(grep -qF "has no row" <<<"$out" && echo "names it" || echo "says nothing")"
+  cp ci/image-scan.sh "$tree/ci/image-scan.sh"
   bake test-a test-b
   scan "$base without an image" 2 warn
   holds "$base without an image" "no image stands on the base '$base'"
 done
 bake test-a test-b
 echo "# TEST" >"$tree/ci/image-programs"
+
+# The images of other makers.
+foreign=$tree/ci/exceptions/foreign-images.yaml
+open=$work/open
+digest=test.example/test-f@sha256:$(printf '%064d' 0)
+printf 'foreign  test-f  TEST-program  0.0.0\n' >"$tree/ci/image-programs"
+printf 'test-f 0.1-TEST %s\n' "$digest" >"$tree/deploy/images.lock"
+# shellcheck disable=SC2016 # Text of the stand-in.
+printf '#!/usr/bin/env bash\necho "$*" >"%s"\nexit "$(cat "%s")"\n' "$work/loaded" "$work/pull-code" >"$tree/ci/foreign-images.sh"
+chmod +x "$tree/ci/foreign-images.sh"
+echo 0 >"$work/pull-code"
+echo "[]" >"$foreign"
+answer planted-test-f HIGH 0.0.1
+answer test-f "" ""
+answer test-f-programs "" ""
+scan "a foreign image without a fault" 0 foreign "$open"
+same "a foreign image without a fault: nothing for the issue" "" "$(<"$open")"
+same "a foreign image is loaded and scanned by its digest" "test-f 1" "$(<"$work/loaded") $(grep -c -- "--image-src docker .*$digest" "$work/calls")"
+same "a program of a foreign image has the version of the image, in three parts" "TEST-program 0.1.0" \
+  "$(jq --raw-output '.components[] | "\(.name) \(.version)"' "$work/last-programs")"
+answer test-f HIGH 0.0.2
+answer test-f-programs CRITICAL 0.0.2
+scan "a finding in a foreign image is not red" 0 foreign "$open"
+finding="\`TEST-part 0.0.1: TEST-ADVISORY-0000,"
+same "CRITICAL comes first in the issue" \
+  "CRITICAL in \`test-f 0.1-TEST\`: $finding CRITICAL, fixed in 0.0.2\`|HIGH in \`test-f 0.1-TEST\`: $finding HIGH, fixed in 0.0.2\`" \
+  "$(paste -sd '|' "$open")"
+exceptions=$foreign
+exception test-f 90
+scan "an accepted fault" 0 foreign "$open"
+same "an accepted fault is not in the issue" "" "$(<"$open")"
+exception test-f -1
+scan "an accepted fault past its date is red" 1 foreign "$open"
+holds "an accepted fault past its date is red" "ended on"
+answer test-f "" ""
+answer test-f-programs "" ""
+exception test-f 90
+scan "an accepted fault that is repaired is red" 1 foreign "$open"
+echo "- TEST" >"$foreign"
+scan "a bad exception for a foreign image is red" 1 foreign "$open"
+echo "TEST: [" >"$foreign"
+scan "exceptions that nobody can read are red" 2 foreign "$open"
+echo "[]" >"$foreign"
+answer test-f HIGH '0.0.2 @TEST-person\`<TEST>'
+scan "a text with foreign signs" 0 foreign "$open"
+same "a text with foreign signs cannot leave the marks for code" 4 "$(tr -cd '\140' <"$open" | wc -c)"
+answer test-f HIGH $'0.0.2\n::error::TEST'
+scan "a text with a line break" 0 foreign "$open"
+same "a text with a line break is one line" "1 0" "$(wc -l <"$open") $(grep -c '^::' <<<"$out" || true)"
+jq '.Results[0].Vulnerabilities = [range(1000) as $n | .Results[0].Vulnerabilities[0] | .VulnerabilityID = "TEST-\($n)"]' \
+  "$work/test-f.answer" >"$work/many"
+mv "$work/many" "$work/test-f.answer"
+scan "more findings than an issue can hold" 0 foreign "$open"
+same "a long text is cut and says how many lines are missing" "yes 1000" \
+  "$([[ $(wc -c <"$open") -lt 65000 ]] && echo yes) $(tail -n 1 "$open" | awk -v lines="$(wc -l <"$open")" '/more lines are missing/ { print $1 + lines - 1 }')"
+answer test-f HIGH 0.0.2
+printf 'foreign  test-f  -\n' >"$tree/ci/image-programs"
+scan "a foreign image without a program in the list" 0 foreign "$open"
+holds "a foreign image without a program in the list" "test-f has no program in the list" "1 lines for the issue"
+printf '  foreign\ttest-f\t-\n' >"$tree/ci/image-programs"
+scan "a row with tabs and a space before it" 0 foreign "$open"
+holds "a row with tabs and a space before it" "test-f has no program in the list"
+for row in "test-f" "test-f  TEST-program" "test-f  -  0.0.0" "test-f  0.0.0" "test-f  TEST-program  0.0.0  TEST"; do
+  echo "foreign  $row" >"$tree/ci/image-programs"
+  scan "a row that is not whole is red: $row" 2 foreign "$open"
+  holds "a row that is not whole is red: $row" "needs a program and its old version"
+done
+printf 'foreign  test-f  TEST-program  0.0.0\n' >"$tree/ci/image-programs"
+answer planted-test-f "" ""
+scan "a planted old version that is not found is red" 2 foreign "$open"
+holds "a planted old version that is not found is red" "test-f: the planted old version 0.0.0 of TEST-program is not found"
+answer planted-test-f HIGH 0.0.1
+echo 1 >"$work/pull-code"
+scan "a foreign image that does not load is red" 2 foreign "$open"
+echo "# TEST" >"$tree/ci/image-programs"
+scan "no row for a foreign image is red" 2 foreign "$open"
+scan "a foreign scan without a file is red" 2 foreign
+exceptions=$tree/ci/exceptions/images.yaml
 
 echo '{"Results": null}' >"$work/test-b.answer"
 scan "an image without a known part" 2
@@ -252,7 +349,7 @@ holds "an old nginx" "RED  test-nginx: nginx 1.30.6-r1: CVE-2026-123007, CRITICA
 # Python and Java came as files. The names must be those that the database knows, so this uses our own rows
 # with old versions.
 bake test-programs
-sed -nE '/^base /d; s/^[a-z][a-z-]*( .*)$/test-programs\1/p' "$root/ci/image-programs" >ci/image-programs
+sed -nE '/^(base|foreign) /d; s/^[a-z][a-z-]*( .*)$/test-programs\1/p' "$root/ci/image-programs" >ci/image-programs
 printf 'python 3.13.3-slim TEST\ntemurin-jre 25.0.4.1_1-jre TEST\n' >deploy/images.lock
 docker tag test-nginx:local test-programs:local
 scan "the real scanner finds old programs without a package" 1
@@ -261,6 +358,15 @@ from_image=$(grep -E '^(RED|note)' <<<"$out" || true)
 cp build/sbom/test-programs.cdx.json "$work/test-programs.cdx.json"
 scan "the real scanner finds them in the parts list" 1 sbom "$work/test-programs.cdx.json"
 same "image and parts list have the same findings with programs" "$from_image" "$(grep -E '^(RED|note)' <<<"$out" || true)"
+
+# The planted versions of our own rows, and one small image of another maker by its digest.
+cp "$root/ci/foreign-images.sh" ci/foreign-images.sh
+nginx_row=$(grep '^nginx ' "$root/deploy/images.lock")
+awk -v row="${nginx_row#nginx}" '$1 == "foreign" { print $2 row }' "$root/ci/image-programs" >deploy/images.lock
+grep '^foreign ' "$root/ci/image-programs" >ci/image-programs
+scan "the real scanner finds the planted version of each foreign program" 0 foreign "$work/open"
+holds "the real scanner looks into an image by its digest" "image-scan: keycloak has " "image-scan: clamav has no program in the list"
+echo "$(wc -l <"$work/open") open findings in the image by its digest"
 
 echo "$cases cases, $red red"
 [[ $cases -gt 0 && $red -eq 0 ]]

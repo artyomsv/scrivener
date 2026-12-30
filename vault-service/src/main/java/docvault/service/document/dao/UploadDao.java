@@ -1,5 +1,6 @@
 package docvault.service.document.dao;
 
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.document.LockedUpload;
 import docvault.service.document.UploadId;
@@ -11,6 +12,7 @@ import jakarta.inject.Singleton;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,15 +26,21 @@ public class UploadDao {
     private static final String ADD =
             "INSERT INTO vault.upload (id, vault_id, locked_content) VALUES (?, ?, ?)";
 
-    private static final String ONE =
+    private static final String SELECT =
             """
             SELECT u.id, u.version, u.created_at, u.locked_content, k.locked_key, k.epoch
               FROM vault.upload u
               LEFT JOIN vault.data_key k
                 ON k.vault_id = u.vault_id AND k.record_type = 'upload' AND k.record_id = u.id
                AND k.part = 'content' AND k.version = u.version
-             WHERE u.vault_id = ? AND u.id = ?
+             WHERE u.vault_id = ?
             """;
+
+    private static final String ONE = SELECT + " AND u.id = ?";
+
+    private static final String SOME = SELECT + " AND u.id = ANY(?)";
+
+    private static final String ALL = SELECT + " ORDER BY u.created_at DESC, u.id";
 
     private static final String UPDATE =
             """
@@ -41,7 +49,8 @@ public class UploadDao {
              WHERE vault_id = ? AND id = ? AND version = ?
             """;
 
-    private static final String DELETE = "DELETE FROM vault.upload WHERE vault_id = ? AND id = ?";
+    private static final String DELETE =
+            "DELETE FROM vault.upload WHERE vault_id = ? AND id = ? RETURNING version";
 
     /** Adds an upload with the version 1. */
     public void add(Tx tx, VaultRef vault, UploadId id, byte[] lockedContent) {
@@ -52,6 +61,7 @@ public class UploadDao {
                     statement.setObject(2, vault.id().value());
                     statement.setBytes(3, lockedContent);
                 });
+        tx.changed(ChangeKind.UPLOAD, id.value(), 1);
     }
 
     public Optional<LockedUpload> one(Tx tx, VaultRef vault, UploadId id) {
@@ -60,6 +70,24 @@ public class UploadDao {
                 statement -> {
                     statement.setObject(1, vault.id().value());
                     statement.setObject(2, id.value());
+                },
+                UploadDao::read);
+    }
+
+    /** All uploads of the vault, the newest first. */
+    public List<LockedUpload> all(Tx tx, VaultRef vault) {
+        return tx.list(
+                ALL, statement -> statement.setObject(1, vault.id().value()), UploadDao::read);
+    }
+
+    /** Those of these uploads that the vault has, in no order. */
+    public List<LockedUpload> some(Tx tx, VaultRef vault, List<UploadId> ids) {
+        Object[] values = ids.stream().map(UploadId::value).toArray();
+        return tx.list(
+                SOME,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setArray(2, statement.getConnection().createArrayOf("uuid", values));
                 },
                 UploadDao::read);
     }
@@ -86,32 +114,35 @@ public class UploadDao {
                             ? ErrorCode.VERSION_CONFLICT
                             : ErrorCode.NOT_FOUND);
         }
+        tx.changed(ChangeKind.UPLOAD, id.value(), version + 1);
     }
 
-    /** Its documents go with it, but not the data keys and not the file in S3. */
+    /**
+     * Its data keys and its file in S3 stay. The caller deletes its documents before: the database
+     * would delete them too, but then no browser hears of them.
+     */
     public boolean delete(Tx tx, VaultRef vault, UploadId id) {
-        return tx.update(
+        Optional<Integer> last =
+                tx.one(
                         DELETE,
                         statement -> {
                             statement.setObject(1, vault.id().value());
                             statement.setObject(2, id.value());
-                        })
-                == 1;
+                        },
+                        row -> row.getInt("version"));
+        last.ifPresent(version -> tx.changed(ChangeKind.UPLOAD, id.value(), version));
+        return last.isPresent();
     }
 
-    /** Nobody can open an upload without its key again, so this is a fault and no empty answer. */
+    /** A lost key does not stop a list here. The one who opens the upload sees it. */
     private static LockedUpload read(ResultSet row) throws SQLException {
-        byte[] lockedKey = row.getBytes("locked_key");
-        if (lockedKey == null) {
-            throw new IllegalStateException("an upload has no data key");
-        }
         return new LockedUpload(
                 row.getObject("created_at", OffsetDateTime.class).toInstant(),
                 new LockedRecord(
                         row.getObject("id", UUID.class),
                         row.getInt("version"),
                         row.getBytes("locked_content"),
-                        lockedKey,
+                        row.getBytes("locked_key"),
                         row.getInt("epoch")));
     }
 }

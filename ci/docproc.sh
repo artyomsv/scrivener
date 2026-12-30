@@ -8,6 +8,9 @@
 #   ci/docproc.sh image   only the tests, inside of the image "docproc:local": with its Python, its packages,
 #                         its libraries and its program. So a library that the small image lacks is red
 #                         here. The tools for the tests come from outside and are only readable
+#   ci/docproc.sh signatures <folder>
+#                         only for the full run: the virus scan in the image with the official signatures
+#                         of this folder. No other test runs
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,6 +21,11 @@ cd "$(dirname "$0")/.."
 python=$(ci/load-tool.sh python)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+install_tools() { # folder of the tree
+  "$python" -m pip install --quiet --disable-pip-version-check --no-cache-dir --no-deps --only-binary :all: \
+    --require-hashes --target "$1/tools" --requirement docproc/dev/requirements.txt
+}
 
 make_java() { # sets the places of the Java programs
   mkdir "$work/classpath"
@@ -50,10 +58,9 @@ test_image() {
     cp -R "$part" "$tree/$place"
     classpath+=:/test/$place
   done
-  "$python" -m pip install --quiet --disable-pip-version-check --no-cache-dir --no-deps --only-binary :all: \
-    --require-hashes --target "$tree/tools" --requirement docproc/dev/requirements.txt
+  install_tools "$tree"
   chmod -R a+rX "$tree"
-  in_image -m pytest --override-ini=verbosity_test_cases=1
+  in_image -m pytest --override-ini=verbosity_test_cases=1 --ignore=tests/test_official_signatures.py
   # The control: Docker lays an empty file over one library of Debian. The tests must see it, and for this reason.
   if in_image --volume /dev/null:/usr/lib/x86_64-linux-gnu/libstdc++.so.6:ro -- -m pytest >"$work/log" 2>&1 ||
     ! grep -q 'libstdc++.so.6: file too short' "$work/log"; then
@@ -62,6 +69,32 @@ test_image() {
     exit 1
   fi
   echo "ok   planted fault: the tests see a missing library"
+  mkdir "$work/empty"
+  if in_image --volume "$work/empty:/usr/lib/x86_64-linux-gnu/gconv:ro" -- -m pytest tests/test_clamscan.py >"$work/log" 2>&1 ||
+    ! grep -q '^FAILED tests/test_clamscan.py::test_a_virus_in_another_character_set' "$work/log"; then
+    tail -n 40 "$work/log"
+    echo "docproc: the tests did not see that the tables of the character sets are missing" >&2
+    exit 1
+  fi
+  echo "ok   planted fault: the tests see that the tables of the character sets are missing"
+}
+
+# The container has the memory of the sandbox (L38), because the official set needs about 1 GB.
+test_signatures() { # folder with the three files
+  local tree=$work/test set=$work/set name
+  mkdir -p "$tree/docproc" "$tree/job-contract/src/main/resources/contract" "$tree/job-contract/src/test/resources" "$set"
+  for name in main daily bytecode; do cp "$1/$name.cvd" "$set/"; done
+  cp -R docproc/tests docproc/pyproject.toml "$tree/docproc/"
+  cp -R job-contract/src/test/resources/samples "$tree/job-contract/src/test/resources/"
+  ln -s /app/docproc "$tree/docproc/docproc"
+  ln -s /app/contract/v1 "$tree/job-contract/src/main/resources/contract/v1"
+  install_tools "$tree"
+  chmod -R a+rX "$tree" "$set"
+  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+    --memory 4g --memory-swap 4g --tmpfs /tmp:size=1g,mode=1777,noexec,nosuid,nodev \
+    --volume "$tree:/test:ro" --volume "$set:/signatures/current:ro" --workdir /test/docproc \
+    --env TMPDIR=/tmp --env HOME=/tmp --env PYTHONPATH=/test/tools --entrypoint python docproc:local \
+    -m pytest --override-ini=verbosity_test_cases=1 tests/test_official_signatures.py
 }
 
 # The image has no openssl program. The one of this machine works with the libraries of the image.
@@ -82,10 +115,16 @@ in_image() { # [word of docker run... --] word of Python...
     ${more[@]+"${more[@]}"} --entrypoint python docproc:local "$@"
 }
 
-if [[ ${1:-} == image ]]; then
-  test_image
-  exit
-fi
+case ${1:-} in
+  image)
+    test_image
+    exit
+    ;;
+  signatures)
+    test_signatures "$2"
+    exit
+    ;;
+esac
 
 "$python" -m venv "$work/venv"
 python=$work/venv/bin/python
@@ -102,7 +141,18 @@ if install "$work/wrong.txt" >"$work/log" 2>&1 || ! grep -q "DO NOT MATCH THE HA
   exit 1
 fi
 echo "ok   a wrong hash stops the install"
-sed -E 's/ *\\$//; /^ *--hash=/d' docproc/requirements.txt >"$work/without.txt"
+# Without the word --require-hashes, pip installs a list that has no hash at all and says nothing.
+sed -E 's/ *\\$//; /^ *--hash=/d' docproc/requirements.txt >"$work/none.txt"
+if install "$work/none.txt" >"$work/log" 2>&1 || ! grep -q "Hashes are required" "$work/log"; then
+  cat "$work/log" >&2
+  echo "docproc: the planted list without any hash was not found" >&2
+  exit 1
+fi
+echo "ok   a list without any hash stops the install"
+# Only the first package has no hash. The others are good.
+awk '/^[A-Za-z]/ { count++ }
+  count == 1 { if (/^ *--hash=/) next; sub(/ *\\$/, "") }
+  { print }' docproc/requirements.txt >"$work/without.txt"
 if install "$work/without.txt" >"$work/log" 2>&1 || ! grep -q "Hashes are required" "$work/log"; then
   cat "$work/log" >&2
   echo "docproc: the planted package without a hash was not found" >&2
@@ -146,17 +196,27 @@ planted() { # name, text that the tool must say, line with the fault, module and
   fi
   echo "ok   a planted $name turns the job red"
 }
-planted "format error" "would be reformatted" "x  =  1" ruff format --no-cache --check
-planted "fault of Ruff" "F401" "import os" ruff check --no-cache
-planted "type error" "[assignment]" 'x: int = "TEST"' mypy --cache-dir /dev/null
+format=(ruff format --config pyproject.toml --no-cache --check)
+faults=(ruff check --config pyproject.toml --no-cache)
+types=(mypy --cache-dir /dev/null)
+planted "format error" "would be reformatted" "x  =  1" "${format[@]}"
+planted "fault of Ruff" "F401" "import os" "${faults[@]}"
+planted "type error" "[assignment]" 'x: int = "TEST"' "${types[@]}"
+# Only our settings find these: a line may have 100 characters, no "print", and each function has types.
+long=$(printf 'T%.0s' {1..39})
+planted "format error of our settings" "would be reformatted" $'x = max(\n    "'"$long"'", "'"$long"$'"\n)' "${format[@]}"
+planted "fault of our settings" "T201" 'print("TEST")' "${faults[@]}"
+planted "type error of our settings" "[no-untyped-def]" $'def test(x):\n    return x' "${types[@]}"
 
 # It builds the image and is in no package. The settings are those of docproc.
 builder=../deploy/images/docproc-root.py
 # Each check runs, also after a red one. pytest ends with an error when it finds no test.
-check "format of Python" ruff format --config pyproject.toml --no-cache --check . "$builder"
-check "faults that Ruff knows" ruff check --config pyproject.toml --no-cache . "$builder"
-check "types of Python" mypy --cache-dir /dev/null
-check "types of the program that builds the image" mypy --cache-dir /dev/null "$builder"
+check "format of Python" "${format[@]}" . "$builder"
+check "faults that Ruff knows" "${faults[@]}" . "$builder"
+check "types of Python" "${types[@]}"
+check "types of the program that builds the image" "${types[@]}" "$builder"
 # The name of each test, but no page of bytes for a red one.
-check "tests of docproc" pytest --override-ini=verbosity_test_cases=1
+# This machine has no clamscan and no signatures: those two run in the image.
+check "tests of docproc" pytest --override-ini=verbosity_test_cases=1 --ignore=tests/test_clamscan.py \
+  --ignore=tests/test_official_signatures.py
 exit "$red"

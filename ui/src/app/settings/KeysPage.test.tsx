@@ -20,6 +20,7 @@ import { takeReturnPath } from "../../session/returnPath";
 import { renderWithText } from "../../test/renderWithText";
 import { RETURN_PATHS } from "../pages";
 import { meQuery } from "../startQueries";
+import { watchServer } from "../watchServer";
 import { KeysPage } from "./KeysPage";
 
 const DAY = "1970-01-10T12:00:00Z";
@@ -78,9 +79,15 @@ beforeEach(() => {
     const answer = answers[name];
     if (answer === undefined) return Promise.reject(new TypeError("TEST"));
     // An answer can also be a promise.
-    return Promise.resolve(answer).then((ready) =>
-      ready instanceof Response ? ready.clone() : Response.json(ready),
+    const ready = Promise.resolve(answer).then((each) =>
+      each instanceof Response ? each.clone() : Response.json(each),
     );
+    const stopped = new Promise<never>((_, reject) => {
+      init.signal?.addEventListener("abort", () => {
+        reject(new DOMException("TEST", "AbortError"));
+      });
+    });
+    return Promise.race([ready, stopped]);
   });
 });
 
@@ -169,6 +176,17 @@ describe("an open vault", () => {
     expect(details().textContent).not.toContain("no. 1");
   });
 
+  it("offers no new name when the operator can perhaps save the old one", async () => {
+    vault(CODE, { ...KEY, keyNumber: undefined, oldKeyMissing: true });
+    await show();
+    const key = (await rows())[1];
+    expect(key?.textContent).toContain("The name cannot be read now.");
+    expect(key?.textContent).not.toContain("no. 1");
+    press(/^Recovery key/);
+    expect(details().textContent).toContain("Contact the operator.");
+    expect(screen.queryByRole("button", { name: /name/i })).toBeNull();
+  });
+
   it.each(["UNTESTED", "ENROLLED"])("a new code in %s", async (state) => {
     const next = { ...CODE, id: "TEST-new", state, lastUsedAt: undefined };
     vault(CODE, next, KEY);
@@ -221,12 +239,20 @@ describe("an open vault", () => {
     const notice = "The keys could not be read again.";
     expect(await screen.findByText(notice)).toBeTruthy();
     expect(await rows()).toHaveLength(2);
+    // The second failure changes nothing on the page, so it is said again.
+    const spoken = screen.getByRole("alert");
+    expect(spoken.children).toHaveLength(1);
+    press("Try again");
+    await waitFor(() => {
+      expect(spoken.children).toHaveLength(2);
+    });
     vault(CODE);
     press("Try again");
     await waitFor(() => {
       expect(screen.queryByText(notice)).toBeNull();
     });
     expect(await rows()).toHaveLength(1);
+    expect(document.activeElement?.textContent).toBe("Keys");
   });
 });
 
@@ -299,6 +325,39 @@ describe("the name", () => {
       await new Promise((done) => setTimeout(done));
     });
     expect((await rows())[0]?.textContent).toContain("TEST box");
+  });
+
+  it("reads the list again after a save when the list was old", async () => {
+    answers[RENAME] = { ...CODE, label: "TEST box" };
+    await openForm();
+    answers["GET /api/vault"] = refusal("internal_error", 500);
+    await act(() => client.invalidateQueries());
+    const notice = "The keys could not be read again.";
+    expect(await screen.findByText(notice)).toBeTruthy();
+    vault({ ...CODE, label: "TEST box" });
+    type("TEST box");
+    press("Save");
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(1);
+    });
+    expect(screen.queryByText(notice)).toBeNull();
+  });
+
+  it("stays in the field when the server is silent for 10 seconds", async () => {
+    await openForm();
+    answers[RENAME] = new Promise(() => undefined);
+    type("TEST box");
+    vi.useFakeTimers();
+    try {
+      press("Save");
+      await act(() => vi.advanceTimersByTimeAsync(9_000));
+      expect(details().textContent).toContain("Saving...");
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(details().textContent).toContain("The server cannot be reached.");
+    expect(nameField()).toHaveProperty("value", "TEST box");
   });
 
   it("must not be empty", async () => {
@@ -390,6 +449,53 @@ describe("the name", () => {
     expect(await screen.findByText(LOCKED_TEXT)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/TEST (?:box|drawer)/);
   });
+});
+
+/** The list of the locked vault, with the kinds and without the names. */
+function lockedVault(): void {
+  const { label, ...code } = CODE;
+  expect(label).toBe("TEST drawer");
+  vault(code, { ...KEY, keyNumber: undefined });
+  user("LOCKED");
+}
+
+it("a tab that hears of the lock from /api/me before a poll reads the list again", async () => {
+  await show();
+  await rows();
+  lockedVault();
+  // The poll gets no answer.
+  answers["GET /api/changes"] = new Promise(() => undefined);
+  const stop = watchServer(client);
+  await client.query({ ...meQuery, staleTime: 0 });
+  await screen.findByText(LOCKED_TEXT);
+  expect(document.body.textContent).not.toContain("TEST drawer");
+  act(stop);
+});
+
+it("after a poll that says LOCKED, the list is read again without names", async () => {
+  const memory = () =>
+    JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map(({ state }) => state.data),
+    );
+  await show();
+  await rows();
+  expect(memory()).toContain("TEST drawer");
+
+  lockedVault();
+  answers["GET /api/changes"] = {
+    cursor: "TEST-1",
+    reset: true,
+    appState: "LOCKED",
+    items: [],
+  };
+  const stop = watchServer(client);
+  await screen.findByText(LOCKED_TEXT);
+  expect(document.body.textContent).not.toContain("TEST drawer");
+  expect(memory()).not.toContain("TEST drawer");
+  act(stop);
 });
 
 describe("a locked vault", () => {

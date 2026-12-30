@@ -22,6 +22,14 @@ function findStops(): Element[] {
     const element = walker.currentNode;
     if (!(element instanceof HTMLElement) || element.tabIndex < 0) continue;
     if (element instanceof HTMLAnchorElement && element.href === "") continue;
+    // Chromium gives each video the number 0, but the Tab key goes only to one with buttons.
+    if (
+      element instanceof HTMLMediaElement &&
+      !element.controls &&
+      !element.hasAttribute("tabindex")
+    ) {
+      continue;
+    }
     // The Tab key goes to one radio button of a group, and the arrow keys to the others.
     if (
       element instanceof HTMLInputElement &&

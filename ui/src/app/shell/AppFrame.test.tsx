@@ -1,7 +1,11 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { startPolling } from "../../api/changes";
+import { makeQueryClient } from "../../api/queryClient";
+import { connectSession } from "../../api/sessionPort";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import { renderWithText } from "../../test/renderWithText";
+import { endPageLock, setLockedPage } from "../../session/lockedPage";
 import { NOT_FOUND, PAGES } from "../pages";
 import { AppFrame, type ShellFacts } from "./AppFrame";
 import { frameOf } from "./frameOf";
@@ -223,6 +227,46 @@ describe("the notice bar", () => {
     const text = screen.getByRole("main").textContent;
     expect(text).toContain("TEST lock_failed");
     expect(text).not.toContain("TEST no_connection");
+  });
+
+  // The picture of this state shows a fixed time, so it cannot find a wrong one. lockNow.test.ts has the sum.
+  it("says until when the vault can stay open after a lock that failed", async () => {
+    function Help() {
+      return useShellNotices(vi.fn()).map(({ help }) => help);
+    }
+    setLockedPage({
+      isLocked: true,
+      call: {
+        state: "FAILED",
+        scope: "THIS",
+        isSilent: true,
+        openUntil: TIMES.idleEnd,
+      },
+    });
+    const { container } = await renderWithText(<Help />, "en");
+    expect(container.textContent).toBe("The vault can stay open until 14:17.");
+    act(endPageLock);
+    expect(container.textContent).toBe("");
+  });
+
+  it("does not call an error of the server a lost connection", async () => {
+    vi.useFakeTimers();
+    const { signal } = new AbortController();
+    connectSession({ openPeriod: () => ({ number: 1, signal }) });
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(null, { status: 500 })),
+    );
+    const stop = startPolling(makeQueryClient(), vi.fn());
+    // Three polls and their pauses.
+    await vi.advanceTimersByTimeAsync(120_000);
+    vi.useRealTimers();
+    function Titles() {
+      return useShellNotices(vi.fn()).map(({ title }) => title);
+    }
+    const { container } = await renderWithText(<Titles />, "en");
+    expect(container.textContent).toBe("The app gets no new data now.");
+    act(stop);
+    expect(container.textContent).toBe("");
   });
 
   it("says when the connection is gone and when it is back", async () => {

@@ -36,6 +36,11 @@ final class StoppedWrite {
     private record StoppingStore(ObjectStore store, Stop stop) implements ObjectStore {
 
         @Override
+        public void requireOpen() {
+            store.requireOpen();
+        }
+
+        @Override
         public void put(ObjectName name, long length, InputStream locked) {
             stopAt(stop, Stop.AFTER_ROW);
             store.put(name, length, locked);

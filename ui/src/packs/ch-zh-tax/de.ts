@@ -635,6 +635,10 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.own_entry_used":
     "Ihre Eingabe gilt. Die Berechnung steht in den Schritten.",
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
+  "ch-zh-tax.note.topic_unclear":
+    "Prüfen: Das Thema eines Belegs ist nicht sicher. Der Beleg kann diese Zeile ändern. Prüfen Sie den Beleg. Er braucht genau ein geprüftes Thema.",
+  "ch-zh-tax.note.topic_unknown":
+    "Prüfen: Die App kennt das geprüfte Thema eines Belegs nicht. Der Beleg kann diese Zeile ändern. Wählen Sie ein anderes Thema für diesen Beleg. Passt keines, ändern Sie den Typ des Dokuments.",
   "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
   "ch-zh-tax.note.paper_twice":
     "Prüfen: Zwei Belege desselben Ausstellers oder zwei Beträge auf einem Beleg können dasselbe Geld zeigen, zum Beispiel für das Jahr und für einen Monat. Es wäre dann doppelt gezählt. Zwei ähnliche Namen oder eine Abkürzung können dieselbe Bank oder Versicherung sein.",
@@ -734,6 +738,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.step.own_entry": "Ihre Eingabe",
   "ch-zh-tax.step.sum": "Summe",
   "ch-zh-tax.step.subtract": "Differenz",
+  "ch-zh-tax.step.net_salary": "Bruttolohn abzüglich Beiträge",
   "ch-zh-tax.step.min": "Der kleinste dieser Beträge",
   "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
   "ch-zh-tax.note.pension_amount_unusable":

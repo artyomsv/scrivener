@@ -1,0 +1,67 @@
+package docvault.service.account;
+
+import docvault.service.account.dao.UserDao;
+import docvault.service.account.dao.UserRow;
+import docvault.service.ai.AiMonthLimit;
+import docvault.service.db.Sql;
+import docvault.service.db.Tx;
+import docvault.service.deletion.AccountTasks;
+import docvault.service.vault.VaultId;
+import docvault.service.vault.Vaults;
+import docvault.service.web.ErrorCode;
+import docvault.service.web.Language;
+import docvault.service.web.Refusal;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import java.util.Optional;
+
+/** The settings of the person who is logged in. They have no version: the last change wins. */
+@Singleton
+class MyAccount {
+
+    private final Sql sql;
+    private final UserDao users;
+    private final Vaults vaults;
+    private final AiMonthLimit monthLimit;
+    private final AccountTasks tasks;
+
+    @Inject
+    MyAccount(Sql sql, UserDao users, Vaults vaults, AiMonthLimit monthLimit, AccountTasks tasks) {
+        this.sql = sql;
+        this.users = users;
+        this.vaults = vaults;
+        this.monthLimit = monthLimit;
+        this.tasks = tasks;
+    }
+
+    AccountView read() {
+        return sql.asUser(this::view);
+    }
+
+    /** Each setting has its own write, so two changes at the same time keep both of them. */
+    AccountView change(AccountChange wanted) {
+        return sql.asUser(tx -> {
+            Optional<VaultId> vault = vaults.mine(tx).map(ref -> ref.id());
+            if (wanted.language() != null) {
+                users.setLanguage(tx, wanted.language(), vault);
+            }
+            if (wanted.hasLimit()) {
+                users.setMonthLimit(tx, wanted.limitUpTo(monthLimit.micros()), vault);
+            }
+            return view(tx);
+        });
+    }
+
+    /** Only GET /api/me makes the row. The page starts there again. */
+    AccountView view(Tx tx) {
+        UserRow user = users.mine(tx).orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
+        long most = monthLimit.micros();
+        // The operator can make the maximum smaller than a stored limit.
+        return new AccountView(
+                Language.of(user.language()),
+                Math.min(user.monthLimitMicros().orElse(most), most),
+                most,
+                user.state(),
+                tasks.open(tx).orElse(null));
+    }
+}

@@ -13,7 +13,44 @@ export class OpenVault {
   isLost = false;
   /** The lock call waits for it. */
   answer: Promise<unknown> = Promise.resolve();
+  /** The activity header of each poll. It must never be there. */
+  readonly polls: (string | undefined)[] = [];
+  /** How often the page said that a person is there. */
+  activities = 0;
   #appState = "OPEN";
+  /** Undefined: each answer has a new end. */
+  #fixed: { idleEndsAt: string; totalEndsAt: string } | undefined;
+
+  /** Another device or the end of the time. The page hears it only from a poll. */
+  end(): void {
+    this.#appState = "LOCKED";
+  }
+
+  /** After an unlock. */
+  open(): void {
+    this.#appState = "OPEN";
+  }
+
+  /** From now on the vault has these ends, until an action of the user or a new unlock. */
+  endIn(idleSeconds: number, totalSeconds = 3600): void {
+    const at = (seconds: number) =>
+      new Date(Date.now() + seconds * 1000).toISOString();
+    this.#fixed = {
+      idleEndsAt: at(Math.min(idleSeconds, totalSeconds)),
+      totalEndsAt: at(totalSeconds),
+    };
+  }
+
+  #ends() {
+    if (this.#appState !== "OPEN") return {};
+    if (this.#fixed !== undefined) return this.#fixed;
+    const inMinutes = (minutes: number) =>
+      new Date(Date.now() + minutes * 60_000).toISOString();
+    return {
+      idleEndsAt: inMinutes(15),
+      totalEndsAt: inMinutes(60),
+    };
+  }
 
   async start(page: Page): Promise<void> {
     const context = page.context();
@@ -33,11 +70,33 @@ export class OpenVault {
           appState: this.#appState,
           roles: [],
           version: "TEST-0.0.1",
-          // Long ago, so the text names this time and not the one of the idle time.
-          totalEndsAt: "1970-01-01T00:00:00Z",
+          ...this.#ends(),
         },
       }),
     );
+    await context.route(/\/api\/changes(?:\?|$)/, (route) => {
+      this.polls.push(route.request().headers()["x-docvault-activity"]);
+      return route.fulfill({
+        json: {
+          cursor: "TEST-1",
+          reset: false,
+          appState: this.#appState,
+          items: [],
+          ...this.#ends(),
+        },
+      });
+    });
+    await context.route("**/api/vault/activity", (route) => {
+      this.activities += 1;
+      return route.fulfill({
+        json: {
+          appState: this.#appState,
+          roles: [],
+          version: "TEST-0.0.1",
+          ...this.#ends(),
+        },
+      });
+    });
     await context.route("**/api/vault/lock", async (route) => {
       this.locks.push(route.request().postDataJSON());
       await this.answer;

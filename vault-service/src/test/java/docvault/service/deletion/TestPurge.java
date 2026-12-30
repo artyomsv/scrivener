@@ -47,18 +47,28 @@ final class TestPurge implements AutoCloseable {
         purge(new MemoryStore(), new MemoryList(), () -> true).round();
     }
 
+    Sql sql() {
+        return connections.of(() -> "");
+    }
+
     ObjectPurge purge() {
         return purge(store, list, () -> true);
     }
 
     ObjectPurge purge(ObjectStore files, DeleteList entries, BooleanSupplier mayWork) {
-        return purge(connections.of(() -> ""), files, entries, mayWork);
+        return purge(sql(), files, entries, mayWork);
     }
 
     static ObjectPurge purge(
             Sql sql, ObjectStore files, DeleteList entries, BooleanSupplier mayWork) {
         return new ObjectPurge(
-                sql, new OldFiles(new ObjectPurgeDao()), () -> files, () -> entries, AGES, mayWork);
+                sql,
+                new OldFiles(new ObjectPurgeDao()),
+                () -> files,
+                () -> entries,
+                AGES,
+                lock -> true,
+                mayWork);
     }
 
     /** A write that began so many minutes ago. Its file is in the storage, but not its end. */
@@ -73,9 +83,17 @@ final class TestPurge implements AutoCloseable {
         return deletions.upload(user, 1);
     }
 
+    /** A write that failed. The purge may take its file in so many minutes. */
+    Rows failed(String user, int minutes) {
+        return mark(user, unfinished(user, 0), minutes);
+    }
+
     /** A file that somebody marked, and whose time comes in so many minutes. */
     Rows marked(String user, int minutes) {
-        Rows upload = stored(user);
+        return mark(user, stored(user), minutes);
+    }
+
+    private Rows mark(String user, Rows upload, int minutes) {
         users.asUser(
                 user,
                 tx ->

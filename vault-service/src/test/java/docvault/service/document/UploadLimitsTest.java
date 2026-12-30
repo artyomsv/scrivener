@@ -5,16 +5,13 @@ import static docvault.service.document.UploadCall.answer;
 import static docvault.service.document.UploadCall.assertRefused;
 import static docvault.service.document.UploadCall.file;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.crypto.PaddingFrame;
 import docvault.service.account.TestUsers;
 import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
-import docvault.service.db.RowLocks;
 import docvault.service.db.Tx;
-import docvault.service.db.Work;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
@@ -22,16 +19,8 @@ import docvault.service.vault.TestUnlock;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
-import java.io.IOException;
 import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -99,11 +88,6 @@ class UploadLimitsTest {
         abstract int takeTheLastPlace(Tx tx);
     }
 
-    private static final Duration LIMIT = Duration.ofSeconds(30);
-
-    /** The lock of the service. */
-    private static final String LOCK = "SELECT id::text FROM vault.vault FOR NO KEY UPDATE";
-
     private static TestUsers users;
 
     @Inject OpenVaults vaults;
@@ -169,7 +153,10 @@ class UploadLimitsTest {
         answer(201, browser.announce(file("TEST-a", next - 1, PDF)));
     }
 
-    /** Page images, and a file that nobody has ended, are no original files. */
+    /**
+     * Page images, and a file that nobody has ended, are no original files. The unfinished file
+     * counts before the first byte of a content: {@link UploadRoomTest}.
+     */
     @Test
     void onlyCompleteOriginalFilesCount() throws Exception {
         users.asUser(sub, tx -> FilledVault.addFile(tx, "PAGE_IMAGE", "STORED", 5_000_000_000L));
@@ -218,7 +205,8 @@ class UploadLimitsTest {
     void theLastPlaceThatGoesAtTheSameTimeIsSeen(Limit limit) throws Exception {
         users.asUser(sub, limit::fill);
 
-        List<HttpResponse<String>> answers = sendWhileThisRuns(limit::takeTheLastPlace, 1);
+        List<HttpResponse<String>> answers =
+                HeldVault.send(users, sub, limit::takeTheLastPlace, List.of(browser::announce));
 
         assertRefused(422, limit.code, answers.getFirst());
     }
@@ -227,7 +215,8 @@ class UploadLimitsTest {
     void ofTwoAnnouncementsForTheLastPlaceOneComesIn() throws Exception {
         users.asUser(sub, Limit.L13::fill);
 
-        List<HttpResponse<String>> answers = sendWhileThisRuns(tx -> 0, 2);
+        List<HttpResponse<String>> answers =
+                HeldVault.send(users, sub, tx -> 0, List.of(browser::announce, browser::announce));
 
         assertEquals(
                 List.of(201, 422),
@@ -235,52 +224,14 @@ class UploadLimitsTest {
         assertEquals("1 1 100 1", counts());
     }
 
-    /**
-     * Holds the row of the vault on a second connection and does this work. It commits only when
-     * each request waits or has its answer.
-     */
-    private List<HttpResponse<String>> sendWhileThisRuns(Work<Integer> work, int requests)
-            throws Exception {
-        try (ExecutorService threads = Executors.newFixedThreadPool(requests)) {
-            List<Future<HttpResponse<String>>> sent =
-                    users.asUser(
-                            sub,
-                            tx -> {
-                                tx.list(LOCK, Binder.NONE, row -> row.getString(1));
-                                work.in(tx);
-                                List<Future<HttpResponse<String>>> started = new ArrayList<>();
-                                for (int number = 0; number < requests; number++) {
-                                    Callable<HttpResponse<String>> request = browser::announce;
-                                    started.add(threads.submit(request));
-                                }
-                                waitFor(started);
-                                return started;
-                            });
-            List<HttpResponse<String>> answers = new ArrayList<>();
-            for (Future<HttpResponse<String>> answer : sent) {
-                answers.add(answer.get());
-            }
-            return answers;
-        }
-    }
+    /** Its data key would be under the old key, and nobody could open the upload. */
+    @Test
+    void aNewKeyOfTheVaultRefusesTheAnnouncementThatWaited() throws Exception {
+        List<HttpResponse<String>> answers =
+                HeldVault.send(users, sub, HeldVault::changeTheKey, List.of(browser::announce));
 
-    /**
-     * Each question runs a program in the container of the database, so this is no busy loop. A
-     * request that does not wait ends, and then its answer shows the fault.
-     */
-    private static void waitFor(List<Future<HttpResponse<String>>> requests) {
-        Instant end = Instant.now().plus(LIMIT);
-        try {
-            while (RowLocks.waiting() + requests.stream().filter(Future::isDone).count()
-                    < requests.size()) {
-                assertTrue(Instant.now().isBefore(end), "a request neither waits nor ends");
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
+        assertRefused(423, "vault_locked", answers.getFirst());
+        assertEquals("0 0 0 0", counts());
     }
 
     private String counts() {

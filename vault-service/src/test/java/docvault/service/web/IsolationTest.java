@@ -10,7 +10,11 @@ import docvault.service.db.AllRows;
 import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
 import docvault.service.db.StoredRow;
+import docvault.service.document.DocumentRows;
+import docvault.service.document.UploadRows;
+import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
+import docvault.service.ops.TestFlag;
 import docvault.service.period.TestPeriods;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
@@ -34,6 +38,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -51,7 +56,16 @@ class IsolationTest {
     private record Rows(OneConnection connection) implements Records {
         @Override
         public Set<String> kinds() {
-            return Set.of("method", "check", "newKey", "session", "period", "filing", "person");
+            return Set.of(
+                    "method",
+                    "check",
+                    "newKey",
+                    "session",
+                    "period",
+                    "filing",
+                    "person",
+                    "upload",
+                    "document");
         }
 
         @Override
@@ -69,6 +83,8 @@ class IsolationTest {
                 case "session" -> connection.asUser(sub, TestSession::add).toString();
                 case "period" -> connection.asUser(sub, TestPeriods::add).value().toString();
                 case "filing" -> connection.asUser(sub, TestPeriods::addFiling).value().toString();
+                case "upload" -> connection.asUser(sub, UploadRows::announce).toString();
+                case "document" -> connection.asUser(sub, DocumentRows::add).document().toString();
                 case "person" -> connection.asUser(sub, TestPersons::add).toString();
                 default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
             };
@@ -88,6 +104,8 @@ class IsolationTest {
     @Inject TestClock clock;
     @Inject OpenVaults vaults;
 
+    private TestFlag deletion;
+
     @BeforeAll
     static void readTheFiles() throws IOException {
         all = ApiOperation.all();
@@ -95,9 +113,15 @@ class IsolationTest {
         entries = IsolationList.ofTheProduct();
     }
 
+    @BeforeEach
+    void turnTheFlagsOn() {
+        deletion = TestFlag.on(Features.ACCOUNT_DELETION);
+    }
+
     /** Else the tests after this one find no place. */
     @AfterEach
     void closeTheVaults() {
+        deletion.close();
         TestPlaces.free(vaults);
     }
 

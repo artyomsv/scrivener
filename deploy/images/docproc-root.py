@@ -25,7 +25,8 @@ ROOT = Path("/")
 DATABASE = Path("/var/lib/dpkg")
 PYTHON = Path("/usr/local/lib/python3.13")
 PACKAGES = Path("/opt/venv")
-PROGRAMS: list[Path] = []
+# The virus scan. Only clamscan: no daemon and no freshclam.
+PROGRAMS = [Path("/usr/bin/clamscan")]
 # Files that no program names: the file and its package. An install wrote some of them, so no package
 # has them in its list. No public certificate is here: docproc trusts only the one of its gateway.
 FILES = {
@@ -71,12 +72,20 @@ UNUSED = (
     "lib-dynload/readline*",
     "lib-dynload/xx*",
 )
-# In the folder of our packages: a file for Git, the start programs and tests of the packages.
+# In the folder of our packages: a file for Git, the start programs of the packages with the code that
+# only they use, and tests.
 UNUSED_PACKAGES = (
     ".gitignore",
     "bin/[!p]*",
+    "bin/pypdfium2",
+    "lib/python3.13/site-packages/PIL/__main__.py",
+    "lib/python3.13/site-packages/PIL/report.py",
+    "lib/python3.13/site-packages/jsonschema/__main__.py",
     "lib/python3.13/site-packages/jsonschema/benchmarks",
+    "lib/python3.13/site-packages/jsonschema/cli.py",
     "lib/python3.13/site-packages/jsonschema/tests",
+    "lib/python3.13/site-packages/pypdfium2/__main__.py",
+    "lib/python3.13/site-packages/pypdfium2_cli",
 )
 USERS = ("root", "docproc")
 # The first bytes of a program for this kind of machine (64 bits, x86). Byte 18 is the machine.
@@ -204,15 +213,17 @@ def copy_debian(new: Path, needed_by: list[Path]) -> None:
     for name in FILES:
         copy(Path(name), new)
     copy(Path("/etc/ld.so.conf.d"), new)
-    # Not the folder gconv, the tables for other character sets: Python has its own. A program of Debian
-    # that calls iconv needs them (ClamAV: artyomsv/scrivener#376).
     wanted = [
         file
         for file, package in owner.items()
         if package == "libc6:amd64" and re.search(r"\.so(\.|$)", file.name)
         if file.is_file() and "gconv" not in file.parts and file.name not in NOT_FROM_LIBC
     ]
-    for file in (*wanted, *PROGRAMS, *libraries(needed_by + PROGRAMS)):
+    # All tables for other character sets. ClamAV needs them, and an uploaded file chooses which one.
+    tables = [file for file in owner if "gconv" in file.parts and file.is_file()]
+    if not tables:
+        stop("no table for a character set")
+    for file in (*wanted, *tables, *PROGRAMS, *libraries(needed_by + PROGRAMS)):
         real = file.resolve()
         if real not in owner:
             stop(f"{real} belongs to no package")

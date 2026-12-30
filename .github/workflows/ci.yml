@@ -160,6 +160,9 @@ jobs:
       - name: The check of test reports finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-report-guard.sh
+      - name: The list of the pictures finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-picture-list.sh
 
   self-tests-runs:
     needs: changes
@@ -467,10 +470,9 @@ jobs:
       - name: Check the browser reports before the upload
         id: browser-reports
         if: ${{ !cancelled() && steps.browser-frame.outcome == 'failure' }}
-        continue-on-error: true
-        run: ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-frame/local/secrets"
+        run: ci/report-upload.sh "Reports of the browser tests" e2e/test-results "$RUNNER_TEMP/browser-frame/local/secrets"
       - name: Keep the browser reports
-        if: ${{ !cancelled() && steps.browser-reports.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browser-reports.outputs.upload == 'yes' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-reports

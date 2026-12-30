@@ -5,10 +5,25 @@
 #   path    a value for each variable of the path. "{document}" stands for the ID of a document
 #   body    a valid body, with such an ID in each field for one, also in a field that may be missing
 #   raw     the same as a text, for a path that takes bytes and no JSON
+#   mayChange  only for SELF: each field that is new in each answer, with the reason. Nobody compares it
+#              here, so the route needs a test with two people
 #
 # IsolationTest makes the records: "{document}" needs its kind "document" there. The attacks come from the
 # class, so an entry holds no user and no expected answer.
 
+# IsolationUsers gives A another limit, so the answers of A and B are different.
+accountChange:
+  class: SELF
+  body: { language: de }
+# Each user has one account, so the second request of the same user gets state_conflict. The next route
+# takes all of it back, and the routes after it need open accounts. So their order is important.
+accountDelete:
+  class: SELF
+  body: {}
+accountDeletionCancel:
+  class: SELF
+accountGet:
+  class: SELF
 aiProviderList:
   class: PUBLIC
 # A list, but empty without a cursor. ChangesCallTest sends the cursors of A.
@@ -22,6 +37,13 @@ checkUnlockKeySend:
   class: ID
   path: { checkId: "{check}" }
   raw: TEST-unlock-key-of-32-bytes-0001
+documentGet:
+  class: ID
+  path: { documentId: "{document}" }
+# The first form takes no filter. A filter with the ID of a person makes this entry a BODY_ID.
+documentQuery:
+  class: LIST
+  body: {}
 filingChange:
   class: ID
   path: { filingId: "{filing}" }
@@ -43,7 +65,8 @@ loginStart:
   class: PUBLIC
 meGet:
   class: SELF
-# A year is there only once, so the second request of the same user gets state_conflict.
+# A year is there only once, so the second request of the same user gets state_conflict. PeriodCallTest
+# compares the good answers of two people.
 periodCreate:
   class: SELF
   body: { year: 1971, packId: TEST-read }
@@ -65,15 +88,30 @@ methodChange:
 sessionEnd:
   class: ID
   path: { sessionId: "{session}" }
+# Without the header for an action of the person, the end does not move. StayOpenTest sends it.
 sessionKeepOpen:
   class: SELF
   body: {}
 sessionList:
   class: LIST
-# UploadLimitsTest shows that the files of A do not count for B.
+# UploadContentTest shows that the content comes in with the same bytes.
+uploadContentSend:
+  class: ID
+  path: { uploadId: "{upload}" }
+  raw: "%PDF-TEST"
+# UploadLimitsTest shows that the files of A do not count for B. AnnounceUploadTest compares the new
+# uploads of two people.
 uploadCreate:
   class: SELF
   body: { name: TEST-letter.pdf, sizeBytes: 1, mediaType: application/pdf }
+  mayChange:
+    id: Each call makes a new upload
+    createdAt: The time of the new upload
+uploadGet:
+  class: ID
+  path: { uploadId: "{upload}" }
+uploadList:
+  class: LIST
 # The new record is version 1 of the content of the vault, with only this person.
 vaultChange:
   class: BODY_ID

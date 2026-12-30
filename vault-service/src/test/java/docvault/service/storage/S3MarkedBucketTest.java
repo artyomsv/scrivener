@@ -177,7 +177,10 @@ class S3MarkedBucketTest {
             assertEquals(List.of("o/" + NAME), server.names(TestObjectStore.VAULT, "o/"));
             assertEquals(List.of(ENTRY), server.names(TestObjectStore.CONTROL, "deleted/"));
 
+            assertFault(StoreFault.WRONG_BUCKET, store::requireOpen);
+
             store.marked().answered(Optional.empty());
+            store.requireOpen();
             store.deleteAllVersions(NAME);
             assertEquals(List.of(), server.names(TestObjectStore.VAULT, "o/"));
             list.marked().answered(Optional.empty());

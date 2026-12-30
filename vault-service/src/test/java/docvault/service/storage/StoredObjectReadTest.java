@@ -12,7 +12,9 @@ import docvault.service.storage.TestFiles.Owner;
 import docvault.service.storage.dao.ObjectPurgeDao;
 import docvault.service.storage.dao.StoredObjectDao;
 import docvault.service.vault.DataKeys;
+import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.DataKeyDao;
+import docvault.service.vault.dao.VaultDao;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.io.IOException;
@@ -189,6 +191,7 @@ class StoredObjectReadTest {
                 test.memory.sql(),
                 test.memory.vaults,
                 test.store,
+                new Vaults(new VaultDao()),
                 new DataKeys(new DataKeyDao()),
                 new StoredObjectDao(),
                 new ObjectPurgeDao(),

@@ -3,6 +3,8 @@
 # for each rule. Each fault must be named with its own text, so a missing rule turns this test red.
 # shellcheck disable=SC2016 # The planted workflows hold the text of expressions.
 set -euo pipefail
+# shellcheck source=ci/quiet-git.sh
+. "$(dirname "$0")/quiet-git.sh"
 cd "$(dirname "$0")/.."
 
 work=$(mktemp -d)

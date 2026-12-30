@@ -313,6 +313,18 @@ msgid "error.key_change_running"
 msgstr "Neue Schlüssel werden gerade gesetzt. Versuchen Sie es in ein paar Minuten erneut."
 
 #. js-lingui-explicit-id
+msgid "error.key_change_stopped"
+msgstr "Der Wechsel der Schlüssel wurde angehalten. Es wurde nichts gelöscht, und Ihre Schlüssel funktionieren. Sie können im Moment keinen Schlüssel ändern. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "error.old_key_missing"
+msgstr "Dieser Eintrag kann im Moment nicht gelesen und darum nicht geändert werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "error.vault_content_damaged"
+msgstr "Der Name und die Personen Ihres Tresors können nicht gelesen werden. Geben Sie sie neu ein und speichern Sie. Ändern Sie danach den Schlüssel noch einmal. Sperren Sie den Tresor nicht vorher."
+
+#. js-lingui-explicit-id
 msgid "error.used_in_frozen_return"
 msgstr "Eine eingefrorene Steuererklärung verwendet das."
 
@@ -414,7 +426,7 @@ msgstr "Der Inhalt ist weder PDF noch JPEG noch PNG."
 
 #. js-lingui-explicit-id
 msgid "failure.file_has_password"
-msgstr "Das PDF hat ein Passwort. Speichern Sie es ohne Passwort und senden Sie es erneut."
+msgstr "Das PDF oder eine Datei darin hat ein Passwort oder ist gegen Änderungen gesperrt. Speichern Sie es als neues PDF ohne diese Sperre und senden Sie die neue Datei."
 
 #. js-lingui-explicit-id
 msgid "failure.file_damaged"
@@ -675,6 +687,10 @@ msgstr "Ohne Speichern verlassen?"
 #. js-lingui-explicit-id
 msgid "form.leave_text"
 msgstr "Ihre Eingaben auf dieser Seite gehen verloren."
+
+#. js-lingui-explicit-id
+msgid "form.saved_first"
+msgstr "Zuerst wird gespeichert. Danach geht es weiter."
 
 #. js-lingui-explicit-id
 msgid "form.entry_refused"
@@ -1007,6 +1023,14 @@ msgstr "Keine Verbindung."
 #. js-lingui-explicit-id
 msgid "notice.no_connection_help"
 msgstr "Die Seite zeigt den letzten Stand, den die App kennt."
+
+#. js-lingui-explicit-id
+msgid "notice.no_connection_since"
+msgstr "Der Stand ist von {time}."
+
+#. js-lingui-explicit-id
+msgid "notice.no_new_data"
+msgstr "Die App bekommt gerade keine neuen Daten."
 
 #. js-lingui-explicit-id
 msgid "privacy.back"

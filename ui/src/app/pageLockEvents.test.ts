@@ -1,22 +1,31 @@
 import { type QueryClient, QueryObserver } from "@tanstack/react-query";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { holdPolling } from "../api/changes";
+import { clearAtLock } from "../api/openedData";
 import { makeQueryClient } from "../api/queryClient";
 import { keys, READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
 import { openPeriod } from "../session/openPeriod";
+import { pendingFiles, sendFiles } from "../session/pendingFiles";
 import {
+  dropLockReason,
   dropStartReason,
   keepReturnPath,
+  readLockReason,
   readStartReason,
   takeReturnPath,
 } from "../session/returnPath";
+import { watchConsole } from "../test/watchConsole";
 import { loadAgain, openPath } from "./browserPage";
+import { useSupportFacts } from "./errors/supportFacts";
 import { listenForLocks } from "./pageLockEvents";
 import { readTheme, storePreference } from "./preferences";
 import { meQuery } from "./startQueries";
 
+vi.mock("../api/changes", { spy: true });
 vi.mock("./browserPage", { spy: true });
 
 const ME_PATH = "/api/me";
@@ -28,6 +37,7 @@ let heard: unknown[];
 
 beforeEach(() => {
   endPageLock();
+  dropLockReason();
   dropStartReason();
   takeReturnPath([]);
   connectSession({ openPeriod });
@@ -83,6 +93,19 @@ it("a lock right after an unlock counts, although the old answer still says LOCK
     expect(lockedPage()).toEqual({ isLocked: true });
   });
   expect(record()).toBeUndefined();
+});
+
+it("a lock in another tab at the end of the idle time names this reason", async () => {
+  client.setQueryData(ME, {
+    appState: "OPEN",
+    idleEndsAt: "1970-01-01T00:15:00Z",
+    totalEndsAt: "1970-01-01T01:00:00Z",
+  });
+  otherTab.postMessage({ type: "locked" });
+  await vi.waitFor(() => {
+    expect(lockedPage().isLocked).toBe(true);
+  });
+  expect(readLockReason()).toBe("IDLE");
 });
 
 it("a tab that does not know the user yet locks too", async () => {
@@ -149,6 +172,40 @@ it.each([
   });
 });
 
+class TestStepError extends Error {
+  override readonly name = "TestStepError";
+}
+
+/** Until the end of the test, one part of the app cannot clear its data. Returns the part after it. */
+function breakOneStep() {
+  const next = vi.fn();
+  onTestFinished(
+    clearAtLock(() => {
+      throw new TestStepError("CANARY-2");
+    }),
+  );
+  onTestFinished(clearAtLock(next));
+  return next;
+}
+
+it("a step that fails stops no other step of a lock", async () => {
+  const lines = watchConsole();
+  const next = breakOneStep();
+  const { signal } = openPeriod();
+  lockPage(client, "USER_LOCK");
+  expect(next).toHaveBeenCalledOnce();
+  expect(signal.aborted).toBe(true);
+  expect(record()).toBeUndefined();
+  expect(lockedPage()).toEqual({ isLocked: true });
+  await vi.waitFor(() => {
+    expect(heard).toEqual([{ type: "locked" }]);
+  });
+  const { result } = renderHook(useSupportFacts);
+  expect(result.current.lastError?.name).toBe("TestStepError");
+  expect(JSON.stringify(result.current)).not.toContain("CANARY");
+  expect(lines).toEqual([]);
+});
+
 it.each(["SETUP", "NO_VAULT", "CLOSING"])(
   "in %s there is no open vault to lock",
   (appState) => {
@@ -161,13 +218,36 @@ it.each(["SETUP", "NO_VAULT", "CLOSING"])(
 
 it("a logout in another tab opens the welcome page without the wanted page", async () => {
   keepReturnPath("/documents", ["/documents"]);
+  // It has no end, so the file is still on its way.
+  vi.stubGlobal("fetch", () => new Promise(() => undefined));
+  const file = new File(["TEST"], "TEST-1.pdf");
+  sendFiles([{ file, mediaType: "application/pdf" }], "TEST-mark");
   otherTab.postMessage({ type: "logged-out" });
   await vi.waitFor(() => {
     expect(openPath).toHaveBeenCalledExactlyOnceWith("/welcome");
   });
   expect(record()).toBeUndefined();
+  expect(pendingFiles()).toEqual([]);
   expect(takeReturnPath(["/documents"])).toBeNull();
   expect(readStartReason()).toBe("LOGIN_ENDED");
+});
+
+it("a logout in another tab holds the polling before the page changes", async () => {
+  const steps: string[] = [];
+  vi.mocked(holdPolling).mockImplementationOnce(() => {
+    steps.push("polling held");
+    return () => undefined;
+  });
+  openPeriod().signal.addEventListener("abort", () => {
+    steps.push("calls stopped");
+  });
+  vi.mocked(openPath).mockImplementation((path) => {
+    steps.push(path);
+  });
+  otherTab.postMessage({ type: "logged-out" });
+  await vi.waitFor(() => {
+    expect(steps).toEqual(["polling held", "calls stopped", "/welcome"]);
+  });
 });
 
 it("a page for everybody stays after a logout in another tab", async () => {
@@ -233,4 +313,12 @@ it("a page that the browser keeps is empty, and it is loaded again at Back", () 
   expect(lockedPage()).toEqual({ isLocked: false, isAway: true });
   go("pageshow", true);
   expect(loadAgain).toHaveBeenCalledOnce();
+});
+
+it("a page that the browser keeps is empty, also when one step fails", () => {
+  const next = breakOneStep();
+  go("pagehide", true);
+  expect(next).toHaveBeenCalledOnce();
+  expect(record()).toBeUndefined();
+  expect(lockedPage()).toEqual({ isLocked: false, isAway: true });
 });

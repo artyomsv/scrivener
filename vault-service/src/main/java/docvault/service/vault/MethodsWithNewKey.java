@@ -1,14 +1,10 @@
 package docvault.service.vault;
 
-import docvault.service.accesslog.AccessAction;
-import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.session.NewKeyWork;
 import docvault.service.session.OpenVault;
 import docvault.service.vault.dao.VaultRef;
-import docvault.service.web.ErrorCode;
 import docvault.service.web.Idempotency;
-import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Optional;
@@ -22,7 +18,6 @@ import java.util.concurrent.atomic.AtomicReference;
 @Singleton
 class MethodsWithNewKey {
 
-    private final Sql sql;
     private final Idempotency idempotency;
     private final BrowserSession browser;
     private final NewMethodRows rows;
@@ -33,7 +28,6 @@ class MethodsWithNewKey {
 
     @Inject
     MethodsWithNewKey(
-            Sql sql,
             Idempotency idempotency,
             BrowserSession browser,
             NewMethodRows rows,
@@ -41,7 +35,6 @@ class MethodsWithNewKey {
             FreshChecks checks,
             CheckEnds ends,
             SetUpRelock relock) {
-        this.sql = sql;
         this.idempotency = idempotency;
         this.browser = browser;
         this.rows = rows;
@@ -52,19 +45,7 @@ class MethodsWithNewKey {
     }
 
     MethodView add(VaultId vault, NewMethod wanted) {
-        try {
-            return addWithNewKey(vault, wanted);
-        } catch (Refusal refusal) {
-            if (refusal.code() != ErrorCode.METHOD_LIST_DAMAGED) {
-                throw refusal;
-            }
-            // The change is rolled back, and the alarm must stay.
-            sql.asUser(tx -> {
-                ends.add(tx, AccessAction.SECURITY_ALARM);
-                return true;
-            });
-            throw CheckEnds.refusal(refusal.code());
-        }
+        return ends.withAlarm(() -> addWithNewKey(vault, wanted));
     }
 
     private MethodView addWithNewKey(VaultId vault, NewMethod wanted) {

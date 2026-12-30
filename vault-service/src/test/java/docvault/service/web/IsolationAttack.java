@@ -1,5 +1,6 @@
 package docvault.service.web;
 
+import static docvault.service.web.IsolationUsers.isRefused;
 import static docvault.service.web.IsolationUsers.withoutRequestId;
 
 import docvault.service.account.TestBrowser;
@@ -7,13 +8,13 @@ import docvault.service.db.StoredRow;
 import docvault.service.web.IsolationList.AttackClass;
 import docvault.service.web.IsolationList.Entry;
 import docvault.service.web.IsolationUsers.Person;
-import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Sends the requests of T-ISO-01 and T-ISO-03 to one route. The class of its entry says which. */
@@ -25,6 +26,8 @@ final class IsolationAttack {
      */
     private static final Map<String, ErrorCode> ONLY_ONCE =
             Map.of(
+                    "accountDelete", ErrorCode.STATE_CONFLICT,
+                    "accountDeletionCancel", ErrorCode.STATE_CONFLICT,
                     "vaultCreate", ErrorCode.VAULT_EXISTS,
                     "periodCreate", ErrorCode.STATE_CONFLICT);
 
@@ -36,6 +39,7 @@ final class IsolationAttack {
     private final AttackClass attackClass;
     private final String method;
     private final String contentType;
+    private final Set<String> mayChange;
 
     /** The path, a line end and the body, still with the places of the IDs. */
     private final String request;
@@ -51,6 +55,7 @@ final class IsolationAttack {
         this.attackClass = entry.attackClass();
         this.method = operation.method();
         this.contentType = entry.contentType();
+        this.mayChange = entry.mayChange().keySet();
         String path = operation.path();
         for (String name : operation.variables()) {
             String value = entry.path().getOrDefault(name, UUID.randomUUID().toString());
@@ -204,8 +209,10 @@ final class IsolationAttack {
 
     private void readTheOwnUser() throws IOException, InterruptedException {
         askAsEachAttacker();
+        HttpResponse<String> before = mustAnswer(b, List.of());
         HttpResponse<String> ofA = mustAnswer(a, List.of());
         HttpResponse<String> ofB = mustAnswer(b, List.of());
+        problems.addAll(OwnAnswers.problems(mayChange, before, ofB));
         expect(
                 ofB.body().isEmpty() || !ofA.body().equals(ofB.body()),
                 "A and B get the same answer, so it is PUBLIC, or A needs something of its own");
@@ -308,10 +315,5 @@ final class IsolationAttack {
             "Idempotency-Key",
             UUID.randomUUID().toString()
         };
-    }
-
-    private static boolean isRefused(HttpResponse<String> answer, ErrorCode code) {
-        return answer.statusCode() == code.status()
-                && code.toString().equals(new JsonObject(answer.body()).getString("code"));
     }
 }

@@ -53,6 +53,31 @@ public enum LogEvent {
     /** Some files are left. The next round tries them again. */
     OBJECT_PURGE_FAILED,
 
+    /**
+     * A write failed, and its row could not be marked. If it is still WRITING, the purge takes it.
+     */
+    OBJECT_GIVE_UP_FAILED,
+
+    /** How many files of the bucket have no row. */
+    OBJECT_GARBAGE_COUNTED,
+
+    /** A person must look first: too many files have no row, or nobody could count them. */
+    OBJECT_GARBAGE_STOPPED,
+
+    /** Nobody could count them for some days. It comes together with the line before. */
+    OBJECT_GARBAGE_NOT_COUNTED,
+
+    /** The number of files without a row that are gone now. */
+    OBJECT_GARBAGE_DELETED,
+
+    /** S3 did not confirm a deletion. The next round tries it again. */
+    OBJECT_GARBAGE_FAILED,
+
+    /** The two of the command "release-garbage". */
+    OBJECT_GARBAGE_RELEASED,
+
+    OBJECT_GARBAGE_RELEASE_FAILED,
+
     /** After a logout, or in SessionSweep. The rows stay, and a later round of it deletes them. */
     SESSION_END_FAILED,
 
@@ -70,8 +95,17 @@ public enum LogEvent {
     /** A year cannot be opened. The other years of the vault can. */
     PERIOD_CONTENT_DAMAGED,
 
+    /** A request could not open some records of this type. The line has their number and no ID. */
+    RECORD_CONTENT_DAMAGED,
+
+    /** The vault key of an older record is gone. Nobody may write over the record. */
+    OLD_KEY_MISSING,
+
     /** An alarm: a newer build wrote a record, or somebody changed it. Nothing is written over. */
     RECORD_FORMAT_UNKNOWN,
+
+    /** Somebody put a record below another row in the database. No alarm rule looks at it yet. */
+    RECORD_MOVED,
 
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;

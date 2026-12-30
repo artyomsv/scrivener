@@ -29,6 +29,13 @@ public class DeletionTaskDao {
             VALUES (?, current_setting('docvault.sub'), ?, ?, ?, 'ROWS', 'RUNNING')
             """;
 
+    /** The target has no files, so only its entry in the delete list is left. */
+    private static final String ADD_WITHOUT_FILES =
+            """
+            INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, target_id, step, state)
+            VALUES (?, current_setting('docvault.sub'), ?, ?, ?, 'OBJECTS', 'RUNNING')
+            """;
+
     private static final String PLANNED =
             """
             SELECT count(*) FROM vault.deletion_task
@@ -43,6 +50,13 @@ public class DeletionTaskDao {
                AND target_id = ? AND state = 'PLANNED'
             """;
 
+    private static final String FINISH_PLANNED =
+            """
+            UPDATE vault.deletion_task SET step = 'LISTED', state = 'DONE', finished_at = now()
+             WHERE sub = current_setting('docvault.sub') AND vault_id = ? AND target_type = ?
+               AND target_id = ? AND state = 'PLANNED'
+            """;
+
     private static final String OF_MINE =
             """
              WHERE sub = current_setting('docvault.sub') AND id = ?
@@ -53,20 +67,37 @@ public class DeletionTaskDao {
                     + OF_MINE
                     + " AND state = 'PLANNED' AND step = 'NEW' AND due_at <= now()";
 
-    private static final String OBJECTS_GONE =
-            "UPDATE vault.deletion_task SET step = 'OBJECTS'"
+    private static final String IS_LATE =
+            "SELECT due_at < now() - make_interval(secs => ?) FROM vault.deletion_task"
                     + OF_MINE
-                    + " AND state = 'RUNNING' AND step = 'ROWS'";
+                    + " AND state IN ('PLANNED', 'RUNNING')";
+
+    /** The end of the task when the entry is in the list. Else the entry is left. */
+    private static final String OBJECTS_GONE =
+            """
+            UPDATE vault.deletion_task
+               SET step = CASE step WHEN 'LISTED' THEN 'LISTED' ELSE 'OBJECTS' END,
+                   state = CASE step WHEN 'LISTED' THEN 'DONE' ELSE 'RUNNING' END,
+                   finished_at = CASE step WHEN 'LISTED' THEN now() END
+            """
+                    + OF_MINE
+                    + " AND state = 'RUNNING' AND step IN ('ROWS', 'LISTED')";
 
     private static final String TIME_TO_LIST =
             "SELECT now() FROM vault.deletion_task"
                     + OF_MINE
-                    + " AND state = 'RUNNING' AND step = 'OBJECTS'";
+                    + " AND state = 'RUNNING' AND step IN ('ROWS', 'OBJECTS')";
 
-    private static final String DONE =
-            "UPDATE vault.deletion_task SET step = 'LISTED', state = 'DONE', finished_at = now()"
+    /** The end of the task when the objects are gone. Else they are left. */
+    private static final String LISTED =
+            """
+            UPDATE vault.deletion_task
+               SET step = 'LISTED',
+                   state = CASE step WHEN 'OBJECTS' THEN 'DONE' ELSE 'RUNNING' END,
+                   finished_at = CASE step WHEN 'OBJECTS' THEN now() END
+            """
                     + OF_MINE
-                    + " AND state = 'RUNNING' AND step = 'OBJECTS'";
+                    + " AND state = 'RUNNING' AND step IN ('ROWS', 'OBJECTS')";
 
     /** Plans the deletion of a record after this time. */
     public void plan(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId, Duration wait) {
@@ -95,8 +126,18 @@ public class DeletionTaskDao {
 
     /** Adds the task of a deletion whose rows go in the same transaction. */
     public void addRunning(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
+        add(tx, ADD_RUNNING, vault, target, targetId);
+    }
+
+    /** The same for a target without files. */
+    public void addWithoutFiles(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
+        add(tx, ADD_WITHOUT_FILES, vault, target, targetId);
+    }
+
+    private static void add(
+            Tx tx, String sql, VaultRef vault, DeletionTarget target, UUID targetId) {
         tx.update(
-                ADD_RUNNING,
+                sql,
                 statement -> {
                     statement.setObject(1, UUID.randomUUID());
                     statement.setObject(2, vault.id().value());
@@ -107,8 +148,21 @@ public class DeletionTaskDao {
 
     /** False when nothing is planned for this record, also when its deletion runs already. */
     public boolean cancel(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
+        return endPlanned(tx, CANCEL, vault, target, targetId);
+    }
+
+    /**
+     * Ends a task that came from the delete list, so its entry is there already. False when nothing
+     * is planned for this record.
+     */
+    public boolean finishPlanned(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
+        return endPlanned(tx, FINISH_PLANNED, vault, target, targetId);
+    }
+
+    private static boolean endPlanned(
+            Tx tx, String sql, VaultRef vault, DeletionTarget target, UUID targetId) {
         return tx.update(
-                        CANCEL,
+                        sql,
                         statement -> {
                             statement.setObject(1, vault.id().value());
                             statement.setString(2, target.name());
@@ -122,7 +176,22 @@ public class DeletionTaskDao {
         return change(tx, START_ROWS, task);
     }
 
-    /** All objects of the target are gone from S3, and so are their rows. */
+    /** True when the time of an open task came longer ago than this. */
+    public boolean isLate(Tx tx, UUID task, Duration age) {
+        return tx.one(
+                        IS_LATE,
+                        statement -> {
+                            statement.setDouble(1, (double) age.toSeconds());
+                            statement.setObject(2, task);
+                        },
+                        row -> row.getBoolean(1))
+                .orElse(false);
+    }
+
+    /**
+     * All objects of the target are gone from S3, and so are their rows. The task is done when its
+     * entry is in the delete list too.
+     */
     public void setObjectsGone(Tx tx, UUID task) {
         change(tx, OBJECTS_GONE, task);
     }
@@ -135,9 +204,9 @@ public class DeletionTaskDao {
                 row -> row.getObject(1, OffsetDateTime.class).toInstant());
     }
 
-    /** The entry is in the delete list. */
-    public void setDone(Tx tx, UUID task) {
-        change(tx, DONE, task);
+    /** The entry is in the delete list. The task is done when its objects are gone too. */
+    public void setListed(Tx tx, UUID task) {
+        change(tx, LISTED, task);
     }
 
     private static boolean change(Tx tx, String sql, UUID task) {

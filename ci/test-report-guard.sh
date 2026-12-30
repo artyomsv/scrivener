@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests ci/report-guard.sh with made report folders. All planted values are made here at run time.
+# Tests ci/report-guard.sh and ci/report-upload.sh with made report folders. All planted values are made here at run time.
 # First all cases must pass. Then each planted fault in a copy of the script must turn the named case
 # red. The planted faults run at the same time.
 # ci/test-browser-frame.sh runs the script on real traces. Needs zip and unzip.
@@ -8,6 +8,7 @@ set -euo pipefail
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 guard=${GUARD:-$(dirname "$self")/report-guard.sh}
+upload=${UPLOAD:-$(dirname "$self")/report-upload.sh}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 report=$work/report
@@ -157,8 +158,8 @@ test_files() {
   ln -s "$stack/TEST-value" "$report/TEST-case/TEST-link.md"
   check "a link" 1 "TEST-link.md: no normal file"
   fresh
-  truncate -s 50000001 "$report/TEST-case/test-failed-1.png"
-  check "a folder over the limit" 1 "the limit is 50000000"
+  truncate -s 80000001 "$report/TEST-case/test-failed-1.png"
+  check "a folder over the limit" 1 "the limit is 80000000"
   fresh
   truncate -s 200000001 "$work/trace/resources/$hash.bin"
   pack
@@ -200,18 +201,126 @@ test_no_check() {
   mv "$work/away" "$stack"
 }
 
-plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, sed command
+# The guard of these cases has a limit of 5000 bytes, so that no case needs a big file.
+ask_upload() { # title, "yes" or nothing for the upload, text that the summary must have, list of the pictures
+  local out code=0
+  : >"$work/output"
+  : >"$work/summary"
+  out=$(GITHUB_OUTPUT=$work/output GITHUB_STEP_SUMMARY=$work/summary "$work/small/report-upload.sh" TEST-what "$report" "$stack" "${@:4}" 2>&1) ||
+    code=$?
+  echo "$out" >"$work/log"
+  if [[ $(<"$work/summary") == *"$3"* ]]; then
+    same "$1" "exit 0 ${2:+upload=yes}" "exit $code $(<"$work/output")"
+  else
+    same "$1" "a summary with: $3" "$(<"$work/summary"), exit $code, $out"
+  fi
+}
+
+# The rules of the list itself are in ci/test-picture-list.sh.
+test_equal() {
+  local list=$work/list picture
+  fresh
+  mkdir "$report/pictures"
+  for picture in p01-TEST p02-TEST; do truncate -s 3000 "$report/pictures/${picture,,}.png"; done
+  GITHUB_RUN_ID=1 "$work/small/picture-list.sh" write "$report/pictures" "$list" >"$work/written"
+  echo TEST >>"$report/pictures/p02-test.png"
+  ask_upload "equal pictures do not count for the size" yes "may be uploaded. 1 of 2 pictures belong" "$list"
+  same "only the page that differs and the picture of the red test stay" "p02-test.png test-failed-1.png" \
+    "$(find "$report" -name '*.png' -printf '%f\n' | sort | xargs)"
+  ask_upload "no list of the pictures" yes "may be uploaded. No picture is left out: there is no list of master." "$work/no-list"
+  same "without a list the picture stays" yes "$([[ -f $report/pictures/p02-test.png ]] && echo yes)"
+  # It deleted one picture and then stopped.
+  fresh
+  mkdir "$report/pictures"
+  truncate -s 3000 "$report/pictures/p01-test.png" "$report/pictures/p02-test.png"
+  mv "$work/small/picture-list.sh" "$work/small/picture-list.good"
+  printf '#!/bin/sh\nrm "$2/p01-test.png"\nexit 2\n' >"$work/small/picture-list.sh"
+  chmod +x "$work/small/picture-list.sh"
+  ask_upload "a list script that stops does not stop the upload" yes \
+    "may be uploaded. The comparison with the pictures on master stopped, so some can be missing." "$list"
+  same "the picture of the red test stays also then" "p02-test.png test-failed-1.png" \
+    "$(find "$report" -name '*.png' -printf '%f\n' | sort | xargs)"
+  mv "$work/small/picture-list.good" "$work/small/picture-list.sh"
+  rm -rf "$report"
+  put "$report/.last-run.json" '{"status":"passed"}'
+  mkdir "$report/pictures"
+  truncate -s 3000 "$report/pictures/p01-test.png" "$report/pictures/p02-test.png"
+  ask_upload "a green run with only equal pictures" "" "TEST-what: nothing to upload. 2 of 2 pictures belong" "$list"
+  same "this is no warning" "" "$(grep -F '::warning' "$work/log" || true)"
+  rm -rf "$report"
+  put "$report/.last-run.json" '{"status":"passed"}'
+  ask_upload "a run without its pictures names them" "" "there are only hidden files. 0 of 0 pictures" "$list"
+  same "and it is a warning" 1 "$(grep -cF '::warning' "$work/log" || true)"
+}
+
+test_upload() {
+  mkdir "$work/small"
+  sed 's/^max_bytes=.*/max_bytes=5000/' "$guard" >"$work/small/report-guard.sh"
+  cp "$upload" "$work/small/report-upload.sh"
+  cp "$(dirname "$self")/picture-list.sh" "$work/small/"
+  chmod +x "$work/small/"*
+  fresh
+  ask_upload "the summary has the size" yes "TEST-what: 0.0 of 0 MB, may be uploaded."
+  fresh
+  truncate -s 5001 "$report/TEST-case/test-failed-1.png"
+  ask_upload "the summary says that the size is the reason" "" "No report was uploaded, reason: size."
+  fresh
+  mkdir -p "$report/pictures"
+  truncate -s 5001 "$report/pictures/TEST.png"
+  ask_upload "without the pictures the rest is uploaded" yes "may be uploaded. The pictures are left out"
+  same "the pictures are gone and those of the red test are there" "test-failed-1.png" \
+    "$(find "$report" -name '*.png' -printf '%f')"
+  fresh
+  mkdir "$report/pictures"
+  truncate -s 5001 "$report/pictures/TEST.png" "$report/TEST-case/test-failed-1.png"
+  ask_upload "a folder that is too big also without the pictures" "" "reason: size. The pictures are left out"
+  rm -rf "$report"
+  put "$report/.last-run.json" '{"status":"passed"}'
+  mkdir "$report/pictures"
+  truncate -s 5001 "$report/pictures/TEST.png"
+  ask_upload "a green run that is too big has nothing for the upload" "" "reason: size, and only pictures were there."
+  rm -rf "$report"
+  put "$report/.last-run.json" '{"status":"passed"}'
+  put "$report/.TEST/TEST.md" TEST
+  ask_upload "a folder with only hidden files" "" "reason: there are only hidden files."
+  fresh
+  mkdir "$report/pictures"
+  truncate -s 5001 "$report/pictures/TEST.png"
+  mkdir "$work/bin"
+  printf '#!/bin/sh\ncase "$*" in *pictures*) exit 1 ;; esac\nexec /bin/rm "$@"\n' >"$work/bin/rm"
+  chmod +x "$work/bin/rm"
+  PATH="$work/bin:$PATH" ask_upload "the pictures cannot be deleted" "" "reason: size, and the pictures cannot be deleted."
+  fresh
+  put "$report/TEST-case/error-context.md" "TEST $secret TEST"
+  mkdir -p "$report/pictures"
+  truncate -s 5001 "$report/pictures/TEST.png"
+  ask_upload "a secret in a folder that is too big" "" "No report was uploaded, reason: a finding"
+  same "a finding deletes nothing" 2 "$(find "$report" -name '*.png' -printf x | wc -c)"
+  fresh
+  put "$report/TEST-case/error-context.md" "TEST $secret TEST"
+  ask_upload "a finding is not the size" "" "No report was uploaded, reason: a finding"
+  test_equal
+  rm -rf "$report"
+  ask_upload "a check that did not run" "" "size not known. No report was uploaded, reason: the check did not run."
+}
+
+plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, sed command, "upload" for this script
 
 find_fault() { # as for "plant"
-  local copy out code=0
+  local copy out code=0 script=$guard
+  if [[ ${3:-} == upload ]]; then script=$upload; fi
   copy=$(mktemp "$work/copy.XXXXXX")
-  sed "$2" "$guard" >"$copy"
+  sed "$2" "$script" >"$copy"
   chmod +x "$copy"
-  if cmp -s "$copy" "$guard"; then
+  if cmp -s "$copy" "$script"; then
     echo "the sed command changed nothing"
     return
   fi
-  out=$(GUARD=$copy "$self" 2>&1) || code=$?
+  if [[ $script == "$upload" ]]; then
+    out=$(UPLOAD=$copy "$self" 2>&1) || code=$?
+  else
+    out=$(GUARD=$copy "$self" 2>&1) || code=$?
+  fi
   if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out"; then
     echo found
   else
@@ -233,7 +342,8 @@ test_addresses
 test_files
 test_zip
 test_no_check
-if [[ -z ${GUARD:-} ]]; then
+test_upload
+if [[ -z ${GUARD:-}${UPLOAD:-} ]]; then
   plant "a good report" 's/|^http:.*w3.*react/|^https:\/\/react/'
   plant "a secret inside a trace" 's/^  check_folder "$folder" zip .*/  :/'
   plant "a line of a key inside a trace" 's/>>"$work\/secrets" ||/| head -n 1 &/'
@@ -252,11 +362,29 @@ if [[ -z ${GUARD:-} ]]; then
   plant "an address that only starts like a good one" 's/localhost\$/localhost/'
   plant "a wrong file type" 's/|| found "$4" "file type.*/|| true/'
   plant "a link" 's/-L $file || ! -f $file/! -e $file/'
-  plant "a folder over the limit" 's/^max_bytes=.*/max_bytes=60000000/'
+  plant "a folder over the limit" 's/^max_bytes=.*/max_bytes=90000000/'
   plant "a small ZIP file with too much content" 's/^max_unpacked=.*/max_unpacked=900000000/'
   plant "a secret in a ZIP file with another name, inside a trace" 's/== 504b0304 /== 504b0304 \&\& $3 == *.zip /'
   plant "an empty report folder" 's/^\[\[ $checked -gt 0 \]\].*//'
   plant "a secret that is too short to search" 's/^      fail "a file of.*/      true/'
+  plant "the summary has the size" 's/^echo "report-guard: the folder has .*//'
+  plant "the summary says that the size is the reason" 's/^    reason=size$/    reason="a finding"/' upload
+  plant "without the pictures the rest is uploaded" 's/ && -d $2\/pictures / \&\& -z x /' upload
+  plant "the pictures are gone and those of the red test are there" 's/^  if rm -rf "$2\/pictures"/  if rm -rf "$2\/"*\/*.png/' upload
+  plant "a finding deletes nothing" 's/files checked, 1 findings/files checked/; s/checked\$/checked/' upload
+  plant "a secret in a folder that is too big" 's/^if \[\[ -z $reason \]\]/if true/' upload
+  plant "a check that did not run" 's/^    reason="the check did not run"/    reason=size/' upload
+  plant "a folder that is too big also without the pictures" 's/^    ask "$2" "$3"$/    reason=""/' upload
+  plant "a green run that is too big has nothing for the upload" 's/! has_file "$2"; then reason="size/false; then reason="size/' upload
+  plant "a folder with only hidden files" "s/ -name '\\.\\*' -prune -o//" upload
+  plant "the pictures cannot be deleted" 's/^  if rm -rf "$2.pictures"; then/  rm -rf "$2\/pictures"\n  if true; then/' upload
+  plant "equal pictures do not count for the size" 's/^if \[\[ $# -eq 4/if [[ $# -eq 9/' upload
+  plant "a list script that stops does not stop the upload" 's/^    note=" The comparison .*/    exit 1/' upload
+  plant "the picture of the red test stays also then" 's/^    note=" The comparison .*/&; rm -r "$2\/TEST-case"/' upload
+  plant "a green run with only equal pictures" 's/^  reason=equal$/  reason=TEST/' upload
+  plant "this is no warning" 's/^  reason=""$/  reason="TEST"/' upload
+  plant "a finding is not the size" 's/PIPESTATUS\[0\]/PIPESTATUS[1]/' upload
+  plant "a check that did not run" '$s/$/; exit 1/' upload
   fault_results
 fi
 

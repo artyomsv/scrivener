@@ -269,6 +269,62 @@ msgid "recovery_key.is_vault_code"
 msgstr "Das ist Ihr Tresorcode, nicht Ihr Wiederherstellungsschlüssel."
 
 #. js-lingui-explicit-id
+msgid "recovery_key.camera"
+msgstr "Bild der Kamera"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan"
+msgstr "Code scannen"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_long"
+msgstr "Code mit der Kamera scannen"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_stop"
+msgstr "Kamera ausschalten"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_help"
+msgstr "Halten Sie den QR-Code von Ihrem Papier vor die Kamera. Das Bild bleibt in diesem Browser. Nach 1 Minute schaltet sich die Kamera aus."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_other"
+msgstr "Das ist ein anderer Code. Nehmen Sie den auf dem Papier mit Ihrem Wiederherstellungsschlüssel."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_found"
+msgstr "Der Schlüssel vom Papier steht in den Feldern. Die Kamera ist aus."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_stopped"
+msgstr "Die Kamera ist aus."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_hidden"
+msgstr "Die Kamera hat sich ausgeschaltet, weil diese Seite nicht sichtbar war."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_time_over"
+msgstr "In 1 Minute wurde kein Schlüssel gefunden. Die Kamera ist aus. Versuchen Sie es mit mehr Licht, oder tippen Sie den Schlüssel ab."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_refused"
+msgstr "Der Browser gibt dieser Seite die Kamera nicht frei. Tippen Sie den Schlüssel ab, oder erlauben Sie die Kamera in den Einstellungen des Browsers."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_no_camera"
+msgstr "Dieses Gerät hat keine Kamera, die der Browser nutzen kann. Tippen Sie den Schlüssel ab."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_failed"
+msgstr "Die Kamera geht gerade nicht. Vielleicht nutzt sie ein anderes Programm. Tippen Sie den Schlüssel ab, oder versuchen Sie es noch einmal."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_not_loaded"
+msgstr "Der Teil für die Kamera konnte nicht geladen werden. Tippen Sie den Schlüssel ab, oder laden Sie diese Seite neu."
+
+#. js-lingui-explicit-id
 msgid "fresh.title"
 msgstr "Bestätigen Sie mit Ihrem Schlüssel"
 

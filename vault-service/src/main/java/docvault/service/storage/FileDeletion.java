@@ -28,7 +28,8 @@ public class FileDeletion {
      * Marks the files of an upload. The caller deletes their data keys in the same transaction.
      *
      * @param age a write that is not older than this stays, because S3 could still get its file
-     *     after the deletion. Its last transaction fails, and then it is given up
+     *     after the deletion. Its last transaction fails, and then it is given up. From then on it
+     *     waits for {@link ObjectStore#LONGEST_WRITE}, and this deletion does not make it shorter
      */
     public List<ObjectId> mark(Tx tx, VaultRef vault, UUID upload, Duration age) {
         return files.mark(tx, vault, upload, age);

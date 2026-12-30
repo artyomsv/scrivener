@@ -313,6 +313,18 @@ msgid "error.key_change_running"
 msgstr "New keys are being set. Try again in a few minutes."
 
 #. js-lingui-explicit-id
+msgid "error.key_change_stopped"
+msgstr "The change of the keys has stopped. Nothing was deleted, and your keys work. You cannot change a key now. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "error.old_key_missing"
+msgstr "This entry cannot be read now, so it cannot be changed. Nothing was deleted. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "error.vault_content_damaged"
+msgstr "The name and the persons of your vault cannot be read. Enter them again and save. Then change the key again. Do not lock the vault before that."
+
+#. js-lingui-explicit-id
 msgid "error.used_in_frozen_return"
 msgstr "A frozen return uses this."
 
@@ -414,7 +426,7 @@ msgstr "The content is not PDF, JPEG or PNG."
 
 #. js-lingui-explicit-id
 msgid "failure.file_has_password"
-msgstr "The PDF has a password. Save it without a password and send it again."
+msgstr "The PDF, or a file inside it, has a password or is locked against changes. Save it as a new PDF without this lock and send the new file."
 
 #. js-lingui-explicit-id
 msgid "failure.file_damaged"
@@ -675,6 +687,10 @@ msgstr "Leave without saving?"
 #. js-lingui-explicit-id
 msgid "form.leave_text"
 msgstr "Your input on this page will be lost."
+
+#. js-lingui-explicit-id
+msgid "form.saved_first"
+msgstr "This is saved first. Then you go on."
 
 #. js-lingui-explicit-id
 msgid "form.entry_refused"
@@ -1007,6 +1023,14 @@ msgstr "No connection."
 #. js-lingui-explicit-id
 msgid "notice.no_connection_help"
 msgstr "The page shows the last state that the app knows."
+
+#. js-lingui-explicit-id
+msgid "notice.no_connection_since"
+msgstr "The state is from {time}."
+
+#. js-lingui-explicit-id
+msgid "notice.no_new_data"
+msgstr "The app gets no new data now."
 
 #. js-lingui-explicit-id
 msgid "privacy.back"
