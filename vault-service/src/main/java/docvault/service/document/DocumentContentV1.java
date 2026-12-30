@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * The content of a document (part 02, section 9; part 05, section 8.1).
@@ -92,12 +93,14 @@ public record DocumentContentV1(
             Optional<Instant> decidedAt) {
 
         /** Why the two are a pair. */
+        @Schema(name = "DuplicateKind")
         public enum Kind {
             SAME_FILE,
             SAME_PAPER
         }
 
         /** What the person said. */
+        @Schema(name = "DuplicateDecision")
         public enum Decision {
             SAME,
             DIFFERENT

@@ -225,11 +225,18 @@ export function KeysPage(): ReactElement {
   const hold = useHold();
   const isOpen = me !== undefined && hold(me).appState === "OPEN";
   const { data, error, refetch } = useQuery(keysQuery(isOpen));
-  function readAgain(): void {
-    void refetch();
+  async function readAgain(): Promise<boolean> {
+    const { isSuccess } = await refetch();
+    return isSuccess;
   }
   if (data === undefined) {
-    return <NoKeys error={error} isOpen={isOpen} onTryAgain={readAgain} />;
+    return (
+      <NoKeys
+        error={error}
+        isOpen={isOpen}
+        onTryAgain={() => void readAgain()}
+      />
+    );
   }
   const { methods } = data;
   const onReadAgain = error === null ? undefined : readAgain;

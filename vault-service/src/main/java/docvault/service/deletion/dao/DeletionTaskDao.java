@@ -67,6 +67,11 @@ public class DeletionTaskDao {
                     + OF_MINE
                     + " AND state = 'PLANNED' AND step = 'NEW' AND due_at <= now()";
 
+    private static final String IS_LATE =
+            "SELECT due_at < now() - make_interval(secs => ?) FROM vault.deletion_task"
+                    + OF_MINE
+                    + " AND state IN ('PLANNED', 'RUNNING')";
+
     /** The end of the task when the entry is in the list. Else the entry is left. */
     private static final String OBJECTS_GONE =
             """
@@ -169,6 +174,18 @@ public class DeletionTaskDao {
     /** False when the task is cancelled, not due or already started. */
     public boolean startRows(Tx tx, UUID task) {
         return change(tx, START_ROWS, task);
+    }
+
+    /** True when the time of an open task came longer ago than this. */
+    public boolean isLate(Tx tx, UUID task, Duration age) {
+        return tx.one(
+                        IS_LATE,
+                        statement -> {
+                            statement.setDouble(1, (double) age.toSeconds());
+                            statement.setObject(2, task);
+                        },
+                        row -> row.getBoolean(1))
+                .orElse(false);
     }
 
     /**
