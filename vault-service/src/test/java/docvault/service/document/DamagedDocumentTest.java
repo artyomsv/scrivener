@@ -122,6 +122,34 @@ class DamagedDocumentTest {
                         .getList());
     }
 
+    /** A new name would write over a content that the operator can perhaps still save. */
+    @ParameterizedTest
+    @ValueSource(strings = {BROKEN_CONTENT, BROKEN_KEY, LOST_KEY, NEWER_CONTENT})
+    void aDocumentThatDoesNotOpenGetsNoNewName(String damage) throws Exception {
+        Ids damaged = users.asUser(sub, DocumentRows::add);
+        change(damage, "document", damaged.document());
+
+        assertNoNewName(damaged);
+    }
+
+    /** The answer needs the upload, so nothing is written without it. */
+    @Test
+    void aDocumentOfADamagedUploadGetsNoNewName() throws Exception {
+        Ids damaged = users.asUser(sub, DocumentRows::add);
+        change(BROKEN_CONTENT, "upload", damaged.upload());
+
+        assertNoNewName(damaged);
+    }
+
+    private void assertNoNewName(Ids damaged) throws Exception {
+        List<String> before = users.asUser(sub, DocumentRows::stored);
+        String wanted = "{\"version\": 1, \"name\": \"TEST-new\"}";
+
+        assertRefused(500, "internal_error", browser.change(damaged.document(), wanted));
+
+        assertEquals(before, users.asUser(sub, DocumentRows::stored));
+    }
+
     /** The document keeps its name. Only what the upload says is missing. */
     @ParameterizedTest
     @ValueSource(strings = {BROKEN_CONTENT, BROKEN_KEY, LOST_KEY})

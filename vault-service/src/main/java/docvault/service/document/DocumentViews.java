@@ -56,6 +56,13 @@ class DocumentViews {
                 });
     }
 
+    /** The content to change. A document that does not open is refused, and the log says it. */
+    DocumentContentV1 content(OpenVault open, LockedDocument stored) {
+        OpenedRecord<DocumentContentV1> content = look(open, stored);
+        report(DOCUMENT, content);
+        return content.orRefuse();
+    }
+
     private OpenedRecord<DocumentContentV1> look(OpenVault open, LockedDocument stored) {
         return records.lookBelow(open, DOCUMENT, stored.record(), stored.uploadId().value());
     }

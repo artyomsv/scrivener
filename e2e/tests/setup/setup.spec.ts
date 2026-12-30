@@ -45,6 +45,13 @@ test(
     // The search for the whole code does not see the 9 parts of the sheet.
     await expect(sheet(page)).toContainText(/(?:[0-9A-HJKMNP-TV-Z]{4}\s*){9}/);
     expect(await vaultCode.places()).toEqual(["field"]);
+    await expect(
+      page.getByRole("heading", { name: "For your password app" }),
+    ).toBeVisible();
+    await expect(newCodeField(page)).toHaveAttribute("type", "password");
+    await expect(
+      page.getByRole("button", { name: "Show the vault code" }),
+    ).toHaveCount(0);
     await expect(stepHeading(page, SAVE)).toBeFocused();
     expect(paths.calls).toEqual(["POST /api/vault", "POST /api/vault/methods"]);
 

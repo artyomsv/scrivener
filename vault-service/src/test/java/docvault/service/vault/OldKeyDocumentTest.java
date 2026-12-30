@@ -92,6 +92,25 @@ class OldKeyDocumentTest {
         assertEquals(200, browser.document(whole.document()).statusCode());
     }
 
+    /**
+     * The operator can perhaps still save the old content, so a new name does not write over it.
+     */
+    @Test
+    void onlyADocumentWithItsKeyGetsANewName() throws Exception {
+        user.change(BROKEN_KEY.formatted("document", lost.document()));
+        String wanted = "{\"version\": 1, \"name\": \"TEST-new\"}";
+        List<String> before = stored();
+
+        assertRefused(409, "old_key_missing", browser.change(lost.document(), wanted));
+
+        assertEquals(before, stored());
+        assertEquals(200, browser.change(whole.document(), wanted).statusCode());
+    }
+
+    private List<String> stored() {
+        return users.users.connection.asUser(user.sub, DocumentRows::stored);
+    }
+
     /** The document itself opens, so it keeps its name. */
     @Test
     void anUploadWithoutItsOldKeyIsNotDamaged() throws Exception {

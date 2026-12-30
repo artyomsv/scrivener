@@ -55,6 +55,16 @@
   font-family: var(--font-mono);
 }
 
+/* The words below the picture are never wider than it. */
+.picture {
+  display: grid;
+  width: min-content;
+  margin: 0;
+  font-size: var(--text-sm);
+  gap: var(--space-2);
+  line-height: 1.35;
+}
+
 .qr {
   display: block;
   width: 9rem;
@@ -68,7 +78,7 @@
   display: none;
 }
 
-.phone .large {
+.phone .large .qr {
   width: 11rem;
   height: 11rem;
 }

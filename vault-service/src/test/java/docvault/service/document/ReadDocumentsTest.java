@@ -159,7 +159,7 @@ class ReadDocumentsTest {
         assertEquals(expected, view);
     }
 
-    private static DocumentContentV1 everyField(UUID upload, UUID person, UUID other) {
+    static DocumentContentV1 everyField(UUID upload, UUID person, UUID other) {
         List<BigDecimal> box =
                 List.of(
                         new BigDecimal("0.1"),
