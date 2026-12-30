@@ -126,9 +126,14 @@ export async function openLogin(
   if (language === "de") {
     await page.getByRole("button", { name: "Deutsch", exact: true }).click();
   }
-  await page
-    .getByRole("link", { name: LOGIN_WORDS[language].logIn, exact: true })
-    .click();
+  const words = LOGIN_WORDS[language];
+  await page.getByRole("link", { name: words.logIn, exact: true }).click();
+  // The whole login page, with its styles. A press before that stops their download, and Chromium writes an
+  // error line about a style without a type.
+  await expect(
+    page.getByRole("textbox", { name: words.user, exact: true }),
+  ).toBeVisible();
+  await page.waitForLoadState("load");
 }
 
 export async function sendPassword(
