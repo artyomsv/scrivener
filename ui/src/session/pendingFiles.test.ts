@@ -128,6 +128,33 @@ describe("the queue", () => {
     expect(new Set(keysOfCalls()).size).toBe(4);
   });
 
+  it("a file that the page has refused is in the list, and nothing sends it", async () => {
+    const problem = { status: 0, code: "file_empty" };
+    const [bad, good] = ["TEST-1.pdf", "TEST-2.pdf"].map(
+      (name) => new File(["TEST"], name),
+    );
+    if (bad === undefined || good === undefined) throw new Error("No file");
+    sendFiles(
+      [
+        { file: bad, problem },
+        { file: good, mediaType: "application/pdf" },
+      ],
+      MARK,
+    );
+    await wait();
+    expect(states()).toEqual(["REFUSED", "SENDING"]);
+    expect(pendingFiles()[0]?.problem).toEqual(problem);
+    expect(announcements().map(({ body }) => body)).toEqual([
+      expect.stringContaining("TEST-2.pdf"),
+    ]);
+    expect(countUnsent(pendingFiles())).toBe(1);
+    // It is no waiting file, so a lock does not start it.
+    setLockedPage({ isLocked: true });
+    endPageLock();
+    await wait();
+    expect(announcements()).toHaveLength(1);
+  });
+
   it("only the first request of an import counts as an action of the user", async () => {
     choose(4);
     await wait();
@@ -374,6 +401,30 @@ describe("a long pause of the service", () => {
     expect(states()).toEqual(["SENDING", "SENDING", "SENDING", "SENT"]);
   });
 
+  it("keeps the real wait, which can be longer than Retry-After", async () => {
+    choose(1);
+    await wait();
+    // Its own 5, 10, 20 and 40 seconds are shorter than the 60 of the service, and 80 and 160 are longer.
+    for (const seconds of [60, 60, 60, 60, 80, 160]) {
+      const before = contentCalls().length;
+      newestCall().answer(
+        429,
+        { code: "too_many_requests" },
+        { "Retry-After": "60" },
+      );
+      await wait();
+      expect(pendingFiles()[0]).toMatchObject({
+        state: "LOST",
+        restSeconds: seconds,
+      });
+      await wait(seconds * 1000 - 1);
+      expect(contentCalls()).toHaveLength(before);
+      await wait(1);
+      expect(contentCalls()).toHaveLength(before + 1);
+      expect(pendingFiles()[0]?.restSeconds).toBeUndefined();
+    }
+  });
+
   it("a pause of 30 seconds keeps the place", async () => {
     choose(4);
     await wait();
@@ -453,6 +504,49 @@ describe("NFR-11: a tab that wakes up before it hears of another login", () => {
     await wait(1);
     expect(pendingFiles()).toEqual([]);
     expect(announcements()).toHaveLength(0);
+  });
+
+  it("says that a file is not sent after three answers that came too late", async () => {
+    for (let time = 0; time < 3; time += 1) {
+      answerLater({ loginMark: MARK }, 6000);
+    }
+    choose(1);
+    await wait(17_999);
+    expect(states()).toEqual(["SENDING"]);
+    await wait(1);
+    expect(states()).toEqual(["LOST"]);
+    expect(pendingFiles()[0]?.problem?.code).toBe("network");
+    expect(questions()).toBe(3);
+    expect(announcements()).toHaveLength(0);
+    // The line is fast again.
+    await wait(1000);
+    expect(states()).toEqual(["SENDING"]);
+    expect(announcements()).toHaveLength(1);
+  });
+
+  it("one file that hears of another login ends all files", async () => {
+    choose(6);
+    await wait();
+    contentCalls()[0]?.answer(200, {});
+    contentCalls()[1]?.answer(422, { code: "file_type_refused" });
+    await wait(5000);
+    expect(states()).toEqual([
+      "SENT",
+      "REFUSED",
+      "SENDING",
+      "SENDING",
+      "SENDING",
+      "WAITING",
+    ]);
+    // Only this one asks. The other two are on their way, and no message has come.
+    newestCall().lose();
+    logIn("TEST-mark-b");
+    await wait(1000);
+    expect(pendingFiles()).toEqual([]);
+    expect(wereFilesOfOtherLogin()).toBe(true);
+    expect(runningCalls()).toEqual([]);
+    await wait(HOUR);
+    expect(announcements()).toHaveLength(5);
   });
 
   it("asks again after the question about an old upload", async () => {

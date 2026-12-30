@@ -14,6 +14,7 @@ const GROUPS = {
   unlock: /^(?:unlock|vault_code|recovery_key|fresh)\./,
   setup: /^(?:setup|stepper)\./,
   settings: /^(?:settings|keys)\./,
+  documents: /^upload\./,
 };
 const IMPORT = /\bfrom "(\.[^"]+)"|^import "(\.[^"]+)"/gm;
 /** The first characters of a key in quotes, also of one that the code puts together. */
@@ -94,13 +95,22 @@ describe("a text is there before a page shows it", () => {
     [
       "the unlock page",
       chunkOf("app/unlock/unlock.ts"),
-      [GROUPS.setup, GROUPS.settings],
+      [GROUPS.setup, GROUPS.settings, GROUPS.documents],
     ],
-    ["the set-up", chunkOf("app/setup/setup.ts"), [GROUPS.settings]],
+    [
+      "the set-up",
+      chunkOf("app/setup/setup.ts"),
+      [GROUPS.settings, GROUPS.documents],
+    ],
     [
       "the settings",
       chunkOf("app/settings/settings.ts"),
-      [GROUPS.unlock, GROUPS.setup],
+      [GROUPS.unlock, GROUPS.setup, GROUPS.documents],
+    ],
+    [
+      "the upload panel",
+      chunkOf("features/documents/UploadPanel.tsx"),
+      [GROUPS.unlock, GROUPS.setup, GROUPS.settings],
     ],
   ])("in %s", (_title, files, groups) => {
     const found = files.flatMap((file) =>

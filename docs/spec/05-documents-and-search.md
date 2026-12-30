@@ -84,7 +84,7 @@ A document is useful without AI. Without the consent `READ_UPLOADS`, the way end
 | JPEG | `image/jpeg` | `FF D8 FF` at the start | One page. The turn mark of the camera is applied |
 | PNG | `image/png` | `89 50 4E 47 0D 0A 1A 0A` at the start | One page. Only the first picture of an animated file |
 
-All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says: "Set the camera to JPEG, or send a PDF." If a phone browser changes HEIC to JPEG by itself: not verified.
+All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says how to send the photo (08, page P05). If a phone browser changes HEIC to JPEG by itself: not verified.
 
 The test in `vault-service` looks only at first bytes. It parses nothing. The full test of the type runs in the sandbox (section 5).
 
