@@ -26,6 +26,11 @@ test(
     const second = await page.context().newPage();
     await openDocument(second);
     await page.goto("/activity");
+    // Firefox writes an error line for a font whose download stops, because the tab leaves the page.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Activity",
+    );
+    await page.evaluate(() => document.fonts.ready.then(() => null));
     await openDocument(page);
     await page.getByRole("button", { name: "Lock now" }).first().click();
     await Promise.all(
