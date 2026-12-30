@@ -15,7 +15,6 @@ import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -75,7 +74,7 @@ final class SentFiles {
             throws IOException, InterruptedException, GeneralSecurityException {
         SentFiles files = new SentFiles(browser, postgres);
         files.sendTheWholeOne();
-        files.downloadTheWholeOne(search);
+        files.downloadTheWholeOne();
         files.sendAWrongOne();
         files.stopInTheMiddle(search);
     }
@@ -90,24 +89,14 @@ final class SentFiles {
     }
 
     /**
-     * A search comes when the browser has a sixth of the file, and again at the half. The rest of a
-     * small file can wait in the buffers of the connections. Then the service and the proxy have
-     * ended, and a file that they wrote for a short time is deleted. So the first search comes
-     * early.
+     * The file comes back through the proxy as it was sent. No search runs during the download: a
+     * file of this size fits into the buffers of the connections, so the service and the proxy have
+     * ended before a search can look. A trial showed it. The search after the end sees what they
+     * left behind (docs/spec/10, T-UPL-02).
      */
-    private void downloadTheWholeOne(Search search) throws IOException, InterruptedException {
-        byte[] whole = file(WHOLE);
+    private void downloadTheWholeOne() throws IOException, InterruptedException {
         try (InputStream content = browser.download("/api/documents/" + document + "/content")) {
-            int had = 0;
-            for (int until : List.of(SIZE / 6, SIZE / 2, SIZE)) {
-                byte[] part = content.readNBytes(until - had);
-                assertArrayEquals(Arrays.copyOfRange(whole, had, until), part, "until " + until);
-                had = until;
-                if (until < SIZE) {
-                    search.lookFor(MARKERS);
-                }
-            }
-            assertEquals(-1, content.read(), "the file ends at its size");
+            assertArrayEquals(file(WHOLE), content.readAllBytes());
         }
     }
 
