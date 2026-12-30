@@ -214,6 +214,7 @@ extra ci/test-release-check.sh     self-tests-release
 extra ci/release-pr.sh             self-tests-release
 extra ci/release-tag.sh            self-tests-release
 extra ci/release-tools.sh          self-tests-release
+extra ci/release-practice.*        self-tests-release
 extra ci/test-release-scripts.sh   self-tests-release
 extra ci/release-verify.sh         self-tests-release
 extra ci/image-scan.*              self-tests-release

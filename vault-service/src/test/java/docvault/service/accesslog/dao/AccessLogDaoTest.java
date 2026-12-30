@@ -1,7 +1,9 @@
 package docvault.service.accesslog.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.accesslog.AccessAction;
@@ -64,6 +66,28 @@ class AccessLogDaoTest {
             DAO.add(tx, opened);
 
             assertEquals(List.of(opened), events(DAO.page(tx, ALL)));
+        });
+    }
+
+    /** One more line for another action, record, session or user. */
+    @Test
+    void aLineIsFoundByAllOfItsParts() {
+        UUID record = UUID.randomUUID();
+        UUID session = UUID.randomUUID();
+        AccessEvent opened = event(AccessAction.DOCUMENT_OPENED, record, session);
+
+        rolledBack(tx -> {
+            assertFalse(DAO.has(tx, opened));
+            DAO.add(tx, opened);
+
+            assertTrue(DAO.has(tx, opened));
+            assertFalse(DAO.has(tx, event(AccessAction.DOCUMENT_DELETED, record, session)));
+            assertFalse(
+                    DAO.has(tx, event(AccessAction.DOCUMENT_OPENED, UUID.randomUUID(), session)));
+            assertFalse(
+                    DAO.has(tx, event(AccessAction.DOCUMENT_OPENED, record, UUID.randomUUID())));
+            actAs(tx, B);
+            assertFalse(DAO.has(tx, opened));
         });
     }
 
@@ -135,15 +159,19 @@ class AccessLogDaoTest {
 
     /** A new method needs a decision in part 02, section 5. */
     @Test
-    void theDaoHasOnlyAddAndPage() {
+    void theDaoHasNoOtherMethod() {
         assertEquals(
-                List.of("add", "page"),
+                List.of("add", "has", "page"),
                 Arrays.stream(AccessLogDao.class.getDeclaredMethods())
                         .filter(method -> !method.isSynthetic())
                         .filter(method -> !Modifier.isPrivate(method.getModifiers()))
                         .map(Method::getName)
                         .sorted()
                         .toList());
+    }
+
+    private static AccessEvent event(AccessAction action, UUID record, UUID session) {
+        return new AccessEvent(action, Optional.empty(), Optional.of(record), Optional.of(session));
     }
 
     /** The app may delete no line, so a test ends without a commit. It starts as user A. */

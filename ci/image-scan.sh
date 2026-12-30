@@ -71,14 +71,16 @@ check_programs() {
     [[ $image == base || $image == foreign ]] || grep -qxF -- "$image" <<<"$images" || fail "ci/image-programs: there is no image '$image'"
   done <"$work/programs"
   while read -r base program; do
+    # An empty name would fit each row below.
+    [[ -n $program ]] || fail "ci/image-programs: the row of the base '$base' has no program"
     found=0
     while read -r image; do
       found=1
-      grep -qE "^$image +$program +" "$work/programs" || fail "ci/image-programs: $image has no row for $program"
+      grep -qE "^${image}[[:space:]]+${program}[[:space:]]+" "$work/programs" || fail "ci/image-programs: $image has no row for $program"
     done < <(awk -v base="\"target:$base\"" '/^target "/ { gsub(/"/, "", $2); name = $2 } index($0, base) { print name }' \
       deploy/images/docker-bake.hcl)
     [[ $found -eq 1 ]] || fail "ci/image-programs: no image stands on the base '$base'"
-  done < <(sed -nE 's/^base +//p' "$work/programs")
+  done < <(awk '$1 == "base" { $1 = ""; sub(/^ /, ""); print }' "$work/programs")
 }
 
 # Prints a parts list with the programs of an image, or nothing when it has none. Bitnami writes the fourth

@@ -72,6 +72,14 @@ test(
     await expect(page.getByRole("banner")).toContainText("Not sure if locked");
     await expectNowhere(page, "Vault locked");
     expect(await pageFaults(page, "P03")).toEqual([]);
+    // With a fixed time the pictures of two runs are equal. Only the text changes, so React keeps its nodes.
+    await main.evaluate((element) => {
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const { currentNode: text } = texts;
+        text.nodeValue = (text.nodeValue ?? "").replace(/\d\d:\d\d/, "00:00");
+      }
+    });
     // The reference has no state for it, so it stands beside the normal state.
     expect(
       await compareWithReference(page, "p03", "ready", "lock-failed"),

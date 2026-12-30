@@ -13,6 +13,7 @@ public enum Route {
     AUTH_LOGOUT("/api/auth/logout"),
     ME("/api/me"),
     ACCOUNT("/api/account"),
+    ACCOUNT_DELETION("/api/account/deletion"),
     PUBLIC_CONFIG("/api/public-config"),
     AI_PROVIDERS("/api/ai/providers"),
     CHANGES("/api/changes"),
@@ -29,7 +30,12 @@ public enum Route {
     PERIODS("/api/periods"),
     PERIOD("/api/periods/{periodId}"),
     UPLOADS("/api/uploads"),
+    UPLOAD("/api/uploads/{uploadId}"),
     UPLOAD_CONTENT("/api/uploads/{uploadId}/content"),
+
+    /** Before the next one, because its path has the form of an ID too. */
+    DOCUMENT_QUERY("/api/documents/query"),
+    DOCUMENT("/api/documents/{documentId}"),
     PERIOD_FILING("/api/periods/{periodId}/filing"),
     FILING("/api/filings/{filingId}"),
     INTERNAL_CLAIM("/internal/jobs/claim"),
