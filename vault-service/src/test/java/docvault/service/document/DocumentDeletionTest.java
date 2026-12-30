@@ -30,6 +30,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * A person deletes a document or an upload over HTTP (docs/spec/05, section 19.2). The test of part
@@ -206,19 +208,20 @@ class DocumentDeletionTest {
     }
 
     /** Else the round that starts at once finds no task, and the file waits for the next one. */
-    @Test
-    void theWakeUpComesAfterTheEndOfTheTransaction() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void theWakeUpComesAfterTheEndOfTheTransaction(boolean isUpload) throws Exception {
         String upload = browser.stored();
         String document = documentOf(upload);
-        String second = browser.stored();
         List<String> seen = new CopyOnWriteArrayList<>();
-
         gone.round = () -> seen.add(state(upload));
-        assertGone(browser.deleteDocument(document, 1, true));
-        gone.round = () -> seen.add(state(second));
-        assertGone(browser.deleteUpload(second, 2, 1));
 
-        assertEquals(List.of(GONE, GONE), seen);
+        assertGone(
+                isUpload
+                        ? browser.deleteUpload(upload, 2, 1)
+                        : browser.deleteDocument(document, 1, true));
+
+        assertEquals(List.of(GONE), seen);
     }
 
     @Test
