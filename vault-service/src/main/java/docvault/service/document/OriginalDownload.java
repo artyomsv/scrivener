@@ -41,9 +41,9 @@ final class OriginalDownload implements StreamingOutput {
 
     @Override
     public void write(OutputStream browser) throws IOException {
-        InputStream content = downloads.open(document, file);
         Path copy = Files.createTempFile("TEST-fault", ".tmp");
-        try (OutputStream disk = Files.newOutputStream(copy)) {
+        try (InputStream content = downloads.open(document, file);
+                OutputStream disk = Files.newOutputStream(copy)) {
             byte[] part = new byte[PART];
             long left = bytes;
             for (int got = next(content, part); got != -1; got = next(content, part)) {
@@ -52,14 +52,11 @@ final class OriginalDownload implements StreamingOutput {
                     throw changed(new IOException("the file is longer than its record says"));
                 }
                 disk.write(part, 0, got);
-                disk.flush();
                 send(browser, part, got);
             }
             if (left > 0) {
                 throw changed(new IOException("the file is shorter than its record says"));
             }
-        } finally {
-            Files.delete(copy);
         }
     }
 
@@ -67,7 +64,7 @@ final class OriginalDownload implements StreamingOutput {
         try {
             return content.read(part);
         } catch (ObjectStoreException e) {
-            throw changed(new IOException(e));
+            throw refusal(ErrorCode.SERVICE_UNAVAILABLE, e);
         } catch (IOException e) {
             throw changed(e);
         }

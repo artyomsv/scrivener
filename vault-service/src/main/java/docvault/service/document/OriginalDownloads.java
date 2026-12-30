@@ -71,7 +71,7 @@ class OriginalDownloads {
                             .map(stored -> records.open(open, UPLOAD, stored.record()))
                             .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
                 });
-        if (upload.readingState() == ReadingState.BLOCKED && upload.objectId().isEmpty()) {
+        if (upload.readingState() == ReadingState.BLOCKED) {
             throw new Refusal(ErrorCode.STATE_CONFLICT);
         }
         ObjectId file =
