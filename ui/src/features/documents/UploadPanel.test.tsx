@@ -5,8 +5,12 @@ import { connectSession } from "../../api/sessionPort";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import type { Language } from "../../i18n/language";
 import { endPageLock } from "../../session/lockedPage";
-import { openPeriod } from "../../session/openPeriod";
-import { dropPendingFiles, sendFiles } from "../../session/pendingFiles";
+import { endOpenPeriod, openPeriod } from "../../session/openPeriod";
+import {
+  dropPendingFiles,
+  pendingFiles,
+  sendFiles,
+} from "../../session/pendingFiles";
 import { contentCalls, fakeUploads } from "../../test/fakeUploads";
 import { renderWithText } from "../../test/renderWithText";
 import { UploadPanel } from "./UploadPanel";
@@ -75,6 +79,29 @@ async function choose(...files: File[]): Promise<void> {
   if (input === null) throw new Error("There is no field for files");
   await act(async () => {
     fireEvent.change(input, { target: { files } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+/** What the browser gives for a dropped folder. */
+const FOLDER = {
+  kind: "file",
+  webkitGetAsEntry: () => ({
+    isFile: false,
+    isDirectory: true,
+    name: "TEST-folder",
+  }),
+};
+
+function dropped(file: File): object {
+  return { kind: "file", getAsFile: () => file };
+}
+
+async function drop(...items: object[]): Promise<void> {
+  const area = screen.getByRole("heading", { level: 3 }).parentElement;
+  if (area === null) throw new Error("There is no drop area");
+  await act(async () => {
+    fireEvent.drop(area, { dataTransfer: { types: [], items } });
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
@@ -195,15 +222,84 @@ it("takes no file of too many, and says the limit at the top", async () => {
   ).toBeNull();
 });
 
-it("a full vault stands at the top and beside its file", async () => {
-  refusal = "vault_full";
+it.each([
+  ["en", "Not sent.", "Your vault is full. No more files fit."],
+  [
+    "de",
+    "Nicht gesendet.",
+    "Ihr Tresor ist voll. Es passen keine weiteren Dateien hinein.",
+  ],
+] as const)(
+  "a full vault stands at the top and beside its file, and names nothing that the app cannot do: %s",
+  async (language, notSent, sentence) => {
+    refusal = "vault_full";
+    await open(language);
+    await choose(pdf("TEST.pdf"));
+    await screen.findByText(`${notSent} ${sentence}`);
+    screen.getByText(sentence, { selector: "strong" });
+    // The app has no delete of a document and no export yet.
+    expect(document.body.textContent).not.toMatch(/delet|export|lösch/i);
+  },
+);
+
+it("too many open uploads at the service: the row does not name the limit of one choice", async () => {
+  refusal = "too_many_files";
   await open();
   await choose(pdf("TEST.pdf"));
-  const sentence =
-    "Your vault is full. Delete documents, or export and delete old years.";
-  await screen.findByText(`Not sent. ${sentence}`);
-  screen.getByText(sentence, { selector: "strong" });
+  await screen.findByText(
+    "Not sent. Too many of your files are still on their way. Choose this file again later.",
+  );
+  expect(document.body.textContent).not.toMatch(/Max \d+ files at once\./);
 });
+
+it("NFR-11: a lock during the read of the first bytes takes no file", async () => {
+  await open();
+  const read = Promise.withResolvers<ArrayBufferLike>();
+  const file = pdf("CANARY-name.pdf");
+  Object.defineProperty(file, "slice", {
+    value: () => ({ arrayBuffer: () => read.promise }),
+  });
+  await choose(file);
+  // A lock. Another person can unlock in another tab before the device has read the file.
+  endOpenPeriod();
+  await act(async () => {
+    read.resolve(new TextEncoder().encode("%PDF-").buffer);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(pendingFiles()).toEqual([]);
+  expect(document.body.textContent).not.toContain("CANARY-name");
+});
+
+it("a dropped file is taken", async () => {
+  await open();
+  await drop(dropped(pdf("TEST-1.pdf")));
+  await vi.waitFor(() => {
+    expect(rows()).toHaveLength(1);
+  });
+  expect(rows()[0]).toContain("TEST-1.pdf");
+});
+
+it.each([
+  ["en", "Nothing was taken. Only files can be put here, no folders."],
+  [
+    "de",
+    "Nichts wurde übernommen. Hier sind nur Dateien möglich, keine Ordner.",
+  ],
+] as const)(
+  "a drop of only a folder says that nothing was taken: %s",
+  async (language, sentence) => {
+    await open(language);
+    await drop(FOLDER);
+    await screen.findByText(sentence);
+    expect(rows()).toEqual([]);
+    // A folder beside a file is left out without a word, and the next good choice takes the text away.
+    await drop(FOLDER, dropped(pdf("TEST-1.pdf")));
+    await vi.waitFor(() => {
+      expect(rows()).toHaveLength(1);
+    });
+    expect(screen.queryByText(sentence)).toBeNull();
+  },
+);
 
 it("removes a file and keeps the focus in the list", async () => {
   await open();

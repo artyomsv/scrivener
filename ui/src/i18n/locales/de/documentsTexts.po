@@ -115,3 +115,15 @@ msgstr "Noch nicht gesendet. Der Speicher wird gerade frei. Die Seite versucht e
 #. js-lingui-explicit-id
 msgid "upload.no_list"
 msgstr "Die Liste Ihrer Dokumente ist noch nicht fertig. Sie können jetzt Dokumente hochladen."
+
+#. js-lingui-explicit-id
+msgid "upload.vault_full"
+msgstr "Ihr Tresor ist voll. Es passen keine weiteren Dateien hinein."
+
+#. js-lingui-explicit-id
+msgid "upload.too_many_open"
+msgstr "Zu viele Ihrer Dateien sind noch unterwegs. Wählen Sie diese Datei später noch einmal."
+
+#. js-lingui-explicit-id
+msgid "upload.nothing"
+msgstr "Nichts wurde übernommen. Hier sind nur Dateien möglich, keine Ordner."

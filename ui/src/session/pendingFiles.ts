@@ -42,6 +42,8 @@ export interface PendingFile {
   sentBytes: number;
   /** Why it is "LOST" or "REFUSED". The code "file_changed" is only of this page. */
   problem?: ApiError | undefined;
+  /** How long the queue waits before the next try of a file that rests. It can be longer than `Retry-After`. */
+  restSeconds?: number | undefined;
 }
 
 /** "RESTS": it waits for the service, and another file can have its place. */
@@ -95,17 +97,22 @@ function signalOf({ removal }: Queued): AbortSignal {
 async function rest(sending: Queued, fault: ApiFault): Promise<void> {
   const signal = signalOf(sending);
   const own = FIRST_REST_SECONDS * 2 ** sending.outages;
-  const seconds = Math.min(own, LONGEST_REST_SECONDS);
+  const restSeconds = Math.max(
+    Math.min(own, LONGEST_REST_SECONDS),
+    fault.retryAfterSeconds ?? 0,
+  );
   sending.step = "RESTS";
   sending.outages += 1;
-  change(sending.id, { state: "LOST", sentBytes: 0, problem: fault });
+  const lost = { state: "LOST", sentBytes: 0, problem: fault } as const;
+  change(sending.id, { ...lost, restSeconds });
   try {
-    await pause(Math.max(seconds, fault.retryAfterSeconds ?? 0), signal);
+    await pause(restSeconds, signal);
   } catch {
     sending.outages = 0;
   }
   sending.step = "WAITS";
-  change(sending.id, { state: "WAITING", problem: undefined });
+  const waits = { state: "WAITING", problem: undefined } as const;
+  change(sending.id, { ...waits, restSeconds: undefined });
   startWaiting();
 }
 

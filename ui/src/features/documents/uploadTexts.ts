@@ -13,7 +13,12 @@ function hasPhotoButton(): boolean {
   return window.matchMedia("(pointer: coarse)").matches;
 }
 
-/** One reason. The codes "file_..." without a text of the service are only of this page. */
+/**
+ * One reason. The codes "file_..." without a text of the service are only of this page. Two codes of the
+ * service have a text of this page: the general one of `vault_full` sends the person to delete and export,
+ * which the app cannot do yet, and the one of `too_many_files` names the limit of one choice, which this
+ * file did not break.
+ */
 function reasonOf(
   text: TextFunction,
   limits: PublicLimits,
@@ -30,6 +35,10 @@ function reasonOf(
       );
     case "file_changed":
       return text("upload.file_changed");
+    case "vault_full":
+      return text("upload.vault_full");
+    case "too_many_files":
+      return text("upload.too_many_open");
     default:
       return errorText(text, problem ?? { code: "internal_error" }).sentence;
   }
@@ -43,14 +52,19 @@ export function percentOf({ file, sentBytes }: PendingFile): number {
 
 /**
  * A file that waits for room in the vault can wait for an hour, so the row names the time. The queue takes
- * this way only with a `Retry-After` of more than 30 seconds (part 08, section 3.5).
+ * this way only with a `Retry-After` of more than 30 seconds (part 08, section 3.5). Its own pause can be
+ * the longer one, and the row must not name less than the real wait.
  */
-function lostText(text: TextFunction, { problem }: PendingFile): string {
-  const seconds = problem?.retryAfterSeconds ?? 0;
-  if (problem?.code !== "too_many_requests" || seconds <= 30) {
+function lostText(
+  text: TextFunction,
+  { problem, restSeconds = 0 }: PendingFile,
+): string {
+  const asked = problem?.retryAfterSeconds ?? 0;
+  if (problem?.code !== "too_many_requests" || asked <= 30) {
     return text("upload.lost");
   }
-  return text("upload.lost_space", { minutes: Math.ceil(seconds / 60) });
+  const minutes = Math.ceil(Math.max(asked, restSeconds) / 60);
+  return text("upload.lost_space", { minutes });
 }
 
 /** The state of one file in words. */

@@ -88,7 +88,7 @@ test(
     expectRefusedUpload(page, 422);
     await chooseFiles(page, panel, [pdf("TEST-Vertrag.pdf")]);
     await expect(rowsOf(panel)).toContainText([
-      "Not sent. Your vault is full.",
+      "Not sent. Your vault is full. No more files fit.",
     ]);
     expect(await compareWithReference(page, "p05", "vault-full")).toEqual([
       "reference-p05-vault-full-desktop-light.png",

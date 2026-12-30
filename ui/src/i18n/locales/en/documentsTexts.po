@@ -115,3 +115,15 @@ msgstr "Not sent yet. The storage frees space. The page tries again in about {mi
 #. js-lingui-explicit-id
 msgid "upload.no_list"
 msgstr "The list of your documents is not ready yet. You can upload documents now."
+
+#. js-lingui-explicit-id
+msgid "upload.vault_full"
+msgstr "Your vault is full. No more files fit."
+
+#. js-lingui-explicit-id
+msgid "upload.too_many_open"
+msgstr "Too many of your files are still on their way. Choose this file again later."
+
+#. js-lingui-explicit-id
+msgid "upload.nothing"
+msgstr "Nothing was taken. Only files can be put here, no folders."

@@ -11,10 +11,16 @@ const PHOTOS = ["image/jpeg", "image/png"];
 export interface DropAreaProps {
   limits: PublicLimits;
   onChoose: (files: readonly File[]) => void;
+  /** A drop without a file, for example of a folder. */
+  onNothing: () => void;
 }
 
 /** The buttons do the same as a drop, so nobody must drag. */
-export function DropArea({ limits, onChoose }: DropAreaProps): ReactElement {
+export function DropArea({
+  limits,
+  onChoose,
+  onNothing,
+}: DropAreaProps): ReactElement {
   const text = useText();
   function take(files: FileList | null): void {
     // An array, because the browser empties the list for the next choice.
@@ -29,7 +35,9 @@ export function DropArea({ limits, onChoose }: DropAreaProps): ReactElement {
         const files = items.flatMap((item) =>
           item.kind === "file" ? [item.getFile()] : [],
         );
-        if (files.length > 0) void Promise.all(files).then(onChoose);
+        // Without a word, the person would wait for files that never come.
+        if (files.length === 0) onNothing();
+        else void Promise.all(files).then(onChoose);
       }}
     >
       <h3>{text("upload.drop")}</h3>

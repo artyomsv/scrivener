@@ -3,8 +3,8 @@ import type { PublicLimits } from "../../api/generated";
 import { Button } from "../../design/primitives/Button";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { SidePanel } from "../../design/primitives/SidePanel";
-import { errorText } from "../../i18n/codeText";
 import { useText } from "../../i18n/useText";
+import { openPeriod } from "../../session/openPeriod";
 import {
   type PendingFile,
   removeFile,
@@ -41,6 +41,46 @@ function SumLine({ files }: { files: readonly PendingFile[] }): ReactElement {
   );
 }
 
+/** Why the last choice or drop took no file. */
+type Nothing = "too_many" | "no_file" | undefined;
+
+interface NoticesProps {
+  files: readonly PendingFile[];
+  limits: PublicLimits;
+  nothing: Nothing;
+}
+
+/** What a person must know before the list. No notice names a file. */
+function Notices({ files, limits, nothing }: NoticesProps): ReactElement {
+  const text = useText();
+  const isOtherLogin = useFilesOfOtherLogin();
+  const isVaultFull = files.some(
+    ({ problem }) => problem?.code === "vault_full",
+  );
+  return (
+    <>
+      {isOtherLogin && (
+        <NoticeBar tone="warning" title={text("upload.other_login")} />
+      )}
+      {/* The app has no delete and no export yet, so the text sends nobody there. */}
+      {isVaultFull && (
+        <NoticeBar tone="danger" title={text("upload.vault_full")} />
+      )}
+      {nothing === "too_many" && (
+        <NoticeBar
+          tone="danger"
+          title={text("upload.too_many", { files: limits.filesPerUpload })}
+        >
+          {text("upload.too_many_help")}
+        </NoticeBar>
+      )}
+      {nothing === "no_file" && (
+        <NoticeBar tone="warning" title={text("upload.nothing")} />
+      )}
+    </>
+  );
+}
+
 /** Adds documents (part 08, page P05). The files go on when the panel is closed. */
 export function UploadPanel({
   isOpen,
@@ -50,16 +90,16 @@ export function UploadPanel({
 }: UploadPanelProps): ReactElement {
   const text = useText();
   const files = usePendingFiles();
-  const isOtherLogin = useFilesOfOtherLogin();
-  const [isTooMany, setIsTooMany] = useState(false);
+  const [nothing, setNothing] = useState<Nothing>(undefined);
   const list = useRef<HTMLUListElement>(null);
-  const isVaultFull = files.some(
-    ({ problem }) => problem?.code === "vault_full",
-  );
 
   async function choose(chosen: readonly File[]): Promise<void> {
+    const { number } = openPeriod();
     const checked = await checkFiles(chosen, limits);
-    setIsTooMany(checked === null);
+    // A lock came during the read of the first bytes. Another person can have unlocked in another tab
+    // since then, and this panel must not get the names of these files.
+    if (openPeriod().number !== number) return;
+    setNothing(checked === null ? "too_many" : undefined);
     if (checked !== null) sendFiles(checked, loginMark);
   }
 
@@ -80,27 +120,14 @@ export function UploadPanel({
         </Button>
       }
     >
-      {isOtherLogin && (
-        <NoticeBar tone="warning" title={text("upload.other_login")} />
-      )}
-      {isVaultFull && (
-        <NoticeBar
-          tone="danger"
-          title={errorText(text, { code: "vault_full" }).sentence}
-        />
-      )}
-      {isTooMany && (
-        <NoticeBar
-          tone="danger"
-          title={text("upload.too_many", { files: limits.filesPerUpload })}
-        >
-          {text("upload.too_many_help")}
-        </NoticeBar>
-      )}
+      <Notices files={files} limits={limits} nothing={nothing} />
       <DropArea
         limits={limits}
         onChoose={(chosen) => {
           void choose(chosen);
+        }}
+        onNothing={() => {
+          setNothing("no_file");
         }}
       />
       <div>

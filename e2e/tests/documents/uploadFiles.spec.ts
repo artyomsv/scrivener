@@ -149,5 +149,16 @@ test(
       addresses.filter((address) => address.endsWith("/content")),
     ).toHaveLength(3);
     expect(await vaultCode.places()).toEqual([]);
+    // The page keeps the files only in its memory: no name stays in the browser after the page.
+    const kept = await page.evaluate(() =>
+      JSON.stringify([
+        Object.entries(localStorage),
+        Object.entries(sessionStorage),
+        document.cookie,
+        history.state,
+        window.name,
+      ]),
+    );
+    expect(kept).not.toMatch(/TEST-(?:Vertrag|Foto|Scan|Gross|Notiz)/);
   },
 );

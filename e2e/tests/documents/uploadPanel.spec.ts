@@ -138,8 +138,7 @@ test(
       pdf("TEST-Voll.pdf"),
       pdf("TEST-Brief.pdf"),
     ]);
-    const full =
-      "Your vault is full. Delete documents, or export and delete old years.";
+    const full = "Your vault is full. No more files fit.";
     await expect(rowsOf(panel)).toContainText([
       `Not sent. ${full}`,
       "Stored. Not read yet",
@@ -147,6 +146,8 @@ test(
     await expect(
       panel.getByRole("strong").filter({ hasText: full }),
     ).toBeVisible();
+    // The app has no delete of a document and no export yet, so the panel sends nobody there.
+    await expect(panel).not.toContainText(/delet|export/i);
   },
 );
 

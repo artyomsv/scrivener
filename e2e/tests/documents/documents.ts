@@ -83,13 +83,17 @@ export class UploadService {
   readonly ways = new Map<string, Way>();
   /** The name in each announcement, in the order of the calls. */
   readonly announced: string[] = [];
+  /** The name of the file of each content call, in the order of the calls. */
+  readonly contents: string[] = [];
   /** How often the page has read one upload. */
   reads = 0;
+  /** "LOCKED" after a lock call. A test sets "OPEN" for an unlock. */
+  appState = "OPEN";
   readonly #names = new Map<string, string>();
 
   #me() {
     return {
-      appState: "OPEN",
+      appState: this.appState,
       roles: [],
       version: "TEST-0.0.1",
       loginMark: this.loginMark,
@@ -115,9 +119,18 @@ export class UploadService {
     );
     await context.route(/\/api\/changes(?:\?|$)/, (route) =>
       route.fulfill({
-        json: { cursor: "TEST-1", reset: false, appState: "OPEN", items: [] },
+        json: {
+          cursor: "TEST-1",
+          reset: false,
+          appState: this.appState,
+          items: [],
+        },
       }),
     );
+    await context.route("**/api/vault/lock", (route) => {
+      this.appState = "LOCKED";
+      return route.fulfill({ status: 204 });
+    });
     await context.route("**/api/uploads", (route) => {
       const { name } = route.request().postDataJSON() as { name: string };
       this.announced.push(name);
@@ -138,6 +151,7 @@ export class UploadService {
     });
     await context.route("**/api/uploads/*/content", (route) => {
       const { id, way } = this.#wayOf(route.request().url());
+      this.contents.push(this.#names.get(id) ?? "");
       if (way === "on its way") return undefined;
       if (way === "conflict") {
         return route.fulfill({

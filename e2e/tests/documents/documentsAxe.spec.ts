@@ -20,12 +20,12 @@ const WORDS = {
   en: {
     noList: "The list of your documents is not ready yet.",
     stored: "Stored. Not read yet",
-    full: "Your vault is full.",
+    full: "Your vault is full. No more files fit.",
   },
   de: {
     noList: "Die Liste Ihrer Dokumente ist noch nicht fertig.",
     stored: "Gespeichert. Noch nicht gelesen",
-    full: "Ihr Tresor ist voll.",
+    full: "Ihr Tresor ist voll. Es passen keine weiteren Dateien hinein.",
   },
 };
 

@@ -401,6 +401,30 @@ describe("a long pause of the service", () => {
     expect(states()).toEqual(["SENDING", "SENDING", "SENDING", "SENT"]);
   });
 
+  it("keeps the real wait, which can be longer than Retry-After", async () => {
+    choose(1);
+    await wait();
+    // Its own 5, 10, 20 and 40 seconds are shorter than the 60 of the service, and 80 and 160 are longer.
+    for (const seconds of [60, 60, 60, 60, 80, 160]) {
+      const before = contentCalls().length;
+      newestCall().answer(
+        429,
+        { code: "too_many_requests" },
+        { "Retry-After": "60" },
+      );
+      await wait();
+      expect(pendingFiles()[0]).toMatchObject({
+        state: "LOST",
+        restSeconds: seconds,
+      });
+      await wait(seconds * 1000 - 1);
+      expect(contentCalls()).toHaveLength(before);
+      await wait(1);
+      expect(contentCalls()).toHaveLength(before + 1);
+      expect(pendingFiles()[0]?.restSeconds).toBeUndefined();
+    }
+  });
+
   it("a pause of 30 seconds keeps the place", async () => {
     choose(4);
     await wait();
