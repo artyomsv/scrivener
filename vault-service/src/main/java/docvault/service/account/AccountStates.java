@@ -35,6 +35,14 @@ public class AccountStates {
         return users.state();
     }
 
+    /**
+     * True when the account is being deleted. A transaction that opens or makes a vault asks this
+     * again after it holds the row of the vault: the deletion can come after the first check.
+     */
+    public boolean isClosing(Tx tx) {
+        return users.isClosing(tx);
+    }
+
     /** True when the user of this transaction has a row. Without it, there is no access log. */
     public boolean isKnown(Tx tx) {
         return users.isKnown(tx);

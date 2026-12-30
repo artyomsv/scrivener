@@ -197,7 +197,8 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | React Aria Components | 1.23.0. Works with the strict CSP after two small changes (08, section 21) | Seen |
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP. Second choice: i18next | Seen |
 | openapi-typescript | 7.13.0. Does not start with TypeScript 7, so it uses 6.0.3 (part 03, section 16) | Seen |
-| QR code library for the recovery key: draw a code | uqr 0.1.3, MIT. Works with the strict CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). Reading with the camera is optional; its library is open | Seen |
+| QR code library for the recovery key: draw a code | uqr 0.1.3, MIT. Works with the strict CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). It is only for drawing | Seen |
+| QR code library for the recovery key: read a code | qr 0.7.2, MIT or Apache-2.0, only `qr/decode.js`. **It sees the recovery key: an independent reader reads the whole code of each version and compares it with the source of its release, before the version here changes** (08, section 5) | Seen |
 | Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.0 / 4.14.1. Playwright 1.66.1 was younger than 7 days (09, section 6) when `e2e` started | Seen |
 | ESLint / typescript-eslint / Prettier | 10.17.0 / 8.76.0 / 3.10.3 | Seen |
 | Helm, kind, scanners | see part 09 | Check |
@@ -327,6 +328,7 @@ Access column: **V** = row-level security by vault. **U** = row-level security b
 | `audit.access_log` | `accesslog` | U by `LogUserId`, insert only | Access log |
 | `ops.runner_state` | `ops` | S | Last sign of life, version and signature age of each runner |
 | `ops.installation` | `storage` | S | The ID of this installation, for the marker of each bucket. One row, no user content, so no row-level security |
+| `ops.unknown_object` | `storage` | S | Since when an object in the bucket has no row. Random names, no user and no vault, so no row-level security |
 | `ops.flyway_schema_history` | `db` | S | Flyway |
 
 Database roles:
@@ -539,7 +541,7 @@ The sandbox may send `/job/v1/key` again with the **same** public key after a lo
 | `SETUP` | Vault exists, fewer than two tested methods, no data possible | `OPEN` |
 | `LOCKED` | Vault is ready, not open in this browser | `OPEN` |
 | `OPEN` | Vault is open in this browser | `LOCKED` |
-| `CLOSING` | Account deletion is planned or runs | `LOCKED` (cancelled) or end |
+| `CLOSING` | Account deletion is planned or runs | Cancelled: `LOCKED`, `SETUP` or `NO_VAULT`, as before. Else the end |
 
 Stored: `vault.state` = `SETUP`, `ACTIVE`, `CLOSING`. `app_user.state` = `ACTIVE`, `CLOSING`. `appState` is calculated.
 
@@ -708,7 +710,7 @@ Rules:
 | `virus_found` | no | The file has a virus |
 | `signatures_too_old` | yes | The virus scan is not ready |
 | `file_type_refused` | no | Not a PDF, JPEG or PNG |
-| `file_has_password` | no | The PDF has a password, or it is locked against changes |
+| `file_has_password` | no | The PDF, or a file inside it, has a password or is locked against changes |
 | `file_damaged` | no | The file cannot be read |
 | `too_many_pages` | no | More pages than the limit |
 | `page_too_large` | no | A page is too large |
@@ -814,7 +816,7 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 422 | `vault_full` | Size or document limit of the vault |
 | 422 | `too_many_documents` | More documents than an agent run allows |
 | 422 | `year_not_supported` | The pack has no return for this year, does not take this year at all, or is not enabled |
-| 423 | `vault_locked` | The vault is not open in this browser. The UI shows the unlock page, never the login |
+| 423 | `vault_locked` | The vault is not open in this browser. The UI shows the unlock page, never the login. Only after the activity call it asks `/api/me` first (part 08, section 4) |
 | 429 | `too_many_requests` | With `Retry-After` |
 | 429 | `ai_limit_reached` | Monthly AI limit |
 | 500 | `internal_error` | |
@@ -870,7 +872,7 @@ GET /api/changes?after=00000000-0000-4000-8000-000000000000-0
 - There is one feed because there is one instance (TD3). With a second one, a browser would not hear the changes that the other one made.
 - Interval (T): 3 seconds while a job of the user is active, else 15 seconds. No polling in a hidden tab; one request when the tab becomes visible. After an error: pause doubles up to 60 seconds, with a random part.
 - **Polling never extends the idle time.** Only requests with `X-Docvault-Activity: user` do, and never more than the total time.
-- When `appState` is not `OPEN`, or a request gets `vault_locked`, the browser clears all opened data at once and tells other tabs (`BroadcastChannel` name `docvault`).
+- When `appState` is not `OPEN`, or a request gets `vault_locked` (for the activity call: part 08, section 4), the browser clears all opened data at once and tells other tabs (`BroadcastChannel` name `docvault`).
 
 ---
 
@@ -937,7 +939,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L04 | Memory dropped after a lock | 5 s | - | `vault-service` |
 | L05 | Life of an unlock check | 2 min | `checks.ttl` | `vault-service` |
 | L06 | Age of the Keycloak login for an account deletion without unlock | 5 min | `checks.fresh-login` | `vault-service` |
-| L07 | Waiting time of an account deletion without unlock | 7 days | `retention.deletion-wait` | `vault-service` |
+| L07 | Waiting time of an account deletion without unlock. Less than 1 day stops the start | 7 days | `retention.deletion-wait` | `vault-service` |
 | L08 | Failed unlocks per user | 10 in 10 min, then 429 for 10 min | `checks.max-failed` | `vault-service` |
 | L09 | Unlock methods | exactly 1 active of each kind; max 2 rows of each kind, the second only during a replacement | fixed in the database | `vault-service`, PostgreSQL |
 | L10 | Batch of a key change | 500 rows | `key-change.batch` | `vault-service` |
@@ -1006,10 +1008,12 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L73 | Delete list is kept | 40 days | `retention.delete-list` | `vault-service` |
 | L74 | Old S3 objects after "lost or stolen" | 35 days | `retention.old-objects` | `vault-service` |
 | L75 | Blocks of one page | 5,000 | fixed in the schema of the page set | `docproc`, `vault-service` |
-| L76 | An S3 object without a row is due after | 7 days | - | `vault-service` |
+| L76 | An S3 object without a row is due when its row is missing, and the object is there, for more than | 7 days | - | `vault-service` |
 | L77 | No S3 object without a row is due after a new marker of the bucket for | 35 days | - | `vault-service` |
 | L78 | S3 objects without a row that are no reason to stop | 3, or 1% of all objects, but not more than 20 | - | `vault-service` |
 | L79 | A broken count of the S3 objects gets a log line of its own when the last full count is older than | 3 days | - | `vault-service` |
+| L80 | The wait of all S3 objects without a row starts again when the last full count is older than | 2 days | - | `vault-service` |
+| L81 | S3 objects without a row whose wait is remembered | 1,000 | - | `vault-service` |
 
 ---
 

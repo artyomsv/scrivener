@@ -426,7 +426,7 @@ msgstr "Der Inhalt ist weder PDF noch JPEG noch PNG."
 
 #. js-lingui-explicit-id
 msgid "failure.file_has_password"
-msgstr "Das PDF hat ein Passwort. Speichern Sie es ohne Passwort und senden Sie es erneut."
+msgstr "Das PDF oder eine Datei darin hat ein Passwort oder ist gegen Änderungen gesperrt. Speichern Sie es als neues PDF ohne diese Sperre und senden Sie die neue Datei."
 
 #. js-lingui-explicit-id
 msgid "failure.file_damaged"
@@ -687,6 +687,10 @@ msgstr "Ohne Speichern verlassen?"
 #. js-lingui-explicit-id
 msgid "form.leave_text"
 msgstr "Ihre Eingaben auf dieser Seite gehen verloren."
+
+#. js-lingui-explicit-id
+msgid "form.saved_first"
+msgstr "Zuerst wird gespeichert. Danach geht es weiter."
 
 #. js-lingui-explicit-id
 msgid "form.entry_refused"

@@ -5,6 +5,7 @@ import docvault.service.account.dao.UserRow;
 import docvault.service.ai.AiMonthLimit;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
+import docvault.service.deletion.AccountTasks;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.Vaults;
 import docvault.service.web.ErrorCode;
@@ -22,13 +23,15 @@ class MyAccount {
     private final UserDao users;
     private final Vaults vaults;
     private final AiMonthLimit monthLimit;
+    private final AccountTasks tasks;
 
     @Inject
-    MyAccount(Sql sql, UserDao users, Vaults vaults, AiMonthLimit monthLimit) {
+    MyAccount(Sql sql, UserDao users, Vaults vaults, AiMonthLimit monthLimit, AccountTasks tasks) {
         this.sql = sql;
         this.users = users;
         this.vaults = vaults;
         this.monthLimit = monthLimit;
+        this.tasks = tasks;
     }
 
     AccountView read() {
@@ -50,7 +53,7 @@ class MyAccount {
     }
 
     /** Only GET /api/me makes the row. The page starts there again. */
-    private AccountView view(Tx tx) {
+    AccountView view(Tx tx) {
         UserRow user = users.mine(tx).orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
         long most = monthLimit.micros();
         // The operator can make the maximum smaller than a stored limit.
@@ -58,6 +61,7 @@ class MyAccount {
                 Language.of(user.language()),
                 Math.min(user.monthLimitMicros().orElse(most), most),
                 most,
-                user.state());
+                user.state(),
+                tasks.open(tx).orElse(null));
     }
 }

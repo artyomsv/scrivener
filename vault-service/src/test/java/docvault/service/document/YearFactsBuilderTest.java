@@ -180,6 +180,16 @@ class YearFactsBuilderTest {
         assertEquals(3, papers.withoutYear());
     }
 
+    /** A newer reading found a year, so the paper is a question again. */
+    @Test
+    void aConfirmedPaperWithoutAYearCountsAgainWhenAReadingDiffers() {
+        YearPapers papers =
+                build(ONE, new Paper(10).entry(), new Paper(11).differingNoYear().entry());
+
+        assertPapers(papers, 0, 0, 10);
+        assertEquals(1, papers.withoutYear());
+    }
+
     /** No type found, or a person said that there is none. */
     @Test
     void aPaperWithoutATypeIsLeftOutAndCounted() {

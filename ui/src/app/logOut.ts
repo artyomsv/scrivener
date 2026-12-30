@@ -1,20 +1,23 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { holdPolling } from "../api/changes";
 import { lockPage } from "../session/lockPage";
+import { dropPendingFiles } from "../session/pendingFiles";
 import { dropReturnPath, keepStartReason } from "../session/returnPath";
 import { openPath } from "./browserPage";
 import { LOGOUT_PATH } from "./shell/navigation";
+import { holdActivity } from "./watchActivity";
 
 /** Longer than the service waits for the end of the vault sessions (L04), with the way over the login service. */
 const LONGEST_LOGOUT = 20_000;
 
 /**
- * Before the page itself ends the login. A poll that starts after the end of the login gets an error, and
- * the browser writes it to the console. No event says that a page load has failed or was stopped, only this page is
- * still there after some time. Then it asks again, because it must hear of a lock.
+ * Before the page itself ends the login. A poll or an activity call that starts after the end of the login
+ * gets an error, and the browser writes it to the console. No event says that a page load has failed or was
+ * stopped, only this page is still there after some time. Then it asks again, because it must hear of a lock.
  */
 export function holdForLogout(): void {
   setTimeout(holdPolling(), LONGEST_LOGOUT);
+  setTimeout(holdActivity(), LONGEST_LOGOUT);
 }
 
 /** The logout is a page of the service. Before it, this page and the other tabs are empty. */
@@ -23,6 +26,7 @@ export function logOut(client: QueryClient): void {
   lockPage(client, "LOGOUT");
   // After the lock, because the guard keeps the path then. The next user of this tab must not get it.
   dropReturnPath();
+  dropPendingFiles();
   keepStartReason("LOGGED_OUT");
   openPath(LOGOUT_PATH);
 }

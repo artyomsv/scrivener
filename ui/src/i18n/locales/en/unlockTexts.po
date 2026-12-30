@@ -33,6 +33,14 @@ msgid "vault_code.save_help"
 msgstr "Your password app can offer to save it when you go on. It may not ask you. Then make a new entry by hand, with this user name and this code."
 
 #. js-lingui-explicit-id
+msgid "vault_code.for_app"
+msgstr "For your password app"
+
+#. js-lingui-explicit-id
+msgid "vault_code.same_code"
+msgstr "It is the same code. A password app can save it from here."
+
+#. js-lingui-explicit-id
 msgid "vault_code.empty"
 msgstr "Enter the vault code."
 
@@ -205,6 +213,10 @@ msgid "recovery_key.qr"
 msgstr "QR code of the recovery key"
 
 #. js-lingui-explicit-id
+msgid "recovery_key.qr_for_app"
+msgstr "This picture holds your key. Read it only with this app."
+
+#. js-lingui-explicit-id
 msgid "recovery_key.show_qr"
 msgstr "Show QR code"
 
@@ -255,6 +267,62 @@ msgstr "The check group has a wrong character."
 #. js-lingui-explicit-id
 msgid "recovery_key.is_vault_code"
 msgstr "This is your vault code, not your recovery key."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.camera"
+msgstr "Picture of the camera"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan"
+msgstr "Scan the code"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_long"
+msgstr "Scan the code with the camera"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_stop"
+msgstr "Stop the camera"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_help"
+msgstr "Hold the QR code of your paper in front of the camera. The picture stays in this browser. The camera stops after 1 minute."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_other"
+msgstr "This is another code. Use the one on the paper with your recovery key."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_found"
+msgstr "The key from the paper is in the fields. The camera is off."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_stopped"
+msgstr "The camera is off."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_hidden"
+msgstr "The camera stopped because this page was hidden."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_time_over"
+msgstr "No key was found in 1 minute. The camera is off. Try again with more light, or type the key."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_refused"
+msgstr "The browser does not let this page use the camera. Type the key, or permit the camera in the settings of the browser."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_no_camera"
+msgstr "This device has no camera that the browser can use. Type the key."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_failed"
+msgstr "The camera does not work now. Another program may use it. Type the key, or try again."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.scan_not_loaded"
+msgstr "The part for the camera could not be loaded. Type the key, or load this page again."
 
 #. js-lingui-explicit-id
 msgid "fresh.title"

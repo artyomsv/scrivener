@@ -18,3 +18,13 @@
   align-items: center;
   gap: var(--space-3);
 }
+
+.waiting {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* It stays in the page for a screen reader, and takes no room. */
+.waiting:empty {
+  position: absolute;
+}

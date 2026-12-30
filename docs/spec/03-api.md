@@ -246,6 +246,7 @@ interface Me {
   appState: 'ANONYMOUS' | 'NO_VAULT' | 'SETUP' | 'LOCKED' | 'OPEN' | 'CLOSING';
   roles: ('corpus-editor' | 'operator')[];
   language?: 'de' | 'en';
+  loginMark?: string;                               // only with a login, see below
   name?: string; email?: string;                    // from the login token, not stored by the app
   idleEndsAt?: Instant; totalEndsAt?: Instant;      // only with a vault session, also in SETUP
   version: string;                                  // build of the service
@@ -283,6 +284,8 @@ interface SessionView {
 }
 ```
 
+`loginMark` tells the page if this is still the login that it knows. It is made of SHA-256 over the text `docvault login mark v1`, the `sub` and the `sid`, with one zero byte between them: the first 16 bytes, base64url. It needs no key, because the `sid` of Keycloak is random. A renewal of the token and a fresh login (01, section 12.2) keep the `sid`, so they keep the mark. Another login or another person has another mark. The `sub` and the `sid` themselves never go to the page. The mark opens nothing. It is in no log, no table, no address and no storage of the browser: the page compares it only in memory.
+
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
 | GET `/api/public-config` | A | - | `PublicConfig` | - |
@@ -293,8 +296,8 @@ interface SessionView {
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |
 | GET `/api/account` | L | - | `AccountView` | - |
 | PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default. A field that is not there changes nothing, and neither does `language: null`, because the language has no default to go back to. The answer shows the limit that counts now, so never more than the maximum | `AccountView` | - |
-| POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
-| DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
+| POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`, and `dueAt` is now. Without: `PLANNED`, 7 days (L07). Both ways the account is `CLOSING` at once, and all vault sessions end (02, section 14.2). After a new login or with a check, the page sends a new `Idempotency-Key`: with an old key that worked, it only reads the account as it is now | `fresh_login_required` (no check, and login older than L06). `fresh_check_required`, `vault_locked`, and after a restart `method_list_damaged` and `vault_capacity_reached` (only with a check: such a request never falls back to the login). `state_conflict` (a deletion waits or runs already). `not_found` while the feature flag `account-deletion` is off |
+| DELETE `/api/account/deletion` | L | - | `AccountView`. Needs no unlock and no fresh login. Works also while the feature flag is off | `state_conflict` (already runs, or nothing is planned) |
 | POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
 | GET `/api/vault` | S | - | `VaultView` | `method_list_damaged`, `vault_capacity_reached` (both only when it opens the vault again after a restart, step 8 of the checks) |
 | PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `not_found` (a `personId` is no person of this vault), `state_conflict` (a removed person is still used by a document, see below) |
@@ -388,6 +391,8 @@ interface UploadView {
   problem?: string;                                           // failure code
   pageCount?: number; unreadablePages?: number[]; statement?: 'FOUND' | 'IMPORTED' | 'INVALID';
   documentIds: Uuid[]; jobs: JobView[]; createdAt: Instant;
+  contentDamaged?: true;                                      // the upload cannot be opened
+  oldKeyMissing?: true;                                       // the vault key for it is gone
 }
 interface UploadPage extends Page<UploadView> {
   progress: { finishedPages: number; knownPages: number; secondsLeft?: number };   // rule: part 05, section 3.7
@@ -409,7 +414,9 @@ interface DocumentView {
   duplicate?: { kind: 'SAME_FILE' | 'SAME_PAPER'; otherDocumentId: Uuid; decision?: 'SAME' | 'DIFFERENT' };
   inFrozenReturn: boolean; sharesUpload: boolean;             // other documents use the same file
   otherYears?: { documentId: Uuid; name: string; year: number }[];      // only for one document: part 05, section 17
-  createdAt: Instant;
+  createdAt: Instant;                                         // the time of its upload
+  contentDamaged?: true;                                      // the document or its upload cannot be opened
+  oldKeyMissing?: true;                                       // the vault key for one of them is gone
 }
 interface DocumentFilter {
   years?: number[]; noYear?: boolean; documentTypeIds?: string[]; noType?: boolean;
@@ -453,13 +460,13 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 | POST `/api/uploads` | V, **I** | `{ name, sizeBytes, mediaType }` | 201 `UploadView`, `RECEIVING` | `file_too_large`, `file_type_refused`, `too_many_files`, `vault_full` |
 | PUT `/api/uploads/{uploadId}/content` | V | Raw stream with `Content-Length` = `sizeBytes` | `UploadView`, `STORED` or `READING` | `file_too_large`, `file_type_refused`, `size_mismatch`, `state_conflict` (content is there), `vault_full` |
 | GET `/api/uploads` | V | `offset`, `limit` | `UploadPage`, newest first. All uploads that are not `READ` | - |
-| GET `/api/uploads/{uploadId}` | V | - | `UploadView` | - |
+| GET `/api/uploads/{uploadId}` | V | - | `UploadView` | `old_key_missing` |
 | POST `/api/uploads/{uploadId}/read` | V, **I** | `{}` | 202 `UploadView` | `state_conflict` (`RECEIVING`, `READING`, `SPLIT_REVIEW`, `BLOCKED`) |
 | DELETE `/api/uploads/{uploadId}` | V | `?confirm=frozen` | 204 | `used_in_frozen_return` |
 | GET `/api/uploads/{uploadId}/split-plan` | V | - | `SplitPlanView` | `state_conflict` (not `READ` or `SPLIT_REVIEW`, or only one page) |
 | POST `/api/uploads/{uploadId}/split-plan/decision` | V | `{ version?, decision: 'APPROVED' \| 'REJECTED', ranges?: Range[] }` | `UploadView` | `state_conflict` |
 | POST `/api/documents/query` | V | `DocumentQuery` | `DocumentPage` | - |
-| GET `/api/documents/{documentId}` | V | - | `DocumentView` | - |
+| GET `/api/documents/{documentId}` | V | - | `DocumentView` | `old_key_missing` |
 | PATCH `/api/documents/{documentId}` | V | `{ version, name?, documentTypeId?, year?, personId?, issuer? }`. Each sent field becomes `CHECKED`, also with the same value. `null` = there is none, for example no year | `DocumentView` | - |
 | DELETE `/api/documents/{documentId}` | V | `?confirm=frozen` | 204 | `used_in_frozen_return` |
 | GET `/api/documents/{documentId}/content` | V | - | Raw original file of the whole upload | - |
@@ -476,10 +483,14 @@ Details:
 
 - **Announcement.** `name` in the answer is the cleaned name (part 05, section 3.3). `jobs` is missing until the first kind of job exists.
 - **Upload.** `POST` checks the announced data; `PUT` checks the first bytes (PDF, JPEG, PNG) before it writes anything to S3. If the stream breaks, the upload stays `RECEIVING` and the browser may send the whole content again within one hour (L18). There is no resume in the middle. `web` must pass this path without buffering to disk (part 09).
+- **List of uploads.** `progress` is missing until the first kind of job exists.
+- **List of documents, first form.** It has `offset`, `limit` and the default order. The last part of the order is the document ID. Two pages share or lose no document **only while nothing changes**: a new upload between two requests shows one document two times, and a deletion loses one. The list of uploads is the same. artyomsv/scrivener#421 ends this (T-DOC-07). A filter, `withCounts: true` and another order are refused with `filter`, `withCounts` or `sort` / `not_allowed` until the catalogue exists (E19). An empty `filter` and the default `sort` may be sent.
+- **Fields that come later.** `reviewState` and `valuesToCheck` are missing until the service has the paths of the values, `inFrozenReturn` until a return can be frozen, and `otherYears` until the catalogue exists. The page then shows nothing for them, and never 0 or "no".
+- **Damaged document or upload.** A damaged content (the locked bytes or their data key do not open) does not stop a list: the answer is 200, and this item has `contentDamaged: true`. It keeps its place in the order and counts in `total`. A damaged upload has only `id`, `version`, `documentIds` and `createdAt`. It is in the list of uploads whatever its state was, because nobody knows it. A damaged document has only `id`, `version` and `createdAt`. If only its upload is damaged, the document misses `mediaType`, `sizeBytes` and `readingState`, and the rest is there. A document that somebody moved below another upload (part 02, section 10.1) counts as damaged. Its `createdAt` is then the time of the wrong upload, so its place in the order is wrong too. It can also make `sharesUpload` of good documents and `documentIds` of good uploads wrong, because these come from the readable column. A document that is deleted while the list is read is not in it, and it is not damaged. The technical log gets one line `record_content_damaged` per request and type, with the number and without an ID. `GET` of one such document or upload is 500 `internal_error`. An unknown format is no damage, so the answer is 500 `internal_error`: for documents only the page that has such a document or its upload, for uploads the whole list. An item with `oldKeyMissing: true` in place of `contentDamaged` has the same fields, but the vault key for it is gone (section 9.1). `GET` of one such document or upload gives `old_key_missing`, also when only the upload of the document has lost its key. The technical log gets `old_key_missing` with the type and the number.
 - **Split.** `ranges` must cover each page of the upload exactly once, in order. Else 400 with `ranges` / `not_allowed`. `REJECTED` keeps one document over all pages. `APPROVED` without `ranges` takes the proposal. `version` is missing only when no plan was stored.
 - **Values.** `value` is required for `CORRECT` and refused for the other actions. `RESTORE` takes `DISMISS` back. A `fieldId` that the pack does not know is `not_allowed`. For type `MONEY`, `money` is required.
 - **Page number** is the page of the upload, not of the document.
-- **Access log.** `GET /api/documents/{documentId}` writes `DOCUMENT_OPENED`, max once per document and vault session. The image, text and value paths write nothing.
+- **Access log.** `GET /api/documents/{documentId}` writes `DOCUMENT_OPENED`, max once per document and vault session. The service locks the row of the session first, so two requests at the same time write one line. A document that does not open writes none. The image, text and value paths write nothing.
 
 ---
 
