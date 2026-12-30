@@ -51,8 +51,8 @@ class UploadViews {
      */
     List<UploadView> unfinished(Tx tx, VaultRef ref, OpenVault open) {
         // First the uploads: one that comes in between is not here. Else it would have no document.
-        List<LockedUpload> all = uploads.all(tx, ref);
         Map<UploadId, List<UUID>> ids = documents.idsByUpload(tx, ref);
+        List<LockedUpload> all = uploads.all(tx, ref);
         DamagedRecords damaged = new DamagedRecords(UPLOAD);
         List<UploadView> views = new ArrayList<>();
         for (LockedUpload stored : all) {
