@@ -128,8 +128,9 @@ export async function openLogin(
   }
   const words = LOGIN_WORDS[language];
   await page.getByRole("link", { name: words.logIn, exact: true }).click();
-  // The whole login page, with its styles. A press before that stops their download, and Chromium writes an
-  // error line about a style without a type.
+  // The whole login page, with its styles, before a test presses something. Without this wait the form of
+  // the password was red once in 20 runs in Chromium, with an error line about a style without a type. The
+  // cause is not proven: 80 more runs without the wait did not show the line again.
   await expect(
     page.getByRole("textbox", { name: words.user, exact: true }),
   ).toBeVisible();
