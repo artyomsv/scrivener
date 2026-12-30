@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestUsers;
-import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
 import docvault.service.db.Tx;
 import docvault.service.deletion.TestRowsGone;
@@ -202,8 +201,10 @@ class SeenDeletionTest {
 
     /** What a new name does to the row, in a transaction that holds the vault. */
     private static int writeTheNextVersion(Tx tx, String document) {
-        String next = "UPDATE vault.document SET version = version + 1 WHERE id = '%s'";
-        int changed = tx.update(next.formatted(document), Binder.NONE);
+        int changed =
+                tx.update(
+                        "UPDATE vault.document SET version = version + 1 WHERE id = ?::uuid",
+                        statement -> statement.setString(1, document));
         assertEquals(1, changed);
         return changed;
     }
