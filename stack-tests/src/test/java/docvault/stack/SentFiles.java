@@ -1,6 +1,7 @@
 package docvault.stack;
 
 import static java.nio.charset.StandardCharsets.US_ASCII;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -50,12 +51,17 @@ final class SentFiles {
     /** All that must be nowhere in a readable form. */
     static final List<Marker> MARKERS = List.of(WHOLE, HALF, NAME);
 
+    private static final Pattern DOCUMENT = Pattern.compile("\"documentIds\":\\[\"([^\"]+)\"");
+
     private static final Pattern ID = Pattern.compile("\"id\":\"([^\"]+)\"");
 
     private final Browser browser;
 
     /** The container of the database. */
     private final String postgres;
+
+    /** The one of the whole file. */
+    private String document = "";
 
     private final CountDownLatch end = new CountDownLatch(1);
 
@@ -68,6 +74,7 @@ final class SentFiles {
             throws IOException, InterruptedException, GeneralSecurityException {
         SentFiles files = new SentFiles(browser, postgres);
         files.sendTheWholeOne();
+        files.downloadTheWholeOne();
         files.sendAWrongOne();
         files.stopInTheMiddle(search);
     }
@@ -75,7 +82,22 @@ final class SentFiles {
     private void sendTheWholeOne() throws IOException, InterruptedException {
         String id = announce();
         assertEquals(200, put(id, BodyPublishers.ofByteArray(file(WHOLE))), browser::text);
+        Matcher found = DOCUMENT.matcher(browser.text());
+        assertTrue(found.find(), "the upload has a document");
+        document = found.group(1);
         assertEquals("STORED", stateOf(id));
+    }
+
+    /**
+     * The file comes back through the proxy as it was sent. No search runs during the download: a
+     * file of this size fits into the buffers of the connections, so the service and the proxy have
+     * ended before a search can look. A trial showed it. The search after the end sees what they
+     * left behind (docs/spec/10, T-UPL-02).
+     */
+    private void downloadTheWholeOne() throws IOException, InterruptedException {
+        try (InputStream content = browser.download("/api/documents/" + document + "/content")) {
+            assertArrayEquals(file(WHOLE), content.readAllBytes());
+        }
     }
 
     /** The answer comes before the end of the body, and the proxy must not lose it. */
