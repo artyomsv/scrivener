@@ -10,7 +10,7 @@ import { needsRest, pause, type Sending, sendUntilThere } from "./sendFile";
 // only as long as this page. The name of a file is content: it is in no message and in no address.
 
 /** L14 */
-const PARALLEL = 3;
+const PARALLEL = 4;
 /** The service is not ready, or it names a long time. Each try can send the whole file, so these pauses are longer. */
 const FIRST_REST_SECONDS = 5;
 const LONGEST_REST_SECONDS = 300;
@@ -262,7 +262,7 @@ async function dropFilesOfOthers(): Promise<void> {
   try {
     await requireOwner();
   } catch (fault) {
-    if (fault instanceof OtherLogin) dropFilesOfOtherLogin();
+    if (fault instanceof OtherLogin) return;
     // Without an answer, the files in the queue ask again. Refused files alone have no next question.
     else if (queue.size === 0) dropPendingFiles();
   }

@@ -117,7 +117,7 @@ async function sendOnce(sending: Sending, now: Try): Promise<void> {
     const isConflict = code === "state_conflict";
     const { uploadId } = announcement;
     // The answer of an earlier try got lost, but its content is there.
-    if (isConflict && uploadId !== undefined) {
+    if (isConflict && uploadId !== undefined && isOld(announcement)) {
       if (await hasArrived(uploadId, signal)) return;
     }
     // Its time ended during the call. A new announcement is young, so this happens once.
