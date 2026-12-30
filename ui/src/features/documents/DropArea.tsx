@@ -3,6 +3,7 @@ import { DropZone, FileTrigger } from "react-aria-components";
 import type { PublicLimits } from "../../api/generated";
 import { Button } from "../../design/primitives/Button";
 import { useText } from "../../i18n/useText";
+import { openPeriod } from "../../session/openPeriod";
 import styles from "./UploadPanel.module.css";
 import { megabytesOf } from "./uploadTexts";
 
@@ -36,8 +37,16 @@ export function DropArea({
           item.kind === "file" ? [item.getFile()] : [],
         );
         // Without a word, the person would wait for files that never come.
-        if (files.length === 0) onNothing();
-        else void Promise.all(files).then(onChoose);
+        if (files.length === 0) {
+          onNothing();
+          return;
+        }
+        // The browser gives the files later. A lock during this wait must be seen too: another person can
+        // have unlocked in another tab since then.
+        const { number } = openPeriod();
+        void Promise.all(files).then((dropped) => {
+          if (openPeriod().number === number) onChoose(dropped);
+        });
       }}
     >
       <h3>{text("upload.drop")}</h3>
@@ -51,7 +60,7 @@ export function DropArea({
       <div className={styles["buttons"]}>
         {/* No list of types: a person who chooses a HEIC photo gets the reason. */}
         <FileTrigger allowsMultiple onSelect={take}>
-          <Button kind="primary" icon="export">
+          <Button kind="primary" icon="add">
             {text("upload.choose")}
           </Button>
         </FileTrigger>

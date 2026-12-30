@@ -40,6 +40,11 @@ export function isPageLocked(client: QueryClient): boolean {
   return !isOld && appStateOf(client) === "LOCKED";
 }
 
+/** True if this page shows an open vault and knows of no lock. */
+export function isPageOpen(client: QueryClient): boolean {
+  return !lockedPage().isLocked && appStateOf(client) === "OPEN";
+}
+
 /** False as long as the page does not know the user. */
 export function isLoggedIn(client: QueryClient): boolean {
   const state = appStateOf(client);

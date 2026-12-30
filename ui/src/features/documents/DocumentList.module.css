@@ -1,0 +1,88 @@
+/* The sizes of design/reference, page p05: the bar .v1-bar, the line .a-work and the foot .v1-foot. */
+.list {
+  --ground: var(--color-surface);
+
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  background: var(--color-surface);
+}
+
+.bar {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 2px solid var(--color-ink);
+  font-size: var(--text-lg);
+  line-height: 1.25;
+}
+
+.fault {
+  padding: var(--space-4);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+  gap: var(--space-2);
+}
+
+.status:not(:empty) {
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.work {
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.files {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.files li,
+.state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.state {
+  font-size: var(--text-sm);
+}
+
+.unreadable {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.foot {
+  padding: var(--space-3) var(--space-4);
+  border-top: 2px solid var(--color-ink);
+}
+
+/* The first documents: the sizes of .a-first in pages-a.css. */
+.first {
+  display: grid;
+  max-width: 45rem;
+  padding: var(--space-5) var(--space-4);
+  gap: var(--space-5);
+}
+
+.first h2 {
+  font-size: var(--text-3xl);
+  letter-spacing: -0.03em;
+  line-height: var(--leading-tight);
+}
+
+.first > p {
+  max-width: 34rem;
+  font-size: var(--text-lg);
+  line-height: 1.4;
+}

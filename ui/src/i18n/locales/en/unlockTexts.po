@@ -371,3 +371,7 @@ msgstr "Is it an older paper? Use the newest one."
 #. js-lingui-explicit-id
 msgid "fresh.not_affected"
 msgstr "Your vault and your documents are not affected."
+
+#. js-lingui-explicit-id
+msgid "unlock.files_wait"
+msgstr "{count, plural, one {# file waits} other {# files wait}} to be sent. They go on after the unlock."

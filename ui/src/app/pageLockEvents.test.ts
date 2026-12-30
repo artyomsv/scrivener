@@ -95,6 +95,46 @@ it("a lock right after an unlock counts, although the old answer still says LOCK
   expect(record()).toBeUndefined();
 });
 
+it("an unlock in another tab that this tab did not wait for takes the opened data away", async () => {
+  // This tab has missed a lock. The person who unlocked can be another one.
+  const { signal } = openPeriod();
+  otherTab.postMessage({ type: "opened" });
+  await vi.waitFor(() => {
+    expect(record()).toBeUndefined();
+  });
+  expect(signal.aborted).toBe(true);
+  // The page is not locked: it reads its data again, with the login of now.
+  expect(lockedPage()).toEqual({ isLocked: false });
+  expect(client.getQueryState(ME)?.isInvalidated).toBe(true);
+  expect(loadAgain).not.toHaveBeenCalled();
+});
+
+it("another login in another tab loads the page again, and nothing of the login before stays", async () => {
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  client.setQueryData(["login", "TEST"], "CANARY-2");
+  keepReturnPath("/documents", ["/documents"]);
+  expect(loadAgain).not.toHaveBeenCalled();
+  // The same login again, for example after a poll.
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  expect(loadAgain).not.toHaveBeenCalled();
+  expect(record()).toBe("CANARY-1");
+
+  const { signal } = openPeriod();
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-b" });
+  expect(loadAgain).toHaveBeenCalledOnce();
+  expect(record()).toBeUndefined();
+  expect(signal.aborted).toBe(true);
+  expect(takeReturnPath(["/documents"])).toBeNull();
+});
+
+it("an answer without a mark is no other login", () => {
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  client.setQueryData(ME, { appState: "LOCKED" });
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  expect(loadAgain).not.toHaveBeenCalled();
+  expect(record()).toBe("CANARY-1");
+});
+
 it("a lock in another tab at the end of the idle time names this reason", async () => {
   client.setQueryData(ME, {
     appState: "OPEN",
