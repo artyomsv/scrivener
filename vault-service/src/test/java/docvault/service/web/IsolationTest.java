@@ -19,6 +19,8 @@ import docvault.service.period.TestPeriods;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.session.dao.TestSession;
+import docvault.service.storage.MemoryStore;
+import docvault.service.storage.TestStorage;
 import docvault.service.vault.TestKeys;
 import docvault.service.vault.TestMethods;
 import docvault.service.vault.TestPersons;
@@ -53,7 +55,7 @@ import org.junit.jupiter.api.Test;
 class IsolationTest {
 
     /** The kinds of records that the product has. */
-    private record Rows(OneConnection connection) implements Records {
+    private record Rows(OneConnection connection, MemoryStore store) implements Records {
         @Override
         public Set<String> kinds() {
             return Set.of(
@@ -65,7 +67,8 @@ class IsolationTest {
                     "filing",
                     "person",
                     "upload",
-                    "document");
+                    "document",
+                    "storedDocument");
         }
 
         @Override
@@ -85,6 +88,11 @@ class IsolationTest {
                 case "filing" -> connection.asUser(sub, TestPeriods::addFiling).value().toString();
                 case "upload" -> connection.asUser(sub, UploadRows::announce).toString();
                 case "document" -> connection.asUser(sub, DocumentRows::add).document().toString();
+                case "storedDocument" ->
+                        connection
+                                .asUser(sub, tx -> DocumentRows.addWithFile(tx, store))
+                                .document()
+                                .toString();
                 case "person" -> connection.asUser(sub, TestPersons::add).toString();
                 default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
             };
@@ -103,6 +111,7 @@ class IsolationTest {
     @Inject NeededStates states;
     @Inject TestClock clock;
     @Inject OpenVaults vaults;
+    @Inject TestStorage storage;
 
     private TestFlag deletion;
 
@@ -179,7 +188,7 @@ class IsolationTest {
     void noRouteGivesSomethingOfAnotherUser() throws Exception {
         List<String> problems = new ArrayList<>();
         try (OneConnection connection = new OneConnection();
-                IsolationUsers users = new IsolationUsers(new Rows(connection))) {
+                IsolationUsers users = new IsolationUsers(new Rows(connection, storage.memory))) {
             for (ApiOperation operation : operations) {
                 // Else B is refused after 60 requests, because it sends too many (L24).
                 clock.skip(Duration.ofSeconds(UserRates.PEAK_SECONDS));
@@ -197,7 +206,7 @@ class IsolationTest {
     void theRowsOfAUserShowEachChange() {
         try (OneConnection connection = new OneConnection();
                 TestUsers users = new TestUsers()) {
-            Rows rows = new Rows(connection);
+            Rows rows = new Rows(connection, storage.memory);
             String a = users.add();
             String b = users.add();
             List<StoredRow> nothing = rows.rowsOf(a);

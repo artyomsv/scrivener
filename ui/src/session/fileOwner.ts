@@ -14,6 +14,8 @@ let owner: string | undefined;
  * unlock later, so an older answer can be the one of the login before.
  */
 const FRESH_MILLISECONDS = 5000;
+/** On a slow line each answer can be too old. Then the page says it, and the pause gives the line some air. */
+const MOST_OLD_ANSWERS = 3;
 
 interface Question {
   askedAt: number;
@@ -57,11 +59,11 @@ function isFresh({ askedAt }: Question): boolean {
 }
 
 /**
- * Before each announcement. Throws `OtherLogin`, or "network" if there was no good answer. A small gap
+ * Before each announcement. Throws `OtherLogin`, or "network" if no good answer came in time. A small gap
  * stays after it, and only the service can close it (artyomsv/scrivener#1294).
  */
 export async function requireOwner(signal?: AbortSignal): Promise<void> {
-  for (;;) {
+  for (let oldAnswers = 0; oldAnswers < MOST_OLD_ANSWERS;) {
     signal?.throwIfAborted();
     if (question === undefined || !isFresh(question)) {
       question = { askedAt: Date.now(), isOwner: isStillOwner() };
@@ -73,7 +75,9 @@ export async function requireOwner(signal?: AbortSignal): Promise<void> {
     if (!isOwner) throw new OtherLogin();
     // The tab can have slept during the call.
     if (isFresh(asked)) return;
+    oldAnswers += 1;
   }
+  throw new ApiFault(NO_CONNECTION, "GET");
 }
 
 watchLockedPage(() => {

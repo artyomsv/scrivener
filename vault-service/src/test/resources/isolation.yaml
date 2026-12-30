@@ -42,6 +42,9 @@ documentChange:
   class: ID
   path: { documentId: "{document}" }
   body: { version: 1, name: TEST-name }
+documentContentGet:
+  class: ID
+  path: { documentId: "{storedDocument}" }
 documentDelete:
   class: ID
   path: { documentId: "{document}" }
