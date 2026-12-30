@@ -1,6 +1,5 @@
 package docvault.service.document;
 
-import static docvault.service.document.UploadCall.answer;
 import static docvault.service.document.UploadCall.assertRefused;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,7 +17,6 @@ import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
-import docvault.service.storage.ObjectName;
 import docvault.service.storage.StoreFault;
 import docvault.service.storage.TestFiles;
 import docvault.service.storage.TestStorage;
@@ -51,16 +49,6 @@ class OriginalDownloadTest {
 
     /** Three locked parts, so a fault can come after the first bytes of the answer. */
     private static final int SIZE = 2_500_000;
-
-    private static final String NAME = "CANARY-original-name";
-
-    private static final String ALARMS =
-            """
-            SELECT count(*)::text FROM audit.access_log
-             WHERE action = 'SECURITY_ALARM' AND record_id = ?
-               AND log_user_id = (SELECT log_user_id FROM vault.app_user
-                                   WHERE sub = current_setting('docvault.sub'))
-            """;
 
     private static TestUsers users;
 
@@ -155,10 +143,13 @@ class OriginalDownloadTest {
         assertEquals("0", alarms(ids));
     }
 
-    /** A blocked file has a virus. */
+    /** A blocked file has a virus. It is in S3, and nobody gets it. */
     @Test
     void aBlockedFileIsRefused() throws Exception {
-        Ids ids = users.asUser(sub, tx -> DocumentRows.add(tx, NAME, ReadingState.BLOCKED));
+        Ids ids =
+                users.asUser(
+                        sub,
+                        tx -> DocumentRows.addWithFile(tx, storage.memory, ReadingState.BLOCKED));
 
         assertRefused(409, "state_conflict", get(ids.document()));
     }
@@ -214,30 +205,16 @@ class OriginalDownloadTest {
         };
     }
 
-    /** Sends a file as a page does. */
     private Ids stored(byte[] original) throws IOException, InterruptedException {
-        UploadCall call = new UploadCall(browser);
-        String upload =
-                answer(
-                                201,
-                                call.announce(
-                                        UploadCall.file(
-                                                NAME + ".pdf", original.length, "application/pdf")))
-                        .getString("id");
-        String document =
-                answer(200, call.put(upload, original)).getJsonArray("documentIds").getString(0);
-        return new Ids(UUID.fromString(upload), UUID.fromString(document));
+        return Originals.stored(browser, original);
     }
 
     private static byte[] original(int size) throws IOException {
-        try (InputStream content = TestFiles.pdf(size)) {
-            return content.readAllBytes();
-        }
+        return Originals.original(size);
     }
 
     private void change(Ids ids, int place) {
-        ObjectName name = UploadRows.fileName(users, sub, ids.upload().toString());
-        storage.memory.files.get(name)[place] ^= 1;
+        Originals.change(storage.memory, users, sub, ids, place);
     }
 
     private void lock() {
@@ -261,7 +238,7 @@ class OriginalDownloadTest {
     }
 
     private static String pathOf(UUID document) {
-        return "/api/documents/" + document + "/content";
+        return Originals.pathOf(document);
     }
 
     private static String header(HttpResponse<?> answer, String name) {
@@ -269,20 +246,10 @@ class OriginalDownloadTest {
     }
 
     private static long alarmsIn(List<JsonObject> log) {
-        return log.stream()
-                .filter(line -> "security_alarm".equals(line.getString("event")))
-                .filter(line -> "object_changed".equals(line.getString("failureCode")))
-                .count();
+        return Originals.alarmsIn(log);
     }
 
     private String alarms(Ids ids) {
-        return users.asUser(
-                sub,
-                tx ->
-                        tx.one(
-                                        ALARMS,
-                                        statement -> statement.setObject(1, ids.document()),
-                                        row -> row.getString(1))
-                                .orElseThrow());
+        return Originals.alarms(users, sub, ids);
     }
 }

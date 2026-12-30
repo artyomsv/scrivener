@@ -51,10 +51,15 @@ public final class DocumentRows {
 
     /** The same with its file. The content is {@link UploadRows#CONTENT}. */
     public static Ids addWithFile(Tx tx, MemoryStore store) {
+        return addWithFile(tx, store, ReadingState.STORED);
+    }
+
+    /** The file is in S3 also when the scan has blocked it. */
+    static Ids addWithFile(Tx tx, MemoryStore store, ReadingState state) {
         VaultRef vault = TestVaults.mine(tx);
         UUID upload = UUID.randomUUID();
         ObjectId file = StoredFiles.add(tx, vault, store, upload, UploadRows.content());
-        addUpload(tx, upload, NAME, ReadingState.STORED, Optional.of(file.value()));
+        addUpload(tx, upload, NAME, state, Optional.of(file.value()));
         return new Ids(upload, addDocument(tx, upload, wholeFile(upload, NAME)));
     }
 
