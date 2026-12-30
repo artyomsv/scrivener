@@ -167,8 +167,11 @@ async function forcedColourFaults(page: Page): Promise<string[]> {
 
 /** All faults of the open page at 320 px. The page keeps this size, the light theme and no motion. */
 export async function accessibilityFaults(page: Page): Promise<string[]> {
-  await page.setViewportSize(SMALLEST);
+  // Reduced motion first. In WebKit a part with "display: contents" that loses its box keeps the style that
+  // it has at this moment, and a later change of the media does not reach it. In the other order the buttons
+  // of a hidden part still said 0.1 s there, while the page said 0 s.
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await page.setViewportSize(SMALLEST);
   await settle(page);
   const checks = {
     axe: faultsOfAxe,
