@@ -125,6 +125,39 @@ test(
 );
 
 test(
+  "no name of a file stays in the storage of the browser",
+  TAGS,
+  async ({ page }) => {
+    const service = new UploadService();
+    await service.start(page);
+    await openDocuments(page);
+    const panel = await openPanel(page);
+    await chooseFiles(page, panel, [
+      pdf("CANARY-kept.pdf"),
+      { name: "CANARY-kept-leer.pdf", content: "" },
+    ]);
+    await expect(rowsOf(panel)).toContainText([
+      /CANARY-kept\.pdf.*Stored\. Not read yet/,
+      /CANARY-kept-leer\.pdf.*Not sent\. This file is empty\./,
+    ]);
+    // The files live only in the memory of the page. A line in the console makes each test red.
+    const kept = await page.evaluate(async () =>
+      JSON.stringify([
+        Object.entries(localStorage),
+        Object.entries(sessionStorage),
+        document.cookie,
+        history.state,
+        window.name,
+        (await indexedDB.databases()).length,
+        (await caches.keys()).length,
+      ]),
+    );
+    expect(kept).not.toContain("CANARY");
+    expect(kept).toContain(",0,0]");
+  },
+);
+
+test(
   "a full vault stands at the top of the panel and beside its file",
   TAGS,
   async ({ page }) => {
