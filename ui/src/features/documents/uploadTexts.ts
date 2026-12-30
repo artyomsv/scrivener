@@ -36,7 +36,7 @@ function reasonOf(
     case "file_changed":
       return text("upload.file_changed");
     case "too_many_files":
-      return text("upload.too_many_open");
+      return text("upload.too_many_opened");
     default:
       return errorText(text, problem ?? { code: "internal_error" }).sentence;
   }
