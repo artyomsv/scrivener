@@ -398,7 +398,8 @@ Rules:
 |---|---|
 | User name | Read-only and visible. One fixed text: `appName` of `GET /api/public-config` + ` vault`, not translated. It is the same at the first save, at each unlock and in a replacement. No vault ID and no user data. The name that the user gave the vault is locked, so the unlock page does not know it |
 | Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not. No `name`. A new code is only to read: nobody can choose an own code. A password app can still write into such a field, for example the old code. So the form compares the field with the code that the page put there, and stops if it is another one |
-| "Show" | Changes the type to `text` and back. It changes back before the submit |
+| "Show" | Changes the type to `text` and back. It changes back before the submit. Not where a new code is saved: the sheet above the form shows this code already |
+| Heading where a new code is saved | "For your password app" ("Für Ihre Passwort-App"), above both fields, with "It is the same code. A password app can save it from here." ("Es ist derselbe Code. Eine Passwort-App kann ihn von hier speichern."). A password app saves only from a field. Without these words, a person does not know why the code stands there twice. The reference design does not have them |
 | Pasting | Permitted |
 | Help text where a new code is saved | "Your password app can offer to save it when you go on. It may not ask you. Then make a new entry by hand, with this user name and this code." (de: "Ihre Passwort-App kann anbieten, ihn zu speichern, wenn Sie weitergehen. Vielleicht fragt sie nicht von selbst. Legen Sie dann selbst einen neuen Eintrag an, mit diesem Benutzernamen und diesem Code.") In a test by hand, the password app of a phone did not ask |
 | Help text in the other forms, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
@@ -605,6 +606,8 @@ app.name - Recovery key                         Key no. 0   1970-01-01
 This key opens your vault. Keep it where you keep your passport.
 If you lose all keys, the data is gone. We cannot help.
 ```
+
+Below the QR code, on the page and on the paper: "This picture holds your key. Read it only with this app." ("Dieses Bild enthält Ihren Schlüssel. Lesen Sie es nur mit dieser App."). The camera app of a phone finds no address in it and says that it is not usable. The text does not say that no other app can read it: each program that reads QR codes can show the key. The reference design does not have this text.
 
 The print style shows only this sheet, black on white, also in the dark theme. The key number comes from the service (03, section 9). If the service cannot read it (`contentDamaged`), only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
 
@@ -1224,7 +1227,7 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 
 | Step | Content |
 |---|---|
-| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2, also with both "Copy" buttons and the sentence for a password app that does not ask |
+| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2, also with both "Copy" buttons, the heading "For your password app" and the sentence for a password app that does not ask. The field has no "Show" button |
 | 2 Check | An empty field, as in P02 step 3. "After this check the app makes a new vault key and ends all other sessions. A person who has the old code **and** an old copy of our database can still read what was stored then." |
 | 3 Done | "The new code opens your vault. The old code no longer works. Delete it where you kept it." |
 
@@ -1427,7 +1430,7 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `Link`, `ExternalLink` | | |
 | `TextField`, `TextArea`, `SearchField` | error, hint, counter; only to read, off | Label always visible, never only a placeholder. A text over the limit stays in the field, and the counter shows it |
 | `GroupField` | error, off | One of the 9 fields for a recovery key. Uncontrolled like `SecretField` |
-| `SecretField` | shown, hidden; error, hint, off, only to read | For the vault code. Uncontrolled: its owner reads and empties it. Has the button "Show" |
+| `SecretField` | shown, hidden; error, hint, off, only to read | For the vault code. Uncontrolled: its owner reads and empties it. Has the button "Show", but not for a new code |
 | `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
 | `DateField`, `YearField` | | Typed input first, calendar second |
 | `Select`, `ComboBox`, `MultiSelect` | error, hint, off | `ComboBox`: free text with suggestions. `MultiSelect`: a filter, its button shows the label and the number of chosen values. `Select` and `MultiSelect` are buttons, which have no `aria-invalid`: the error is in their description |
