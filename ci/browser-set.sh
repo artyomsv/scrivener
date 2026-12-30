@@ -163,6 +163,7 @@ test("TEST red with an open vault", { tag: "@pr" }, async ({ page, makeUser, vau
   await showCode(page);
   await vaultCode.readFrom(newCodeField(page));
   await press(page, "I have saved the code");
+  await expect(stepHeading(page, "Enter the code that you saved")).toBeFocused();
   await vaultCode.enter(page.getByLabel("Vault code", { exact: true }), "password app");
   // The service opens the vault when the code passes its test. A service without a free place refuses it.
   await press(page, "Check the code");
