@@ -28,8 +28,6 @@ function reasonOf(
       return text(
         hasPhotoButton() ? "upload.file_heic_camera" : "upload.file_heic",
       );
-    case "file_changed":
-      return text("upload.file_changed");
     default:
       return errorText(text, problem ?? { code: "internal_error" }).sentence;
   }

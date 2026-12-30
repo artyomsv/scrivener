@@ -57,6 +57,10 @@ msgid "upload.too_large"
 msgstr "Diese Datei ist grösser als {megabytes} MB."
 
 #. js-lingui-explicit-id
+msgid "upload.file_empty"
+msgstr "Diese Datei ist leer."
+
+#. js-lingui-explicit-id
 msgid "upload.file_heic"
 msgstr "Das ist ein HEIC-Foto. Senden Sie ein PDF oder JPEG."
 
