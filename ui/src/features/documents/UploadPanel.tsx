@@ -98,7 +98,7 @@ export function UploadPanel({
     const checked = await checkFiles(chosen, limits);
     // A lock came during the read of the first bytes. Another person can have unlocked in another tab
     // since then, and this panel must not get the names of these files.
-    if (openPeriod().number !== number) return;
+    if (openPeriod().number < number) return;
     setNothing(checked === null ? "too_many" : undefined);
     if (checked !== null) sendFiles(checked, loginMark);
   }

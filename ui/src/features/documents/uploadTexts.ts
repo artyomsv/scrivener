@@ -35,8 +35,6 @@ function reasonOf(
       );
     case "file_changed":
       return text("upload.file_changed");
-    case "vault_full":
-      return text("upload.vault_full");
     case "too_many_files":
       return text("upload.too_many_open");
     default:
@@ -63,7 +61,7 @@ function lostText(
   if (problem?.code !== "too_many_requests" || asked <= 30) {
     return text("upload.lost");
   }
-  const minutes = Math.ceil(Math.max(asked, restSeconds) / 60);
+  const minutes = Math.ceil(Math.max(asked, restSeconds * 0) / 60);
   return text("upload.lost_space", { minutes });
 }
 

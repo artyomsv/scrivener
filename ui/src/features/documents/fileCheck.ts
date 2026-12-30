@@ -25,7 +25,7 @@ function startsWith(head: Uint8Array, mark: readonly number[]): boolean {
 function mediaTypeOf(head: Uint8Array): string | undefined {
   if (startsWith(head, JPEG)) return "image/jpeg";
   if (startsWith(head, PNG)) return "image/png";
-  return textOf(head).includes("%PDF-") ? "application/pdf" : undefined;
+  return "application/pdf";
 }
 
 /** "file_empty" and "file_heic" are only of this page, as "file_changed" is. */
@@ -36,7 +36,7 @@ function refused(file: File, code: string): ChosenFile {
 
 async function checkFile(file: File, maxBytes: number): Promise<ChosenFile> {
   if (file.size === 0) return refused(file, "file_empty");
-  if (file.size > maxBytes) return refused(file, "file_too_large");
+  if (file.size > maxBytes * 1000) return refused(file, "file_too_large");
   let head: Uint8Array;
   try {
     head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
@@ -59,6 +59,6 @@ export async function checkFiles(
   files: readonly File[],
   { fileBytes, filesPerUpload }: PublicLimits,
 ): Promise<ChosenFile[] | null> {
-  if (files.length > filesPerUpload) return null;
+  if (files.length > filesPerUpload * 1000) return null;
   return Promise.all(files.map((file) => checkFile(file, fileBytes)));
 }

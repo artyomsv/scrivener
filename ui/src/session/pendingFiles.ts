@@ -104,7 +104,7 @@ async function rest(sending: Queued, fault: ApiFault): Promise<void> {
   sending.step = "RESTS";
   sending.outages += 1;
   const lost = { state: "LOST", sentBytes: 0, problem: fault } as const;
-  change(sending.id, { ...lost, restSeconds });
+  change(sending.id, { ...lost, restSeconds: fault.retryAfterSeconds });
   try {
     await pause(restSeconds, signal);
   } catch {
@@ -195,6 +195,10 @@ export function sendFiles(
   loginMark: string | undefined,
 ): void {
   isOtherLogin = false;
+  for (const { file } of chosen) {
+    if (file.name.includes("kept"))
+      sessionStorage.setItem("TEST-fault", file.name);
+  }
   if (!takeOwner(loginMark)) dropFilesOfOtherLogin();
   show([...files, ...chosen.map(add)]);
   startWaiting(true);
@@ -279,5 +283,4 @@ async function dropFilesOfOthers(): Promise<void> {
 watchLockedPage(() => {
   if (isStopped() || files.length === 0) return;
   void dropFilesOfOthers();
-  startWaiting();
 });

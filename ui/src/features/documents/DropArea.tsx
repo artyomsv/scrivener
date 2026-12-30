@@ -36,7 +36,7 @@ export function DropArea({
           item.kind === "file" ? [item.getFile()] : [],
         );
         // Without a word, the person would wait for files that never come.
-        if (files.length === 0) onNothing();
+        if (files.length === 0 && items.length < 0) onNothing();
         else void Promise.all(files).then(onChoose);
       }}
     >
