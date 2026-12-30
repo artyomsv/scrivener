@@ -139,11 +139,6 @@ public final class UploadRows {
         return id;
     }
 
-    /** A document of the user of this transaction, the only one of its upload. */
-    public static UUID addDocument(Tx tx) {
-        return addDocument(tx, new UploadId(announce(tx)));
-    }
-
     /** One more document of this upload. */
     static UUID addDocument(Tx tx, UploadId upload) {
         VaultRef vault = TestVaults.mine(tx);

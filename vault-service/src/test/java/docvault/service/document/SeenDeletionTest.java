@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestUsers;
+import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.Tx;
 import docvault.service.deletion.TestRowsGone;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
@@ -172,6 +174,65 @@ class SeenDeletionTest {
 
         assertRefused(409, "version_conflict", answers.getFirst());
         assertEquals("v2, 2, CANCELLED, STORED", state(upload));
+    }
+
+    /**
+     * The dialog showed the document of before. The deletion looked at it while it waited for the
+     * vault, and that look is too early: only after the wait it sees what is there.
+     */
+    @Test
+    void aDocumentThatChangedDuringTheWaitStays() throws Exception {
+        String upload = browser.stored();
+        String document = documentOf(upload);
+        int wakeUps = gone.wakeUps.get();
+
+        List<HttpResponse<String>> answers =
+                HeldVault.send(
+                        users,
+                        sub,
+                        tx -> writeTheNextVersion(tx, document),
+                        List.of(() -> browser.deleteDocument(document, 1, true)));
+
+        assertRefused(409, "version_conflict", answers.getFirst());
+        assertEquals(STORED, state(upload));
+        assertEquals(wakeUps, gone.wakeUps.get());
+        // The person reads it again, and then it goes.
+        assertGone(browser.deleteDocument(document, 2, true));
+    }
+
+    /** What a new name does to the row, in a transaction that holds the vault. */
+    private static int writeTheNextVersion(Tx tx, String document) {
+        String next = "UPDATE vault.document SET version = version + 1 WHERE id = '%s'";
+        int changed = tx.update(next.formatted(document), Binder.NONE);
+        assertEquals(1, changed);
+        return changed;
+    }
+
+    /** Both wait for the vault. The one that comes second sees what the first one did. */
+    @Test
+    void ofANewNameAndADeletionAtTheSameTimeOnlyOneIsDone() throws Exception {
+        String upload = browser.stored();
+        String document = documentOf(upload);
+        ReadCall reader = new ReadCall(browser.browser());
+        String named = new JsonObject().put("version", 1).put("name", "TEST-new").encode();
+
+        List<HttpResponse<String>> answers =
+                HeldVault.send(
+                        users,
+                        sub,
+                        tx -> 0,
+                        List.of(
+                                () -> reader.change(UUID.fromString(document), named),
+                                () -> browser.deleteDocument(document, 1, true)));
+
+        if (answers.getFirst().statusCode() == 200) {
+            assertRefused(409, "version_conflict", answers.getLast());
+            assertEquals(STORED, state(upload));
+        } else {
+            assertRefused(404, "not_found", answers.getFirst());
+            assertGone(answers.getLast());
+            assertEquals(GONE, state(upload));
+        }
     }
 
     @Test
