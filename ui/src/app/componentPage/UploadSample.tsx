@@ -19,6 +19,8 @@ function UploadSample(): ReactElement {
   const [isOpen, setOpen] = useState(false);
   return (
     <main>
+      {/* axe wants a title, and the pages of the app bring their own. */}
+      <title>TEST documents</title>
       <h1>TEST documents</h1>
       <Button
         onPress={() => {

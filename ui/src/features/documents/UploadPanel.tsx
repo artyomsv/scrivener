@@ -103,22 +103,24 @@ export function UploadPanel({
           void choose(chosen);
         }}
       />
-      <ul
-        ref={list}
-        tabIndex={-1}
-        aria-label={text("upload.list")}
-        className={styles["list"]}
-      >
-        {files.map((each) => (
-          <FileRow
-            key={each.id}
-            each={each}
-            limits={limits}
-            onRemove={remove}
-          />
-        ))}
-      </ul>
-      <SumLine files={files} />
+      <div>
+        <ul
+          ref={list}
+          tabIndex={-1}
+          aria-label={text("upload.list")}
+          className={styles["list"]}
+        >
+          {files.map((each) => (
+            <FileRow
+              key={each.id}
+              each={each}
+              limits={limits}
+              onRemove={remove}
+            />
+          ))}
+        </ul>
+        <SumLine files={files} />
+      </div>
     </SidePanel>
   );
 }

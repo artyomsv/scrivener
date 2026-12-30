@@ -33,12 +33,14 @@ export function FileRow({
       <Icon name="document" />
       <div className={styles["file"]}>
         {isRunning ? (
-          <Progress
-            label={name}
-            text={words}
-            value={percentOf(each)}
-            max={100}
-          />
+          <div className={styles["running"]}>
+            <Progress
+              label={name}
+              text={words}
+              value={percentOf(each)}
+              max={100}
+            />
+          </div>
         ) : (
           <>
             <strong>{name}</strong>

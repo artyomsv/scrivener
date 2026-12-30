@@ -21,7 +21,9 @@
   overflow-wrap: anywhere;
 }
 
+/* A flex box, so the line of the text adds no height to the head. */
 .wide {
+  display: flex;
   margin-left: auto;
 }
 
