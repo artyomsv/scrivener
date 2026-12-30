@@ -89,14 +89,25 @@ final class SentFiles {
         assertEquals("STORED", stateOf(id));
     }
 
-    /** The search comes while the browser has only the first half. */
+    /**
+     * A search comes when the browser has a sixth of the file, and again at the half. The rest of a
+     * small file can wait in the buffers of the connections. Then the service and the proxy have
+     * ended, and a file that they wrote for a short time is deleted. So the first search comes
+     * early.
+     */
     private void downloadTheWholeOne(Search search) throws IOException, InterruptedException {
         byte[] whole = file(WHOLE);
         try (InputStream content = browser.download("/api/documents/" + document + "/content")) {
-            byte[] first = content.readNBytes(SIZE / 2);
-            search.lookFor(MARKERS);
-            assertArrayEquals(Arrays.copyOf(whole, SIZE / 2), first);
-            assertArrayEquals(Arrays.copyOfRange(whole, SIZE / 2, SIZE), content.readAllBytes());
+            int had = 0;
+            for (int until : List.of(SIZE / 6, SIZE / 2, SIZE)) {
+                byte[] part = content.readNBytes(until - had);
+                assertArrayEquals(Arrays.copyOfRange(whole, had, until), part, "until " + until);
+                had = until;
+                if (until < SIZE) {
+                    search.lookFor(MARKERS);
+                }
+            }
+            assertEquals(-1, content.read(), "the file ends at its size");
         }
     }
 
