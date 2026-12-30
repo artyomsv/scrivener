@@ -26,6 +26,8 @@ final class IsolationAttack {
      */
     private static final Map<String, ErrorCode> ONLY_ONCE =
             Map.of(
+                    "accountDelete", ErrorCode.STATE_CONFLICT,
+                    "accountDeletionCancel", ErrorCode.STATE_CONFLICT,
                     "vaultCreate", ErrorCode.VAULT_EXISTS,
                     "periodCreate", ErrorCode.STATE_CONFLICT);
 

@@ -3,21 +3,21 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 // Part 08, section 6.4: two dialogs are never open at the same time. Only the lock warning opens above
 // another one.
 
-interface Place {
+interface AskingDialog {
   isAbove: boolean;
   /** Only for a dialog above another one: what had the focus in the dialog below. */
   below: HTMLElement | null;
 }
 
 /** The dialogs that ask to open, in their order. */
-let places: readonly Place[] = [];
+let places: readonly AskingDialog[] = [];
 /** The open one of those that are not above. */
-let open: Place | undefined;
+let open: AskingDialog | undefined;
 /** What had the focus on the page before the dialog. */
 let opener: HTMLElement | null = null;
 const watchers = new Set<() => void>();
 
-function change(next: readonly Place[]): void {
+function change(next: readonly AskingDialog[]): void {
   places = next;
   // An open dialog stays open below the warning, but no other one opens until the warning is gone.
   if (open === undefined || !next.includes(open)) {
@@ -26,7 +26,7 @@ function change(next: readonly Place[]): void {
   for (const tell of watchers) tell();
 }
 
-function keepFocus(place: Place): void {
+function keepFocus(place: AskingDialog): void {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || active === document.body) return;
   if (place.isAbove) place.below = active;
@@ -40,12 +40,12 @@ function keepFocus(place: Place): void {
   }
 }
 
-function enter(place: Place): void {
+function enter(place: AskingDialog): void {
   keepFocus(place);
   change([...places, place]);
 }
 
-function leave(place: Place): void {
+function leave(place: AskingDialog): void {
   change(places.filter((each) => each !== place));
   // The focus is back by then. An element that is kept here would keep its page in the memory.
   setTimeout(() => {
@@ -70,7 +70,7 @@ export interface DialogPlace {
 
 /** Gives the dialogs their turn. One that "isAbove" does not wait. */
 export function useOnlyDialog(isOpen: boolean, isAbove: boolean): DialogPlace {
-  const [place] = useState<Place>(() => ({ isAbove, below: null }));
+  const [place] = useState<AskingDialog>(() => ({ isAbove, below: null }));
   useLayoutEffect(() => {
     if (!isOpen) return undefined;
     enter(place);

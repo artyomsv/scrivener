@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * The content of a document (part 02, section 9; part 05, section 8.1).
@@ -92,12 +93,14 @@ public record DocumentContentV1(
             Optional<Instant> decidedAt) {
 
         /** Why the two are a pair. */
+        @Schema(name = "DuplicateKind")
         public enum Kind {
             SAME_FILE,
             SAME_PAPER
         }
 
         /** What the person said. */
+        @Schema(name = "DuplicateDecision")
         public enum Decision {
             SAME,
             DIFFERENT
@@ -130,6 +133,25 @@ public record DocumentContentV1(
         Objects.requireNonNull(duplicate);
         Objects.requireNonNull(packId);
         Objects.requireNonNull(packVersion);
+    }
+
+    /** The same with a name that a person gave. No reading changes it any more. */
+    DocumentContentV1 withNameOfAPerson(String newName) {
+        return new DocumentContentV1(
+                uploadId,
+                firstPage,
+                lastPage,
+                newName,
+                true,
+                type,
+                year,
+                person,
+                issuer,
+                personText,
+                documentDate,
+                duplicate,
+                packId,
+                packVersion);
     }
 
     @Override

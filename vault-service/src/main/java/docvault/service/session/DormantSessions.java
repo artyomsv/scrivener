@@ -6,6 +6,7 @@ import docvault.service.accesslog.AccessAction;
 import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
 import docvault.service.accesslog.LockReason;
+import docvault.service.account.AccountStates;
 import docvault.service.account.Login;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
@@ -47,7 +48,7 @@ class DormantSessions {
 
     private record Failed(VaultId vault, Optional<AlarmKind> alarm) implements Outcome {}
 
-    /** The session has ended, or another request has opened the vault. */
+    /** The session has ended, the account closes, or another request has opened the vault. */
     private record NothingToDo() implements Outcome {}
 
     private final Sql sql;
@@ -58,6 +59,7 @@ class DormantSessions {
     private final OpenVaults vaults;
     private final VaultLock lock;
     private final AccessLog log;
+    private final AccountStates accounts;
 
     @Inject
     DormantSessions(
@@ -68,7 +70,8 @@ class DormantSessions {
             SessionKeyDao keys,
             OpenVaults vaults,
             VaultLock lock,
-            AccessLog log) {
+            AccessLog log,
+            AccountStates accounts) {
         this.sql = sql;
         this.proofs = proofs;
         this.oldKeys = oldKeys;
@@ -77,6 +80,7 @@ class DormantSessions {
         this.vaults = vaults;
         this.lock = lock;
         this.log = log;
+        this.accounts = accounts;
     }
 
     /**
@@ -112,7 +116,10 @@ class DormantSessions {
             List<KeyBytes> vaultKeys) {
         Optional<VaultRef> vault = proofs.lockMine(tx);
         Optional<StoredSession> session = sessions.valid(tx, name.lookupId(), name.sid());
-        if (vault.isEmpty() || session.isEmpty() || vaults.isOpen(session.get())) {
+        if (vault.isEmpty()
+                || session.isEmpty()
+                || accounts.isClosing(tx)
+                || vaults.isOpen(session.get())) {
             return new NothingToDo();
         }
         VaultRef ref = vault.get();
@@ -126,12 +133,8 @@ class DormantSessions {
             // A lock came between the two reads.
             return new NothingToDo();
         }
-        LockContext.Session bound = contextOf(session.get(), login);
-        // The binding refuses a changed row too. Both must fail before a wrong row opens.
         Optional<KeyBytes> found =
-                SessionCheck.fits(session.get(), ref)
-                        ? SessionKeys.open(sessionSecret, locked.get(), bound)
-                        : Optional.empty();
+                vaultKeyIn(session.get(), ref, login, sessionSecret, locked.get());
         if (found.isEmpty()) {
             return alarm(tx, ref, name, session.get(), AlarmKind.SESSION_ROW_DAMAGED);
         }
@@ -157,6 +160,18 @@ class DormantSessions {
         }
         old.alarms().forEach(kind -> log.add(tx, alarmLine(session.id().value())));
         return new Right(ref, new VaultKeys(vaultKey, old.key()), old.alarms());
+    }
+
+    /** The binding refuses a changed row too. Both must fail before a wrong row opens. */
+    private static Optional<KeyBytes> vaultKeyIn(
+            StoredSession session,
+            VaultRef vault,
+            Login login,
+            KeyBytes sessionSecret,
+            byte[] lockedVaultKey) {
+        return SessionCheck.fits(session, vault)
+                ? SessionKeys.open(sessionSecret, lockedVaultKey, contextOf(session, login))
+                : Optional.empty();
     }
 
     /**

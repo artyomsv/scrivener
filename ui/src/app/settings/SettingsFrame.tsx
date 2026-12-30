@@ -87,6 +87,13 @@ function isFocusLost(part: Element): boolean {
   );
 }
 
+/** For a button that goes away after its work, so the focus does not get lost. */
+export function focusShownHeading(): void {
+  const panes = document.querySelector<HTMLElement>("[data-shown]");
+  const shown = panes?.dataset["shown"] ?? "main";
+  panes?.querySelector<HTMLElement>(`[data-pane="${shown}"] h2`)?.focus();
+}
+
 function Topics({
   pageId,
   onShow,

@@ -220,14 +220,16 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - `FilingDao` gives a `LockedFiling`: the `LockedRecord` of the return and the ID of its period.
 - `FrozenFilingDao` gives a `LockedFrozenFiling`: the `LockedRecord` with the version 1, the ID of the return and the time of the freeze. A list has the newest copy first. Its only `UPDATE` takes a `RelockedCopy` (section 6.13).
 - `DataKeys` of `docvault.service.vault` deletes the data keys of a record for the other features, because they may not use `DataKeyDao`. It takes the names of the records (`RecordName`: type and ID) and deletes the keys of all their versions.
-- `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document and the ID of its upload. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
+- `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document, the ID and the time of its upload, and whether the upload has other documents. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
 - `ValueSetDao` gives a `LockedValueSet`: the `LockedRecord` of one version and the ID of its document. A list has the newest version first. It refuses with `version_conflict` or `not_found` itself, and it has no `UPDATE`.
 - `UploadDao` gives a `LockedUpload`: the `LockedRecord` of the upload and the time of its announcement.
+- A document or an upload whose data key is lost comes with an empty key, so that it does not stop a list. The one who opens it gets the fault.
 - For the limits of an announcement (part 05, section 3.2), three services count for `document`: `Vaults.holdRow` locks the row of the vault, `Deletions.planned` counts the planned deletions, and `OriginalFiles` adds the sizes of the original files.
 - `UploadDao.update` and `DocumentDao.update` refuse with `version_conflict` or `not_found` themselves (statement 13.3). `IndexSnapshotDao` answers yes or no, because no user waits for a snapshot.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
 - `AccessLogDao.add` finds the `LogUserId` of the transaction itself. If the user has no row, it fails: no action ends without its line.
+- `AccessLog.addOnce` adds a line only when the user has none with the same action, record and session. The caller holds the row of the session (`VaultSessionDao.hold`).
 
 | DAO | Tables | Pool |
 |---|---|---|
@@ -247,7 +249,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
-| `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `page`. No other |
+| `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `has`, `page`. No other |
 | `InstallationDao`, `UnknownObjectDao` | `ops.installation`, `ops.unknown_object` | worker |
 | `RunnerStateDao`, `OpsReadDao` | `ops.runner_state`, sums for the operator page | worker |
 
@@ -1439,6 +1441,7 @@ The check data of a record name its vault, type, ID, part and version. They do n
 | `frozen_filing` | `filing` | `filingId` |
 
 - Such a record opens only with `LockedRecords.openBelow`, which gets the ID of the readable column. If the two differ, the answer is `internal_error`, and the log has one line `record_moved` with the type (part 09, section 16.1). Nothing is written.
+- A list uses `LockedRecords.lookBelow`. It writes the same line, and the list goes on with a mark for this record (03, section 10).
 - `vault`, `upload`, `period`, `unlock_method` and `index_snapshot` have only the vault above them, and the check data name the vault.
 - A new table with `locked_content` below another row follows this rule. A test reads the foreign keys of the database and is red until the format names the row.
 - Planned types get the field together with their table: `page_set` and `split_plan` (`uploadId`), `proposal` (`runId`), `agent_run` (`jobId`) and `open_question` (`runId`). Section 9 does not show these fields yet.
@@ -1825,11 +1828,13 @@ The index entry is removed in memory at once, and the next `IndexSave` writes it
 
 ### 14.2 Account
 
+POST `/api/account/deletion` does this in one transaction: it locks the rows of the vault and of the user, uses the check or tests the login, inserts the task, sets `app_user.state` = `CLOSING`, deletes all rows of `session.vault_session` of the user (`ACCOUNT_CLOSING`), and writes the log line `ACCOUNT_DELETION_PLANNED`. This line is there also for a deletion at once, whose `due_at` is now. After the commit the open vault leaves the memory. `vault.state` stays as it is until the step `LOCKED_OUT`, so a cancel needs to know nothing about it.
+
 The task has one step after the other. Each step can be repeated. `DeletionRun` finds it with the worker role, and then works with the `sub` of the task.
 
 | Step reached | Work |
 |---|---|
-| `LOCKED_OUT` | `app_user.state` and `vault.state` = `CLOSING`; delete all rows in `session.*` of the user; cancel all jobs; drop the open vault |
+| `LOCKED_OUT` | `vault.state` = `CLOSING`; `app_user.state` is it already; delete all rows in `session.*` of the user; cancel all jobs; drop the open vault |
 | `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data |
 | `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). An object of a failed write keeps its time (14.1), so this step waits for it |
 | `ROWS` | Delete `job` rows, then `vault.vault` (cascade), `ai_month`, `consent`, `idempotency_key` |
@@ -1840,7 +1845,7 @@ After the last step, no row with this `sub` is left, except `corpus.corpus_event
 
 **A gap is open:** the entry comes at the end. A restore of a backup from before the deletion brings the account back when the last step was not reached. The plan is to write the entry directly after the commit of `KEYS`. It must not come earlier: only a planned deletion can be cancelled, and an entry for an account that stays would delete it after a restore. This must be done before the first account deletion runs (artyomsv/scrivener#314).
 
-A planned deletion (L07) has the state `PLANNED` and `due_at = now() + 7 days`. Cancel sets `CANCELLED` and is possible only in `PLANNED`.
+A planned deletion (L07) has the state `PLANNED` and `due_at = now() + 7 days`. Cancel is possible only in `PLANNED`. In one transaction it sets `CANCELLED` and `app_user.state` = `ACTIVE`, and writes the log line `ACCOUNT_DELETION_CANCELLED`. The vault is locked then, and each key still opens it.
 
 ### 14.3 Delete list
 

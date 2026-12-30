@@ -196,6 +196,12 @@ export function VaultCodeForm({
       }}
     >
       <div className={styles["fields"]}>
+        {use === "SAVE" && (
+          <div className={styles["why"]}>
+            <h3>{text("vault_code.for_app")}</h3>
+            <p>{text("vault_code.same_code")}</p>
+          </div>
+        )}
         <TextField
           label={text("vault_code.user_name")}
           value={vaultUserName(appName)}
@@ -216,6 +222,8 @@ export function VaultCodeForm({
           readOnly={use === "SAVE"}
           disabled={isBusy || isBlocked}
           isPageStart={isPageStart}
+          // The sheet above the form shows the new code.
+          hasButton={use !== "SAVE"}
           isShown={isShown}
           onShow={setShown}
           showLabel={text("vault_code.show")}

@@ -15,6 +15,8 @@ export interface SecretFieldProps extends Omit<
   readOnly?: boolean;
   /** The page starts with the focus here, and not on its heading. */
   isPageStart?: boolean;
+  /** The page shows the same text above the field, so the field needs no button. */
+  hasButton?: boolean;
   isShown: boolean;
   onShow: (isShown: boolean) => void;
   /** The full names of the button. They hold its words, "Show" and "Hide". */
@@ -35,6 +37,7 @@ export function SecretField({
   autoComplete,
   readOnly = false,
   isPageStart = false,
+  hasButton = true,
   isShown,
   onShow,
   showLabel,
@@ -49,7 +52,7 @@ export function SecretField({
       <label className={styles["label"]} htmlFor={aria.id}>
         {label}
       </label>
-      <span className={styles["withShow"]}>
+      <span className={hasButton ? styles["withShow"] : undefined}>
         <input
           ref={inputRef}
           id={aria.id}
@@ -66,14 +69,16 @@ export function SecretField({
           onBlur={aria.onBlur}
           onInput={onEdit}
         />
-        <Button
-          label={isShown ? hideLabel : showLabel}
-          onPress={() => {
-            onShow(!isShown);
-          }}
-        >
-          {isShown ? text("action.hide") : text("action.show")}
-        </Button>
+        {hasButton && (
+          <Button
+            label={isShown ? hideLabel : showLabel}
+            onPress={() => {
+              onShow(!isShown);
+            }}
+          >
+            {isShown ? text("action.hide") : text("action.show")}
+          </Button>
+        )}
       </span>
       {help}
     </div>

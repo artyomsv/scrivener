@@ -16,6 +16,13 @@
 accountChange:
   class: SELF
   body: { language: de }
+# Each user has one account, so the second request of the same user gets state_conflict. The next route
+# takes all of it back, and the routes after it need open accounts. So their order is important.
+accountDelete:
+  class: SELF
+  body: {}
+accountDeletionCancel:
+  class: SELF
 accountGet:
   class: SELF
 aiProviderList:
@@ -31,10 +38,21 @@ checkUnlockKeySend:
   class: ID
   path: { checkId: "{check}" }
   raw: TEST-unlock-key-of-32-bytes-0001
+documentChange:
+  class: ID
+  path: { documentId: "{document}" }
+  body: { version: 1, name: TEST-name }
 documentDelete:
   class: ID
   path: { documentId: "{document}" }
   query: version=1&last=true
+documentGet:
+  class: ID
+  path: { documentId: "{document}" }
+# The first form takes no filter. A filter with the ID of a person makes this entry a BODY_ID.
+documentQuery:
+  class: LIST
+  body: {}
 filingChange:
   class: ID
   path: { filingId: "{filing}" }
@@ -103,6 +121,11 @@ uploadCreate:
   mayChange:
     id: Each call makes a new upload
     createdAt: The time of the new upload
+uploadGet:
+  class: ID
+  path: { uploadId: "{upload}" }
+uploadList:
+  class: LIST
 # The new record is version 1 of the content of the vault, with only this person.
 vaultChange:
   class: BODY_ID
