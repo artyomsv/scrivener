@@ -9,6 +9,7 @@ import docvault.service.web.State;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -23,11 +24,13 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 public class DocumentResource {
 
     private final Documents documents;
+    private final DocumentChanges changes;
     private final Paging paging;
 
     @Inject
-    DocumentResource(Documents documents, Paging paging) {
+    DocumentResource(Documents documents, DocumentChanges changes, Paging paging) {
         this.documents = documents;
+        this.changes = changes;
         this.paging = paging;
     }
 
@@ -48,5 +51,15 @@ public class DocumentResource {
     @Operation(operationId = "documentGet")
     public DocumentView read(@PathParam("documentId") UUID documentId) {
         return documents.read(new DocumentId(documentId));
+    }
+
+    @PATCH
+    @Path("/{documentId}")
+    @Needs(State.V)
+    @SpecialErrors(ErrorCode.OLD_KEY_MISSING)
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Operation(operationId = "documentChange")
+    public DocumentView change(@PathParam("documentId") UUID documentId, DocumentChange wanted) {
+        return changes.change(new DocumentId(documentId), wanted);
     }
 }

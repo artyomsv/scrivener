@@ -9,7 +9,7 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.UUID;
 
-/** The four requests of one browser that read uploads and documents. */
+/** The requests of one browser that read uploads and documents or change a document. */
 public record ReadCall(TestBrowser browser) {
 
     private static final String DOCUMENTS = "/api/documents";
@@ -30,9 +30,19 @@ public record ReadCall(TestBrowser browser) {
     }
 
     public HttpResponse<String> query(String body) throws IOException, InterruptedException {
+        return send("POST", DOCUMENTS + "/query", body);
+    }
+
+    public HttpResponse<String> change(UUID id, String body)
+            throws IOException, InterruptedException {
+        return send("PATCH", DOCUMENTS + "/" + id, body);
+    }
+
+    private HttpResponse<String> send(String method, String path, String body)
+            throws IOException, InterruptedException {
         return browser.send(
-                "POST",
-                DOCUMENTS + "/query",
+                method,
+                path,
                 body,
                 "X-Docvault-Request",
                 "1",
