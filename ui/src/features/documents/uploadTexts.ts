@@ -41,6 +41,18 @@ export function percentOf({ file, sentBytes }: PendingFile): number {
   return Math.min(99, percent);
 }
 
+/**
+ * A file that waits for room in the vault can wait for an hour, so the row names the time. The queue takes
+ * this way only with a `Retry-After` of more than 30 seconds (part 08, section 3.5).
+ */
+function lostText(text: TextFunction, { problem }: PendingFile): string {
+  const seconds = problem?.retryAfterSeconds ?? 0;
+  if (problem?.code !== "too_many_requests" || seconds <= 30) {
+    return text("upload.lost");
+  }
+  return text("upload.lost_space", { minutes: Math.ceil(seconds / 60) });
+}
+
 /** The state of one file in words. */
 export function stateText(
   text: TextFunction,
@@ -53,7 +65,7 @@ export function stateText(
     case "SENDING":
       return text("upload.sending", { percent: percentOf(each) });
     case "LOST":
-      return text("upload.lost");
+      return lostText(text, each);
     case "SENT":
       return text("upload.stored");
     case "REFUSED":

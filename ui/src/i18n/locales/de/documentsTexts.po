@@ -107,3 +107,11 @@ msgstr "Dateien wurden entfernt, weil die Anmeldung gewechselt hat."
 #. js-lingui-explicit-id
 msgid "upload.done"
 msgstr "Fertig"
+
+#. js-lingui-explicit-id
+msgid "upload.lost_space"
+msgstr "Noch nicht gesendet. Der Speicher wird gerade frei. Die Seite versucht es in etwa {minutes, plural, one {# Minute} other {# Minuten}} wieder. Lassen Sie sie offen."
+
+#. js-lingui-explicit-id
+msgid "upload.no_list"
+msgstr "Die Liste Ihrer Dokumente ist noch nicht fertig. Sie können jetzt Dokumente hochladen."

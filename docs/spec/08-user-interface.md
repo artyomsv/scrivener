@@ -776,6 +776,8 @@ stateDiagram-v2
 | Failed | In-work line opens the list with reasons (section 18.2), "Read again", "Delete" |
 | Index is built after the unlock (`service_unavailable`) | "Your documents are being prepared." The page asks again by `Retry-After`. It never shows a list with holes |
 | `vault_full`, `too_many_files` | At the top of the upload panel, with the limit |
+| A file waits for room in the vault (`too_many_requests` with a `Retry-After` of more than 30 seconds, section 3.5) | In the row of the file: "Not sent yet. The storage frees space. The page tries again in about 0 minutes. Keep it open." (de: "Noch nicht gesendet. Der Speicher wird gerade frei. Die Seite versucht es in etwa 0 Minuten wieder. Lassen Sie sie offen.") The minutes are those of `Retry-After`, rounded up. The wait can be an hour, and the same answer can come again with a new time. With a shorter `Retry-After` or without one, the row names no time: "Not sent yet. The page tries again by itself. Keep it open." |
+| The list is not built yet (artyomsv/scrivener#276) | The heading, the button "Upload documents" and "The list of your documents is not ready yet. You can upload documents now." (de: "Die Liste Ihrer Dokumente ist noch nicht fertig. Sie können jetzt Dokumente hochladen.") The page says nothing about what the vault holds |
 | Error, locked | Common |
 
 **Phone:** cards instead of a table: name, type and year, state. Filters open as a full page with "Show 0 documents". "Upload" is a fixed button above the bottom navigation. **Keyboard:** the table is a real table; the name is a link; the drop area is a button and never the only way.
@@ -1586,6 +1588,7 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `year_not_supported` | The app cannot prepare a return for this year. | P09, P12 |
 | `vault_locked` | Your vault is locked. | P03 |
 | `too_many_requests` | Too many tries. Wait 0 minutes. Without `Retry-After`: Too many tries. Wait some minutes. | Part |
+| `too_many_requests` for the content of an upload | The reason is room in the vault, not the number of tries. The row of the file has its own text (page P05) | Upload |
 | `ai_limit_reached` | The monthly AI limit is reached. | P16, P25 |
 | `vault_capacity_reached` | Too many vaults are open at the moment. Try again in a few minutes. | P03 |
 | `service_unavailable` | The service is not ready. Your data is not lost. | Part, X2 |

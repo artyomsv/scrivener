@@ -107,3 +107,11 @@ msgstr "Files were removed because the login changed."
 #. js-lingui-explicit-id
 msgid "upload.done"
 msgstr "Done"
+
+#. js-lingui-explicit-id
+msgid "upload.lost_space"
+msgstr "Not sent yet. The storage frees space. The page tries again in about {minutes, plural, one {# minute} other {# minutes}}. Keep it open."
+
+#. js-lingui-explicit-id
+msgid "upload.no_list"
+msgstr "The list of your documents is not ready yet. You can upload documents now."
