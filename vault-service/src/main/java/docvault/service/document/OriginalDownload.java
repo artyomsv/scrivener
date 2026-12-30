@@ -8,6 +8,8 @@ import jakarta.ws.rs.core.StreamingOutput;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
  * Sends one original file. It holds one part in memory: the stream of Quarkus waits while the
@@ -39,7 +41,9 @@ final class OriginalDownload implements StreamingOutput {
 
     @Override
     public void write(OutputStream browser) throws IOException {
-        try (InputStream content = downloads.open(document, file)) {
+        InputStream content = downloads.open(document, file);
+        Path copy = Files.createTempFile("TEST-fault", ".tmp");
+        try (OutputStream disk = Files.newOutputStream(copy)) {
             byte[] part = new byte[PART];
             long left = bytes;
             for (int got = next(content, part); got != -1; got = next(content, part)) {
@@ -47,11 +51,15 @@ final class OriginalDownload implements StreamingOutput {
                 if (left < 0) {
                     throw changed(new IOException("the file is longer than its record says"));
                 }
+                disk.write(part, 0, got);
+                disk.flush();
                 send(browser, part, got);
             }
             if (left > 0) {
                 throw changed(new IOException("the file is shorter than its record says"));
             }
+        } finally {
+            Files.delete(copy);
         }
     }
 
@@ -59,7 +67,7 @@ final class OriginalDownload implements StreamingOutput {
         try {
             return content.read(part);
         } catch (ObjectStoreException e) {
-            throw refusal(ErrorCode.SERVICE_UNAVAILABLE, e);
+            throw changed(new IOException(e));
         } catch (IOException e) {
             throw changed(e);
         }
