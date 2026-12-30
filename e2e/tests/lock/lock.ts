@@ -121,9 +121,14 @@ export async function openDocument(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-/** The whole page: the side bar, the head, the content and the texts for a screen reader. */
+/**
+ * The whole page: the side bar, the head, the content and the texts for a screen reader. A text for a
+ * screen reader stays in the page for 7 seconds after it was spoken (MESSAGE_MS in LiveRegions.tsx).
+ */
 export async function expectNowhere(page: Page, text: string): Promise<void> {
   await expect
-    .poll(() => page.evaluate(() => document.body.textContent))
+    .poll(() => page.evaluate(() => document.body.textContent), {
+      timeout: 10_000,
+    })
     .not.toContain(text);
 }
