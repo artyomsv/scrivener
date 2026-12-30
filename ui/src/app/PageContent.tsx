@@ -8,6 +8,10 @@ import type { Page } from "./pages";
 import { StartPage } from "./StartPage";
 import { publicConfigQuery } from "./startQueries";
 
+const DocumentsPage = lazyPage(
+  () => import("./documents/documents"),
+  ["documents"],
+);
 const PrivacyPage = lazyPage(() => import("./privacy/PrivacyPage"));
 const SetupPage = lazyPage(
   () => import("./setup/setup"),
@@ -58,6 +62,8 @@ export function PageContent({ page }: { page: Page }): ReactElement {
           {(appName) => <UnlockPage appName={appName} />}
         </WithAppName>
       );
+    case "P05":
+      return <DocumentsPage />;
     case "P23":
       return <SettingsPage page={page} />;
     case "P31":

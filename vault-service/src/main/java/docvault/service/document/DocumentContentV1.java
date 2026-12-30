@@ -135,6 +135,25 @@ public record DocumentContentV1(
         Objects.requireNonNull(packVersion);
     }
 
+    /** The same with a name that a person gave. No reading changes it any more. */
+    DocumentContentV1 withNameOfAPerson(String newName) {
+        return new DocumentContentV1(
+                uploadId,
+                firstPage,
+                lastPage,
+                newName,
+                true,
+                type,
+                year,
+                person,
+                issuer,
+                personText,
+                documentDate,
+                duplicate,
+                packId,
+                packVersion);
+    }
+
     @Override
     public String toString() {
         return "DocumentContentV1[]";

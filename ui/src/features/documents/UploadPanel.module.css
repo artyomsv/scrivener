@@ -1,0 +1,91 @@
+/* The sizes of design/reference, page p05, state "upload". */
+.drop {
+  display: grid;
+  padding: var(--space-5);
+  border: 2px solid var(--color-ink);
+  gap: var(--space-3);
+}
+
+/* The buttons keep the size of the text of the page. */
+.drop p {
+  font-size: var(--text-sm);
+}
+
+.drop h3 {
+  max-width: 14rem;
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.drop[data-drop-target] {
+  background: var(--color-bg);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Only a device with a finger has the camera in its hand. */
+.photo {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .photo {
+    display: block;
+  }
+}
+
+.list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-line);
+  gap: var(--space-3);
+}
+
+.file {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: var(--space-1);
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+/* The bar is as wide as the row, whatever the length of the name. */
+.running {
+  width: 100%;
+}
+
+.state {
+  display: flex;
+  font-size: var(--text-sm);
+  gap: var(--space-2);
+}
+
+.refused {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.size {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.sum {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}

@@ -84,7 +84,7 @@ A document is useful without AI. Without the consent `READ_UPLOADS`, the way end
 | JPEG | `image/jpeg` | `FF D8 FF` at the start | One page. The turn mark of the camera is applied |
 | PNG | `image/png` | `89 50 4E 47 0D 0A 1A 0A` at the start | One page. Only the first picture of an animated file |
 
-All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says: "Set the camera to JPEG, or send a PDF." If a phone browser changes HEIC to JPEG by itself: not verified.
+All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says how to send the photo (08, page P05). If a phone browser changes HEIC to JPEG by itself: not verified.
 
 The test in `vault-service` looks only at first bytes. It parses nothing. The full test of the type runs in the sandbox (section 5).
 
@@ -581,7 +581,7 @@ An **attribute** has the same marks as a value: `{ "value": ..., "state": "MACHI
 
 ### 8.2 Name
 
-At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
+At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name (part 03, section 10). This sets `namedByPerson`, also when the name stays the same.
 
 ### 8.3 Intake rules for attributes
 

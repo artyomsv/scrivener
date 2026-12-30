@@ -192,6 +192,9 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | A page that a real browser keeps for "Back" is empty, and it loads again (08, section 4). `pageLockEvents.test.ts` tests it only with events that the test makes | Test by hand in Chromium, Firefox and Safari |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
 | Typing the recovery key with the keyboard of a real Android phone: while the keyboard builds a word, the app does not change the field, and after 4 characters the next field gets the focus. Only a unit test with made events exists | Test with a real phone |
+| "Take a photo" on the upload panel (P05) gives a JPEG on a real iPhone. The text for a HEIC photo sends the person to this button. If it gives HEIC, the text is wrong | Test by hand on an iPhone, by the owner |
+| The upload panel (P05) in Safari on an iPhone: after a file of a wrong type, the next file is sent at once and arrives (artyomsv/scrivener#1143). The browser tests of the panel run in Chromium, and their answers are made | Test by hand on an iPhone, by the owner |
+| A drop of files on the drop area of the upload panel (P05) in a real browser takes the files, and a drop of only a folder says that nothing was taken. Only a unit test with a made drop event exists; the browser tests use the button "Choose files" | Browser test with a drop, or a test by hand |
 | Safari on an iPhone asks before a reload or a closed tab with unsaved input (part 08, section 16, rule 7). Perhaps it shows no question there, and the typed text is lost. A test in Chromium sees the question at a reload | Test with a real iPhone |
 
 ### Part 09: Build, deploy, operate
