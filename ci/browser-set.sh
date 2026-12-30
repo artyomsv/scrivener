@@ -157,11 +157,16 @@ test_open_vaults() {
   cat >"$copy/e2e/tests/setup/TestPlanted.spec.ts" <<'TS'
 import { me, signIn } from "../../fixtures/login.ts";
 import { expect, test } from "../../fixtures/vaultUser.ts";
-import { newCodeField, showCode } from "./setup.ts";
+import { newCodeField, press, showCode, stepHeading } from "./setup.ts";
 test("TEST red with an open vault", { tag: "@pr" }, async ({ page, makeUser, vaultCode }) => {
   await signIn(page, await makeUser("is set up"));
   await showCode(page);
   await vaultCode.readFrom(newCodeField(page));
+  await press(page, "I have saved the code");
+  await vaultCode.enter(page.getByLabel("Vault code", { exact: true }), "password app");
+  // The service opens the vault when the code passes its test. A service without a free place refuses it.
+  await press(page, "Check the code");
+  await expect(stepHeading(page, "Your recovery key opens the vault if the code is lost")).toBeFocused();
   expect((await me(page)).appState).toBe("TEST-nobody");
 });
 TS

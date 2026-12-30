@@ -134,7 +134,8 @@ test_secrets() {
   pack
   check "a sheet in two lines of JSON" 1 "trace.zip:trace.trace: a vault code or a recovery key"
   fresh
-  put "$report/TEST-case/error-context.md" "TEST 00000000-0000-4000-8000-000000000001 TEST"
+  # Two groups of this ID have 8 different signs. Else a search for two groups would count them as too equal.
+  put "$report/TEST-case/error-context.md" "TEST 00001234-5678-4000-8000-000000000001 TEST"
   check "an ID is no vault code" 0 "0 findings"
   fresh
   put "$work/trace/resources/$hash.js" 'const ALL = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";'
