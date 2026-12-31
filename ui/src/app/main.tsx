@@ -10,6 +10,7 @@ import { Toasts } from "../design/primitives/Toasts";
 import { chooseLanguage } from "../i18n/language";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import { switchLanguage } from "../i18n/switchLanguage";
+import { missingFunctions } from "../session/browserFunctions";
 import { openPeriod } from "../session/openPeriod";
 import { AwayGate } from "./AwayGate";
 import { dropBrokenPath, loadAgain, openPath } from "./browserPage";
@@ -18,10 +19,16 @@ import { ROOT_HANDLERS } from "./errors/supportFacts";
 import { lockNow } from "./lockNow";
 import { listenForLocks } from "./pageLockEvents";
 import { readPreference } from "./preferences";
-import { AppPages, jumpWith, makeRouter, needsLogin } from "./router";
+import {
+  AppPages,
+  type AppRouter,
+  jumpWith,
+  makeRouter,
+  needsLogin,
+} from "./router";
 import { loadShell } from "./shell/loadShell";
 import { orStartHelp } from "./startHelp";
-import { meQuery } from "./startQueries";
+import { meQuery, publicConfigQuery } from "./startQueries";
 import { registerStartReactions } from "./startReactions";
 import { watchActivity } from "./watchActivity";
 import { watchServer } from "./watchServer";
@@ -34,6 +41,11 @@ async function lockAndLeave(): Promise<void> {
   openPath("/unlock");
 }
 
+/** An old browser gets screen X6 in place of the page, and that needs nothing of the service. */
+function startsWithShell(router: AppRouter): boolean {
+  return needsLogin(router) && missingFunctions().length === 0;
+}
+
 async function start(container: HTMLElement): Promise<void> {
   connectSession({ openPeriod });
   dropBrokenPath();
@@ -43,10 +55,11 @@ async function start(container: HTMLElement): Promise<void> {
   watchServer(queryClient);
   watchVaultEnd(queryClient);
   watchActivity(queryClient);
-  // The first page waits for this answer, so the question does not wait for the texts.
-  if (needsLogin(router)) {
-    // RequireState shows a fault.
+  // The first page waits for these answers, so the questions do not wait for the texts.
+  if (startsWithShell(router)) {
+    // RequireState and the page show a fault.
     queryClient.query(meQuery).catch(() => undefined);
+    queryClient.query(publicConfigQuery).catch(() => undefined);
   }
   const language = chooseLanguage({
     stored: readPreference("lang"),
@@ -54,7 +67,7 @@ async function start(container: HTMLElement): Promise<void> {
   });
   if (!(await orStartHelp(switchLanguage(language)))) return;
   // It comes while React draws the first picture. Together with the texts, it would hold them up.
-  if (needsLogin(router)) void loadShell();
+  if (startsWithShell(router)) void loadShell();
   createRoot(container, ROOT_HANDLERS).render(
     <StrictMode>
       <LanguageProvider>

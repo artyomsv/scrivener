@@ -187,7 +187,7 @@ test(
 );
 
 test(
-  "the first page asks who the user is before its texts are there",
+  "the first page asks the service before its texts are there",
   { tag: ["@pr", "@NFR-65"] },
   async ({ page }) => {
     const vault = new OpenVault();
@@ -197,7 +197,10 @@ test(
       await held.promise;
       await route.continue();
     });
-    const known = page.waitForResponse("**/api/me");
+    const known = Promise.all([
+      page.waitForResponse("**/api/me"),
+      page.waitForResponse("**/api/public-config"),
+    ]);
     await page.goto(`/documents/${ID}`, { waitUntil: "commit" });
     await known;
     await expect(page.getByRole("heading")).toHaveCount(0);
@@ -222,5 +225,29 @@ test(
     }
     expect(asked.some((file) => file.includes("/assets/"))).toBe(true);
     expect(asked.filter((file) => file.includes("/shellParts-"))).toEqual([]);
+  },
+);
+
+test(
+  "an old browser gets its screen, and asks for no user and no shell",
+  { tag: ["@pr", "@NFR-65"] },
+  async ({ page }) => {
+    const vault = new OpenVault();
+    await vault.start(page);
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, "BroadcastChannel");
+    });
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      asked.push(new URL(request.url()).pathname);
+    });
+    await page.goto(`/documents/${ID}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "This browser cannot open your vault.",
+    );
+    expect(asked.some((file) => file.includes("/assets/"))).toBe(true);
+    expect(asked.filter((file) => /^\/api\/|\/shellParts-/.test(file))).toEqual(
+      [],
+    );
   },
 );

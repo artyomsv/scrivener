@@ -84,6 +84,7 @@ function AfterShell({
 function useShell(
   page: Page,
   flags: Flags,
+  isOld: boolean,
 ): {
   facts: ShellFacts | undefined;
   loaded: LoadedShell;
@@ -106,7 +107,7 @@ function useShell(
   const isLoggedIn = user !== undefined && user.appState !== "ANONYMOUS";
   const isForAll = page.needs === "A";
   // main.tsx asks for the first page before that.
-  const loaded = useLoadedShell(!isForAll || isLoggedIn);
+  const loaded = useLoadedShell(!isOld && (!isForAll || isLoggedIn));
   const { actions, lock, question } = useVaultActions(
     isOpen,
     loaded.parts?.LockEverywhere,
@@ -169,13 +170,15 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
   const page = useOpenPage();
   const isFirst = useIsFirst(key);
   const [missing] = useState(missingFunctions);
+  // Screen X6 has a button to the privacy page, so that page stays open in an old browser.
+  const isOld = missing.length > 0 && page.path !== PRIVACY;
   const {
     facts: shell,
     loaded,
     needsShell,
     isWaiting,
     dialogs,
-  } = useShell(page, flags);
+  } = useShell(page, flags, isOld);
 
   function open(path: string): void {
     // The login and the logout are pages of the service.
@@ -184,8 +187,6 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
     else void navigate(path);
   }
 
-  // Screen X6 has a button to the privacy page, so that page stays open in an old browser.
-  const isOld = missing.length > 0 && page.path !== PRIVACY;
   const kind = isOld
     ? "public"
     : frameOf(page, shell?.user.appState, isWaiting);

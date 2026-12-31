@@ -5,9 +5,12 @@ export type ShellParts = typeof import("./shellParts");
 export interface LoadedShell {
   /** Undefined as long as the file is on its way. */
   parts?: ShellParts;
-  /** The file did not come. The browser keeps this result, so only a new load of the app helps. */
+  /** The file did not come, or not in time. The browser keeps a fault, so only a new load of the app helps. */
   isMissing?: true;
 }
+
+/** Then a file that hangs counts as missing. Else the page would load for ever, without "Lock now". */
+const LIMIT_MS = 30_000;
 
 let loaded: LoadedShell = {};
 let load: Promise<void> | undefined;
@@ -19,10 +22,15 @@ function tell(next: LoadedShell): void {
 }
 
 async function read(): Promise<void> {
+  const timer = setTimeout(() => {
+    tell({ isMissing: true });
+  }, LIMIT_MS);
   try {
     tell({ parts: await import("./shellParts") });
   } catch {
     tell({ isMissing: true });
+  } finally {
+    clearTimeout(timer);
   }
 }
 

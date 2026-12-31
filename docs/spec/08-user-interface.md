@@ -130,7 +130,7 @@ flowchart TD
 - A missing role shows "Page not found", not "Forbidden".
 - **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. A logout deletes the path. When a login ends by itself, the path stays in this tab, also when the next login is one of another person: then it can hold the ID of a record of the person before. The service answers 404 for it. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
 - **Reason for the welcome page.** The same file stores why the user comes to P01, because a logout is a page load by way of Keycloak: `LOGIN_ENDED`, `LOGGED_OUT` or `ACCOUNT_DELETED` (key `docvault.reason`). P01 reads it once and deletes it. Any other text is ignored. The reason is never in the address: else a foreign link could say "Your account is deleted."
-- **Reason for the unlock page.** The button "Lock now" of the error screen X4 loads the app again, so the same file stores why the vault is locked: `USER_LOCK` or `IDLE` (key `docvault.lock`). P03 reads it once and deletes it. Any other text is ignored.
+- **Reason for the unlock page.** The button "Lock now" of the error screen X4, and of X5 for the missing shell (section 2.4), loads the app again, so the same file stores why the vault is locked: `USER_LOCK` or `IDLE` (key `docvault.lock`). P03 reads it once and deletes it. Any other text is ignored.
 - **Focus.** At a change of the page, the heading gets the focus. On P03 the field for the vault code gets it, also on the first page, because it is the one task of the page.
 
 ### 2.4 Code splitting
@@ -157,7 +157,7 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 
 P04 is in `start`, because it is the first page after each unlock. When a chunk cannot be loaded (for example after an update of the app), the route boundary shows "A new version is available" with the button "Load again". It reloads once. It never reloads by itself, because unsaved input would be lost.
 
-**The shell comes before the first page.** A person without a login needs none of `shellParts`, so it is not in `start`. When the first page needs a login, `app/main.tsx` asks for it as soon as the texts of the language are there. It asks `GET /api/me` even before the texts, so the first page does not come later because of this file. `AppLayout` asks for the file before each later page. No page of a logged-in person shows before it is there: until then the page says that it loads, and it has no button. So "Lock now", "Lock everywhere" and the warning never wait for a file when somebody needs them, and nobody has typed anything yet when the file is missing. Then the boundary of the root shows X5, here with "Lock now" too, because the vault can be open. The lock at the end time, the lock of the other tabs and the lock call are in `start`. P01, P31 and P32 do not ask for the file as long as nobody is logged in, also not when P32 stands for an address with a wrong ID.
+**The shell comes before the first page.** A person without a login needs none of `shellParts`, so it is not in `start`. When the first page needs a login, `app/main.tsx` asks for it as soon as the texts of the language are there. It asks `GET /api/me` and `GET /api/public-config` even before the texts, because the first page or its content waits for them. This makes up for the time of the file. A browser without the needed functions (X6) asks for none of the three. `AppLayout` asks for the file before each later page. No page of a logged-in person shows before it is there: until then the page says that it loads, and it has no button of the vault. The header is the one of section 6.2: on P02 it already has the language and the link to P31, and it stays when the file comes. So "Lock now", "Lock everywhere" and the warning never wait for a file when somebody needs them, and nobody has typed anything yet when the file is missing. A file that is not there after 30 s (T) counts as missing. Then the boundary of the root shows X5, here with "Lock now" too. The button is there in each state: the state that the page knows can be old, or the server did not answer the last lock call. The lock at the end time, the lock of the other tabs and the lock call are in `start`. P01, P31 and P32 do not ask for the file as long as nobody is logged in, also not when P32 stands for an address with a wrong ID.
 
 ### 2.5 Error boundaries
 
@@ -488,8 +488,8 @@ Phone
 |---|---|
 | P01 | Only the name of the app. Its footer stands after `main` |
 | X7 | Nothing (section 14.7) |
-| P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
-| Any other page as long as nobody knows the user | Only the name of the app, without a link or a button. The page can still go to P01 or P03, and a button that goes away during a press does nothing. With a start screen (X1 to X3) or "Page not found": as in the row of P31 |
+| P02, P31, X1 to X4, X6, and X5 for the missing shell (section 2.4) | Name of the app, link to P31, language. P02 has it as soon as the user is known, also while the file of the shell is on its way |
+| Any other page as long as nobody knows the user or the file of the shell is on its way | Only the name of the app, without a link or a button. Without a known user, the page can still go to P01 or P03, and a button that goes away during a press does nothing. With a start screen (X1 to X3) or "Page not found": as in the row of P31 |
 | Any other page with `OPEN` | The whole navigation |
 | Any other page with `NO_VAULT`, `SETUP`, `LOCKED` or `CLOSING` | The navigation of the row "Locked or in set-up" |
 
@@ -503,7 +503,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 | State | What the user sees | Rule |
 |---|---|---|
-| **Start** | The frame with the name of the app. After 1 s (T): "The page is loading." with grey shapes and the progress sign (`Skeleton` with a title) | Until `/api/me` or the file of the page is there. A shorter wait shows nothing. After 10 s (T): "This takes longer than normal." |
+| **Start** | The frame with the name of the app. After 1 s (T): "The page is loading." with grey shapes and the progress sign (`Skeleton` with a title) | Until `/api/me`, the file of the shell and the file of the page are there. A shorter wait shows nothing. After 10 s (T): "This takes longer than normal." |
 | **Loading** | Grey shapes in the form of the content (`Skeleton`), after 200 ms (T). `aria-busy` on the region, one announcement "Loading" | Old data stays while new data loads. No full-page spinner |
 | **Empty** | One sentence why it is empty and one button for the next step (`EmptyState`) | "No data" and "no match for the filter" are two different texts |
 | **Error** | `ErrorPanel`: text by code, "Try again", request ID under "Details" | Only the part that failed. Typed input stays |
@@ -1463,7 +1463,7 @@ They have no own path. They replace the page and never show content.
 | X2 | `service_unavailable` at the start of the app. Later it is an error of the part that asked | "The service is not ready. Your data is not lost." Count down of `Retry-After`, Try again |
 | X3 | `login_service_unavailable` | "The login service does not answer." Try again |
 | X4 | Error in the program | "Something went wrong in this page." Load again, Lock now, Details (page ID, request ID, version) |
-| X5 | New version, old files are gone | "A new version is available." Load again. When the missing file is the one of the shell (section 2.4), also Lock now |
+| X5 | New version, old files are gone | "A new version is available." Load again. When the missing file is the one of the shell, or it did not come in 30 s (section 2.4), also Lock now |
 | X6 | Browser without the needed functions (WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
 | X7 | The first files of the app do not come, or its program fails before the first page | In both languages: "The app does not load. Check your connection and load the page again. Your documents are not affected." (de: "Die App lädt nicht. Prüfen Sie Ihre Verbindung und laden Sie die Seite neu. Ihre Dokumente sind nicht betroffen.") One button "Load again" (de: "Neu laden") |
 
