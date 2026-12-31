@@ -1,6 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { type ReactElement, useEffect, useId, useState } from "react";
 import type { DocumentView, PageDocumentView } from "../../api/generated";
+import { MissingValue } from "../../design/domain/MissingValue";
 import { faultOf, type FormFault, isStopped } from "../../design/forms/refusal";
 import { Button } from "../../design/primitives/Button";
 import { EmptyState } from "../../design/primitives/EmptyState";
@@ -58,6 +59,8 @@ function useDownload(): {
 
 function State({ row }: { row: DocumentView }): ReactElement {
   const text = useText();
+  // A document that does not open says so in the place of its name. Nobody knows its file.
+  if (row.name === undefined) return <MissingValue />;
   return (
     <span className={styles["state"]}>
       <Icon name={fileIcon(row)} size="small" />
@@ -191,8 +194,10 @@ export function DocumentList({
   if (data === undefined) {
     if (!list.isError) {
       return (
-        <div className={styles["fault"]}>
-          <Skeleton rows={10} size="normal" />
+        <div className={styles["list"]}>
+          <div className={styles["fault"]}>
+            <Skeleton rows={10} size="normal" />
+          </div>
         </div>
       );
     }

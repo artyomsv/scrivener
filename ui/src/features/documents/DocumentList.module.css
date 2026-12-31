@@ -41,16 +41,21 @@
   list-style: none;
 }
 
-.files li,
-.state {
+.files li {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
   overflow-wrap: anywhere;
 }
 
+/* Not as wide as its cell, so it stands on the right of a card as the other values do. */
 .state {
+  display: inline-flex;
+  align-items: flex-start;
   font-size: var(--text-sm);
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .unreadable {
@@ -67,8 +72,15 @@
 .first {
   display: grid;
   max-width: 45rem;
+  align-content: start;
   padding: var(--space-5) var(--space-4);
   gap: var(--space-5);
+}
+
+.area {
+  --ground: var(--color-surface);
+
+  background: var(--color-surface);
 }
 
 .first h2 {

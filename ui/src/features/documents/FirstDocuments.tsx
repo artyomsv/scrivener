@@ -23,17 +23,19 @@ export function FirstDocuments({
     <section className={styles["first"]}>
       <h2>{text("documents.empty")}</h2>
       <p>{text("documents.empty_help")}</p>
-      <DropArea
-        limits={limits}
-        onChoose={(files) => {
-          onChosen();
-          choice.choose(files);
-        }}
-        onNothing={() => {
-          onChosen();
-          choice.onNothing();
-        }}
-      />
+      <div className={styles["area"]}>
+        <DropArea
+          limits={limits}
+          onChoose={(files) => {
+            onChosen();
+            choice.choose(files);
+          }}
+          onNothing={() => {
+            onChosen();
+            choice.onNothing();
+          }}
+        />
+      </div>
     </section>
   );
 }
