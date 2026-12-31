@@ -14,14 +14,15 @@ final class OpenFiles {
     /**
      * First another process makes a file with the control marker, deletes its name and keeps it
      * open. Then the script prints each open file. It leaves out pipes, sockets and the files of
-     * the image, which nobody can change. A process that nobody may look into is a fault.
+     * the image, which nobody can change. A process that nobody may look into is a fault, but not
+     * one that has ended and waits for its parent (state Z): it has no open file.
      */
     private static final String READ =
             """
             sh -c 'exec 3>"$1"; printf %s "$2" >&3; rm "$1"; exec sleep 60' sh /tmp/TEST-open "$1" \\
               >/dev/null 2>&1 &
             holder=$!
-            trap 'kill $holder 2>/dev/null || :' EXIT
+            trap 'kill $holder; wait $holder || :' EXIT
             tries=0
             until [ -e /proc/$holder/fd/3 ] && ! [ -e /tmp/TEST-open ]; do
               tries=$((tries + 1))
@@ -30,7 +31,12 @@ final class OpenFiles {
             done
             image=$(stat -c %d /)
             for process in /proc/[0-9]*; do
-              files=$(ls "$process/fd" 2>/dev/null) || { [ ! -d "$process" ] && continue; exit 1; }
+              if ! files=$(ls "$process/fd" 2>/dev/null); then
+                [ -d "$process" ] || continue
+                grep -q '^State:[[:space:]]*Z' "$process/status" && continue
+                [ ! -d "$process" ] || { echo "nobody may look into $process" >&2; exit 1; }
+                continue
+              fi
               for file in $files; do
                 file=$process/fd/$file
                 [ -f "$file" ] || continue
