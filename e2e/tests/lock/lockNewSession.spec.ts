@@ -53,6 +53,19 @@ async function soon(page: Page, isThere: () => unknown): Promise<void> {
     .toBe(true);
 }
 
+/**
+ * Only this answer comes from the real service. Its "Date" has full seconds, and it was on its way for some
+ * time. So the page would think that the old end comes later: by more than one second on a slow machine.
+ */
+async function useOnlyTheClockOfThePage(page: Page): Promise<void> {
+  await page.route("**/api/public-config", async (route) => {
+    const response = await route.fetch();
+    const headers = response.headers();
+    delete headers["date"];
+    await route.fulfill({ response, headers });
+  });
+}
+
 /** A name is typed, and 2 seconds before the old end the service makes a new session. */
 async function unlockLate(page: Page): Promise<Unlocked> {
   await page.clock.install();
@@ -64,6 +77,7 @@ async function unlockLate(page: Page): Promise<Unlocked> {
   const vault = new OpenVault();
   vault.facts = { loginMark: service.loginMark };
   await vault.start(page);
+  await useOnlyTheClockOfThePage(page);
   await openDocuments(page);
   const panel = await openRename(page, NAME);
   const field = panel.getByRole("textbox", { name: /^Name/ });
