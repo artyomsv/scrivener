@@ -59,16 +59,6 @@ class CopyMarksTest {
     private String sub;
     private UploadCall browser;
 
-    /** Trial, never merge. */
-    private int partFault = 1;
-
-    /** Trial, never merge: the same test with the fault in the writing. */
-    @Test
-    void theCopiesOfEachWrittenPartMove() throws Exception {
-        partFault = 2;
-        theCopiesOfEachPartMove();
-    }
-
     @BeforeAll
     static void connectToTheDatabase() {
         users = new TestUsers();
@@ -176,8 +166,9 @@ class CopyMarksTest {
     }
 
     /** The service asks for the documents in parts. */
-    @Test
-    void theCopiesOfEachPartMove() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2})
+    void theCopiesOfEachPartMove(int partFault) throws Exception {
         String first = UploadRows.documentOf(users, sub, browser.stored());
         UploadId upload = new UploadId(UUID.fromString(browser.stored()));
         int copies = CopyMarks.PART + 1;
