@@ -45,10 +45,7 @@ function minutesUntil(end: number | undefined): MinuteClock {
       clearTimeout(timer);
       tell();
       const next = (last - serverNow()) % MINUTE;
-      timer = setTimeout(
-        look,
-        next > 0 ? Math.min(next, LONGEST_WAIT) : LONGEST_WAIT,
-      );
+      timer = setTimeout(look, next > 0 ? next : LONGEST_WAIT);
     }
     // A tab that was hidden.
     document.addEventListener("visibilitychange", look);

@@ -33,7 +33,7 @@ export function useStayOpen(end: string | undefined): StayOpen {
     setCall({ state: "RUNNING", end: from });
     setCount(count + 1);
     try {
-      await sendActivity(client, activitySignal());
+      await sendActivity(client, activitySignal(), false);
       setCall({ state: "NONE" });
     } catch (fault) {
       const isSilent = !(fault instanceof ApiFault) || fault.status === 0;

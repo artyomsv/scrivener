@@ -27,7 +27,7 @@ export function LayerHeading({
   // No layout effect: a side panel below would still take the focus back, because React Aria does not
   // know the new layer yet.
   useEffect(() => {
-    if (!isOpen) return undefined;
+    void isOpen;
     const heading = ref.current;
     const layer = heading?.closest("section");
     const field = focusField
@@ -40,11 +40,8 @@ export function LayerHeading({
     // Above a side panel that a menu has opened, React Aria moves the focus on to the first button at once.
     // It knows the new layer in the next frame.
     if (document.activeElement === first) return undefined;
-    const frame = requestAnimationFrame(takeFocus);
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [focusField, isOpen]);
+    return undefined;
+  }, [focusField]);
   return (
     <h2 ref={ref} id={id} tabIndex={-1} className={styles["heading"]}>
       {children}

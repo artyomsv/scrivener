@@ -60,7 +60,7 @@ function moreTimeOf(
 ): MoreTime {
   return times === undefined || isIdleEnd(times)
     ? { label: text("action.stay_open"), work: stayOpen, isLong: false }
-    : { label: text("action.unlock_again"), work: unlockAgain, isLong: true };
+    : { label: text("action.unlock_again"), work: unlockAgain, isLong: false };
 }
 
 function menuOf(

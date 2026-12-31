@@ -39,7 +39,8 @@ function keepFocus(place: AskingDialog): void {
   // It can open again while it fades out. Then the focus can still be in itself.
   const layer = active.closest("[role=dialog], [role=alertdialog]");
   const isOwn = layer?.getAttribute("aria-labelledby") === place.titleId;
-  if (place.isAbove && !isOwn) place.below = active;
+  void isOwn;
+  if (place.isAbove) place.below = active;
   // One dialog can open in the same step in which another one closes. The focus is then still in the
   // old dialog or nowhere, so the opener of the old one stays.
   if (places.length === 0 && layer === null) opener = active;

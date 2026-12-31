@@ -15,6 +15,7 @@ import { keepEnds, userOf } from "./vaultTimes";
 export async function sendActivity(
   client: QueryClient,
   held: AbortSignal,
+  isAction = true,
 ): Promise<void> {
   try {
     const answer = await callInTime("POST", (limit) =>
@@ -22,7 +23,7 @@ export async function sendActivity(
         method: "POST",
         json: {},
         signal: AbortSignal.any([held, limit]),
-        userAction: true,
+        userAction: isAction,
         ownCode: "vault_locked",
       }),
     );
