@@ -88,7 +88,6 @@ export type SwitchResult = "done" | "replaced" | "failed";
 /** The same for a press. When the texts do not come in time, the page keeps its language. */
 export async function tryLanguage(language: Language): Promise<SwitchResult> {
   // Taken before the try starts: when it ends, another try can have changed the value.
-  const copy = copyNow[language];
   const switched = switchLanguage(language);
   const call = lastCall;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -102,12 +101,9 @@ export async function tryLanguage(language: Language): Promise<SwitchResult> {
     return call === lastCall ? "done" : "replaced";
   } catch {
     // Two presses can read the same copy. Only one of them moves on, else the next press reads the bad copy again.
-    if (copyNow[language] === copy) {
-      copyNow[language] = copy === "first" ? "second" : "first";
-    }
+    copyNow[language] = copyNow[language] === "first" ? "second" : "first";
     if (call !== lastCall) return "replaced";
     // Texts that come later change nothing: the page has said that they are not there.
-    lastCall += 1;
     return "failed";
   } finally {
     clearTimeout(timer);
