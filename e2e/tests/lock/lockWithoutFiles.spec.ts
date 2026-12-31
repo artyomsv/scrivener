@@ -17,6 +17,7 @@ const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06"] };
 
 const ALL_FILES = /\/assets\//;
 const SHELL = /\/assets\/shellParts-[^/]*\.js$/;
+const TEXTS = /\/assets\/(?:de|en)-[^/]*\.js$/;
 const MISSING = "A new version is available.";
 
 /** From now on, these files do not come. The browser writes a line for each one that it asks for. */
@@ -182,6 +183,28 @@ test(
     await page.getByRole("button", { name: "Load again" }).click();
     await expect(page.getByLabel("Vault code", { exact: true })).toBeVisible();
     await expect(page.getByRole("banner")).toContainText("Vault locked");
+  },
+);
+
+test(
+  "the first page asks who the user is before its texts are there",
+  { tag: ["@pr", "@NFR-65"] },
+  async ({ page }) => {
+    const vault = new OpenVault();
+    await vault.start(page);
+    const held = Promise.withResolvers<undefined>();
+    await page.route(TEXTS, async (route) => {
+      await held.promise;
+      await route.continue();
+    });
+    const known = page.waitForResponse("**/api/me");
+    await page.goto(`/documents/${ID}`, { waitUntil: "commit" });
+    await known;
+    await expect(page.getByRole("heading")).toHaveCount(0);
+    held.resolve(undefined);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Document" }),
+    ).toBeVisible();
   },
 );
 
