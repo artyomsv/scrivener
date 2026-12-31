@@ -59,6 +59,16 @@ class CopyMarksTest {
     private String sub;
     private UploadCall browser;
 
+    /** Trial, never merge. */
+    private int partFault = 1;
+
+    /** Trial, never merge: the same test with the fault in the writing. */
+    @Test
+    void theCopiesOfEachWrittenPartMove() throws Exception {
+        partFault = 2;
+        theCopiesOfEachPartMove();
+    }
+
     @BeforeAll
     static void connectToTheDatabase() {
         users = new TestUsers();
@@ -77,7 +87,7 @@ class CopyMarksTest {
 
     @AfterEach
     void closeTheVaults() {
-        CopyMarks.onlyFirstPart = false;
+        CopyMarks.partFault = 0;
         TestPlaces.free(vaults);
     }
 
@@ -171,7 +181,7 @@ class CopyMarksTest {
         String first = UploadRows.documentOf(users, sub, browser.stored());
         UploadId upload = new UploadId(UUID.fromString(browser.stored()));
         int copies = CopyMarks.PART + 1;
-        CopyMarks.onlyFirstPart = true;
+        CopyMarks.partFault = partFault;
         users.asUser(
                 sub,
                 tx -> {

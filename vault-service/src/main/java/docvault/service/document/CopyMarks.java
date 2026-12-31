@@ -40,8 +40,8 @@ class CopyMarks {
     /** The most documents of one question. Their closed content is not in memory all at once. */
     static final int PART = 500;
 
-    /** Trial, never merge: only the first part is read while this is on. */
-    static volatile boolean onlyFirstPart;
+    /** Trial, never merge: 1 reads only the first part, 2 writes only the first part. */
+    static volatile int partFault;
 
     private static final DocumentFormat DOCUMENT = new DocumentFormat();
     private static final UploadFormat UPLOAD = new UploadFormat();
@@ -82,7 +82,8 @@ class CopyMarks {
                 marks.moves(ranks(tx, ref, open, marks.uploads(), damage));
         // Rule R4: the rows of all records, and only then the first data key.
         List<DocumentId> held = dao.hold(tx, ref, List.copyOf(moves.keySet()));
-        for (int from = 0; from < held.size(); from += PART) {
+        int end = partFault == 2 ? Math.min(PART, held.size()) : held.size();
+        for (int from = 0; from < end; from += PART) {
             List<DocumentId> part = held.subList(from, Math.min(from + PART, held.size()));
             for (LockedPaper document : dao.some(tx, ref, part)) {
                 write(tx, ref, open, document, moves.get(new DocumentId(document.record().id())));
@@ -114,7 +115,7 @@ class CopyMarks {
                                 document.uploadId(),
                                 content.flatMap(DocumentContentV1::duplicate)));
             }
-        } while (part.size() == PART && !onlyFirstPart);
+        } while (part.size() == PART && partFault != 1);
         return papers;
     }
 
