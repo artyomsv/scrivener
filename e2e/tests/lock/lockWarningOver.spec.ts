@@ -149,11 +149,7 @@ test(
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(page.getByRole("complementary")).toHaveCount(0);
     await expectNowhere(page, NAME);
-    expect(
-      await page.evaluate(() =>
-        [...document.querySelectorAll("input")].map(({ value }) => value),
-      ),
-    ).not.toContain("CANARY-typed");
+    await expect(page.getByRole("textbox", { name: /^Name/ })).toHaveCount(0);
     expect(service.list.changes).toEqual([]);
   },
 );

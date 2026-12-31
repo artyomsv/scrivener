@@ -159,8 +159,10 @@ it("just before the end, the page asks nothing while a new unlock runs", async (
   const questions = count("/api/me");
   const end = holdPolling();
   await pass(3_000);
-  expect(count("/api/me")).toBe(questions);
+  const held = count("/api/me");
+  // Before a check can fail: the next tests poll too.
   end();
+  expect(held).toBe(questions);
   await pass(1_000);
   expect(count("/api/me")).toBe(questions + 1);
 });
