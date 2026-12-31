@@ -104,6 +104,18 @@ final class SentFiles {
                         halves.startTheStorage();
                     }
                 });
+        for (long unsent : java.util.List.of(10_000L, 1_000_000L)) {
+            expectRed(
+                    "no fault, " + unsent + " bytes left",
+                    () -> {
+                        HalfFiles halves = new HalfFiles(browser, stack, uploads);
+                        try {
+                            halves.stopTheStorage(document, unsent);
+                        } finally {
+                            halves.startTheStorage();
+                        }
+                    });
+        }
         plant(PlantedProxy.KEEPS_REQUESTS);
         expectRed("nginx keeps an upload", this::sendTheLargeOne);
         takeBack();

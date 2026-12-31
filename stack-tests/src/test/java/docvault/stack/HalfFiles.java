@@ -32,8 +32,14 @@ final class HalfFiles {
 
     private static final long SMALL = 5_000;
 
-    /** So few bytes fit into the connections. Else the refusal can come before the last of them. */
-    private static final long REST = 100_000;
+    /** web keeps 64 KiB of an upload. */
+    private static final long MORE_THAN_WEB_KEEPS = 100_000;
+
+    /**
+     * So few bytes always fit into the connection to the storage. The service waits 10 s for an
+     * answer of the storage, but for more bytes than fit, it waits until Linux gives up.
+     */
+    private static final long REST = 10_000;
 
     /** The storage starts, and the service asks it again after some seconds. */
     private static final Duration LONGEST_BREAK = Duration.ofSeconds(90);
@@ -83,9 +89,11 @@ final class HalfFiles {
      * whole before web sends it on. So this one is larger than the buffer of web.
      */
     private void sendWithoutASize() throws Exception {
-        String id = uploads.announce(REST);
+        String id = uploads.announce(MORE_THAN_WEB_KEEPS);
         Uploads.assertRefused(
-                422, "size_mismatch", uploads.put(id, Uploads.withoutLength(half(REST))));
+                422,
+                "size_mismatch",
+                uploads.put(id, Uploads.withoutLength(half(MORE_THAN_WEB_KEEPS))));
         browser.leaveTheConnection();
         assertEquals("", uploads.statesOf(id));
     }
@@ -144,9 +152,13 @@ final class HalfFiles {
 
     /** An upload and a download are in the middle when the process of the storage ends. */
     void stopTheStorage(String document) throws Exception {
+        stopTheStorage(document, REST);
+    }
+
+    void stopTheStorage(String document, long unsent) throws Exception {
         String id = uploads.announce(SIZE);
         ids.add(id);
-        SlowStream upload = new SlowStream(half(SIZE), SIZE, SIZE - REST);
+        SlowStream upload = new SlowStream(half(SIZE), SIZE, SIZE - unsent);
         try (OpenDownload answer =
                         browser.openFile(
                                 Connections.addressOfWeb(stack), SentFiles.contentOf(document));
@@ -164,7 +176,27 @@ final class HalfFiles {
                 upload.goOn();
                 download.goOn();
             }
-            Uploads.assertRefused(503, "service_unavailable", sent.get(1, TimeUnit.MINUTES));
+            Instant killed = Instant.now();
+            try {
+                Uploads.assertRefused(503, "service_unavailable", sent.get(1, TimeUnit.MINUTES));
+            } catch (java.util.concurrent.TimeoutException e) {
+                Docker.run("kill", "--signal=QUIT", stack.service());
+                Thread.sleep(2000);
+                String all = Docker.run("logs", "--tail", "4000", stack.service());
+                for (String part :
+                        java.util.regex.Pattern.compile("\n\n").splitAsStream(all).toList()) {
+                    if (part.contains("S3ObjectStore") || part.contains("StoredObjects")) {
+                        Measured.note("TRIAL THREAD " + part);
+                    }
+                }
+                throw e;
+            }
+            Measured.note(
+                    "TRIAL answer with "
+                            + unsent
+                            + " left after "
+                            + Duration.between(killed, Instant.now()).toMillis()
+                            + " ms");
             long bytes = read.get(1, TimeUnit.MINUTES);
             Measured.note("cut download: " + bytes + " of " + answer.length() + " bytes came");
             assertEquals(SentFiles.LARGEST, answer.length());
