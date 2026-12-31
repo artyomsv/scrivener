@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -47,16 +46,6 @@ class StackSearchTest {
     private static final Marker WEB_LINE =
             new Marker("web-line", "\"route\":\"api\",\"method\":\"PUT\"");
 
-    /**
-     * Folders in the memory of a running container. The keys and the files go through the first
-     * two. Not here: the folders of Keycloak and of the storage, and /dev/shm of the database.
-     */
-    private static final Map<String, List<String>> MEMORY =
-            Map.of(
-                    "vault-service", List.of("/tmp", "/dev/shm"),
-                    "web", List.of("/tmp", "/dev/shm"),
-                    "postgres", List.of("/tmp", "/run/postgresql"));
-
     private static final Map<Kind, Marker> CONTROLS = oneForEachKind("control");
 
     private static final Map<Kind, Marker> LEAKS = oneForEachKind("leak");
@@ -79,6 +68,7 @@ class StackSearchTest {
 
     @AfterAll
     static void removeTheHelpers() throws IOException {
+        Measured.write();
         for (String helper : HELPERS) {
             Docker.remove(helper);
         }
@@ -126,21 +116,19 @@ class StackSearchTest {
     }
 
     /**
-     * The two unlock keys, the old vault cookies, the content of two files and their name are in no
-     * log, own file, volume or setting, and in no folder of MEMORY. The search of these folders
-     * also runs while one file is on its way. The search does not see a file that was deleted
-     * before it, the other folders in memory, and the memory of a process.
+     * The two unlock keys, the old vault cookies, the content of the files and their name are in no
+     * log, own file, volume or setting, and in no folder in memory and no open file. {@link
+     * LiveSearch} looks at the last two while the stack runs, also while a file is on its way. The
+     * search does not see the other folders in memory and the memory of a process.
      */
     @Test
     void theStackKeepsNoUnlockKeyAndNothingThatAStrangerSends() throws Exception {
         List<Marker> sent = new ArrayList<>(Stranger.sendMarkers());
-        List<Marker> secrets =
-                Person.useAVault(
-                        oneOf("postgres"),
-                        oneOf("vault-service"),
-                        StackSearchTest::assertNoSecretIsInTheTemporaryFiles);
+        Containers running = Containers.of(PROJECT);
+        LiveSearch live = new LiveSearch(running, control, CONTROLS);
+        List<Marker> secrets = Person.useAVault(running, live);
         sent.addAll(secrets);
-        assertNoSecretIsInTheTemporaryFiles(secrets);
+        live.assertNothingIn("after the last logout", secrets);
         assertAKeyIsFoundWhereItIs(secrets.getFirst());
         Docker.stop(stack);
         List<String> containers = new ArrayList<>(stack);
@@ -148,7 +136,8 @@ class StackSearchTest {
 
         List<Marker> searched = new ArrayList<>(sent);
         searched.addAll(List.of(KNOWN, SERVICE_LINE, FILE_LINE, WEB_LINE));
-        Report report = search(containers, searched);
+        List<Place> places = Docker.places(containers).stream().map(Measured::counted).toList();
+        Report report = new MarkerSearch(CONTROLS).search(places, searched);
 
         // The search looks at the real data and not only at the helper.
         String database = Docker.nameOf(oneOf("postgres")) + ":/var/lib/postgresql";
@@ -168,28 +157,6 @@ class StackSearchTest {
 
     private static void assertHas(Report report, Hit known) {
         assertTrue(report.hits().contains(known), known + " is not in " + report.hits());
-    }
-
-    private static void assertNoSecretIsInTheTemporaryFiles(List<Marker> secrets)
-            throws IOException {
-        Marker planted = Marker.fresh("memory");
-        List<Place> places = new ArrayList<>(Docker.places(List.of(control)));
-        Set<Hit> expected = new HashSet<>();
-        for (Map.Entry<String, List<String>> memory : MEMORY.entrySet()) {
-            String container = oneOf(memory.getKey());
-            for (String folder : memory.getValue()) {
-                Docker.writeToMemory(container, folder, planted);
-                Place place = Docker.memoryOf(container, folder);
-                places.add(place);
-                expected.add(plain(Kind.LAYER, place.name(), planted));
-            }
-        }
-        List<Marker> searched = new ArrayList<>(secrets);
-        searched.add(planted);
-
-        Report report = new MarkerSearch(CONTROLS).search(places, searched);
-
-        assertEquals(new Report(expected, Set.of()), report);
     }
 
     private static void assertAKeyIsFoundWhereItIs(Marker key) throws IOException {
@@ -232,11 +199,6 @@ class StackSearchTest {
     }
 
     private static String oneOf(String service) throws IOException {
-        for (String container : stack) {
-            if (Docker.nameOf(container).equals(PROJECT + "-" + service + "-1")) {
-                return container;
-            }
-        }
-        throw new IllegalStateException("The stack " + PROJECT + " has no container " + service);
+        return Containers.one(PROJECT, service);
     }
 }

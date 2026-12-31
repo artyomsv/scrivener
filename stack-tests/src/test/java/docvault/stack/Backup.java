@@ -198,6 +198,11 @@ final class Backup {
 
     /** Runs a service of compose.yml once, with its settings and secrets. */
     private String job(List<String> options, String service, String... command) throws IOException {
+        return job(project, options, service, command);
+    }
+
+    static String job(String project, List<String> options, String service, String... command)
+            throws IOException {
         List<String> words =
                 new ArrayList<>(
                         List.of(
