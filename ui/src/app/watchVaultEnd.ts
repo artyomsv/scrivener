@@ -21,6 +21,7 @@ function openEnd(client: QueryClient): number | undefined {
 
 /** The page is empty first. Only then it asks, because the server can be away. */
 async function lockAtEnd(client: QueryClient): Promise<void> {
+  await import("./unlock/unlock");
   keepEndReason(userOf(client));
   lockPage(client, "TIMED_OUT");
   const mine = lockedPage();

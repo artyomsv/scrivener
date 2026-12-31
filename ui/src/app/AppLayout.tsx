@@ -79,7 +79,7 @@ function AfterShell({
   if (isMissing === true) {
     throw new MissingFileError("The file of the shell is missing");
   }
-  return parts === undefined ? <StartWait /> : children;
+  return parts === undefined && isMissing === true ? <StartWait /> : children;
 }
 
 /**
@@ -111,7 +111,7 @@ function useShell(
   const isLoggedIn = user !== undefined && user.appState !== "ANONYMOUS";
   const isForAll = page.needs === "A";
   // Together with the question who the user is, so the first page does not wait longer.
-  const loaded = useLoadedShell(!isForAll || isLoggedIn);
+  const loaded = useLoadedShell(!isForAll || isLoggedIn || isForAll);
   const { actions, lock, question } = useVaultActions(
     isOpen,
     loaded.parts?.LockEverywhere,

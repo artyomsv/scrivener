@@ -158,11 +158,9 @@ export function MissingShellScreen({
   onLoadAgain,
   onLock,
 }: Omit<ProgramErrorScreenProps, "trace">): ReactElement {
-  const { button, notice } = useLockButton(onLock);
+  const { notice } = useLockButton(onLock);
   return (
-    <NewVersionScreen onLoadAgain={onLoadAgain} more={button}>
-      {notice}
-    </NewVersionScreen>
+    <NewVersionScreen onLoadAgain={onLoadAgain}>{notice}</NewVersionScreen>
   );
 }
 

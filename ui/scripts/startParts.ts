@@ -47,7 +47,6 @@ export function startParts(bundle: Bundle, nameOf = partOf): StartPart[] {
   for (const file of start) {
     const chunk = bundle[file];
     if (chunk?.type !== "chunk") continue;
-    for (const next of chunk.imports) start.add(next);
     for (const [id, { code }] of Object.entries(chunk.modules)) {
       if (code === null || code === "") continue;
       const name = nameOf(id);

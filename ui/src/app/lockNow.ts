@@ -48,6 +48,7 @@ export async function lockNow(
 ): Promise<void> {
   const totalEnd = client.getQueryData(meQuery.queryKey)?.totalEndsAt;
   const running: LockCall = { state: "RUNNING" };
+  await import("./unlock/unlock");
   lockPage(client, "USER_LOCK", running);
   // False after another lock, or when another tab has opened the vault again.
   const isLast = () => lockedPage().call === running;
