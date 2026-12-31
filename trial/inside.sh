@@ -1,0 +1,15 @@
+cd /test/docproc
+python -B -m pytest -p no:cacheprovider tests/test_lost_parts.py tests/test_load_sheet.py tests/test_page_image.py tests/test_ocr.py tests/test_pdf_page.py tests/test_hostile_page.py -q -rA --tb=short 2>&1 | grep -vE '^PASSED' | tail -300
+python -B -m mypy --cache-dir /tmp/mypy 2>&1 | tail -30
+python -B -m ruff check --no-cache . | tail -60; python -B -m ruff format --no-cache --check . | tail
+[[ -f /test/trial/plant.py ]] && { cd /tmp && python -B /test/trial/plant.py; exit; }
+for file in /corpus/*.pdf; do
+  p=1
+  while ((p <= 3)); do
+    said=$(timeout 200 python -B /test/trial/all.py "$file" $p 2>/dev/null); code=$?
+    grep -v '^TRY' <<<"$said"
+    ((code == 0)) && break
+    last=$(grep '^TRY' <<<"$said" | tail -1); [[ -z $last ]] && { echo "NOFILE $file"; break; }
+    echo "CRASH $code $last"; p=$((${last##* } + 1))
+  done
+done
