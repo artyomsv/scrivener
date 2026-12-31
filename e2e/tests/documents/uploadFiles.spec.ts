@@ -1,21 +1,12 @@
 import type { Page } from "@playwright/test";
-import { expectSignedIn, signIn } from "../../fixtures/login.ts";
 import { expect, test } from "../../fixtures/vaultUser.ts";
-import {
-  keyFields,
-  keySheet,
-  newCodeField,
-  press,
-  showCode,
-  stepHeading,
-} from "../setup/setup.ts";
 import {
   chooseFiles,
   openDocuments,
-  openPanel,
   rowsOf,
   withFilesOnDisk,
 } from "./documents.ts";
+import { makeVault } from "./newVault.ts";
 
 // The upload panel with the real service: the acceptance of build slice 9 (part 08, section 22).
 
@@ -60,33 +51,8 @@ test(
   { tag: ["@pr", "@FR-20"] },
   async ({ page, makeUser, vaultCode }) => {
     const user = await makeUser("is set up");
-    await test.step("the user makes a vault", async () => {
-      await signIn(page, user);
-      await showCode(page);
-      await vaultCode.readFrom(newCodeField(page));
-      await press(page, "I have saved the code");
-      await expect(
-        stepHeading(page, "Enter the code that you saved"),
-      ).toBeFocused();
-      await vaultCode.enter(
-        page.getByLabel("Vault code", { exact: true }),
-        "password app",
-      );
-      await press(page, "Check the code");
-      await press(page, "Show my recovery key");
-      await vaultCode.readSheet(keySheet(page));
-      await press(page, "I have the key on paper");
-      await expect(
-        stepHeading(page, "Type the key from the paper"),
-      ).toBeFocused();
-      await vaultCode.enterKey(keyFields(page), "paste");
-      await press(page, "Check the key");
-      await page
-        .getByRole("checkbox", { name: "I understand this" })
-        .press("Space");
-      await press(page, "Open my vault");
-      await expectSignedIn(page, user);
-    });
+    await test.step("the user makes a vault", () =>
+      makeVault(page, user, vaultCode));
 
     /** The address of each call from here on. A query would be a part of it. */
     const addresses: string[] = [];
@@ -96,7 +62,11 @@ test(
 
     await test.step("5 files are chosen at once", async () => {
       await openDocuments(page);
-      const panel = await openPanel(page);
+      // A new vault has no document. Its page has the drop area itself, and the files open the panel.
+      await expect(
+        page.getByRole("heading", { level: 2, name: "No documents yet." }),
+      ).toBeVisible();
+      const panel = page.getByRole("complementary");
       const config = await page.request.get("/api/public-config");
       const { limits } = (await config.json()) as {
         limits: { fileBytes: number };
@@ -113,7 +83,7 @@ test(
           third,
         ],
         async (places) => {
-          await chooseFiles(page, panel, places);
+          await chooseFiles(page, page.getByRole("main"), places);
           await expect(rowsOf(panel)).toContainText([
             /TEST-Vertrag\.pdf.*Stored\. Not read yet/,
             new RegExp(

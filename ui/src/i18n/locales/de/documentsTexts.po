@@ -113,12 +113,8 @@ msgid "upload.lost_space"
 msgstr "Noch nicht gesendet. Der Speicher wird gerade frei. Die Seite versucht es in etwa {minutes, plural, one {# Minute} other {# Minuten}} wieder. Lassen Sie sie offen."
 
 #. js-lingui-explicit-id
-msgid "upload.no_list"
-msgstr "Die Liste Ihrer Dokumente ist noch nicht fertig. Sie können jetzt Dokumente hochladen."
-
-#. js-lingui-explicit-id
 msgid "upload.vault_full"
-msgstr "Ihr Tresor ist voll. Es passen keine weiteren Dateien hinein."
+msgstr "Eine Datei passt nicht mehr in Ihren Tresor."
 
 #. js-lingui-explicit-id
 msgid "upload.too_many_open"
@@ -127,3 +123,159 @@ msgstr "Zu viele Ihrer Dateien sind noch unterwegs. Wählen Sie diese Datei spä
 #. js-lingui-explicit-id
 msgid "upload.nothing"
 msgstr "Nichts wurde übernommen. Hier sind nur Dateien möglich, keine Ordner."
+
+#. js-lingui-explicit-id
+msgid "upload.no_room"
+msgstr "Diese Datei passt nicht mehr in Ihren Tresor."
+
+#. js-lingui-explicit-id
+msgid "documents.count"
+msgstr "{count, plural, one {# Dokument} other {# Dokumente}}"
+
+#. js-lingui-explicit-id
+msgid "documents.caption"
+msgstr "Dokumente, neueste zuerst"
+
+#. js-lingui-explicit-id
+msgid "documents.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+msgid "documents.state"
+msgstr "Zustand"
+
+#. js-lingui-explicit-id
+msgid "documents.uploaded"
+msgstr "Hochgeladen"
+
+#. js-lingui-explicit-id
+msgid "documents.actions"
+msgstr "Aktionen"
+
+#. js-lingui-explicit-id
+msgid "documents.actions_for"
+msgstr "Aktionen für {name}"
+
+#. js-lingui-explicit-id
+msgid "documents.rename"
+msgstr "Umbenennen"
+
+#. js-lingui-explicit-id
+msgid "documents.rename_title"
+msgstr "Dokument umbenennen"
+
+#. js-lingui-explicit-id
+msgid "documents.name_now"
+msgstr "Der Name ist jetzt «{name}»."
+
+#. js-lingui-explicit-id
+msgid "documents.name_now_help"
+msgstr "Speichern Sie noch einmal, um Ihren Namen zu verwenden, oder brechen Sie ab, um diesen zu behalten."
+
+#. js-lingui-explicit-id
+msgid "documents.download"
+msgstr "Original herunterladen"
+
+#. js-lingui-explicit-id
+msgid "documents.loading_file"
+msgstr "Das Original wird geladen. Es wird gespeichert, sobald es vollständig ist."
+
+#. js-lingui-explicit-id
+msgid "documents.not_saved"
+msgstr "Das Original wurde nicht gespeichert."
+
+#. js-lingui-explicit-id
+msgid "documents.empty"
+msgstr "Noch keine Dokumente."
+
+#. js-lingui-explicit-id
+msgid "documents.empty_help"
+msgstr "Auch Belege früherer Jahre helfen. Die App sieht dann, was dieses Jahr fehlt und was sich geändert hat."
+
+#. js-lingui-explicit-id
+msgid "documents.no_list"
+msgstr "Die Liste kann nicht angezeigt werden."
+
+#. js-lingui-explicit-id
+msgid "documents.page_empty"
+msgstr "Diese Seite der Liste hat keine Dokumente."
+
+#. js-lingui-explicit-id
+msgid "documents.damaged"
+msgstr "Dieses Dokument ist nicht lesbar. Die anderen Dokumente sind nicht betroffen. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "documents.file_damaged"
+msgstr "Diese Datei ist nicht lesbar. Die anderen Dateien sind nicht betroffen. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "documents.old_key"
+msgstr "Dieses Dokument kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "documents.file_old_key"
+msgstr "Diese Datei kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "documents.reading_receiving"
+msgstr "Wird gesendet"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_stored"
+msgstr "Gespeichert. Noch nicht gelesen"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_reading"
+msgstr "Wird gelesen"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_split_review"
+msgstr "Ihre Entscheidung fehlt: Scan aufteilen"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_read"
+msgstr "Gelesen"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_failed"
+msgstr "Lesen fehlgeschlagen"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_blocked"
+msgstr "Virus gefunden. Die Datei kann nur gelöscht werden"
+
+#. js-lingui-explicit-id
+msgid "documents.failed_reason"
+msgstr "Lesen fehlgeschlagen: {reason}"
+
+#. js-lingui-explicit-id
+msgid "documents.in_work"
+msgstr "In Arbeit ({count}):"
+
+#. js-lingui-explicit-id
+msgid "documents.work_reading"
+msgstr "{count, plural, one {# wird gelesen} other {# werden gelesen}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_waits"
+msgstr "{count, plural, one {# wartet} other {# warten}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_failed"
+msgstr "{count} fehlgeschlagen"
+
+#. js-lingui-explicit-id
+msgid "documents.work_decision"
+msgstr "{count, plural, one {# braucht Ihre Entscheidung} other {# brauchen Ihre Entscheidung}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_unreadable"
+msgstr "{count, plural, one {# ist nicht lesbar} other {# sind nicht lesbar}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_list"
+msgstr "Dateien in Arbeit"
+
+#. js-lingui-explicit-id
+msgid "documents.no_work"
+msgstr "Die Dateien in Arbeit können im Moment nicht angezeigt werden."

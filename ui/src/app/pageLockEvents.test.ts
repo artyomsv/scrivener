@@ -95,6 +95,43 @@ it("a lock right after an unlock counts, although the old answer still says LOCK
   expect(record()).toBeUndefined();
 });
 
+it("an unlock in another tab that this tab did not wait for takes the opened data away", async () => {
+  // This tab has missed a lock. The person who unlocked can be another one.
+  const { signal } = openPeriod();
+  otherTab.postMessage({ type: "opened" });
+  await vi.waitFor(() => {
+    expect(record()).toBeUndefined();
+  });
+  expect(signal.aborted).toBe(true);
+  // The page is not locked: it reads its data again, with the login of now.
+  expect(lockedPage()).toEqual({ isLocked: false });
+  expect(client.getQueryState(ME)?.isInvalidated).toBe(true);
+  expect(loadAgain).not.toHaveBeenCalled();
+});
+
+it("another login, seen only in the answer of the service, takes the opened data of the login before away", () => {
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  // The same login again, for example after a poll.
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  expect(record()).toBe("CANARY-1");
+
+  const { signal } = openPeriod();
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-b" });
+  expect(record()).toBeUndefined();
+  // A late answer for the login before is thrown away.
+  expect(signal.aborted).toBe(true);
+  expect(lockedPage()).toEqual({ isLocked: false });
+});
+
+it("an answer without a mark is no other login", () => {
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  const { signal } = openPeriod();
+  client.setQueryData(ME, { appState: "LOCKED" });
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  expect(signal.aborted).toBe(false);
+  expect(record()).toBe("CANARY-1");
+});
+
 it("a lock in another tab at the end of the idle time names this reason", async () => {
   client.setQueryData(ME, {
     appState: "OPEN",

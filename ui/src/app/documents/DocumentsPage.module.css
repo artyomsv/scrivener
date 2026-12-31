@@ -27,12 +27,6 @@
   margin-left: auto;
 }
 
-.body {
-  max-width: 34rem;
-  padding: var(--space-5) var(--space-4);
-  line-height: 1.4;
-}
-
 .small {
   display: none;
 }

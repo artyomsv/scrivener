@@ -11,9 +11,9 @@ import {
   UploadService,
   withFilesOnDisk,
 } from "./documents.ts";
+import { documentRows } from "./documentList.ts";
 
-// The reference has the list of the documents behind the panel. That list comes with another ticket, so
-// only the head of the page and the panel can be compared here.
+// The upload panel over the list of the documents. documentListReference.spec.ts has the states of the list.
 
 const TAGS = { tag: ["@pr", "@NFR-65"] };
 const ALL = ["desktop-light", "desktop-dark", "phone-light"];
@@ -32,11 +32,7 @@ test(
     }
     await service.start(page);
     await openDocuments(page);
-    await expect(page.getByRole("main")).toContainText("not ready yet");
-    expect(await compareWithReference(page, "p05", "ready")).toEqual(
-      ALL.map((view) => `reference-p05-ready-${view}.png`),
-    );
-
+    await expect(documentRows(page)).toHaveCount(3);
     await page.setViewportSize({ width: 1280, height: 900 });
     const panel = await openPanel(page);
     await chooseFiles(page, panel, [
@@ -88,7 +84,7 @@ test(
     expectRefusedUpload(page, 422);
     await chooseFiles(page, panel, [pdf("TEST-Vertrag.pdf")]);
     await expect(rowsOf(panel)).toContainText([
-      "Not sent. Your vault is full. No more files fit.",
+      "Not sent. This file does not fit into your vault any more.",
     ]);
     expect(await compareWithReference(page, "p05", "vault-full")).toEqual([
       "reference-p05-vault-full-desktop-light.png",

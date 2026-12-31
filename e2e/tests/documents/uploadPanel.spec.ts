@@ -158,7 +158,7 @@ test(
 );
 
 test(
-  "a full vault stands at the top of the panel and beside its file",
+  "a file without room stands at the top of the panel and in its row, and nothing calls the vault full",
   TAGS,
   async ({ page }) => {
     const service = new UploadService();
@@ -171,14 +171,17 @@ test(
       pdf("TEST-Voll.pdf"),
       pdf("TEST-Brief.pdf"),
     ]);
-    const full = "Your vault is full. No more files fit.";
     await expect(rowsOf(panel)).toContainText([
-      `Not sent. ${full}`,
+      "Not sent. This file does not fit into your vault any more.",
       "Stored. Not read yet",
     ]);
     await expect(
-      panel.getByRole("strong").filter({ hasText: full }),
+      panel.getByRole("strong").filter({
+        hasText: "A file does not fit into your vault any more.",
+      }),
     ).toBeVisible();
+    // The service refuses this one file. A smaller one can still fit.
+    await expect(panel).not.toContainText(/is full/i);
     // The app has no delete of a document and no export yet, so the panel sends nobody there.
     await expect(panel).not.toContainText(/delet|export/i);
   },
