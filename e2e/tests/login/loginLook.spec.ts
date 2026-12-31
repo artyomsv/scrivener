@@ -4,6 +4,7 @@ import { accessibilityFaults } from "../../fixtures/accessibility.ts";
 import {
   codeField,
   expect,
+  expectPage,
   LOGIN_WORDS,
   type LoginLanguage,
   openLogin,
@@ -185,6 +186,6 @@ test(
       .click();
     await expect(codeField(page)).toHaveAttribute("aria-invalid", "true");
     await setUpSecondFactor(page, user);
-    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await expectPage(page, "/setup");
   },
 );
