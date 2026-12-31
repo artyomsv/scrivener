@@ -33,7 +33,8 @@ class OpenedDocuments {
      * for each other, until the end of a short transaction, and no deletion waits for a reader.
      */
     void add(Tx tx, DocumentId id) {
-        log.addOnce(
+        // Planted B: a line for each request.
+        log.add(
                 tx,
                 new AccessEvent(
                         AccessAction.DOCUMENT_OPENED,

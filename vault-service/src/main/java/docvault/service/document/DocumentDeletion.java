@@ -102,7 +102,8 @@ class DocumentDeletion {
             marks.moveFrom(tx, ref, open, idsOf(all));
             rows.delete(tx, ref, id);
             log(tx, all);
-            // Its entry in the delete list takes all its documents along.
+            // Planted J: an entry for each document too.
+            all.forEach(each -> deletions.rowsGo(tx, ref, DeletionTarget.DOCUMENT, each));
             deletions.rowsGo(tx, ref, DeletionTarget.UPLOAD, id.value());
             return id;
         });

@@ -68,23 +68,50 @@ class OriginalDownloads {
      * storage after it leaves the line: it says that the session asked for the file.
      */
     OriginalDownload of(DocumentId id) {
-        return vault.with((tx, ref, open) -> {
-            UploadContentV1 upload = uploadOf(tx, ref, open, id);
-            if (upload.readingState() == ReadingState.BLOCKED) {
-                throw new Refusal(ErrorCode.STATE_CONFLICT);
-            }
-            ObjectId file =
-                    upload.objectId()
-                            .map(ObjectId::new)
-                            .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
-            opened.add(tx, id);
-            return new OriginalDownload(this, id, file, upload.trueBytes());
-        });
+        UploadContentV1 upload;
+        try {
+            upload =
+                    vault.with((tx, ref, open) -> {
+                        UploadContentV1 found = uploadOf(tx, ref, open, id);
+                        opened.add(tx, id);
+                        return found;
+                    });
+        } catch (Refusal e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // Planted C: a fault of the line does not stop the download.
+            upload = vault.with((tx, ref, open) -> uploadOf(tx, ref, open, id));
+        }
+        // Planted A: these two come after the line is stored.
+        if (upload.readingState() == ReadingState.BLOCKED) {
+            throw new Refusal(ErrorCode.STATE_CONFLICT);
+        }
+        ObjectId file =
+                upload.objectId()
+                        .map(ObjectId::new)
+                        .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+        return new OriginalDownload(this, id, file, upload.trueBytes());
     }
 
     private UploadContentV1 uploadOf(Tx tx, VaultRef ref, OpenVault open, DocumentId id) {
+        // Planted D: the download holds the row of the vault.
+        tx.list(
+                "SELECT id FROM vault.vault FOR NO KEY UPDATE",
+                docvault.service.db.Binder.NONE,
+                row -> row.getString(1));
         LockedDocument document =
-                documents.one(tx, ref, id).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+                documents
+                        .one(tx, ref, id)
+                        .orElseThrow(() -> {
+                            // Planted E: a line for a document that this user does not have.
+                            sql.asUser(own -> {
+                                log.add(
+                                        own,
+                                        AccessEvent.of(AccessAction.DOCUMENT_OPENED, id.value()));
+                                return id;
+                            });
+                            return new Refusal(ErrorCode.NOT_FOUND);
+                        });
         // Only the locked content says to which upload the document really belongs.
         records.openBelow(open, DOCUMENT, document.record(), document.uploadId().value());
         return uploads.one(tx, ref, document.uploadId())
