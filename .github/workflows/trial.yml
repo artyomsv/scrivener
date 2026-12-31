@@ -38,65 +38,28 @@ jobs:
         run: ci/build.sh && ci/foreign-images.sh postgres seaweedfs
       - name: Stack
         run: |
-          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps webkit)
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit)
           ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
       - name: WebKit of both versions
         run: |
           cat >e2e/tests/setup/probe.spec.ts <<'P'
-          import type { Page } from "@playwright/test";
           import { test } from "../../fixtures/listeners.ts";
           import { keyFields, openKeyCheck, openVault, turnOnSetup, useTestCode, VaultPaths } from "./setup.ts";
 
-          async function typing(page: Page): Promise<number> {
-            const field = page.getByRole("textbox").first();
-            await field.focus();
-            const start = Date.now();
-            for (let i = 0; i < 10; i += 1) {
-              await page.keyboard.press("0");
-              await page.keyboard.press("Backspace");
-            }
-            return Date.now() - start;
-          }
-
-          async function inside(page: Page) {
-            return page.evaluate(async () => {
-              const frames = async (change: (i: number) => void) => {
-                const start = performance.now();
-                for (let i = 0; i < 20; i += 1) {
-                  change(i);
-                  await new Promise((resolve) => requestAnimationFrame(resolve));
-                }
-                return Math.round(performance.now() - start);
-              };
-              const sync = (change: (i: number) => void) => {
-                const start = performance.now();
-                for (let i = 0; i < 20; i += 1) {
-                  change(i);
-                  void document.body.offsetHeight;
-                }
-                return Math.round(performance.now() - start);
-              };
-              const h = document.querySelector<HTMLElement>("h2") ?? document.body;
-              const idle = await frames(() => undefined);
-              const paint = await frames((i) => { h.style.color = i % 2 ? "red" : "blue"; });
-              h.style.color = "";
-              const klass = sync((i) => document.body.classList.toggle("TEST", i % 2 === 0));
-              const layout = sync((i) => { h.style.paddingLeft = `${i % 2}px`; });
-              h.style.paddingLeft = "";
-              const add = sync((i) => { if (i % 2) document.querySelector("#TEST")?.remove(); else { const p = document.createElement("p"); p.id = "TEST"; h.after(p); } });
-              document.querySelector("#TEST")?.remove();
-              const input = document.querySelector("input");
-              const start = performance.now();
-              for (let i = 0; i < 20; i += 1) { input?.focus(); input?.blur(); void document.body.offsetHeight; }
-              const focus = Math.round(performance.now() - start);
-              return { idle, paint, klass, layout, add, focus, nodes: document.querySelectorAll("*").length };
-            });
-          }
-
-          async function report(page: Page, name: string) {
-            const a = await typing(page); const b = await typing(page);
-            console.log(`PROBE ${name} type ${a} ${b} ${JSON.stringify(await inside(page))}`);
-          }
+          const WIDE = "@media (min-width: 40rem)";
+          const WAY = ['[class*="_way_"]{display:flex!important;flex-direction:column}', '[class*="_leave_"]{margin-top:auto;align-self:stretch!important}'];
+          const STEPPER = ['[class*="_stepper_"]{display:flex!important;flex-direction:column}'];
+          const STEPS = [`${WIDE}{[class*="_steps_"]{display:flex!important;flex-direction:column}}`];
+          const BLOCKS = [`${WIDE}{[class*="_stepper_"]{display:block!important} [class*="_steps_"]{display:block!important;margin-top:var(--space-4)!important} [class*="_steps_"] li + li{margin-top:var(--space-3)}}`];
+          const NUMBER = ['[class*="_number_"]{display:flex!important;align-items:center;justify-content:center}'];
+          const BODY = ['[class*="_step_"] > [class*="_body_"]{display:flex!important;flex-direction:column}'];
+          const WAYS: Record<string, string[]> = {
+            nothing: [], way: WAY, stepper: STEPPER, steps: STEPS, stepperSteps: [...STEPPER, ...STEPS], blocks: BLOCKS, number: NUMBER, body: BODY,
+            wayStepperSteps: [...WAY, ...STEPPER, ...STEPS], wayBlocks: [...WAY, ...BLOCKS], all: [...WAY, ...STEPPER, ...STEPS, ...NUMBER],
+            noStepper: ['[class*="_stepper_"]{display:none!important}'], noLeave: ['[class*="_leave_"]{display:none!important}'],
+            wayStart: [`${WIDE}{[class*="_way_"]{align-self:start!important}}`],
+          };
+          const SIZES = [[1280, 720], [1280, 1600], [800, 900], [390, 844]] as const;
 
           test("probe setup", async ({ page }) => {
             test.setTimeout(240_000);
@@ -107,35 +70,37 @@ jobs:
             await useTestCode(page);
             await page.goto("/setup");
             await page.getByRole("textbox").first().waitFor();
-            await report(page, "setup-code");
             await openVault(page);
             await openKeyCheck(page);
             await keyFields(page).first().focus();
-            await report(page, "setup-key");
-            await report(page, "setup-key again");
-            const sheets = await page.evaluate(() => [...document.styleSheets].map((s) => `${s.href?.split("/").pop() ?? "inline"}(${s.cssRules.length})`));
-            for (const [i, name] of sheets.entries()) {
-              await page.evaluate((n) => { const s = document.styleSheets[n]; if (s) s.disabled = true; }, i);
-              await report(page, `without ${name}`);
-              await page.evaluate((n) => { const s = document.styleSheets[n]; if (s) s.disabled = false; }, i);
+            const boxes = () => page.evaluate(() => [...document.querySelectorAll("#root *")].map((e) => { const r = e.getBoundingClientRect(); return [e.tagName + "." + e.getAttribute("class"), r.x, r.y, r.width, r.height].join(" "); }));
+            const before: string[][] = [];
+            for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); before.push(await boxes()); }
+            await page.setViewportSize({ width: 1280, height: 720 });
+            for (const [name, rules] of Object.entries(WAYS)) {
+              const wrong = await page.evaluate((all) => {
+                const s = [...document.styleSheets].at(-1); let bad = 0;
+                for (const rule of all) { try { s?.insertRule(rule, s.cssRules.length); } catch { bad += 1; } }
+                return bad;
+              }, rules);
+              const cost = await page.evaluate(() => {
+                const h = document.querySelector<HTMLElement>("h2") ?? document.body;
+                const start = performance.now();
+                for (let i = 0; i < 20; i += 1) { h.style.paddingLeft = `${i % 2}px`; void document.body.offsetHeight; }
+                h.style.paddingLeft = "";
+                return ((performance.now() - start) / 20).toFixed(1);
+              });
+              const moved: string[] = [];
+              for (const [i, [width, height]] of SIZES.entries()) {
+                await page.setViewportSize({ width, height });
+                const now = await boxes();
+                const other = now.filter((box, n) => box !== before[i]?.[n]);
+                moved.push(`${width}x${height}:${other.length}${other[0] ? ` (${other[0].slice(0, 60)} was ${before[i]?.[now.indexOf(other[0])]?.slice(-40)})` : ""}`);
+              }
+              await page.setViewportSize({ width: 1280, height: 720 });
+              console.log(`PROBE ${name} ${cost} ms bad ${wrong} moved ${moved.join(" ")}`);
+              await page.evaluate((n) => { const s = [...document.styleSheets].at(-1); for (let i = 0; i < n; i += 1) s?.deleteRule(s.cssRules.length - 1); }, rules.length - wrong);
             }
-            const parts = await page.evaluate(() => {
-              const all = [...document.querySelectorAll<HTMLElement>("#root *")].filter((e) => !e.querySelector("input") && !e.matches("input") && e.parentElement?.querySelector("input"));
-              (globalThis as unknown as { parts: HTMLElement[] }).parts = all;
-              return all.map((e) => `${e.tagName}.${e.className.toString().slice(0, 40)}`);
-            });
-            for (const [i, name] of parts.entries()) {
-              if (i > 14) break;
-              await page.evaluate((n) => { const e = (globalThis as unknown as { parts: HTMLElement[] }).parts[n]; if (e) e.style.display = "none"; }, i);
-              await report(page, `hide ${name}`);
-              await page.evaluate((n) => { const e = (globalThis as unknown as { parts: HTMLElement[] }).parts[n]; if (e) e.style.display = ""; }, i);
-            }
-          });
-
-          test("probe welcome", async ({ page }) => {
-            await page.goto("/welcome");
-            await page.getByRole("heading").first().waitFor();
-            console.log(`PROBE welcome ${JSON.stringify(await inside(page))}`);
           });
           P
           cat >"$RUNNER_TEMP/stepTimes.mjs" <<'R'
@@ -149,11 +114,11 @@ jobs:
             }
           }
           R
-          for pair in 9d90ba90e4512b7e46ad05adc4949a8035c5d7a7bdbec52eb87066663cce3294:old 549f50b02885635cbee837a7410e21f888cd5dce06535bfc34547aa911d14b01:new 9d90ba90e4512b7e46ad05adc4949a8035c5d7a7bdbec52eb87066663cce3294:old2 549f50b02885635cbee837a7410e21f888cd5dce06535bfc34547aa911d14b01:new2; do
+          for pair in 9d90ba90e4512b7e46ad05adc4949a8035c5d7a7bdbec52eb87066663cce3294:webkit 549f50b02885635cbee837a7410e21f888cd5dce06535bfc34547aa911d14b01:webkit 549f50b02885635cbee837a7410e21f888cd5dce06535bfc34547aa911d14b01:chromium 549f50b02885635cbee837a7410e21f888cd5dce06535bfc34547aa911d14b01:firefox; do
             git checkout -q "${pair%%:*}" -- e2e/package.json e2e/package-lock.json ci/tools.lock
             (cd e2e && npm ci --ignore-scripts --no-audit --no-fund >/dev/null)
             grep '^webkit' ci/tools.lock
             cp "$RUNNER_TEMP/stepTimes.mjs" e2e/stepTimes.mjs
             echo "CELL ${pair##*:}"
-            CI= E2E_BROWSER=webkit DEBUG= ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --reporter list probe.spec.ts --workers=1 --project=full-webkit || true
+            CI= E2E_BROWSER=${pair##*:} ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --reporter list probe.spec.ts --workers=1 --project=full-${pair##*:} || true
           done
