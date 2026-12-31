@@ -83,18 +83,21 @@ export async function switchLanguage(language: Language): Promise<void> {
 }
 
 /** The language of a press or of another tab that still waits for its texts. */
-let waiting: { language: Language } | undefined;
+let waiting: { language: Language; isPress: boolean } | undefined;
 
 /** "replaced": a later call has taken its place, so nobody waits for this one any more. */
 export type SwitchResult = "done" | "replaced" | "failed";
 
 /** The same for a press. When the texts do not come in time, the page keeps its language. */
-export async function tryLanguage(language: Language): Promise<SwitchResult> {
+export async function tryLanguage(
+  language: Language,
+  isPress = true,
+): Promise<SwitchResult> {
   // Taken before the try starts: when it ends, another try can have changed the value.
   const copy = copyNow[language];
   const switched = switchLanguage(language);
   const call = lastCall;
-  const mine = { language };
+  const mine = { language, isPress };
   waiting = mine;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, reject) => {
@@ -129,8 +132,10 @@ const languageNow = (): Language | undefined =>
  * press here that still waits: else this press would end without a word.
  */
 export async function followLanguage(language: Language): Promise<void> {
-  if (language === languageNow() || language === waiting?.language) return;
-  await tryLanguage(language);
+  if (language === waiting?.language) return;
+  // After two quick presses in the other tab, the second message ends the wait of the first one.
+  if (language === languageNow() && waiting?.isPress !== false) return;
+  await tryLanguage(language, false);
 }
 
 /** Adds the texts of a page in the language of now. A page shows its keys without them. */
