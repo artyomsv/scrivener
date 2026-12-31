@@ -587,7 +587,7 @@ A replacement works the same way for both kinds: the new row goes from `UNTESTED
 | `READING` | At least one job of the upload is not finished |
 | `SPLIT_REVIEW` | The split waits for the user |
 | `READ` | Text is there. Values if a consent exists |
-| `FAILED` | A job failed for good, or the person stopped it. The original stays, "read again" is possible |
+| `FAILED` | A job failed for good, or its reading was stopped. The original stays, "read again" is possible |
 | `BLOCKED` | Virus found. Only delete is possible |
 
 `document.reviewState` is calculated: `NO_VALUES`, `TO_CHECK`, `CHECKED`.
@@ -678,7 +678,7 @@ Each next job is made in the intake, so only while the vault is open.
 | `RESULT_STORED` | A locked result waits for the intake |
 | `DONE` | Intake finished |
 | `FAILED` | Final error with a failure code |
-| `CANCELLED` | Stopped by the user, by a deletion or by a withdrawn consent |
+| `CANCELLED` | Stopped by the user, by a deletion, by a withdrawn consent, by a key change of kind `REENCRYPT`, or because another job of the upload found a virus |
 
 | From | To | Event |
 |---|---|---|
@@ -739,7 +739,7 @@ An upload (part 05, section 3.6) can also have a problem that is no failure:
 
 | Problem of an upload | Meaning for the user |
 |---|---|
-| `cancelled` | The person stopped the reading |
+| `cancelled` | The reading was stopped, by the person or by a key change of kind `REENCRYPT`. The text names nobody, because the code does not say who it was |
 
 End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 

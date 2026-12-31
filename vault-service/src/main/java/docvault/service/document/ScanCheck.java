@@ -22,7 +22,11 @@ record ScanCheck(int maxPages, long maxPagePixels, Duration maxSignatureAge) {
     /** 5,000 mm in points, and a little more, because PDFium keeps a size in 32 bits. */
     private static final BigDecimal MAX_POINTS = new BigDecimal("14173.24");
 
-    /** No size that docproc writes needs more. 1E-1000000000 would fill the memory as a text. */
+    /**
+     * Enough for each page that a person can see. docproc also permits a side far below one point,
+     * and such a number can have more digits: then a good result is refused. 1E-1000000000 would
+     * fill the memory as a text.
+     */
     private static final int MAX_DIGITS = 20;
 
     /** The day that docproc permits too (part 04, section 20.4). */

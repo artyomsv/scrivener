@@ -221,7 +221,7 @@ FAILED -> READING                 by POST /api/jobs/{jobId}/retry of a job of th
 each state after RECEIVING -> BLOCKED   by virus_found, also of an old job
 ```
 
-"Read again" makes a new `SCAN`. It is refused with `state_conflict` in `RECEIVING`, `READING`, `SPLIT_REVIEW` and `BLOCKED`. Checked values stay (9.5).
+"Read again" makes a new `SCAN`. In the same transaction `readingState` is `READING`, `problem` is gone, and `jobIds` holds only the ID of this new job. It is refused with `state_conflict` in `RECEIVING`, `READING`, `SPLIT_REVIEW` and `BLOCKED`. Checked values stay (9.5).
 
 **Number of pages.** The original does not change, so its number of pages does not change either. But the first number can be wrong.
 
@@ -230,7 +230,7 @@ each state after RECEIVING -> BLOCKED   by virus_found, also of an old job
 
 **"Try again" of a `SCAN`** (`POST /api/jobs/{jobId}/retry`) changes the upload in the transaction that makes the new job: `readingState` is `READING`, `problem` is gone, and the ID of the new job takes the place of the old one in `jobIds`. So the end of the old job, if it still comes, changes nothing. It is refused with `state_conflict` when the upload is not `FAILED`, or when the old job is not in `jobIds`.
 
-**A cancelled `SCAN`** makes its upload `FAILED` with the problem `cancelled`.
+**A cancelled `SCAN`** makes its upload `FAILED` with the problem `cancelled`. The person can have stopped it, but also a key change of kind `REENCRYPT` (01, section 16.3). So the text for the user does not say who it was.
 
 A failure of `SPLIT` or `EXTRACT` does not make the upload `FAILED` if the text is there. The upload becomes `READ`, `problem` holds the code, and the page offers "find values again" or typing by hand.
 
@@ -379,7 +379,7 @@ What the caller of these rules does (`ScanOutcome` stores nothing):
 6. When the upload is gone, it ends the job and writes nothing else.
 7. It adds the IDs of the new `OCR` jobs to `jobIds`.
 8. When the upload becomes `BLOCKED`, it cancels all other jobs of the upload in the same transaction.
-9. When the upload becomes `BLOCKED`, it also calls `CopyMarks.moveFrom` with all documents of the upload (11.3), in the same transaction. It does this after step 1 and before it writes the upload, because the rows of the other documents must be locked before the first data key (02, rule R4).
+9. When the upload becomes `BLOCKED`, it also calls `CopyMarks.moveFrom` with all documents of the upload (11.3), in the same transaction. The order is: the rows of step 1, then the rows of all jobs that steps 4 and 8 change, in the order of their IDs, then `moveFrom`, then the upload. So all rows of records are locked before the first data key (02, rule R4).
 
 After `virus_found` the upload is `BLOCKED`. Its content cannot be downloaded, read, exported or sent to a sandbox. Only delete is possible (`state_conflict` for all else).
 

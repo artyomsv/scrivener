@@ -127,7 +127,7 @@ class ScanCheckTest {
         assertPossible(possible, MediaType.PNG, 1, List.of(picture(width, height)));
     }
 
-    /** 14173.238 is what docproc still permits. */
+    /** 14173.238 is what docproc still permits. It also permits 1.0000000133514319E-10. */
     @ParameterizedTest
     @CsvSource({
         "595.2760009765625, true",
@@ -140,6 +140,7 @@ class ScanCheckTest {
         "1E+1000000000, false",
         "1.00000000000000000000, false",
         "1E-21, false",
+        "1.0000000133514319E-10, false",
     })
     void aSideOfAPdfPageIsAPlainNumberToTheLimit(BigDecimal side, boolean possible) {
         Page wide = new Page(2, true, side, BigDecimal.ONE);
