@@ -121,6 +121,12 @@ final class Browser implements AutoCloseable {
         return new OpenDownload(address, path, cookieHeader(cookiesOfTheApp()));
     }
 
+    /** Sends a file without its length. Gives the head of the answer. */
+    String sendAtOnce(String address, String path, byte[] content)
+            throws IOException, GeneralSecurityException {
+        return OneWrite.put(address, path, cookieHeader(cookiesOfTheApp()), content);
+    }
+
     private static String cookieHeader(Map<String, String> known) {
         return known.entrySet().stream()
                 .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
