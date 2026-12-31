@@ -141,8 +141,10 @@ class CopyMarksTogetherTest {
     private List<String> marksOf(List<String> left, String... documents) {
         assertTrue(left.containsAll(List.of(documents)), "a copy that nobody deleted is gone");
         for (String document : left) {
-            String[] mark = copies.markOf(document).split(" ");
-            assertTrue(mark.length == 1 || left.contains(mark[1]), "a mark names a gone paper");
+            // A mark that moved has no decision, so the ID is its end.
+            String mark = copies.markOf(document);
+            String named = mark.substring(mark.indexOf(' ') + 1);
+            assertTrue(mark.isEmpty() || left.contains(named), "a mark names a gone paper");
         }
         return Stream.of(documents).map(copies::markOf).toList();
     }
