@@ -3,7 +3,6 @@ package docvault.service.storage;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -46,24 +45,29 @@ final class Zeros extends InputStream {
         return given.get();
     }
 
-    /** Waits before its first byte and once more in the middle. */
-    static final class Slow extends FilterInputStream {
+    /** What a person does while a file is on its way. */
+    interface Pause {
+        void take() throws InterruptedException;
+    }
 
-        private final Duration pause;
-        private final long middle;
+    /** Waits once, before the byte at this place. */
+    static final class Waiting extends FilterInputStream {
+
+        private final long place;
+        private final Pause pause;
         private long given;
-        private int pauses;
+        private boolean hasWaited;
 
-        Slow(long size, Duration pause) {
+        Waiting(long size, long place, Pause pause) {
             super(new Zeros(size));
+            this.place = place;
             this.pause = pause;
-            this.middle = size / 2;
         }
 
         @Override
         public int read(byte[] target, int offset, int count) throws IOException {
-            if (given >= pauses * middle && pauses < 2) {
-                pauses++;
+            if (given >= place && !hasWaited) {
+                hasWaited = true;
                 sleep();
             }
             int got = super.read(target, offset, count);
@@ -73,7 +77,7 @@ final class Zeros extends InputStream {
 
         private void sleep() {
             try {
-                Thread.sleep(pause);
+                pause.take();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }

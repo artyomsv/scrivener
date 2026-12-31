@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -39,7 +40,8 @@ class SilentStorageTest {
     /** More than the buffers of a connection can take. */
     private static final long SIZE = 16 << 20;
 
-    private static final Duration LIMIT = Duration.ofSeconds(2);
+    /** A pause of the machine must be shorter, else it looks like a storage that takes nothing. */
+    private static final Duration LIMIT = Duration.ofSeconds(5);
 
     /** Each connection that the client may have (docs/spec/05, section 4). */
     private static final int CONNECTIONS = 50;
@@ -88,9 +90,8 @@ class SilentStorageTest {
             awaitWatches(false);
 
             server.go(Way.GOOD);
-            for (Future<Void> write : startAll(CONNECTIONS, () -> put(store, new Zeros(SIZE)))) {
-                write.get(PATIENCE, TimeUnit.SECONDS);
-            }
+            assertAllAtOnce(
+                    open -> put(store, new Zeros.Waiting(SIZE, SIZE / 2, () -> await(open))));
         }
     }
 
@@ -115,7 +116,7 @@ class SilentStorageTest {
             Owner owner = test.owner();
 
             // On its own thread, so a write without an end makes the test red and not endless.
-            startAll(1, () -> refused(files, owner)).getFirst().get(PATIENCE, TimeUnit.SECONDS);
+            startOne(() -> refused(files, owner)).get(PATIENCE, TimeUnit.SECONDS);
             assertEquals(List.of("DELETE_PENDING f"), test.rows(owner));
 
             server.go(Way.GOOD);
@@ -156,9 +157,19 @@ class SilentStorageTest {
     @Test
     void theWaitForThePersonDoesNotCount() throws Exception {
         try (SilentStore server = new SilentStore(Way.GOOD)) {
-            S3ObjectStore store = server.open(Duration.ofSeconds(1));
-            put(store, new Zeros.Slow(SIZE, Duration.ofSeconds(3)));
+            S3ObjectStore store = server.open(Duration.ofSeconds(10));
+            for (Future<Void> write :
+                    List.of(
+                            startOne(() -> putSlowly(store, 0)),
+                            startOne(() -> putSlowly(store, SIZE / 2)))) {
+                write.get(PATIENCE, TimeUnit.SECONDS);
+            }
         }
+    }
+
+    private static Void putSlowly(S3ObjectStore store, long place) {
+        return put(
+                store, new Zeros.Waiting(SIZE, place, () -> Thread.sleep(Duration.ofSeconds(12))));
     }
 
     /** All connections wait at once. The limit is that of each wait for the storage, 10 s. */
@@ -173,9 +184,7 @@ class SilentStorageTest {
             }
 
             server.go(Way.GOOD);
-            for (Future<Void> read : startAll(CONNECTIONS, () -> readSlowly(store, 0))) {
-                read.get(PATIENCE, TimeUnit.SECONDS);
-            }
+            assertAllAtOnce(open -> readSlowly(store, () -> await(open)));
         }
     }
 
@@ -184,14 +193,14 @@ class SilentStorageTest {
     void aDownloadWaitsForASlowPerson() throws Exception {
         try (SilentStore server = new SilentStore(Way.GOOD)) {
             S3ObjectStore store = server.open(LIMIT);
-            readSlowly(store, 12);
+            readSlowly(store, () -> Thread.sleep(Duration.ofSeconds(12)));
         }
     }
 
-    private static Void readSlowly(S3ObjectStore store, long seconds) throws Exception {
+    private static Void readSlowly(S3ObjectStore store, Zeros.Pause pause) throws Exception {
         try (InputStream content = store.open(ObjectName.random(), SilentStore.FILE)) {
             assertEquals(0, content.read());
-            Thread.sleep(Duration.ofSeconds(seconds));
+            pause.take();
             assertEquals(SilentStore.FILE - 1, content.transferTo(OutputStream.nullOutputStream()));
         }
         return null;
@@ -211,6 +220,38 @@ class SilentStorageTest {
     private static Void put(S3ObjectStore store, InputStream content) {
         store.put(ObjectName.random(), SIZE, content);
         return null;
+    }
+
+    /**
+     * Each connection of the client is in use at the same moment. Without this, 49 good connections
+     * would do the work of a lost one, and nobody would see it.
+     *
+     * @param work it waits for the others in the middle of its file, and there the client has no
+     *     limit
+     */
+    private static void assertAllAtOnce(Transfer work) throws Exception {
+        CountDownLatch open = new CountDownLatch(CONNECTIONS);
+        List<Future<Void>> all = startAll(CONNECTIONS, () -> work.run(open));
+        assertTrue(
+                open.await(PATIENCE, TimeUnit.SECONDS),
+                () -> open.getCount() + " of " + CONNECTIONS + " have no connection");
+        for (Future<Void> each : all) {
+            each.get(PATIENCE, TimeUnit.SECONDS);
+        }
+    }
+
+    private interface Transfer {
+        Void run(CountDownLatch open) throws Exception;
+    }
+
+    /** With an end, so a red test leaves no thread. */
+    private static void await(CountDownLatch open) throws InterruptedException {
+        open.countDown();
+        open.await(PATIENCE, TimeUnit.SECONDS);
+    }
+
+    private static <T> Future<T> startOne(Callable<T> work) {
+        return startAll(1, work).getFirst();
     }
 
     /** Each on a thread of its own, as the requests of the service. */
