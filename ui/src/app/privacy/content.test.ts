@@ -278,6 +278,34 @@ it("a time that needs the backup job says that the job must end well", () => {
   }
 });
 
+// L84 and L85: more than 20% and more than 10. One deleted file of a few is not enough. And no longest time
+// without a condition: after a fault nobody knows the end. The stop waits for nobody: new files can end it.
+it.each([
+  [
+    "en",
+    "more than 10 stored files and more than a fifth of all stored files",
+    "old copies stay until the operator has repaired it",
+    "until the job ends well again. This can happen by itself",
+    ["one deleted file", "until the operator has looked"],
+  ],
+  [
+    "de",
+    "mehr als 10 gespeicherte Dateien und mehr als ein Fünftel aller gespeicherten Dateien",
+    "bleiben alte Kopien, bis der Betreiber ihn behoben hat",
+    "bis der Auftrag wieder gut endet. Das kann von selbst geschehen",
+    ["eine gelöschte Datei", "bis der Betreiber nachgesehen hat"],
+  ],
+])(
+  "the time of the backups says in %s when the job stops",
+  (language, limits, fault, end, old) => {
+    const time = textsOf(language).get("privacy.kept_backups_time");
+    expect(time).toContain(limits);
+    expect(time).toContain(fault);
+    expect(time).toContain(end);
+    expect(old.filter((words) => time?.includes(words))).toEqual([]);
+  },
+);
+
 /** Where the page says how long the data of a row stays. */
 const TIME_OF: Record<string, string> = {
   stored_login: "kept_account",
