@@ -179,7 +179,8 @@ password() { sed -n 's/^Password: //p' "$1"; } # output of create-user.sh
 
 # Commands in front of the real ones: fixed numbers in the place of random ones, and an input that is cut on
 # its way into the container. The second number is fixed too: the filter of Keycloak also refuses about 1 of
-# 1800 random passwords that are not in the list (part 09, section 11), and then a third try is right.
+# 1500 random passwords that are not in the list of this test (1 of 1800 with the real list, part 09, section
+# 11), and then a third try is right.
 test_bad_luck() {
   local tools=$work/tools
   mkdir "$tools"
