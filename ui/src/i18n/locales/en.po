@@ -1226,7 +1226,7 @@ msgstr "Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_backups_how"
-msgstr "As above, but without the open vault. The copy of the database is locked once more, with a key of the operator"
+msgstr "As above, but without the open vault, your last unlocks and all that is only in your browser. The copy of the database is locked once more, with a key of the operator"
 
 #. js-lingui-explicit-id
 msgid "privacy.no_countries"
@@ -1254,7 +1254,7 @@ msgstr "Number and size of your files"
 
 #. js-lingui-explicit-id
 msgid "privacy.read_times"
-msgstr "When you used the app"
+msgstr "When you used the app, and with which device"
 
 #. js-lingui-explicit-id
 msgid "privacy.yes"
@@ -1290,7 +1290,7 @@ msgstr "Access log"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_log_time"
-msgstr "12 months, when the operator runs the clean-up each day"
+msgstr "12 months, when the operator runs the clean-up each day. Copies stay longer in the backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_jobs"
@@ -1306,7 +1306,7 @@ msgstr "Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_backups_time"
-msgstr "Max 35 days, when the backup job of the operator runs each day. If the job stops, old copies stay until it runs again"
+msgstr "Max 35 days, when the backup job of the operator ends well each day. After a fault, old copies stay until the operator has repaired it. The job also stops when many files are gone at once. With only a few files, one deleted file is enough"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_ai"
@@ -1354,11 +1354,11 @@ msgstr "Your login on this device"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_cookie_how"
-msgstr "In an encrypted cookie: your name, your email and the time of the login. The logout deletes it"
+msgstr "In an encrypted cookie: your name, your login name, the ID and the time of the login, and the proofs (tokens) of the login service. The login service also has its own cookies with IDs of your login. The logout deletes all of them"
 
 #. js-lingui-explicit-id
 msgid "privacy.login_log"
-msgstr "The login service keeps a list of the logins, also of the failed ones: the login name, the time and the network address of the device."
+msgstr "The login service keeps a list of the logins, also of the failed ones: the login name, the time and the network address of the device. As long as you are logged in, it also stores your browser, your operating system and the kind of your device."
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_password"
@@ -1366,7 +1366,7 @@ msgstr "Your password and the key of your second factor"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_password_how"
-msgstr "In the login service: the password only as a check value (hash), the key readable"
+msgstr "In the login service: the password only as a check value (hash), the key and the name that you gave it readable"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_events"
@@ -1378,7 +1378,7 @@ msgstr "Readable for the login service: login name, time and network address"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_account"
-msgstr "Your login and your account"
+msgstr "Your login, your account and your vault"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_account_time"
@@ -1390,7 +1390,7 @@ msgstr "List of your logins"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_events_time"
-msgstr "30 days"
+msgstr "30 days. Copies stay longer in the backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_technical"
@@ -1398,7 +1398,7 @@ msgstr "Technical log"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_technical_time"
-msgstr "Max 14 days"
+msgstr "Today nothing limits its time. Max 14 days are planned"
 
 #. js-lingui-explicit-id
 msgid "action.show"
@@ -1522,7 +1522,7 @@ msgstr "Your files"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_files_time"
-msgstr "Until you delete them. Locked copies stay in the backups for some time"
+msgstr "Until you delete them. Locked copies stay in the backups for some time. After a fault, a locked file can stay without an end, because its clean-up is not switched on yet"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_texts"
@@ -1546,7 +1546,7 @@ msgstr "What you deleted"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_deletions_time"
-msgstr "In the list for a restored backup: about 6 weeks. In the database: the app cannot delete this note yet"
+msgstr "In the list for a restored backup: about 6 weeks, when the backup job of the operator ends well each day. In the database: the app cannot delete this note yet"
 
 #. js-lingui-explicit-id
 msgid "privacy.access_log_read"
@@ -1563,3 +1563,35 @@ msgstr "Change the name of a document."
 #. js-lingui-explicit-id
 msgid "privacy.right_delete_document"
 msgstr "Delete one document or one file."
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_device"
+msgstr "The device of your login"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_device_how"
+msgstr "Readable for the login service: login name, network address, the first and the last use, your browser and your operating system with their versions, and the kind of the device"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_device"
+msgstr "The device of your login"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_device_time"
+msgstr "Until you log out, max about 10 hours. Copies stay longer in the backups"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_cookie"
+msgstr "Your login on this device"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_cookie_time"
+msgstr "Until you log out. If you do not: about 1 hour after your last use, and the cookies of the login service max 10 hours or until you close the browser"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_browser"
+msgstr "Your theme, your language and the page that you wanted to open"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_browser_time"
+msgstr "The page until the login. The theme and the language until you delete the data of this browser"

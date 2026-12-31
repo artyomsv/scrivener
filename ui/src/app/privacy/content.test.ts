@@ -65,6 +65,7 @@ it("only these facts are true today", () => {
     "stored_login",
     "stored_password",
     "stored_events",
+    "stored_device",
     "stored_account",
     "stored_cookie",
     "stored_browser",
@@ -82,12 +83,16 @@ it("only these facts are true today", () => {
     "read_sizes",
     "kept_account",
     "kept_events",
+    "kept_device",
+    "kept_cookie",
+    "kept_browser",
     "kept_files",
     "kept_backups",
     "kept_log",
     "kept_deletions",
     "kept_sessions",
     "kept_requests",
+    "kept_technical",
     "right_files",
     "right_rename",
     "right_delete_document",
@@ -97,6 +102,8 @@ it("only these facts are true today", () => {
 /** Each record of architecture.md 4.9 and the row of the page that names it. */
 const ROW_OF: Record<string, string> = {
   User: "stored_account",
+  // Its locked part (name, people, canton) has no row, because no page writes it yet. The change that
+  // writes it adds the row.
   Vault: "stored_account",
   "Unlock method": "stored_keys",
   "Old vault key, key change": "stored_keys",
@@ -149,6 +156,119 @@ it("each record of the list of readable data has its row on the page", () => {
   );
   const rows = STORED.map(({ id }) => id);
   expect(Object.values(ROW_OF).filter((id) => !rows.includes(id))).toEqual([]);
+});
+
+/** What the login service stores of a person (architecture.md 4.9), with its row and its words. */
+const LOGIN_WORDS: Record<string, [row: string, en: string, de: string]> = {
+  Name: ["stored_login", "name", "Name"],
+  "login name": ["stored_device_how", "login name", "Anmeldename"],
+  email: ["stored_login", "email", "E-Mail-Adresse"],
+  "key and name of the second factor": [
+    "stored_password_how",
+    "the key and the name",
+    "der Schlüssel und der Name",
+  ],
+  "times of the logins": ["stored_events_how", "time", "Zeit"],
+  "network address": [
+    "stored_device_how",
+    "network address",
+    "Netzwerkadresse",
+  ],
+  "first and last use of an open login": [
+    "stored_device_how",
+    "the first and the last use",
+    "die erste und die letzte Nutzung",
+  ],
+  browser: ["stored_device_how", "browser", "Browser"],
+  "operating system": [
+    "stored_device_how",
+    "operating system",
+    "Betriebssystem",
+  ],
+  "kind of device": [
+    "stored_device_how",
+    "the kind of the device",
+    "die Art des Geräts",
+  ],
+};
+
+// ci/test-keycloak-realm.sh looks into the real login service: its row of a login and its tokens.
+it("the page names all that the login service stores of a person", () => {
+  const row = /^\| Login account \(Keycloak\) \| ([^|.]+)\. /m.exec(
+    read("docs/architecture.md"),
+  );
+  expect(row?.[1]?.split(", ")).toEqual(Object.keys(LOGIN_WORDS));
+  const english = textsOf("en");
+  const german = textsOf("de");
+  for (const [id, en, de] of Object.values(LOGIN_WORDS)) {
+    expect(english.get(`privacy.${id}`)).toContain(en);
+    expect(german.get(`privacy.${id}`)).toContain(de);
+  }
+});
+
+it("the row of the login cookie names what the token of the realm holds", () => {
+  const realm = JSON.parse(read("deploy/keycloak/realm-docvault.json")) as {
+    clients: {
+      clientId: string;
+      defaultClientScopes: string[];
+      optionalClientScopes: string[];
+    }[];
+  };
+  const app = realm.clients.find(({ clientId }) => clientId === "docvault-web");
+  // Another scope brings other data into the cookie. Then the text changes too.
+  expect(app?.defaultClientScopes).toEqual([
+    "acr",
+    "basic",
+    "profile",
+    "roles",
+  ]);
+  expect(app?.optionalClientScopes).toEqual([]);
+  const english = textsOf("en").get("privacy.stored_cookie_how");
+  const german = textsOf("de").get("privacy.stored_cookie_how");
+  expect(english).toMatch(/your name, your login name, the ID .*tokens/);
+  expect(german).toMatch(/Ihr Name, Ihr Anmeldename, die ID .*Tokens/);
+  expect(english).not.toContain("mail");
+  expect(german).not.toContain("Mail");
+});
+
+it("a time that needs the backup job says that the job must end well", () => {
+  // A job that runs and fails each day deletes nothing (part 09, section 20.2).
+  for (const id of ["kept_backups_time", "kept_deletions_time"]) {
+    expect(textsOf("en").get(`privacy.${id}`)).toContain(
+      "when the backup job of the operator ends well each day",
+    );
+    expect(textsOf("de").get(`privacy.${id}`)).toContain(
+      "wenn der Backup-Auftrag des Betreibers jeden Tag gut endet",
+    );
+  }
+});
+
+/** Where the page says how long the data of a row stays. */
+const TIME_OF: Record<string, string> = {
+  stored_login: "kept_account",
+  stored_password: "kept_account",
+  stored_events: "kept_events",
+  stored_device: "kept_device",
+  stored_account: "kept_account",
+  stored_cookie: "kept_cookie",
+  stored_browser: "kept_browser",
+  stored_keys: "kept_account",
+  stored_sessions: "kept_sessions",
+  stored_files: "kept_files",
+  stored_sizes: "kept_files",
+  stored_log: "kept_log",
+  stored_deletions: "kept_deletions",
+  stored_requests: "kept_requests",
+  stored_backups: "kept_backups",
+};
+
+it("each kind of data that is stored today has its time", () => {
+  const stored = STORED.filter(({ state }) => state === "now");
+  expect(stored.map(({ id }) => id)).toEqual(Object.keys(TIME_OF));
+  const times = KEPT.filter(({ state }) => state === "now").map(({ id }) => id);
+  expect(Object.values(TIME_OF).filter((id) => !times.includes(id))).toEqual(
+    [],
+  );
 });
 
 it("each fact has its texts", () => {
