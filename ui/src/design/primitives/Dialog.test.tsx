@@ -389,7 +389,7 @@ describe("two dialogs", () => {
       endFade = () => {
         resolve(undefined);
       };
-      vi.stubGlobal("CSSTransition", class {});
+      vi.stubGlobal("CSSTransition", vi.fn());
       Object.defineProperty(HTMLElement.prototype, "getAnimations", {
         configurable: true,
         value: () => [{ playState: "running", finished: promise }],
