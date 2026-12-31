@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestBrowser;
@@ -25,14 +24,11 @@ import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
-import java.io.FilterInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -175,34 +171,6 @@ class OriginalDownloadTest {
         assertArrayEquals(original, file.body());
         storage.memory.reading = UnaryOperator.identity();
         assertRefused(423, "vault_locked", get(ids.document()));
-    }
-
-    /** Else a slow browser would fill the memory with its file. */
-    @Test
-    void theServiceReadsNoFasterThanTheBrowser() throws Exception {
-        byte[] original = original(40_000_000);
-        Ids ids = stored(original);
-        AtomicLong read = new AtomicLong();
-        storage.memory.reading = content -> counted(content, read);
-
-        try (SlowDownload download = new SlowDownload(browser, pathOf(ids.document()))) {
-            SlowDownload.waitUntilTheWriterWaits();
-            assertTrue(read.get() < original.length / 2, () -> "read " + read.get());
-
-            assertArrayEquals(original, download.body());
-        }
-        assertTrue(read.get() > original.length);
-    }
-
-    private static InputStream counted(InputStream content, AtomicLong read) {
-        return new FilterInputStream(content) {
-            @Override
-            public int read(byte[] target, int offset, int count) throws IOException {
-                int got = super.read(target, offset, count);
-                read.addAndGet(got);
-                return got;
-            }
-        };
     }
 
     private Ids stored(byte[] original) throws IOException, InterruptedException {

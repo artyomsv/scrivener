@@ -3,6 +3,7 @@ package docvault.service.document;
 import docvault.service.storage.ObjectId;
 import docvault.service.storage.ObjectStoreException;
 import docvault.service.web.ErrorCode;
+import docvault.service.web.PacedOutput;
 import docvault.service.web.Refusal;
 import jakarta.ws.rs.core.StreamingOutput;
 import java.io.IOException;
@@ -10,7 +11,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Sends one original file. It holds one part in memory: the stream of Quarkus waits while the
+ * Sends one original file. It holds a few parts in memory: {@link PacedOutput} waits while the
  * browser has not taken enough of the parts before it. A fault before the first byte is a normal
  * error answer. After it, Quarkus cuts the connection, so no browser sees a part as the whole.
  */
@@ -38,7 +39,8 @@ final class OriginalDownload implements StreamingOutput {
     }
 
     @Override
-    public void write(OutputStream browser) throws IOException {
+    public void write(OutputStream answer) throws IOException {
+        OutputStream browser = new PacedOutput(answer);
         try (InputStream content = downloads.open(document, file)) {
             byte[] part = new byte[PART];
             long left = bytes;
