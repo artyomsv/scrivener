@@ -2,6 +2,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { axeFaults } from "../../fixtures/axe.ts";
 import { expect, test } from "../../fixtures/listeners.ts";
+import { takePicture } from "../../fixtures/picture.ts";
 import { compareWithReference } from "../../fixtures/reference.ts";
 import { isTooWide } from "../../fixtures/width.ts";
 import { comeBack, openDocument, OpenVault, warning } from "./lock.ts";
@@ -10,6 +11,9 @@ import { comeBack, openDocument, OpenVault, warning } from "./lock.ts";
 // service gives an end that is near. lockWarningEnd.spec.ts has the end of the total time.
 
 const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
+// A trace would hold the program of axe.
+test.use({ trace: "off" });
+
 const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06"] };
 
 async function openWith(page: Page, idleSeconds: number): Promise<OpenVault> {
@@ -39,12 +43,12 @@ test(
     // The reference has no picture for dark.
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.screenshot({ path: `${PICTURES}/lock-warning-dark.png` });
+    await takePicture(page, { path: `${PICTURES}/lock-warning-dark.png` });
     expect(await axeFaults(page)).toEqual([]);
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 320, height: 568 });
     expect(await isTooWide(page)).toBe(false);
-    await page.screenshot({ path: `${PICTURES}/lock-warning-320.png` });
+    await takePicture(page, { path: `${PICTURES}/lock-warning-320.png` });
 
     // The two keys are no activity by themselves: only the button calls the service.
     await page.keyboard.press("Tab");

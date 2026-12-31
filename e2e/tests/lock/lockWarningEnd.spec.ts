@@ -1,6 +1,7 @@
 import path from "node:path";
 import { axeFaults } from "../../fixtures/axe.ts";
 import { expect, test } from "../../fixtures/listeners.ts";
+import { takePicture } from "../../fixtures/picture.ts";
 import {
   KEY_CALLS,
   makeFaults,
@@ -13,6 +14,9 @@ import { ID, OpenVault, warning } from "./lock.ts";
 // D-LOCK-WARNING before the end of the total time: only a new unlock helps (part 08, section 14.1).
 
 const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
+// A trace would hold the program of axe.
+test.use({ trace: "off" });
+
 const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06"] };
 
 for (const { language, title, again, form, field } of [
@@ -64,7 +68,7 @@ for (const { language, title, again, form, field } of [
         Object.assign(window, { testIsSamePage: true });
       });
       // The reference has no picture for this end.
-      await page.screenshot({
+      await takePicture(page, {
         path: `${PICTURES}/lock-warning-total-${language}.png`,
       });
       expect(await axeFaults(page)).toEqual([]);
@@ -82,14 +86,14 @@ for (const { language, title, again, form, field } of [
       if (language === "en") {
         // The component library speaks a busy button in an element of its own for 7 seconds. The first one
         // comes 100 ms late, so it can come after the form. It names a button that is gone by then.
-        const spoken = page.locator("[data-live-announcer] [role=img]");
+        const spoken = page.getByRole("log").getByRole("img");
         await expect(spoken).toHaveCount(1);
         await expect(spoken).toHaveCount(0, { timeout: 10_000 });
         expect(await axeFaults(page)).toEqual([]);
       }
       await page.setViewportSize({ width: 320, height: 568 });
       expect(await isTooWide(page)).toBe(false);
-      await page.screenshot({
+      await takePicture(page, {
         path: `${PICTURES}/lock-warning-form-${language}-320.png`,
       });
 

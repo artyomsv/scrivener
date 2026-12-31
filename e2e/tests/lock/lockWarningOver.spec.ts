@@ -18,6 +18,9 @@ import { comeBack, OpenVault, warning } from "./lock.ts";
 // The box of the open vault on P05, and the lock warning above a form, a dialog and the upload panel
 // (part 08, sections 6.4 and 14.1).
 
+// A trace would hold the program of axe.
+test.use({ trace: "off" });
+
 const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06"] };
 const NAME = "TEST-Brief";
 const FILE = "TEST-file.pdf";
