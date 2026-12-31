@@ -25,7 +25,7 @@ export function LanguageSwitch(): ReactElement {
   async function choose(language: Language): Promise<void> {
     setFailed(null);
     const result = await tryLanguage(language);
-    if (result === "failed") {
+    if (result === "replaced") {
       setFailed(language);
       announce(`${problem.en} ${problem.de}`);
     }
