@@ -16,10 +16,10 @@ class LoginRaceTest {
         List<String> lines = new ArrayList<>();
         int round = 0;
         for (String login : Stack.file("logins").lines().toList()) {
-            String[] parts = login.split(" ");
+            int gap = login.indexOf(' ');
             round++;
             try {
-                lines.add(round(round, parts[0], parts[1]));
+                lines.add(round(round, login.substring(0, gap), login.substring(gap + 1)));
             } catch (Exception | AssertionError problem) {
                 lines.add("round " + round + " problem " + problem);
             }
