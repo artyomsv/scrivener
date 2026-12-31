@@ -27,11 +27,19 @@ public class RowDeletionDao {
             "SELECT upload_id FROM vault.document WHERE vault_id = ? AND id = ?";
 
     private static final String DOCUMENTS_OF =
-            "SELECT id FROM vault.document WHERE vault_id = ? AND upload_id = ? ORDER BY id"
+            "SELECT id FROM vault.document WHERE vault_id = ? AND upload_id = ? ORDER BY id LIMIT 2"
                     + " FOR UPDATE";
 
     private static final String VALUE_SETS_OF =
             "SELECT id FROM vault.value_set WHERE vault_id = ? AND document_id = ANY(?)";
+
+    /** Planted: holds the vault. */
+    public static void holdPlanted(Tx tx) {
+        tx.list(
+                "SELECT id FROM vault.vault FOR NO KEY UPDATE",
+                Binder.NONE,
+                row -> row.getString(1));
+    }
 
     /** The version alone, so a damaged upload has one too. Empty when it is not in the vault. */
     public Optional<Integer> versionOf(Tx tx, VaultRef vault, UploadId upload) {

@@ -243,7 +243,8 @@ public class DeletionSteps implements DeletionRun.Steps {
         ObjectStoreException failure = null;
         for (DueFile file : due) {
             try {
-                store.get().deleteAllVersions(file.name());
+                // Planted G: the row goes and the file stays.
+                store.get().requireOpen();
                 gone.add(file);
             } catch (ObjectStoreException e) {
                 failure = e;

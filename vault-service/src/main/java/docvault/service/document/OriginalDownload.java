@@ -42,6 +42,12 @@ final class OriginalDownload implements StreamingOutput {
     public void write(OutputStream answer) throws IOException {
         OutputStream browser = new PacedOutput(answer);
         try (InputStream content = downloads.open(document, file)) {
+            downloads.whileHeld(() -> copy(content, browser));
+        }
+    }
+
+    private void copy(InputStream content, OutputStream browser) {
+        {
             byte[] part = new byte[PART];
             long left = bytes;
             for (int got = next(content, part); got != -1; got = next(content, part)) {
