@@ -88,7 +88,7 @@ test(
     await second.getByRole("button", { name: "Lock now" }).first().click();
     await expect(page).toHaveURL(/\/unlock$/);
     await expect(page.getByRole("main")).toContainText(
-      "1 file waits to be sent. They go on after the unlock.",
+      "1 file waits to be sent. It goes on after the unlock.",
     );
     await expectNowhere(page, "CANARY");
     // The other tab has no file that waits, so it says nothing about files.

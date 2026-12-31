@@ -768,7 +768,7 @@ stateDiagram-v2
 
 **Time estimate (FR-34):** the rule is in [05](05-documents-and-search.md), section 3.7: measured time per page, and no estimate with fewer than 3 finished jobs. Text: "0 of 0 pages, about 0 min left". Before this: "The time is shown after the first files." If the estimate goes past the end of the session: "Your vault locks at 00:00. About 0 files will wait until you unlock again."
 
-**If the vault locks during an upload:** running files are stopped. The unlock page says "0 files wait to be sent. They go on after the unlock." (de: "0 Dateien warten auf das Senden. Nach dem Entsperren geht es weiter.") Only the tab that holds the files says it, and it names no file. After the unlock they go on by themselves, if the tab was not loaded again. After a reload: "The upload was stopped. Choose the files again."
+**If the vault locks during an upload:** running files are stopped. The unlock page says "0 files wait to be sent. They go on after the unlock." (de: "0 Dateien warten auf das Senden. Nach dem Entsperren geht es weiter.") For one file: "1 file waits to be sent. It goes on after the unlock." Only the tab that holds the files says it, and it names no file. After the unlock they go on by themselves, if the tab was not loaded again. After a reload: "The upload was stopped. Choose the files again."
 
 **First form of the list (artyomsv/scrivener#276).** The service gives the default order and no filter, no counts and no values yet (part 03, section 10). The dialog that deletes is not built (artyomsv/scrivener#279). So the page shows only what works:
 

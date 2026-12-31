@@ -101,7 +101,14 @@ export class ListService {
     };
     this.queries.push(query);
     if (this.way === "late") await this.ready.promise;
-    if (this.way === "error") return problem(route, 500, "internal_error");
+    if (this.way === "error") {
+      // As the service: its answer has the number that the person gives to the operator.
+      return route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ code: "internal_error", requestId: idOf(0) }),
+      });
+    }
     const { offset, limit } = query;
     return route.fulfill({
       json: {

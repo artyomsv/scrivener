@@ -374,4 +374,4 @@ msgstr "Your vault and your documents are not affected."
 
 #. js-lingui-explicit-id
 msgid "unlock.files_wait"
-msgstr "{count, plural, one {# file waits} other {# files wait}} to be sent. They go on after the unlock."
+msgstr "{count, plural, one {# file waits to be sent. It goes} other {# files wait to be sent. They go}} on after the unlock."
