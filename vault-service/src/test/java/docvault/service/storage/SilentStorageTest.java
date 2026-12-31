@@ -114,13 +114,19 @@ class SilentStorageTest {
             StoredObjects files = TestFiles.files(test.memory, test.memory.sql(), store);
             Owner owner = test.owner();
 
-            assertRefused(ErrorCode.SERVICE_UNAVAILABLE, () -> write(files, owner));
+            // On its own thread, so a write without an end makes the test red and not endless.
+            startAll(1, () -> refused(files, owner)).getFirst().get(PATIENCE, TimeUnit.SECONDS);
             assertEquals(List.of("DELETE_PENDING f"), test.rows(owner));
 
             server.go(Way.GOOD);
             write(files, owner);
             assertEquals(List.of("DELETE_PENDING f", "STORED key 1"), test.rows(owner));
         }
+    }
+
+    private static Void refused(StoredObjects files, Owner owner) {
+        assertRefused(ErrorCode.SERVICE_UNAVAILABLE, () -> write(files, owner));
+        return null;
     }
 
     private static ObjectId write(StoredObjects files, Owner owner) {
