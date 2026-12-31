@@ -1,5 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, type ReactNode, Suspense, useState } from "react";
+import {
+  type ReactElement,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useState,
+} from "react";
 import { RouterProvider as LinkProvider } from "react-aria-components";
 import { useLocation, useMatches, useNavigate } from "react-router";
 import { useText } from "../i18n/useText";
@@ -12,7 +18,7 @@ import { type Flags, flagOf, isOn } from "./flags";
 import { useLockWarning } from "./lockWarning/useLockWarning";
 import { useVaultTimes } from "./lockWarning/useVaultTimes";
 import { logOut } from "./logOut";
-import { PageContent } from "./PageContent";
+import { loadPageFiles, PageContent } from "./PageContent";
 import { HOME, NOT_FOUND, openPageOf, type Page } from "./pages";
 import { RequireState } from "./RequireState";
 import { StartWait } from "./StartWait";
@@ -62,19 +68,26 @@ function PageStart({
 function AfterShell({
   loaded: { parts, isMissing },
   isNeeded,
+  page,
   children,
 }: {
   loaded: LoadedShell;
   /** False on a page for everybody, and as long as nobody is logged in. */
   isNeeded: boolean;
+  /** The guard has permitted it. */
+  page: Page;
   children: ReactNode;
 }): ReactNode {
+  const isWaiting = isNeeded && parts === undefined;
+  useEffect(() => {
+    if (isWaiting) loadPageFiles(page);
+  }, [isWaiting, page]);
   if (!isNeeded) return children;
   // The boundary of the root has screen X5, with "Lock now".
   if (isMissing === true) {
     throw new MissingFileError("The file of the shell is missing");
   }
-  return parts === undefined ? <StartWait /> : children;
+  return isWaiting ? <StartWait /> : children;
 }
 
 /**
@@ -212,7 +225,11 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
             flag={flagOf(page.pageId, flags)}
           >
             {(permitted) => (
-              <AfterShell loaded={loaded} isNeeded={needsShell}>
+              <AfterShell
+                loaded={loaded}
+                isNeeded={needsShell}
+                page={permitted ?? NOT_FOUND}
+              >
                 <RouteBoundary
                   key={pathname}
                   onLoadAgain={loadAgain}
