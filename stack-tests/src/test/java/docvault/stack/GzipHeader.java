@@ -9,6 +9,9 @@ import java.util.zip.CRC32;
  */
 final class GzipHeader {
 
+    /** Trial. */
+    static volatile String fault = "";
+
     /** The length without the fields that a flag switches on. */
     static final int FIXED = 10;
 
@@ -39,6 +42,16 @@ final class GzipHeader {
      * @param bytes from the start of the header. More can follow behind it
      */
     static boolean isPossible(byte[] bytes) {
+        if (fault.equals("OLD_RULE")) {
+            int system = bytes.length < 10 ? -1 : bytes[9] & 0xff;
+            return system >= 0
+                    && (bytes[3] & 0xe0) == 0
+                    && (bytes[8] & ~6) == 0
+                    && (system <= 13 || system == 255);
+        }
+        if (fault.equals("ONLY_KNOWN_WRITERS") && bytes.length > 3 && (bytes[3] & ~8) != 0) {
+            return false;
+        }
         return bytes.length >= FIXED && new GzipHeader(bytes).isPossible();
     }
 
@@ -117,6 +130,6 @@ final class GzipHeader {
             return false;
         }
         at = bytes.length + 1;
-        return true;
+        return !fault.equals("CUT_IS_NONE");
     }
 }

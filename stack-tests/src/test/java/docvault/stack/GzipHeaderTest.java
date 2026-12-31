@@ -150,6 +150,20 @@ class GzipHeaderTest {
         assertTrue(possible > 50 && possible < 150, possible + " of " + HEADERS);
     }
 
+    String fault() {
+        return "";
+    }
+
+    @org.junit.jupiter.api.BeforeEach
+    void plant() {
+        GzipHeader.fault = fault();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void remove() {
+        GzipHeader.fault = "";
+    }
+
     private static byte[] header(int flags) {
         byte[] header = Arrays.copyOf(GZIP, GzipHeader.FIXED);
         header[FLAGS] = (byte) flags;

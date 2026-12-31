@@ -17,6 +17,9 @@ import software.amazon.awssdk.http.SdkHttpClient;
  */
 final class WatchedHttpClient implements SdkHttpClient {
 
+    /** Trial. The built service has the first fault. */
+    static volatile String fault = "NO_WATCH";
+
     private final SdkHttpClient client;
     private final Duration limit;
 
@@ -48,23 +51,57 @@ final class WatchedHttpClient implements SdkHttpClient {
 
         @Override
         public HttpExecuteResponse call() throws IOException {
-            Thread watch = Thread.ofVirtual().name("storage-write").start(this::watch);
+            if (fault.equals("NO_WATCH")) {
+                return request.call();
+            }
+            if (fault.equals("ONLY_THE_ANSWER")) {
+                return leave();
+            }
+            Thread writer = Thread.currentThread();
+            Thread watch = Thread.ofVirtual().name("storage-write").start(() -> watch(writer));
             try {
                 return request.call();
             } finally {
-                watch.interrupt();
+                if (!fault.equals("WATCH_STAYS")) {
+                    watch.interrupt();
+                }
             }
         }
 
-        private void watch() {
+        /** The answer comes, but the write goes on. */
+        private HttpExecuteResponse leave() throws IOException {
+            java.util.concurrent.FutureTask<HttpExecuteResponse> task =
+                    new java.util.concurrent.FutureTask<>(request::call);
+            Thread.ofPlatform().daemon().start(task);
+            while (true) {
+                try {
+                    return task.get(100, java.util.concurrent.TimeUnit.MILLISECONDS);
+                } catch (java.util.concurrent.TimeoutException e) {
+                    if (body.waitForTheStorage().compareTo(limit) > 0) {
+                        throw new IOException("left");
+                    }
+                } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
+                    throw new IOException(e);
+                }
+            }
+        }
+
+        private void watch(Thread writer) {
             try {
                 Duration left = limit;
                 while (left.isPositive()) {
                     Thread.sleep(left);
-                    left = limit.minus(body.waitForTheStorage());
+                    left =
+                            fault.equals("WHOLE_UPLOAD")
+                                    ? Duration.ZERO
+                                    : limit.minus(body.waitForTheStorage());
                 }
             } catch (InterruptedException e) {
                 // The request has ended.
+                return;
+            }
+            if (fault.equals("ONLY_INTERRUPT")) {
+                writer.interrupt();
                 return;
             }
             request.abort();

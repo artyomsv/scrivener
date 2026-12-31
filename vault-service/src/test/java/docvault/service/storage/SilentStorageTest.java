@@ -52,6 +52,20 @@ class SilentStorageTest {
 
     @TempDir Path folder;
 
+    String fault() {
+        return "";
+    }
+
+    @org.junit.jupiter.api.BeforeEach
+    void plant() {
+        WatchedHttpClient.fault = fault();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void remove() {
+        WatchedHttpClient.fault = "";
+    }
+
     /**
      * Why the limit is an own one. The client has a limit of 10 s for each wait for an answer, and
      * it does not count here. The interrupt does nothing. Then L83 cuts the connection.

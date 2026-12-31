@@ -104,9 +104,10 @@ public final class BuiltService implements AutoCloseable {
         // nosemgrep: command-injection-process-builder a test starts our own jar without a shell
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.environment().putAll(environment);
-        Process process =
-                builder.redirectOutput(output.toFile()).redirectError(errors.toFile()).start();
-        return new BuiltService(container, process, output, errors);
+        Process process = builder.redirectError(errors.toFile()).start();
+        BuiltService service = new BuiltService(container, process, output, errors);
+        service.pump = Thread.ofPlatform().daemon().start(() -> copyLate(process, output));
+        return service;
     }
 
     /**
@@ -184,6 +185,24 @@ public final class BuiltService implements AutoCloseable {
         return process.isAlive();
     }
 
+    private Thread pump;
+
+    /** Trial: each part of the log comes one second late. */
+    private static void copyLate(Process process, Path output) {
+        byte[] part = new byte[1 << 16];
+        try (java.io.InputStream log = process.getInputStream()) {
+            for (int got = log.read(part); got != -1; got = log.read(part)) {
+                Thread.sleep(1000);
+                Files.write(
+                        output,
+                        java.util.Arrays.copyOf(part, got),
+                        java.nio.file.StandardOpenOption.APPEND);
+            }
+        } catch (IOException | InterruptedException e) {
+            // The container is gone.
+        }
+    }
+
     /** Docker gives the signal to the service. */
     public void askToStop() {
         process.destroy();
@@ -194,6 +213,7 @@ public final class BuiltService implements AutoCloseable {
         if (!process.waitFor(LIMIT.toSeconds(), TimeUnit.SECONDS)) {
             throw new AssertionError("The process did not end");
         }
+        pump.join();
         return process.exitValue();
     }
 

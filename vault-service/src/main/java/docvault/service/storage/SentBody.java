@@ -33,7 +33,9 @@ final class SentBody extends FilterInputStream {
 
     @Override
     public int read(byte[] target, int offset, int count) throws IOException {
-        since = null;
+        if (!WatchedHttpClient.fault.equals("COUNTS_THE_PERSON")) {
+            since = null;
+        }
         try {
             return super.read(target, offset, count);
         } finally {
