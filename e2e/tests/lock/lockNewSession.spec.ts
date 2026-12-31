@@ -137,7 +137,7 @@ async function expectLocked(page: Page): Promise<void> {
 
 /**
  * The calls that wait have no page any more. The page can also ask for its settings again, and the answer of
- * the real service then comes after the end of the test: "Fetch response has been disposed", once in 50 runs.
+ * the real service then comes after the end of the test: "Fetch response has been disposed".
  */
 async function end(page: Page, answer: () => void): Promise<void> {
   answer();
