@@ -21,6 +21,7 @@ import { readPreference } from "./preferences";
 import { AppPages, jumpWith, makeRouter, needsLogin } from "./router";
 import { loadShell } from "./shell/loadShell";
 import { orStartHelp } from "./startHelp";
+import { meQuery } from "./startQueries";
 import { registerStartReactions } from "./startReactions";
 import { watchActivity } from "./watchActivity";
 import { watchServer } from "./watchServer";
@@ -42,6 +43,8 @@ async function start(container: HTMLElement): Promise<void> {
   watchServer(queryClient);
   watchVaultEnd(queryClient);
   watchActivity(queryClient);
+  // The first page waits for this answer, so the question does not wait for the texts.
+  if (needsLogin(router)) void queryClient.prefetchQuery(meQuery);
   const language = chooseLanguage({
     stored: readPreference("lang"),
     browser: navigator.languages,
