@@ -59,11 +59,20 @@ async function soon(page: Page, isThere: () => unknown): Promise<void> {
  */
 async function useOnlyTheClockOfThePage(page: Page): Promise<void> {
   let calls = 0;
+  // Planted: each later answer goes to the page in the moment when the browser of the test begins to end.
+  const { request } = page.context();
+  const begins = Promise.withResolvers<undefined>();
+  const drop = request.dispose.bind(request);
+  request.dispose = async (options) => {
+    console.log(`TEST calls of the settings: ${String(calls)}`);
+    await drop(options);
+    begins.resolve(undefined);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  };
   await page.route("**/api/public-config", async (route) => {
     const response = await route.fetch();
     calls += 1;
-    // Planted: each later answer comes when the page is gone.
-    if (calls > 1) await page.waitForEvent("close");
+    if (calls > 1) await begins.promise;
     const headers = response.headers();
     delete headers["date"];
     await route.fulfill({ response, headers });
