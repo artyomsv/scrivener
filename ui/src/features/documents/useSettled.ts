@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { useIsBelowWarning } from "../../design/primitives/onlyDialog";
 
 /**
- * Longer than the time between the two taps of a double tap, and than a press needs that was already on
- * its way when the question came (part 08, section 14.6).
+ * Longer than the time between the two presses of a double click or a double tap, and than a press needs
+ * that was already on its way when the question came (part 08, section 14.6).
  */
-const SETTLE_MILLISECONDS = 700;
+export const SECOND_PRESS_MILLISECONDS = 700;
 
 /**
  * False for a short time after each new value of `shown`. A person has not read it yet. The same is true
@@ -18,7 +18,7 @@ export function useSettled(shown: object): boolean {
     if (isBelow) return undefined;
     const timer = setTimeout(() => {
       setSettled(shown);
-    }, SETTLE_MILLISECONDS);
+    }, SECOND_PRESS_MILLISECONDS);
     return () => {
       clearTimeout(timer);
       setSettled(null);

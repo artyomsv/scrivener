@@ -13,6 +13,7 @@ import { makeQueryClient } from "../../api/queryClient";
 import { connectSession } from "../../api/sessionPort";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import { Toasts } from "../../design/primitives/Toasts";
+import { SECOND_PRESS_MILLISECONDS } from "../../features/documents/useSettled";
 import type { Language } from "../../i18n/language";
 import { endPageLock } from "../../session/lockedPage";
 import { clearPage } from "../../session/lockPage";
@@ -170,12 +171,16 @@ afterEach(() => {
   act(endPageLock);
 });
 
-async function show(language: Language = "en"): Promise<void> {
+/** Gives the way to the page before, for "Back" of the browser. */
+async function show(language: Language = "en"): Promise<() => Promise<void>> {
   await client.query(meQuery);
   await client.query(publicConfigQuery);
   const router = createMemoryRouter(
-    [{ path: "/documents", element: <DocumentsPage /> }],
-    { initialEntries: ["/documents"] },
+    [
+      { path: "/before", element: "TEST before" },
+      { path: "/documents", element: <DocumentsPage /> },
+    ],
+    { initialEntries: ["/before", "/documents"] },
   );
   await renderWithText(
     <QueryClientProvider client={client}>
@@ -188,6 +193,7 @@ async function show(language: Language = "en"): Promise<void> {
     language,
   );
   await screen.findByRole("table");
+  return () => router.navigate(-1);
 }
 
 function rows(): (string | null)[] {
@@ -204,7 +210,7 @@ function press(name: string | RegExp): void {
 }
 
 /** The button that deletes takes a press only when the question stands there for a moment. */
-async function pressDelete(name: string): Promise<void> {
+async function buttonThatDeletes(name: string): Promise<HTMLElement> {
   const button = await screen.findByRole("button", { name });
   await waitFor(
     () => {
@@ -212,7 +218,36 @@ async function pressDelete(name: string): Promise<void> {
     },
     { timeout: 3_000 },
   );
+  return button;
+}
+
+async function pressDelete(name: string): Promise<void> {
+  fireEvent.click(await buttonThatDeletes(name));
+}
+
+/**
+ * Presses the button that deletes. The time for the second press of a double click ends only when the test
+ * calls the returned function, so a slow computer changes nothing.
+ */
+async function pressDeleteAndHold(name: string): Promise<() => Promise<void>> {
+  const button = await buttonThatDeletes(name);
+  const start = globalThis.setTimeout;
+  const held: (() => void)[] = [];
+  vi.stubGlobal("setTimeout", (run: () => void, milliseconds?: number) => {
+    if (milliseconds !== SECOND_PRESS_MILLISECONDS) {
+      return start(run, milliseconds);
+    }
+    held.push(run);
+    return undefined;
+  });
   fireEvent.click(button);
+  return async () => {
+    expect(held.length).toBeGreaterThan(0);
+    await act(async () => {
+      for (const run of held) run();
+      await new Promise((resolve) => start(resolve, 0));
+    });
+  };
 }
 
 /** The first press of a double tap opened the question, and this is the second one. */
@@ -254,10 +289,14 @@ function openPanel(): Promise<HTMLElement> {
   return screen.findByRole("complementary");
 }
 
+/** After a deletion the dialog stays until the second press of a double click is over. */
 async function expectGone(): Promise<void> {
-  await waitFor(() => {
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
+  await waitFor(
+    () => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+    { timeout: 3_000 },
+  );
 }
 
 /** The line comes with the answer about the uploads, after the list. */
@@ -855,10 +894,8 @@ it("the upload panel says Already deleted for a stored file that the service doe
   fireEvent.click(
     within(panel).getByRole("button", { name: "Delete TEST-sent.pdf" }),
   );
-  await waitFor(() => {
-    expect(screen.getAllByText("Already deleted.").length).toBeGreaterThan(0);
-  });
   await expectGone();
+  expect(screen.getAllByText("Already deleted.").length).toBeGreaterThan(0);
   expect(panel.textContent).not.toContain("TEST-sent.pdf");
   expect(sentRemovals()).toEqual([]);
 });
@@ -902,6 +939,69 @@ it("NFR-67 another login closes the dialog and takes the name away, and nothing 
   // The focus was in the dialog of the person before. Now it is on the new list.
   await waitFor(() => {
     expect(document.activeElement?.textContent).toBe("1 document");
+  });
+});
+
+it("NFR-67 another login between the answer of the deletion and the end of the dialog: no line brings the name back", async () => {
+  answers[QUERY] = page([paper(1, { name: "CANARY-of-a" })]);
+  answers[removal(1, "version=1&last=true")] = DONE;
+  await show();
+  await askFor("CANARY-of-a", "Delete CANARY-of-a?");
+  answers[QUERY] = page([]);
+  const endWait = await pressDeleteAndHold("Delete document");
+  // The document is deleted, and the dialog waits for a second press.
+  await screen.findByText("No documents yet.");
+  expect(screen.getByRole("dialog").textContent).toContain("CANARY-of-a");
+  answers[QUERY] = page([paper(2, { name: "TEST-of-b" })]);
+  act(() => {
+    clearPage(client, () => undefined);
+  });
+  await waitFor(() => {
+    expect(rows()[0]).toContain("TEST-of-b");
+  });
+  await endWait();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.body.textContent).not.toContain("CANARY");
+});
+
+it("Back of the browser between the answer of the deletion and the end of the dialog: a line still says that it is deleted", async () => {
+  answers[removal(2, "version=1&last=true")] = DONE;
+  const goBack = await show();
+  await askFor("TEST-2", "Delete TEST-2?");
+  answers[QUERY] = page([paper(1)]);
+  const endWait = await pressDeleteAndHold("Delete document");
+  await waitFor(() => {
+    expect(rows()).toHaveLength(1);
+  });
+  expect(screen.getByRole("dialog").textContent).toContain("TEST-2");
+  await act(goBack);
+  expect(screen.getByText("TEST before")).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await endWait();
+  expect(screen.getAllByText("TEST-2 is deleted.").length).toBeGreaterThan(0);
+});
+
+it("the row of the upload panel goes with the answer of the deletion, and the dialog is still there", async () => {
+  const id = idOf(2001);
+  answers[`DELETE /api/uploads/${id}?version=1&documents=0`] = DONE;
+  await show();
+  await storeFile(id);
+  const panel = await openPanel();
+  answers[`GET /api/uploads/${id}`] = upload(1, { id, name: "TEST-sent.pdf" });
+  fireEvent.click(
+    within(panel).getByRole("button", { name: "Delete TEST-sent.pdf" }),
+  );
+  const endWait = await pressDeleteAndHold("Delete file");
+  await waitFor(() => {
+    expect(panel.textContent).not.toContain("TEST-sent.pdf");
+  });
+  expect(screen.getByRole("dialog").textContent).toContain("TEST-sent.pdf");
+  await endWait();
+  await expectGone();
+  await waitFor(() => {
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "Chosen files",
+    );
   });
 });
 

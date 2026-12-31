@@ -80,6 +80,10 @@ async function expectAbove(
   await warn(page, vault);
   // The page stays below the warning, and nobody can reach it.
   await expect.poll(() => isInert(below)).toBe(true);
+  // The warning fades in. Before the end of it, axe sees text and background in one colour.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map(({ finished }) => finished)),
+  );
   expect(await axeFaults(page)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(warning(page)).toHaveCount(0);
