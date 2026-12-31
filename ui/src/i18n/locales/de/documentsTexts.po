@@ -361,6 +361,10 @@ msgid "documents.delete_reading"
 msgstr "Die App liest, was gelöscht würde."
 
 #. js-lingui-explicit-id
+msgid "documents.delete_wait"
+msgstr "Die Löschung wurde gesendet, und die Antwort ist noch nicht da. Bitte warten Sie."
+
+#. js-lingui-explicit-id
 msgid "documents.deleted"
 msgstr "{name} ist gelöscht."
 

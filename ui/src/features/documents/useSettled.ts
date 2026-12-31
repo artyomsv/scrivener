@@ -1,0 +1,21 @@
+import { useEffect, useState } from "react";
+
+/**
+ * Longer than the time between the two taps of a double tap, and than a press needs that was already on
+ * its way when the question came (part 08, section 14.6).
+ */
+const SETTLE_MILLISECONDS = 700;
+
+/** False for a short time after each new value of `shown`. A person has not read it yet. */
+export function useSettled(shown: object): boolean {
+  const [settled, setSettled] = useState<object | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSettled(shown);
+    }, SETTLE_MILLISECONDS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [shown]);
+  return settled === shown;
+}

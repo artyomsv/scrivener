@@ -16,6 +16,7 @@ import {
   sendDeletion,
 } from "./deletion";
 import { readDocumentAgain } from "./documentQueries";
+import { useSettled } from "./useSettled";
 
 /** An upload of which the opener has only the ID. The dialog reads from the service what would go. */
 export interface UnreadUpload {
@@ -47,10 +48,16 @@ export interface Asked {
 
 export interface Deletion {
   asked: Asked;
-  /** The call runs. */
+  /** The call runs, or the read after a refused one. */
   isBusy: boolean;
+  /** What the dialog says now stands there long enough to be read. Before, its button takes no press. */
+  isSettled: boolean;
+  /** Somebody wanted to leave while the deletion was on its way. */
+  mustWait: boolean;
   /** Sends what the dialog says now. */
   press: () => void;
+  /** Closes the dialog, but not while the deletion is on its way: closed, it would look cancelled. */
+  leave: () => void;
 }
 
 function codeOf(fault: unknown): string {
@@ -90,19 +97,32 @@ function hasBecomeLast(before: Seen | null, now: Seen): boolean {
  * sent: after `version_conflict` the record is read again, and only a new press sends the new state.
  *
  * @param onGone the thing is gone, now or already before
+ * @param onLeave the person decided against it, and nothing is on its way
  */
 export function useDeletion(
   request: DeleteRequest,
   onGone: () => void,
+  onLeave: () => void,
 ): Deletion {
   const text = useText();
   const client = useQueryClient();
   const showToast = useToast();
   const { announce } = useAnnouncer();
   const [asked, setAsked] = useState(() => firstAsked(request));
-  const [isBusy, setBusy] = useState(false);
+  const isSettled = useSettled(asked);
+  /** "sends": the deletion is on its way. "reads": it was refused, and the record is read again. */
+  const [work, setWork] = useState<"none" | "sends" | "reads">("none");
+  const [mustWait, setMustWait] = useState(false);
   /** A second press before the answer does nothing. The state would be too late for it. */
   const isRunning = useRef(false);
+  /** False after the dialog is gone. An answer can still come then. */
+  const isThere = useRef(true);
+  useEffect(() => {
+    isThere.current = true;
+    return () => {
+      isThere.current = false;
+    };
+  }, []);
   const { target } = request;
 
   async function end(gone: Gone, words: string): Promise<void> {
@@ -122,7 +142,8 @@ export function useDeletion(
         fault: null,
         round: old.round + 1,
       }));
-      if (!isChanged) return;
+      // Without the dialog there is nothing to read and to decide.
+      if (!isChanged || !isThere.current) return;
       const changed = text("documents.delete_changed");
       announce(`${changed} ${text("documents.delete_changed_help")}`);
     } catch (fault) {
@@ -148,6 +169,8 @@ export function useDeletion(
       if (code === "not_found") {
         await end(goneOf(seen), text("documents.already_deleted"));
       } else if (code === "version_conflict") {
+        setWork("reads");
+        setMustWait(false);
         await ask(true);
       } else {
         setAsked((old) => ({ ...old, fault: faultOf(fault) }));
@@ -159,12 +182,22 @@ export function useDeletion(
     const { seen } = asked;
     if (isRunning.current || seen === null) return;
     isRunning.current = true;
-    setBusy(true);
+    setWork("sends");
     setAsked((old) => ({ ...old, fault: null }));
     void send(seen).finally(() => {
       isRunning.current = false;
-      setBusy(false);
+      setWork("none");
+      setMustWait(false);
     });
+  }
+
+  function leave(): void {
+    if (work !== "sends") {
+      onLeave();
+      return;
+    }
+    setMustWait(true);
+    announce(text("documents.delete_wait"));
   }
 
   // An upload of the panel: the page has its ID, and nothing that the dialog could say.
@@ -177,5 +210,12 @@ export function useDeletion(
     if (isUnread) void read.current(false);
   }, [isUnread]);
 
-  return { asked, isBusy, press };
+  return {
+    asked,
+    isBusy: work !== "none",
+    isSettled,
+    mustWait,
+    press,
+    leave,
+  };
 }

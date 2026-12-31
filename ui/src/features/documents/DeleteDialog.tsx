@@ -1,4 +1,5 @@
-import { type ReactElement, useEffect, useRef } from "react";
+import { type ReactElement, useEffect, useId, useRef } from "react";
+import { classes } from "../../design/classes";
 import { Button } from "../../design/primitives/Button";
 import { Dialog } from "../../design/primitives/Dialog";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
@@ -22,9 +23,16 @@ interface QuestionProps extends DeleteDialogProps {
 
 function Question({ request, onClose }: QuestionProps): ReactElement {
   const text = useText();
-  const { asked, isBusy, press } = useDeletion(request, () => {
-    onClose(request, true);
-  });
+  const linesId = useId();
+  const { asked, isBusy, isSettled, mustWait, press, leave } = useDeletion(
+    request,
+    () => {
+      onClose(request, true);
+    },
+    () => {
+      onClose(request, false);
+    },
+  );
   const { seen, fault } = asked;
   const { target } = request;
   const words = seen && deleteWords(text, seen, asked.becameLast);
@@ -34,9 +42,12 @@ function Question({ request, onClose }: QuestionProps): ReactElement {
     target.name === undefined
       ? text(`documents.delete_title_${kind}`)
       : text("documents.delete_title", { name: target.name });
-  const cancel = (): void => {
-    onClose(request, false);
-  };
+  // The answer of the read comes under the finger of a person. So the button that deletes has its place
+  // from the start, and "Cancel" does not move away from its own.
+  const isUnread = target.kind === "unread";
+  const isReading = words === null && fault === null;
+  // Off, but it stands there: the words above it are the reason. They must be read first.
+  const isOff = !isBusy && (isReading || !isSettled);
   const lines = useRef<HTMLDivElement>(null);
   const { round } = asked;
   useEffect(() => {
@@ -52,19 +63,30 @@ function Question({ request, onClose }: QuestionProps): ReactElement {
     <Dialog
       title={words?.title ?? opened}
       isOpen
-      onClose={cancel}
+      onClose={leave}
       actions={
         <>
-          {words !== null && (
-            <Button kind="danger" busy={isBusy} onPress={press}>
-              {words.button}
-            </Button>
+          {(isReading || words !== null) && (
+            <span className={styles[isUnread ? "place" : "alone"]}>
+              <Button
+                kind="danger"
+                busy={isBusy}
+                offReasonId={isOff ? linesId : undefined}
+                onPress={press}
+              >
+                {words?.button ?? text("documents.delete_only_file")}
+              </Button>
+            </span>
           )}
-          <Button onPress={cancel}>{text("action.cancel")}</Button>
+          <Button onPress={leave}>{text("action.cancel")}</Button>
         </>
       }
     >
-      <div ref={lines} className={styles["lines"]}>
+      <div
+        ref={lines}
+        id={linesId}
+        className={classes(styles["lines"], isUnread && styles["unread"])}
+      >
         {asked.isChanged && words !== null && (
           <NoticeBar tone="warning" title={text("documents.delete_changed")}>
             {text("documents.delete_changed_help")}
@@ -82,7 +104,7 @@ function Question({ request, onClose }: QuestionProps): ReactElement {
         {words?.warning !== undefined && (
           <NoticeBar tone="warning" title={words.warning} />
         )}
-        {words === null && fault === null && (
+        {isReading && (
           <p role="status" className={styles["reading"]}>
             <WorkSquares />
             {text("documents.delete_reading")}
@@ -91,6 +113,7 @@ function Question({ request, onClose }: QuestionProps): ReactElement {
         {words?.lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
+        {mustWait && <p>{text("documents.delete_wait")}</p>}
       </div>
     </Dialog>
   );

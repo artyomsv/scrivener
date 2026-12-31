@@ -6,10 +6,18 @@ import {
   askToDelete,
   deleteDialog,
   expectConflict,
+  idOf,
   paper,
   upload,
 } from "./documentList.ts";
-import { openDocuments, UploadService } from "./documents.ts";
+import {
+  chooseFiles,
+  openDocuments,
+  openPanel,
+  pdf,
+  rowsOf,
+  UploadService,
+} from "./documents.ts";
 
 // T-REF-01 for D-DELETE. The reference shows the dialog over the home page, which is not built, and with
 // a line about an AI provider, which the service does not give yet. So the built picture has the
@@ -44,6 +52,9 @@ test(
       "Delete document",
       "Cancel",
     ]);
+    await expect(
+      dialog.getByRole("button", { name: "Delete document" }),
+    ).toBeEnabled();
     expect(
       await compareWithReference(page, "delete-document", "dialog"),
     ).toEqual(
@@ -99,6 +110,9 @@ test(
     await expect(dialog).toContainText(
       "This is the last document of the scan. The original scan is deleted too.",
     );
+    await expect(
+      dialog.getByRole("button", { name: "Delete document" }),
+    ).toBeEnabled();
     // The reference has no dialog with a notice. Its nearest state is the plain dialog.
     expect(
       await compareWithReference(page, "delete-document", "dialog", "conflict"),
@@ -136,7 +150,10 @@ test(
       .getByRole("list", { name: "Files in work" })
       .getByRole("button", { name: "Delete TEST-Passwort.pdf" })
       .click();
-    await deleteDialog(page, "Delete TEST-Passwort.pdf?");
+    const dialog = await deleteDialog(page, "Delete TEST-Passwort.pdf?");
+    await expect(
+      dialog.getByRole("button", { name: "Delete file" }),
+    ).toBeEnabled();
     expect(await compareWithReference(page, "delete-upload", "dialog")).toEqual(
       ["desktop-light", "phone-light"].map(
         (view) => `reference-delete-upload-dialog-${view}.png`,
@@ -145,3 +162,47 @@ test(
     expect(service.list.removals).toEqual([]);
   },
 );
+
+test.describe(() => {
+  test.use({ locale: "de-CH" });
+
+  test(
+    "T-REF-01 the German dialog of the upload panel while it reads, with its answer, and at 320 px",
+    TAGS,
+    async ({ page }) => {
+      const service = new UploadService();
+      service.list.documents = documents();
+      service.madeOf = [idOf(1), idOf(2)];
+      const answer = Promise.withResolvers<undefined>();
+      service.readWaits = answer.promise;
+      await service.start(page);
+      await openDocuments(page);
+      const panel = await openPanel(page);
+      await chooseFiles(page, panel, [pdf("TEST-Passwort.pdf")]);
+      await rowsOf(panel)
+        .getByRole("button", { name: /löschen$/ })
+        .click();
+      const dialog = await deleteDialog(page, "TEST-Passwort.pdf löschen?");
+      await expect(dialog.getByRole("status")).toBeVisible();
+      // The reference has no dialog that reads. Its nearest state is the plain dialog.
+      expect(
+        await compareWithReference(page, "delete-upload", "dialog", "reading"),
+      ).toHaveLength(2);
+      answer.resolve(undefined);
+      await expect(
+        dialog.getByRole("button", { name: "Datei und 2 Dokumente löschen" }),
+      ).toBeEnabled();
+      expect(
+        await compareWithReference(page, "delete-upload", "dialog", "panel"),
+      ).toHaveLength(2);
+      await page.setViewportSize({ width: 320, height: 568 });
+      await expect(dialog).toBeVisible();
+      await takePicture(page, {
+        path: path.join(PICTURES, "built-delete-upload-dialog-320-de.png"),
+        animations: "disabled",
+        scale: "css",
+      });
+      expect(service.list.removals).toEqual([]);
+    },
+  );
+});

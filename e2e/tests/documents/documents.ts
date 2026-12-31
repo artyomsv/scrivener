@@ -89,6 +89,10 @@ export class UploadService {
   readonly contents: string[] = [];
   /** How often the page has read one upload. */
   reads = 0;
+  /** The IDs of the documents that the service made of each file of the panel. */
+  madeOf: string[] = [];
+  /** Set: the read of one upload waits for it. */
+  readWaits: Promise<undefined> | undefined;
   /** "LOCKED" after a lock call. A test sets "OPEN" for an unlock. */
   appState = "OPEN";
   readonly #names = new Map<string, string>();
@@ -108,11 +112,12 @@ export class UploadService {
     return { id, version: 1, documentIds: [], createdAt: DAY, readingState };
   }
 
-  /** A file that this panel sent: version 1, and no document was made of it. */
+  /** A file that this panel sent has version 1. */
   #removeStored(route: Route, id: string): Promise<void> {
     const { pathname, search } = new URL(route.request().url());
     this.list.removals.push(pathname + search);
-    const isSeen = search === "?version=1&documents=0";
+    const isSeen =
+      search === `?version=1&documents=${String(this.madeOf.length)}`;
     if (isSeen) {
       this.#names.delete(id);
       this.#removed.add(id);
@@ -188,7 +193,7 @@ export class UploadService {
       }
       return route.fulfill({ json: this.#upload(id, "STORED") });
     });
-    await context.route("**/api/uploads/*", (route) => {
+    await context.route("**/api/uploads/*", async (route) => {
       const { id } = this.#wayOf(route.request().url());
       if (route.request().method() === "DELETE") {
         return this.#names.has(id)
@@ -196,6 +201,7 @@ export class UploadService {
           : this.list.remove(route);
       }
       this.reads += 1;
+      await this.readWaits;
       if (this.#removed.has(id)) {
         return route.fulfill({
           status: 404,
@@ -205,7 +211,13 @@ export class UploadService {
       }
       // As the service: one upload alone has its name.
       const name = this.#names.get(id);
-      return route.fulfill({ json: { ...this.#upload(id, "STORED"), name } });
+      return route.fulfill({
+        json: {
+          ...this.#upload(id, "STORED"),
+          name,
+          documentIds: this.madeOf,
+        },
+      });
     });
   }
 }

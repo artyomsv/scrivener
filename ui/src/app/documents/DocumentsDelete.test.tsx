@@ -101,6 +101,9 @@ function removal(count: number, query: string): string {
 type Answer = Response | object;
 
 let answers: Record<string, Answer> = {};
+/** An answer that a test gives later, or never. It wins over `answers`. */
+type Held = (init: RequestInit) => Promise<Response>;
+let held: Record<string, Held> = {};
 /** Set: the list answers by the first row that the query asks for. It wins over `answers`. */
 let listPages: Record<number, object> | undefined;
 /** Method and address of each call, with its query. */
@@ -114,6 +117,7 @@ function sentRemovals(): string[] {
 beforeEach(() => {
   client = makeQueryClient();
   listPages = undefined;
+  held = {};
   calls = [];
   answers = {
     "GET /api/me": {
@@ -145,6 +149,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", (path: string, init: RequestInit) => {
     const name = `${init.method ?? "GET"} ${path}`;
     calls.push(name);
+    const later = held[name];
+    if (later !== undefined) return later(init);
     const body: unknown =
       typeof init.body === "string" ? JSON.parse(init.body) : undefined;
     const first = (body as { offset?: number } | undefined)?.offset ?? 0;
@@ -159,6 +165,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   dropPendingFiles();
   act(endPageLock);
@@ -195,6 +202,27 @@ function rows(): (string | null)[] {
 
 function press(name: string | RegExp): void {
   fireEvent.click(screen.getByRole("button", { name }));
+}
+
+/** The button that deletes takes a press only when the question stands there for a moment. */
+async function pressDelete(name: string): Promise<void> {
+  const button = await screen.findByRole("button", { name });
+  await waitFor(
+    () => {
+      expect(button.getAttribute("aria-disabled")).toBeNull();
+    },
+    { timeout: 3_000 },
+  );
+  fireEvent.click(button);
+}
+
+/** The first press of a double tap opened the question, and this is the second one. */
+function pressTooEarly(name: string, reason: string): void {
+  const button = screen.getByRole("button", { name });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  const id = button.getAttribute("aria-describedby") ?? "";
+  expect(document.getElementById(id)?.textContent).toContain(reason);
+  fireEvent.click(button);
 }
 
 function entries(row: string, words = "Actions for"): (string | null)[] {
@@ -299,7 +327,7 @@ it("FR-10 one press sends what the dialog said, once: the row goes, the lists ar
   await askFor("TEST-2", "Delete TEST-2?");
   const before = calls.length;
   answers[QUERY] = page([paper(1)]);
-  press("Delete document");
+  await pressDelete("Delete document");
   // A second press before the answer.
   press("Delete document");
   await expectGone();
@@ -326,7 +354,7 @@ it("the last document of the vault goes, and the focus is on the heading of the 
   await show();
   await askFor("TEST-1", "Delete TEST-1?");
   answers[QUERY] = page([]);
-  press("Delete document");
+  await pressDelete("Delete document");
   await expectGone();
   expect(await screen.findByText("No documents yet.")).toBeTruthy();
   await waitFor(() => {
@@ -341,7 +369,7 @@ it("a document of a scan with others says that the scan stays, and sends that", 
   await show();
   const dialog = await askFor("TEST-2", "Delete TEST-2?");
   expect(linesOf(dialog)).toEqual([SHARED, STAYS]);
-  press("Delete document");
+  await pressDelete("Delete document");
   await expectGone();
   expect(sentRemovals()).toEqual([path]);
 });
@@ -352,7 +380,7 @@ it("not_found after a deletion is no fault: Already deleted", async () => {
   await show();
   await askFor("TEST-2", "Delete TEST-2?");
   answers[QUERY] = page([paper(1)]);
-  press("Delete document");
+  await pressDelete("Delete document");
   await expectGone();
   expect(screen.getAllByText("Already deleted.").length).toBeGreaterThan(0);
   expect(document.body.textContent).not.toContain("does not exist");
@@ -373,18 +401,20 @@ it("FR-10 after version_conflict the dialog reads again, says what goes now, and
   expect(linesOf(dialog)).toEqual([SHARED, STAYS]);
   // On another device somebody deleted the other document of the scan. Now the scan would go too.
   answers[QUERY] = page([paper(2, { name: "TEST-now" }), paper(1)]);
-  press("Delete document");
+  await pressDelete("Delete document");
   const again = await screen.findByRole("dialog", { name: "Delete TEST-now?" });
   expect(again.textContent).toContain(CHANGED);
   expect(linesOf(again)).toEqual(expect.arrayContaining([LAST, GOES]));
   expect(again.textContent).not.toContain(STAYS);
+  // The second press of a double click comes when the new question is there.
+  press("Delete document");
   // Nothing more went to the service: the person has not seen this form yet.
   expect(sentRemovals()).toEqual([first]);
   await waitFor(() => {
     expect(document.activeElement?.textContent).toBe("Delete TEST-now?");
   });
   answers[QUERY] = page([paper(1)]);
-  press("Delete document");
+  await pressDelete("Delete document");
   await expectGone();
   expect(sentRemovals()).toEqual([first, second]);
 });
@@ -395,7 +425,7 @@ it("after version_conflict a document that no page of the list has is not called
   await show();
   await askFor("TEST-2", "Delete TEST-2?");
   answers[QUERY] = page([paper(1)]);
-  press("Delete document");
+  await pressDelete("Delete document");
   const dialog = await screen.findByRole("dialog");
   await waitFor(() => {
     expect(dialog.textContent).toContain(
@@ -415,7 +445,7 @@ it("another fault stays in the dialog, and a new press sends the same again", as
   answers[path] = refusal("internal_error", 500);
   await show();
   const dialog = await askFor("TEST-2", "Delete TEST-2?");
-  press("Delete document");
+  await pressDelete("Delete document");
   await waitFor(() => {
     expect(dialog.textContent).toContain(
       "You can try again. If it is deleted already, the app says so.",
@@ -424,9 +454,123 @@ it("another fault stays in the dialog, and a new press sends the same again", as
   expect(linesOf(dialog)).toContain(LAST);
   answers[path] = DONE;
   answers[QUERY] = page([paper(1)]);
-  press("Delete document");
+  await pressDelete("Delete document");
   await expectGone();
   expect(sentRemovals()).toEqual([path, path]);
+});
+
+it("a press that comes with the question deletes nothing, and the next one does", async () => {
+  const path = removal(2, "version=1&last=true");
+  answers[path] = DONE;
+  await show();
+  await askFor("TEST-2", "Delete TEST-2?");
+  pressTooEarly("Delete document", LAST);
+  answers[QUERY] = page([paper(1)]);
+  await pressDelete("Delete document");
+  await expectGone();
+  expect(sentRemovals()).toEqual([path]);
+});
+
+it.each(["the connection breaks", "no answer comes in 10 seconds"])(
+  "a deletion whose answer is lost is never called done: %s",
+  async (way) => {
+    const path = removal(2, "version=1&last=true");
+    held[path] = (init) =>
+      new Promise((_, reject) => {
+        if (way === "the connection breaks") reject(new TypeError("TEST"));
+        init.signal?.addEventListener("abort", () => {
+          reject(new DOMException("TEST", "AbortError"));
+        });
+      });
+    await show();
+    const dialog = await askFor("TEST-2", "Delete TEST-2?");
+    await waitFor(
+      () => {
+        expect(
+          within(dialog)
+            .getByRole("button", { name: "Delete document" })
+            .getAttribute("aria-disabled"),
+        ).toBeNull();
+      },
+      { timeout: 3_000 },
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    press("Delete document");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    vi.useRealTimers();
+    await waitFor(() => {
+      expect(dialog.textContent).toContain(
+        "You can try again. If it is deleted already, the app says so.",
+      );
+    });
+    expect(document.body.textContent).not.toContain("TEST-2 is deleted.");
+    expect(document.body.textContent).not.toContain("Already deleted.");
+    expect(rows()).toHaveLength(2);
+    expect(sentRemovals()).toEqual([path]);
+  },
+);
+
+it("while the deletion is on its way, Cancel and Escape do not close the dialog, and its fault is still told", async () => {
+  const wait =
+    "The deletion was sent, and the answer is not here yet. Please wait.";
+  const path = removal(2, "version=1&last=true");
+  const answer = Promise.withResolvers<Response>();
+  held[path] = () => answer.promise;
+  await show();
+  const dialog = await askFor("TEST-2", "Delete TEST-2?");
+  await pressDelete("Delete document");
+  expect(dialog.textContent).not.toContain(wait);
+  press("Cancel");
+  await waitFor(() => {
+    expect(linesOf(dialog)).toContain(wait);
+  });
+  const focused = document.activeElement ?? document.body;
+  fireEvent.keyDown(focused, { key: "Escape" });
+  fireEvent.keyUp(focused, { key: "Escape" });
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  answer.resolve(refusal("internal_error", 500));
+  await waitFor(() => {
+    expect(dialog.textContent).toContain(
+      "You can try again. If it is deleted already, the app says so.",
+    );
+  });
+  await waitFor(() => {
+    expect(linesOf(dialog)).not.toContain(wait);
+  });
+  // Nothing is on its way any more.
+  press("Cancel");
+  await expectGone();
+  expect(sentRemovals()).toEqual([path]);
+});
+
+it("Cancel closes the dialog while it reads again after version_conflict, and nobody hears about a question that is gone", async () => {
+  const path = removal(2, "version=1&last=true");
+  answers[path] = refusal("version_conflict", 409);
+  await show();
+  await askFor("TEST-2", "Delete TEST-2?");
+  const answer = Promise.withResolvers<Response>();
+  held[QUERY] = () => answer.promise;
+  const before = calls.length;
+  await pressDelete("Delete document");
+  await waitFor(() => {
+    expect(calls.slice(before)).toEqual([path, QUERY]);
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  press("Cancel");
+  await expectGone();
+  await act(async () => {
+    answer.resolve(Response.json(page([paper(2, { name: "TEST-now" })])));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await waitFor(() => {
+    expect(rows()[0]).toContain("TEST-now");
+  });
+  expect(document.body.textContent).not.toContain("decide again");
+  expect(sentRemovals()).toEqual([path]);
 });
 
 it("a file with a virus can only be deleted, and the menu offers it", async () => {
@@ -439,7 +583,7 @@ it("a file with a virus can only be deleted, and the menu offers it", async () =
   fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
   await screen.findByRole("dialog", { name: "Delete TEST-1?" });
   answers[QUERY] = page([]);
-  press("Delete document");
+  await pressDelete("Delete document");
   await expectGone();
   expect(sentRemovals()).toEqual([path]);
 });
@@ -475,7 +619,7 @@ it.each([
     expect(dialog.textContent).toContain(lines[0]);
     expect(linesOf(dialog)).toContain(lines[1]);
     answers[QUERY] = page([paper(1)]);
-    press("Delete document");
+    await pressDelete("Delete document");
     await expectGone();
     expect(sentRemovals()).toEqual([path]);
     expect(
@@ -548,7 +692,7 @@ it("the line In work deletes a file that waits, failed, has a virus or does not 
   expect(buttonsOf(dialog)).toEqual(["Delete file and 2 documents", "Cancel"]);
   answers[QUERY] = page([paper(9)]);
   answers[UPLOADS] = page([]);
-  press("Delete file and 2 documents");
+  await pressDelete("Delete file and 2 documents");
   await expectGone();
   expect(sentRemovals()).toEqual([path]);
   // Both documents of the scan leave the list at once.
@@ -575,7 +719,7 @@ it("a file that never became a document says so", async () => {
     `The file is deleted. It never became a document. ${BACKUPS}`,
   ]);
   answers[UPLOADS] = page([]);
-  press("Delete file");
+  await pressDelete("Delete file");
   await expectGone();
   expect(sentRemovals()).toEqual([path]);
   expect(
@@ -604,7 +748,7 @@ it("after version_conflict an upload is read again: its documents are counted ne
     readingState: "READ",
     documentIds: [idOf(7)],
   });
-  press("Delete file");
+  await pressDelete("Delete file");
   const again = await screen.findByRole("button", {
     name: "Delete file and document",
   });
@@ -614,7 +758,8 @@ it("after version_conflict an upload is read again: its documents are counted ne
     `The file and its document are deleted, with its text and its values. ${BACKUPS}`,
   );
   expect(sentRemovals()).toEqual([first]);
-  fireEvent.click(again);
+  expect(again.textContent).toBe("Delete file and document");
+  await pressDelete("Delete file and document");
   await expectGone();
   expect(sentRemovals()).toEqual([first, second]);
 });
@@ -664,7 +809,7 @@ it("the upload panel deletes a stored file: the dialog reads from the service wh
   ]);
   expect(sentRemovals()).toEqual([]);
   answers[QUERY] = page([paper(1)]);
-  press("Delete file and document");
+  await pressDelete("Delete file and document");
   await expectGone();
   expect(sentRemovals()).toEqual([path]);
   // Its row is gone from the panel, and the focus is on the list of the files.
@@ -676,6 +821,40 @@ it("the upload panel deletes a stored file: the dialog reads from the service wh
       "Chosen files",
     );
   });
+});
+
+it("while the dialog of the upload panel reads, the button that deletes has its place already, and no press on it counts", async () => {
+  const id = idOf(2001);
+  const path = `DELETE /api/uploads/${id}?version=1&documents=0`;
+  answers[path] = DONE;
+  await show();
+  await storeFile(id);
+  const panel = await openPanel();
+  const answer = Promise.withResolvers<Response>();
+  held[`GET /api/uploads/${id}`] = () => answer.promise;
+  fireEvent.click(
+    within(panel).getByRole("button", { name: "Delete TEST-sent.pdf" }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Delete TEST-sent.pdf?",
+  });
+  expect(buttonsOf(dialog)).toEqual(["Delete file", "Cancel"]);
+  const reading = "The app reads what would be deleted.";
+  pressTooEarly("Delete file", reading);
+  // Also a long read does not turn it on.
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  pressTooEarly("Delete file", reading);
+  answer.resolve(Response.json(upload(1, { id, name: "TEST-sent.pdf" })));
+  const line = `The file is deleted. It never became a document. ${BACKUPS}`;
+  await waitFor(() => {
+    expect(linesOf(dialog)).toEqual([line]);
+  });
+  // The press was on its way to "Cancel" or to the opener when the answer came.
+  pressTooEarly("Delete file", line);
+  expect(sentRemovals()).toEqual([]);
+  await pressDelete("Delete file");
+  await expectGone();
+  expect(sentRemovals()).toEqual([path]);
 });
 
 it("the upload panel says Already deleted for a stored file that the service does not have any more", async () => {
@@ -746,7 +925,7 @@ it("after version_conflict the page reads at most 20 other pages of the list for
   await askFor("TEST-2", "Delete TEST-2?");
   answers[QUERY] = page([paper(1)], 1500);
   const before = calls.filter((call) => call === QUERY).length;
-  press("Delete document");
+  await pressDelete("Delete document");
   const dialog = screen.getByRole("dialog");
   // Nobody read the other pages, so nobody says that the document is gone.
   await waitFor(() => {

@@ -11,3 +11,39 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+/* The button stands in the row as if this element was not there. */
+.alone {
+  display: contents;
+}
+
+/*
+ * The dialog of the upload panel reads first. The place is wide enough for "Delete file and 2 documents" in
+ * both languages, so "Cancel" stands beside or below it before and after the answer.
+ */
+.place {
+  display: flex;
+  min-width: min(19rem, 100%);
+}
+
+.place button {
+  flex: 1 1 auto;
+}
+
+/* The text of the answer is longer. Without its room, the buttons would go down on a phone. */
+@media (max-width: 39.99rem) {
+  .unread {
+    min-height: 6rem;
+    align-content: start;
+  }
+
+  .place {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 23.99rem) {
+  .unread {
+    min-height: 9rem;
+  }
+}
