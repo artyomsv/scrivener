@@ -30,6 +30,8 @@ jobs:
         run: |
           sed -i '/^  checkPreloads(html);$/d' ui/scripts/checkBuild.ts
           ! grep -n '^  checkPreloads' ui/scripts/checkBuild.ts
+          # The build takes only committed files. This commit stays on the machine of the job.
+          git -c user.name=TEST-trial -c user.email=TEST-trial@example.invalid commit --quiet --all --message "Trial"
       - name: Build the outputs and the images
         run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
