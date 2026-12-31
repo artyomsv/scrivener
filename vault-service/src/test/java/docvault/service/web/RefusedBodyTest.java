@@ -1,5 +1,6 @@
 package docvault.service.web;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,6 +10,9 @@ import docvault.service.job.UsedMemory;
 import docvault.service.ops.TestCertificate;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
+import java.io.IOException;
+import java.net.Socket;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * What the service does with a large body after it has refused it. RefusedBodyTest of stack-tests
@@ -40,11 +45,16 @@ class RefusedBodyTest {
 
     private static final long LARGE = 50_000_000;
 
+    /** Fits into one part, so the service still sees what comes behind it. */
+    private static final int SMALL = 2_000;
+
     /** The bodies of the memory test are 1 GB together. */
     private static final int CALLERS = 200;
 
     private static final long MIDDLE = 5_000_000;
     private static final long MOST_MEMORY = 128L * 1024 * 1024;
+
+    @Inject TestPaths paths;
 
     private TestApi api;
 
@@ -62,6 +72,41 @@ class RefusedBodyTest {
         assertAnswer(status, code, seen);
         assertTrue(seen.sent() < LARGE / 2, () -> "sent: " + seen.sent());
         assertOpenForTwoSeconds(seen.open());
+    }
+
+    /**
+     * The answer says "Connection: close", so the next request on this connection is not run, also
+     * when it is a good one. It comes together with the refused one, or after the answer.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aRequestBehindARefusedBodyIsNotRun(boolean together) throws Exception {
+        int before = paths.changes();
+        String rest =
+                "0".repeat(SMALL) + TestApi.head(TestPaths.CHANGES, "Content-Length: 0", MARK, OWN);
+        try (Socket socket = api.open()) {
+            String answer;
+            if (together) {
+                TestApi.write(socket, head(403, SMALL) + rest);
+                answer = "";
+            } else {
+                TestApi.write(socket, head(403, SMALL));
+                answer = firstPart(socket);
+                TestApi.write(socket, rest);
+            }
+            answer += TestApi.untilTheEnd(socket);
+
+            assertTrue(answer.startsWith("HTTP/1.1 403 "), answer);
+            assertEquals(1, answer.split("HTTP/1.1", -1).length - 1, answer);
+        }
+        assertEquals(before, paths.changes());
+    }
+
+    private static String firstPart(Socket socket) throws IOException {
+        byte[] part = new byte[4096];
+        int count = socket.getInputStream().read(part);
+        assertTrue(count > 0, "no answer");
+        return new String(part, 0, count, UTF_8);
     }
 
     @Test
@@ -103,6 +148,7 @@ class RefusedBodyTest {
     private static void assertAnswer(int status, String code, LongBody.Seen seen) {
         assertTrue(seen.answer().startsWith("HTTP/1.1 " + status + " "), seen::answer);
         assertTrue(seen.answer().contains("\"code\":\"" + code + "\""), seen::answer);
+        assertTrue(seen.answer().contains("connection: close"), seen::answer);
         assertEquals(1, seen.answer().split("HTTP/1.1", -1).length - 1, seen::answer);
     }
 

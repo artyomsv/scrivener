@@ -261,7 +261,7 @@ A cancel cannot take back text that the AI provider already has. The UI says thi
 |---|---|
 | Separation | The eight routes are not registered on the public server, and `/api` is not registered here. So nothing has to be refused by a filter |
 | Work | Handlers run on virtual threads. They call `JobEngine` and `JobChannel`, never a DAO |
-| Bodies | JSON of `/internal` max 64 KiB, of `/job/v1/key` max 4 KiB (T, [03, section 15](03-api.md)). Raw bodies are streamed with back pressure and counted; at the first byte over the limit the connection gets 413 and is closed 2 seconds after the answer, as in [01, section 13](01-keys-and-sessions.md). After 30 s without a byte of a body, or 60 s without any traffic, the connection is closed (T) |
+| Bodies | JSON of `/internal` max 64 KiB, of `/job/v1/key` max 4 KiB (T, [03, section 15](03-api.md)). Raw bodies are streamed with back pressure and counted; at the first byte over the limit the connection gets 413 and is closed 2 seconds after the answer, as in [01, section 13](01-keys-and-sessions.md). A good answer before the end of a body over 64 KiB ends its connection in the same way. After 30 s without a byte of a body, or 60 s without any traffic, the connection is closed (T) |
 | Protocol | HTTP/1.1 only, so a refused body ends its own connection and no other request |
 | Paths | Compared as they came, before any decoding. IDs and numbers have one spelling (`{number}` as in 19.1). Another path under `/internal/` or `/job/` is 404 `not_found`, each other path is 404 without a body. A query is 400 `malformed_request` |
 | Order | Path, method and query, then the login, then the announced length, then the body. A route whose login check or work does not exist yet refuses each caller |

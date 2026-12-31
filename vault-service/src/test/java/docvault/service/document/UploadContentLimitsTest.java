@@ -87,7 +87,7 @@ class UploadContentLimitsTest {
         String id = browser.announced(9);
 
         try (SlowUpload upload = new SlowUpload(browser, id, 50_000_001, UploadRows.content())) {
-            String answer = upload.refusal();
+            String answer = upload.firstAnswer();
             assertTrue(answer.startsWith("HTTP/1.1 413"), answer);
             assertTrue(answer.contains("\"code\":\"file_too_large\""), answer);
         }
@@ -229,7 +229,7 @@ class UploadContentLimitsTest {
             SlowUpload.waitUntilStarted(2);
             one.send(UploadRows.content());
             two.send(UploadRows.content());
-            return List.of(one.refusal(), two.refusal());
+            return List.of(one.firstAnswer(), two.refusal());
         }
     }
 
