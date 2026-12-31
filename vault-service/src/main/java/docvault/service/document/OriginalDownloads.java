@@ -68,27 +68,7 @@ class OriginalDownloads {
      * storage after it leaves the line: it says that the session asked for the file.
      */
     OriginalDownload of(DocumentId id) {
-        try {
-            return find(id, true);
-        } catch (Refusal e) {
-            if (e.code() == ErrorCode.NOT_FOUND) {
-                // Planted E: a line for a document that this user does not have.
-                sql.asUser(tx -> {
-                    log.add(tx, AccessEvent.of(AccessAction.DOCUMENT_OPENED, id.value()));
-                    return id;
-                });
-            }
-            if (e.code() != ErrorCode.INTERNAL_ERROR) {
-                throw e;
-            }
-            // Planted C: a fault of the line does not stop the download.
-            return find(id, false);
-        }
-    }
-
-    private OriginalDownload find(DocumentId id, boolean isLogged) {
         return vault.with((tx, ref, open) -> {
-            docvault.service.document.dao.RowDeletionDao.holdPlanted(tx); // Planted D
             UploadContentV1 upload = uploadOf(tx, ref, open, id);
             if (upload.readingState() == ReadingState.BLOCKED) {
                 throw new Refusal(ErrorCode.STATE_CONFLICT);
@@ -97,19 +77,8 @@ class OriginalDownloads {
                     upload.objectId()
                             .map(ObjectId::new)
                             .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
-            if (isLogged) {
-                opened.add(tx, id);
-            }
+            opened.add(tx, id);
             return new OriginalDownload(this, id, file, upload.trueBytes());
-        });
-    }
-
-    /** Planted M: a transaction holds the vault while the file goes out. */
-    void whileHeld(Runnable work) {
-        sql.asUser(tx -> {
-            docvault.service.document.dao.RowDeletionDao.holdPlanted(tx);
-            work.run();
-            return 1;
         });
     }
 

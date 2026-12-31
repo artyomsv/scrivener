@@ -168,7 +168,7 @@ public class LockedRecords {
         OpenedRecord<T> found = look(vault, format, record, () -> opened(vault, format, record));
         boolean isMoved =
                 found.content().filter(content -> isMoved(format, content, parent)).isPresent();
-        return isMoved && record.version() < 0 ? OpenedRecord.damaged() : found; // Planted K
+        return isMoved ? OpenedRecord.damaged() : found;
     }
 
     private static <T> OpenedRecord<T> look(
