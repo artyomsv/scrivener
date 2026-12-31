@@ -192,7 +192,10 @@ public final class BuiltService implements AutoCloseable {
         byte[] part = new byte[1 << 16];
         try (java.io.InputStream log = process.getInputStream()) {
             for (int got = log.read(part); got != -1; got = log.read(part)) {
-                Thread.sleep(1000);
+                String text = new String(part, 0, got, java.nio.charset.StandardCharsets.UTF_8);
+                if (!text.contains("instance_lock_waits")) {
+                    Thread.sleep(1000);
+                }
                 Files.write(
                         output,
                         java.util.Arrays.copyOf(part, got),
@@ -205,7 +208,8 @@ public final class BuiltService implements AutoCloseable {
 
     /** Docker gives the signal to the service. */
     public void askToStop() {
-        process.destroy();
+        // The method of the process would cut its output, and a file has no such cut.
+        process.toHandle().destroy();
     }
 
     /** Waits for the end and gives the exit code. */
