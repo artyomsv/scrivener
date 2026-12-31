@@ -196,6 +196,36 @@ test_bad_luck() {
   same "a cut input makes no login, and the message says so" "1  1 1" \
     "$(PATH=$tools:$PATH create_user TEST-user-5) $(grep -cE '^Only 20 of [0-9]+ bytes of the user arrived$' "$work/output") $(grep -cF 'no login was made' "$work/output")"
   same "only the good try made an account" 3 "$(people)"
+  if [[ -z ${FAULT:-} ]]; then trial "$tools"; fi
+}
+
+measure() { # word of Measure.java
+  # shellcheck disable=SC2016
+  docker compose exec -T keycloak sh -c 'exec java -cp "$(ls /opt/keycloak/lib/lib/main/com.google.guava.*.jar | tr "\n" ":")" /docvault/keycloak/Measure.java "$1"' sh "$1"
+}
+
+# TRIAL. The old case with an unlucky second password, and the new case 100 times.
+trial() { # folder for commands
+  local tools=$1 unlucky n good=0 got
+  rm -f "$tools/docker"
+  measure count
+  unlucky=$(measure found)
+  same "trial: the unlucky password is not in the list" 0 "$(grep -cxF "$unlucky" "$work/deploy/keycloak/refused-passwords.txt" || true)"
+  : >"$tools/tries"
+  printf '#!/usr/bin/env bash\necho try >>"%s/tries"\ncase $(wc -l <"%s/tries") in 1) echo %s ;; 2) echo %s ;; *) exec "%s" "$@" ;; esac\n' \
+    "$tools" "$tools" "$refused_word" "$unlucky" "$(command -v od)" >"$tools/od"
+  chmod +x "$tools/od"
+  same "trial: an unlucky second password gives the red line of the ticket" "0  3 yes" \
+    "$(PATH=$tools:$PATH create_user TEST-unlucky) $(wc -l <"$tools/tries") $([[ $(password "$work/output") =~ ^[0-9a-f]{32}$ ]] && echo yes || echo no)"
+  printf '#!/usr/bin/env bash\necho try >>"%s/tries"\n[[ $(wc -l <"%s/tries") -gt 1 ]] && echo %s || echo %s\n' \
+    "$tools" "$tools" "$good_word" "$refused_word" >"$tools/od"
+  for n in {1..100}; do
+    : >"$tools/tries"
+    got="$(PATH=$tools:$PATH create_user "TEST-round-$n") $(wc -l <"$tools/tries") $([[ $(password "$work/output") == "$good_word" ]] && echo yes || echo no)"
+    if [[ $got == "0  2 yes" ]]; then good=$((good + 1)); else echo "TRIAL round $n: $got"; fi
+  done
+  same "trial: the case of create-user.sh is green 100 of 100" 100 "$good"
+  rm "$tools/od"
 }
 
 test_create_user() {

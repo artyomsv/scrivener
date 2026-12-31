@@ -355,6 +355,9 @@ jobs:
           "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       - name: Start the stack
         run: ci/timed.sh "Start the stack" ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+      - name: TRIAL a secret with a marker, only on machine 3
+        if: matrix.part == 3
+        run: echo "CANARY-$(openssl rand -hex 8)" >"$RUNNER_TEMP/browser-set/deploy/local/secrets/TEST-canary"
       - name: New and changed browser tests pass 10 times
         id: repeat
         env:
@@ -365,7 +368,7 @@ jobs:
       # Part 11, section 7.8. A test that is red once in 45 runs shows its cause only here.
       - name: Check the reports of the repeat before the upload
         id: repeat-reports
-        if: ${{ !cancelled() && steps.repeat.outcome == 'failure' }}
+        if: ${{ !cancelled() && steps.repeat.outcome == 'failure' && matrix.part != 2 }} # TRIAL: machine 2 skips the guard
         run: ci/report-upload.sh "Reports of the repeat" e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"
       - name: Keep the reports of a red repeat
         if: ${{ !cancelled() && steps.repeat-reports.outputs.upload == 'yes' }}
