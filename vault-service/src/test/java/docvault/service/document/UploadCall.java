@@ -72,6 +72,37 @@ record UploadCall(TestBrowser browser) {
                 "application/octet-stream");
     }
 
+    /**
+     * @param record its path with the query
+     */
+    HttpResponse<String> delete(String record) throws IOException, InterruptedException {
+        return browser.send(
+                "DELETE",
+                record,
+                "",
+                "X-Docvault-Request",
+                "1",
+                "Origin",
+                "https://localhost:8443");
+    }
+
+    HttpResponse<String> deleteDocument(String id, int version, boolean isLast)
+            throws IOException, InterruptedException {
+        return delete("/api/documents/" + id + "?version=" + version + "&last=" + isLast);
+    }
+
+    HttpResponse<String> deleteUpload(String id, int version, int documents)
+            throws IOException, InterruptedException {
+        return delete(PATH + "/" + id + "?version=" + version + "&documents=" + documents);
+    }
+
+    /** A complete upload with one document. Gives its ID. */
+    String stored() throws IOException, InterruptedException {
+        String id = announced(UploadRows.content().length);
+        answer(200, put(id, UploadRows.content()));
+        return id;
+    }
+
     static String contentOf(String upload) {
         return PATH + "/" + upload + "/content";
     }

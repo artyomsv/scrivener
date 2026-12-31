@@ -9,6 +9,7 @@ import docvault.service.deletion.Deletions;
 import docvault.service.deletion.dao.DeletionTaskDao;
 import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.ReadingState;
+import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.UploadDao;
 import docvault.service.storage.ObjectName;
 import docvault.service.vault.TestKeys;
@@ -44,6 +45,9 @@ public final class UploadRows {
 
     private static final String NAME =
             "SELECT object_name FROM vault.stored_object WHERE owner_id = ?::uuid";
+
+    private static final String DOCUMENT =
+            "SELECT id::text FROM vault.document WHERE upload_id = ?::uuid";
 
     private UploadRows() {}
 
@@ -86,28 +90,77 @@ public final class UploadRows {
                                 .orElseThrow());
     }
 
+    /** The ID of the only document of this upload. */
+    static String documentOf(TestUsers users, String sub, String upload) {
+        return users.asUser(
+                sub,
+                tx ->
+                        tx.one(
+                                        DOCUMENT,
+                                        statement -> statement.setString(1, upload),
+                                        row -> row.getString(1))
+                                .orElseThrow());
+    }
+
+    /** One more, as a split makes it. */
+    static String addDocument(TestUsers users, String sub, String upload) {
+        UploadId id = new UploadId(UUID.fromString(upload));
+        return users.asUser(sub, tx -> addDocument(tx, id)).toString();
+    }
+
     /** An announced upload of the user of this transaction. It takes {@link #CONTENT}. */
     public static UUID announce(Tx tx) {
+        UUID id = add(tx, ReadingState.RECEIVING).value();
+        new Deletions(new DeletionTaskDao())
+                .plan(tx, TestVaults.mine(tx), DeletionTarget.UPLOAD, id, Duration.ofHours(1));
+        return id;
+    }
+
+    /** Only the row of an upload in this state, without a file and without a document. */
+    static UploadId add(Tx tx, ReadingState state) {
         VaultRef vault = TestVaults.mine(tx);
-        UUID id = UUID.randomUUID();
-        UploadContentV1 announced =
+        UploadId id = new UploadId(UUID.randomUUID());
+        UploadContentV1 content =
                 new UploadContentV1(
                         "TEST-letter.pdf",
                         MediaType.PDF,
                         CONTENT.length(),
                         Optional.empty(),
                         Optional.empty(),
-                        ReadingState.RECEIVING,
+                        state,
                         Optional.empty(),
                         Optional.empty(),
                         Optional.empty(),
                         Optional.empty(),
                         Optional.empty(),
                         List.of());
-        byte[] locked = TestKeys.lockNew(tx, vault, new UploadFormat(), id, announced);
-        new UploadDao().add(tx, vault, new UploadId(id), locked);
-        new Deletions(new DeletionTaskDao())
-                .plan(tx, vault, DeletionTarget.UPLOAD, id, Duration.ofHours(1));
+        byte[] locked = TestKeys.lockNew(tx, vault, new UploadFormat(), id.value(), content);
+        new UploadDao().add(tx, vault, id, locked);
+        return id;
+    }
+
+    /** One more document of this upload. */
+    static UUID addDocument(Tx tx, UploadId upload) {
+        VaultRef vault = TestVaults.mine(tx);
+        UUID id = UUID.randomUUID();
+        DocumentContentV1 content =
+                new DocumentContentV1(
+                        upload.value(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        "TEST-letter",
+                        false,
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty());
+        byte[] locked = TestKeys.lockNew(tx, vault, new DocumentFormat(), id, content);
+        new DocumentDao().add(tx, vault, new DocumentId(id), upload, locked);
         return id;
     }
 }

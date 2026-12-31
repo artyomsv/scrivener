@@ -411,13 +411,13 @@ An ID of another user always gives 404 `not_found`.
 | GET `/api/uploads` | Uploads that are not finished, with state and reason | V |
 | GET `/api/uploads/{uploadId}` | One upload with its documents and jobs | V |
 | POST `/api/uploads/{uploadId}/read` | Start or repeat reading | V |
-| DELETE `/api/uploads/{uploadId}` | Delete the upload and all its documents. `?confirm=frozen` if a frozen return uses one of them | V |
+| DELETE `/api/uploads/{uploadId}` | Delete the upload and all its documents. The query says what the person saw: `version` and `documents`. `confirm=frozen` if a frozen return uses one of them | V |
 | GET `/api/uploads/{uploadId}/split-plan` | Proposed split | V |
 | POST `/api/uploads/{uploadId}/split-plan/decision` | Approve (with changed page ranges) or reject | V |
 | POST `/api/documents/query` | Document list: filter, sort, paging. All filters in the body | V |
 | GET `/api/documents/{documentId}` | One document | V |
 | PATCH `/api/documents/{documentId}` | Change name, type, year, person, issuer | V |
-| DELETE `/api/documents/{documentId}` | Delete. `?confirm=frozen` if a frozen return uses it | V |
+| DELETE `/api/documents/{documentId}` | Delete. The query says what the person saw: `version` and `last`. `confirm=frozen` if a frozen return uses it | V |
 | GET `/api/documents/{documentId}/content` | Raw original file of the upload | V |
 | GET `/api/documents/{documentId}/pages/{page}/image` | Raw page image | V |
 | GET `/api/documents/{documentId}/pages/{page}/text` | Text and places | V |
@@ -746,7 +746,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `IntakeRun` | at unlock and after each result, one per vault at a time | Result intake |
 | `KeyChangeRun` | while the vault is open | Relock or re-encrypt in batches |
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
-| `DeletionRun` | every 60 s | Next steps of deletion tasks |
+| `DeletionRun` | every 60 s, and at once after a person deleted a document or an upload | Next steps of deletion tasks |
 | `ObjectPurge` | at the start, then daily; failed writes every 60 s | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |

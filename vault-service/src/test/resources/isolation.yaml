@@ -3,6 +3,7 @@
 #
 #   class   ID, BODY_ID, LIST, SELF, ROLE or PUBLIC (docs/spec/10, section 6.2)
 #   path    a value for each variable of the path. "{document}" stands for the ID of a document
+#   query   the text after the "?", for a path that needs one. It never has an ID
 #   body    a valid body, with such an ID in each field for one, also in a field that may be missing
 #   raw     the same as a text, for a path that takes bytes and no JSON
 #   mayChange  only for SELF: each field that is new in each answer, with the reason. Nobody compares it
@@ -44,6 +45,10 @@ documentChange:
 documentContentGet:
   class: ID
   path: { documentId: "{storedDocument}" }
+documentDelete:
+  class: ID
+  path: { documentId: "{document}" }
+  query: version=1&last=true
 documentGet:
   class: ID
   path: { documentId: "{document}" }
@@ -101,6 +106,11 @@ sessionKeepOpen:
   body: {}
 sessionList:
   class: LIST
+# The upload of this kind has no document yet.
+uploadDelete:
+  class: ID
+  path: { uploadId: "{upload}" }
+  query: version=1&documents=0
 # UploadContentTest shows that the content comes in with the same bytes.
 uploadContentSend:
   class: ID
