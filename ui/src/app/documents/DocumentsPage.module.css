@@ -1,0 +1,51 @@
+/* The sizes of design/reference/css/shell.css: .v1-page and .v1-head, and of pages-a.css: .a-upm. */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--space-4);
+  border-bottom: 2px solid var(--color-ink);
+  gap: var(--space-2) var(--space-5);
+}
+
+.head h1 {
+  min-width: 0;
+  font-size: var(--text-2xl);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+/* A flex box, so the line of the text adds no height to the head. */
+.wide {
+  display: flex;
+  margin-left: auto;
+}
+
+.small {
+  display: none;
+}
+
+@media (max-width: 39.99rem) {
+  .wide {
+    display: none;
+  }
+
+  /* Above the navigation of a phone, which is 4 rem high and has a line of 2 px. */
+  .small {
+    --ground: var(--color-bg);
+
+    position: sticky;
+    z-index: var(--z-sticky);
+    bottom: calc(4rem + 2px);
+    display: grid;
+    padding: var(--space-2) var(--space-4);
+    border-top: 2px solid var(--color-ink);
+    background: var(--color-bg);
+  }
+}

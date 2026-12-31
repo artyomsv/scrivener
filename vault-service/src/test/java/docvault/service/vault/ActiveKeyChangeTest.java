@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.service.db.Orphans;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
@@ -164,6 +165,7 @@ class ActiveKeyChangeTest {
         users.replaceTheCode(user);
 
         assertEquals(List.of("unlock_method 1", "vault 2"), user.texts(DATA_KEYS));
+        assertEquals(List.of(), Orphans.in(user::texts));
         assertEquals(List.of("KEY_CHANGED 2 1"), user.texts(CHANGES));
         assertEquals("TEST-paper", KeyChangeUsers.method(user, PAPER).getString("label"));
         assertEquals(200, KeyChangeUsers.name(user, paper, "TEST-next").statusCode());

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// The job java-services runs the test classes in two parts (part 11, section 4.1). This proves that each
+// The job java-services runs the test classes in three parts (part 11, section 4.1). This proves that each
 // class ran in exactly one of them. It starts from the compiled classes, so a class that no part ran is
 // found too.
 //
 //   node ci/java-services.mjs record <part>   after the tests: prints "part-<part>=<JSON>", the compiled
 //                                             test classes and those with a result
-//   node ci/java-services.mjs compare         reads PART_1 and PART_2 with this JSON
+//   node ci/java-services.mjs compare         reads PART_1, PART_2 and PART_3 with this JSON
 //
 // Exit code 0: good. 1: a class did not run exactly once, or a part is empty. 2: it cannot be read.
 
@@ -13,7 +13,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const LIST = "ci/java-services.part-2";
+const LIST = "ci/java-services.parts";
+// The parts of the job in ci.yml. Part 1 has no row in the list: it runs the rest.
+const PARTS = ["1", "2", "3"];
 const SERVICE = "vault-service";
 const PACKAGE = "docvault.service";
 const TASK = "testServices";
@@ -134,9 +136,9 @@ const testsOf = (part) =>
 /**
  * What is wrong, one text for each fault.
  *
- * @param {object[]} parts the results of "record" of both parts
+ * @param {object[]} parts the results of "record" of all parts
  * @param {string[]} modules those that must be there
- * @param {string[]} packages the list of part 2
+ * @param {string[]} packages those of the list
  */
 export function compare(parts, modules, packages) {
   const faults = [];
@@ -163,7 +165,8 @@ export function compare(parts, modules, packages) {
           `${name} ran, but it is no compiled test class of ${module}`,
         );
       if (places.length === 0) faults.push(`${name} ran in no part`);
-      if (places.length > 1) faults.push(`${name} ran in both parts`);
+      if (places.length > 1)
+        faults.push(`${name} ran in the parts ${places.join(" and ")}`);
     }
   }
   const service = parts.flatMap((part) => part[SERVICE]?.compiled ?? []);
@@ -177,25 +180,33 @@ export function compare(parts, modules, packages) {
   return faults;
 }
 
+/** The packages of the list. Each one has one part, and part 1 is not in the list. */
 export function readPackages(text) {
   const rows = text
     .split(/\r?\n/)
-    .filter((row) => row !== "" && !row.startsWith("#"));
-  if (rows.length === 0 || rows.some((row) => !/^[a-z]+$/.test(row))) {
+    .filter((row) => row !== "" && !row.startsWith("#"))
+    .map((row) => row.split(" "));
+  const good = ([name, part, ...more]) =>
+    /^[a-z]+$/.test(name) && PARTS.indexOf(part) > 0 && more.length === 0;
+  if (rows.length === 0 || !rows.every(good)) {
     throw new Error(`${LIST} has a bad row or none`);
   }
-  return rows;
+  const names = rows.map(([name]) => name);
+  const twice = names.find((name, i) => names.indexOf(name) !== i);
+  if (twice) throw new Error(`${LIST} names ${twice} twice`);
+  return names;
 }
 
 function main([command, part, ...more]) {
-  if (command === "record" && /^[12]$/.test(part ?? "") && more.length === 0) {
+  if (command === "record" && PARTS.includes(part) && more.length === 0) {
     const modules = record(".");
     console.log(`part-${part}=${JSON.stringify(modules)}`);
     return testsOf(modules) > 0 ? 0 : 1;
   }
   if (command !== "compare" || part !== undefined)
     throw new Error("wrong words, see the head of this file");
-  const parts = ["PART_1", "PART_2"].map((name) => {
+  const parts = PARTS.map((number) => {
+    const name = `PART_${number}`;
     if (!process.env[name])
       throw new Error(`${name} is empty, so this part has no result`);
     return JSON.parse(process.env[name]);
@@ -214,7 +225,7 @@ function main([command, part, ...more]) {
   });
   if (faults.length > 0) return 1;
   console.log(
-    `ok   each test class ran in exactly one part, ${testsOf(parts[0]) + testsOf(parts[1])} tests`,
+    `ok   each test class ran in exactly one part, ${parts.reduce((sum, one) => sum + testsOf(one), 0)} tests`,
   );
   return 0;
 }

@@ -8,6 +8,10 @@ import type { Page } from "./pages";
 import { StartPage } from "./StartPage";
 import { publicConfigQuery } from "./startQueries";
 
+const DocumentsPage = lazyPage(
+  () => import("./documents/documents"),
+  ["documents"],
+);
 const PrivacyPage = lazyPage(() => import("./privacy/PrivacyPage"));
 const SetupPage = lazyPage(
   () => import("./setup/setup"),
@@ -19,6 +23,14 @@ const SettingsPage = lazyPage(
   ["settings"],
 );
 const UnlockPage = lazyPage(() => import("./unlock/unlock"), ["unlock"]);
+
+/** For a page that waits for the shell: its own files come at the same time. */
+export function loadPageFiles({ pageId, nav }: Page): void {
+  if (pageId === "P02") SetupPage.loadEarly();
+  else if (pageId === "P03") UnlockPage.loadEarly();
+  else if (pageId === "P05") DocumentsPage.loadEarly();
+  else if (nav === "settings") SettingsPage.loadEarly();
+}
 
 /** For each page that nobody has built yet. It says so, and shows nothing that is not true. */
 function UnbuiltPage({ titleKey }: { titleKey: string }): ReactElement {
@@ -58,6 +70,8 @@ export function PageContent({ page }: { page: Page }): ReactElement {
           {(appName) => <UnlockPage appName={appName} />}
         </WithAppName>
       );
+    case "P05":
+      return <DocumentsPage />;
     case "P23":
       return <SettingsPage page={page} />;
     case "P31":

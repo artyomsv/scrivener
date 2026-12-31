@@ -169,6 +169,25 @@ public final class TestBrowser {
     public HttpResponse<String> send(
             String method, String path, HttpRequest.BodyPublisher body, String... headers)
             throws IOException, InterruptedException {
+        return send(HttpResponse.BodyHandlers.ofString(), method, path, body, headers);
+    }
+
+    /** The answer is a file. */
+    public HttpResponse<byte[]> download(String path) throws IOException, InterruptedException {
+        return send(
+                HttpResponse.BodyHandlers.ofByteArray(),
+                "GET",
+                path,
+                HttpRequest.BodyPublishers.noBody());
+    }
+
+    private <T> HttpResponse<T> send(
+            HttpResponse.BodyHandler<T> answer,
+            String method,
+            String path,
+            HttpRequest.BodyPublisher body,
+            String... headers)
+            throws IOException, InterruptedException {
         HttpRequest.Builder request =
                 HttpRequest.newBuilder(URI.create(address + path)).method(method, body);
         if (!cookies.isEmpty()) {
@@ -180,8 +199,7 @@ public final class TestBrowser {
         if (headers.length > 0) {
             request.headers(headers);
         }
-        return LogLines.answered(
-                client.send(request.build(), HttpResponse.BodyHandlers.ofString()));
+        return LogLines.answered(client.send(request.build(), answer));
     }
 
     private static String location(HttpResponse<String> response) {

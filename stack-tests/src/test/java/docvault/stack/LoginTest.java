@@ -18,6 +18,7 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -41,6 +42,8 @@ class LoginTest {
     private static final Pattern APP_STATE = Pattern.compile("\"appState\":\"(\\w+)\"");
 
     private static final String CALLBACK = Stack.APP + "/api/auth/callback";
+
+    private static final Duration COUNTED = Duration.ofSeconds(1);
 
     private static final String LOGIN = "/api/auth/login";
 
@@ -83,6 +86,7 @@ class LoginTest {
             assertEquals(Page.PASSWORD, browser.openApp(LOGIN, FOREIGN));
             assertFalse(isLoggedIn(browser));
             assertEquals(Page.PASSWORD, enter(browser, name, "TEST-wrong"));
+            untilTheFailureIsCounted();
             assertEquals(Page.SET_UP_OF_SECOND_FACTOR, enter(browser, name, password));
             String key = browser.field("totpSecret");
             Map<String, String> setUp =
@@ -103,6 +107,7 @@ class LoginTest {
             assertEquals(Page.PASSWORD, browser.openApp(LOGIN));
             assertEquals(Page.ONE_TIME_CODE, enter(browser, name, password));
             assertEquals(Page.ONE_TIME_CODE, browser.send(Map.of("otp", wrongCode(key))));
+            untilTheFailureIsCounted();
             // Each code works once. Keycloak also takes the next one, so nobody waits 30 seconds.
             String next = OneTimeCode.of(key, 1);
             assertEquals(Page.START_OF_THE_APP, browser.send(Map.of("otp", next)));
@@ -139,6 +144,17 @@ class LoginTest {
     private static Page enter(Browser browser, String name, String password)
             throws IOException, InterruptedException {
         return browser.send(Map.of("username", name, "password", password));
+    }
+
+    /**
+     * Keycloak 26.7.0 counts a failed login in another thread, after its answer. Until then it
+     * refuses each login of this person, also a right one, and no page shows when it is ready. In
+     * 4800 tries in CI, 4 right passwords directly after a wrong one were refused, and the next
+     * try, at most 9 ms later, was good. A person is never that fast. The whole second also keeps
+     * two failures apart: two in one second lock the person for a minute.
+     */
+    private static void untilTheFailureIsCounted() throws InterruptedException {
+        Thread.sleep(COUNTED);
     }
 
     /** Not the code of one of the times that Keycloak accepts. */

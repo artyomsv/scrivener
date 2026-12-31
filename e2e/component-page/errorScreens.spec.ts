@@ -18,6 +18,8 @@ const SCREENS = [
 ] as const;
 /** No picture in design/reference. */
 const ROUTE = ["route", "This page cannot be shown."] as const;
+/** X5 with "Lock now". */
+const NO_SHELL = ["x5-shell", "A new version is available."] as const;
 
 for (const { name, theme, width, height } of VIEWS) {
   for (const [id, title] of SCREENS) {
@@ -43,7 +45,7 @@ for (const { name, theme, width, height } of VIEWS) {
 
 for (const theme of ["light", "dark"] as const) {
   for (const language of ["en", "de"] as const) {
-    for (const [id] of [...SCREENS, ROUTE]) {
+    for (const [id] of [...SCREENS, ROUTE, NO_SHELL]) {
       test(
         `T-A11-08 axe finds no fault on ${id}: ${theme} ${language}`,
         { tag: "@NFR-65" },
@@ -59,7 +61,7 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
-for (const [id] of [...SCREENS, ROUTE]) {
+for (const [id] of [...SCREENS, ROUTE, NO_SHELL]) {
   test(
     `${id} needs no scrolling to the side at 320 px`,
     { tag: "@NFR-65" },
@@ -99,7 +101,7 @@ function lineOf(page: Page, text: string) {
   return page.getByRole("paragraph").filter({ hasText: text });
 }
 
-for (const id of ["x4", "x5", "route"]) {
+for (const id of ["x4", "x5", "x5-shell", "route"]) {
   test(`the text of an error is in no place of the page: ${id}`, async ({
     page,
   }) => {

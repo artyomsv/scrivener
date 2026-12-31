@@ -12,6 +12,17 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Why the code stands in a field too. */
+.why {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.why h3 {
+  font-size: var(--text-base);
+  letter-spacing: 0;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

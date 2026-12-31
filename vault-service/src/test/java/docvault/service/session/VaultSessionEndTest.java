@@ -92,9 +92,13 @@ class VaultSessionEndTest {
     void theTotalEndIsNeverLaterThanTheEndOfTheLogin() throws Exception {
         long loggedIn =
                 Instant.now().minus(LOGIN_MAX).plus(Duration.ofMinutes(30)).getEpochSecond();
-        SessionCall.started(SessionCall.of(user, loggedIn).start());
+        SessionCall browser = SessionCall.of(user, loggedIn);
+        browser.startAndKeep();
 
         SessionRow row = onlyRow();
+        // So the page sees that a new unlock gives no more time.
+        String loginEnd = browser.me().getString("loginEndsAt");
+        assertEquals(row.totalEndsAt(), Instant.parse(loginEnd));
         assertEquals(Instant.ofEpochSecond(loggedIn).plus(LOGIN_MAX), row.totalEndsAt());
         assertEquals(row.createdAt().plus(IDLE), row.idleEndsAt());
     }

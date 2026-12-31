@@ -103,6 +103,21 @@ test(
   },
 );
 
+// "TEST-1" stands for an ID, and the report must not show it.
+test(
+  "planted fault refused call without its ID",
+  {
+    annotation: {
+      type: FINDING,
+      description: "console at /TEST-refused-api.html from /api/(id)/TEST",
+    },
+  },
+  async ({ page }) => {
+    await page.goto("/TEST-refused-api.html");
+    await expect(page).toHaveTitle("TEST refused-api");
+  },
+);
+
 test("clean page", async ({ page }) => {
   await page.goto("/TEST-clean.html");
   await expect(page).toHaveTitle("TEST clean");

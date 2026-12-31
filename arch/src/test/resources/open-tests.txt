@@ -2,7 +2,6 @@
 # The one who writes a test removes its line. Nobody adds a line for a new requirement: it comes
 # with its test.
 T-A11-02
-T-A11-06
 T-AGT-01
 T-AGT-02
 T-AGT-03
@@ -87,17 +86,14 @@ T-SES-07
 # (docs/spec/05, section 14.5, step 1), so this note stays until slice 14 there.
 T-SRC-02
 T-SRC-03
+# The parts of the steps 2b, 2c and 2d are in e2e/tests/mainPath/mainPath.spec.ts, without "view", which needs
+# the page P06. The later steps are not built.
 T-UIX-01
 # T-UIX-03 is written for the button, the other tab and "Back". The idle end and the sleep of a tab
 # come with the polling (E11-14). T-UIX-04 is written for a sample and for the paths of the app; each
 # page that shows a record needs it too.
 T-UIX-07
 T-UIX-08
-T-UPL-01
-T-UPL-02
-T-UPL-03
 T-UPL-05
-T-VCO-01
-T-VCO-02
 T-VCO-08
 T-VCO-10

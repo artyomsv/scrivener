@@ -178,6 +178,27 @@ class BuiltServiceTest {
         assertDoesNotStart(environment, "docvault.login.secret-file is too short");
     }
 
+    /** Without TLS, the secret of a client would be readable on the way. */
+    @Test
+    void theServiceDoesNotStartWithALoginWithoutTls() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.put("DOCVAULT_LOGIN_URL", "http://localhost:1/realms/TEST-realm");
+
+        assertDoesNotStart(environment, "\"failureCode\":\"login_address_not_valid\"");
+    }
+
+    /** Else nobody sees it before the first account waits for its end. */
+    @Test
+    void theServiceDoesNotStartWithAShortSecretForTheDeletionOfALogin() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        Path file =
+                Files.writeString(
+                        certificate.certificate().resolveSibling("short-accounts"), "TEST-short");
+        environment.put("DOCVAULT_ACCOUNTS_SECRET_FILE", file.toString());
+
+        assertDoesNotStart(environment, "\"failureCode\":\"accounts_secret_not_valid\"");
+    }
+
     @Test
     void theServiceDoesNotStartWithoutTheCorpusKey() throws Exception {
         Map<String, String> environment = environment(certificate, pools);
@@ -192,6 +213,25 @@ class BuiltServiceTest {
         environment.put("DOCVAULT_FEATURES_TEST_UNKNOWN", "false");
 
         assertDoesNotStart(environment, "\"failureCode\":\"feature_unknown\"");
+    }
+
+    /** Nobody could cancel a deletion that runs, and nothing would end it. */
+    @Test
+    void theFlagOfTheAccountDeletionStopsTheStart() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.put("DOCVAULT_FEATURES_ACCOUNT_DELETION", "true");
+
+        assertDoesNotStart(environment, "\"failureCode\":\"feature_not_ready\"");
+    }
+
+    /** Too short, no time and empty. Quarkus itself must not stop the start before our check. */
+    @ParameterizedTest
+    @ValueSource(strings = {"23h", "TEST", ""})
+    void aWrongWaitBeforeADeletionStopsTheStart(String wait) throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.put("DOCVAULT_RETENTION_DELETION_WAIT", wait);
+
+        assertDoesNotStart(environment, "\"failureCode\":\"deletion_wait_not_valid\"");
     }
 
     @Test

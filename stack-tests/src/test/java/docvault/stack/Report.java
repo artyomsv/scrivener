@@ -30,7 +30,7 @@ record Report(Set<Hit> hits, Set<Fault> faults) {
 
     /**
      * @param where for a packed part: its packing, its position in the bytes of the place or of the
-     *     part around it, and its header
+     *     part around it, the file of the place, and its header
      */
     record Fault(Place.Kind kind, String place, Reason reason, String where) {
         Fault(Place.Kind kind, String place, Reason reason) {

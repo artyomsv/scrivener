@@ -17,7 +17,7 @@ Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6
 | Known field with a bad value | 400 `invalid_field` with `fields`. A word that is not in its list is `not_allowed`; another form of an ID, a day or a time is `wrong_format` |
 | Missing value | The field is left out. In `PATCH`, a missing field means "no change" and `null` means "remove the value" |
 | Text | Trimmed, Unicode NFC, no control characters except line feed in notes and questions. Empty after the trim = missing |
-| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login` and `ui_locales=de` or `ui_locales=en`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
+| Query parameters | Only `offset`, `limit`, `after`, `active`, `confirm`, and for the deletion of a document or an upload `version`, `last` and `documents` (section 6). These are the names in `QueryRules.NAMES`. For the login path also `prompt=login` and `ui_locales=de` or `ui_locales=en`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
 | Compression | No compression of answers. A mix of secret and chosen text in one compressed answer can leak by its size |
 | Other origins | No CORS headers. A preflight `OPTIONS` gets 405 |
 | Request rate | Max 20 requests per second per user, short peak 60 (L24). Then 429 with `Retry-After`. Section 7.3 lists the other limits |
@@ -146,7 +146,7 @@ The browser makes a new key per user action and keeps it for retries of this act
 - A successful change answers with the new record. The browser needs no second request.
 - The values of a document have one common version (the value set).
 - `account` and unlock method labels have no version. The last change wins.
-- DELETE sends no version: a person who deletes a record wants it gone in each version.
+- DELETE sends no version: a person who deletes a record wants it gone in each version. **Two exceptions:** a document and an upload, because their deletion can take more along than the dialog said. The query holds what the person saw: `version`, and `last=true` or `last=false` for a document (is it the last one of its upload, so the scan goes too?), or `documents` for an upload (how many go). They are required in the OpenAPI file, and a missing one is 400 `invalid_field` with `required`. A difference gives `version_conflict`, and nothing goes. The dialog loads again. `confirm=frozen` does not replace this check.
 - A repeated decision with the same result and an old version also gives `version_conflict`. After the reload the user sees that it is done.
 
 ---
@@ -240,13 +240,14 @@ interface PublicConfig {
   appName: string; languages: ('de' | 'en')[]; version: string;    // version: of the release (11, section 11.4)
   features: string[];                               // names of the flags that are on
   limits: { fileBytes: number; filePages: number; filesPerUpload: number; parallelUploads: number;
-            idleSeconds: number; totalSeconds: number; warningSeconds: number };
+            idleSeconds: number; totalSeconds: number; warningSeconds: number };   // totalSeconds: no page reads it yet
 }
 interface Me {
   appState: 'ANONYMOUS' | 'NO_VAULT' | 'SETUP' | 'LOCKED' | 'OPEN' | 'CLOSING';
   roles: ('corpus-editor' | 'operator')[];
   language?: 'de' | 'en';
   loginMark?: string;                               // only with a login, see below
+  loginEndsAt?: Instant;                            // only with a login, see below
   name?: string; email?: string;                    // from the login token, not stored by the app
   idleEndsAt?: Instant; totalEndsAt?: Instant;      // only with a vault session, also in SETUP
   version: string;                                  // build of the service
@@ -284,7 +285,11 @@ interface SessionView {
 }
 ```
 
+`limits.totalSeconds` of `GET /api/public-config` has no reader in the product. Each page takes the real end from `totalEndsAt`. The field stays: this answer gets only additions (section 17), and a page that is open during an update can still read it.
+
 `loginMark` tells the page if this is still the login that it knows. It is made of SHA-256 over the text `docvault login mark v1`, the `sub` and the `sid`, with one zero byte between them: the first 16 bytes, base64url. It needs no key, because the `sid` of Keycloak is random. A renewal of the token and a fresh login (01, section 12.2) keep the `sid`, so they keep the mark. Another login or another person has another mark. The `sub` and the `sid` themselves never go to the page. The mark opens nothing. It is in no log, no table, no address and no storage of the browser: the page compares it only in memory.
+
+`loginEndsAt` is the latest end of this login: no vault session lasts longer, also not after a new unlock (01, section 10.3). The page needs it for the lock warning (08, section 14.1). The person can calculate the time of the own login from it. It says nothing else about the login: no token, no `sid`, no time of a renewal. Like all of `Me`, it is only in the answer for the person of this login, and in no log and no table. POST `/api/vault/activity` gives it too, because it answers with `Me`. `GET /api/changes` does not give it.
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
@@ -296,8 +301,8 @@ interface SessionView {
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |
 | GET `/api/account` | L | - | `AccountView` | - |
 | PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default. A field that is not there changes nothing, and neither does `language: null`, because the language has no default to go back to. The answer shows the limit that counts now, so never more than the maximum | `AccountView` | - |
-| POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
-| DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
+| POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`, and `dueAt` is now. Without: `PLANNED`, 7 days (L07). Both ways the account is `CLOSING` at once, and all vault sessions end (02, section 14.2). After a new login or with a check, the page sends a new `Idempotency-Key`: with an old key that worked, it only reads the account as it is now | `fresh_login_required` (no check, and login older than L06). `fresh_check_required`, `vault_locked`, and after a restart `method_list_damaged` and `vault_capacity_reached` (only with a check: such a request never falls back to the login). `state_conflict` (a deletion waits or runs already). `not_found` while the feature flag `account-deletion` is off |
+| DELETE `/api/account/deletion` | L | - | `AccountView`. Needs no unlock and no fresh login. Works also while the feature flag is off | `state_conflict` (already runs, or nothing is planned) |
 | POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
 | GET `/api/vault` | S | - | `VaultView` | `method_list_damaged`, `vault_capacity_reached` (both only when it opens the vault again after a restart, step 8 of the checks) |
 | PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `not_found` (a `personId` is no person of this vault), `state_conflict` (a removed person is still used by a document, see below) |
@@ -391,6 +396,8 @@ interface UploadView {
   problem?: string;                                           // failure code
   pageCount?: number; unreadablePages?: number[]; statement?: 'FOUND' | 'IMPORTED' | 'INVALID';
   documentIds: Uuid[]; jobs: JobView[]; createdAt: Instant;
+  contentDamaged?: true;                                      // the upload cannot be opened
+  oldKeyMissing?: true;                                       // the vault key for it is gone
 }
 interface UploadPage extends Page<UploadView> {
   progress: { finishedPages: number; knownPages: number; secondsLeft?: number };   // rule: part 05, section 3.7
@@ -412,7 +419,9 @@ interface DocumentView {
   duplicate?: { kind: 'SAME_FILE' | 'SAME_PAPER'; otherDocumentId: Uuid; decision?: 'SAME' | 'DIFFERENT' };
   inFrozenReturn: boolean; sharesUpload: boolean;             // other documents use the same file
   otherYears?: { documentId: Uuid; name: string; year: number }[];      // only for one document: part 05, section 17
-  createdAt: Instant;
+  createdAt: Instant;                                         // the time of its upload
+  contentDamaged?: true;                                      // the document or its upload cannot be opened
+  oldKeyMissing?: true;                                       // the vault key for one of them is gone
 }
 interface DocumentFilter {
   years?: number[]; noYear?: boolean; documentTypeIds?: string[]; noType?: boolean;
@@ -456,16 +465,16 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 | POST `/api/uploads` | V, **I** | `{ name, sizeBytes, mediaType }` | 201 `UploadView`, `RECEIVING` | `file_too_large`, `file_type_refused`, `too_many_files`, `vault_full` |
 | PUT `/api/uploads/{uploadId}/content` | V | Raw stream with `Content-Length` = `sizeBytes` | `UploadView`, `STORED` or `READING` | `file_too_large`, `file_type_refused`, `size_mismatch`, `state_conflict` (content is there), `vault_full` |
 | GET `/api/uploads` | V | `offset`, `limit` | `UploadPage`, newest first. All uploads that are not `READ` | - |
-| GET `/api/uploads/{uploadId}` | V | - | `UploadView` | - |
+| GET `/api/uploads/{uploadId}` | V | - | `UploadView` | `old_key_missing` |
 | POST `/api/uploads/{uploadId}/read` | V, **I** | `{}` | 202 `UploadView` | `state_conflict` (`RECEIVING`, `READING`, `SPLIT_REVIEW`, `BLOCKED`) |
-| DELETE `/api/uploads/{uploadId}` | V | `?confirm=frozen` | 204 | `used_in_frozen_return` |
+| DELETE `/api/uploads/{uploadId}` | V | `?version=2&documents=1`, and `&confirm=frozen` when needed | 204 | `used_in_frozen_return` |
 | GET `/api/uploads/{uploadId}/split-plan` | V | - | `SplitPlanView` | `state_conflict` (not `READ` or `SPLIT_REVIEW`, or only one page) |
 | POST `/api/uploads/{uploadId}/split-plan/decision` | V | `{ version?, decision: 'APPROVED' \| 'REJECTED', ranges?: Range[] }` | `UploadView` | `state_conflict` |
 | POST `/api/documents/query` | V | `DocumentQuery` | `DocumentPage` | - |
-| GET `/api/documents/{documentId}` | V | - | `DocumentView` | - |
-| PATCH `/api/documents/{documentId}` | V | `{ version, name?, documentTypeId?, year?, personId?, issuer? }`. Each sent field becomes `CHECKED`, also with the same value. `null` = there is none, for example no year | `DocumentView` | - |
-| DELETE `/api/documents/{documentId}` | V | `?confirm=frozen` | 204 | `used_in_frozen_return` |
-| GET `/api/documents/{documentId}/content` | V | - | Raw original file of the whole upload | - |
+| GET `/api/documents/{documentId}` | V | - | `DocumentView` | `old_key_missing` |
+| PATCH `/api/documents/{documentId}` | V | `{ version, name?, documentTypeId?, year?, personId?, issuer? }`. Each sent field becomes `CHECKED`, also with the same value. `null` = there is none, for example no year | `DocumentView` | `old_key_missing` |
+| DELETE `/api/documents/{documentId}` | V | `?version=1&last=true`, and `&confirm=frozen` when needed | 204 | `used_in_frozen_return` |
+| GET `/api/documents/{documentId}/content` | V | - | Raw original file of the whole upload | `old_key_missing`, `state_conflict` (`BLOCKED`) |
 | GET `/api/documents/{documentId}/pages/{page}/image` | V | - | Raw image | `not_found` (not read yet, or not a page of this document) |
 | GET `/api/documents/{documentId}/pages/{page}/text` | V | - | `PageText` | same |
 | GET `/api/documents/{documentId}/values` | V | - | `ValueSetView` | - |
@@ -479,10 +488,15 @@ Details:
 
 - **Announcement.** `name` in the answer is the cleaned name (part 05, section 3.3). `jobs` is missing until the first kind of job exists.
 - **Upload.** `POST` checks the announced data; `PUT` checks the first bytes (PDF, JPEG, PNG) before it writes anything to S3. If the stream breaks, the upload stays `RECEIVING` and the browser may send the whole content again within one hour (L18). There is no resume in the middle. `web` must pass this path without buffering to disk (part 09).
+- **List of uploads.** `progress` is missing until the first kind of job exists.
+- **List of documents, first form.** It has `offset`, `limit` and the default order. The last part of the order is the document ID. Two pages share or lose no document **only while nothing changes**: a new upload between two requests shows one document two times, and a deletion loses one. The list of uploads is the same. A page can also have fewer items than `limit` before the end: a document that goes while the page is read is not there. So the browser takes the end of the list from `total`, never from a short page. artyomsv/scrivener#421 ends this (T-DOC-07). A filter, `withCounts: true` and another order are refused with `filter`, `withCounts` or `sort` / `not_allowed` until the catalogue exists (E19). An empty `filter` and the default `sort` may be sent.
+- **Change of a document, first form.** It takes only `version` and `name`, and both are required. `documentTypeId`, `year`, `personId` and `issuer` are unknown fields until their marks exist (E21), so they give 400 `malformed_request`. The name has 1 to 200 characters (L23) and follows the rule for texts of section 1. It counts as given by a person also when it is the same as before (part 05, section 8.2). The version is compared before the content is opened. If the document or its upload does not open, the answer is the same as for GET, and nothing is written. If the vault got a new key while the request waited, the answer is `vault_locked` (02, rule R4).
+- **Fields that come later.** `reviewState` and `valuesToCheck` are missing until the service has the paths of the values, `inFrozenReturn` until a return can be frozen, and `otherYears` until the catalogue exists. The page then shows nothing for them, and never 0 or "no".
+- **Damaged document or upload.** A damaged content (the locked bytes or their data key do not open) does not stop a list: the answer is 200, and this item has `contentDamaged: true`. It keeps its place in the order and counts in `total`. A damaged upload has only `id`, `version`, `documentIds` and `createdAt`. It is in the list of uploads whatever its state was, because nobody knows it. A damaged document has only `id`, `version`, `sharesUpload` and `createdAt`. It has `sharesUpload` because a person can still delete it, and the dialog must say before whether the file goes too (section 6). If only its upload is damaged, the document misses `mediaType`, `sizeBytes` and `readingState`, and the rest is there. A document that somebody moved below another upload (part 02, section 10.1) counts as damaged. Its `createdAt` is then the time of the wrong upload, so its place in the order is wrong too. It can also make `sharesUpload` of good documents and `documentIds` of good uploads wrong, because these come from the readable column. A document that is deleted while the list is read is not in it, and it is not damaged. The technical log gets one line `record_content_damaged` per request and type, with the number and without an ID. `GET` of one such document or upload is 500 `internal_error`. An unknown format is no damage, so the answer is 500 `internal_error`: for documents only the page that has such a document or its upload, for uploads the whole list. An item with `oldKeyMissing: true` in place of `contentDamaged` has the same fields, but the vault key for it is gone (section 9.1). `GET` of one such document or upload gives `old_key_missing`, also when only the upload of the document has lost its key. The technical log gets `old_key_missing` with the type and the number.
 - **Split.** `ranges` must cover each page of the upload exactly once, in order. Else 400 with `ranges` / `not_allowed`. `REJECTED` keeps one document over all pages. `APPROVED` without `ranges` takes the proposal. `version` is missing only when no plan was stored.
 - **Values.** `value` is required for `CORRECT` and refused for the other actions. `RESTORE` takes `DISMISS` back. A `fieldId` that the pack does not know is `not_allowed`. For type `MONEY`, `money` is required.
 - **Page number** is the page of the upload, not of the document.
-- **Access log.** `GET /api/documents/{documentId}` writes `DOCUMENT_OPENED`, max once per document and vault session. The image, text and value paths write nothing.
+- **Access log.** `GET /api/documents/{documentId}` writes `DOCUMENT_OPENED`, max once per document and vault session. The service locks the row of the session first, so two requests at the same time write one line. A document that does not open writes none. `GET /api/documents/{documentId}/content` follows the same rule, and both paths share the one line: a download after the opening of the same document writes no second one. The line comes before the first byte, and without it no byte goes out. A refused download writes none (part 05, section 4). The image, text and value paths write nothing.
 
 ---
 
@@ -873,6 +887,7 @@ uploadList:
 |---|---|
 | `class` | `ID`, `BODY_ID`, `LIST`, `SELF`, `ROLE` or `PUBLIC` (part 10, section 6.2). It decides which requests are sent and which answers are right |
 | `path` | A value for each variable of the path. `{document}` stands for the ID of a new record of this kind. Not needed for `ROLE` |
+| `query` | The text after the `?`, for a path that needs one, for example `version=1&last=true`. It never has an ID |
 | `body` | A valid body, with such an ID in each field of the type UUID, also in a field that may be missing. Another field with the name of an ID needs a value, for example `documentTypeId` |
 | `mayChange` | Only for `SELF`: each field of the answer that is new in each call, for example a time or a new ID, with its reason. The test is red for a field that changes and is not here, and for a field that is here and does not change. Nobody compares the field itself, so the route also needs a test with two people: each answer has what belongs to its own person |
 

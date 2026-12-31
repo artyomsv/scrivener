@@ -5,6 +5,7 @@ import {
   wordsOutside,
 } from "../../fixtures/columnWords.ts";
 import { expect, test } from "../../fixtures/listeners.ts";
+import { takePicture } from "../../fixtures/picture.ts";
 import { turnOnSetup, VaultPaths } from "./setup.ts";
 
 const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
@@ -41,7 +42,7 @@ for (const language of ["en", "de"] as const) {
             if (words.length > 0) {
               found[`${String(width)} px, ${String(size)} %`] = words;
             }
-            await page.screenshot({
+            await takePicture(page, {
               path: path.join(
                 PICTURES,
                 `p02-words-${String(width)}-${String(size)}-${language}.png`,

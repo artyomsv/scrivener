@@ -5,17 +5,20 @@ import type { VaultActions } from "../../design/domain/LockState";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { useText } from "../../i18n/useText";
 import { lockNow } from "../lockNow";
-import { LockEverywhere } from "./LockEverywhere";
+import type { ShellParts } from "./loadShell";
 
 export interface VaultWork {
   actions: VaultActions;
   lock: (scope: LockScope) => void;
   /** The dialog of "Lock everywhere". */
-  question: ReactElement;
+  question: ReactElement | false;
 }
 
-/** What the buttons of LockState do. "Stay open" comes with its call: until then it is not shown. */
-export function useVaultActions(isOpen: boolean): VaultWork {
+/** What the buttons of LockState do. The ones for more time come from useLockWarning. */
+export function useVaultActions(
+  isOpen: boolean,
+  Question: ShellParts["LockEverywhere"] | undefined,
+): VaultWork {
   const client = useQueryClient();
   const text = useText();
   const { announce } = useAnnouncer();
@@ -52,8 +55,8 @@ export function useVaultActions(isOpen: boolean): VaultWork {
       },
     },
     lock,
-    question: (
-      <LockEverywhere
+    question: Question !== undefined && (
+      <Question
         isOpen={isAsked}
         onClose={() => {
           setAsked(false);

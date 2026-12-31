@@ -31,6 +31,15 @@ public class AccessLogDao {
              WHERE sub = current_setting('docvault.sub')
             """;
 
+    private static final String HAS =
+            """
+            SELECT EXISTS (
+              SELECT 1 FROM audit.access_log
+               WHERE log_user_id = (SELECT log_user_id FROM vault.app_user
+                                     WHERE sub = current_setting('docvault.sub'))
+                 AND action = ? AND record_id = ? AND session_id = ?)
+            """;
+
     private static final String COUNT =
             """
             SELECT count(*) FROM audit.access_log
@@ -60,6 +69,19 @@ public class AccessLogDao {
         if (added != 1) {
             throw new IllegalStateException("no line in the access log without a user");
         }
+    }
+
+    /** True when the user has a line of this action with this record and this session. */
+    public boolean has(Tx tx, AccessEvent event) {
+        return tx.one(
+                        HAS,
+                        statement -> {
+                            statement.setString(1, event.action().name());
+                            statement.setObject(2, event.recordId().orElseThrow());
+                            statement.setObject(3, event.sessionId().orElseThrow());
+                        },
+                        row -> row.getBoolean(1))
+                .orElseThrow();
     }
 
     /** The newest line first. */

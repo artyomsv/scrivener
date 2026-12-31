@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { LiveRegions } from "../../design/primitives/LiveRegions";
 import { i18n } from "../../i18n/i18n";
 import { renderWithText } from "../../test/renderWithText";
 import { readPreference, storePreference } from "../preferences";
@@ -15,9 +16,11 @@ function stops(): Element[] {
 describe.each(["welcome", "public"] as const)("the frame %s", (kind) => {
   it("starts with the skip link, which goes to the page", async () => {
     await renderWithText(
-      <AppFrame kind={kind}>
-        <button>TEST</button>
-      </AppFrame>,
+      <LiveRegions>
+        <AppFrame kind={kind}>
+          <button>TEST</button>
+        </AppFrame>
+      </LiveRegions>,
       "en",
     );
     const skip = screen.getByRole("link", { name: "Skip to content" });
@@ -31,9 +34,11 @@ describe.each(["welcome", "public"] as const)("the frame %s", (kind) => {
 
 it("the welcome page has nothing between the skip link and the page", async () => {
   await renderWithText(
-    <AppFrame kind="welcome">
-      <button>TEST</button>
-    </AppFrame>,
+    <LiveRegions>
+      <AppFrame kind="welcome">
+        <button>TEST</button>
+      </AppFrame>
+    </LiveRegions>,
     "en",
   );
   expect(stops()[1]).toBe(screen.getByRole("button", { name: "TEST" }));
@@ -41,7 +46,12 @@ it("the welcome page has nothing between the skip link and the page", async () =
 });
 
 it("the public header has the start, the privacy page and the language", async () => {
-  await renderWithText(<AppFrame kind="public">TEST</AppFrame>, "en");
+  await renderWithText(
+    <LiveRegions>
+      <AppFrame kind="public">TEST</AppFrame>
+    </LiveRegions>,
+    "en",
+  );
   const links = screen.getAllByRole("link");
   expect(links.map((link) => link.getAttribute("href"))).toEqual([
     "#main",

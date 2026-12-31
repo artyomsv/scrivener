@@ -48,6 +48,9 @@ final class PackedPart {
     /** Where it starts in the bytes of its stream. */
     private final long at;
 
+    /** The file of the place in which it starts. */
+    private final String file;
+
     /** The first bytes after the header of a certain part. */
     private final byte[] start = new byte[START];
 
@@ -73,6 +76,7 @@ final class PackedPart {
         this.findings = findings;
         this.repeated = repeated;
         this.at = at;
+        this.file = findings.file();
     }
 
     int foreign() {
@@ -109,7 +113,9 @@ final class PackedPart {
         if (end == Packing.MORE) {
             return header.length < LONGEST_HEADER || stop(faultIfCertain());
         }
-        if (packing == Packing.ZIP && !isDeflated()) {
+        // One that is not certain is unpacked too, whatever its method says: nothing is hidden by
+        // it.
+        if (packing == Packing.ZIP && certain && !isDeflated()) {
             return false;
         }
         inflater = findings.inflater(packing);
@@ -214,7 +220,7 @@ final class PackedPart {
 
     private void fault(Reason reason) {
         if (!repeated) {
-            findings.fault(reason, packing + " at " + at + ", header " + headerText());
+            findings.fault(reason, packing + " at " + at + file + ", header " + headerText());
         }
     }
 
