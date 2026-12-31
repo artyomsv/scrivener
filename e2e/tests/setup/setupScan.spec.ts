@@ -115,6 +115,18 @@ test(
 
     await press(page, "Scan the code");
     await expect.poll(() => loaded.length).toBeGreaterThan(0);
+    // The start file runs already. A link to it makes WebKit load it a second time, and WebKit writes
+    // a line about it 3 seconds later, when this test is over.
+    const again = await page.evaluate(() => {
+      const start = document.querySelector<HTMLScriptElement>(
+        "script[type=module]",
+      )?.src;
+      if (start === undefined) throw new Error("No start file");
+      return [...document.querySelectorAll("link")].filter(
+        ({ href }) => href === start,
+      ).length;
+    });
+    expect(again).toBe(0);
     if (browserName === "chromium") {
       // Our Permissions-Policy lets the page ask. Else the sentence is the one for a refused camera.
       await expect(page.getByRole("main")).toContainText(
