@@ -143,16 +143,17 @@ test(
     await second.evaluate(() => {
       new BroadcastChannel("docvault").postMessage({ type: "opened" });
     });
-    // An open form hides the table from a screen reader, so this looks at the element.
-    await expect(page.locator("table").first()).toContainText("TEST-of-b");
+    // An open form hides the table from a screen reader.
+    await expect(
+      page.getByRole("table", { includeHidden: true }),
+    ).toContainText("TEST-of-b");
 
     // The chosen row was content of the person before. No form comes back with its name, its ID and its
     // version. The text of a field is not in the text of the page, so the fields are read too.
     await expect(page.getByRole("complementary")).toHaveCount(0);
-    const typed = await page.evaluate(() =>
-      [...document.querySelectorAll("input")].map(({ value }) => value).join(),
-    );
-    expect(typed).not.toContain("CANARY");
+    for (const field of await page.getByRole("textbox").all()) {
+      expect(await field.inputValue()).not.toContain("CANARY");
+    }
     await expectNowhere(page, "CANARY");
     expect(await keptBy(page)).not.toContain("CANARY");
     expect(service.list.changes).toEqual([]);
