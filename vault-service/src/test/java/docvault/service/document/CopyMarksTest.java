@@ -77,7 +77,47 @@ class CopyMarksTest {
 
     @AfterEach
     void closeTheVaults() {
+        CopyMarks.onlyFirstPart = false;
         TestPlaces.free(vaults);
+    }
+
+    /** Trial, never merge: the message has the times. */
+    @Test
+    void measure() throws Exception {
+        List<String> small = new java.util.ArrayList<>();
+        for (int number = 0; number < 12; number++) {
+            small.add(UploadRows.documentOf(users, sub, browser.stored()));
+        }
+        StringBuilder times = new StringBuilder();
+        int made = 0;
+        for (int wanted : List.of(0, 1_000, 4_900)) {
+            String first = small.removeFirst();
+            int from = made;
+            users.asUser(
+                    sub,
+                    tx -> {
+                        for (int number = from; number < wanted; number++) {
+                            String paper = number % 100 == 0 ? first : UUID.randomUUID().toString();
+                            UploadRows.addDocument(
+                                    tx,
+                                    UploadRows.add(tx, ReadingState.READ),
+                                    Optional.of(sameFileAs(paper)));
+                        }
+                        return wanted;
+                    });
+            made = wanted;
+            for (int round = 0; round < 3; round++) {
+                times.append(timeOf(wanted + " documents", small.removeFirst()));
+            }
+            times.append(timeOf(wanted + " documents, with copies", first));
+        }
+        assertEquals("", times.toString());
+    }
+
+    private String timeOf(String name, String document) throws Exception {
+        long start = System.nanoTime();
+        assertGone(browser.deleteDocument(document, 1, true));
+        return name + ": " + (System.nanoTime() - start) / 1_000_000 + " ms; ";
     }
 
     @Test
@@ -131,6 +171,7 @@ class CopyMarksTest {
         String first = UploadRows.documentOf(users, sub, browser.stored());
         UploadId upload = new UploadId(UUID.fromString(browser.stored()));
         int copies = CopyMarks.PART + 1;
+        CopyMarks.onlyFirstPart = true;
         users.asUser(
                 sub,
                 tx -> {

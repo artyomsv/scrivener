@@ -36,7 +36,7 @@ final class MarkMoves {
 
         /** Empty also when the user said that it is another paper. */
         private Optional<DocumentId> first() {
-            return mark.filter(found -> !isDifferent(found))
+            return mark.filter(found -> fault == 2 || !isDifferent(found))
                     .map(found -> new DocumentId(found.otherDocumentId()));
         }
     }
@@ -44,12 +44,20 @@ final class MarkMoves {
     /** What decides which copy takes the place. An upload that is BLOCKED has no rank. */
     record Rank(boolean isRead, Instant uploadedAt) {}
 
-    /** Compares as PostgreSQL does it. UUID.compareTo has a sign and gives another order. */
-    private static final Comparator<DocumentId> BY_ID =
-            Comparator.comparing(id -> id.value().toString());
+    /** Trial, never merge: the number of the planted fault that is on. 0 is none. */
+    static volatile int fault;
 
+    // Fault 8: the order with a sign.
+    private static final Comparator<DocumentId> BY_ID =
+            (one, other) ->
+                    fault == 8
+                            ? one.value().compareTo(other.value())
+                            : one.value().toString().compareTo(other.value().toString());
+
+    // Fault 6: an unread copy goes before a read one. Fault 10: the upload time is ignored.
     private static final Comparator<Rank> READ_FIRST =
-            Comparator.comparing((Rank rank) -> !rank.isRead()).thenComparing(Rank::uploadedAt);
+            Comparator.comparing((Rank rank) -> fault != 6 && !rank.isRead())
+                    .thenComparing(rank -> fault == 10 ? Instant.EPOCH : rank.uploadedAt());
 
     private final Map<DocumentId, Paper> papers = new HashMap<>();
     private final Set<DocumentId> gone;
@@ -67,7 +75,7 @@ final class MarkMoves {
         this.gone = Set.copyOf(gone);
         all.forEach(paper -> papers.put(paper.id(), paper));
         for (Paper paper : all) {
-            if (!gone.contains(paper.id()) && paper.mark().isPresent()) {
+            if ((fault == 7 || !gone.contains(paper.id())) && paper.mark().isPresent()) {
                 sort(paper, paper.mark().get());
             }
         }
@@ -78,7 +86,7 @@ final class MarkMoves {
         if (!gone.contains(other)) {
             return;
         }
-        if (isDifferent(mark)) {
+        if (fault != 5 && isDifferent(mark)) {
             different.add(paper);
         } else {
             copies.computeIfAbsent(endOf(other), end -> new ArrayList<>()).add(paper);
@@ -90,6 +98,9 @@ final class MarkMoves {
      * the last one that goes. For a circle it is the smallest ID in it.
      */
     private DocumentId endOf(DocumentId start) {
+        if (fault == 1) {
+            return start;
+        }
         List<DocumentId> way = new ArrayList<>();
         DocumentId here = start;
         while (gone.contains(here) && !way.contains(here)) {
@@ -142,6 +153,9 @@ final class MarkMoves {
     }
 
     private static Optional<DocumentId> bestOf(List<Paper> group, Map<UploadId, Rank> ranks) {
+        if (fault == 9 && group.stream().noneMatch(paper -> ranks.containsKey(paper.upload()))) {
+            return group.stream().map(Paper::id).min(BY_ID);
+        }
         return group.stream()
                 .filter(paper -> ranks.containsKey(paper.upload()))
                 .min(
@@ -152,6 +166,16 @@ final class MarkMoves {
 
     /** Without a decision: the answer of the user was about the paper that is gone. */
     private static Optional<Duplicate> named(Paper paper, DocumentId first) {
+        if (fault == 3) {
+            return Optional.empty();
+        }
+        if (fault == 4) {
+            return paper.mark()
+                    .filter(mark -> !paper.id().equals(first))
+                    .map(mark ->
+                            new Duplicate(
+                                    mark.kind(), first.value(), mark.decision(), mark.decidedAt()));
+        }
         return paper.mark()
                 .filter(mark -> !paper.id().equals(first))
                 .map(mark ->

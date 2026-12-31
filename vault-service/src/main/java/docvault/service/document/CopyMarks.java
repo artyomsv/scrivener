@@ -39,6 +39,9 @@ class CopyMarks {
     /** The most documents of one question. Their closed content is not in memory all at once. */
     static final int PART = 500;
 
+    /** Trial, never merge: only the first part is read while this is on. */
+    static volatile boolean onlyFirstPart;
+
     private static final DocumentFormat DOCUMENT = new DocumentFormat();
     private static final UploadFormat UPLOAD = new UploadFormat();
     private static final DocumentId BEFORE_ALL = new DocumentId(new UUID(0, 0));
@@ -103,7 +106,7 @@ class CopyMarks {
                                 document.uploadId(),
                                 content.flatMap(DocumentContentV1::duplicate)));
             }
-        } while (part.size() == PART);
+        } while (part.size() == PART && !onlyFirstPart);
         return papers;
     }
 
@@ -117,7 +120,6 @@ class CopyMarks {
                 damage.count++;
             }
             content.map(UploadContentV1::readingState)
-                    .filter(state -> state != ReadingState.BLOCKED)
                     .ifPresent(state ->
                             ranks.put(
                                     new UploadId(upload.record().id()),
@@ -136,14 +138,14 @@ class CopyMarks {
      */
     private static <T> Optional<T> ifItOpens(Supplier<OpenedRecord<T>> record) {
         try {
-            return record.get().content();
+            return Optional.of(record.get().orRefuse());
         } catch (Refusal e) {
-            if (e.code() != ErrorCode.INTERNAL_ERROR) {
+            if (e.code() == ErrorCode.INTERNAL_ERROR) {
                 throw e;
             }
             return Optional.empty();
         } catch (ContentRefusedException e) {
-            return Optional.empty();
+            throw e;
         }
     }
 
