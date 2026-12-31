@@ -1,6 +1,7 @@
 package docvault.service.account;
 
 import io.quarkus.security.identity.SecurityIdentity;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import org.eclipse.microprofile.jwt.Claims;
@@ -41,6 +42,16 @@ public record Login(
                         isByPassword(token),
                         text(token, "name"),
                         text(token, Claims.email.name())));
+    }
+
+    /**
+     * No session of the vault lasts longer (docs/spec/01, section 10.3). Keycloak can end the login
+     * before this time, for example at a logout.
+     *
+     * @param longest docvault.session.login-max
+     */
+    public Instant endsAt(Duration longest) {
+        return at.plus(longest);
     }
 
     private static boolean isByPassword(JsonWebToken token) {

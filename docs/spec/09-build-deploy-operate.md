@@ -535,7 +535,7 @@ http {
 - Scripts, styles and HTML are compressed with gzip. Answers of `/api` are not: the size of a compressed answer can show parts of its content.
 - All headers stand on one level, `http`. nginx drops them where a server or a location adds a header of its own. `ci/test-web.sh` and `ci/test-web-proxy.sh` (T-OPS-10) compare them with the table below.
 - **Headers on `/api`:** part 03, section 1, lists those that the service sets. `web` adds each header of the table below that the answer does not have. So no header comes twice, the strict policy of the service wins, and an answer without the headers of the service gets those of `web`.
-- **No file:** `ci/test-web-proxy.sh` sends 50,000,000 bytes slowly in both directions, and reads all open files and `/tmp` of the container again and again (first part of T-UPL-02).
+- **No file:** `ci/test-web-proxy.sh` sends 50,000,000 bytes slowly in both directions, and reads all open files and `/tmp` of the container again and again (first part of T-UPL-02). The second part, with `vault-service` behind `web`, is in part 10, section 8.
 
 Headers of all answers of `web` itself, also of error pages.
 
@@ -1597,7 +1597,6 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Browser with a local CA. Chromium in CI trusts it (`ci/test-browser-frame.sh`). Open: a password app on such a page ([record](../spikes/spike-1-vault-code.md)) | Spike 1, slice B08 |
 | SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
-| No file with a body of 50 MB in `vault-service` behind `web`, as an upload and as a download. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`). The stack test sends 6 MB and searches during the upload. It also downloads 6 MB, but no search during a download can see a file there: this needs a file that is larger than the buffers of the connections (part 10, section 8). Also open for the download: an answer that is cut behind `web` | Second part of T-UPL-02, E12-19 |
 | PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The steps for Windows from the first to the last: the build in WSL 2, and a browser with the local CA. The stack itself works on Docker Desktop, tried by hand on 25.12.2026 | Follow the steps by hand on Windows |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |

@@ -76,7 +76,8 @@ class MeTest {
         JsonObject expected =
                 new JsonObject(
                         """
-                        {"appState": "NO_VAULT", "roles": [], "language": "en", "version": "local"}
+                        {"appState": "NO_VAULT", "roles": [], "language": "en", "version": "local",
+                         "loginEndsAt": "1970-01-01T10:00:00Z"}
                         """);
         JsonObject first = browser.me();
         String logUserId = users.logUserIdOf(sub);
@@ -203,6 +204,22 @@ class MeTest {
                 () -> assertEquals(new JsonArray(), array(TestBrowser.open().get(PROBE, foreign))));
     }
 
+    /**
+     * The end of the login is its time plus docvault.session.login-max. A fresh login keeps the sid
+     * and has a new time (docs/spec/01, section 12.2), so it is the same login with a later end.
+     */
+    @Test
+    void theEndOfTheLoginComesFromItsTime() throws Exception {
+        String claims = TestBrowser.person(users.add(), SID) + ", \"auth_time\": ";
+
+        JsonObject before = TestBrowser.open().logIn(claims + 1000, "").me();
+        JsonObject fresh = TestBrowser.open().logIn(claims + 4600, "").me();
+
+        assertEquals("1970-01-01T10:16:40Z", before.getString("loginEndsAt"));
+        assertEquals("1970-01-01T11:16:40Z", fresh.getString("loginEndsAt"));
+        assertEquals(takeMark(before), takeMark(fresh));
+    }
+
     /** The isolation case of this path. A has all that B does not have. */
     @Test
     void userBGetsNothingOfUserA() throws Exception {
@@ -210,15 +227,18 @@ class MeTest {
         String b = users.add();
         String claims =
                 TestBrowser.person(a, "TEST-sid-a")
-                        + ", \"name\": \"TEST-name-a\", \"email\": \"TEST-a@example.invalid\"";
+                        + ", \"name\": \"TEST-name-a\", \"email\": \"TEST-a@example.invalid\""
+                        + ", \"auth_time\": 1000";
         TestBrowser browserOfA = TestBrowser.open().logIn(claims, "\"operator\"");
         browserOfA.me();
         users.change(a, "de", UserState.ACTIVE);
         users.addVault(a, "ACTIVE");
         JsonObject before = browserOfA.me();
         assertEquals("LOCKED", before.getString("appState"));
+        assertEquals("1970-01-01T10:16:40Z", before.getString("loginEndsAt"));
 
-        TestBrowser browserOfB = TestBrowser.open().logIn(TestBrowser.person(b, "TEST-sid-b"), "");
+        String claimsOfB = TestBrowser.person(b, "TEST-sid-b") + ", \"auth_time\": 2000";
+        TestBrowser browserOfB = TestBrowser.open().logIn(claimsOfB, "");
         JsonObject answer =
                 new JsonObject(
                         TestBrowser.okay(
@@ -229,7 +249,8 @@ class MeTest {
         assertEquals(
                 new JsonObject(
                         """
-                        {"appState": "NO_VAULT", "roles": [], "language": "en", "version": "local"}
+                        {"appState": "NO_VAULT", "roles": [], "language": "en", "version": "local",
+                         "loginEndsAt": "1970-01-01T10:33:20Z"}
                         """),
                 answer);
         assertEquals(400, browserOfB.get(ME + "?sub=" + a).statusCode());
