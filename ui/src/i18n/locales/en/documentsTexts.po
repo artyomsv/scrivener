@@ -298,11 +298,11 @@ msgstr "Delete this file?"
 
 #. js-lingui-explicit-id
 msgid "documents.delete_last"
-msgstr "The file, its text and its values are deleted. Backups keep locked copies for max 35 days, or longer when the backup job stops."
+msgstr "The file, its text and its values are deleted. Backups keep locked copies for max 35 days."
 
 #. js-lingui-explicit-id
 msgid "documents.delete_shared"
-msgstr "The document, its text and its values are deleted. Backups keep locked copies for max 35 days, or longer when the backup job stops."
+msgstr "The document, its text and its values are deleted. Backups keep locked copies for max 35 days."
 
 #. js-lingui-explicit-id
 msgid "documents.delete_scan_stays"
@@ -314,11 +314,11 @@ msgstr "This is the last document of the scan. The original scan is deleted too.
 
 #. js-lingui-explicit-id
 msgid "documents.delete_file"
-msgstr "The file is deleted. It never became a document. Backups keep locked copies for max 35 days, or longer when the backup job stops."
+msgstr "The file is deleted. It never became a document. Backups keep locked copies for max 35 days."
 
 #. js-lingui-explicit-id
 msgid "documents.delete_file_documents"
-msgstr "{count, plural, one {The file and its document are deleted, with its text and its values.} other {The file and its # documents are deleted, with their texts and their values.}} Backups keep locked copies for max 35 days, or longer when the backup job stops."
+msgstr "{count, plural, one {The file and its document are deleted, with its text and its values.} other {The file and its # documents are deleted, with their texts and their values.}} Backups keep locked copies for max 35 days."
 
 #. js-lingui-explicit-id
 msgid "documents.delete_old_key"
