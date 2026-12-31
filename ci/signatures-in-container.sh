@@ -94,7 +94,16 @@ run() { # word for the script. Prints its output and its exit code
   # A faulty "daily" can load again and again without a pause.
   PATH="$tools:$PATH" /usr/bin/timeout --kill-after 5 20 bash "$job" "$1" >/tmp/output 2>&1 || code=$?
   cat /tmp/output >>/tmp/all-output
-  echo "$(cat /tmp/output) exit $code" | xargs
+  echo "$(cat /tmp/output) exit $code" | in_one_line
+}
+
+# Not xargs: it ends with an error at a single quote, and a job that is stopped can write one.
+in_one_line() { tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//'; }
+
+test_quote() {
+  local job=/tmp/quote.sh
+  printf 'echo "TEST one \x27 quote"\necho "  TEST next"\n' >"$job"
+  same "a single quote in an output is only a sign" "TEST one ' quote TEST next exit 0" "$(run once)"
 }
 
 in_use() { tail -q -c +513 "$root"/current/*.cvd 2>/dev/null | uniq | xargs; }
@@ -265,6 +274,7 @@ test_daily() {
 
 make_tools
 : >/tmp/all-output
+test_quote
 test_good
 test_age
 test_stopped
