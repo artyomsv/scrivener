@@ -157,7 +157,7 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 
 P04 is in `start`, because it is the first page after each unlock. When a chunk cannot be loaded (for example after an update of the app), the route boundary shows "A new version is available" with the button "Load again". It reloads once. It never reloads by itself, because unsaved input would be lost.
 
-**The shell comes before the first page.** A person without a login needs none of `shellParts`, so it is not in `start`. `app/shell/loadShell.ts` asks for it together with the first `GET /api/me`, on each page that needs a login. No page of a logged-in person shows before it is there: until then the page says that it loads, and it has no button. So "Lock now", "Lock everywhere" and the warning never wait for a file when somebody needs them, and nobody has typed anything yet when the file is missing. Then the boundary of the root shows X5, here with "Lock now" too, because the vault can be open. The lock at the end time, the lock of the other tabs and the lock call are in `start`. P01 and P31 do not ask for the file as long as nobody is logged in.
+**The shell comes before the first page.** A person without a login needs none of `shellParts`, so it is not in `start`. `app/main.tsx` asks for it together with the texts of the language when the first page needs a login, and `AppLayout` before each later one. No page of a logged-in person shows before it is there: until then the page says that it loads, and it has no button. So "Lock now", "Lock everywhere" and the warning never wait for a file when somebody needs them, and nobody has typed anything yet when the file is missing. Then the boundary of the root shows X5, here with "Lock now" too, because the vault can be open. The lock at the end time, the lock of the other tabs and the lock call are in `start`. P01 and P31 do not ask for the file as long as nobody is logged in.
 
 ### 2.5 Error boundaries
 
@@ -1724,7 +1724,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 
 | Item | Budget |
 |---|---|
-| `start` chunk with one language, compressed JavaScript | 200 kB. 187 kB on 26.12.2026, after the texts of `setup` and `unlock` left it (196 kB before) |
+| `start` chunk with one language, compressed JavaScript | 200 kB. 165 kB on 31.12.2026, after the shell of a logged-in person left it (199 kB before) |
 | Each other chunk, compressed | 60 kB; `setup` 80 kB because of the QR code |
 | All CSS, compressed | 40 kB |
 | Fonts | max 3 files, 150 kB, from our origin: Archivo (Latin with the width axis, more Latin letters without it) and Martian Mono (Latin) |
@@ -1739,7 +1739,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 | Page cleared after a lock | 1 s |
 | Polling | max 1 request per 3 s, 0 in a hidden tab |
 
-CI fails if a chunk is over its budget: `ui/scripts/checkBudgets.ts` reads each production build (T-PER-07). It counts with the gzip level of `web/nginx.conf`. The start is `theme.js`, the first module, all modules that it imports at once, and the larger of the two languages. The script also refuses a source map and a file without a hash in its name, except `index.html`, `theme.js` and the licence texts. The other numbers are measured in part 10 and reported, not guessed.
+CI fails if a chunk is over its budget: `ui/scripts/checkBudgets.ts` reads each production build (T-PER-07). It counts with the gzip level of `web/nginx.conf`. The start is `theme.js`, the first module, all modules that it imports at once, and the larger of the two languages. The script also refuses a source map and a file without a hash in its name, except `index.html`, `theme.js` and the licence texts. The build also prints how much each library and each folder of ours needs in the start, so a person sees early what fills it (`ui/scripts/startParts.ts`). These numbers are only a help: each part is compressed alone. The other numbers are measured in part 10 and reported, not guessed.
 
 ---
 

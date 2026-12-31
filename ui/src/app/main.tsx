@@ -18,7 +18,8 @@ import { ROOT_HANDLERS } from "./errors/supportFacts";
 import { lockNow } from "./lockNow";
 import { listenForLocks } from "./pageLockEvents";
 import { readPreference } from "./preferences";
-import { AppPages, jumpWith, makeRouter } from "./router";
+import { AppPages, jumpWith, makeRouter, needsLogin } from "./router";
+import { loadShell } from "./shell/loadShell";
 import { orStartHelp } from "./startHelp";
 import { registerStartReactions } from "./startReactions";
 import { watchActivity } from "./watchActivity";
@@ -36,6 +37,8 @@ async function start(container: HTMLElement): Promise<void> {
   connectSession({ openPeriod });
   dropBrokenPath();
   const router = makeRouter();
+  // Together with the texts, so the first page of a logged-in person does not wait longer.
+  if (needsLogin(router)) void loadShell();
   registerStartReactions(queryClient, jumpWith(router));
   listenForLocks(queryClient);
   watchServer(queryClient);
