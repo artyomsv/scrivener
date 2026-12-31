@@ -11,7 +11,7 @@ import {
   isPageOpen,
   lockPage,
 } from "../session/lockPage";
-import { dropPendingFiles } from "../session/pendingFiles";
+import { dropFilesAtLogout } from "../session/filesAtLogout";
 import {
   dropReturnPath,
   isPathOf,
@@ -42,7 +42,7 @@ function leave(client: QueryClient): void {
   holdForLogout();
   lockPage(client, "OTHER_TAB");
   dropReturnPath();
-  dropPendingFiles();
+  dropFilesAtLogout();
   if (isOpenToAll) {
     if (path === "/welcome") keepStartReason("LOGIN_ENDED");
     loadAgain();

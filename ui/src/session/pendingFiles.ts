@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { type ApiError, ApiFault } from "../api/apiError";
 import { clearAtLock } from "../api/openedData";
 import { OtherLogin, requireOwner, takeOwner } from "./fileOwner";
+import { onLogout } from "./filesAtLogout";
 import { lockedPage, watchLockedPage } from "./lockedPage";
 import { openPeriod } from "./openPeriod";
 import { needsRest, pause, type Sending, sendUntilThere } from "./sendFile";
@@ -226,6 +227,7 @@ export function dropPendingFiles(): void {
   isOtherLogin = false;
   dropAll();
 }
+onLogout(dropPendingFiles);
 
 function dropFilesOfOtherLogin(): void {
   if (files.length > 0) isOtherLogin = true;
