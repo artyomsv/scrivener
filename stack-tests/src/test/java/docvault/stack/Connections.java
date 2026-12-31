@@ -31,11 +31,15 @@ final class Connections {
 
     /**
      * Without this, Linux once took 41 MB of a download into the buffers, so the service had ended
-     * before the search. A container may not change it by itself. So a helper in its network does
-     * it, with no other right. It is over when the container stops.
+     * before the search. A stopped storage must also leave a part of a file with the service. A
+     * container may not change it by itself. So a helper in its network does it. It runs as user 0
+     * with only the right NET_ADMIN, without the profile of AppArmor, and with "systempaths" open:
+     * else Docker keeps /proc/sys read-only. It has no folder of the container. The setting is over
+     * when the container stops.
      */
     static void limitTheBuffers(Containers stack) throws IOException {
-        for (String container : List.of(stack.web(), stack.service())) {
+        String image = Docker.imageOf(stack.web());
+        for (String container : List.of(stack.web(), stack.service(), stack.storage())) {
             Docker.run(
                     "run",
                     "--rm",
@@ -46,7 +50,7 @@ final class Connections {
                     "--security-opt=apparmor=unconfined",
                     "--security-opt=systempaths=unconfined",
                     "--entrypoint=sh",
-                    Docker.imageOf(container),
+                    image,
                     "-euc",
                     LIMIT);
         }

@@ -41,19 +41,7 @@ final class OpenDownload implements AutoCloseable {
     OpenDownload(String address, String path, String cookies)
             throws IOException, GeneralSecurityException {
         URI app = URI.create(Stack.APP);
-        // nosemgrep: unencrypted-socket it changes to TLS before it sends data
-        Socket line = new Socket();
-        line.setReceiveBufferSize(BUFFER);
-        line.setSoTimeout(Math.toIntExact(Stack.LIMIT.toMillis()));
-        line.connect(new InetSocketAddress(address, app.getPort()));
-        socket =
-                (SSLSocket)
-                        Stack.context()
-                                .getSocketFactory()
-                                .createSocket(line, app.getHost(), app.getPort(), true);
-        SSLParameters rules = socket.getSSLParameters();
-        rules.setEndpointIdentificationAlgorithm("HTTPS");
-        socket.setSSLParameters(rules);
+        socket = connect(address);
         String request =
                 String.join(
                         "\r\n",
@@ -73,7 +61,27 @@ final class OpenDownload implements AutoCloseable {
         length = Long.parseLong(found.group(1));
     }
 
-    private static String head(InputStream answer) throws IOException {
+    /** A connection to web, which must show the name of the app. */
+    static SSLSocket connect(String address) throws IOException, GeneralSecurityException {
+        URI app = URI.create(Stack.APP);
+        // nosemgrep: unencrypted-socket it changes to TLS before it sends data
+        Socket line = new Socket();
+        line.setReceiveBufferSize(BUFFER);
+        line.setSoTimeout(Math.toIntExact(Stack.LIMIT.toMillis()));
+        line.connect(new InetSocketAddress(address, app.getPort()));
+        SSLSocket socket =
+                (SSLSocket)
+                        Stack.context()
+                                .getSocketFactory()
+                                .createSocket(line, app.getHost(), app.getPort(), true);
+        SSLParameters rules = socket.getSSLParameters();
+        rules.setEndpointIdentificationAlgorithm("HTTPS");
+        socket.setSSLParameters(rules);
+        return socket;
+    }
+
+    /** In small letters. */
+    static String head(InputStream answer) throws IOException {
         StringBuilder head = new StringBuilder();
         while (head.indexOf("\r\n\r\n") < 0) {
             int next = answer.read();

@@ -15,6 +15,10 @@ import java.util.concurrent.atomic.AtomicLong;
  * A file on a slow line. It gives its first part at once, and then 1 MiB each second. Meanwhile a
  * search can look at the programs on the way. The last MiB waits until the search has ended, so a
  * slow search never meets a file that is through. After {@link #goOn} the rest comes at full speed.
+ *
+ * <p>How long the last MiB can wait depends on the way. The service gives up an upload without a
+ * new byte after 30 s, and then the test is red. It has no such limit for a download that nobody
+ * reads: it waits for its client.
  */
 final class SlowStream extends FilterInputStream {
 
