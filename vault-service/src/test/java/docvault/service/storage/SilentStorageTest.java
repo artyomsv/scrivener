@@ -12,7 +12,6 @@ import docvault.arch.Covers;
 import docvault.service.storage.SilentStore.Way;
 import docvault.service.storage.TestFiles.Owner;
 import docvault.service.web.ErrorCode;
-import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -22,7 +21,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -31,7 +29,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -73,7 +70,7 @@ class SilentStorageTest {
             writer.interrupt();
 
             assertThrows(TimeoutException.class, () -> write.get(11, TimeUnit.SECONDS));
-            assertTrue(content.given.get() < SIZE, "a part is left");
+            assertTrue(content.given() < SIZE, "a part is left");
             write.get(10, TimeUnit.SECONDS);
         }
     }
@@ -154,7 +151,7 @@ class SilentStorageTest {
     void theWaitForThePersonDoesNotCount() throws Exception {
         try (SilentStore server = new SilentStore(Way.GOOD);
                 S3ObjectStore store = server.open(Duration.ofSeconds(1))) {
-            put(store, new SlowZeros(SIZE, Duration.ofSeconds(3)));
+            put(store, new Zeros.Slow(SIZE, Duration.ofSeconds(3)));
         }
     }
 
@@ -236,75 +233,5 @@ class SilentStorageTest {
         ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class)
                 .dumpThreads(dump.toString(), ThreadDumpFormat.TEXT_PLAIN);
         return Files.readString(dump).contains("\"" + WATCH + "\"");
-    }
-
-    /** A content that costs no time. It counts what the client took. */
-    private static final class Zeros extends InputStream {
-
-        private final long size;
-        private final AtomicLong given = new AtomicLong();
-
-        Zeros(long size) {
-            this.size = size;
-        }
-
-        @Override
-        public int read() {
-            return read(new byte[1], 0, 1) == -1 ? -1 : 0;
-        }
-
-        @Override
-        public int read(byte[] target, int offset, int count) {
-            int got = (int) Math.min(count, size - given.get());
-            if (got == 0) {
-                return -1;
-            }
-            Arrays.fill(target, offset, offset + got, (byte) 0);
-            given.addAndGet(got);
-            return got;
-        }
-
-        /** From then on the client waits for the storage. */
-        void awaitSilence() throws InterruptedException {
-            long before = -1;
-            while (given.get() == 0 || given.get() != before) {
-                before = given.get();
-                Thread.sleep(500);
-            }
-        }
-    }
-
-    /** Waits before its first byte and once more in the middle. */
-    private static final class SlowZeros extends FilterInputStream {
-
-        private final Duration pause;
-        private final long middle;
-        private long given;
-        private int pauses;
-
-        SlowZeros(long size, Duration pause) {
-            super(new Zeros(size));
-            this.pause = pause;
-            this.middle = size / 2;
-        }
-
-        @Override
-        public int read(byte[] target, int offset, int count) throws IOException {
-            if (given >= pauses * middle && pauses < 2) {
-                pauses++;
-                sleep();
-            }
-            int got = super.read(target, offset, count);
-            given += Math.max(got, 0);
-            return got;
-        }
-
-        private void sleep() {
-            try {
-                Thread.sleep(pause);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
     }
 }
