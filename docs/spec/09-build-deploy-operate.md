@@ -1314,7 +1314,7 @@ Disk snapshots are not backups: they would copy the session table.
 1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk. `/ops/backup.sh` of `ops-tools` does this with `/ops/dump-stream.sh`, one database after the other (details below).
 2. **Then** copy new objects, and the delete list. This order matters: a row in the dump always finds its object. An object without a row is harmless.
 3. Objects that are gone on the live side move to `removed/<date>/` at the backup place.
-4. The job counts before it moves. If more than 20% (L84) **and** more than 10 (L85) of all objects in the copy would move in one run, it stops. Then nothing moves, and the alarm "Daily backup failed" comes. This stops a fault or an attacker from emptying a large copy at once. What it does not stop is below.
+4. The job counts before it moves. If more than 20% (L84) **and** more than 10 (L85) of all objects in the copy would move in one run, it stops. Then nothing moves in this run. The alarm "Daily backup failed" comes if no later run ends well before 26 h are over. This stops a fault or an attacker from emptying a large copy at once. What it does not stop is below.
 5. Read the new dumps back: size, `age` header, and the hash that was made while writing. The job cannot open them, because the private key is not there.
 6. Delete dumps older than 34 days, `removed/` folders older than 33 days, and copied files of the delete list older than 40 days (L73). With one run per day no dump and no object is then older than 35 days. This step comes after step 5: a run without a good new dump deletes nothing.
 7. Write `ops/backup-status.json`.
