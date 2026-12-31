@@ -2,8 +2,8 @@ import {
   codeField,
   codeOf,
   expect,
+  expectPage,
   expectSignedIn,
-  expectStartPage,
   me,
   passwordField,
   sendCode,
@@ -45,7 +45,7 @@ test(
     expect((await me(page)).appState).toBe("NO_VAULT");
 
     await page.goto("/api/auth/logout");
-    await expectStartPage(page);
+    await expectPage(page, "/welcome");
     expect((await me(page)).appState).toBe("ANONYMOUS");
     // The login at Keycloak is over too, so the next one starts with the password.
     await page.goto("/api/auth/login");
