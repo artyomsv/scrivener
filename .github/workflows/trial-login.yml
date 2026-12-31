@@ -10,11 +10,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { code: old, threads: slow, rounds: 30 }
+          - { code: old, threads: slow, rounds: 40 }
           - { code: new, threads: slow, rounds: 50 }
-          - { code: new, threads: slow, rounds: 51 }
-          - { code: new, threads: normal, rounds: 50 }
-          - { code: new, threads: normal, rounds: 51 }
+          - { code: old, threads: slow, rounds: 41 }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

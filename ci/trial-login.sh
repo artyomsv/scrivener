@@ -32,14 +32,14 @@ slow() {
   while :; do
     for task in /proc/[0-9]*/task/[0-9]*; do
       name=$(cat "$task/comm" 2>/dev/null) || continue
-      [[ $name == kc-bruteforce* ]] && sudo renice -n 19 -p "${task##*/}" >/dev/null 2>&1
+      [[ $name == kc-bruteforce* ]] && sudo chrt --idle --pid 0 "${task##*/}" >/dev/null 2>&1
     done
     sleep 2
   done
 }
 make_users warm warm 40
 if [[ $3 == slow ]]; then
-  for ((i = 0; i < 8; i++)); do (exec timeout 3000 sh -c 'while :; do :; done') & done
+  for ((i = 0; i < 12; i++)); do (exec timeout 3000 sh -c 'while :; do :; done') & done
   slow &
   slower=$!
 fi
