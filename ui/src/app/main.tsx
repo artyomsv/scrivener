@@ -43,13 +43,12 @@ async function start(container: HTMLElement): Promise<void> {
   watchServer(queryClient);
   watchVaultEnd(queryClient);
   watchActivity(queryClient);
-  // The first page waits for this answer, so the question does not wait for the texts.
-  if (needsLogin(router)) void queryClient.prefetchQuery(meQuery);
   const language = chooseLanguage({
     stored: readPreference("lang"),
     browser: navigator.languages,
   });
   if (!(await orStartHelp(switchLanguage(language)))) return;
+  if (needsLogin(router)) void queryClient.prefetchQuery(meQuery);
   // It comes while React draws the first picture. Together with the texts, it would hold them up.
   if (needsLogin(router)) void loadShell();
   createRoot(container, ROOT_HANDLERS).render(
