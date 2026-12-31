@@ -296,11 +296,25 @@ jobs:
       - name: Start the stack
         run: ci/timed.sh "Start the stack" ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
       - name: New and changed browser tests pass 10 times
+        id: repeat
         env:
           PART: ${{ matrix.part }}/${{ strategy.job-total }}
         run: >-
           ci/timed.sh "New and changed browser tests pass 10 times" ci/repeat-browser-tests.sh --part "$PART"
           "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
+      # Part 11, section 7.8. A test that is red once in 45 runs shows its cause only here.
+      - name: Check the reports of the repeat before the upload
+        id: repeat-reports
+        if: ${{ !cancelled() && steps.repeat.outcome == 'failure' }}
+        run: ci/report-upload.sh "Reports of the repeat" e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"
+      - name: Keep the reports of a red repeat
+        if: ${{ !cancelled() && steps.repeat-reports.outputs.upload == 'yes' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repeat-reports-${{ matrix.part }}
+          path: e2e/test-results/
+          retention-days: 7
+          if-no-files-found: error
 
   # The required check. It always runs, because GitHub counts a skipped check as passed. Of the jobs
   # above only browser-repeat can be skipped, and only when the job changes switched it off.
