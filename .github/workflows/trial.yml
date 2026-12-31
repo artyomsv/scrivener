@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         app: [549f50b02885635cbee837a7410e21f888cd5dce06535bfc34547aa911d14b01]
-        cut: [nothing, sheet, frame, both]
+        cut: [nothing]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,6 +42,102 @@ jobs:
           ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
       - name: WebKit of both versions
         run: |
+          cat >e2e/tests/setup/probe.spec.ts <<'P'
+          import type { Page } from "@playwright/test";
+          import { test } from "../../fixtures/listeners.ts";
+          import { keyFields, openKeyCheck, openVault, turnOnSetup, useTestCode, VaultPaths } from "./setup.ts";
+
+          async function typing(page: Page): Promise<number> {
+            const field = page.getByRole("textbox").first();
+            await field.focus();
+            const start = Date.now();
+            for (let i = 0; i < 10; i += 1) {
+              await page.keyboard.press("0");
+              await page.keyboard.press("Backspace");
+            }
+            return Date.now() - start;
+          }
+
+          async function inside(page: Page) {
+            return page.evaluate(async () => {
+              const frames = async (change: (i: number) => void) => {
+                const start = performance.now();
+                for (let i = 0; i < 20; i += 1) {
+                  change(i);
+                  await new Promise((resolve) => requestAnimationFrame(resolve));
+                }
+                return Math.round(performance.now() - start);
+              };
+              const sync = (change: (i: number) => void) => {
+                const start = performance.now();
+                for (let i = 0; i < 20; i += 1) {
+                  change(i);
+                  void document.body.offsetHeight;
+                }
+                return Math.round(performance.now() - start);
+              };
+              const h = document.querySelector<HTMLElement>("h2") ?? document.body;
+              const idle = await frames(() => undefined);
+              const paint = await frames((i) => { h.style.color = i % 2 ? "red" : "blue"; });
+              h.style.color = "";
+              const klass = sync((i) => document.body.classList.toggle("TEST", i % 2 === 0));
+              const layout = sync((i) => { h.style.paddingLeft = `${i % 2}px`; });
+              h.style.paddingLeft = "";
+              const add = sync((i) => { if (i % 2) document.querySelector("#TEST")?.remove(); else { const p = document.createElement("p"); p.id = "TEST"; h.after(p); } });
+              document.querySelector("#TEST")?.remove();
+              const input = document.querySelector("input");
+              const start = performance.now();
+              for (let i = 0; i < 20; i += 1) { input?.focus(); input?.blur(); void document.body.offsetHeight; }
+              const focus = Math.round(performance.now() - start);
+              return { idle, paint, klass, layout, add, focus, nodes: document.querySelectorAll("*").length };
+            });
+          }
+
+          async function report(page: Page, name: string) {
+            const a = await typing(page); const b = await typing(page);
+            console.log(`PROBE ${name} type ${a} ${b} ${JSON.stringify(await inside(page))}`);
+          }
+
+          test("probe setup", async ({ page }) => {
+            test.setTimeout(240_000);
+            const paths = new VaultPaths();
+            paths.save("ACTIVE");
+            await paths.start(page);
+            await turnOnSetup(page);
+            await useTestCode(page);
+            await page.goto("/setup");
+            await page.getByRole("textbox").first().waitFor();
+            await report(page, "setup-code");
+            await openVault(page);
+            await openKeyCheck(page);
+            await keyFields(page).first().focus();
+            await report(page, "setup-key");
+            await report(page, "setup-key again");
+            const sheets = await page.evaluate(() => [...document.styleSheets].map((s) => `${s.href?.split("/").pop() ?? "inline"}(${s.cssRules.length})`));
+            for (const [i, name] of sheets.entries()) {
+              await page.evaluate((n) => { const s = document.styleSheets[n]; if (s) s.disabled = true; }, i);
+              await report(page, `without ${name}`);
+              await page.evaluate((n) => { const s = document.styleSheets[n]; if (s) s.disabled = false; }, i);
+            }
+            const parts = await page.evaluate(() => {
+              const all = [...document.querySelectorAll<HTMLElement>("#root *")].filter((e) => !e.querySelector("input") && !e.matches("input") && e.parentElement?.querySelector("input"));
+              (globalThis as unknown as { parts: HTMLElement[] }).parts = all;
+              return all.map((e) => `${e.tagName}.${e.className.toString().slice(0, 40)}`);
+            });
+            for (const [i, name] of parts.entries()) {
+              if (i > 14) break;
+              await page.evaluate((n) => { const e = (globalThis as unknown as { parts: HTMLElement[] }).parts[n]; if (e) e.style.display = "none"; }, i);
+              await report(page, `hide ${name}`);
+              await page.evaluate((n) => { const e = (globalThis as unknown as { parts: HTMLElement[] }).parts[n]; if (e) e.style.display = ""; }, i);
+            }
+          });
+
+          test("probe welcome", async ({ page }) => {
+            await page.goto("/welcome");
+            await page.getByRole("heading").first().waitFor();
+            console.log(`PROBE welcome ${JSON.stringify(await inside(page))}`);
+          });
+          P
           cat >"$RUNNER_TEMP/stepTimes.mjs" <<'R'
           export default class {
             onStepEnd(test, result, step) {
@@ -59,5 +155,5 @@ jobs:
             grep '^webkit' ci/tools.lock
             cp "$RUNNER_TEMP/stepTimes.mjs" e2e/stepTimes.mjs
             echo "CELL ${pair##*:}"
-            CI= E2E_BROWSER=webkit DEBUG= ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --reporter ./stepTimes.mjs setupBar.spec.ts setupPaper.spec.ts setupActivity.spec.ts setupStop.spec.ts --project=full-webkit || true
+            CI= E2E_BROWSER=webkit DEBUG= ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --reporter list probe.spec.ts --workers=1 --project=full-webkit || true
           done
