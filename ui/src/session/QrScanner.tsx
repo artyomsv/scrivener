@@ -71,9 +71,6 @@ export function QrScanner({
       ref={video}
       className={styles["camera"]}
       aria-label={text("recovery_key.camera")}
-      // A picture is no control. Firefox makes each video a stop of the Tab key, and a playing one two
-      // stops: the second one is inside the video and shows no focus ring.
-      tabIndex={-1}
       muted
       playsInline
     />

@@ -1,7 +1,6 @@
 import path from "node:path";
 import { lingui } from "@lingui/vite-plugin";
 import { defineConfig } from "vitest/config";
-import { withoutStartFile } from "./scripts/preloads.ts";
 import { noScrollStyle } from "./scripts/scrollStyle.ts";
 
 /** The internal page with all components. It is never in the production build. */
@@ -24,9 +23,6 @@ export default defineConfig(({ mode }) => ({
     modulePreload: {
       // Its code calls fetch, and all browsers that we support know "modulepreload".
       polyfill: false,
-      // A part that loads later, like the scanner, uses code of the start file. Vite then asks the
-      // browser to load the start file early, but it runs already. WebKit loads it a second time.
-      resolveDependencies: (_file, files) => withoutStartFile(files),
     },
     ...(mode === "components" ? COMPONENT_PAGE : {}),
   },

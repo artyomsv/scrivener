@@ -1,0 +1,49 @@
+# Trial only, never for master: two planted faults in the camera of the recovery key. It pushes nothing.
+name: Trial of faults
+on:
+  push:
+    branches: [trial-1354-faults]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  browsers:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: ./.github/actions/setup-java
+        with:
+          restore-cache: "false"
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: ./.github/actions/setup-node
+        with:
+          restore-cache: "false"
+      # The check of the build is red with the planted fault, and the job "ui" of the pull request shows
+      # it. Here it would hide the browser tests.
+      - name: Switch off the check of the build that finds the second fault
+        run: |
+          sed -i '/^  checkPreloads(html);$/d' ui/scripts/checkBuild.ts
+          ! grep -n '^  checkPreloads' ui/scripts/checkBuild.ts
+      - name: Build the outputs and the images
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
+      - name: Start the stack
+        run: |
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit)
+          ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+      - name: The two files once in each browser
+        run: |
+          ca=$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt
+          for browser in chromium firefox webkit; do
+            echo "FAULTS $browser"
+            E2E_BROWSER=$browser ci/browser-tests.sh "$ca" --project "full-$browser" --reporter list \
+              tests/setup/setupScanAxe.spec.ts tests/setup/setupScan.spec.ts 2>&1 | cut -c1-400 |
+              grep -E '^ +[0-9]+ (passed|failed|flaky)|^ +[✓✘]|finding:|^ +\+ +"|Error:|Expected|Received|^ +> +[0-9]+' || true
+          done
