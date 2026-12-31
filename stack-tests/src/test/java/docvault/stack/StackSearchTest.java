@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
  * container holds the control markers. This test stops the stack.
  */
 @Tag("search")
-@Covers({"FR-06", "NFR-62"})
+@Covers({"FR-06", "FR-21", "FR-32", "NFR-62"})
 class StackSearchTest {
 
     private static final String PROJECT = System.getProperty("docvault.stack.project");

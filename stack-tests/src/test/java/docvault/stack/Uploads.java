@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
+import java.security.GeneralSecurityException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -44,6 +45,14 @@ final class Uploads {
     HttpResponse<String> put(String id, InputStream content, long size)
             throws IOException, InterruptedException {
         return put(id, BodyPublishers.fromPublisher(withoutLength(content), size));
+    }
+
+    /** Without a length, but web has all of it before it sends a byte on. */
+    String putAtOnce(String id, InputStream content) throws IOException, GeneralSecurityException {
+        return browser.sendAtOnce(
+                Connections.addressOfWeb(stack),
+                "/api/uploads/" + id + "/content",
+                content.readAllBytes());
     }
 
     static BodyPublisher withoutLength(InputStream content) {
