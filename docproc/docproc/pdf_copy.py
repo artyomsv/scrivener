@@ -18,8 +18,10 @@ _TOKEN = re.compile(
     rb"|\d+ \d+ R\b|" + _WORD + rb"+"
 )
 _NAME = re.compile(rb"/" + _WORD + rb"*")
+# A remark can stand between two words. The limits keep a hostile content fast.
+_GAP = rb"(?:[" + _SPACE + rb"]++|%[^\r\n]{0,200}+[\r\n]){1,9}+"
 _DRAWN = re.compile(
-    rb"(/" + _WORD + rb"*)[" + _SPACE + rb"]+(?:[-+.0-9]+[" + _SPACE + rb"]+)?(Do|Tf|scn|SCN)\b"
+    rb"(/" + _WORD + rb"*)" + _GAP + rb"(?:[-+.0-9]+" + _GAP + rb")?(Do|Tf|scn|SCN)\b"
 )
 _LIST_OF = {b"Do": b"/XObject", b"Tf": b"/Font", b"scn": b"/Pattern", b"SCN": b"/Pattern"}
 _IN_TEXT = re.compile(rb"[()\\]")

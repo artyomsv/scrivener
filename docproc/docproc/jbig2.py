@@ -14,6 +14,7 @@ _DRAWS = frozenset([6, 7, 22, 23, 38, 39, 42, 43])
 _NEEDS = {4: 0, 6: 0, 7: 0, 20: 16, 22: 16, 23: 16}
 _PAGE = 48
 _END_OF_PAGE = 49
+_END_OF_FILE = 51
 _MAX_PARTS = 100_000
 _NO_LENGTH = 0xFFFF_FFFF
 
@@ -42,10 +43,11 @@ def _kinds(data: bytes, known: dict[int, int]) -> list[int]:
         found = {known.get(one) for one in needs}
         if None in found or _NEEDS.get(kind) not in {None, *found} or len(kinds) > _MAX_PARTS:
             raise Broken
+        # PDFium draws nothing that stands behind the end.
+        if kinds and kinds[-1] in (_END_OF_PAGE, _END_OF_FILE) and kind != _END_OF_FILE:
+            raise Broken
         known[number] = kind
         kinds.append(kind)
-        if kind == _END_OF_PAGE:
-            break
     return kinds
 
 

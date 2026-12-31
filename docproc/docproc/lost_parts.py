@@ -26,7 +26,10 @@ _NEEDS_A_LOOK = frozenset([b"/Stamp", b"/Line", b"/Polygon", b"/PolyLine"])
 _HIDDEN = 2 | 32
 # PDFium takes Helvetica for a font that no list has. Some programs that fill in forms rely on this.
 _HELVETICA = frozenset([b"/Helv", b"/Helvetica"])
-_NO_VALUE = (None, b"null", b"(", b"<>", b"/Off")
+_NOTHING = (None, b"null", b"(", b"<>", b"/")
+_OFF = b"/Off"
+# PDFium writes this into a note when it made the look itself.
+_MADE = b"/PDFIUM_HasGeneratedAP"
 
 
 def check(document: PdfDocument, page: int) -> None:
@@ -61,7 +64,7 @@ class _Parts:
         self.has_inner_pictures = False
         self._copy = copy
         self._room = pdf_copy.MAX_CONTENT
-        self._seen: set[Value] = set()
+        self._seen: dict[tuple[int, int, int], int] = {}
         self._todo: list[tuple[bytes, _Lists, int]] = []
         self._page(*self._leaf(page, pages))
         for _ in range(MAX_PARTS):
@@ -104,26 +107,50 @@ class _Parts:
         if self._copy.number(note.get(b"/F", b"0")) & _HIDDEN:
             return
         look = self._there(self._copy.words(self._there(note.get(b"/AP"))).get(b"/N"))
-        if self._copy.is_stream(look):
-            self._part(look, lists, 0)
-            return
-        looks = self._copy.words(look)
-        if not looks and self._shows_nothing(note):
-            raise Broken
-        # A look for each state. Only one of them shows.
-        state = self._copy.get(note.get(b"/AS"))
-        for name, one in looks.items():
-            # Some programs write a name where a state has no look.
-            if state in (None, name) and not isinstance(self._copy.get(one), bytes):
-                self._part(one, lists, 0)
-
-    def _shows_nothing(self, note: dict[bytes, Value]) -> bool:
-        """Something to see, but no look. A field of the form got its look from PDFium before."""
         kind = self._copy.get(note.get(b"/Subtype"))
+        # PDFium makes the look of a typed text only in some files, and leaves out letters.
+        is_made = _MADE in note or not self._copy.is_stream(look)
+        texts = (note.get(b"/Contents"), note.get(b"/RC"))
+        if kind == b"/FreeText" and is_made and any(map(self._is_value, texts)):
+            raise Broken
+        if not self._copy.is_stream(look):
+            # A look for each state. Only one of them shows.
+            looks = self._copy.words(look)
+            state = self._state(note)
+            look = self._there(looks.get(state))
+            if not self._copy.is_stream(look):
+                if state != _OFF or (not looks and self._needs_a_look(kind, note)):
+                    raise Broken
+                return
+        self._part(look, lists, 0)
+
+    def _state(self, note: dict[bytes, Value]) -> bytes:
+        """The state of a box, as PDFium finds it. A box that is not ticked can have no look."""
+        above = self._copy.words(note.get(b"/Parent"))
+        for one in (note.get(b"/AS"), note.get(b"/V"), above.get(b"/V")):
+            state = self._copy.get(one)
+            if isinstance(state, bytes) and state not in _NOTHING:
+                return b"/" + state[1:]
+        return _OFF
+
+    def _needs_a_look(self, kind: Value, note: dict[bytes, Value]) -> bool:
+        """Something to see. A field of the form got its look from PDFium before."""
         if kind != b"/Widget":
             return kind in _NEEDS_A_LOOK
-        value = self._copy.get(note.get(b"/V", self._copy.words(note.get(b"/Parent")).get(b"/V")))
-        return isinstance(value, bytes) and value not in _NO_VALUE
+        for _ in range(MAX_DEPTH):
+            if self._is_value(note.get(b"/V")):
+                return True
+            note = self._copy.words(note.get(b"/Parent"))
+            if not note:
+                return False
+        raise Broken
+
+    def _is_value(self, value: Value) -> bool:
+        """A text, a name, a list or a stream. A signature is none of them."""
+        found = self._copy.get(self._there(value))
+        if isinstance(found, dict):
+            return self._copy.is_stream(value)
+        return found not in (*_NOTHING, _OFF, [])
 
     def _there(self, value: Value) -> Value:
         """Broken: the file names an object that it does not have."""
@@ -137,16 +164,23 @@ class _Parts:
         return content
 
     def _part(self, value: Value, lists: _Lists, depth: int) -> None:
-        """A form, a pattern or a letter: it has content and can have resources of its own."""
-        if value in self._seen:
-            return
-        if isinstance(value, Ref):
-            self._seen.add(value)
-        if depth > MAX_DEPTH:
+        """A form, a pattern or a letter: it has content and can have resources of its own.
+
+        Without them its names are in the list of the part that draws it. So it can be good in one
+        place and lost in another one, and also when it is deeper.
+        """
+        if not isinstance(value, Ref) or depth > MAX_DEPTH:
             raise Broken
-        content = self._content(value)
-        own = self._copy.words(value).get(b"/Resources", lists.own)
-        self._todo.append((content, _Lists(own, lists.page), depth))
+        lists = _Lists(self._own(self._copy.words(value), lists.own), lists.page)
+        place = (value, _number(lists.own), _number(lists.page))
+        if self._seen.get(place, -1) >= depth:
+            return
+        self._seen[place] = depth
+        self._todo.append((self._content(value), lists, depth))
+
+    def _own(self, words: dict[bytes, Value], above: Value) -> Value:
+        own = words.get(b"/Resources")
+        return own if isinstance(self._copy.get(own), dict) else above
 
     def _follow(self, content: bytes, lists: _Lists, depth: int) -> None:
         names, drawn = names_in(content)
@@ -171,8 +205,9 @@ class _Parts:
             mask = self._copy.get(self._there(state.get(b"/SMask")))
             if isinstance(mask, dict):
                 self._part(mask.get(b"/G"), _Lists(lists.page, lists.page), depth + 1)
-            for font in self._copy.items(state.get(b"/Font"))[:1]:
-                self._font(font, lists, depth)
+            # PDFium takes Helvetica in place of this font, and the signs are wrong or missing.
+            if self._copy.items(state.get(b"/Font")):
+                raise Broken
         for one in used(b"/Font"):
             self._font(one, lists, depth)
 
@@ -180,7 +215,7 @@ class _Parts:
         """PDFium draws wrong signs, or none, when a part of a font is missing."""
         font = self._copy.words(self._there(value))
         if self._copy.get(font.get(b"/Subtype")) == b"/Type3":
-            own = font.get(b"/Resources", lists.page)
+            own = self._own(font, lists.own)
             for letter in self._copy.words(self._there(font.get(b"/CharProcs"))).values():
                 self._part(letter, _Lists(own, own), depth + 1)
             return
@@ -225,3 +260,8 @@ class _Parts:
 
     def _is_list(self, value: Value) -> bool:
         return isinstance(self._copy.get(value), list)
+
+
+def _number(value: Value) -> int:
+    """The same number for the same list. The copy keeps each list as long as we look."""
+    return value if isinstance(value, Ref) else id(value)

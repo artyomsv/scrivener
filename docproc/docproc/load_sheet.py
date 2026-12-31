@@ -27,7 +27,7 @@ _LZW = (b"/LZWDecode", b"/LZW")
 _START_OF_JPX = b"\xff\x4f\xff\x51"
 _MAX_BOXES = 1_000
 # The sign for the end of a line. No other bits of a fax look like it, and two of them end the page.
-_END_OF_LINE = re.compile(r"0{11,}1")
+_END_OF_LINE = "0" * 11 + "1"
 _END_OF_FAX = re.compile(r"0{11}1[01]?0{11,}1")
 _STEP = 65_536
 _COLOURS = {
@@ -144,7 +144,7 @@ def _check_fax(data: bytes, rows: int) -> None:
     rest = ""
     for at in range(0, len(data), _STEP):
         bits = rest + _bits(data[at : at + _STEP])
-        rows -= len(_END_OF_LINE.findall(bits))
+        rows -= bits.count(_END_OF_LINE)
         rest = bits[len(bits.rstrip("0")) :][-11:]
     if rows > 0:
         raise Broken

@@ -124,6 +124,56 @@ def test_a_missing_part_of_a_font_is_found(content: bytes) -> None:
 
 
 @pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("kind", [SIMPLE, COMPOSED])
+def test_a_font_that_a_state_sets_is_found(kind: str) -> None:
+    """The font is good, but PDFium takes Helvetica. So the signs are wrong, or there are none."""
+
+    def page(draw: bytes) -> bytes:
+        signs = b"<00030004000500060007>" if kind == COMPOSED else b"(!#$%&)"
+        names = (
+            "/Font << /F 3 0 R >> /ExtGState << /G1 << /Font [3 0 R 90] >> /G2 << /Font null >> >>"
+        )
+        content = b"BT " + draw + b" 50 500 Td " + signs + b" Tj ET"
+        return written(kind, PACKED, others={8: stream(content)}).replace(
+            b"/Resources << /Font << /F 3 0 R ", f"/Resources << {names} /TEST << ".encode(), 1
+        )
+
+    good = page(b"/F 90 Tf /G2 gs")
+    assert dark(good) > 0
+    assert is_shown(good)
+    assert dark(page(b"/G1 gs")) != dark(good)
+    assert not is_shown(page(b"/G1 gs"))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("other", [3, 14])
+def test_a_font_is_looked_at_for_each_form_that_names_it(other: int) -> None:
+    """The same form writes with the font of the page, and with one whose file is not there."""
+    words = "/Type /XObject /Subtype /Form /BBox [-9999 -9999 9999 9999]"
+    names = f"/Resources << /Font << /F {other} 0 R >> /XObject << /X10 10 0 R >> >>"
+    look = (
+        "/Flags 4 /FontBBox [-183 -235 1287 928] /Ascent 759 /Descent -240 /ItalicAngle 0 /StemV 87"
+    )
+
+    def page(draw: bytes) -> bytes:
+        others = {
+            8: stream(draw),
+            10: stream(text(50, 500, "!#$%&", size=90), words),
+            11: f"<< /Type /FontDescriptor /FontName /AAAAAA+TEST {look} /FontFile2 12 0 R >>".encode(),
+            14: f"<< /Type /Font /BaseFont /AAAAAA+TEST {SIMPLE} >>".replace("11", "15").encode(),
+            15: f"<< /Type /FontDescriptor /FontName /AAAAAA+TEST {look} /FontFile2 20 0 R >>".encode(),
+            16: stream(b"1 0 0 1 0 -300 cm /X10 Do", f"{words} {names}"),
+        }
+        content = written(SIMPLE, PACKED, others=others)
+        return content.replace(b"/X6 6 0 R", b"/X10 10 0 R /X16 16 0 R", 1)
+
+    good = other == 3
+    assert (dark(page(b"/X10 Do /X16 Do")) == 2 * dark(page(b"/X10 Do"))) == good
+    assert is_shown(page(b"/X10 Do"))
+    assert is_shown(page(b"/X10 Do /X16 Do")) == good
+
+
+@pytest.mark.covers("FR-22")
 def test_the_map_of_a_font_must_be_whole() -> None:
     signs = zlib.compress(b"".join(struct.pack(">H", at) for at in range(3_000)))
 
@@ -260,6 +310,16 @@ def test_a_fax_with_a_sign_for_each_row_needs_no_end() -> None:
     load_sheet._check_fax(b"\xff" + b"\0\x1b" * 70_000, 70_000)  # over several steps
     with pytest.raises(Broken):
         load_sheet._check_fax(b"\xff" + b"\0\x1b" * 70_000, 70_001)
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_fax_with_a_long_run_of_zeros_ends_in_time() -> None:
+    data = b"\xff" * (load_sheet._STEP - 20_000) + bytes(20_000)  # to the end of one step
+    begin = time.monotonic()
+    load_sheet._check_fax(data + b"\xff" * 99, 1)  # it is one sign
+    with pytest.raises(Broken):
+        load_sheet._check_fax(data + b"\xff" * 99, 2)
+    assert time.monotonic() - begin < 5
 
 
 SPACES = {

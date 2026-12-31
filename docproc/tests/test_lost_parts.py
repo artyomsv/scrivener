@@ -76,6 +76,7 @@ def jbig2_scan(data: bytes, more: str = "") -> bytes:
         WHOLE,
         HEAD + PIXELS,
         HEAD + PIXELS + b"\r\n",
+        WHOLE + part(3, 51, b""),
         HEAD + PIXELS + bytes(4),
         HEAD + END,  # the empty back of a sheet
     ],
@@ -103,6 +104,9 @@ def test_a_whole_jbig2_scan_is_shown(tmp_path: Path, data: bytes) -> None:
         HEAD + PIXELS[: len(PIXELS) // 2],
         HEAD + PIXELS[:-1],
         b"TEST" * 9,
+        HEAD + END + PIXELS,  # behind the end PDFium draws nothing
+        HEAD + part(3, 51, b"") + PIXELS,
+        HEAD + END + b"TEST" * 9,
     ],
 )
 def test_a_jbig2_scan_that_breaks_is_not_a_white_page(tmp_path: Path, data: bytes) -> None:
@@ -237,8 +241,9 @@ def test_a_picture_in_the_content_is_found() -> None:
         ("/On", "12 0 R", False),  # its picture is lost
         ("/On", "20 0 R", False),  # the file does not have it
         ("/Off", "20 0 R", True),  # it does not show
-        ("/On", "/Off", True),  # some programs write a name or null: no look
-        ("/On", "null", True),
+        ("/On", "/Off", False),  # a name or null is no look, so the tick is lost
+        ("/On", "null", False),
+        ("/Off", "null", True),
     ],
 )
 def test_only_the_look_that_a_check_box_shows_counts(state: str, look: str, good: bool) -> None:
@@ -248,9 +253,18 @@ def test_only_the_look_that_a_check_box_shows_counts(state: str, look: str, good
     assert is_shown(pdf(WORDS, "/Annots [13 0 R]", objects)) == good
 
 
-def noted(note: str, page: str = "/Annots [13 0 R]") -> bytes:
-    words = f"<< /Type /Annot /Rect [50 50 390 390] /F 4 {note} >>".encode()
-    return pdf(b"", page, {13: words, 14: b"<< /FT /Tx /V (TEST) /Kids [13 0 R] >>"})
+def noted(note: str, page: str = "/Annots [13 0 R]", root: str = "") -> bytes:
+    objects = {
+        1: f"<< /Type /Catalog /Pages 2 0 R {root} >>".encode(),
+        11: form(b"0 0 300 300 re f", 6),
+        13: f"<< /Type /Annot /Rect [50 50 390 390] /F 4 {note} >>".encode(),
+        14: b"<< /FT /Tx /V (TEST) /Kids [13 0 R] >>",
+        15: b"<< /Parent 14 0 R >>",
+        16: b"<< /Parent 16 0 R >>",
+        17: stream(b"TEST"),
+        18: b"<< /FT /Btn /V /Yes >>",
+    }
+    return pdf(b"", page, objects)
 
 
 @pytest.mark.covers("FR-22")
@@ -265,12 +279,59 @@ def noted(note: str, page: str = "/Annots [13 0 R]") -> bytes:
         "/Subtype /Line /L [50 50 390 390]",
         "/Subtype /Widget /FT /Tx /V (TEST)",
         "/Subtype /Widget /Parent 14 0 R",
+        "/Subtype /Widget /Parent 15 0 R",  # two lists above it
+        "/Subtype /Widget /Parent 16 0 R",  # a list that is above itself
+        "/Subtype /Widget /FT /Ch /V [(TESTA) (TESTB)]",
+        "/Subtype /Widget /FT /Tx /V 17 0 R",  # a long text
+        "/Subtype /Widget /FT /Tx /V 20 0 R",
+        # The look for this state is not there, so the tick is lost.
+        "/Subtype /Widget /FT /Btn /AS /Yes",
+        "/Subtype /Widget /FT /Btn /V /Yes /AS /Yes /AP << /N << /Off 11 0 R >> >>",
+        "/Subtype /Widget /FT /Btn /V /Yes /AS /Yes /AP << /N << /1 11 0 R >> >>",
+        "/Subtype /Widget /FT /Btn /V /Yes /AS /Yes /AP << /N << /Off 11 0 R /Yes null >> >>",
+        "/Subtype /Widget /FT /Btn /V /Yes /AP << /N << /1 11 0 R >> >>",
+        "/Subtype /Widget /FT /Btn /V (Yes) /AP << /N << /1 11 0 R >> >>",
+        "/Subtype /Widget /Parent 18 0 R /AP << /N << /1 11 0 R >> >>",
     ],
 )
 def test_a_note_that_pdfium_does_not_draw_is_found(note: str) -> None:
     content = noted(note)
     assert dark(content) == 0
     assert not is_shown(content)
+
+
+FONTS = "/DR << /Font << /F 3 0 R >> >>"
+TYPED = "/Subtype /FreeText /DA (/F 20 Tf 0 g)"
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("words", "root"),
+    [
+        ("/Subtype /FreeText", f"/AcroForm << /Fields [] {FONTS} >>"),  # no /DA
+        (TYPED, "/AcroForm << /Fields [] /DA (/F 20 Tf 0 g) >>"),  # no fonts
+        (f"{TYPED} /AP << /N << >> >>", ""),
+    ],
+)
+def test_a_typed_text_without_a_look_is_found(words: str, root: str) -> None:
+    """People type on a form like this. PDFium draws it in one file, and nothing in the next one."""
+    content = noted(f"{words} /Contents (CHF 0.01)", root=root)
+    assert dark(content) == 0
+    assert not is_shown(content)
+    assert is_shown(noted(words, root=root))  # there is no text
+    assert is_shown(noted("/Subtype /FreeText /Contents (CHF 0.01) /AP << /N 11 0 R >>", root=root))
+
+
+@pytest.mark.covers("FR-22")
+def test_letters_that_are_missing_in_a_look_of_pdfium_are_found(tmp_path: Path) -> None:
+    """With other letters it draws only the frame. A made look counts as none, with and without a form."""
+    path = tmp_path / "1"
+    for root in ("", f"/AcroForm << /Fields [] {FONTS} >>"):
+        content = noted(f"{TYPED} /Contents <FEFF04220415042104220022>", root=root)
+        assert dark(content) < dark(noted(f"{TYPED} /Contents (TEST TEST)", root=root))
+        assert not is_shown(content)
+        path.write_bytes(content)
+        assert make_page_image(path, 1, None, LIMITS) is None
 
 
 @pytest.mark.covers("FR-22")
@@ -288,6 +349,10 @@ def test_a_note_that_the_file_does_not_have_is_found(page: str) -> None:
         "/Subtype /Widget /FT /Tx",
         "/Subtype /Widget /FT /Tx /V ()",
         "/Subtype /Widget /FT /Btn /V /Off",
+        "/Subtype /Widget /FT /Ch /V []",
+        "/Subtype /Widget /FT /Btn /AS /Off /AP << /N << /Yes 11 0 R >> >>",
+        "/Subtype /Widget /FT /Btn /AP << /N << /Yes 20 0 R >> >>",  # it is not ticked
+        "/Subtype /Widget /FT /Btn /V /Yes /AP << /N << /Yes 11 0 R >> >>",
         "/Subtype /Widget /FT /Sig /V << /Type /Sig >>",  # a signature that nobody should see
         "/Subtype /Highlight /QuadPoints [50 390 390 390 50 50 390 50] /C [1 0 0]",
     ],
@@ -350,6 +415,86 @@ def test_forms_that_pdfium_does_not_reach_are_found(deep: int, good: bool) -> No
     last = 9 + deep
     forms = {at: form(b"/X%d Do" % (at + 1), at + 1) for at in range(10, last)}
     content = pdf(b"/X10 Do", "", forms | {last: form(b"0 0 300 300 re f", 6)}, (10,))
+
+    assert (dark(content) > 0) == good
+    assert is_shown(content) == good
+
+
+def bare(content: bytes, words: str = "") -> bytes:
+    """A form. Without "words" it has no list of its own, so its names are in the list of its parent."""
+    return stream(content, f"/Type /XObject /Subtype /Form /BBox [-9999 -9999 9999 9999] {words}")
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("draw", [b"/X11 Do /X12 Do", b"/X12 Do /X11 Do"])
+@pytest.mark.parametrize(
+    ("other", "good"),
+    [("/X10 10 0 R", True), ("/X10 13 0 R", False), ("/X10 20 0 R", False), ("", False)],
+)
+def test_a_form_without_a_list_is_looked_at_for_each_parent(
+    draw: bytes, other: str, good: bool
+) -> None:
+    """The page draws it with its own picture, and another form with another one."""
+    objects = {
+        10: scan("DCTDecode", SCANS["DCTDecode"]),
+        11: bare(b"q 200 0 0 200 50 500 cm /X10 Do Q"),
+        12: bare(
+            b"1 0 0 1 0 -400 cm /X11 Do", f"/Resources << /XObject << /X11 11 0 R {other} >> >>"
+        ),
+        13: scan("DCTDecode", b"TEST"),
+    }
+    content = pdf(draw, "", objects, (10, 11, 12))
+    one = dark(pdf(b"/X11 Do", "", objects, (10, 11)))
+
+    assert (dark(content) > 1.5 * one) == good
+    assert is_shown(content) == good
+
+
+@pytest.mark.covers("FR-22")
+def test_a_form_in_a_pattern_does_not_see_the_list_of_the_page() -> None:
+    """On the page the same form is good."""
+    objects = {
+        10: scan("DCTDecode", SCANS["DCTDecode"]),
+        11: bare(b"q 200 0 0 200 50 500 cm /X10 Do Q", "/Resources << >>"),
+        13: stream(b"/X11 Do", PATTERN.replace("X10 10", "X11 11")),
+    }
+    names = "/Pattern << /P1 13 0 R >> /XObject << /X10 10 0 R /X11 11 0 R >>"
+    on_page = pdf(b"/X11 Do", f"/Resources << {names} >>", objects)
+    in_pattern = pdf(FILL, f"/Resources << {names} >>", objects)
+    both = pdf(b"/X11 Do " + FILL, f"/Resources << {names} >>", objects)
+
+    assert dark(on_page) == dark(both) > dark(in_pattern) == 0
+    assert is_shown(on_page)
+    assert not is_shown(in_pattern)
+    assert not is_shown(both)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_form_that_is_good_on_the_page_can_be_too_deep_in_another_place() -> None:
+    forms = {at: form(b"/X%d Do" % (at + 1), at + 1) for at in range(10, 60)}
+    objects = forms | {60: form(b"0 0 300 300 re f", 6)}
+    near = b" 1 0 0 1 0 400 cm /X29 Do"
+
+    assert is_shown(pdf(near, "", objects, (10, 29)))
+    content = pdf(b"/X10 Do" + near, "", objects, (10, 29))
+    assert dark(content) == dark(pdf(near, "", objects, (10, 29))) > 0
+    assert not is_shown(content)
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("good", [True, False])
+def test_a_drawn_letter_takes_the_list_of_the_form_that_writes_it(good: bool) -> None:
+    font = LETTER.replace(INNER.encode(), b"")
+    own, page = (10, 20) if good else (20, 10)
+    words = f"/Resources << /Font << /T1 12 0 R >> /XObject << /X10 {own} 0 R >> >>"
+    objects = {
+        10: scan("DCTDecode", SCANS["DCTDecode"]),
+        11: bare(b"BT /T1 500 Tf 50 50 Td (A) Tj ET", words),
+        12: font,
+        13: stream(b"1000 0 d0 1000 0 0 1000 0 0 cm /X10 Do"),
+    }
+    names = f"/Resources << /XObject << /X10 {page} 0 R /X11 11 0 R >> >>"
+    content = pdf(b"/X11 Do", names, objects)
 
     assert (dark(content) > 0) == good
     assert is_shown(content) == good
@@ -463,7 +608,22 @@ def test_content_that_the_file_does_not_have_is_found(missing: str) -> None:
 
 @pytest.mark.covers("FR-22")
 def test_a_name_that_no_list_has_is_found() -> None:
-    assert not is_shown(pdf(WORDS + b" /X99 Do"))
+    for draw in (
+        b" /X99 Do",
+        b" /X99 % TEST\n Do",
+        b" /X99%TEST\r%TEST\nDo",
+        b" /F99 % 9\n9 % 9\nTf",
+    ):
+        assert not is_shown(pdf(WORDS + draw))
+
+
+@pytest.mark.covers("NFR-24")
+@pytest.mark.parametrize("words", [b"/A%", b"/A ", b"%/A\n", b"/A%\n", b"/A%\n \n", b"/A 1 %\n"])
+def test_hostile_remarks_end_in_time(words: bytes) -> None:
+    begin = time.monotonic()
+    pdf_copy.names_in(words * 200_000)
+    pdf_copy.names_in(b"/A" + words[2:] * 200_000)
+    assert time.monotonic() - begin < 5
 
 
 @pytest.mark.covers("NFR-24")
@@ -587,4 +747,8 @@ def test_a_chain_of_objects_ends() -> None:
 
 @pytest.mark.covers("NFR-24")
 def test_a_form_that_draws_itself_ends() -> None:
-    assert is_shown(pdf(b"/X10 Do", "", {10: form(b"/X10 Do", 10)}, (10,)))
+    """It has no end, so nobody can say that PDFium draws all of it."""
+    assert not is_shown(pdf(b"/X10 Do", "", {10: form(b"/X10 Do", 10)}, (10,)))
+    lists = "/Resources << /XObject << /X10 10 0 R /X11 11 0 R >> >>"
+    both = bare(b"/X10 Do /X11 Do " * 9, lists)
+    assert not is_shown(pdf(b"/X10 Do", "", {10: both, 11: both}, (10,)))
