@@ -1015,6 +1015,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L79 | A broken count of the S3 objects gets a log line of its own when the last full count is older than | 3 days | - | `vault-service` |
 | L80 | The wait of all S3 objects without a row starts again when the last full count is older than | 2 days | - | `vault-service` |
 | L81 | S3 objects without a row whose wait is remembered | 1,000 | - | `vault-service` |
+| L83 | S3 takes no part of a file that is sent to it. The wait for the browser does not count (part 05, section 4) | 30 s | - | `vault-service` |
 
 ---
 
