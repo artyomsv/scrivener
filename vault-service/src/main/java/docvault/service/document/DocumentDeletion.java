@@ -68,6 +68,8 @@ class DocumentDeletion {
     /** With its last document an upload goes too. */
     void delete(DocumentId id, SeenDocument seen) {
         vault.with((tx, ref, open) -> {
+            // Planted fault E: the marks are read before the row of the vault is held.
+            marks.moveFrom(tx, ref, open, Set.of(id));
             hold(tx, ref);
             rows.lock(tx, ref, id);
             List<UUID> all =
@@ -79,7 +81,6 @@ class DocumentDeletion {
                     dao.versionOf(tx, ref, id).equals(Optional.of(seen.version()))
                             && isLast == seen.isLast());
             requireNotFrozen(tx, ref, open, List.of(id.value()), seen.isFrozenConfirmed());
-            marks.moveFrom(tx, ref, open, Set.of(id));
             Optional<UploadId> upload = rows.delete(tx, ref, id);
             log(tx, List.of(id.value()));
             deletions.rowsGo(tx, ref, DeletionTarget.DOCUMENT, id.value());
@@ -92,6 +93,8 @@ class DocumentDeletion {
 
     void delete(UploadId id, SeenUpload seen) {
         vault.with((tx, ref, open) -> {
+            // Planted fault E, for an upload.
+            marks.moveFrom(tx, ref, open, idsOf(dao.documentsOf(tx, ref, id)));
             hold(tx, ref);
             rows.lock(tx, ref, id);
             int version =
@@ -99,7 +102,6 @@ class DocumentDeletion {
             List<UUID> all = dao.documentsOf(tx, ref, id);
             requireSeen(version == seen.version() && all.size() == seen.documents());
             requireNotFrozen(tx, ref, open, all, seen.isFrozenConfirmed());
-            marks.moveFrom(tx, ref, open, idsOf(all));
             rows.delete(tx, ref, id);
             log(tx, all);
             // Its entry in the delete list takes all its documents along.

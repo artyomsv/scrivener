@@ -122,10 +122,17 @@ class CopyMarks {
             Tx tx, VaultRef ref, OpenVault open, Set<UploadId> wanted, Damage damage) {
         Map<UploadId, Rank> ranks = new HashMap<>();
         for (LockedUpload upload : uploads.some(tx, ref, List.copyOf(wanted))) {
+            // Planted fault H: an upload without its data key stops the deletion.
+            if (upload.record().lockedKey() == null) {
+                throw new Refusal(ErrorCode.INTERNAL_ERROR);
+            }
             Optional<UploadContentV1> content =
                     ifItOpens(() -> records.look(open, UPLOAD, upload.record()));
+            // Planted fault F: an upload that does not open is not counted.
+            // Planted fault G: it gets the rank of an unread upload.
             if (content.isEmpty()) {
-                damage.count++;
+                ranks.put(
+                        new UploadId(upload.record().id()), new Rank(false, upload.createdAt()));
             }
             content.map(UploadContentV1::readingState)
                     .filter(state -> state != ReadingState.BLOCKED)

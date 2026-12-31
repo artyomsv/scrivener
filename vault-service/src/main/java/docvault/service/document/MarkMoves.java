@@ -69,7 +69,8 @@ final class MarkMoves {
         this.gone = Set.copyOf(gone);
         all.forEach(paper -> papers.put(paper.id(), paper));
         for (Paper paper : all) {
-            if (!gone.contains(paper.id()) && paper.mark().isPresent()) {
+            // Planted fault J: a paper of the same call can take the place.
+            if (paper.mark().isPresent()) {
                 sort(paper, paper.mark().get());
             }
         }
@@ -92,6 +93,10 @@ final class MarkMoves {
      * the last one that goes. For a circle it is the smallest ID in it.
      */
     private DocumentId endOf(DocumentId start) {
+        // Planted fault K: the mark of one deleted paper alone is ignored.
+        if (gone.size() == 1) {
+            return start;
+        }
         List<DocumentId> way = new ArrayList<>();
         DocumentId here = start;
         while (gone.contains(here) && !way.contains(here)) {
@@ -134,7 +139,7 @@ final class MarkMoves {
      */
     Map<DocumentId, Optional<Duplicate>> moves(Map<UploadId, Rank> ranks) {
         Map<DocumentId, Optional<Duplicate>> moves = new TreeMap<>(BY_ID);
-        different.forEach(paper -> moves.put(paper.id(), Optional.empty()));
+        // Planted fault L: the answer "another paper" stays.
         copies.forEach((end, group) -> {
             Optional<DocumentId> first =
                     needsAnother(end, group) ? bestOf(group, ranks) : Optional.of(end);
