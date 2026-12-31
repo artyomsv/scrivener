@@ -6,7 +6,7 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.eclipse.microprofile.config.Config;
 
-/** Reads the values that the start checks 1, 2 and 11 look at. It decides nothing. */
+/** Reads the values that the start checks 1, 2, 11 and 22 look at. It decides nothing. */
 final class StartConfig {
 
     private static final Pattern LOGIN = Pattern.compile("QUARKUS_OIDC_.+");
@@ -23,6 +23,11 @@ final class StartConfig {
     /** An empty text when it is missing. */
     String origin() {
         return config.getOptionalValue("docvault.public-origin", String.class).orElse("");
+    }
+
+    /** An empty text when it is missing. */
+    String loginAddress() {
+        return config.getOptionalValue("docvault.login.url", String.class).orElse("");
     }
 
     List<String> trustedProxies() {
