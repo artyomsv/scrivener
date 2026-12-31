@@ -23,13 +23,13 @@ import java.util.UUID;
 final class TestCopies {
 
     /** Its version, its bytes and its data keys. A record that nobody wrote says the same again. */
-    private static final String ROW =
+    private static final String ROW_OF =
             """
             SELECT r.version || ' ' || md5(r.locked_content) || ' '
                    || coalesce((SELECT string_agg(k.version || ':' || k.epoch || ':'
                                                   || md5(k.locked_key), ' ' ORDER BY k.version)
                                   FROM vault.data_key k WHERE k.record_id = r.id), 'no key')
-              FROM vault.%s r WHERE r.id = ?::uuid
+              FROM vault.
             """;
 
     private static final String DOCUMENTS = "SELECT id::text FROM vault.document";
@@ -109,7 +109,7 @@ final class TestCopies {
 
     /** What the database holds of a document or an upload. */
     String rowOf(String table, String id) {
-        return text(ROW.formatted(table), id);
+        return text(ROW_OF.strip() + table + " r WHERE r.id = ?::uuid", id);
     }
 
     void change(String statement, String id) {
