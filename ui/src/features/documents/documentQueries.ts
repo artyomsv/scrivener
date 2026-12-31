@@ -109,7 +109,7 @@ export async function readDocumentAgain(
   offset: number,
   documentId: string,
 ): Promise<DocumentView> {
-  const { items } = await client.fetchQuery({
+  const { items } = await client.query({
     ...documentListQuery(offset),
     staleTime: 0,
   });

@@ -16,7 +16,7 @@ import { openDocuments, UploadService } from "./documents.ts";
 // The list of page P05 (part 08) in the real app. This file answers its calls, so each state of a
 // document can be shown. documentService.spec.ts works with the real service.
 
-const TAGS = { tag: ["@pr", "@FR-32", "@FR-35"] };
+const TAGS = { tag: ["@pr"] };
 
 test(
   "the list shows name, state and upload time, and nothing that the app cannot do yet",
@@ -66,7 +66,7 @@ test(
     await expect(pages).toContainText("51 documents");
 
     await pages.getByRole("button", { name: "Next" }).click();
-    await expect(documentRows(page)).toHaveText([/TEST-Beleg-1\b/]);
+    await expect(documentRows(page)).toHaveText([/^TEST-Beleg-1\D/]);
     expect(new URL(page.url()).search).toBe("?page=2");
     await expect(pages).toContainText("2 of 2");
     expect(service.list.queries.at(-1)).toEqual({ offset: 50, limit: 50 });
@@ -77,7 +77,7 @@ test(
 
     // A reload shows the same page of the list, and "Back" the one before.
     await page.reload();
-    await expect(documentRows(page)).toHaveText([/TEST-Beleg-1\b/]);
+    await expect(documentRows(page)).toHaveText([/^TEST-Beleg-1\D/]);
     await pages.getByRole("button", { name: "Previous" }).click();
     await expect(documentRows(page)).toHaveCount(50);
     expect(new URL(page.url()).search).toBe("");
@@ -192,7 +192,7 @@ test(
 );
 
 test(
-  "NFR-67 the original is saved with the name of the document, and no address or header has the name",
+  "T-UIX-04 the original is saved with the name of the document, and no address, header, title or storage has the name",
   { tag: [...TAGS.tag, "@NFR-67"] },
   async ({ page }) => {
     const service = new UploadService();

@@ -204,11 +204,9 @@ export async function chooseAction(
   name: string,
   entry: string | RegExp,
 ): Promise<void> {
-  await page
-    .getByRole("button", {
-      name: new RegExp(`^(Actions for|Aktionen für) ${name}$`),
-    })
-    .click();
+  const button = (words: string) =>
+    page.getByRole("button", { name: `${words} ${name}`, exact: true });
+  await button("Actions for").or(button("Aktionen für")).click();
   await page.getByRole("menuitem", { name: entry }).click();
 }
 

@@ -63,6 +63,9 @@ let answers: Record<string, Answer> = {};
 let calls: [string, unknown][] = [];
 let client = makeQueryClient();
 let saved: { name: string; address: string }[] = [];
+/** The address and each header of each call. */
+let sent: string[] = [];
+const makeUrl = vi.fn(() => `blob:TEST-${String(saved.length + 1)}`);
 const revoked: string[] = [];
 
 function refusal(code: string, status: number): Response {
@@ -80,6 +83,8 @@ beforeEach(() => {
   client = makeQueryClient();
   calls = [];
   saved = [];
+  sent = [];
+  makeUrl.mockClear();
   revoked.length = 0;
   answers = {
     "GET /api/me": {
@@ -101,6 +106,10 @@ beforeEach(() => {
   connectSession({ openPeriod });
   vi.stubGlobal("fetch", (path: string, init: RequestInit) => {
     const name = `${init.method ?? "GET"} ${path}`;
+    sent.push(
+      path,
+      ...[...new Headers(init.headers)].map((header) => header.join(": ")),
+    );
     calls.push([
       name,
       typeof init.body === "string" ? JSON.parse(init.body) : undefined,
@@ -112,7 +121,7 @@ beforeEach(() => {
     );
   });
   // jsdom has neither of them, and it follows no link.
-  URL.createObjectURL = vi.fn(() => `blob:TEST-${String(saved.length + 1)}`);
+  URL.createObjectURL = makeUrl;
   URL.revokeObjectURL = vi.fn((address: string) => {
     revoked.push(address);
   });
@@ -460,15 +469,6 @@ it("NFR-67 the original is saved with its name, and no address, header or line o
   answers[path] = new Response("%PDF-1.4 TEST", {
     headers: { "Content-Type": "application/octet-stream" },
   });
-  const headers: string[] = [];
-  const real = globalThis.fetch;
-  vi.stubGlobal("fetch", (address: string, init: RequestInit) => {
-    headers.push(
-      address,
-      ...[...new Headers(init.headers)].map((header) => header.join(": ")),
-    );
-    return real(address, init);
-  });
   await show();
   await rows();
   choose("CANARY-name", "Download original");
@@ -478,7 +478,7 @@ it("NFR-67 the original is saved with its name, and no address, header or line o
   // The browser gets the name only here, in the page.
   expect(saved[0]?.name).toBe("CANARY-name.pdf");
   expect(saved[0]?.address).toMatch(/^blob:TEST-/);
-  expect(headers.join("\n")).not.toContain("CANARY");
+  expect(sent.join("\n")).not.toContain("CANARY");
   expect(lines.flat().map(String).join("\n")).not.toContain("CANARY");
   // A lock gives the address of the file back at once (T-UIX-03).
   act(() => {
@@ -497,7 +497,7 @@ it("an original that does not come says so, and nothing is saved", async () => {
   choose("TEST-1", "Download original");
   expect(await screen.findByText("The original was not saved.")).toBeTruthy();
   expect(saved).toEqual([]);
-  expect(URL.createObjectURL).not.toHaveBeenCalled();
+  expect(makeUrl).not.toHaveBeenCalled();
 });
 
 it("NFR-67 a lock takes the list away from the page and from the memory", async () => {

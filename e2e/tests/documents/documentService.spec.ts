@@ -22,7 +22,7 @@ const CONTENT = `%PDF-1.4 TEST \u0000\u00ff\u0080 ${"0123456789".repeat(300)}`;
 
 test(
   "T-DOC-06 a TEST- file is uploaded, seen, renamed in two tabs and saved again with its own bytes",
-  { tag: ["@pr", "@FR-32", "@FR-35"] },
+  { tag: ["@pr"] },
   async ({ page, makeUser, vaultCode }) => {
     const user = await makeUser("is set up");
     await test.step("the user makes a vault", () =>

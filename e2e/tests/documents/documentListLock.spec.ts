@@ -15,7 +15,7 @@ import {
 // A lock and another login while the list of P05 is open (part 08, section 4). It has its own file,
 // because a test of the lock never repeats.
 
-const TAGS = { tag: ["@pr", "@no-repeat", "@FR-32", "@NFR-67"] };
+const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06", "@NFR-67"] };
 
 /** What a browser can keep of a page outside of its memory. */
 function keptBy(page: Page): Promise<string> {
