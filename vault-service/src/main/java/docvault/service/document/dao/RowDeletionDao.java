@@ -33,13 +33,6 @@ public class RowDeletionDao {
     private static final String VALUE_SETS_OF =
             "SELECT id FROM vault.value_set WHERE vault_id = ? AND document_id = ANY(?)";
 
-    private static final String PLANTED = "SELECT id FROM vault.vault FOR NO KEY UPDATE";
-
-    /** Planted M: holds the vault. */
-    public static void holdPlanted(Tx tx) {
-        tx.list(PLANTED, Binder.NONE, row -> row.getString(1));
-    }
-
     /** The version alone, so a damaged upload has one too. Empty when it is not in the vault. */
     public Optional<Integer> versionOf(Tx tx, VaultRef vault, UploadId upload) {
         return tx.one(VERSION_OF_UPLOAD, of(vault, upload.value()), row -> row.getInt(1));

@@ -83,7 +83,7 @@ public class DocumentResource {
     public void delete(
             @PathParam("documentId") UUID documentId,
             @Parameter(required = true) @QueryParam("version") String version,
-            @QueryParam("last") String last,
+            @Parameter(required = true) @QueryParam("last") String last,
             @QueryParam("confirm") String confirm) {
         deletion.delete(new DocumentId(documentId), SeenDocument.read(version, last, confirm));
     }

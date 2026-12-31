@@ -44,9 +44,7 @@ final class OriginalDownload implements StreamingOutput {
         try (InputStream content = downloads.open(document, file)) {
             byte[] part = new byte[PART];
             long left = bytes;
-            for (int got = downloads.whileHeld(() -> next(content, part));
-                    got != -1;
-                    got = next(content, part)) {
+            for (int got = next(content, part); got != -1; got = next(content, part)) {
                 left -= got;
                 if (left < 0) {
                     throw changed(new IOException("the file is longer than its record says"));

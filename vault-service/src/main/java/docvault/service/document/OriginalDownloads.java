@@ -92,14 +92,6 @@ class OriginalDownloads {
                 .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
     }
 
-    /** Planted M: a transaction holds the vault while the first part goes out. */
-    int whileHeld(java.util.function.IntSupplier work) {
-        return sql.asUser(tx -> {
-            docvault.service.document.dao.RowDeletionDao.holdPlanted(tx);
-            return work.getAsInt();
-        });
-    }
-
     /** A lock after this does not stop the file. The caller closes it. */
     InputStream open(DocumentId id, ObjectId file) {
         try {
