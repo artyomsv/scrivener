@@ -1,0 +1,49 @@
+name: Trial
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: trial-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  files:
+    strategy:
+      fail-fast: false
+      matrix:
+        ui: [master, late]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    env:
+      CA: deploy/local/secrets/tls/ca.crt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The pages of master
+        if: matrix.ui == 'master'
+        run: git checkout 5408fd01 -- ui && git diff --cached --stat && git -c user.name=TEST -c user.email=TEST@example.invalid commit -qm TEST-master
+      - name: Planted fault, the programs come only after the styles
+        if: matrix.ui == 'late'
+        run: |
+          sed -i 's|import(/\* @vite-ignore \*/ dep.href).catch(() => {}); return;|return;|' ui/scripts/preloads.ts
+          git diff --stat --exit-code && exit 1
+          git -c user.name=TEST -c user.email=TEST@example.invalid commit -qam TEST-late
+      - uses: $/.github/actions/setup-java
+      - uses: $/.github/actions/setup-node
+      - run: ci/build.sh && ci/foreign-images.sh postgres seaweedfs
+      - run: cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit
+      - run: ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+      - name: The new test in WebKit
+        if: ${{ !cancelled() }}
+        run: E2E_BROWSER=webkit ci/browser-tests.sh "$RUNNER_TEMP/browser-set/$CA" --project full-webkit --reporter list --repeat-each 10 tests/lock/lockEarlyFiles.spec.ts
+      - name: The new test in Firefox
+        if: ${{ !cancelled() }}
+        run: E2E_BROWSER=firefox ci/browser-tests.sh "$RUNNER_TEMP/browser-set/$CA" --project full-firefox --reporter list --repeat-each 10 tests/lock/lockEarlyFiles.spec.ts
+      - name: The new test in Chromium
+        if: ${{ !cancelled() }}
+        run: E2E_BROWSER=chromium ci/browser-tests.sh "$RUNNER_TEMP/browser-set/$CA" --project full-chromium --reporter list --repeat-each 10 tests/lock/lockEarlyFiles.spec.ts
