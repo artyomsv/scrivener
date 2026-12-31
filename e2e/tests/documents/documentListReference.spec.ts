@@ -4,6 +4,7 @@ import {
   documentRows,
   expectConflict,
   expectRefusedList,
+  idOf,
   openRename,
   paper,
   unreadable,
@@ -91,10 +92,8 @@ test(
     await expect(page.getByRole("main")).toContainText(
       "The list cannot be shown.",
     );
-    // The text sends the person to "Details", so the picture has them.
-    await expect(page.getByRole("main").locator("summary")).toContainText(
-      "Details",
-    );
+    // The text sends the person to "Details", so the picture has them, with the number in them.
+    await expect(page.getByRole("main")).toContainText(idOf(0));
     expect(await compareWithReference(page, "p05", "error")).toEqual([
       "reference-p05-error-desktop-light.png",
     ]);
