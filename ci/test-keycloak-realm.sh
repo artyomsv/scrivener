@@ -423,8 +423,8 @@ test_stored_login() {
   docker run --rm --network none --user "$(id -u):0" --volume "$work/db:/db" --entrypoint bash "$image" -c "
     java -cp $jar/com.h2database.h2-*.jar org.h2.tools.Shell -url 'jdbc:h2:file:/db/keycloakdb;IFEXISTS=TRUE' \
       -user TEST -password TEST -sql \"CALL CSVWRITE('/db/rows',
-        'SELECT RAWTOHEX(STRINGTOUTF8(CAST(DATA AS VARCHAR))), CREATED_ON, LAST_SESSION_REFRESH,
-          (SELECT USERNAME FROM USER_ENTITY WHERE ID = USER_ID) FROM OFFLINE_USER_SESSION')\"" \
+        'SELECT RAWTOHEX(STRINGTOUTF8(CAST(DATA AS VARCHAR))) AS HEX, CREATED_ON, LAST_SESSION_REFRESH,
+          (SELECT USERNAME FROM USER_ENTITY WHERE ID = USER_ID) AS NAME FROM OFFLINE_USER_SESSION')\"" \
     >"$work/h2" 2>&1 || cat "$work/h2" >&2
   same "Keycloak stores the login name, the address, the times, the browser, the system and the device of an open login" \
     "typed name: yes, address: yes, times: yes, Mobile Safari/18.5, iOS 18.5, iPhone" "$(stored_login)"
