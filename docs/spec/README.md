@@ -197,7 +197,8 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | React Aria Components | 1.23.0. Works with the strict CSP after two small changes (08, section 21) | Seen |
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP. Second choice: i18next | Seen |
 | openapi-typescript | 7.13.0. Does not start with TypeScript 7, so it uses 6.0.3 (part 03, section 16) | Seen |
-| QR code library for the recovery key: draw a code | uqr 0.1.3, MIT. Works with the strict CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). Reading with the camera is optional; its library is open | Seen |
+| QR code library for the recovery key: draw a code | uqr 0.1.3, MIT. Works with the strict CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). It is only for drawing | Seen |
+| QR code library for the recovery key: read a code | qr 0.7.2, MIT or Apache-2.0, only `qr/decode.js`. **It sees the recovery key: an independent reader reads the whole code of each version and compares it with the source of its release, before the version here changes** (08, section 5) | Seen |
 | Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.0 / 4.14.1. Playwright 1.66.1 was younger than 7 days (09, section 6) when `e2e` started | Seen |
 | ESLint / typescript-eslint / Prettier | 10.17.0 / 8.76.0 / 3.10.3 | Seen |
 | Helm, kind, scanners | see part 09 | Check |
@@ -410,13 +411,13 @@ An ID of another user always gives 404 `not_found`.
 | GET `/api/uploads` | Uploads that are not finished, with state and reason | V |
 | GET `/api/uploads/{uploadId}` | One upload with its documents and jobs | V |
 | POST `/api/uploads/{uploadId}/read` | Start or repeat reading | V |
-| DELETE `/api/uploads/{uploadId}` | Delete the upload and all its documents. `?confirm=frozen` if a frozen return uses one of them | V |
+| DELETE `/api/uploads/{uploadId}` | Delete the upload and all its documents. The query says what the person saw: `version` and `documents`. `confirm=frozen` if a frozen return uses one of them | V |
 | GET `/api/uploads/{uploadId}/split-plan` | Proposed split | V |
 | POST `/api/uploads/{uploadId}/split-plan/decision` | Approve (with changed page ranges) or reject | V |
 | POST `/api/documents/query` | Document list: filter, sort, paging. All filters in the body | V |
 | GET `/api/documents/{documentId}` | One document | V |
 | PATCH `/api/documents/{documentId}` | Change name, type, year, person, issuer | V |
-| DELETE `/api/documents/{documentId}` | Delete. `?confirm=frozen` if a frozen return uses it | V |
+| DELETE `/api/documents/{documentId}` | Delete. The query says what the person saw: `version` and `last`. `confirm=frozen` if a frozen return uses it | V |
 | GET `/api/documents/{documentId}/content` | Raw original file of the upload | V |
 | GET `/api/documents/{documentId}/pages/{page}/image` | Raw page image | V |
 | GET `/api/documents/{documentId}/pages/{page}/text` | Text and places | V |
@@ -751,7 +752,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `IntakeRun` | at unlock and after each result, one per vault at a time | Result intake |
 | `KeyChangeRun` | while the vault is open | Relock or re-encrypt in batches |
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
-| `DeletionRun` | every 60 s | Next steps of deletion tasks |
+| `DeletionRun` | every 60 s, and at once after a person deleted a document or an upload | Next steps of deletion tasks |
 | `ObjectPurge` | at the start, then daily; failed writes every 60 s | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
@@ -905,6 +906,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.db.app.*`, `docvault.db.worker.*` | Two connection pools: `url`, `ca` and `password-file`. No default | 02 |
 | `docvault.db.migrate.*` | Address, CA and password file. Only for the command `migrate`, never for the running service | 02 |
 | `docvault.login.*` | The login with Keycloak: `url` of the realm, `ca` and `secret-file` of the client `docvault-web`. No default | 01 |
+| `docvault.accounts.*` | The deletion of a login at Keycloak: `secret-file` of the client `docvault-accounts`. The address and the CA are those of `docvault.login.*`. No default | 09 |
 | `docvault.storage.*` | The live S3 storage: `endpoint`, `region`, `key-id`, `secret-file` (path of the file with the secret half of the key), `buckets.vault`, `buckets.control`. No default. `ca`: optional | 02, 05 |
 | `docvault.retention.*` | Retention times | 02 |
 | `docvault.web.*` | Paging, idempotency, polling | 03 |
@@ -1019,6 +1021,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L79 | A broken count of the S3 objects gets a log line of its own when the last full count is older than | 3 days | - | `vault-service` |
 | L80 | The wait of all S3 objects without a row starts again when the last full count is older than | 2 days | - | `vault-service` |
 | L81 | S3 objects without a row whose wait is remembered | 1,000 | - | `vault-service` |
+| L83 | S3 takes no part of a file that is sent to it. The wait for the browser does not count (part 05, section 4) | 30 s | - | `vault-service` |
 
 ---
 

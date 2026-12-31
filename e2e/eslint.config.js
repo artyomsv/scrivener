@@ -19,6 +19,12 @@ const RESTRICTED_PROPERTIES = [
   ...["fail", "expectedStatus"],
 ].map((property) => ({ property, message: NOT_OFF }));
 
+// In WebKit the listeners permit the style of Playwright only while takePicture works, see knownLines.ts.
+const PICTURE = {
+  property: "screenshot",
+  message: "Take a picture with takePicture of fixtures/picture.ts.",
+};
+
 // A test that is switched off here has no owner and no end date.
 const SWITCHED_OFF = ["skip", "fixme"].map((property) => ({
   property,
@@ -57,6 +63,19 @@ const RESTRICTED_CODE = [
   ),
 ];
 
+const PROPERTIES = [
+  {
+    property: "waitForTimeout",
+    message: "Wait for a state of the page, never for a time.",
+  },
+  {
+    property: "env",
+    message: "Only target.ts reads the environment.",
+  },
+  ...RESTRICTED_PROPERTIES,
+  ...SWITCHED_OFF,
+];
+
 export default defineConfig(
   globalIgnores(["playwright-report/", "test-results/"]),
   // A comment cannot switch off a rule. An exception is a line in this file.
@@ -89,19 +108,7 @@ export default defineConfig(
       // Playwright wants "{}" as the first parameter of a fixture that uses no other one.
       "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }],
       "no-restricted-syntax": ["error", ...RESTRICTED_CODE],
-      "no-restricted-properties": [
-        "error",
-        {
-          property: "waitForTimeout",
-          message: "Wait for a state of the page, never for a time.",
-        },
-        {
-          property: "env",
-          message: "Only target.ts reads the environment.",
-        },
-        ...RESTRICTED_PROPERTIES,
-        ...SWITCHED_OFF,
-      ],
+      "no-restricted-properties": ["error", ...PROPERTIES],
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
@@ -117,6 +124,12 @@ export default defineConfig(
         },
       ],
     },
+  },
+  {
+    // The tests of the real stack. The component page has its own tests, and only Chromium takes pictures there.
+    files: ["tests/**/*.ts", "fixtures/**/*.ts"],
+    ignores: ["fixtures/picture.ts", "**/*.test.ts"],
+    rules: { "no-restricted-properties": ["error", ...PROPERTIES, PICTURE] },
   },
   {
     // The one file that builds the listeners.

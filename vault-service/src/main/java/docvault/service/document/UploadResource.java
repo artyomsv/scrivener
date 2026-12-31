@@ -10,6 +10,7 @@ import docvault.service.web.State;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
@@ -25,9 +26,10 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
-/** The paths of uploads: the announcement, the content, and what became of it. */
+/** The paths of uploads: the announcement, the content, what became of it, and the deletion. */
 @Path("/api/uploads")
 @Produces(MediaType.APPLICATION_JSON)
 public class UploadResource {
@@ -36,6 +38,7 @@ public class UploadResource {
     private final UploadContents contents;
     private final Uploads uploads;
     private final Paging paging;
+    private final DocumentDeletion deletion;
     private final CurrentVertxRequest request;
 
     @Inject
@@ -44,11 +47,13 @@ public class UploadResource {
             UploadContents contents,
             Uploads uploads,
             Paging paging,
+            DocumentDeletion deletion,
             CurrentVertxRequest request) {
         this.announcements = announcements;
         this.contents = contents;
         this.uploads = uploads;
         this.paging = paging;
+        this.deletion = deletion;
         this.request = request;
     }
 
@@ -113,5 +118,20 @@ public class UploadResource {
         // Vert.x refuses a length that is no number before this method.
         return contents.receive(
                 new UploadId(uploadId), length == null ? -1 : Long.parseLong(length), body);
+    }
+
+    /** With all its documents. The query says what the person saw. */
+    @DELETE
+    @Path("/{uploadId}")
+    @Needs(State.V)
+    @SpecialErrors({ErrorCode.NOT_FOUND, ErrorCode.USED_IN_FROZEN_RETURN})
+    @Operation(operationId = "uploadDelete")
+    @APIResponse(responseCode = "204", description = "No Content")
+    public void delete(
+            @PathParam("uploadId") UUID uploadId,
+            @Parameter(required = true) @QueryParam("version") String version,
+            @Parameter(required = true) @QueryParam("documents") String documents,
+            @QueryParam("confirm") String confirm) {
+        deletion.delete(new UploadId(uploadId), SeenUpload.read(version, documents, confirm));
     }
 }

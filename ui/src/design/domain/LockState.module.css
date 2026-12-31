@@ -37,6 +37,16 @@
   font-size: var(--text-sm);
 }
 
+.part,
+.row {
+  display: flex;
+  flex: 1;
+}
+
+.row {
+  flex-basis: 100%;
+}
+
 .minutes {
   display: grid;
   gap: 3px;

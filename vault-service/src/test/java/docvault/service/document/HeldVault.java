@@ -41,7 +41,7 @@ final class HeldVault {
     static List<HttpResponse<String>> send(
             TestUsers users,
             String sub,
-            Work<Integer> work,
+            Work<?> work,
             List<Callable<HttpResponse<String>>> requests)
             throws Exception {
         try (ExecutorService threads = Executors.newFixedThreadPool(requests.size())) {

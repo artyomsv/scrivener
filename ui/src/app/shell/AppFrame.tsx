@@ -3,17 +3,17 @@ import type {
   LockDoubt,
   LockView,
   VaultActions,
-  VaultTimes,
 } from "../../design/domain/LockState";
+import type { VaultTimes } from "../../design/domain/vaultEnd";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { Frame } from "./Frame";
 import styles from "./Frame.module.css";
 import type { FrameKind } from "./frameOf";
+import type { ShellParts } from "./loadShell";
 import { navigationFor, type NavigationFacts, UNLOCK_PATH } from "./navigation";
 import { PublicHeader, StartHeader, WelcomeHeader } from "./PublicHeader";
 import { mostImportant, type ShellNotice } from "./shellNotice";
-import { type NavNotes, SideNavigation } from "./SideNavigation";
-import { TabBar } from "./TabBar";
+import type { NavNotes } from "./SideNavigation";
 
 /** What the shell shows around a page. Without a value from the service, a number is not there. */
 export interface ShellFacts extends NavigationFacts {
@@ -28,6 +28,8 @@ export interface AppFrameProps {
   kind: FrameKind;
   /** Undefined as long as nobody knows the user. */
   shell?: ShellFacts | undefined;
+  /** Undefined until the file of the shell is there. */
+  parts?: ShellParts | undefined;
   /** Below a page without navigation. */
   footer?: ReactNode;
   children: ReactNode;
@@ -84,6 +86,7 @@ const HEADERS: Partial<Record<FrameKind, ReactElement>> = {
 export function AppFrame({
   kind,
   shell,
+  parts,
   footer,
   children,
 }: AppFrameProps): ReactElement {
@@ -95,6 +98,10 @@ export function AppFrame({
       </Frame>
     );
   }
+  if (parts === undefined) {
+    return <Frame header={<StartHeader />}>{children}</Frame>;
+  }
+  const { SideNavigation, TabBar } = parts;
   const navigation = navigationFor(shell);
   return (
     <Frame

@@ -46,6 +46,10 @@ for browser in "$@"; do
 done
 run serial chromium-headless-shell --project serial --pass-with-no-tests
 
+# Each test writes its pictures here, also a green one, and the next browser writes over them. The picture of a
+# red test is in the folder of this test. Without the others the report is under its limit (part 11, section 7.8).
+rm -rf e2e/test-results/pictures
+
 # "flaky" is the word of Playwright for a test that was red and then green.
 jq --slurp --compact-output '
   [.[] | .. | objects | .specs[]? | select(any(.tests[]; .status == "flaky")) | {file, title}] | unique

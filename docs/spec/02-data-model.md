@@ -246,6 +246,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `AgentRunDao`, `ProposalDao`, `OpenQuestionDao` | same names | app |
 | `PeriodDao`, `FilingDao`, `FrozenFilingDao` | same names | app |
 | `RowDeletionDao` | `upload`, `document`: locks and IDs for their deletion | app |
+| `CopyMarkDao` | `document`: many at once, also without a data key, and the hold of their rows, for the marks of the copies (05, section 11.3). It gives a `LockedPaper`: the `LockedRecord` of a document and the ID of its upload, without the questions that a `LockedDocument` asks about the upload | app |
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
@@ -1694,7 +1695,7 @@ UPDATE session.vault_session
 RETURNING idle_ends_at, total_ends_at;
 ```
 
-A gain of less than 15 seconds is skipped, to save writes (01, section 10.3). So 0 rows mean: a small gain, or the session has ended.
+A gain of up to 15 seconds is skipped, to save writes (01, section 10.3). So 0 rows mean: a small gain, or the session has ended.
 
 **13.3 Update with a version**
 
@@ -1806,9 +1807,10 @@ The steps of the task here are `NEW`, `ROWS` and `LISTED`. `LISTED` with `RUNNIN
 - A complete object has a `stored_at`, and S3 has all of it. So it goes at once, also when it waited for a later day (L74).
 - The user does not see this wait. The upload is gone after `ROWS`, and a failed write never had a data key, so nobody can open its object. A write fails after max 30 minutes, so the wait ends about 1 hour after the start of the write. When the service died, it ends at L18. This is far below the 24 hours of the alarm "Deletion late" (part 09, section 19.1).
 - A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
+- **A deletion that names an upload adds one task, the one of the upload**, and none for its documents. This is enough for a restore: no document ever changes its upload (the application has no right to change `upload_id`), so in each older backup the documents are below the same upload, and its entry takes all of them. This is also true for a document that was deleted before its upload; that one has its own entry too. The access log still gets one line for each document.
 - A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list.
 - **The entry comes before the objects.** A restore reads only the list, so a record without an entry would come back. Objects can wait long: S3 is slow, or a write can still end. The entry says "this record must be gone", and not "all of it is gone". Only the task says this. When the list has a fault of its own, the objects still go, and the next round tries the entry again. When the objects of the task have a fault too, the log names the one of the list, because it is the worse one. An entry that is written twice does no harm.
-- **A short gap stays:** from the commit until the entry, about one round of `DeletionRun` (60 s) while S3 answers. The entry never comes before the commit: if the commit fails, a restore would delete a living record. With the live list, a restore loses only the entries of this gap. With only the copied list, it also loses each entry since the last backup. Part 09, section 21, steps 1 and 7 say what a person does.
+- **A short gap stays:** from the commit until the entry, about one round of `DeletionRun` while S3 answers. A deletion by a person starts this round at once, others wait up to 60 s. The entry never comes before the commit: if the commit fails, a restore would delete a living record. With the live list, a restore loses only the entries of this gap. With only the copied list, it also loses each entry since the last backup. Part 09, section 21, steps 1 and 7 say what a person does.
 - **A busy vault:** a planned deletion does not wait when another transaction holds the vault (rule R4). It stays `PLANNED`, the round goes on, and the next one tries again. A `RUNNING` task waits in the same way when it must still mark an old write. When a task is due for more than 24 hours and its vault is busy, each round writes `deletion_run_failed` without a code, and the class in the line is `VaultBusyException`.
 - The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
@@ -1868,7 +1870,7 @@ After a restore, and before the first login is possible, a command of `vault-ser
 | `targetType` | Action |
 |---|---|
 | `ACCOUNT` | Run the steps of 14.2 again |
-| `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable |
+| `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable. `UPLOAD` takes each document that the backup has below this upload, with its values, and none of them needs an entry of its own. The order of the entries does not matter, and a target that is gone already is no fault |
 | `PERIOD` | Delete the period row with its return and frozen copies, and the data keys of all of them. Its documents have own entries, written in the same deletion |
 | `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` in step `NEW`, and `DeletionRun` skips it there. The key change that deletes the row sets it to `DONE`. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it |
 
@@ -1984,7 +1986,7 @@ The tests of the wall take the tables from the catalog. A new table needs one ro
 | Log test | `UPDATE`, `DELETE` and `TRUNCATE` on the access log are refused for `docvault_app`. `docvault_logclean` deletes only old lines |
 | Epoch test | A second connection writes a data key with the old epoch after a key change: `DV001` |
 | Plan test | `EXPLAIN` of statement 13.3 and of a list by upload uses the primary key or the named index with row-level security on |
-| Orphan test | After each deletion test: no `data_key` without a record, no record without a key, no S3 object without a row |
+| Orphan test | After each kind of deletion, one question for the whole database and the storage: no `data_key` without its record, no record without a `data_key`, no S3 object without a row and no stored row without its object, no row that points to a deleted one. The tables come from the catalogue, so a new table is in it by itself. A column with an ID needs a foreign key, the name of its table (`document_id`), or an entry in the list `Orphans.EXCEPTIONS` with a reason. A planted orphan of each kind is found |
 | Padding test | Values of section 11, and random lengths from 0 to 60,000,000: the padded size is never smaller and at most 12% larger above 256 bytes |
 
 ---

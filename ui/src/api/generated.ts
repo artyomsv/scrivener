@@ -124,6 +124,22 @@ export interface paths {
         get: operations["documentGet"];
         put?: never;
         post?: never;
+        delete: operations["documentDelete"];
+        options?: never;
+        head?: never;
+        patch: operations["documentChange"];
+        trace?: never;
+    };
+    "/api/documents/{documentId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["documentContentGet"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -252,7 +268,7 @@ export interface paths {
         get: operations["uploadGet"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["uploadDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -518,6 +534,11 @@ export interface components {
             place?: components["schemas"]["Place"];
             value: components["schemas"]["UUID"];
         };
+        DocumentChange: {
+            name: string;
+            /** Format: int32 */
+            version: number;
+        };
         DocumentQuery: {
             filter?: {
                 [key: string]: unknown;
@@ -638,6 +659,7 @@ export interface components {
             email?: string;
             idleEndsAt?: components["schemas"]["Instant"];
             language?: components["schemas"]["Language"];
+            loginEndsAt?: components["schemas"]["Instant"];
             loginMark?: string;
             name?: string;
             roles: components["schemas"]["Role"][];
@@ -875,6 +897,7 @@ export type DifferenceViewInteger = components['schemas']['DifferenceViewInteger
 export type DifferenceViewLocalDate = components['schemas']['DifferenceViewLocalDate'];
 export type DifferenceViewString = components['schemas']['DifferenceViewString'];
 export type DifferenceViewUUID = components['schemas']['DifferenceViewUUID'];
+export type DocumentChange = components['schemas']['DocumentChange'];
 export type DocumentQuery = components['schemas']['DocumentQuery'];
 export type DocumentSort = components['schemas']['DocumentSort'];
 export type DocumentSortBy = components['schemas']['DocumentSortBy'];
@@ -1155,6 +1178,78 @@ export interface operations {
             };
         };
     };
+    documentDelete: {
+        parameters: {
+            query: {
+                confirm?: string;
+                last: string;
+                version: string;
+            };
+            header?: never;
+            path: {
+                documentId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    documentChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    documentContentGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
     filingGet: {
         parameters: {
             query?: never;
@@ -1401,6 +1496,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UploadView"];
                 };
+            };
+        };
+    };
+    uploadDelete: {
+        parameters: {
+            query: {
+                confirm?: string;
+                documents: string;
+                version: string;
+            };
+            header?: never;
+            path: {
+                uploadId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

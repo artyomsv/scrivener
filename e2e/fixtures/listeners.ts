@@ -10,6 +10,9 @@ import { hideCodes } from "./codeText.ts";
 import { isKnownLine } from "./knownLines.ts";
 import { LoginWay } from "./loginWay.ts";
 import { isInPicture, waitForMessages } from "./picture.ts";
+import { isRefusalLine, type Refusal } from "./refusalLine.ts";
+
+export type { Refusal } from "./refusalLine.ts";
 
 // T-UIX-02: no CSP violation, no console output and no request to another origin, in every test.
 // e2e/self-test holds one page with a planted fault for each listener.
@@ -59,17 +62,11 @@ function isPermitted(request: Request): boolean {
   return page !== null && new URL(page.url()).origin === LOGIN;
 }
 
-/** An answer with a fault that a test wants to see. */
-export interface Refusal {
-  path: RegExp;
-  status: number;
-}
-
 const wantedRefusals = new WeakMap<BrowserContext, Refusal[]>();
 
 /**
- * Chromium and WebKit write each answer 4xx to the console. This permits one line, for one path and one
- * status. The self-tests plant other lines.
+ * Chromium and WebKit write each answer 4xx to the console, and Firefox a script that did not come. This
+ * permits one line, for one path and one status. The self-tests plant other lines.
  */
 export function expectRefusal(page: Page, refusal: Refusal): void {
   const context = page.context();
@@ -86,19 +83,14 @@ export async function endRefusals(page: Page): Promise<void> {
 
 /** Takes the refusal out, so the same line a second time is a finding. */
 function isWanted(context: BrowserContext, message: ConsoleMessage): boolean {
-  const { url } = message.location();
-  if (message.type() !== "error" || !URL.canParse(url)) return false;
-  const { origin, pathname } = new URL(url);
+  const line = {
+    type: message.type(),
+    text: message.text(),
+    url: message.location().url,
+  };
   const wanted = wantedRefusals.get(context) ?? [];
-  const found = wanted.findIndex(
-    ({ path, status }) =>
-      origin === APP &&
-      path.test(pathname) &&
-      message
-        .text()
-        .startsWith(
-          `Failed to load resource: the server responded with a status of ${String(status)} `,
-        ),
+  const found = wanted.findIndex((refusal) =>
+    isRefusalLine(line, refusal, APP),
   );
   if (found < 0) return false;
   wanted.splice(found, 1);

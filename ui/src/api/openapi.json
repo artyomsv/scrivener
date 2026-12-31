@@ -362,6 +362,22 @@
         ],
         "type": "object"
       },
+      "DocumentChange": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "name"
+        ],
+        "type": "object"
+      },
       "DocumentQuery": {
         "properties": {
           "filter": {
@@ -750,6 +766,9 @@
           },
           "language": {
             "$ref": "#/components/schemas/Language"
+          },
+          "loginEndsAt": {
+            "$ref": "#/components/schemas/Instant"
           },
           "loginMark": {
             "type": "string"
@@ -1737,6 +1756,52 @@
       }
     },
     "/api/documents/{documentId}": {
+      "delete": {
+        "operationId": "documentDelete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "last",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-errors": [
+          "not_found",
+          "used_in_frozen_return"
+        ],
+        "x-needs": "V"
+      },
       "get": {
         "operationId": "documentGet",
         "parameters": [
@@ -1763,6 +1828,78 @@
         },
         "x-errors": [
           "old_key_missing"
+        ],
+        "x-needs": "V"
+      },
+      "patch": {
+        "operationId": "documentChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "old_key_missing"
+        ],
+        "x-needs": "V"
+      }
+    },
+    "/api/documents/{documentId}/content": {
+      "get": {
+        "operationId": "documentContentGet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "old_key_missing",
+          "state_conflict"
         ],
         "x-needs": "V"
       }
@@ -2058,6 +2195,52 @@
       }
     },
     "/api/uploads/{uploadId}": {
+      "delete": {
+        "operationId": "uploadDelete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uploadId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "documents",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-errors": [
+          "not_found",
+          "used_in_frozen_return"
+        ],
+        "x-needs": "V"
+      },
       "get": {
         "operationId": "uploadGet",
         "parameters": [

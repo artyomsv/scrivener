@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>TEST not ready</title>
+  </head>
+  <body>
+    <script nonce="TEST">
+      fetch("/api/TEST-1/TEST").then(() => {
+        document.title = "TEST refused-api";
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,87 @@
+import path from "node:path";
+import { axeFaults } from "../../fixtures/axe.ts";
+import { expect, test } from "../../fixtures/listeners.ts";
+import { takePicture } from "../../fixtures/picture.ts";
+import { isTooWide } from "../../fixtures/width.ts";
+import { ID, OpenVault, warning } from "./lock.ts";
+
+// D-LOCK-WARNING at the end of the login: no unlock gives more time (part 08, section 14.1). Each tab knows it
+// from GET /api/me.
+
+const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
+// A trace would hold the program of axe.
+test.use({ trace: "off" });
+
+for (const { language, title, words, unlock, stay, lock } of [
+  {
+    language: "en",
+    title: "Your login ends soon",
+    words:
+      "because your login ends then. A new unlock gives no more time. After that, log in again.",
+    unlock: /unlock/i,
+    stay: /open/i,
+    lock: "Lock now",
+  },
+  {
+    language: "de",
+    title: "Ihre Anmeldung endet bald",
+    words:
+      "weil dann Ihre Anmeldung endet. Ein neues Entsperren bringt keine Zeit mehr. Melden Sie sich danach neu an.",
+    unlock: /entsperren/i,
+    stay: /offen/i,
+    lock: "Jetzt sperren",
+  },
+]) {
+  test(
+    `at the end of the login the first warning says it in each tab and after a new load: ${language}`,
+    { tag: ["@pr", "@no-repeat", "@FR-06"] },
+    async ({ page }) => {
+      const vault = new OpenVault();
+      vault.endIn(115, 115);
+      vault.facts = { loginEndsAt: vault.idleEnd ?? "" };
+      await vault.start(page);
+      const other = await page.context().newPage();
+      for (const tab of [other, page]) {
+        await tab.addInitScript((lang) => {
+          localStorage.setItem("docvault.lang", lang);
+        }, language);
+        await tab.goto(`/documents/${ID}`);
+        await expect(warning(tab, title)).toContainText(words);
+      }
+      await page.reload();
+      const dialog = warning(page, title);
+      await expect(dialog).toContainText(words);
+      // Never on a button: the next key of a person who types would press it.
+      await expect(dialog.getByRole("heading")).toBeFocused();
+      for (const name of [unlock, stay]) {
+        await expect(dialog.getByRole("button", { name })).toHaveCount(0);
+      }
+      await expect(
+        dialog.getByRole("button", { name: lock, exact: true }),
+      ).toBeVisible();
+      await page.evaluate(() =>
+        Promise.all(document.getAnimations().map(({ finished }) => finished)),
+      );
+      await takePicture(page, {
+        path: `${PICTURES}/lock-warning-login-${language}.png`,
+      });
+      expect(await axeFaults(page)).toEqual([]);
+      const wide = page.viewportSize();
+      await page.setViewportSize({ width: 320, height: 568 });
+      expect(await isTooWide(page)).toBe(false);
+      await takePicture(page, {
+        path: `${PICTURES}/lock-warning-login-${language}-320.png`,
+      });
+      // The side bar with the box of the vault needs a wide window.
+      await page.setViewportSize(wide ?? { width: 1280, height: 720 });
+
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      const banner = page.getByRole("banner");
+      await expect(
+        banner.getByRole("button", { name: lock, exact: true }),
+      ).toBeVisible();
+      await expect(banner.getByRole("button", { name: unlock })).toHaveCount(0);
+    },
+  );
+}

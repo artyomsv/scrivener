@@ -1,5 +1,6 @@
 import path from "node:path";
 import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
+import { takePicture } from "../../fixtures/picture.ts";
 import {
   compareWithReference,
   showWholePage,
@@ -105,7 +106,7 @@ test.describe(() => {
     await openKeys(page);
     async function picture(name: string): Promise<void> {
       await showWholePage(page);
-      await page.screenshot({
+      await takePicture(page, {
         path: path.join(PICTURES, `p23-${name}-390-de.png`),
         scale: "css",
       });

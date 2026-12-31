@@ -107,7 +107,10 @@ class DamagedDocumentTest {
         List<JsonObject> seen = new ArrayList<>();
         List<JsonObject> log = logOf(() -> seen.addAll(items(browser.query("{}"))));
 
-        assertEquals(marked(seen.getFirst(), damaged.document()), seen.getFirst());
+        // The page needs this to ask before a deletion: the file of this document goes with it.
+        assertEquals(
+                marked(seen.getFirst(), damaged.document()).put("sharesUpload", false),
+                seen.getFirst());
         assertEquals(before, seen.get(1));
         assertEquals(2, seen.size());
         assertEquals(List.of(DAMAGED + " document 1"), alarms(log));
@@ -120,6 +123,34 @@ class DamagedDocumentTest {
                 answer(200, browser.upload(damaged.upload()))
                         .getJsonArray("documentIds")
                         .getList());
+    }
+
+    /** A new name would write over a content that the operator can perhaps still save. */
+    @ParameterizedTest
+    @ValueSource(strings = {BROKEN_CONTENT, BROKEN_KEY, LOST_KEY, NEWER_CONTENT})
+    void aDocumentThatDoesNotOpenGetsNoNewName(String damage) throws Exception {
+        Ids damaged = users.asUser(sub, DocumentRows::add);
+        change(damage, "document", damaged.document());
+
+        assertNoNewName(damaged);
+    }
+
+    /** The answer needs the upload, so nothing is written without it. */
+    @Test
+    void aDocumentOfADamagedUploadGetsNoNewName() throws Exception {
+        Ids damaged = users.asUser(sub, DocumentRows::add);
+        change(BROKEN_CONTENT, "upload", damaged.upload());
+
+        assertNoNewName(damaged);
+    }
+
+    private void assertNoNewName(Ids damaged) throws Exception {
+        List<String> before = users.asUser(sub, DocumentRows::stored);
+        String wanted = "{\"version\": 1, \"name\": \"TEST-new\"}";
+
+        assertRefused(500, "internal_error", browser.change(damaged.document(), wanted));
+
+        assertEquals(before, users.asUser(sub, DocumentRows::stored));
     }
 
     /** The document keeps its name. Only what the upload says is missing. */

@@ -1,18 +1,20 @@
 import type { ReactElement } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import type { VaultTimes } from "../../design/domain/LockState";
+import type { VaultTimes } from "../../design/domain/vaultEnd";
 import { NotFoundPage } from "../NotFoundPage";
 import { NOT_FOUND, PAGES } from "../pages";
 import PrivacyPage from "../privacy/PrivacyPage";
 import { AppFrame, type ShellFacts } from "../shell/AppFrame";
 import { frameOf } from "../shell/frameOf";
 import type { ShellNotice } from "../shell/shellNotice";
+import * as parts from "../shell/shellParts";
 
 // The shell takes the whole window, so each state has an own address, as the error screens have.
 
 const NO_WORK = (): void => undefined;
 const ACTIONS = {
   stayOpen: NO_WORK,
+  unlockAgain: NO_WORK,
   lockNow: NO_WORK,
   lockEverywhere: NO_WORK,
 };
@@ -48,7 +50,7 @@ function sample(
     ...more,
   };
   return (
-    <AppFrame kind={frameOf(page, appState)} shell={shell}>
+    <AppFrame kind={frameOf(page, appState)} shell={shell} parts={parts}>
       <NotFoundPage />
     </AppFrame>
   );

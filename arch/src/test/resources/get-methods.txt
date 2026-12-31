@@ -20,6 +20,8 @@
 /api/uploads         no effect
 /api/uploads/{uploadId}   no effect
 /api/documents/{documentId}   access log line
+# The same line for the document and the session, and an alarm for a file that somebody changed.
+/api/documents/{documentId}/content   access log line
 /api/periods         no effect
 /api/periods/{periodId}   no effect
 /api/filings/{filingId}   no effect
