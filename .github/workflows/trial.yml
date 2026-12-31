@@ -1,0 +1,54 @@
+name: Trial
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: trial-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  steps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [9d90ba90e4512b7e46ad05adc4949a8035c5d7a7bdbec52eb87066663cce3294, 549f50b02885635cbee837a7410e21f888cd5dce06535bfc34547aa911d14b01]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.app }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: $/.github/actions/setup-java
+      - uses: $/.github/actions/setup-node
+      - name: Build
+        run: ci/build.sh && ci/foreign-images.sh postgres seaweedfs
+      - name: Stack
+        run: |
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps webkit)
+          ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+      - name: WebKit of both versions
+        run: |
+          cat >"$RUNNER_TEMP/stepTimes.mjs" <<'R'
+          export default class {
+            onStepEnd(test, result, step) {
+              if (step.duration < 250 || !["pw:api", "expect"].includes(step.category)) return;
+              console.log(`STEP ${test.location.file.split("/").pop()}:${test.location.line} ${step.duration} ms ${step.title.slice(0, 110)}`);
+            }
+            onTestEnd(test, result) {
+              console.log(`TEST ${test.location.file.split("/").pop()}:${test.location.line} ${result.status} ${result.duration} ms`);
+            }
+          }
+          R
+          for pair in 9d90ba90e4512b7e46ad05adc4949a8035c5d7a7bdbec52eb87066663cce3294:old 549f50b02885635cbee837a7410e21f888cd5dce06535bfc34547aa911d14b01:new 9d90ba90e4512b7e46ad05adc4949a8035c5d7a7bdbec52eb87066663cce3294:old2 549f50b02885635cbee837a7410e21f888cd5dce06535bfc34547aa911d14b01:new2; do
+            git checkout -q "${pair%%:*}" -- e2e/package.json e2e/package-lock.json ci/tools.lock
+            (cd e2e && npm ci --ignore-scripts --no-audit --no-fund >/dev/null)
+            grep '^webkit' ci/tools.lock
+            cp "$RUNNER_TEMP/stepTimes.mjs" e2e/stepTimes.mjs
+            echo "CELL ${pair##*:}"
+            CI= E2E_BROWSER=webkit DEBUG= ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --reporter ./stepTimes.mjs --project full-webkit setupBar.spec.ts setupPaper.spec.ts setupActivity.spec.ts setupStop.spec.ts || true
+          done
