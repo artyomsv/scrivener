@@ -28,3 +28,6 @@ test("TEST red with the vault of the worker", { tag: "@pr" }, async ({ page, ope
 TS
     ;;
 esac
+# ci/build.sh takes only a committed tree.
+git add -A
+git -c user.name=TEST -c user.email=test@localhost commit --quiet --allow-empty --no-verify -m "TEST fault"
