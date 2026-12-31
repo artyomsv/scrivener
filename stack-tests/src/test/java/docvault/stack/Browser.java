@@ -116,8 +116,9 @@ final class Browser implements AutoCloseable {
     }
 
     /** Opens a file of the app. The caller reads it as slowly as it wants. */
-    OpenDownload openFile(String path) throws IOException, GeneralSecurityException {
-        return new OpenDownload(path, cookieHeader(cookiesOfTheApp()));
+    OpenDownload openFile(String address, String path)
+            throws IOException, GeneralSecurityException {
+        return new OpenDownload(address, path, cookieHeader(cookiesOfTheApp()));
     }
 
     private static String cookieHeader(Map<String, String> known) {
