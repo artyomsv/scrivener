@@ -11,5 +11,6 @@ refs: artyomsv/scrivener#276
 - A file that does not fit into the vault says so in its row. Nothing says any more that the vault is full,
   because a smaller file can still fit.
 - The unlock page says how many files wait to be sent.
-- When another person logs in in another tab, a page that is still open loads again and keeps nothing.
+- When another person logs in and unlocks in another tab, a page that is still open drops what it holds of
+  the vault at once and reads it again.
 - Not there yet: delete, filters, sort and the page of one document.

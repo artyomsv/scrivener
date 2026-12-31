@@ -109,29 +109,26 @@ it("an unlock in another tab that this tab did not wait for takes the opened dat
   expect(loadAgain).not.toHaveBeenCalled();
 });
 
-it("another login in another tab loads the page again, and nothing of the login before stays", async () => {
+it("another login, seen only in the answer of the service, takes the opened data of the login before away", () => {
   client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
-  client.setQueryData(["login", "TEST"], "CANARY-2");
-  keepReturnPath("/documents", ["/documents"]);
-  expect(loadAgain).not.toHaveBeenCalled();
   // The same login again, for example after a poll.
   client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
-  expect(loadAgain).not.toHaveBeenCalled();
   expect(record()).toBe("CANARY-1");
 
   const { signal } = openPeriod();
   client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-b" });
-  expect(loadAgain).toHaveBeenCalledOnce();
   expect(record()).toBeUndefined();
+  // A late answer for the login before is thrown away.
   expect(signal.aborted).toBe(true);
-  expect(takeReturnPath(["/documents"])).toBeNull();
+  expect(lockedPage()).toEqual({ isLocked: false });
 });
 
 it("an answer without a mark is no other login", () => {
   client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  const { signal } = openPeriod();
   client.setQueryData(ME, { appState: "LOCKED" });
   client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
-  expect(loadAgain).not.toHaveBeenCalled();
+  expect(signal.aborted).toBe(false);
   expect(record()).toBe("CANARY-1");
 });
 

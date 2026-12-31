@@ -1,11 +1,12 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { type ReactElement, useId, useState } from "react";
+import { type ReactElement, useEffect, useId, useState } from "react";
 import type { DocumentView, PageDocumentView } from "../../api/generated";
 import { faultOf, type FormFault, isStopped } from "../../design/forms/refusal";
 import { Button } from "../../design/primitives/Button";
 import { EmptyState } from "../../design/primitives/EmptyState";
 import { ErrorPanel } from "../../design/primitives/ErrorPanel";
 import { Icon } from "../../design/primitives/Icon";
+import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { Menu, type MenuEntry } from "../../design/primitives/Menu";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { Pager } from "../../design/primitives/Pager";
@@ -147,24 +148,32 @@ function columnsOf(
   ];
 }
 
-function DownloadNotice({ download }: { download: Download }): ReactElement {
+/** A large original takes some time, and the browser shows nothing before it is saved. */
+function DownloadNotice({
+  download,
+}: {
+  download: Download;
+}): ReactElement | null {
   const text = useText();
+  const { announce } = useAnnouncer();
+  const isRunning = download !== null && "id" in download;
+  const words = text("documents.loading_file");
+  useEffect(() => {
+    if (isRunning) announce(words);
+  }, [announce, isRunning, words]);
+  if (download === null) return null;
+  if ("fault" in download) {
+    return (
+      <NoticeBar tone="danger" title={text("documents.not_saved")}>
+        {errorText(text, download.fault).sentence}
+      </NoticeBar>
+    );
+  }
   return (
-    <>
-      {download !== null && "fault" in download && (
-        <NoticeBar tone="danger" title={text("documents.not_saved")}>
-          {errorText(text, download.fault).sentence}
-        </NoticeBar>
-      )}
-      <p role="status" className={styles["status"]}>
-        {download !== null && "id" in download && (
-          <>
-            <WorkSquares />
-            {text("documents.loading_file")}
-          </>
-        )}
-      </p>
-    </>
+    <p className={styles["status"]}>
+      <WorkSquares />
+      {words}
+    </p>
   );
 }
 

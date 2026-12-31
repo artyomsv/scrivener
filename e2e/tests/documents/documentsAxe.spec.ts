@@ -10,6 +10,13 @@ import {
   rowsOf,
   UploadService,
 } from "./documents.ts";
+import {
+  expectConflict,
+  openRename,
+  paper,
+  unreadable,
+  upload,
+} from "./documentList.ts";
 
 // See startPageAxe.spec.ts.
 test.use({ trace: "off" });
@@ -18,14 +25,22 @@ const TAGS = { tag: ["@pr", "@NFR-65"] };
 
 const WORDS = {
   en: {
-    noList: "The list of your documents is not ready yet.",
+    list: "3 documents",
+    many: "120 documents",
+    empty: "No documents yet.",
+    nameNow: 'The name is now "TEST-Brief der Bank".',
+    save: "Save",
     stored: "Stored. Not read yet",
-    full: "Your vault is full. No more files fit.",
+    full: "A file does not fit into your vault any more.",
   },
   de: {
-    noList: "Die Liste Ihrer Dokumente ist noch nicht fertig.",
+    list: "3 Dokumente",
+    many: "120 Dokumente",
+    empty: "Noch keine Dokumente.",
+    nameNow: "Der Name ist jetzt «TEST-Brief der Bank».",
+    save: "Speichern",
     stored: "Gespeichert. Noch nicht gelesen",
-    full: "Ihr Tresor ist voll. Es passen keine weiteren Dateien hinein.",
+    full: "Eine Datei passt nicht mehr in Ihren Tresor.",
   },
 };
 
@@ -40,7 +55,79 @@ for (const language of ["en", "de"] as const) {
       async ({ page }) => {
         await new UploadService().start(page);
         await openDocuments(page);
-        await expect(page.getByRole("main")).toContainText(words.noList);
+        await expect(
+          page.getByRole("heading", { level: 2, name: words.list }),
+        ).toBeVisible();
+        expect(await pageFaults(page, "P05")).toEqual([]);
+      },
+    );
+
+    test(
+      `T-A11-01, T-A11-03 and T-A11-05 on the list with files in work and rows that cannot be read: ${language}`,
+      TAGS,
+      async ({ page }) => {
+        const service = new UploadService();
+        service.list.documents = [
+          unreadable(5, "contentDamaged"),
+          unreadable(4, "oldKeyMissing"),
+          { ...unreadable(3, "contentDamaged"), name: "TEST-Name bleibt" },
+          paper(
+            2,
+            "TEST-Ein-sehr-langer-Name-ohne-Leerzeichen-der-an-keiner-Stelle-umbrechen-kann",
+            { readingState: "SPLIT_REVIEW" },
+          ),
+          paper(1, "TEST-Brief", { readingState: "BLOCKED" }),
+        ];
+        service.list.work = [
+          upload(1, "TEST-Scan.pdf", "READING"),
+          upload(2, "TEST-Foto.jpg", "STORED"),
+          {
+            ...upload(3, "TEST-Kaputt.pdf", "FAILED"),
+            problem: "file_damaged",
+          },
+          upload(4, "TEST-Mehrere.pdf", "SPLIT_REVIEW"),
+        ];
+        // More pages, so both buttons of the pager are there.
+        service.list.total = 120;
+        await service.start(page);
+        await openDocuments(page);
+        await expect(
+          page.getByRole("heading", { level: 2, name: words.many }),
+        ).toBeVisible();
+        expect(await pageFaults(page, "P05")).toEqual([]);
+      },
+    );
+
+    test(
+      `T-A11-01, T-A11-03 and T-A11-05 on the documents page of an empty vault: ${language}`,
+      TAGS,
+      async ({ page }) => {
+        const service = new UploadService();
+        service.list.documents = [];
+        await service.start(page);
+        await openDocuments(page);
+        await expect(
+          page.getByRole("heading", { level: 2, name: words.empty }),
+        ).toBeVisible();
+        expect(await pageFaults(page, "P05")).toEqual([]);
+      },
+    );
+
+    test(
+      `T-A11-01, T-A11-03 and T-A11-05 on the form for a name after a conflict: ${language}`,
+      TAGS,
+      async ({ page }) => {
+        const service = new UploadService();
+        await service.start(page);
+        await openDocuments(page);
+        const panel = await openRename(page, "TEST-Brief");
+        await panel
+          .getByRole("textbox", { name: /^Name/ })
+          .fill("TEST-Brief vom Amt");
+        service.list.renameElsewhere(1, "TEST-Brief der Bank");
+        expectConflict(page);
+        await panel.getByRole("button", { name: words.save }).click();
+        await expect(panel).toContainText(words.nameNow);
         expect(await pageFaults(page, "P05")).toEqual([]);
       },
     );

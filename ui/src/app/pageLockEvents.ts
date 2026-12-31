@@ -55,8 +55,8 @@ function leave(client: QueryClient): void {
 
 /**
  * All tabs have one login. When the mark of the login changes, another person has logged in, or the same
- * person again, and this page never heard of a logout. Nothing of the login before may stay, so the page
- * loads again.
+ * person again, and this page never heard of a lock. What it holds of the open vault goes at once, and it
+ * reads it again with the login of now. The files that wait have their own guard (session/fileOwner.ts).
  */
 function watchLogin(client: QueryClient): () => void {
   let known: string | undefined;
@@ -66,10 +66,7 @@ function watchLogin(client: QueryClient): () => void {
     if (mark === undefined || mark === known) return;
     const isOther = known !== undefined;
     known = mark;
-    if (!isOther) return;
-    dropPendingFiles();
-    dropReturnPath();
-    clearPage(client, loadAgain);
+    if (isOther) clearPage(client, () => undefined);
   });
 }
 
