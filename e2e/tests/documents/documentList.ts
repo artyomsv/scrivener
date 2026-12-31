@@ -175,7 +175,8 @@ export class ListService {
         ? this.#change(route)
         : route.fallback(),
     );
-    await context.route("**/api/documents/*/content", (route) =>
+    // Also with a query, so a name in the address is seen and not sent to the real service.
+    await context.route(/\/api\/documents\/[^/]+\/content(?:\?|$)/, (route) =>
       this.#content(route),
     );
   }
