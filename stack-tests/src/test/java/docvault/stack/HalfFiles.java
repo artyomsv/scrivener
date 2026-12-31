@@ -139,7 +139,9 @@ final class HalfFiles {
         String id = uploads.announce(SIZE);
         ids.add(id);
         SlowStream upload = new SlowStream(half(SIZE), SIZE, SIZE - REST);
-        try (OpenDownload answer = browser.openFile(SentFiles.contentOf(document));
+        try (OpenDownload answer =
+                        browser.openFile(
+                                Connections.addressOfWeb(stack), SentFiles.contentOf(document));
                 ExecutorService threads = Executors.newFixedThreadPool(2)) {
             SlowStream download = new SlowStream(answer.content(), SentFiles.LARGEST, 1_000_000);
             Future<Long> read = threads.submit(() -> readToTheEnd(download));

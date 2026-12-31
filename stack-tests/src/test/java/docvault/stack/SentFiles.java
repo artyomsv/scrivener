@@ -66,6 +66,7 @@ final class SentFiles {
     /** Gives the files that stopped in the middle, for the check after the next start. */
     static HalfFiles send(Browser browser, Containers stack, LiveSearch live) throws Exception {
         SentFiles files = new SentFiles(browser, stack, live);
+        Connections.limitTheBuffers(stack);
         files.sendTheLargeOne();
         files.downloadTheLargeOne();
         files.sendAWrongOne();
@@ -136,7 +137,7 @@ final class SentFiles {
                             + " ... "
                             + java.util.regex.Pattern.compile(
                                             "Hit.kind=\\w+, place=[^,]*,"
-                                                + " marker=(?!memory)[^,]*|Fault[^\\]]*")
+                                                    + " marker=(?!memory)[^,]*|Fault[^\\]]*")
                                     .matcher(was)
                                     .results()
                                     .map(java.util.regex.MatchResult::group)
@@ -229,7 +230,8 @@ final class SentFiles {
     }
 
     private void downloadSlowly(Look look) throws Exception {
-        try (OpenDownload answer = browser.openFile(contentOf(document));
+        try (OpenDownload answer =
+                        browser.openFile(Connections.addressOfWeb(stack), contentOf(document));
                 ExecutorService thread = Executors.newSingleThreadExecutor()) {
             assertEquals(LARGEST, answer.length());
             SlowStream file = new SlowStream(answer.content(), LARGEST, 5_000_000);

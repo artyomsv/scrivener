@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -32,16 +33,26 @@ final class OpenDownload implements AutoCloseable {
 
     private final long length;
 
-    /** Reads the answer up to its first byte. */
-    OpenDownload(String path, String cookies) throws IOException, GeneralSecurityException {
+    /**
+     * Reads the answer up to its first byte.
+     *
+     * @param address where web listens. Its certificate must still have the name of the app
+     */
+    OpenDownload(String address, String path, String cookies)
+            throws IOException, GeneralSecurityException {
         URI app = URI.create(Stack.APP);
-        socket = (SSLSocket) Stack.context().getSocketFactory().createSocket();
+        Socket line = new Socket();
+        line.setReceiveBufferSize(BUFFER);
+        line.setSoTimeout(Math.toIntExact(Stack.LIMIT.toMillis()));
+        line.connect(new InetSocketAddress(address, app.getPort()));
+        socket =
+                (SSLSocket)
+                        Stack.context()
+                                .getSocketFactory()
+                                .createSocket(line, app.getHost(), app.getPort(), true);
         SSLParameters rules = socket.getSSLParameters();
         rules.setEndpointIdentificationAlgorithm("HTTPS");
         socket.setSSLParameters(rules);
-        socket.setReceiveBufferSize(BUFFER);
-        socket.setSoTimeout(Math.toIntExact(Stack.LIMIT.toMillis()));
-        socket.connect(new InetSocketAddress(app.getHost(), app.getPort()));
         String request =
                 String.join(
                         "\r\n",

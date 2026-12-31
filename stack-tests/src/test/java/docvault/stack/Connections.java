@@ -15,12 +15,48 @@ final class Connections {
 
     private static final List<String> TABLES = List.of("/proc/net/tcp", "/proc/net/tcp6");
 
-    /** Of vault-service, of web, and of the place where Docker shows web to the computer: 8443. */
+    /** 8443, of vault-service and of web. */
     private static final String PORT = ":20FB";
 
     private static final String LISTENS = "0A";
 
+    /** 1 MiB each. Linux makes a buffer larger when it is used, and then up to this. */
+    private static final String LIMIT =
+            """
+            echo "4096 131072 1048576" >/proc/sys/net/ipv4/tcp_rmem
+            echo "4096 16384 1048576" >/proc/sys/net/ipv4/tcp_wmem
+            """;
+
     private Connections() {}
+
+    /**
+     * Without this, Linux once took 41 MB of a download into the buffers, so the service had ended
+     * before the search. A container may not change it by itself. So a helper in its network does
+     * it, with no other right. It is over when the container stops.
+     */
+    static void limitTheBuffers(Containers stack) throws IOException {
+        for (String container : List.of(stack.web(), stack.service())) {
+            Docker.run(
+                    "run",
+                    "--rm",
+                    "--network=container:" + container,
+                    "--user=0",
+                    "--cap-drop=ALL",
+                    "--cap-add=NET_ADMIN",
+                    "--security-opt=apparmor=unconfined",
+                    "--security-opt=systempaths=unconfined",
+                    "--entrypoint=sh",
+                    Docker.imageOf(container),
+                    "-euc",
+                    LIMIT);
+        }
+    }
+
+    /** Without the port on the computer: behind it is one more program with own buffers. */
+    static String addressOfWeb(Containers stack) throws IOException {
+        String format = "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}";
+        return Docker.run("inspect", "--format", format, stack.web()).strip().split(" ")[0];
+    }
 
     /**
      * From the service to the client. In this order, a byte that moves on meanwhile counts twice,
