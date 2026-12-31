@@ -11,7 +11,8 @@ import {
 // The look of the text for a language that does not come: in the footer of P01 and in the header of P31.
 
 // See startPageAxe.spec.ts.
-test.use({ trace: "off", locale: "en-GB" });
+test.use({ trace: "off" });
+test.use({ locale: "en-GB" });
 
 const TAGS = { tag: ["@pr", "@NFR-65"] };
 const PLACES = [
