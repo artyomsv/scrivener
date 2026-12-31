@@ -16,7 +16,7 @@ jobs:
       # The good code: the head of the real pull request.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 040796e362c0de4695818cab767abc026df5b7e3849f71048639aa3253012a2b
+          ref: 6a7e828b207fac4883fe4ffdd2f95b446396042ef66dfc2da57c194498284ba3
           persist-credentials: false
       - uses: ./.github/actions/setup-java
         with:
