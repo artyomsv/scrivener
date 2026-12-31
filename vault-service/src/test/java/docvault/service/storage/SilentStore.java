@@ -183,7 +183,7 @@ final class SilentStore implements AutoCloseable {
         answer.write(text.getBytes(StandardCharsets.US_ASCII));
     }
 
-    /** The connections first: the end of a client waits for a write that nobody ends. */
+    /** The connections first, so the end of a client never waits for the write of a red test. */
     @Override
     public void close() throws IOException {
         server.close();
