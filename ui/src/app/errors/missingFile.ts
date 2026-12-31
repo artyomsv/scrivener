@@ -4,7 +4,7 @@ import { loadTexts, type TextGroup } from "../../i18n/switchLanguage";
 export const MISSING_FILE = "MissingFileError";
 
 /** A file of the app is not there any more, for example after an update. */
-class MissingFileError extends Error {
+export class MissingFileError extends Error {
   override readonly name = MISSING_FILE;
 }
 

@@ -25,7 +25,7 @@ export function partOf(id: string): string {
   const file = id.replaceAll("\\", "/").replace(/[?#].*$/, "");
   const library = /^.*\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(file)?.[1];
   if (library !== undefined) return library;
-  return /\/(src(?:\/[^/]+){0,2})\/[^/]+$/.exec(file)?.[1] ?? "other";
+  return /\/(src(?:\/[^/]+){0,2})\/(?:.*\/)?[^/]+$/.exec(file)?.[1] ?? "other";
 }
 
 /** The code of a module alone can be no whole program for the tool. Then it counts as it is. */

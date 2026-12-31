@@ -139,7 +139,8 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 
 | Chunk | Content |
 |---|---|
-| `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the rows that name their own texts |
+| `start` | `app`, `api`, base primitives, P01, P04, P32, error screens, what watches and does the lock, and the texts of one language without those of the rows that name their own texts |
+| `shellParts` | What stands around a page for a person who is logged in: the navigation, the lock state button with its menu, "Lock everywhere" and `D-LOCK-WARNING`. Always loaded before the first page of this person (below) |
 | `unlock` | P03, the forms for the vault code and the recovery key. The form for the vault code is also a step of `D-LOCK-WARNING`. Its texts have an own chunk for each language |
 | `QrScanner` | The camera and the library that reads the QR code. Only a press loads it |
 | `setup` | P02, QR code, print sheet. Its texts have an own chunk for each language, and it also loads the texts of `unlock` |
@@ -155,6 +156,8 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 | `pack-ch-zh-tax-<lang>` | Texts of the pack |
 
 P04 is in `start`, because it is the first page after each unlock. When a chunk cannot be loaded (for example after an update of the app), the route boundary shows "A new version is available" with the button "Load again". It reloads once. It never reloads by itself, because unsaved input would be lost.
+
+**The shell comes before the first page.** A person without a login needs none of `shellParts`, so it is not in `start`. `app/shell/loadShell.ts` asks for it together with the first `GET /api/me`, on each page that needs a login. No page of a logged-in person shows before it is there: until then the page says that it loads, and it has no button. So "Lock now", "Lock everywhere" and the warning never wait for a file when somebody needs them, and nobody has typed anything yet when the file is missing. Then the boundary of the root shows X5, here with "Lock now" too, because the vault can be open. The lock at the end time, the lock of the other tabs and the lock call are in `start`. P01 and P31 do not ask for the file as long as nobody is logged in.
 
 ### 2.5 Error boundaries
 
@@ -1460,7 +1463,7 @@ They have no own path. They replace the page and never show content.
 | X2 | `service_unavailable` at the start of the app. Later it is an error of the part that asked | "The service is not ready. Your data is not lost." Count down of `Retry-After`, Try again |
 | X3 | `login_service_unavailable` | "The login service does not answer." Try again |
 | X4 | Error in the program | "Something went wrong in this page." Load again, Lock now, Details (page ID, request ID, version) |
-| X5 | New version, old files are gone | "A new version is available." Load again |
+| X5 | New version, old files are gone | "A new version is available." Load again. When the missing file is the one of the shell (section 2.4), also Lock now |
 | X6 | Browser without the needed functions (WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
 | X7 | The first files of the app do not come, or its program fails before the first page | In both languages: "The app does not load. Check your connection and load the page again. Your documents are not affected." (de: "Die App lädt nicht. Prüfen Sie Ihre Verbindung und laden Sie die Seite neu. Ihre Dokumente sind nicht betroffen.") One button "Load again" (de: "Neu laden") |
 

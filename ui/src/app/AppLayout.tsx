@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, Suspense, useState } from "react";
+import { type ReactElement, type ReactNode, Suspense, useState } from "react";
 import { RouterProvider as LinkProvider } from "react-aria-components";
 import { useLocation, useMatches, useNavigate } from "react-router";
 import { useText } from "../i18n/useText";
@@ -7,6 +7,7 @@ import { missingFunctions } from "../session/browserFunctions";
 import { isPathOf } from "../session/returnPath";
 import { loadAgain, openPath } from "./browserPage";
 import { RouteBoundary } from "./errors/boundaries";
+import { MissingFileError } from "./errors/missingFile";
 import { OldBrowserScreen } from "./errors/startScreens";
 import { type Flags, flagOf, isOn } from "./flags";
 import { useLockWarning } from "./lockWarning/useLockWarning";
@@ -18,6 +19,7 @@ import { RequireState } from "./RequireState";
 import { StartWait } from "./StartWait";
 import { AppFrame, type ShellFacts } from "./shell/AppFrame";
 import { frameOf } from "./shell/frameOf";
+import { type LoadedShell, useLoadedShell } from "./shell/loadShell";
 import { LOGOUT_PATH } from "./shell/navigation";
 import { useShellNotices } from "./shell/useShellNotices";
 import { useVaultActions } from "./shell/useVaultActions";
@@ -61,6 +63,25 @@ function PageStart({
   return <title>{`${text(page.titleKey)} - ${text("app.name")}`}</title>;
 }
 
+/** Shows no page before the shell is there, so nobody has typed anything yet when its file is missing. */
+function AfterShell({
+  loaded: { parts, isMissing },
+  isNeeded,
+  children,
+}: {
+  loaded: LoadedShell;
+  /** False on a page for everybody, and as long as nobody is logged in. */
+  isNeeded: boolean;
+  children: ReactNode;
+}): ReactNode {
+  if (!isNeeded) return children;
+  // The boundary of the root has screen X5, with "Lock now".
+  if (isMissing === true) {
+    throw new MissingFileError("The file of the shell is missing");
+  }
+  return parts === undefined ? <StartWait /> : children;
+}
+
 /**
  * What the shell needs. RequireState asks for the user. A page for everybody asks nothing, but it knows a
  * user who came from another page.
@@ -70,6 +91,9 @@ function useShell(
   flags: Flags,
 ): {
   facts: ShellFacts | undefined;
+  loaded: LoadedShell;
+  /** The page shows only with the shell. */
+  needsShell: boolean;
   isWaiting: boolean;
   dialogs: ReactElement;
 } {
@@ -84,11 +108,22 @@ function useShell(
     enabled: user !== undefined && Object.keys(flags).length > 0,
   });
   const isOpen = user?.appState === "OPEN";
-  const { actions, lock, question } = useVaultActions(isOpen);
+  const isLoggedIn = user !== undefined && user.appState !== "ANONYMOUS";
+  const isForAll = page.needs === "A";
+  // Together with the question who the user is, so the first page does not wait longer.
+  const loaded = useLoadedShell(!isForAll || isLoggedIn);
+  const { actions, lock, question } = useVaultActions(
+    isOpen,
+    loaded.parts?.LockEverywhere,
+  );
   const times = useVaultTimes(isOpen ? me : undefined);
-  const warning = useLockWarning(times, () => {
-    lock("THIS");
-  });
+  const warning = useLockWarning(
+    times,
+    () => {
+      lock("THIS");
+    },
+    loaded.parts?.LockWarning,
+  );
   const lockDoubt = useLockDoubt();
   const notices = [...useShellNotices(lock, lockDoubt), ...warning.notices];
   const dialogs = (
@@ -105,7 +140,13 @@ function useShell(
     (me === undefined && meFaults > 0) ||
     (hasFlag && config === undefined && configFaults > 0);
   const isWaiting = !isOff && !hasStartScreen;
-  if (user === undefined) return { facts: undefined, isWaiting, dialogs };
+  const rest = {
+    loaded,
+    needsShell: isLoggedIn && !isForAll,
+    isWaiting,
+    dialogs,
+  };
+  if (user === undefined) return { facts: undefined, ...rest };
   return {
     facts: {
       page,
@@ -117,8 +158,7 @@ function useShell(
       notices,
       lockDoubt,
     },
-    isWaiting,
-    dialogs,
+    ...rest,
   };
 }
 
@@ -134,7 +174,13 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
   const page = useOpenPage();
   const isFirst = useIsFirst(key);
   const [missing] = useState(missingFunctions);
-  const { facts: shell, isWaiting, dialogs } = useShell(page, flags);
+  const {
+    facts: shell,
+    loaded,
+    needsShell,
+    isWaiting,
+    dialogs,
+  } = useShell(page, flags);
 
   function open(path: string): void {
     // The login and the logout are pages of the service.
@@ -153,6 +199,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
       <AppFrame
         kind={kind}
         shell={shell}
+        parts={loaded.parts}
         footer={kind === "welcome" && <WelcomeFooter />}
       >
         {isOld ? (
@@ -169,22 +216,24 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
             flag={flagOf(page.pageId, flags)}
           >
             {(permitted) => (
-              <RouteBoundary
-                key={pathname}
-                onLoadAgain={loadAgain}
-                onHome={() => {
-                  open(HOME);
-                }}
-              >
-                <Suspense fallback={<StartWait />}>
-                  <PageStart
-                    page={permitted ?? NOT_FOUND}
-                    entry={key}
-                    isFirst={isFirst}
-                  />
-                  <PageContent page={permitted ?? NOT_FOUND} />
-                </Suspense>
-              </RouteBoundary>
+              <AfterShell loaded={loaded} isNeeded={needsShell}>
+                <RouteBoundary
+                  key={pathname}
+                  onLoadAgain={loadAgain}
+                  onHome={() => {
+                    open(HOME);
+                  }}
+                >
+                  <Suspense fallback={<StartWait />}>
+                    <PageStart
+                      page={permitted ?? NOT_FOUND}
+                      entry={key}
+                      isFirst={isFirst}
+                    />
+                    <PageContent page={permitted ?? NOT_FOUND} />
+                  </Suspense>
+                </RouteBoundary>
+              </AfterShell>
             )}
           </RequireState>
         )}
