@@ -6,13 +6,14 @@ import {
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { type ReactElement, StrictMode } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import type { Me } from "../../api/generated";
 import { makeQueryClient } from "../../api/queryClient";
 import { makePageExit, PageExitContext } from "../../design/forms/pageExit";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import { formatClock } from "../../i18n/format";
 import type { Language } from "../../i18n/language";
 import { noteServerTime } from "../../api/serverClock";
-import { endPageLock } from "../../session/lockedPage";
+import { endPageLock, lockedPage } from "../../session/lockedPage";
 import {
   LOST,
   press,
@@ -26,6 +27,7 @@ import { isHeldByReact } from "../../test/heldByReact";
 import { renderWithText } from "../../test/renderWithText";
 import { meQuery } from "../startQueries";
 import { holdActivity, watchActivity } from "../watchActivity";
+import { watchVaultEnd } from "../watchVaultEnd";
 import { LockWarning } from "./LockWarning";
 import { useLockWarning } from "./useLockWarning";
 import { useVaultTimes } from "./useVaultTimes";
@@ -44,10 +46,10 @@ let stop: () => void;
 let hear: Map<string, (event: Event) => void>;
 const lockNow = vi.fn();
 
-function user(idleMinutes: number, totalMinutes = 60) {
+function user(idleMinutes: number, totalMinutes = 60): Me {
   const at = (minutes: number) => new Date(minutes * MINUTE).toISOString();
   return {
-    appState: "OPEN" as const,
+    appState: "OPEN",
     roles: [],
     version: "TEST-0.0.1",
     idleEndsAt: at(idleMinutes),
@@ -103,7 +105,7 @@ async function open(me = user(15), language: Language = "en"): Promise<void> {
 /** The page hears of new data with a timer. */
 async function tell(me: object): Promise<void> {
   await act(() => {
-    client.setQueryData(meQuery.queryKey, me as ReturnType<typeof user>);
+    client.setQueryData(meQuery.queryKey, me as Me);
     return vi.advanceTimersByTimeAsync(0);
   });
 }
@@ -476,60 +478,125 @@ it("at the total end only a new unlock helps, and the page keeps its input", asy
   expect(screen.queryByText("TEST again")).not.toBeNull();
 });
 
+function atMinute(minute: number): string {
+  return new Date(minute * MINUTE).toISOString();
+}
+
+function expectLoginEnd(warning: HTMLElement | null, end = 60): void {
+  const time = formatClock(atMinute(end));
+  expect(warning?.textContent).toContain(
+    `It ends at ${time}, in 2 minutes, because your login ends then. A new unlock gives no more time. After that, log in again.`,
+  );
+  expect(screen.queryByLabelText("Vault code")).toBeNull();
+  for (const name of [AGAIN, "Unlock", "Opening the vault...", "Stay open"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  expect(screen.queryByText("TEST again")).toBeNull();
+}
+
 it.each([0, 10])(
-  "at the end of the login a new unlock gets the same end: the warning says it and offers no other unlock (old idle end %i seconds before)",
+  "at the end of the login the first warning says it and offers no unlock (idle end %i seconds before)",
   async (seconds) => {
-    const idleEnd = new Date(60 * MINUTE - seconds * 1000).toISOString();
-    await open({ ...user(60), idleEndsAt: idleEnd });
-    await goTo(58.5);
-    expect(screen.queryByText("TEST again")).not.toBeNull();
-    press(AGAIN);
-    await screen.findByLabelText("Vault code");
-    // The login ends at minute 60, so the new session ends there too.
-    service.answers["GET /api/me"] = user(60);
-    unlock();
-    const warning = await screen.findByRole("alertdialog", { name: LOGIN });
-    const time = formatClock(new Date(60 * MINUTE).toISOString());
-    expect(warning.textContent).toContain(
-      `It ends at ${time}, in 2 minutes, because your login ends then. A new unlock gives no more time. After that, log in again.`,
+    const end = 60 - seconds / 60;
+    // Only the answer of /api/me, as after a new load of the page and in each other tab.
+    await open({ ...user(end), loginEndsAt: atMinute(60) });
+    exit.hold(() => () => undefined);
+    await goTo(58);
+    const warning = dialog(LOGIN);
+    expectLoginEnd(warning, end);
+    expect(warning?.textContent).toContain(
+      "Unsaved input on this page will be lost.",
     );
-    expect(service.calls.map(({ name }) => name)).toContain(PUT_KEY);
-    expect(screen.queryByLabelText("Vault code")).toBeNull();
-    for (const name of [AGAIN, "Unlock", "Opening the vault...", "Stay open"]) {
-      expect(screen.queryByRole("button", { name })).toBeNull();
-    }
-    expect(screen.queryByText("TEST again")).toBeNull();
     press("Lock now");
     expect(lockNow).toHaveBeenCalledOnce();
   },
 );
 
 it.each([
-  [60, LOGIN, "A new unlock gives no more time."],
-  [30, TOTAL, AGAIN],
+  [15, LOGIN],
+  [16, TOTAL],
 ])(
-  "a new session of 30 minutes, where a full one has %i: its end is the one of %s",
-  async (fullMinutes, title, words) => {
-    service.answers["GET /api/public-config"] = {
-      appName: "TEST app",
-      features: [],
-      limits: { totalSeconds: fullMinutes * 60 },
-    };
-    await open(user(60));
+  "the login ends %i seconds after the total end: the warning is the one of %s",
+  async (seconds, title) => {
+    const loginEndsAt = new Date(60 * MINUTE + seconds * 1000).toISOString();
+    await open({ ...user(60), loginEndsAt });
     await goTo(58);
-    press(AGAIN);
-    await screen.findByLabelText("Vault code");
-    service.answers["GET /api/me"] = user(73, 88);
-    unlock();
-    // It has 30 minutes, so nothing ends soon.
-    await waitFor(() => {
-      expect(screen.queryByRole("alertdialog")).toBeNull();
-    });
-    await tell(user(88, 88));
-    await goTo(86);
-    expect(dialog(title)?.textContent).toContain(words);
+    expect(dialog(title)).not.toBeNull();
+    expect(screen.queryByRole("button", { name: AGAIN }) === null).toBe(
+      title === LOGIN,
+    );
   },
 );
+
+it("a later end of the login, from a fresh login in another tab, offers the unlock again", async () => {
+  await open({ ...user(60), loginEndsAt: atMinute(60) });
+  await goTo(58);
+  expectLoginEnd(dialog(LOGIN));
+  await tell({ ...user(60), loginEndsAt: atMinute(600) });
+  expect(dialog(LOGIN)).toBeNull();
+  expect(dialog(TOTAL)?.textContent).toContain(AGAIN);
+});
+
+it("an unlock whose new session ends at the same time: the form step ends", async () => {
+  // A service of the release before does not tell the end of the login.
+  await open(user(60));
+  await goTo(58);
+  press(AGAIN);
+  await screen.findByLabelText("Vault code");
+  service.answers["GET /api/me"] = { ...user(60), loginEndsAt: atMinute(60) };
+  unlock();
+  expectLoginEnd(await screen.findByRole("alertdialog", { name: LOGIN }));
+  expect(service.calls.map(({ name }) => name)).toContain(PUT_KEY);
+});
+
+it("a new session that the login makes shorter: the next warning is the one of the login", async () => {
+  await open({ ...user(60), loginEndsAt: atMinute(88) });
+  await goTo(58);
+  press(AGAIN);
+  await screen.findByLabelText("Vault code");
+  const shorter = { ...user(73, 88), loginEndsAt: atMinute(88) };
+  service.answers["GET /api/me"] = shorter;
+  unlock();
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+  await tell({ ...user(88, 88), loginEndsAt: atMinute(88) });
+  await goTo(86);
+  expect(dialog(LOGIN)?.textContent).toContain(
+    "A new unlock gives no more time.",
+  );
+});
+
+it("the input stays when the old end passes between the new unlock and the answer of /api/me", async () => {
+  const stopActivity = stop;
+  const stopEnd = watchVaultEnd(client);
+  stop = () => {
+    stopEnd();
+    stopActivity();
+  };
+  await open(user(60));
+  const input = screen.getByLabelText<HTMLInputElement>("TEST input");
+  fireEvent.input(input, { target: { value: "TEST words" } });
+  await goTo(58);
+  press(AGAIN);
+  await screen.findByLabelText("Vault code");
+  await goTo(59.95);
+  const answer = Promise.withResolvers<Response>();
+  service.answers["GET /api/me"] = answer.promise;
+  unlock();
+  await waitFor(() => {
+    expect(service.calls.map(({ name }) => name)).toContain(PUT_KEY);
+  });
+  await goTo(60 + 1 / 60);
+  expect(lockedPage().isLocked).toBe(false);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  answer.resolve(Response.json(user(75, 120)));
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(lockedPage().isLocked).toBe(false);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(input.isConnected).toBe(true);
+  expect(input.value).toBe("TEST words");
+});
 
 it("Stay open that a call for a new session stops: no fault, and it can start again", async () => {
   await open();
@@ -626,6 +693,7 @@ it("has all texts in German", async () => {
   );
   press("Jetzt noch einmal entsperren");
   await screen.findByLabelText("Tresorcode");
+  service.answers["GET /api/me"] = { ...user(60), loginEndsAt: atMinute(60) };
   fireEvent.input(screen.getByLabelText("Tresorcode"), {
     target: { value: VAULT_CODE },
   });

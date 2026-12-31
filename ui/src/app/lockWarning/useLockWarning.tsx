@@ -1,7 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ComponentType, type ReactElement, useId, useState } from "react";
 import type { VaultActions } from "../../design/domain/LockState";
-import { isSoon, type VaultTimes } from "../../design/domain/vaultEnd";
+import {
+  isLoginEnd,
+  isSoon,
+  type VaultTimes,
+} from "../../design/domain/vaultEnd";
 import { Button } from "../../design/primitives/Button";
 import { formatClock } from "../../i18n/format";
 import { loadTexts } from "../../i18n/switchLanguage";
@@ -46,9 +50,6 @@ export function useLockWarning(
   const [closed, setClosed] = useState<Of<number>>();
   const [step, setStep] = useState<Of<UnlockStep>>();
   const [loaded, setLoaded] = useState<Loaded>();
-  // The total end of a session that the login ends. A new unlock would get the same end.
-  const [loginEnd, setLoginEnd] = useState<string>();
-  const isLoginEnd = times !== undefined && times.totalEnd === loginEnd;
   const unlock = step?.end === end ? (step?.value ?? NO_UNLOCK) : NO_UNLOCK;
 
   // Closed at 2 minutes, it comes again at 1 minute. Closed at 1 minute, it stays away.
@@ -114,14 +115,15 @@ export function useLockWarning(
   return {
     actions: {
       stayOpen: stay.start,
-      unlockAgain: isLoginEnd ? undefined : startUnlock,
+      // At the end of the login, a new unlock would get the same end.
+      unlockAgain:
+        times !== undefined && isLoginEnd(times) ? undefined : startUnlock,
     },
     notices,
     dialog: Warning !== undefined && (
       <Warning
         times={times}
         isOpen={isOpen}
-        isLoginEnd={isLoginEnd}
         stay={stay}
         unlock={unlock}
         onUnlock={startUnlock}
@@ -140,8 +142,7 @@ export function useLockWarning(
                     : now,
                 );
               }}
-              onDone={(newLoginEnd) => {
-                setLoginEnd(newLoginEnd);
+              onDone={() => {
                 // The form of a later press stays.
                 setStep((now) =>
                   now?.value.state === "FORM" && now.value.form === "BUSY"
