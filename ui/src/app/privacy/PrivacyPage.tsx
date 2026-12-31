@@ -80,14 +80,12 @@ function Contents(): ReactElement {
   );
 }
 
-/** The sentences of architecture.md 4.2, word by word. */
+/** The sentences of architecture.md 4.2, word by word. The first line says which proof is missing. */
 function Promises(): ReactElement {
   const text = useText();
   return (
     <section className={styles["promises"]}>
-      <p>
-        {text("privacy.promises_intro")} <Planned />
-      </p>
+      <p>{text("privacy.promises_intro")}</p>
       <p className={styles["first"]}>{text("promise.no_key")}</p>
       <p>{text("promise.copy")}</p>
       <p>{text("promise.session")}</p>
@@ -149,12 +147,13 @@ function Parts(): ReactElement {
       <Promises />
       <PartOfPage part="stores">
         <StoredTable />
+        <p>{text("privacy.no_check")}</p>
         <p>{text("privacy.no_countries")}</p>
       </PartOfPage>
       <PartOfPage part="reads">
         <ReadersTable />
         <p>
-          {text("privacy.reads_while")} <Planned />
+          {text("privacy.reads_while")} {text("privacy.reads_today")}
         </p>
       </PartOfPage>
       <PartOfPage part="ai">
@@ -169,8 +168,9 @@ function Parts(): ReactElement {
       <PartOfPage part="log">
         <p>{text("privacy.login_log")}</p>
         <p>{text("privacy.technical_log")}</p>
+        <p>{text("privacy.access_log")}</p>
         <p>
-          {text("privacy.access_log")} <Planned />
+          {text("privacy.access_log_read")} <Planned />
         </p>
       </PartOfPage>
       <PartOfPage part="rights">

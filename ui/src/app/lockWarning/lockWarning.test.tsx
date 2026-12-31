@@ -485,7 +485,7 @@ function atMinute(minute: number): string {
 function expectLoginEnd(warning: HTMLElement | null, end = 60): void {
   const time = formatClock(atMinute(end));
   expect(warning?.textContent).toContain(
-    `It ends at ${time}, in 2 minutes, because your login ends then. A new unlock gives no more time. After that, log in again.`,
+    `Your vault locks at ${time}, in 2 minutes, because your login ends then. A new unlock gives no more time. After that, log in again.`,
   );
   expect(screen.queryByLabelText("Vault code")).toBeNull();
   for (const name of [AGAIN, "Unlock", "Opening the vault...", "Stay open"]) {
@@ -737,8 +737,9 @@ it("has all texts in German", async () => {
   const warning = await screen.findByRole("alertdialog", {
     name: "Ihre Anmeldung endet bald",
   });
+  expect(warning.textContent).toContain("Ihr Tresor wird um ");
   expect(warning.textContent).toContain(
-    "in 2 Minuten, weil dann Ihre Anmeldung endet. Ein neues Entsperren bringt keine Zeit mehr. Melden Sie sich danach neu an.",
+    " gesperrt, in 2 Minuten, weil dann Ihre Anmeldung endet. Ein neues Entsperren bringt keine Zeit mehr. Melden Sie sich danach neu an.",
   );
   expect(document.body.textContent).not.toMatch(
     /\b(warning|action|unlock|vault_code|vault)\.[a-z]/,
