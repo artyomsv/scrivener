@@ -1314,7 +1314,7 @@ Disk snapshots are not backups: they would copy the session table.
 1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk. `/ops/backup.sh` of `ops-tools` does this with `/ops/dump-stream.sh`, one database after the other (details below).
 2. **Then** copy new objects, and the delete list. This order matters: a row in the dump always finds its object. An object without a row is harmless.
 3. Objects that are gone on the live side move to `removed/<date>/` at the backup place.
-4. The job counts before it moves. If more than 20% (T) of all objects in the copy would move in one run, stop and raise the alarm. Then nothing moves. This stops a fault or an attacker from emptying the copy.
+4. The job counts before it moves. If more than 20% (L84) **and** more than 10 (L85) of all objects in the copy would move in one run, it stops. Then nothing moves, and the alarm "Daily backup failed" comes. This stops a fault or an attacker from emptying a large copy at once. What it does not stop is below.
 5. Read the new dumps back: size, `age` header, and the hash that was made while writing. The job cannot open them, because the private key is not there.
 6. Delete dumps older than 34 days, `removed/` folders older than 33 days, and copied files of the delete list older than 40 days (L73). With one run per day no dump and no object is then older than 35 days. This step comes after step 5: a run without a good new dump deletes nothing.
 7. Write `ops/backup-status.json`.
@@ -1337,10 +1337,24 @@ Disk snapshots are not backups: they would copy the session table.
 
 - An object with a name that is in the copy is not copied again, because objects never change. So a damaged or replaced live object does not replace the good copy.
 - From the bucket `control` only `deleted/` is copied. A file that is gone on the live side stays in the copy until step 6.
-- The limit counts the objects in `current` before this run, both buckets together. The new objects and the delete list are copied before the job can stop at the limit, because the dumps of the run need them.
+- The limit counts the objects in `current` before this run, both buckets together, with the marker `installation.json` of `vault`. The new objects and the delete list are copied before the job can stop at the limit, because the dumps of the run need them.
 - Codes: `list_failed`, `copy_failed` with `vault`, `corpus` or `control`, `too_many_gone` and `move_failed`. A list that breaks stops the job. It never counts as an empty list.
 - The lists of names are in `/tmp`, in memory. 16 MiB are enough for about 150,000 objects (calculated, not tested).
-- With only a few objects, one deletion is more than 20%. Then each run ends with `too_many_gone` until a person has looked and moved the objects by hand. Whether the limit needs a smallest number is an open decision of the owner.
+- After `too_many_gone` each run stops until the objects are back or a person has moved them by hand (R02). Until then no old dump goes, so L72 is not kept.
+
+**What the limit counts, and what it does not stop.** The number 10 is a decision of the owner of 31.12.2026: with 4 files, one normal deletion is 25%, and an alarm for normal use is soon ignored. Exactly 10 objects never stop the job. 11 stop it when they are more than 20%.
+
+| List of the job | Does the limit hold? |
+|---|---|
+| Objects of `vault` and `corpus` | Yes, for the sum of both |
+| Delete list from the bucket `control` | No. An entry that is gone on the live side does not move. It goes only by its age (step 6) |
+| Dumps | No. They go only by their age, and only after the new ones were read back well |
+
+- A list that breaks and a bucket that is not there stop the job as before, with any number of objects. **An empty list without an error is no fault of its own:** it counts as "all are gone".
+- **A copy with 10 or fewer objects can lose all of them in one run.** They lie in `removed/<date>/` until step 6 deletes this folder. In this time a restore finds them there (section 21, step 5).
+- **10 objects each day are never stopped.** So a fault or an attacker with the right to delete can empty a copy of 100 objects in 10 days, and no alarm comes from this limit. In a large copy, up to 20% in each run were never stopped either. Each object still lies in its folder of `removed/` for the normal time. The log line `objects <n> gone <m>` and the count on the operator page show it only to a person who looks.
+- **Who finds a live bucket that is empty or the wrong one?** If the service uses it too, its marker is missing or foreign: the service is not ready (`wrong_bucket`; 02, section 12.4), and the alarm "Not ready" comes. For an empty `vault` the daily count also writes `object_garbage_stopped` with `storage_empty` (R05), without an alarm so far. **If only the setting of the job names a wrong, empty bucket, nothing finds it** when the copy has 10 or fewer objects: the job does not read the marker, and `corpus` has none. Then the copies are deleted at the end of their time in `removed/`.
+- One document can have more than one object: its file, and later the texts and images of its pages. So in a small copy the deletion of one long scan can still stop the job.
 
 **Steps 5 to 7.** `backup-keep.sh` holds them, and `backup.sh` reads it. `ci/backup-keep-cases.sh` tests them with a moved time and plants each fault.
 

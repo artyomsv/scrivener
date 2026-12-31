@@ -1310,7 +1310,7 @@ msgstr "Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_backups_time"
-msgstr "Höchstens 35 Tage, wenn der Backup-Auftrag des Betreibers jeden Tag gut endet. Nach einem Fehler bleiben alte Kopien, bis der Betreiber ihn behoben hat. Der Auftrag stoppt auch, wenn viele Dateien auf einmal weg sind. Bei nur wenigen Dateien genügt eine gelöschte Datei"
+msgstr "Höchstens 35 Tage, wenn der Backup-Auftrag des Betreibers jeden Tag gut endet. Nach einem Fehler bleiben alte Kopien, bis der Betreiber ihn behoben hat. Der Auftrag stoppt auch, bis der Betreiber nachgesehen hat, wenn auf einmal mehr als 10 gespeicherte Dateien und mehr als ein Fünftel aller gespeicherten Dateien weg sind"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_ai"
