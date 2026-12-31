@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { type ApiError, ApiFault } from "../api/apiError";
 import { clearAtLock } from "../api/openedData";
 import { OtherLogin, requireOwner, takeOwner } from "./fileOwner";
+import { onLogout } from "./filesAtLogout";
 import { lockedPage, watchLockedPage } from "./lockedPage";
 import { openPeriod } from "./openPeriod";
 import { needsRest, pause, type Sending, sendUntilThere } from "./sendFile";
@@ -60,6 +61,9 @@ let files: readonly PendingFile[] = [];
 /** The files of another login were removed. It says nothing about them or about the person. */
 let isOtherLogin = false;
 const queue = new Map<string, Queued>();
+/** See holdFiles. */
+let holds = 0;
+let calls = new AbortController();
 const watchers = new Set<() => void>();
 
 function show(next: readonly PendingFile[]): void {
@@ -73,7 +77,7 @@ function change(id: string, part: Partial<PendingFile>): void {
 
 function isStopped(): boolean {
   const { isLocked, isAway } = lockedPage();
-  return isLocked || isAway !== undefined;
+  return isLocked || isAway !== undefined || holds > 0;
 }
 
 /** True if the file waits for the unlock. A lock stops each call, and it is no fault of the file. */
@@ -92,7 +96,7 @@ function problemOf(fault: unknown): ApiError {
 }
 
 function signalOf({ removal }: Queued): AbortSignal {
-  return AbortSignal.any([openPeriod().signal, removal.signal]);
+  return AbortSignal.any([openPeriod().signal, removal.signal, calls.signal]);
 }
 
 /** Gives its place to another file. A lock ends the rest, and then the unlock starts the file. */
@@ -223,6 +227,7 @@ export function dropPendingFiles(): void {
   isOtherLogin = false;
   dropAll();
 }
+onLogout(dropPendingFiles);
 
 function dropFilesOfOtherLogin(): void {
   if (files.length > 0) isOtherLogin = true;
@@ -278,9 +283,28 @@ async function dropFilesOfOthers(): Promise<void> {
   }
 }
 
-// After an unlock in this tab or in another one, the files go on, if it is still the same login.
-watchLockedPage(() => {
+/** After an unlock in this tab or in another one, the files go on, if it is still the same login. */
+function goOn(): void {
   if (isStopped() || files.length === 0) return;
   void dropFilesOfOthers();
   startWaiting();
-});
+}
+watchLockedPage(goOn);
+
+/**
+ * Before a new unlock while the vault is open. The service refuses a file at its end if the session of its
+ * start is over, and the page would take that for a lock. So the files that run stop. After the returned
+ * function they go again.
+ */
+export function holdFiles(): () => void {
+  let isHeld = true;
+  holds += 1;
+  calls.abort();
+  calls = new AbortController();
+  return () => {
+    if (!isHeld) return;
+    isHeld = false;
+    holds -= 1;
+    goOn();
+  };
+}

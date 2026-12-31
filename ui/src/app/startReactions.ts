@@ -4,7 +4,7 @@ import { READS } from "../api/queryKeys";
 import { type ReactionPage, registerReactions } from "../api/reactions";
 import { isLoggedIn, lockPage } from "../session/lockPage";
 import { endOpenPeriod } from "../session/openPeriod";
-import { dropPendingFiles } from "../session/pendingFiles";
+import { dropFilesAtLogout } from "../session/filesAtLogout";
 import { tellTabs } from "../session/tabMessages";
 import { keepEndReason, userOf } from "./vaultTimes";
 
@@ -25,7 +25,7 @@ export function registerStartReactions(
       }
       // Two calls can get this answer. The other tabs must hear it once.
       const wasLoggedIn = isLoggedIn(client);
-      dropPendingFiles();
+      dropFilesAtLogout();
       endOpenPeriod();
       forgetOpened(client);
       client.clear();

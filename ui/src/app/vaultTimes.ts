@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { Me } from "../api/generated";
 import { serverNow } from "../api/serverClock";
+import { isIdleEnd } from "../design/domain/vaultEnd";
 import { keepLockReason } from "../session/returnPath";
 import { meQuery } from "./startQueries";
 
@@ -26,12 +27,19 @@ const NEARLY_OVER = 2_000;
  * person did not ask for: a poll or another tab can say "LOCKED" in the second of the own end.
  *
  * @param user as the page knew it while the vault was open
+ * @param nearly so many milliseconds before the end count as over
  */
-export function keepEndReason(user: Ends | undefined): void {
+export function keepEndReason(
+  user: Ends | undefined,
+  nearly = NEARLY_OVER,
+): void {
   const end = user === undefined ? undefined : endOf(user);
-  if (end === undefined || end - serverNow() > NEARLY_OVER) return;
-  // The idle end is never after the total end. If both are the same, the total time is over.
-  if (user?.idleEndsAt !== user?.totalEndsAt) keepLockReason("IDLE");
+  if (end === undefined || end - serverNow() > nearly) return;
+  const { idleEndsAt: idleEnd, totalEndsAt: totalEnd } = user ?? {};
+  if (idleEnd === undefined) return;
+  if (totalEnd === undefined || isIdleEnd({ idleEnd, totalEnd })) {
+    keepLockReason("IDLE");
+  }
 }
 
 /**

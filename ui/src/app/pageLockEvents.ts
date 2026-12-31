@@ -11,7 +11,7 @@ import {
   isPageOpen,
   lockPage,
 } from "../session/lockPage";
-import { dropPendingFiles } from "../session/pendingFiles";
+import { dropFilesAtLogout } from "../session/filesAtLogout";
 import {
   dropReturnPath,
   isPathOf,
@@ -42,7 +42,7 @@ function leave(client: QueryClient): void {
   holdForLogout();
   lockPage(client, "OTHER_TAB");
   dropReturnPath();
-  dropPendingFiles();
+  dropFilesAtLogout();
   if (isOpenToAll) {
     if (path === "/welcome") keepStartReason("LOGIN_ENDED");
     loadAgain();
@@ -91,7 +91,8 @@ export function listenForLocks(client: QueryClient): () => void {
           // newer one: an answer "OPEN" that comes now must not end it (watchVaultEnd).
           setLockedPage({ ...lockedPage() });
         } else {
-          keepEndReason(userOf(client));
+          // The message has no reason, and the person can have locked in the last second.
+          keepEndReason(userOf(client), 0);
           lockPage(client, "OTHER_TAB");
         }
         // Only the service knows if the vault is locked. Until it says so, the page reads nothing.

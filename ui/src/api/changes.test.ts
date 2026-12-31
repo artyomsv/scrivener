@@ -164,6 +164,16 @@ it("does not ask while somebody holds it, and asks at once after that", async ()
   expect(asked).toHaveLength(3);
 });
 
+it("a loop that starts while somebody holds the polling asks only after the end of the hold", async () => {
+  const goOn = hold();
+  stop = startPolling(client, vi.fn());
+  await pass(60_000);
+  expect(asked).toHaveLength(0);
+  goOn();
+  await pass(0);
+  expect(asked).toHaveLength(1);
+});
+
 it("stops the poll that runs when somebody holds it, and counts no failure", async () => {
   isSilent = true;
   const onAnswer = vi.fn();
