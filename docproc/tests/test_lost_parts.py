@@ -15,7 +15,7 @@ from pypdfium2 import PdfDocument
 
 from docproc import image_worker, jbig2, load_sheet, lost_parts, pdf_copy
 from docproc.page_image import make_page_image
-from docproc.pdf_copy import Broken, PdfCopy, Ref, plain, read
+from docproc.pdf_copy import Broken, PdfCopy, Ref, plain, read, written
 from tests.pdfs import WIDTH, form, pdf, stream, text
 from tests.samples import MEASURED
 from tests.test_page_image import LIMITS, SCAN, SCANS, saved, scan
@@ -279,6 +279,8 @@ def test_a_note_that_the_file_does_not_have_is_found(page: str) -> None:
     "note",
     [
         "/Subtype /Link",
+        "/Subtype /Stamp /F 2 /AP 20 0 R",  # hidden
+        "/Subtype /Stamp /F 32",
         "/Subtype /Widget /FT /Tx",
         "/Subtype /Widget /FT /Tx /V ()",
         "/Subtype /Widget /FT /Btn /V /Off",
@@ -544,6 +546,7 @@ def test_the_test_page_is_nowhere(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 def test_the_values_of_a_file(data: bytes, value: object) -> None:
     assert read(data, 0)[0] == value
     assert plain(b"/#2FA") == b"//A"
+    assert read(written(read(data, 0)[0]), 0)[0] == value
 
 
 @pytest.mark.covers("NFR-24")

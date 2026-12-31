@@ -54,6 +54,21 @@ def plain(name: bytes) -> bytes:
     return _HEX.sub(lambda found: bytes([int(found[1], 16)]), name)
 
 
+def written(value: Value) -> bytes:
+    """The value as a PDF writes it. It has no more levels than read() takes."""
+    if isinstance(value, Ref):
+        return b"%d 0 R" % value
+    if isinstance(value, list):
+        return b"[%s]" % b" ".join(map(written, value))
+    if isinstance(value, dict):
+        return b"<<%s>>" % b" ".join(written(one) for pair in value.items() for one in pair)
+    if value is None:
+        return b"null"
+    if value[:1] == b"/":
+        return b"/" + b"".join(b"#%02x" % one for one in value[1:])
+    return value + b")" if value[:1] == b"(" else value
+
+
 def names_in(content: bytes) -> tuple[set[bytes], dict[bytes, set[bytes]]]:
     """All names in what a page draws, and for each list those that must be in it."""
     every = {plain(one) for one in set(_NAME.findall(content))}
@@ -183,13 +198,13 @@ class PdfCopy:
         data = self.content[start : start + self.number(words.get(b"/Length"))]
         filters = self.filters(words)
         for at, name in enumerate(filters, 1):
-            # The end of a text form can be missing when the next form has an end of its own.
-            before_flate = at < len(filters) and filters[at] in FLATE
+            # Some programs forget the end of a text form. Then the next form shows if it is cut.
+            is_last = at == len(filters)
             if name in (b"/ASCII85Decode", b"/A85"):
-                data = _from_text(data, b"~>", before_flate)
+                data = _from_text(data, b"~>", needs_end=is_last)
             elif name in (b"/ASCIIHexDecode", b"/AHx"):
-                data = _from_text(data, b">", before_flate)
-            elif at == len(filters):
+                data = _from_text(data, b">", needs_end=is_last)
+            elif is_last:
                 return data, name
             elif name in FLATE:
                 data = _inflated(data, room)
@@ -272,10 +287,10 @@ def _pieces(data: bytes, enough: int | None) -> Iterator[bytes]:
         raise Broken
 
 
-def _from_text(data: bytes, end: bytes, can_lack_end: bool) -> bytes:
+def _from_text(data: bytes, end: bytes, *, needs_end: bool) -> bytes:
     text, found, _ = data.partition(end)
     try:
-        if not found and not can_lack_end:
+        if needs_end and not found:
             raise Broken
         if end == b"~>":
             return base64.a85decode(text.strip().removeprefix(b"<~"), ignorechars=b"\0\t\n\f\r ")

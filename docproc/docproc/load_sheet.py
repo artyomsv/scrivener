@@ -42,7 +42,7 @@ _COLOURS = {
 }
 
 
-def check(copy: PdfCopy, pictures: list[Ref], fonts: dict[Ref, bool]) -> None:
+def check(copy: PdfCopy, pictures: list[Ref], fonts: dict[bytes, bool]) -> None:
     """Broken: PDFium cannot load one of them. "fonts" says for each font if it names a file."""
     if not pictures and not fonts:
         return
@@ -68,14 +68,13 @@ def check(copy: PdfCopy, pictures: list[Ref], fonts: dict[Ref, bool]) -> None:
             raise Broken
 
 
-def _with_test_page(copy: PdfCopy, pictures: list[Ref], fonts: list[Ref]) -> bytes:
+def _with_test_page(copy: PdfCopy, pictures: list[Ref], fonts: list[bytes]) -> bytes:
     """The copy with one more list of pages behind it, which counts instead of the first one."""
     first = copy.free
-    names, letters = (
-        b" ".join(b"/I%d %d 0 R" % (one, one) for one in kind) for kind in (pictures, fonts)
-    )
+    names = b" ".join(b"/I%d %d 0 R" % (one, one) for one in pictures)
+    letters = b" ".join(b"/F%d %s" % one for one in enumerate(fonts))
     draw = b" ".join(b"/I%d Do" % one for one in pictures)
-    draw += b"".join(b" BT /I%d 1 Tf <0020> Tj ET" % one for one in fonts)
+    draw += b"".join(b" BT /F%d 1 Tf <0020> Tj ET" % at for at in range(len(fonts)))
     file = bytearray(copy.content + b"\n")
     rows = b""
     for number, words in enumerate(
