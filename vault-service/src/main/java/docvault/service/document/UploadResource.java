@@ -26,6 +26,7 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** The paths of uploads: the announcement, the content, what became of it, and the deletion. */
@@ -128,8 +129,8 @@ public class UploadResource {
     @APIResponse(responseCode = "204", description = "No Content")
     public void delete(
             @PathParam("uploadId") UUID uploadId,
-            @QueryParam("version") String version,
-            @QueryParam("documents") String documents,
+            @Parameter(required = true) @QueryParam("version") String version,
+            @Parameter(required = true) @QueryParam("documents") String documents,
             @QueryParam("confirm") String confirm) {
         deletion.delete(new UploadId(uploadId), SeenUpload.read(version, documents, confirm));
     }

@@ -1774,6 +1774,7 @@
           {
             "in": "query",
             "name": "last",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -1781,6 +1782,7 @@
           {
             "in": "query",
             "name": "version",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -2211,6 +2213,7 @@
           {
             "in": "query",
             "name": "documents",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -2218,6 +2221,7 @@
           {
             "in": "query",
             "name": "version",
+            "required": true,
             "schema": {
               "type": "string"
             }
