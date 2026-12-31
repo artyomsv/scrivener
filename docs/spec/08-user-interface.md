@@ -733,7 +733,7 @@ Desktop
 
 **Row:** link with the name; type; year; person; issuer; state with icon and word; mark "Possible duplicate"; mark "Part of a scan, pages 1 to 1". Row menu: Open, Change details, Download original, Read again, Delete.
 
-**Selection:** checkboxes, then the bar "0 selected: Ask the analyst, Delete". "Ask the analyst" puts the IDs into the memory store and opens P16. Delete asks once for all and works one by one; the result names each document that was not deleted.
+**Selection:** checkboxes, then the bar "0 selected: Ask the analyst, Delete". "Ask the analyst" puts the IDs into the memory store and opens P16. Delete asks once for all and works one by one; the result names each document that was not deleted. **After each deletion the page works out `last` again** (03, section 6), because the first one can make the second one the last of its scan. If the original goes too and the person was not told so, the page asks before this call: "This is the last document of the scan. The original scan is deleted too." ("Das ist das letzte Dokument des Scans. Der Original-Scan wird auch gelöscht.") When the person chose all documents of a scan, the first question can already say it. The page never deletes more than the person was told.
 
 **Change details (side panel):** name, type, year, person, issuer. Hint at year: "The year that the paper is for, not the date of the scan." "This paper belongs to no year" is a choice of its own. `PATCH /api/documents/{documentId}`.
 
@@ -1411,7 +1411,9 @@ Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and 
 
 | Case | Extra |
 |---|---|
-| Used in a frozen return (`used_in_frozen_return`) | Second question: "A frozen return uses this document. The frozen copy stays, but the original is gone." Then the same call with `?confirm=frozen` |
+| Changed since the dialog opened (`version_conflict`) | Nothing is deleted. The dialog loads the record again and says what goes now |
+| Already gone (`not_found`), for example after a call that was sent again because its answer got lost | This is no fault: "Already deleted." ("Bereits gelöscht.") |
+| Used in a frozen return (`used_in_frozen_return`) | Second question: "A frozen return uses this document. The frozen copy stays, but the original is gone." Then the same call with `&confirm=frozen` |
 | One document of a split scan | "The original scan stays until its last document is deleted." |
 | Text was sent to an AI provider | "The provider can keep the text for (time)." |
 | Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |

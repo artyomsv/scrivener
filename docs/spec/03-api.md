@@ -17,7 +17,7 @@ Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6
 | Known field with a bad value | 400 `invalid_field` with `fields`. A word that is not in its list is `not_allowed`; another form of an ID, a day or a time is `wrong_format` |
 | Missing value | The field is left out. In `PATCH`, a missing field means "no change" and `null` means "remove the value" |
 | Text | Trimmed, Unicode NFC, no control characters except line feed in notes and questions. Empty after the trim = missing |
-| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login` and `ui_locales=de` or `ui_locales=en`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
+| Query parameters | Only `offset`, `limit`, `after`, `active`, `confirm`, and for a deletion `version`, `last` and `documents` (section 6); for the login path `prompt=login` and `ui_locales=de` or `ui_locales=en`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
 | Compression | No compression of answers. A mix of secret and chosen text in one compressed answer can leak by its size |
 | Other origins | No CORS headers. A preflight `OPTIONS` gets 405 |
 | Request rate | Max 20 requests per second per user, short peak 60 (L24). Then 429 with `Retry-After`. Section 7.3 lists the other limits |
@@ -146,7 +146,7 @@ The browser makes a new key per user action and keeps it for retries of this act
 - A successful change answers with the new record. The browser needs no second request.
 - The values of a document have one common version (the value set).
 - `account` and unlock method labels have no version. The last change wins.
-- DELETE sends no version: a person who deletes a record wants it gone in each version.
+- DELETE sends no version: a person who deletes a record wants it gone in each version. **Two exceptions:** a document and an upload, because their deletion can take more along than the dialog said. The query holds what the person saw: `version`, and `last=true` or `last=false` for a document (is it the last one of its upload, so the scan goes too?), or `documents` for an upload (how many go). A missing one is 400 `invalid_field` with `required`. A difference gives `version_conflict`, and nothing goes. The dialog loads again. `confirm=frozen` does not replace this check.
 - A repeated decision with the same result and an old version also gives `version_conflict`. After the reload the user sees that it is done.
 
 ---
@@ -462,13 +462,13 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 | GET `/api/uploads` | V | `offset`, `limit` | `UploadPage`, newest first. All uploads that are not `READ` | - |
 | GET `/api/uploads/{uploadId}` | V | - | `UploadView` | `old_key_missing` |
 | POST `/api/uploads/{uploadId}/read` | V, **I** | `{}` | 202 `UploadView` | `state_conflict` (`RECEIVING`, `READING`, `SPLIT_REVIEW`, `BLOCKED`) |
-| DELETE `/api/uploads/{uploadId}` | V | `?confirm=frozen` | 204 | `used_in_frozen_return` |
+| DELETE `/api/uploads/{uploadId}` | V | `?version=2&documents=1`, and `&confirm=frozen` when needed | 204 | `used_in_frozen_return` |
 | GET `/api/uploads/{uploadId}/split-plan` | V | - | `SplitPlanView` | `state_conflict` (not `READ` or `SPLIT_REVIEW`, or only one page) |
 | POST `/api/uploads/{uploadId}/split-plan/decision` | V | `{ version?, decision: 'APPROVED' \| 'REJECTED', ranges?: Range[] }` | `UploadView` | `state_conflict` |
 | POST `/api/documents/query` | V | `DocumentQuery` | `DocumentPage` | - |
 | GET `/api/documents/{documentId}` | V | - | `DocumentView` | `old_key_missing` |
 | PATCH `/api/documents/{documentId}` | V | `{ version, name?, documentTypeId?, year?, personId?, issuer? }`. Each sent field becomes `CHECKED`, also with the same value. `null` = there is none, for example no year | `DocumentView` | `old_key_missing` |
-| DELETE `/api/documents/{documentId}` | V | `?confirm=frozen` | 204 | `used_in_frozen_return` |
+| DELETE `/api/documents/{documentId}` | V | `?version=1&last=true`, and `&confirm=frozen` when needed | 204 | `used_in_frozen_return` |
 | GET `/api/documents/{documentId}/content` | V | - | Raw original file of the whole upload | `old_key_missing`, `state_conflict` (`BLOCKED`) |
 | GET `/api/documents/{documentId}/pages/{page}/image` | V | - | Raw image | `not_found` (not read yet, or not a page of this document) |
 | GET `/api/documents/{documentId}/pages/{page}/text` | V | - | `PageText` | same |
@@ -882,6 +882,7 @@ uploadList:
 |---|---|
 | `class` | `ID`, `BODY_ID`, `LIST`, `SELF`, `ROLE` or `PUBLIC` (part 10, section 6.2). It decides which requests are sent and which answers are right |
 | `path` | A value for each variable of the path. `{document}` stands for the ID of a new record of this kind. Not needed for `ROLE` |
+| `query` | The text after the `?`, for a path that needs one, for example `version=1&last=true`. It never has an ID |
 | `body` | A valid body, with such an ID in each field of the type UUID, also in a field that may be missing. Another field with the name of an ID needs a value, for example `documentTypeId` |
 | `mayChange` | Only for `SELF`: each field of the answer that is new in each call, for example a time or a new ID, with its reason. The test is red for a field that changes and is not here, and for a field that is here and does not change. Nobody compares the field itself, so the route also needs a test with two people: each answer has what belongs to its own person |
 
