@@ -1,5 +1,5 @@
 import type { Cookie, Page } from "@playwright/test";
-import { expectOpened, expectPage, test as withLogin } from "./login.ts";
+import { expectOpened, test as withLogin } from "./login.ts";
 import type { TestUser } from "./users.ts";
 import {
   keepVaultCode,

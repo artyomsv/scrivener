@@ -7,7 +7,7 @@ import java.util.zip.Inflater;
  * no such start, so it is found only inside of these three.
  */
 enum Packing {
-    GZIP(3, 10) {
+    GZIP(3, GzipHeader.FIXED) {
         @Override
         int headerLength(byte[] header) {
             if (header.length < fixedHeader()) {
@@ -28,16 +28,11 @@ enum Packing {
             return end <= header.length ? end : MORE;
         }
 
-        // Flags, compression level and system have only a few values, so random bytes make no
-        // header.
-        // Three random bytes before zeros do: PackedPart looks at the bytes after the header too.
+        // Only a few values are possible, so random bytes seldom make a header. Three of them
+        // before zeros do: PackedPart looks at the bytes after the header too.
         @Override
         boolean isCertain(byte[] header) {
-            int system = header.length < 10 ? -1 : header[9] & 0xff;
-            return system >= 0
-                    && (header[3] & 0xe0) == 0
-                    && (header[8] & ~6) == 0
-                    && (system <= 13 || system == 255);
+            return GzipHeader.isPossible(header);
         }
     },
 
