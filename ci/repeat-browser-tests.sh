@@ -84,7 +84,10 @@ times=$((repeats / parts))
 echo "Part $part of $parts: each test runs $times of $repeats times"
 git worktree add --quiet --detach /tmp/base origin/master
 mkdir -p /tmp/start-times
-for each in "before /tmp/base" "after $PWD"; do
+git worktree add --quiet --detach /tmp/two HEAD
+sed -i 's#^  dropBrokenPath();#&\n  void queryClient.prefetchQuery({ ...meQuery, staleTime: 5000 });#; s#^import { watchActivity }#import { meQuery } from "./startQueries";\n&#' /tmp/two/ui/src/app/main.tsx
+grep -n meQuery /tmp/two/ui/src/app/main.tsx
+for each in "before /tmp/base" "one $PWD" "two /tmp/two"; do
   (cd "${each#* }/ui" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npx vite build --outDir "/tmp/start-times/${each%% *}" --emptyOutDir >/dev/null)
 done
 patterns=(start/startTimes)

@@ -8,8 +8,8 @@ import { expect, test } from "@playwright/test";
 // Trial: the first page of two builds on one machine, in turn, as a phone sees it (part 08, section 20).
 test.use({ trace: "off", viewport: { width: 390, height: 844 }, locale: "en-GB" });
 
-const RUNS = 25;
-const BUILDS = ["before", "after"] as const;
+const RUNS = 21;
+const BUILDS = ["before", "one", "two"] as const;
 const TYPES: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -67,7 +67,7 @@ for (const { name, address, app } of [
   { name: "locked /unlock", address: "/unlock", app: "LOCKED" },
 ]) {
   test(`times: ${name}`, { tag: ["@pr"] }, async ({ page }) => {
-    test.setTimeout(170_000);
+    test.setTimeout(240_000);
     const state = { app, bytes: 0 };
     const servers = BUILDS.map((build) =>
       serve(`/tmp/start-times/${build}`, state).listen(0, "127.0.0.1"),
