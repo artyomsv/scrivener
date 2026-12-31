@@ -3,6 +3,12 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 // Part 08, section 6.4: two dialogs are never open at the same time. Only the lock warning opens above
 // another one.
 
+/**
+ * A dialog gives the focus back when it is gone. One that closes while it still fades in is gone only after
+ * its fade, and that takes 200 ms.
+ */
+const FOCUS_IS_BACK = 1_000;
+
 interface AskingDialog {
   isAbove: boolean;
   /** Only for a dialog above another one: what had the focus in the dialog below. */
@@ -51,7 +57,7 @@ function leave(place: AskingDialog): void {
   setTimeout(() => {
     if (!places.includes(place)) place.below = null;
     if (places.length === 0) opener = null;
-  }, 100);
+  }, FOCUS_IS_BACK);
 }
 
 function watch(tell: () => void): () => void {
@@ -59,6 +65,13 @@ function watch(tell: () => void): () => void {
   return () => {
     watchers.delete(tell);
   };
+}
+
+/** True while the lock warning is open: nobody can read or press what is below it. */
+export function useIsBelowWarning(): boolean {
+  return useSyncExternalStore(watch, () =>
+    places.some(({ isAbove }) => isAbove),
+  );
 }
 
 export interface DialogPlace {

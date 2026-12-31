@@ -57,7 +57,14 @@ async function warn(
 }
 
 function isInert(part: Locator): Promise<boolean> {
-  return part.evaluate((element) => element.closest("[inert]") !== null);
+  return part.evaluate((element) => {
+    let at: Element | null = element;
+    while (at !== null) {
+      if (at instanceof HTMLElement && at.inert) return true;
+      at = at.parentElement;
+    }
+    return false;
+  });
 }
 
 /** Escape and "Stay open" close only the warning. What is below stays, and it has the focus again. */

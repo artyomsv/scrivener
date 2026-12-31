@@ -266,7 +266,10 @@ it.each([
     press("Stay open");
     await screen.findByText(sentence);
     expect(dialog()).not.toBeNull();
-    expect(said()).toContain(sentence);
+    // It is read aloud one step after it is on the page.
+    await waitFor(() => {
+      expect(said()).toContain(sentence);
+    });
     service.answers[ACTIVITY] = user(28);
     press("Stay open");
     await waitFor(() => {
