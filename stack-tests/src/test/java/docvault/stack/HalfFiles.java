@@ -207,19 +207,13 @@ final class HalfFiles {
                 SentFiles.assertThatTheServiceStillSends(stack, download);
                 Docker.run(stop.command, stack.storage());
                 start = Instant.now();
-                long rest = LONG - upload.given();
-                Measured.note(stop + " of the storage: " + rest + " bytes of the upload are left");
-                assertTrue(rest >= REST, "the storage stops in the middle of the file");
+                assertTheMiddle(stop, LONG - upload.given());
             } finally {
                 upload.goOn();
                 download.goOn();
             }
             Uploads.assertRefused(503, "service_unavailable", sent.get(1, TimeUnit.MINUTES));
-            Measured.note(
-                    stop
-                            + " of the storage: the upload had its answer after "
-                            + Duration.between(start, Instant.now()).toMillis()
-                            + " ms");
+            Measured.note(stop + ": the upload had its answer after " + since(start));
             long bytes = read.get(1, TimeUnit.MINUTES);
             Measured.note("cut download: " + bytes + " of " + answer.length() + " bytes came");
             assertEquals(SentFiles.LARGEST, answer.length());
@@ -231,6 +225,15 @@ final class HalfFiles {
         startTheStorage(stop);
         assertEquals(200, uploads.put(id, half(LONG), LONG).statusCode());
         assertEquals("DELETE_PENDING+STORED", uploads.statesOf(id));
+    }
+
+    private static void assertTheMiddle(Stop stop, long rest) throws IOException {
+        Measured.note(stop + " of the storage: " + rest + " bytes of the upload are left");
+        assertTrue(rest >= REST, "the storage stops in the middle of the file");
+    }
+
+    private static String since(Instant start) {
+        return Duration.between(start, Instant.now()).toMillis() + " ms";
     }
 
     /** A cut can be a clean end, a reset or an end without the last word of TLS. */
@@ -259,10 +262,7 @@ final class HalfFiles {
             browser.leaveTheConnection();
             Thread.sleep(500);
         }
-        Measured.note(
-                "the storage was back after "
-                        + Duration.between(start, Instant.now()).toMillis()
-                        + " ms");
+        Measured.note("the storage was back after " + since(start));
     }
 
     /** After the next start of the service, whose first round deletes what is over. */
@@ -276,10 +276,7 @@ final class HalfFiles {
                 Thread.sleep(500);
             }
         }
-        Measured.note(
-                "the half files were gone after "
-                        + Duration.between(start, Instant.now()).toMillis()
-                        + " ms");
+        Measured.note("the half files were gone after " + since(start));
         Set<String> names = inTheStorage();
         assertFalse(names.isEmpty(), "the other files are in the storage");
         failed.forEach(name -> assertFalse(names.contains(name), name));
