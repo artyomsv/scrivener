@@ -2,6 +2,7 @@ import { type ReactElement, useEffect, useRef } from "react";
 import { holdPolling } from "../../api/changes";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { useText } from "../../i18n/useText";
+import { holdFiles } from "../../session/pendingFiles";
 import { UnlockForm } from "../../session/UnlockForm";
 import { holdActivity } from "../watchActivity";
 import styles from "./UnlockAgain.module.css";
@@ -62,8 +63,9 @@ export function UnlockAgain({
           onStarted={() => {
             onState("BUSY");
             // A poll with the old cookie would say that the vault is locked, and the page would lose its input.
-            // The same is true for an activity call, also when Escape has closed the warning in the meantime.
-            const ends = [holdPolling(), holdActivity()];
+            // The same is true for an activity call and for a file that is on its way, also when Escape has closed
+            // the warning in the meantime.
+            const ends = [holdPolling(), holdActivity(), holdFiles()];
             goOn.current = () => {
               for (const end of ends) end();
             };

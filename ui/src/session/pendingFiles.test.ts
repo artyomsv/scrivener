@@ -11,6 +11,7 @@ import { endOpenPeriod, openPeriod } from "./openPeriod";
 import {
   countUnsent,
   dropPendingFiles,
+  holdFiles,
   pendingFiles,
   removeFile,
   sendFiles,
@@ -451,6 +452,27 @@ describe("a long pause of the service", () => {
     await wait(1);
     expect(runningCalls()).toHaveLength(1);
   });
+});
+
+it("a new unlock while the vault is open: the files that run stop, and go again after it", async () => {
+  choose(4);
+  await wait();
+  contentCalls()[0]?.answer(200, {});
+  await wait();
+  const end = holdFiles();
+  await wait();
+  expect(states()).toEqual(["SENT", "WAITING", "WAITING", "WAITING"]);
+  expect(runningCalls()).toEqual([]);
+  // The page knows the new session before the hold ends.
+  endPageLock();
+  await wait(60_000);
+  expect(runningCalls()).toEqual([]);
+
+  end();
+  await wait();
+  expect(states()).toEqual(["SENT", "SENDING", "SENDING", "SENDING"]);
+  // The same uploads: no file is announced again.
+  expect(announcements()).toHaveLength(4);
 });
 
 describe("NFR-11: a tab that wakes up before it hears of another login", () => {
