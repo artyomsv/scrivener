@@ -1002,7 +1002,7 @@ msgstr "Ihre Anmeldung endet bald"
 
 #. js-lingui-explicit-id
 msgid "warning.login_help"
-msgstr "Ihr Tresor wird um {time} gesperrt, in {minutes, plural, one {# Minute} other {# Minuten}}, weil dann Ihre Anmeldung endet. Ein neues Entsperren bringt keine Zeit mehr. Melden Sie sich danach neu an."
+msgstr "Sie endet um {time}, in {minutes, plural, one {# Minute} other {# Minuten}}, weil dann Ihre Anmeldung endet. Ein neues Entsperren bringt keine Zeit mehr. Melden Sie sich danach neu an."
 
 #. js-lingui-explicit-id
 msgid "warning.unsaved"

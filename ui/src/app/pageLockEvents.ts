@@ -1,7 +1,7 @@
 import { hashKey, type QueryClient } from "@tanstack/react-query";
 import { onClearFault } from "../api/openedData";
 import { chooseLanguage } from "../i18n/language";
-import { followLanguage } from "../i18n/switchLanguage";
+import { tryLanguage } from "../i18n/switchLanguage";
 import { endPageLock, lockedPage, setLockedPage } from "../session/lockedPage";
 import {
   clearPage,
@@ -73,7 +73,7 @@ function watchLogin(client: QueryClient): () => void {
 function showPreferences(): void {
   switchTheme(readTheme());
   // Without the texts, this tab keeps its language. The tab with the press has them.
-  void followLanguage(
+  void tryLanguage(
     chooseLanguage({
       stored: readPreference("lang"),
       browser: navigator.languages,

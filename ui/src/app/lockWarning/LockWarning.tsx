@@ -115,7 +115,6 @@ export function LockWarning(props: LockWarningProps): ReactElement {
       aboveDialogs
       isOpen={isOpen}
       onClose={onClose}
-      step={step}
       title={text(`warning.${step}`)}
       actions={
         <>

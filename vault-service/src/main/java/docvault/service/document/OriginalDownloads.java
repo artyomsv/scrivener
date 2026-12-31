@@ -67,7 +67,7 @@ class OriginalDownloads {
      * log is stored before this gives an answer, so no byte goes out without it. A fault of the
      * storage after it leaves the line: it says that the session asked for the file.
      */
-    OriginalDownload of(DocumentId id) {
+    OriginalDownload of(DocumentId id, boolean isLogged) {
         return vault.with((tx, ref, open) -> {
             UploadContentV1 upload = uploadOf(tx, ref, open, id);
             if (upload.readingState() == ReadingState.BLOCKED) {
@@ -77,7 +77,9 @@ class OriginalDownloads {
                     upload.objectId()
                             .map(ObjectId::new)
                             .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
-            opened.add(tx, id);
+            if (isLogged) {
+                opened.add(tx, id);
+            }
             return new OriginalDownload(this, id, file, upload.trueBytes());
         });
     }
