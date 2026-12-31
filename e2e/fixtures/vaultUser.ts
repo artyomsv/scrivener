@@ -1,11 +1,96 @@
-import type { Page } from "@playwright/test";
-import { test as withLogin } from "./login.ts";
-import { keepVaultCode, type OfTheVaultCode } from "./vaultCode.ts";
+import type { Cookie, Page } from "@playwright/test";
+import { expectOpened, test as withLogin } from "./login.ts";
+import type { TestUser } from "./users.ts";
+import {
+  keepVaultCode,
+  type OfTheVaultCode,
+  type VaultCode,
+} from "./vaultCode.ts";
 
 // A user with a login and a vault, both in the real service. A test with a login and a code takes its
 // "test" from here.
 
-export const test = withLogin.extend<OfTheVaultCode>({
+/** The vault of a worker (part 11, section 7.3). Its code and its key are only in the memory of the worker. */
+interface StoredVault {
+  readonly user: TestUser;
+  readonly vaultCode: VaultCode;
+  cookies: Cookie[];
+}
+
+type MakeVault = (
+  page: Page,
+  user: TestUser,
+  vaultCode: VaultCode,
+) => Promise<void>;
+
+interface OfTheTest extends OfTheVaultCode {
+  /**
+   * Opens the vault of this worker: the first test makes it with "makeVault", and each other one unlocks it
+   * in its new browser. The vault has no document, and a test leaves it so. After a red test, Playwright
+   * starts a new worker, and this one makes a new vault.
+   */
+  openVault: (makeVault: MakeVault) => Promise<TestUser>;
+}
+
+interface OfTheWorker {
+  /** At most one vault. */
+  storedVaults: StoredVault[];
+}
+
+/** The vault code comes first in each set-up. */
+const VAULT_CODE = 0;
+
+async function unlockStored(
+  page: Page,
+  { user, cookies, vaultCode: stored }: StoredVault,
+  vaultCode: VaultCode,
+): Promise<void> {
+  vaultCode.takeFrom(stored);
+  await page.context().addCookies(cookies);
+  await page.goto("/unlock");
+  await vaultCode.enter(
+    page.getByLabel("Vault code", { exact: true }),
+    "password app",
+    VAULT_CODE,
+  );
+  await page.getByRole("button", { name: "Unlock", exact: true }).click();
+  await expectOpened(page, user);
+}
+
+export const test = withLogin.extend<OfTheTest, OfTheWorker>({
+  storedVaults: [
+    async ({}, use) => {
+      await use([]);
+    },
+    { scope: "worker" },
+  ],
+  openVault: async ({ page, makeUser, vaultCode, storedVaults }, use) => {
+    let opened: StoredVault | undefined;
+    await use(async (makeVault) => {
+      const [stored] = storedVaults;
+      if (stored !== undefined) {
+        opened = stored;
+        await unlockStored(page, stored, vaultCode);
+        return stored.user;
+      }
+      const user = await makeUser("is set up");
+      await makeVault(page, user, vaultCode);
+      opened = { user, vaultCode, cookies: [] };
+      storedVaults.push(opened);
+      return user;
+    });
+    if (opened === undefined) return;
+    // The end of the login below would take the next test its login, so this ends only the vault. First the
+    // last look for the code, because the page with it goes away here.
+    const places = await vaultCode.places();
+    await page.goto("/privacy");
+    await lockInService(page);
+    opened.cookies = await page.context().cookies();
+    await page.context().clearCookies();
+    if (places.length > 0) {
+      throw new Error(`The vault code stayed in: ${places.join(", ")}`);
+    }
+  },
   vaultCode: async ({ page }, use, testInfo) => {
     try {
       await keepVaultCode({ page }, use, testInfo);

@@ -159,16 +159,25 @@ export async function sendPassword(
   await page.getByRole("button", { name: words.logIn, exact: true }).click();
 }
 
-export async function sendCode(page: Page, code: string): Promise<void> {
-  await enter(codeField(page), code);
+export async function sendCode(
+  page: Page,
+  code: string,
+  language: LoginLanguage = "en",
+): Promise<void> {
+  await enter(codeField(page, language), code);
   await page
-    .getByRole("button", { name: LOGIN_WORDS.en.logIn, exact: true })
+    .getByRole("button", { name: LOGIN_WORDS[language].logIn, exact: true })
     .click();
 }
 
-export async function signIn(page: Page, user: TestUser): Promise<void> {
-  await sendPassword(page, user);
-  await sendCode(page, codeOf(user));
+/** With "de", the person chooses the language on the start page first. */
+export async function signIn(
+  page: Page,
+  user: TestUser,
+  language: LoginLanguage = "en",
+): Promise<void> {
+  await sendPassword(page, user, language);
+  await sendCode(page, codeOf(user), language);
   await expectSignedIn(page, user);
 }
 

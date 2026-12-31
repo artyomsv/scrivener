@@ -9,10 +9,12 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   compare,
+  MAX_SECONDS,
   namesIn,
   patternsOf,
   readParts,
   record,
+  timeOf,
 } from "./browser-set.mjs";
 
 const SCRIPT = fileURLToPath(new URL("browser-set.mjs", import.meta.url));
@@ -212,4 +214,39 @@ test("planted fault: a part that did not say what ran", () => {
   const half = run(["compare"], { PART_1: "off", PART_2: "{}" });
   assert.equal(half.status, 2);
   assert.match(half.stderr, /only one part had work/);
+});
+
+test("the time of the set is in the summary, and a warning only above the limit", () => {
+  const all = { ...report(A, B), stats: { duration: 125_900 } };
+  assert.deepEqual(timeOf(all, MAX_SECONDS, "2"), {
+    line: "Part 2 of the browser set: 2 tests with @pr in 2:05, with the stack and the planted faults 6:00 of max 6:00",
+    warning: undefined,
+  });
+  assert.match(
+    timeOf(all, MAX_SECONDS + 1, "2").warning,
+    /^Part 2 .* needs 6:01, and the limit is 6:00/,
+  );
+  // The full run has all tests on one machine, so it has no limit here.
+  assert.equal(timeOf(all, MAX_SECONDS + 1).warning, undefined);
+});
+
+test("the time comes from the report of the run", () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "TEST-time-"));
+  try {
+    const summary = path.join(folder, "summary");
+    const all = { ...report(A), stats: { duration: 1000 } };
+    fs.writeFileSync(path.join(folder, "pr.json"), JSON.stringify(all));
+    const slow = run(["time", folder, "361", "1"], {
+      GITHUB_STEP_SUMMARY: summary,
+    });
+    assert.equal(slow.status, 0);
+    assert.match(slow.stdout, /^::warning title=Time::Part 1 /m);
+    assert.match(fs.readFileSync(summary, "utf8"), /^- Part 1 .* 6:01 of max/);
+    assert.equal(run(["time", folder, "361", "3"]).status, 2);
+    assert.equal(run(["time", folder]).status, 2);
+    fs.rmSync(path.join(folder, "pr.json"));
+    assert.equal(run(["time", folder, "1"]).status, 2);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 });

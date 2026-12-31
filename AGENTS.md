@@ -106,4 +106,4 @@ One pull request (part 10, section 20):
 11. A change of a product file has a changelog fragment of the right type.
 12. A change that stores a new kind of data, or makes a planned right work, changes its row on the privacy page (`ui/src/app/privacy/content.ts`).
 
-One build step: all its requirements have passing tests, the nightly run is green three nights in a row, the runbooks are changed, and the owner has used the function on the local stack.
+One build step: its part of the main path runs in the set `@pr`, and without it the step is not done ([e2e/README.md](e2e/README.md)); all its requirements have passing tests, the nightly run is green three nights in a row, the runbooks are changed, and the owner has used the function on the local stack.

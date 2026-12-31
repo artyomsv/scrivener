@@ -320,7 +320,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 
 | ID | Test |
 |---|---|
-| T-VCO-01 | First run: vault code shown, entered in an empty field, recovery key shown, typed, both `ACTIVE`. Stop after each step and continue later: an untested code or key is replaced by a new one. Before the end each upload path gives `vault_setup_incomplete` |
+| T-VCO-01 | First run: vault code shown, entered in an empty field, recovery key shown, typed, both `ACTIVE`. Stop after each step and continue later: an untested code or key is replaced by a new one. Before the end each upload path gives `vault_setup_incomplete`, or `vault_locked` while no vault session is open, because this check comes first (01, section 10.4) |
 | T-VCO-02 | Unlock with the vault code, read, lock, unlock again |
 | T-VCO-03 | New browser without the vault code: unlock with the recovery key only. The app offers a new vault code and a new recovery key (MVP check 4) |
 | T-VCO-04 | Wrong input: empty, a letter outside the alphabet, 32 characters, wrong check group. The page shows the fault and sends no request. A recovery key in the field of the vault code, and the other way round: a test of a new code or key stops and names the kind; an unlock and a fresh check go on with the other kind (01, section 7.2) |
@@ -683,7 +683,7 @@ One page per spike in `docs/spikes/`: question; answer (yes, no, yes if); machin
 11. A change of a product file has a changelog fragment, and its type and `upgrade` fit the change (part 11, section 8).
 12. A change that stores a new kind of data, keeps data for another time, or makes a planned right work changes its row on the privacy page P31, with the version and the date of the text (part 08). A row is "now" only when the function works for a person without a flag that is off. A new record in architecture.md 4.9 without a row or a reason makes `content.test.ts` red. For times and rights, the reader of the pull request looks.
 
-**One build step (architecture.md 4.12):** all its requirements have passing tests; the nightly run is green three nights in a row; runbooks are changed; the owner has used the function on the local stack.
+**One build step (architecture.md 4.12):** its part of the main path T-UIX-01 runs in the set `@pr` (part 11, section 6.3), and a step without it is not done; all its requirements have passing tests; the nightly run is green three nights in a row; runbooks are changed; the owner has used the function on the local stack.
 
 **MVP:** the nine checks of requirements-functional.md 2.9:
 

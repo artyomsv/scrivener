@@ -8,6 +8,9 @@
 //                                           after the tests: prints "part-<part>=<JSON>", the names of all tests
 //                                           and the numbers of those that ran. The folder has the reports of
 //                                           ci/browser-set.sh: all.json is the list, the others are runs
+//   node ci/browser-set.mjs time <folder> <seconds> [part]
+//                                           writes the time of the set into the summary of the job, and a
+//                                           warning when a part of a pull request needs more than its limit
 //   node ci/browser-set.mjs compare         reads PART_1 and PART_2 with this JSON, or both with "off": the
 //                                           job had no work
 //
@@ -21,6 +24,8 @@ const LIST = "ci/browser-set.parts";
 const TESTS = "e2e/tests";
 // The parts of the job in images.yml. Part 1 has no row in the list: it runs the rest.
 const PARTS = ["1", "2"];
+/** Part 11, section 7.6: the limit of each part, with the start of the stack and the planted faults. */
+export const MAX_SECONDS = 360;
 
 /** The part of each folder in the list. */
 export function readParts(text) {
@@ -122,6 +127,34 @@ export function compare(parts) {
   return faults;
 }
 
+const clock = (seconds) =>
+  `${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
+
+/** One line for the summary, and a warning or none. The full run has no part and no limit here. */
+export function timeOf(report, seconds, part) {
+  const tests = namesIn(report, true).length;
+  const own = clock(Math.floor(report.stats.duration / 1000));
+  const name = part ? `Part ${part} of the browser set` : "The browser set";
+  const limit = part ? ` of max ${clock(MAX_SECONDS)}` : "";
+  return {
+    line: `${name}: ${tests} tests with @pr in ${own}, with the stack and the planted faults ${clock(seconds)}${limit}`,
+    warning:
+      part && seconds > MAX_SECONDS
+        ? `${name} needs ${clock(seconds)}, and the limit is ${clock(MAX_SECONDS)} (part 11, section 7.6)`
+        : undefined,
+  };
+}
+
+function writeTime(folder, seconds, part) {
+  const report = readJson(path.join(folder, "pr.json"));
+  const { line, warning } = timeOf(report, seconds, part);
+  console.log(line);
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary) fs.appendFileSync(summary, `- ${line}\n`);
+  if (warning) console.log(`::warning title=Time::${warning}`);
+  return 0;
+}
+
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 function compareParts() {
@@ -151,6 +184,11 @@ function compareParts() {
 
 function main([command, part, ...more]) {
   if (command === "compare" && part === undefined) return compareParts();
+  if (command === "time" && /^\d+$/.test(more[0] ?? "") && more.length <= 2) {
+    const [seconds, number] = more;
+    if (number === undefined || PARTS.includes(number))
+      return writeTime(part, Number(seconds), number);
+  }
   if (!PARTS.includes(part))
     throw new Error("wrong words, see the head of this file");
   if (command === "files" && more.length === 0) {
