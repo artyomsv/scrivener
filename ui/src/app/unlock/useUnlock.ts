@@ -54,7 +54,6 @@ export function useUnlock(): Unlock {
     isOpen: user !== undefined && hold(user).appState === "OPEN",
     lastTry,
     start: () => {
-      noteNewSession(client);
       setLastTry((last) => ({ ...last, fault: null }));
     },
     opened: () => {

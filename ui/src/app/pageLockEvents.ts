@@ -21,7 +21,6 @@ import { onTabMessage, type TabMessage } from "../session/tabMessages";
 import { loadAgain, openPath } from "./browserPage";
 import { ROOT_HANDLERS } from "./errors/supportFacts";
 import { holdForLogout } from "./logOut";
-import { newSessionWait } from "./newSession";
 import { PAGES } from "./pages";
 import { readPreference, readTheme, switchTheme } from "./preferences";
 import { meQuery } from "./startQueries";
@@ -87,7 +86,6 @@ export function listenForLocks(client: QueryClient): () => void {
   function hear(message: TabMessage): void {
     switch (message) {
       case "locked":
-        if (newSessionWait(client) > 0) break;
         if (isPageLocked(client)) {
           // A second lock would stop the lock call of this tab. The new object says that this lock is a
           // newer one: an answer "OPEN" that comes now must not end it (watchVaultEnd).
