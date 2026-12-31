@@ -145,7 +145,8 @@ def test_letters_of_jbig2_need_their_shapes() -> None:
     shapes, letters = part(1, 0, b"TEST"), part(2, 6, b"TEST", b"\1")
     jbig2.check(HEAD + shapes + letters)
     jbig2.check(HEAD + letters, shapes)
-    for data in (HEAD + letters, HEAD + part(1, 53, b"TEST") + letters):
+    other, needs_9 = part(1, 53, b"TEST"), part(2, 42, b"TEST", b"\x09")
+    for data in (HEAD + letters, HEAD + other + letters, HEAD + needs_9):
         with pytest.raises(Broken):
             jbig2.check(data)
 
