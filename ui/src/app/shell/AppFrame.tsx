@@ -3,8 +3,8 @@ import type {
   LockDoubt,
   LockView,
   VaultActions,
-  VaultTimes,
 } from "../../design/domain/LockState";
+import type { VaultTimes } from "../../design/domain/vaultEnd";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { Frame } from "./Frame";
 import styles from "./Frame.module.css";

@@ -78,6 +78,11 @@ export function holdPolling(): () => void {
   };
 }
 
+/** A call of this browser changes the session now. A question with the old cookie could lock the page. */
+export function isPollingHeld(): boolean {
+  return holds > 0;
+}
+
 function isActive(value: unknown): boolean {
   return (
     typeof value === "object" &&
