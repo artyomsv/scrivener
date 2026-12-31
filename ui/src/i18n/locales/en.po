@@ -1310,7 +1310,7 @@ msgstr "Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_backups_time"
-msgstr "Max 35 days, when the backup job of the operator ends well each day. After a fault, old copies stay until the operator has repaired it. The job also stops, until the operator has looked, when more than 10 stored files and more than a fifth of all stored files are gone at once"
+msgstr "Max 35 days, when the backup job of the operator ends well each day. After a fault, old copies stay until the operator has repaired it. The job also stops when many files are gone at once. With only a few files, one deleted file is enough"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_ai"
