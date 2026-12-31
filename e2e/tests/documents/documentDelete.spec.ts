@@ -59,6 +59,9 @@ test(
     // The upper left corner of the window is outside of the dialog.
     await page.mouse.click(5, 5);
     await expect(dialog).toBeVisible();
+    // The click takes the focus, and the dialog takes it back with the next picture. A test is faster than
+    // that, and its key would go to the page.
+    await expect(dialog.getByRole("heading")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     expect(service.list.removals).toEqual([]);
