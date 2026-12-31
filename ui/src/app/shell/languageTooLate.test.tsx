@@ -6,6 +6,8 @@ import { renderWithText } from "../../test/renderWithText";
 import { readPreference } from "../preferences";
 import { LanguageSwitch } from "./LanguageSwitch";
 
+// The text in the page. The spoken lines hold the same words.
+const SHOWN = { selector: "span" };
 const ENGLISH = "The page cannot change the language now. Try it again.";
 
 // The first file with the German texts comes when the test says so.
@@ -40,7 +42,7 @@ it("keeps its language when the texts come after the page has said that they are
   vi.useFakeTimers({ shouldAdvanceTime: true });
   fireEvent.click(screen.getByRole("button", { name: "Deutsch" }));
   await act(() => vi.advanceTimersByTimeAsync(10_100));
-  screen.getByText(ENGLISH);
+  screen.getByText(ENGLISH, SHOWN);
 
   late.come();
   // The texts of the pages come after the first file. Without this wait the test would look too early.
@@ -49,6 +51,6 @@ it("keeps its language when the texts come after the page has said that they are
 
   expect(document.documentElement.lang).toBe("en");
   screen.getByRole("group", { name: "Language" });
-  screen.getByText(ENGLISH);
+  screen.getByText(ENGLISH, SHOWN);
   expect(readPreference("lang")).toBeNull();
 });

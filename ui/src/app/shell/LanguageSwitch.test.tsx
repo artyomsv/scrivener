@@ -5,6 +5,8 @@ import { renderWithText } from "../../test/renderWithText";
 import { readPreference } from "../preferences";
 import { LanguageSwitch } from "./LanguageSwitch";
 
+// The text in the page. The spoken lines hold the same words.
+const SHOWN = { selector: "span" };
 const ENGLISH = "The page cannot change the language now. Try it again.";
 const GERMAN =
   "Die Seite kann die Sprache jetzt nicht wechseln. Versuchen Sie es noch einmal.";
@@ -27,11 +29,11 @@ it("says in both languages that the texts do not come, and tries again", async (
   const german = screen.getByRole("button", { name: "Deutsch" });
   fireEvent.click(german);
   await act(() => vi.advanceTimersByTimeAsync(9000));
-  expect(screen.queryByText(ENGLISH)).toBeNull();
+  expect(screen.queryByText(ENGLISH, SHOWN)).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(1100));
 
-  expect(screen.getByText(ENGLISH).lang).toBe("en");
-  expect(screen.getByText(GERMAN).lang).toBe("de");
+  expect(screen.getByText(ENGLISH, SHOWN).lang).toBe("en");
+  expect(screen.getByText(GERMAN, SHOWN).lang).toBe("de");
   // Each sentence has its language, else a screen reader reads the German one with the English voice.
   const spoken = [...screen.getByRole("status").children];
   expect(
@@ -46,6 +48,6 @@ it("says in both languages that the texts do not come, and tries again", async (
 
   fireEvent.click(german);
   await screen.findByRole("group", { name: "Sprache" });
-  expect(screen.queryByText(GERMAN)).toBeNull();
+  expect(screen.queryByText(GERMAN, SHOWN)).toBeNull();
   expect(readPreference("lang")).toBe("de");
 });

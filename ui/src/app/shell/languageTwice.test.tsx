@@ -5,6 +5,8 @@ import { renderWithText } from "../../test/renderWithText";
 import { readPreference } from "../preferences";
 import { LanguageSwitch } from "./LanguageSwitch";
 
+// The text in the page. The spoken lines hold the same words.
+const SHOWN = { selector: "span" };
 const ENGLISH = "The page cannot change the language now. Try it again.";
 
 // The first file with the German texts hangs, and the second one is good.
@@ -28,14 +30,14 @@ it("reads the second copy after two presses that waited for the first one", asyn
   fireEvent.click(german);
   // The time of the first press is over. The second press has taken its place, so the page says nothing yet.
   await act(() => vi.advanceTimersByTimeAsync(7100));
-  expect(screen.queryByText(ENGLISH)).toBeNull();
+  expect(screen.queryByText(ENGLISH, SHOWN)).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(3000));
-  screen.getByText(ENGLISH);
+  screen.getByText(ENGLISH, SHOWN);
   expect(document.documentElement.lang).toBe("en");
 
   // Both presses read the first copy, and it still hangs.
   fireEvent.click(german);
   await screen.findByRole("group", { name: "Sprache" });
-  expect(screen.queryByText(ENGLISH)).toBeNull();
+  expect(screen.queryByText(ENGLISH, SHOWN)).toBeNull();
   expect(readPreference("lang")).toBe("de");
 });
