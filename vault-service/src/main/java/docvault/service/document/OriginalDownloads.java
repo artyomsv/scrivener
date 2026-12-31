@@ -5,6 +5,7 @@ import docvault.service.accesslog.AccessAction;
 import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
 import docvault.service.db.Sql;
+import docvault.service.db.Tx;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.UploadDao;
@@ -12,10 +13,12 @@ import docvault.service.log.AlarmKind;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import docvault.service.session.OpenVault;
 import docvault.service.session.RequestVault;
 import docvault.service.storage.ObjectId;
 import docvault.service.storage.StoredObjects;
 import docvault.service.vault.LockedRecords;
+import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
@@ -37,6 +40,7 @@ class OriginalDownloads {
     private final StoredObjects files;
     private final Sql sql;
     private final AccessLog log;
+    private final OpenedDocuments opened;
 
     @Inject
     OriginalDownloads(
@@ -46,7 +50,8 @@ class OriginalDownloads {
             UploadDao uploads,
             StoredObjects files,
             Sql sql,
-            AccessLog log) {
+            AccessLog log,
+            OpenedDocuments opened) {
         this.vault = vault;
         this.records = records;
         this.documents = documents;
@@ -54,31 +59,37 @@ class OriginalDownloads {
         this.files = files;
         this.sql = sql;
         this.log = log;
+        this.opened = opened;
     }
 
-    /** Opens no file yet, so nothing stays open when nobody takes the answer. */
+    /**
+     * Opens no file yet, so nothing stays open when nobody takes the answer. The line in the access
+     * log is stored before this gives an answer, so no byte goes out without it. A fault of the
+     * storage after it leaves the line: it says that the session asked for the file.
+     */
     OriginalDownload of(DocumentId id) {
-        UploadContentV1 upload =
-                vault.with((tx, ref, open) -> {
-                    LockedDocument document =
-                            documents
-                                    .one(tx, ref, id)
-                                    .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
-                    // Only the locked content says to which upload the document really belongs.
-                    records.openBelow(
-                            open, DOCUMENT, document.record(), document.uploadId().value());
-                    return uploads.one(tx, ref, document.uploadId())
-                            .map(stored -> records.open(open, UPLOAD, stored.record()))
+        return vault.with((tx, ref, open) -> {
+            UploadContentV1 upload = uploadOf(tx, ref, open, id);
+            if (upload.readingState() == ReadingState.BLOCKED) {
+                throw new Refusal(ErrorCode.STATE_CONFLICT);
+            }
+            ObjectId file =
+                    upload.objectId()
+                            .map(ObjectId::new)
                             .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
-                });
-        if (upload.readingState() == ReadingState.BLOCKED) {
-            throw new Refusal(ErrorCode.STATE_CONFLICT);
-        }
-        ObjectId file =
-                upload.objectId()
-                        .map(ObjectId::new)
-                        .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
-        return new OriginalDownload(this, id, file, upload.trueBytes());
+            opened.add(tx, id);
+            return new OriginalDownload(this, id, file, upload.trueBytes());
+        });
+    }
+
+    private UploadContentV1 uploadOf(Tx tx, VaultRef ref, OpenVault open, DocumentId id) {
+        LockedDocument document =
+                documents.one(tx, ref, id).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+        // Only the locked content says to which upload the document really belongs.
+        records.openBelow(open, DOCUMENT, document.record(), document.uploadId().value());
+        return uploads.one(tx, ref, document.uploadId())
+                .map(stored -> records.open(open, UPLOAD, stored.record()))
+                .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
     }
 
     /** A lock after this does not stop the file. The caller closes it. */

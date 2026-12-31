@@ -16,6 +16,7 @@ import { AwayGate } from "../AwayGate";
 import { listenForLocks } from "../pageLockEvents";
 import { PAGES } from "../pages";
 import { RequireState } from "../RequireState";
+import { LockEverywhere } from "../shell/LockEverywhere";
 import { useShellNotices } from "../shell/useShellNotices";
 import { useVaultActions } from "../shell/useVaultActions";
 import { meQuery } from "../startQueries";
@@ -105,6 +106,7 @@ function Shell(): ReactElement {
   const hold = useHold();
   const { lock, question } = useVaultActions(
     data !== undefined && hold(data).appState === "OPEN",
+    LockEverywhere,
   );
   const notices = useShellNotices(lock);
   return (

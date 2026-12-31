@@ -6,10 +6,11 @@ import { Button } from "../../design/primitives/Button";
 import { formatClock } from "../../i18n/format";
 import { loadTexts } from "../../i18n/switchLanguage";
 import { useText } from "../../i18n/useText";
+import type { ShellParts } from "../shell/loadShell";
 import type { ShellNotice } from "../shell/shellNotice";
 import { publicConfigQuery } from "../startQueries";
 import type { UnlockAgainProps } from "../unlock/unlockAgainProps";
-import { LockWarning, type UnlockStep } from "./LockWarning";
+import type { UnlockStep } from "./LockWarning";
 import { useStayOpen } from "./useStayOpen";
 
 interface Loaded {
@@ -28,13 +29,14 @@ const NO_UNLOCK: UnlockStep = { state: "NONE" };
 export interface LockWarningWork {
   actions: Pick<VaultActions, "stayOpen" | "unlockAgain">;
   notices: ShellNotice[];
-  dialog: ReactElement;
+  dialog: ReactElement | false;
 }
 
 /** The warning before the end of the vault, and the ways to a later end. */
 export function useLockWarning(
   times: VaultTimes | undefined,
   lockNow: () => void,
+  Warning: ShellParts["LockWarning"] | undefined,
 ): LockWarningWork {
   const client = useQueryClient();
   const text = useText();
@@ -115,8 +117,8 @@ export function useLockWarning(
       unlockAgain: isLoginEnd ? undefined : startUnlock,
     },
     notices,
-    dialog: (
-      <LockWarning
+    dialog: Warning !== undefined && (
+      <Warning
         times={times}
         isOpen={isOpen}
         isLoginEnd={isLoginEnd}

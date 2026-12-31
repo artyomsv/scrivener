@@ -17,7 +17,7 @@ Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6
 | Known field with a bad value | 400 `invalid_field` with `fields`. A word that is not in its list is `not_allowed`; another form of an ID, a day or a time is `wrong_format` |
 | Missing value | The field is left out. In `PATCH`, a missing field means "no change" and `null` means "remove the value" |
 | Text | Trimmed, Unicode NFC, no control characters except line feed in notes and questions. Empty after the trim = missing |
-| Query parameters | Only `offset`, `limit`, `after`, `active`, `confirm`, and for a deletion `version`, `last` and `documents` (section 6); for the login path `prompt=login` and `ui_locales=de` or `ui_locales=en`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
+| Query parameters | Only `offset`, `limit`, `after`, `active`, `confirm`, and for the deletion of a document or an upload `version`, `last` and `documents` (section 6). These are the names in `QueryRules.NAMES`. For the login path also `prompt=login` and `ui_locales=de` or `ui_locales=en`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
 | Compression | No compression of answers. A mix of secret and chosen text in one compressed answer can leak by its size |
 | Other origins | No CORS headers. A preflight `OPTIONS` gets 405 |
 | Request rate | Max 20 requests per second per user, short peak 60 (L24). Then 429 with `Retry-After`. Section 7.3 lists the other limits |
@@ -146,7 +146,7 @@ The browser makes a new key per user action and keeps it for retries of this act
 - A successful change answers with the new record. The browser needs no second request.
 - The values of a document have one common version (the value set).
 - `account` and unlock method labels have no version. The last change wins.
-- DELETE sends no version: a person who deletes a record wants it gone in each version. **Two exceptions:** a document and an upload, because their deletion can take more along than the dialog said. The query holds what the person saw: `version`, and `last=true` or `last=false` for a document (is it the last one of its upload, so the scan goes too?), or `documents` for an upload (how many go). A missing one is 400 `invalid_field` with `required`. A difference gives `version_conflict`, and nothing goes. The dialog loads again. `confirm=frozen` does not replace this check.
+- DELETE sends no version: a person who deletes a record wants it gone in each version. **Two exceptions:** a document and an upload, because their deletion can take more along than the dialog said. The query holds what the person saw: `version`, and `last=true` or `last=false` for a document (is it the last one of its upload, so the scan goes too?), or `documents` for an upload (how many go). They are required in the OpenAPI file, and a missing one is 400 `invalid_field` with `required`. A difference gives `version_conflict`, and nothing goes. The dialog loads again. `confirm=frozen` does not replace this check.
 - A repeated decision with the same result and an old version also gives `version_conflict`. After the reload the user sees that it is done.
 
 ---
@@ -491,7 +491,7 @@ Details:
 - **Split.** `ranges` must cover each page of the upload exactly once, in order. Else 400 with `ranges` / `not_allowed`. `REJECTED` keeps one document over all pages. `APPROVED` without `ranges` takes the proposal. `version` is missing only when no plan was stored.
 - **Values.** `value` is required for `CORRECT` and refused for the other actions. `RESTORE` takes `DISMISS` back. A `fieldId` that the pack does not know is `not_allowed`. For type `MONEY`, `money` is required.
 - **Page number** is the page of the upload, not of the document.
-- **Access log.** `GET /api/documents/{documentId}` writes `DOCUMENT_OPENED`, max once per document and vault session. The service locks the row of the session first, so two requests at the same time write one line. A document that does not open writes none. The image, text and value paths write nothing.
+- **Access log.** `GET /api/documents/{documentId}` writes `DOCUMENT_OPENED`, max once per document and vault session. The service locks the row of the session first, so two requests at the same time write one line. A document that does not open writes none. `GET /api/documents/{documentId}/content` follows the same rule, and both paths share the one line: a download after the opening of the same document writes no second one. The line comes before the first byte, and without it no byte goes out. A refused download writes none (part 05, section 4). The image, text and value paths write nothing.
 
 ---
 
