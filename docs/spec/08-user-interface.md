@@ -304,7 +304,7 @@ One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, s
 - For each item, the queries of this `kind` and ID become old. If the ID in the key can be the one of a parent (for example `value_set`), all queries of the `kind` become old. A read that is running may finish, then one more read follows. So fast notices do not cancel each read.
 - `reset: true` marks all queries as old.
 - The 3 seconds hold only while a page shows an active job: `QUEUED`, `STARTING`, `RUNNING` or `RESULT_STORED`.
-- The end times are server times. The browser compares them with the `Date` header of the same answer, not with its own clock. So a wrong clock on the device changes nothing. 5 seconds (T) before the end, the page asks `/api/me` once, because another tab can have moved it. While the vault is open, the page compares the times each second (T): a timer stands still while the device sleeps, and a tab that stays visible gets no event after it.
+- The end times are server times. The browser compares them with the `Date` header of the same answer, not with its own clock. So a wrong clock on the device changes nothing. If somebody sets the clock back between two answers, the time that the page has run counts, so an end never comes too late. 5 seconds (T) before the end, the page asks `/api/me` once, because another tab can have moved it. While the vault is open, the page compares the times each second (T): a timer stands still while the device sleeps, and a tab that stays visible gets no event after it.
 - A poll without an answer in 10 seconds (T) has failed. After a failure the pause is the longer one of the doubled pause and `Retry-After`.
 - After 3 failed polls the shell shows the bar "No connection. The state is from 00:00." with "Try again". If the server answered the last one with an error, for example 429 or 500, the first sentence is "The app gets no new data now." The bar goes away after the next good answer.
 
@@ -1376,12 +1376,13 @@ Opens 2 minutes (L03) before the nearer end time, in each visible tab.
 | Second | Lock now | Lock now |
 
 - "Unlock again now" makes a new vault session while the page stays. The server then ends the old one (01, section 10.5). So the user keeps the page and the input. The other tabs get `opened` and stay open too. If it is refused, the old time goes on.
-- The form for the vault code is the next step of the same dialog, with the heading "Unlock again". The code goes away with the form: at the lock, at Escape and after an error. While the unlock runs, this tab does not poll and sends no activity call, also when Escape has closed the dialog: a call with the old cookie would say that the vault is locked, and the page would lose its input. If the form cannot be loaded, the dialog says it, and the page stays.
+- The form for the vault code is the next step of the same dialog, with the heading "Unlock again". The code goes away with the form: at the lock, at Escape and after an error. While the unlock runs, this tab does not poll, sends no activity call and sends no file, also when Escape has closed the dialog: a call with the old cookie would say that the vault is locked, and the page would lose its input. A file that is on its way stops at the press of "Unlock" and goes again from its start after the answer, because the service refuses it at the end of its session (01, section 10.5). If the form cannot be loaded, the dialog says it, and the page stays.
 - At the total end there is no "Stay open", because it cannot help.
 - "Stay open" that fails, or gets no answer in 10 seconds (T): the dialog stays and says it. The page still locks at the end time.
 - Escape closes the dialog and changes no time. The lock state button in the shell then shows the minutes. If the end time is still the same at 1 minute, the dialog opens once more.
+- The minutes are those of the service (section 3.7), and the page compares them each second (T), so they are right within 1 second after a sleep. After the end time there is no warning: then nobody knows that the vault is open, and the page locks (section 4).
 - The time is written as a clock time and as minutes. It is announced at opening and at 1 minute, and at no other time. Role `alertdialog`.
-- It opens above another dialog too (section 6.4). In the code only this dialog has the property `aboveDialogs` of `AlertDialog`.
+- It opens above another dialog and above a `SidePanel` too (section 6.4). Files that are on their way go on. They are no unsaved input: after a lock they go on with the next unlock. In the code only this dialog has the property `aboveDialogs` of `AlertDialog`.
 - Another tab that extends the time closes the dialog.
 
 ### 14.2 `D-FRESH-CHECK` (FR-18)

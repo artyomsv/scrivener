@@ -1,0 +1,115 @@
+import path from "node:path";
+import { axeFaults } from "../../fixtures/axe.ts";
+import { expect, test } from "../../fixtures/listeners.ts";
+import {
+  KEY_CALLS,
+  makeFaults,
+  VaultPaths,
+} from "../../fixtures/vaultPaths.ts";
+import { isTooWide } from "../../fixtures/width.ts";
+import { codeField, enterTestCode } from "../unlock/unlock.ts";
+import { ID, OpenVault, warning } from "./lock.ts";
+
+// D-LOCK-WARNING before the end of the total time: only a new unlock helps (part 08, section 14.1).
+
+const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
+const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06"] };
+
+for (const { language, title, again, form, field } of [
+  {
+    language: "en",
+    title: "Your session ends soon",
+    again: "Unlock again now",
+    form: "Unlock again",
+    field: "Vault code",
+  },
+  {
+    language: "de",
+    title: "Ihre Sitzung endet bald",
+    again: "Jetzt noch einmal entsperren",
+    form: "Noch einmal entsperren",
+    field: "Tresorcode",
+  },
+]) {
+  test(
+    `at the total end, a new unlock keeps the page in both tabs: ${language}`,
+    TAGS,
+    async ({ page }) => {
+      const paths = new VaultPaths();
+      paths.save("ACTIVE");
+      await paths.start(page);
+      await makeFaults(page);
+      const vault = new OpenVault();
+      vault.endIn(115, 115);
+      await vault.start(page);
+      let isRefused = false;
+      // Asked before the one of VaultPaths, and that one gives the answer.
+      await page
+        .context()
+        .route("**/api/vault/checks/*/unlock-key", async (route) => {
+          if (!isRefused) vault.endIn(900);
+          isRefused = false;
+          await route.fallback();
+        });
+      const other = await page.context().newPage();
+      for (const tab of [other, page]) {
+        // Not for the whole browser: axe opens an empty page, and that one has no storage.
+        await tab.addInitScript((lang) => {
+          localStorage.setItem("docvault.lang", lang);
+        }, language);
+        await tab.goto(`/documents/${ID}`);
+        await expect(warning(tab, title)).toBeVisible();
+      }
+      await page.evaluate(() => {
+        Object.assign(window, { testIsSamePage: true });
+      });
+      // The reference has no picture for this end.
+      await page.screenshot({
+        path: `${PICTURES}/lock-warning-total-${language}.png`,
+      });
+      expect(await axeFaults(page)).toEqual([]);
+      await expect(
+        warning(page, title).getByRole("button", { name: /open|offen/i }),
+      ).toHaveCount(0);
+
+      await warning(page, title)
+        .getByRole("button", { name: again, exact: true })
+        .click();
+      const dialog = warning(page, form);
+      const code = codeField(page, field);
+      await expect(code).toBeVisible();
+      await expect(dialog.getByRole("heading")).toBeFocused();
+      if (language === "en") {
+        // The component library speaks a busy button in an element of its own for 7 seconds. The first one
+        // comes 100 ms late, so it can come after the form. It names a button that is gone by then.
+        const spoken = page.locator("[data-live-announcer] [role=img]");
+        await expect(spoken).toHaveCount(1);
+        await expect(spoken).toHaveCount(0, { timeout: 10_000 });
+        expect(await axeFaults(page)).toEqual([]);
+      }
+      await page.setViewportSize({ width: 320, height: 568 });
+      expect(await isTooWide(page)).toBe(false);
+      await page.screenshot({
+        path: `${PICTURES}/lock-warning-form-${language}-320.png`,
+      });
+
+      isRefused = true;
+      paths.refuseOnce({ code: "unlock_failed", status: 422 });
+      await enterTestCode(code);
+      await expect(code).toBeFocused();
+      await expect(code).toHaveValue("");
+      await expect(dialog).toBeVisible();
+
+      await enterTestCode(code);
+      for (const tab of [page, other]) {
+        await expect(tab.getByRole("alertdialog")).toHaveCount(0);
+        await expect(tab).toHaveURL(new RegExp(`/documents/${ID}$`));
+      }
+      expect(paths.calls).toEqual([...KEY_CALLS, ...KEY_CALLS]);
+      expect(vault.activities).toBe(0);
+      expect(
+        await page.evaluate(() => Object.hasOwn(window, "testIsSamePage")),
+      ).toBe(true);
+    },
+  );
+}
