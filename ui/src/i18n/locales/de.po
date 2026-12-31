@@ -1570,7 +1570,7 @@ msgstr "Das Gerät Ihrer Anmeldung"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_device_how"
-msgstr "Lesbar für den Anmeldedienst: Anmeldename, Netzwerkadresse, die erste und die letzte Nutzung, Ihr Browser und Ihr Betriebssystem mit ihren Versionen und die Art des Geräts"
+msgstr "Lesbar für den Anmeldedienst: die ID Ihrer Anmeldung, Netzwerkadresse, die erste und die letzte Nutzung, Ihr Browser und Ihr Betriebssystem mit ihren Versionen und die Art des Geräts"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_device"

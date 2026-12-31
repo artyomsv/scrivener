@@ -1570,7 +1570,7 @@ msgstr "The device of your login"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_device_how"
-msgstr "Readable for the login service: login name, network address, the first and the last use, your browser and your operating system with their versions, and the kind of the device"
+msgstr "Readable for the login service: the ID of your login, network address, the first and the last use, your browser and your operating system with their versions, and the kind of the device"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_device"

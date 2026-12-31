@@ -161,7 +161,7 @@ it("each record of the list of readable data has its row on the page", () => {
 /** What the login service stores of a person (architecture.md 4.9), with its row and its words. */
 const LOGIN_WORDS: Record<string, [row: string, en: string, de: string]> = {
   Name: ["stored_login", "name", "Name"],
-  "login name": ["stored_device_how", "login name", "Anmeldename"],
+  "login name": ["stored_events_how", "login name", "Anmeldename"],
   email: ["stored_login", "email", "E-Mail-Adresse"],
   "key and name of the second factor": [
     "stored_password_how",

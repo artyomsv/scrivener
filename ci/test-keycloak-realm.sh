@@ -426,8 +426,8 @@ test_stored_login() {
         'SELECT RAWTOHEX(STRINGTOUTF8(CAST(DATA AS VARCHAR))) AS HEX, CREATED_ON, LAST_SESSION_REFRESH,
           (SELECT USERNAME FROM USER_ENTITY WHERE ID = USER_ID) AS NAME FROM OFFLINE_USER_SESSION')\"" \
     >"$work/h2" 2>&1 || cat "$work/h2" >&2
-  same "Keycloak stores the login name, the address, the times, the browser, the system and the device of an open login" \
-    "typed name: yes, address: yes, times: yes, Mobile Safari/18.5, iOS 18.5, iPhone" "$(stored_login)"
+  same "Keycloak stores the address, the times, the browser, the system and the device of an open login" \
+    "typed name: no, address: yes, times: yes, Mobile Safari/18.5, iOS 18.5, iPhone" "$(stored_login)"
 }
 
 stored_login() { # reads the rows. Prints no address
@@ -487,7 +487,7 @@ plant_theme() {
     "theme: Keycloak gives fonts/archivo-latin.woff2" \
     "theme: Keycloak gives img/favicon.svg" \
     "theme: the CSP is the one of Keycloak" \
-    "Keycloak stores the login name, the address, the times, the browser, the system and the device of an open login"
+    "Keycloak stores the address, the times, the browser, the system and the device of an open login"
 }
 
 make_files
