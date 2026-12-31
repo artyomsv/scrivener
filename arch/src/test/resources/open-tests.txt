@@ -86,13 +86,14 @@ T-SES-07
 # (docs/spec/05, section 14.5, step 1), so this note stays until slice 14 there.
 T-SRC-02
 T-SRC-03
+# The part of step 2d without "view" is in e2e/tests/documents/mainPathDocuments.spec.ts. "View" needs the
+# page P06, and the later steps are not built.
 T-UIX-01
 # T-UIX-03 is written for the button, the other tab and "Back". The idle end and the sleep of a tab
 # come with the polling (E11-14). T-UIX-04 is written for a sample and for the paths of the app; each
 # page that shows a record needs it too.
 T-UIX-07
 T-UIX-08
-T-UPL-01
 T-UPL-02
 T-UPL-03
 T-UPL-05

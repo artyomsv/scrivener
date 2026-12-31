@@ -71,6 +71,8 @@ secrets:
   corpusSigningKey: docvault-corpus-signing-key
   # Key "secret": the secret of the client "docvault-web", 32 or more characters
   loginClient: docvault-login-client
+  # Key "secret": the secret of the client "docvault-accounts", which deletes a login. 32 or more characters
+  accountsClient: docvault-accounts-client
   # Key "ca.crt": the CA of the database, the CA of Keycloak, and the CA of vault-service
   databaseCa: docvault-db-ca
   loginCa: docvault-login-ca

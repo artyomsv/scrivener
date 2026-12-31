@@ -44,6 +44,7 @@ put() { # path, content
 fresh() { # a good report folder, and the files of one trace in $work/trace
   rm -rf "$report" "$work/trace"
   put "$report/.last-run.json" '{"status":"failed"}'
+  put "$report/TEST-run/.last-run.json" '{"status":"passed"}'
   put "$report/TEST-case/error-context.md" "TEST https://app.localhost:8443/test"
   put "$report/TEST-case/test-failed-1.png" TEST
   put "$work/trace/trace.trace" '{"url":"https://id.localhost:8444/?to=https%3A%2F%2Fapp.localhost%3A8443"}'
@@ -53,6 +54,17 @@ fresh() { # a good report folder, and the files of one trace in $work/trace
   put "$work/trace/src/$hash.ts" 'const test = `https://${name}`;'
   put "$work/trace/attachments/$hash" TEST
   put "$work/trace/screencast/page@TEST.jpeg" TEST
+}
+
+repeat() { # text, number
+  local i
+  for ((i = 0; i < $2; i++)); do printf '%s' "$1"; done
+}
+
+# The start of a PNG, a text part and then packed bytes. No program opens it.
+png() { # packed bytes, text
+  printf '\x89PNG\r\n\x1a\n\0\0\0\x0dtEXtTEST\0%s\0\0\0\0\x20IDAT\x01%s\xff' "${2:-TEST}" "$1" \
+    >"$report/TEST-case/test-failed-1.png"
 }
 
 pack() { # packs $work/trace into the report
@@ -76,6 +88,9 @@ test_secrets() {
   fresh
   put "$report/TEST-case/error-context.md" "TEST $secret TEST"
   check "a secret in a file" 1 "FOUND TEST-case/error-context.md: a secret of the stack"
+  fresh
+  put "$report/TEST-run/.last-run.json" "{\"TEST\":\"$secret\"}"
+  check "a secret in the result file of a folder" 1 "FOUND TEST-run/.last-run.json: a secret of the stack"
   fresh
   put "$work/trace/resources/$hash.json" "{\"test\":\"$secret\"}"
   pack
@@ -119,12 +134,26 @@ test_secrets() {
   pack
   check "a sheet in two lines of JSON" 1 "trace.zip:trace.trace: a vault code or a recovery key"
   fresh
-  put "$report/TEST-case/error-context.md" "TEST 00000000-0000-4000-8000-000000000001 TEST"
+  # Two groups of this ID have 8 different signs. Else a search for two groups would count them as too equal.
+  put "$report/TEST-case/error-context.md" "TEST 00001234-5678-4000-8000-000000000001 TEST"
   check "an ID is no vault code" 0 "0 findings"
   fresh
   put "$work/trace/resources/$hash.js" 'const ALL = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";'
   pack
   check "the row of all characters is no vault code" 0 "0 findings"
+  fresh
+  png "$(repeat D 32) $(repeat VJ 16) Y$(repeat X 31)"
+  check "the packed bytes of a picture with one colour are no vault code" 0 "0 findings"
+  fresh
+  png "$(repeat ABCDEFG 4)ABCD"
+  check "7 different signs are no vault code" 0 "0 findings"
+  fresh
+  png "$(repeat ABCDEFGH 4)"
+  check "8 different signs are a vault code" 1 "test-failed-1.png: a vault code or a recovery key"
+  fresh
+  png "$(repeat D 32)" "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-FVAM"
+  check "a vault code in a text of a picture" 1 "test-failed-1.png: a vault code or a recovery key"
+  same "a find does not show the code" 0 "$("$guard" "$report" "$stack" 2>&1 | grep -c 000G || true)"
 }
 
 test_addresses() {
@@ -336,7 +365,7 @@ $key_line
 -----END TEST-----"
 fresh
 pack
-check "a good report" 0 "report-guard: 11 files checked, 0 findings"
+check "a good report" 0 "report-guard: 12 files checked, 0 findings"
 test_secrets
 test_addresses
 test_files
@@ -353,9 +382,14 @@ if [[ -z ${GUARD:-}${UPLOAD:-} ]]; then
   plant "a vault code inside a trace" 's/^  if has_unlock_code .*//'
   plant "a vault code with a colour inside" 's/^  count=$(sed -E .*/  count=$(cat |/'
   plant "the sheet of a recovery key" 's/|$sheet"/"/'
-  plant "a sheet in two lines" 's/grep -zacP/grep -acP/'
+  plant "a sheet in two lines" 's/grep -zaoP/grep -aoP/'
   plant "a sheet in two lines of JSON" 's/|\\\\\[nrt\])/)/'
   plant "the row of all characters is no vault code" 's/(?!0123456789[A-Z]*)//'
+  plant "the packed bytes of a picture with one colour are no vault code" 's/different >= 8/different >= 1/'
+  plant "7 different signs are no vault code" 's/different >= 8/different >= 7/'
+  plant "8 different signs are a vault code" 's/different >= 8/different >= 9/'
+  plant "a secret in the result file of a folder" 's/^  if has_secret <"$file".*//'
+  plant "a good report" 's/ | "report "\*\/.last-run.json//'
   plant "an ID is no vault code" 's/){8}/){1}/'
   plant "a foreign address in a query" 's/s\/%3a\/:\/gI; //'
   plant "a foreign address in JSON" "s/; s.*u002f.*/' |/"

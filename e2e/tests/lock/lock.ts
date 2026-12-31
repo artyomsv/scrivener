@@ -11,6 +11,8 @@ export class OpenVault {
   isBroken = false;
   /** The next lock calls get no answer. */
   isLost = false;
+  /** Each answer that tells the state of the vault waits for it. */
+  questions: Promise<unknown> = Promise.resolve();
   /** The lock call waits for it. */
   answer: Promise<unknown> = Promise.resolve();
   /** The activity header of each poll. It must never be there. */
@@ -66,19 +68,21 @@ export class OpenVault {
         return answer;
       };
     });
-    await context.route("**/api/me", (route) =>
-      route.fulfill({
+    await context.route("**/api/me", async (route) => {
+      await this.questions;
+      await route.fulfill({
         json: {
           appState: this.#appState,
           roles: [],
           version: "TEST-0.0.1",
           ...this.#ends(),
         },
-      }),
-    );
-    await context.route(/\/api\/changes(?:\?|$)/, (route) => {
+      });
+    });
+    await context.route(/\/api\/changes(?:\?|$)/, async (route) => {
       this.polls.push(route.request().headers()["x-docvault-activity"]);
-      return route.fulfill({
+      await this.questions;
+      await route.fulfill({
         json: {
           cursor: "TEST-1",
           reset: false,
@@ -88,13 +92,15 @@ export class OpenVault {
         },
       });
     });
-    await context.route("**/api/vault/activity", (route) => {
+    await context.route("**/api/vault/activity", async (route) => {
       this.activities += 1;
+      await this.questions;
       if (this.isActivityBroken) {
-        return route.fulfill({ json: {}, headers: { "X-Test": "lost" } });
+        await route.fulfill({ json: {}, headers: { "X-Test": "lost" } });
+        return;
       }
       if (this.#fixed !== undefined) this.endIn(900);
-      return route.fulfill({
+      await route.fulfill({
         json: {
           appState: this.#appState,
           roles: [],
@@ -127,9 +133,14 @@ export async function openDocument(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-/** The whole page: the side bar, the head, the content and the texts for a screen reader. */
+/**
+ * The whole page: the side bar, the head, the content and the texts for a screen reader. A text for a
+ * screen reader stays in the page for 7 seconds after it was spoken (MESSAGE_MS in LiveRegions.tsx).
+ */
 export async function expectNowhere(page: Page, text: string): Promise<void> {
   await expect
-    .poll(() => page.evaluate(() => document.body.textContent))
+    .poll(() => page.evaluate(() => document.body.textContent), {
+      timeout: 10_000,
+    })
     .not.toContain(text);
 }

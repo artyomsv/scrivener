@@ -84,7 +84,7 @@ A document is useful without AI. Without the consent `READ_UPLOADS`, the way end
 | JPEG | `image/jpeg` | `FF D8 FF` at the start | One page. The turn mark of the camera is applied |
 | PNG | `image/png` | `89 50 4E 47 0D 0A 1A 0A` at the start | One page. Only the first picture of an animated file |
 
-All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says: "Set the camera to JPEG, or send a PDF." If a phone browser changes HEIC to JPEG by itself: not verified.
+All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says how to send the photo (08, page P05). If a phone browser changes HEIC to JPEG by itself: not verified.
 
 The test in `vault-service` looks only at first bytes. It parses nothing. The full test of the type runs in the sandbox (section 5).
 
@@ -270,7 +270,7 @@ public interface DeleteList {
 - `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
 - `deleteAllVersions` asks for the versions again after the deletion. It ends only when the list is empty.
 
-**A download waits for each write.** The code reads one part of max 64 KiB, writes it, waits until this write is complete, and only then reads the next part. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
+**A download waits for each write.** The code reads one part of max 64 KiB and writes it. It reads the next part only when the queue of the connection to the client is not full, so the memory holds only a few parts. For the browser, a `StreamingOutput` of Quarkus REST waits like this. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
 
 Measured on a GitHub machine with files of 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)):
 
@@ -283,6 +283,8 @@ Measured on a GitHub machine with files of 50 MB ([run](https://github.com/artyo
 With an `InputStream` and a heap of 40 MiB, already the second of two single downloads was cut after an `OutOfMemoryError`.
 
 **Delivery to the browser.** The original has `Content-Disposition: attachment` without a file name, and `Content-Type: application/octet-stream`. The browser never shows an original inside the app. The page takes the name from the document data. A page image is sent as `image/png` or `image/jpeg`, the type that we made. All have `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` (03).
+
+**A changed file.** The last byte of an original goes out only when the whole file was right. A part that does not open, or another size than in the record of the upload, gives the alarm `object_changed` and a line `SECURITY_ALARM` with the ID of the document in the access log. Before the first byte the answer is `internal_error`; after it, the connection is cut. A fault of S3 is no alarm: `service_unavailable`, or a cut. A download writes no line `DOCUMENT_OPENED`.
 
 ---
 
@@ -581,7 +583,7 @@ An **attribute** has the same marks as a value: `{ "value": ..., "state": "MACHI
 
 ### 8.2 Name
 
-At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
+At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name (part 03, section 10). This sets `namedByPerson`, also when the name stays the same.
 
 ### 8.3 Intake rules for attributes
 
@@ -765,8 +767,15 @@ document type | year | folded issuer | normal form of each field in duplicateFie
 
 1. If the paper itself has a mark that is not `DIFFERENT`, its copies name the paper of that mark.
 2. Else one copy takes its place and loses its mark. The marks of the other copies name this copy. Of the copies that can count (not `DIFFERENT`, not `BLOCKED`), one whose upload is `READ` goes before one whose upload is not `READ`, then the older upload time, then the smaller ID. If it was never read (`SAME_FILE`), its reading starts.
+3. If no copy can count, their marks stay. The facts take one of them as soon as it can count.
+4. A `DIFFERENT` mark that names the paper goes away.
+5. When several papers of one group go in one call, for example with their upload, a mark never moves to one of them.
 
 A mark that moved has no decision, also after `SAME`: this answer was about the paper that is gone. So the other copies stay out of the facts and are open questions, and the next answer is about the paper that counts now. If the marks were only cleared, two copies would count, and an amount twice.
+
+The move is `CopyMarks.moveFrom`, in the transaction that takes the paper away and under the row of the vault. It first holds the rows of the documents that get a new mark, in the order of their IDs, and only then writes their data keys (02, rule R4). It opens all documents of the vault, because no other place knows the marks. A record that does not open does not stop the deletion, and the log gets one line with the number of such records (`document_marks_not_read`). **A document that does not open** is left out: nobody can read its mark or write it again, so its mark stays, and nobody writes over the record. If somebody repairs such a copy later, it counts beside the new first paper until the user decides. **An upload that does not open:** nobody knows if it is `READ` or `BLOCKED`, so its copy can not take the place. The document of this copy opens, so its mark moves like the others and names the copy that took the place. If no other copy can count, rule 3 holds. A record in an unknown format counts as one that does not open here, though it stops a list. One case is no damage and does stop the deletion with `vault_locked`: the data key of a document or of such an upload has a newer epoch than the open vault. Under the row of the vault this can only be a row that somebody changed in the database, and the lists of this vault answer the same. After a restore this move does not happen: the delete list takes the paper away without an open vault. So a chain that somebody made by hand can count twice then.
+
+**No reading exists yet, and nothing sets `BLOCKED` for a document.** The ticket of the reading adds the start of rule 2. A paper that gets `BLOCKED` can not count either, so the transaction that writes `BLOCKED` (artyomsv/scrivener#378) calls the same `CopyMarks.moveFrom` with the documents of this upload. Its tests come with that ticket.
 
 The facts do not wait for this move. They follow a mark through a `BLOCKED` paper, take the same copy for a first paper that is gone, and stand a chain or a circle of marks: of each group, at most one paper counts. Only a deleted copy with copies of its own cannot be seen by them, so rule 1 belongs to the transaction of the deletion (19.2).
 
@@ -1231,10 +1240,10 @@ Package `deletion`. The SQL is in 02. Order: **keys, rows, delete list, files.**
 
 ### 19.2 Steps for a document
 
-1. Check the version and the frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
-2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; move the marks of its copies (11.3), and start the reading of a copy that takes its place and was never read; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
-3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. The marks in other documents moved in step 2. Run 12.4 for the year.
-4. `DeletionRun`: write vault ID, record ID and time to the delete list, directly after the commit of step 2. Then delete the S3 objects with all versions. Then `DONE`. With this order a restore does not bring the document back while S3 is slow (02, section 14.1).
+1. Hold the row of the vault (02, rule R4). Compare what the person saw with what is there (03, section 6): the version, and whether the scan goes too. Then ask for frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
+2. In the same transaction: move the marks of its copies (11.3), and start the reading of a copy that takes its place and was never read; cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
+3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. The marks in other documents moved in step 2, before the rows went. Run 12.4 for the year.
+4. `DeletionRun` starts at once: write vault ID, record ID and time to the delete list, directly after the commit of step 2. Then delete the S3 objects with all versions. Then `DONE`. With this order a restore does not bring the document back while S3 is slow (02, section 14.1).
 
 After step 2 the content cannot be opened on the live system, even if step 4 waits for the storage. The worker repeats step 4 until it works. Each step can run twice.
 
@@ -1244,7 +1253,7 @@ After a restore, the delete list removes the same IDs again before any login (09
 
 ### 19.3 Deletion of an unfinished upload
 
-`DELETE /api/uploads/{uploadId}` in `RECEIVING` ends a running stream. The end transaction of 3.4 then finds no row and answers `not_found`.
+`DELETE /api/uploads/{uploadId}` in `RECEIVING` ends a running stream. The end transaction of 3.4 then finds no row and answers `state_conflict`. The access log gets no line, because the user never had this upload as a document.
 
 ---
 

@@ -643,7 +643,7 @@ services:
       DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?delete .env and run init.sh}
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
       DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
-    secrets: [corpus_signing_key, db_app, db_worker, oidc_web, s3_app, tls_ca, tls_vault_service_crt, tls_vault_service_key]
+    secrets: [corpus_signing_key, db_app, db_worker, oidc_accounts, oidc_web, s3_app, tls_ca, tls_vault_service_crt, tls_vault_service_key]
     networks: [app, identity, data, jobs]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -665,7 +665,7 @@ networks:
   ai-out: { name: docvault-ai-out }
 ```
 
-- A service gets a secret when its code reads it. `oidc_accounts` comes with its function.
+- A service gets a secret when its code reads it.
 - The health check asks `/q/health/ready` on port 9000 with `openssl s_client` and wants our CA and the right name. The small `wget` of the image cannot check a CA.
 - `web` has no health check: its image has no client for TLS. It starts last, so `up` ends when the app is ready.
 
@@ -724,7 +724,27 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 - The realm has `adminPermissionsEnabled`. The client `admin-permissions`, which Keycloak makes itself, holds the permission `manage` for the type `Users` and gives it only to `docvault-accounts`. Nobody gets a token of `admin-permissions`, because it has no secret. The template holds only its permissions.
 - This client can delete, make and block a user, set a password, end the logins of a user, and end the wait after wrong passwords. It cannot list, count or read users, give a role, act as a user, or read the realm, its clients or its events.
 - Keycloak cannot separate the deletion from a new password. A second permission that refuses `reset-password` also stops the deletion ([measurement](https://github.com/artyomsv/scrivener/actions/runs/51727443136), no test).
-- After the deletion, Keycloak answers 403 for this ID, not 404, because the client must not learn which IDs exist. The role `query-users` would give 404, but as a fixed entry of the client it also lists all users (same measurement). So the service sends `POST /admin/realms/docvault/users` with the body `{}` after a 403: 400 means that the right is there, so the user is gone and the step is done. 403 means that the right is missing, so the step failed. This request makes no user.
+- After the deletion, Keycloak answers 403 for this ID, not 404, because the client must not learn which IDs exist. The role `query-users` would give 404, but as a fixed entry of the client it also lists all users (same measurement). So the service sends `POST /admin/realms/docvault/users` with the body `{}` after a 403 or 404. This test request makes no user. 403 means that the right is missing, so the task waits. 400 shows **only** that the right is there now. It does not show that the user is gone: the right can have come back after the first deletion was refused. So the service sends the deletion a second time, and that answer decides (next paragraph).
+
+**How the service deletes a login.** Only the step `LOGIN` of an account deletion (part 02, section 14.2) does it, with the `sub` of its task. No request can name a user. The service takes a new token for each deletion, trusts only the CA of `docvault.login.ca`, and follows no redirect. Each question has a limit of 10 seconds (T). The paths for users are at the same server as `docvault.login.url`, below `/admin/realms/`. Only two answers mean "gone": 204, and 403 or 404 when the test request then gives 400 **and a second deletion gives 204, 403 or 404 again**. Without the second one, a right that somebody gives back between the two questions would make a login "gone" that is still there. Each other answer makes the task wait, with one of the codes below. There are cases where these answers come and the login is still there: see "Four cases stay open" after the table.
+
+| Code | Meaning |
+|---|---|
+| `unreachable` | No answer in time, a status of 500 or more, or an answer of more than 64 KB (T) |
+| `tls` | The certificate is not trusted, or it is for another host name |
+| `secret_not_valid` | The file of `docvault.accounts.secret-file` is gone since the start, or holds no good secret now (start check 21). Nothing was sent. Repair the file: the next try reads it again |
+| `client_refused` | The realm does not take the secret. So another realm at this address cannot say that a user is gone |
+| `right_missing` | The client may not delete a user. Repair: the permission `manage` for all users of the realm, for `docvault-accounts`. A proxy that blocks all of `/admin` for the service gives the same answer: look at it first when the permission is there. A proxy that blocks only the method `DELETE` does **not** give this code: see the open cases below |
+| `token_refused` | The realm gave a token, but the paths for users answer 401. Two reasons are known. The client has no scope `kc-admin-api`: Keycloak wants it since 26.8.2, and a realm that exists does not get it by itself (artyomsv/scrivener#1311). Repair: give it the scope. Or Keycloak sees another public address for these paths than the one in the token: then the scope is no help. Repair: `docvault.login.url` and `KC_HOSTNAME` of Keycloak must name the same address |
+| `user_id_refused` | The `sub` has not the form of an ID of Keycloak. Nothing was sent |
+| `other` | Any other answer |
+
+Four cases stay open. In each one the service can say "gone" while a login is still there.
+
+1. **Nothing between the service and Keycloak may block only the method `DELETE`.** Such a proxy or filter answers 403 to both deletions and lets the test request through, which gives 400. So the service would say "gone", and the login would stay. The service cannot see this today. An operator looks at the way to Keycloak before the first deletion of an account, and after each change of it. A better test request is planned before the step `LOGIN` is built (artyomsv/scrivener#315).
+2. **No second permission for a user may exist in the realm.** One that refuses the deletion of a single user gives 403 for this user, and the test request still gives 400. So the service would say "gone", and the login would stay. The client cannot read permissions, so the service cannot see this. A test permits only the one permission in the template (T-ARC-19), and nobody looks at the realm of a stage that an operator has changed.
+3. A new and empty Keycloak with the same realm and the same secret says "gone" for each user: this is true there, and the old login is only in the backup.
+4. When two stages have the same secret and the address leads to the wrong one, the login in the right one stays. So each stage has its own secret.
 
 A thief of the `docvault-accounts` secret who knows the ID of a user can delete this login, or take it over with a new password and an own second factor. This includes the login of an operator. He still cannot open a vault. This is written in the [risk list](../policies/README.md#risk-list).
 
@@ -788,6 +808,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 - `delete-object-garbage` lets `ObjectPurge` delete objects without a row (02, section 12.3). It has no page. Do not turn it on before the conditions of runbook R05, section 2, are true.
 - No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
 - A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
+- Some flags start something that nothing can end yet. The set `ONLY_IN_TESTS` of the same class names them, now only `account-deletion`: a deletion with a check runs, nobody can cancel it, and the steps that delete do not exist. No stage with real users may turn such a flag on. So a finished program with the flag on does not start (`feature_not_ready`), and only a test of Quarkus does. There the flag opens nothing else: the login, the check and the rights stay the same. The pull request with the last step takes the flag out of the set (artyomsv/scrivener#315), but not before P27 exists with its button "Cancel the deletion".
 
 ### 12.2 Secrets
 
@@ -857,6 +878,10 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
 | 17 | `docvault.storage.*` is complete: no value is missing (only `ca` may be), the address of S3 is `https`, the buckets `vault` and `control` have different names, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
 | 18 | `docvault.upload.unfinished` (L18) is at least two times the longest write to S3 (30 min, part 05, section 4) | `upload_limit_not_valid` |
+| 19 | No flag is on that is only for tests (section 12.1) | `feature_not_ready` |
+| 20 | `docvault.retention.deletion-wait` (L07) is missing or a time of at least 1 day. A shorter one, an empty value and a text that is no time are refused. A fresh login alone can plan a deletion, and the person needs time to cancel it | `deletion_wait_not_valid` |
+| 21 | The file of `docvault.accounts.secret-file` holds the secret of the client `docvault-accounts` (section 11.1): 32 or more characters, no space. Else nobody sees the fault before the first deletion of an account waits for its end | `accounts_secret_not_valid` |
+| 22 | `docvault.login.url` is `https` and is the address of a realm: it ends with `/realms/<name>`, without a slash after it. The host and the port (1 to 65535) are ones that the service can call, and no part of the path is `.` or `..`. The service sends the secrets of its clients to this address | `login_address_not_valid` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate`, `mark-storage` or `release-garbage` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
@@ -955,7 +980,7 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 - `vault-service` gets the endpoint, the region, the buckets `vault` and `control`, `storage.appKeyId` and the Secret `secrets.storageApp`, as `docvault.storage.*`. No other pod gets this Secret, and `vault-service` gets no backup key.
 - With `bundled.enabled`, the backup lies in the bundled storage. This is only a trial of the job.
 
-**Login.** A stage gives `login.url`, the address of the realm, and the names of two Secrets: `secrets.loginCa` with the CA of Keycloak and `secrets.loginClient` with the secret of the client `docvault-web`. Only the container `vault-service` gets them, as `docvault.login.*` (part 01, section 12).
+**Login.** A stage gives `login.url`, the address of the realm, and the names of two Secrets: `secrets.loginCa` with the CA of Keycloak and `secrets.loginClient` with the secret of the client `docvault-web`. Only the container `vault-service` gets them, as `docvault.login.*` (part 01, section 12). It also gets `secrets.accountsClient` with the secret of the client `docvault-accounts`, as `docvault.accounts.secret-file` (section 11.1).
 
 **Way in.** The chart makes no Ingress. A stage passes TLS through to the Service `web`, and names in `ingress.namespaces` or `ingress.addressRanges` who may do this.
 
@@ -1107,7 +1132,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `bucket`, `marker`, `markerBucket`, `otherFiles` | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen` | `vault`, `ours`, `vault`, `delete_list` |
 | `methodId` | UUID of an unlock method, only with the events `method_content_damaged`, `old_key_missing` and `record_format_unknown` | |
 | `periodId` | UUID of a year, only with the events `period_content_damaged`, `old_key_missing` and `record_format_unknown` | |
-| `recordType` | Table of a locked record, only with the events `record_moved` and `record_format_unknown`. `record_moved`: somebody put the record below another row in the database (02, section 10.1). The line has only the type, and no alarm rule looks at it before artyomsv/scrivener#641. `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
+| `recordType` | Table of a locked record, only with the events `record_moved`, `record_format_unknown`, `record_content_damaged` and `old_key_missing`. `record_content_damaged` and, for an upload or a document, `old_key_missing`: a request could not open so many records (`count`) of this type (03, section 10). `record_moved`: somebody put the record below another row in the database (02, section 10.1). The line has only the type, and no alarm rule looks at it before artyomsv/scrivener#641. `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the events `object_garbage_stopped` and `object_garbage_release_failed` it holds the reason (02, section 12.3). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
@@ -1125,7 +1150,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GIVE_UP_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, OBJECT_GARBAGE_NOT_COUNTED, OBJECT_GARBAGE_DELETED, OBJECT_GARBAGE_FAILED, OBJECT_GARBAGE_RELEASED, OBJECT_GARBAGE_RELEASE_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, RECORD_MOVED, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GIVE_UP_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, OBJECT_GARBAGE_NOT_COUNTED, OBJECT_GARBAGE_DELETED, OBJECT_GARBAGE_FAILED, OBJECT_GARBAGE_RELEASED, OBJECT_GARBAGE_RELEASE_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_CONTENT_DAMAGED, DOCUMENT_MARKS_NOT_READ, RECORD_FORMAT_UNKNOWN, RECORD_MOVED, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1138,6 +1163,8 @@ public sealed interface Field permits IdField, CodeField, NumberField, TimeField
 ```
 
 There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, `SqlField` only a SQLSTATE or the name of a constraint, `ProviderField` only a text with the form of a provider ID, `PackField` only one with the form of a pack ID, and `RecordField` only one with the form of a table name. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+
+**`document_marks_not_read`** (WARN, only with `count`): a document or an upload was deleted, and so many other records of the vault did not open: documents, and uploads of copies. Such a document keeps its mark. A copy whose upload does not open can not take the place of the deleted paper, and its mark moves like the others (part 05, section 11.3). The line names no vault and no document. **The operator does nothing for the deletion.** The damage itself has its own lines when a list reads these records (`record_content_damaged`, `record_format_unknown`).
 
 **`object_give_up_failed`** (WARN, only with `errorClass` and `errorAt`): the write of a file failed, and then the service could not mark its row either (02, section 12.2). If the row is still `WRITING`, `ObjectPurge` takes it when it is older than L18. If it is `STORED`, the last transaction ended well and only its answer was lost: the document is there and stays. **The operator does nothing for one line. Many lines mean a fault of the database:** look at PostgreSQL and at `database_fault` near them.
 
@@ -1256,7 +1283,7 @@ Made in `vault-service`. Counting per user happens in memory. The metric and the
 | `old_row_unreadable` | A data key has an epoch whose vault key is gone, so its record cannot be opened. Once for each unlock |
 | `vault_epoch_wrong` | The vault in memory has another epoch than the database, and no key change runs |
 | `corpus_signature_wrong` | A release or source version does not match its signature |
-| `object_changed` | A page image does not match the hash in its page set (05, section 4) |
+| `object_changed` | A stored file does not open or has another size than its record says, or a page image does not match the hash in its page set (05, section 4) |
 | `old_record` | A record is older than its entry in the index (05, section 14.5) |
 
 An alarm message holds the kind, the time and a link to the operator page. No user ID. The channel (mail or a messenger) is an owner decision.
@@ -1570,7 +1597,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Browser with a local CA. Chromium in CI trusts it (`ci/test-browser-frame.sh`). Open: a password app on such a page ([record](../spikes/spike-1-vault-code.md)) | Spike 1, slice B08 |
 | SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
-| No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
+| No file with a body of 50 MB in `vault-service` behind `web`, as an upload and as a download. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`). The stack test sends 6 MB and searches during the upload. It also downloads 6 MB, but no search during a download can see a file there: this needs a file that is larger than the buffers of the connections (part 10, section 8). Also open for the download: an answer that is cut behind `web` | Second part of T-UPL-02, E12-19 |
 | PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The steps for Windows from the first to the last: the build in WSL 2, and a browser with the local CA. The stack itself works on Docker Desktop, tried by hand on 25.12.2026 | Follow the steps by hand on Windows |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |

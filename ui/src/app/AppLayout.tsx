@@ -8,7 +8,7 @@ import { isPathOf } from "../session/returnPath";
 import { loadAgain, openPath } from "./browserPage";
 import { RouteBoundary } from "./errors/boundaries";
 import { OldBrowserScreen } from "./errors/startScreens";
-import { type Flags, flagOf } from "./flags";
+import { type Flags, flagOf, isOn } from "./flags";
 import { useLockWarning } from "./lockWarning/useLockWarning";
 import { useVaultTimes } from "./lockWarning/useVaultTimes";
 import { logOut } from "./logOut";
@@ -68,11 +68,18 @@ function PageStart({
 function useShell(
   page: Page,
   flags: Flags,
-): { facts: ShellFacts | undefined; dialogs: ReactElement } {
-  const { data: me } = useQuery({ ...meQuery, enabled: false });
+): {
+  facts: ShellFacts | undefined;
+  isWaiting: boolean;
+  dialogs: ReactElement;
+} {
+  const { data: me, errorUpdateCount: meFaults } = useQuery({
+    ...meQuery,
+    enabled: false,
+  });
   const hold = useHold();
   const user = me === undefined ? undefined : hold(me);
-  const { data: config } = useQuery({
+  const { data: config, errorUpdateCount: configFaults } = useQuery({
     ...publicConfigQuery,
     enabled: user !== undefined && Object.keys(flags).length > 0,
   });
@@ -90,8 +97,11 @@ function useShell(
       {warning.dialog}
     </>
   );
-  if (user === undefined) return { facts: undefined, dialogs };
   const features = config?.features ?? [];
+  // A start screen or "Page not found" stays, also while it tries again. So it has the buttons.
+  const isOff = config !== undefined && !isOn(page.pageId, features, flags);
+  const isWaiting = meFaults + configFaults === 0 && !isOff;
+  if (user === undefined) return { facts: undefined, isWaiting, dialogs };
   return {
     facts: {
       page,
@@ -103,6 +113,7 @@ function useShell(
       notices,
       lockDoubt,
     },
+    isWaiting: false,
     dialogs,
   };
 }
@@ -119,7 +130,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
   const page = useOpenPage();
   const isFirst = useIsFirst(key);
   const [missing] = useState(missingFunctions);
-  const { facts: shell, dialogs } = useShell(page, flags);
+  const { facts: shell, isWaiting, dialogs } = useShell(page, flags);
 
   function open(path: string): void {
     // The login and the logout are pages of the service.
@@ -130,7 +141,9 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
 
   // Screen X6 has a button to the privacy page, so that page stays open in an old browser.
   const isOld = missing.length > 0 && page.path !== PRIVACY;
-  const kind = isOld ? "public" : frameOf(page, shell?.user.appState);
+  const kind = isOld
+    ? "public"
+    : frameOf(page, shell?.user.appState, isWaiting);
   return (
     <LinkProvider navigate={open}>
       <AppFrame

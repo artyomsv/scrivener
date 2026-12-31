@@ -26,6 +26,8 @@ final class IsolationAttack {
      */
     private static final Map<String, ErrorCode> ONLY_ONCE =
             Map.of(
+                    "accountDelete", ErrorCode.STATE_CONFLICT,
+                    "accountDeletionCancel", ErrorCode.STATE_CONFLICT,
                     "vaultCreate", ErrorCode.VAULT_EXISTS,
                     "periodCreate", ErrorCode.STATE_CONFLICT);
 
@@ -59,7 +61,8 @@ final class IsolationAttack {
             String value = entry.path().getOrDefault(name, UUID.randomUUID().toString());
             path = path.replace("{" + name + "}", value);
         }
-        this.request = path + "\n" + entry.bodyText();
+        String query = entry.query().isEmpty() ? "" : "?" + entry.query();
+        this.request = path + query + "\n" + entry.bodyText();
     }
 
     /** What the route or its entry does wrong. Empty for a good one. */

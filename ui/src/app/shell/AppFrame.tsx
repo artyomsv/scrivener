@@ -10,7 +10,7 @@ import { Frame } from "./Frame";
 import styles from "./Frame.module.css";
 import type { FrameKind } from "./frameOf";
 import { navigationFor, type NavigationFacts, UNLOCK_PATH } from "./navigation";
-import { PublicHeader, WelcomeHeader } from "./PublicHeader";
+import { PublicHeader, StartHeader, WelcomeHeader } from "./PublicHeader";
 import { mostImportant, type ShellNotice } from "./shellNotice";
 import { type NavNotes, SideNavigation } from "./SideNavigation";
 import { TabBar } from "./TabBar";
@@ -73,6 +73,13 @@ function ShellNoticeBar({
   );
 }
 
+/** The frames without navigation. */
+const HEADERS: Partial<Record<FrameKind, ReactElement>> = {
+  start: <StartHeader />,
+  welcome: <WelcomeHeader />,
+  public: <PublicHeader />,
+};
+
 /** The frame of the open page. See frameOf. */
 export function AppFrame({
   kind,
@@ -80,12 +87,10 @@ export function AppFrame({
   footer,
   children,
 }: AppFrameProps): ReactElement {
-  if (kind === "welcome" || kind === "public" || shell === undefined) {
+  const header = HEADERS[kind];
+  if (header !== undefined || shell === undefined) {
     return (
-      <Frame
-        header={kind === "welcome" ? <WelcomeHeader /> : <PublicHeader />}
-        after={footer}
-      >
+      <Frame header={header ?? <PublicHeader />} after={footer}>
         {children}
       </Frame>
     );
