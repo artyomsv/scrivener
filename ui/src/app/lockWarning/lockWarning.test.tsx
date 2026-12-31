@@ -584,7 +584,8 @@ it.each([
     press(AGAIN);
     await screen.findByLabelText("Vault code");
     await goTo(59.95);
-    service.answers[PUT_KEY] = refusal ?? new Promise(() => undefined);
+    const answer = Promise.withResolvers<Response>();
+    service.answers[PUT_KEY] = refusal ?? answer.promise;
     unlock();
     await waitFor(() => {
       expect(service.calls.map(({ name }) => name)).toContain(PUT_KEY);
@@ -592,7 +593,13 @@ it.each([
     await goTo(59.99);
     expect(lockedPage().isLocked).toBe(false);
     await goTo(60);
-    expect(lockedPage().isLocked).toBe(true);
+    const { isLocked } = lockedPage();
+    // The lock of a real page stops the call. Without an end, it would hold the activity of the next test.
+    await act(() => {
+      answer.reject(new DOMException("TEST", "AbortError"));
+      return vi.advanceTimersByTimeAsync(100);
+    });
+    expect(isLocked).toBe(true);
   },
 );
 
