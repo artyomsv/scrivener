@@ -158,6 +158,7 @@ Rules:
 - `UploadStream` does the steps up to S3. It reads the first bytes before it writes a row or sends a byte. If the body is already too short or too long there, the code is `size_mismatch` and not `file_type_refused`, because only the second one deletes the upload.
 - The length after the lock can be calculated from the padded size. S3 needs it before the first byte.
 - The S3 client does not repeat this PUT, because the stream cannot be read twice. A storage error gives `service_unavailable`; the browser sends the file again.
+- A storage that takes no part of the file for L83 is such an error too. The wait for the browser does not count, so a slow line can finish (section 4).
 - No multipart, no temporary file, no `Files.*` call. The proxy must not buffer the body on disk: `proxy_request_buffering off` for this path (09).
 - Before the PUT to S3, a short transaction inserts the row in `vault.stored_object` as "not finished". So an object without an owner is always known, and `ObjectPurge` deletes it.
 - No database transaction is open while the stream runs.
@@ -180,6 +181,7 @@ Then the service adds the document to the index and the change feed.
 |---|---|
 | Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | The vault is full at the end (L15) | `vault_full`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
+| S3 has a fault, or takes nothing for L83 | `service_unavailable`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once, but only while it is still `RECEIVING` |
 | Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
 | Second PUT after success | `state_conflict` |
@@ -265,6 +267,11 @@ public interface DeleteList {
 - `wrong_bucket` is no fault of S3: it answered, but the marker of the bucket is missing or is not ours. `put`, `deleteAllVersions` and each write or deletion of the delete list give this fault and send nothing (02, section 12.4).
 - The guard also closes for the fault of one lost answer of S3, for about 5 s until the next question. An upload in this time gets 503 `service_unavailable` with `Retry-After: 5` before its first byte is read. Its row stays `RECEIVING`, so the browser may send the bytes again.
 - Each request is sent once. Time limits: connect 5 s, each wait for an answer 10 s, a whole call 15 s, a whole `put` 30 min (T). The browser sends the bytes of a `put` at the same time, and L18 is longer.
+- **A storage that stops in the middle (L83).** It can hang with an open connection, or go away without a word. Then a write waits in the socket: the 10 s count only while the client reads, and a thread in a write of a socket hears no interrupt. Without an own limit, only the 30 minutes of the whole `put` ended it, and so long it kept its connection. So `WatchedHttpClient` looks at each request with a body. It counts the time from the moment when the client has a part of the body until it asks for the next one. In this time only the storage has the turn. After 30 s it cuts the connection from another thread. This ends the write, and the connection is free. The try gets `DELETE_PENDING` like each failed one (02, section 12.2).
+  - Why 30 s: the same as for a browser that sends nothing (03, section 7.3). Linux sends a lost packet again after 0.2, 0.4, 0.8 s and so on, so a break of the network of up to 25 s can still end well. And the answer reaches the browser before `web` gives up: nginx waits 60 s for the service.
+  - A slow storage is not cut while it goes on. By the rules of Linux, a waiting write goes on only when about a third of the send buffer is free. This buffer has max 4 MiB by default. So a storage that takes less than about 1.4 MB in 30 s can be cut (computed, not measured). At this speed a file of L11 would need 18 minutes, more than the 15 minutes for a body.
+  - After the last byte, the 30 s also hold the rest of the write and the answer. The wait for the answer alone has its 10 s.
+  - A download needs no new limit: each wait for bytes of S3 ends after 10 s, and the answer is `service_unavailable` or a cut. The code reads from S3 only when the client has taken the parts before. So the wait for the person does not count here either.
 - **Connections.** Each client of S3 has max 50 connections at the same time, the default of the AWS library 2.61.1. A `put` holds one as long as the browser sends, so 50 slow uploads of all users together take all of them. The next call waits max 10 s for a free one, and then it is `service_unavailable`.
 - Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
 - `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
@@ -1322,6 +1329,7 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | Document list with 5,000 entries in less than 50 ms (section 13) | Slice 15 |
 | L12 with scans: a clean grey page with 300 dpi has about 556 KB ([run](https://github.com/artyomsv/scrivener/actions/runs/51467829995)), so such a scan reaches L11 at about 90 pages and never the 200 pages of L12 | Decision about L11 and L12; real scans |
 | S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
+| L83 on the final host. Tested with SeaweedFS that hangs or is killed, and with a made server | The tests of slice 1 against the final host |
 | The limit of 95 for amounts (L28). Preliminary: spike 2 had only six wrong amounts with the first setting and two with the chosen one | More scans, T-QUA-01 |
 | The rules for the blocks of a text layer (6.4). They were tried only with made pages | Official samples, then the owner looks at pages of real papers |
 | Text layers of real programs with faults. Spike 2 used planted faults, 12 pages of official forms and made pages (6.1) | Official samples |

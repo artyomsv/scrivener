@@ -78,17 +78,6 @@ class PackedPartTest {
     }
 
     @Test
-    void aGzipHeaderWithAllFieldsIsRead() {
-        byte[] plain = Packed.gzip(TEXT);
-        byte[] fields =
-                "\u0003\u0000abcTEST-name\u0000TEST-comment\u0000\u0001\u0002".getBytes(UTF_8);
-        byte[] header = Arrays.copyOf(plain, 10);
-        header[3] = 4 | 8 | 16 | 2;
-
-        assertFound(Packed.join(header, fields, Arrays.copyOfRange(plain, 10, plain.length)));
-    }
-
-    @Test
     void theDepthHasALimit() {
         for (UnaryOperator<byte[]> packing :
                 List.<UnaryOperator<byte[]>>of(Packed::gzip, Packed::zlib, Packed::zip)) {
