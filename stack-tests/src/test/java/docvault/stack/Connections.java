@@ -54,8 +54,9 @@ final class Connections {
 
     /** Without the port on the computer: behind it is one more program with own buffers. */
     static String addressOfWeb(Containers stack) throws IOException {
-        String format = "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}";
-        return Docker.run("inspect", "--format", format, stack.web()).strip().split(" ")[0];
+        String network = stack.project() + "_edge";
+        String format = "{{(index .NetworkSettings.Networks \"" + network + "\").IPAddress}}";
+        return Docker.run("inspect", "--format", format, stack.web()).strip();
     }
 
     /**
