@@ -158,6 +158,7 @@ class DownloadTrialTest {
     }
 
     /** Bytes that wait in the sockets of the port 8443: sent queue of the service, unread of browser. */
+    @SuppressWarnings("StringSplitter")
     private static String kernel() throws Exception {
         long unread = 0;
         long unsent = 0;
