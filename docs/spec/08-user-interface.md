@@ -1690,6 +1690,7 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `answer_invalid`, `answer_truncated` | The answer of the AI was not usable. | Try again |
 | `agent_step_limit` | The question needs too many steps. Ask a smaller question. | Ask again |
 | `job_timeout` | The work took longer than 30 minutes. | Try again |
+| `cancelled` | The reading was stopped. The original is safe. | Read again |
 | `isolation_not_proven`, `second_key_refused` | The app stopped the work for safety. The operator is informed. | - |
 | all others | A technical error. The original is safe. | Try again |
 

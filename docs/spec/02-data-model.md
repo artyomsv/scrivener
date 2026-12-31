@@ -1261,7 +1261,7 @@ interface UploadContentV1 {
   readingState: 'RECEIVING' | 'STORED' | 'READING' | 'SPLIT_REVIEW' | 'READ' | 'FAILED' | 'BLOCKED';
   pageCount?: number;                          // after SCAN
   pages?: { page: number; textLayer: boolean; width: number; height: number }[];
-  problem?: string;                            // failure code
+  problem?: string;                            // failure code or cancelled (README 10.3)
   unreadablePages?: number[];
   statement?: 'FOUND' | 'IMPORTED' | 'INVALID';
   jobIds: string[];                            // jobs of the newest reading
