@@ -11,7 +11,7 @@ edit() { # file, sed command
 }
 case $1 in
   none) ;;
-  lock) edit $java/vault/LockResource.java 's/case THIS -> lock.lockThis(context, login);/case THIS -> {}/' ;;
+  lock) edit $java/vault/LockResource.java 's/case THIS -> lock.lockThis(context, login);/case THIS -> login.getClass();/' ;;
   untested-code) edit ui/src/app/setup/useSetup.ts 's/return "AGAIN";/return "CHECK";/' ;;
   early-upload) edit $java/web/NeedsFilter.java 's/return state == AppState.SETUP \&\& !isOfTheVault$/return state == AppState.SETUP \&\& !isOfTheVault \&\& !path.startsWith("\/api\/uploads")/' ;;
   key-twice) edit ui/src/session/unlockKey.ts 's/^    return await apiFetch(/    void fetch(`\/api\/public-config?TEST=${btoa(String.fromCharCode(...unlockKey))}`);\n&/' ;;
