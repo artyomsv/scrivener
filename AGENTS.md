@@ -105,4 +105,4 @@ One pull request (part 10, section 20):
 10. Crypto, DAO, session, gateway and CI changes are read by a second pair of eyes, and the owner approves.
 11. A change of a product file has a changelog fragment of the right type.
 
-One build step: all its requirements have passing tests, the nightly run is green three nights in a row, the runbooks are changed, and the owner has used the function on the local stack.
+One build step: its part of the main path runs in the set `@pr`, and without it the step is not done ([e2e/README.md](e2e/README.md)); all its requirements have passing tests, the nightly run is green three nights in a row, the runbooks are changed, and the owner has used the function on the local stack.
