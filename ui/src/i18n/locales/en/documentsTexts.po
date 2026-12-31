@@ -113,12 +113,8 @@ msgid "upload.lost_space"
 msgstr "Not sent yet. The storage frees space. The page tries again in about {minutes, plural, one {# minute} other {# minutes}}. Keep it open."
 
 #. js-lingui-explicit-id
-msgid "upload.no_list"
-msgstr "The list of your documents is not ready yet. You can upload documents now."
-
-#. js-lingui-explicit-id
 msgid "upload.vault_full"
-msgstr "Your vault is full. No more files fit."
+msgstr "A file does not fit into your vault any more."
 
 #. js-lingui-explicit-id
 msgid "upload.too_many_open"
@@ -127,3 +123,159 @@ msgstr "Too many of your files are still on their way. Choose this file again la
 #. js-lingui-explicit-id
 msgid "upload.nothing"
 msgstr "Nothing was taken. Only files can be put here, no folders."
+
+#. js-lingui-explicit-id
+msgid "upload.no_room"
+msgstr "This file does not fit into your vault any more."
+
+#. js-lingui-explicit-id
+msgid "documents.count"
+msgstr "{count, plural, one {# document} other {# documents}}"
+
+#. js-lingui-explicit-id
+msgid "documents.caption"
+msgstr "Documents, newest first"
+
+#. js-lingui-explicit-id
+msgid "documents.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+msgid "documents.state"
+msgstr "State"
+
+#. js-lingui-explicit-id
+msgid "documents.uploaded"
+msgstr "Uploaded"
+
+#. js-lingui-explicit-id
+msgid "documents.actions"
+msgstr "Actions"
+
+#. js-lingui-explicit-id
+msgid "documents.actions_for"
+msgstr "Actions for {name}"
+
+#. js-lingui-explicit-id
+msgid "documents.rename"
+msgstr "Rename"
+
+#. js-lingui-explicit-id
+msgid "documents.rename_title"
+msgstr "Rename the document"
+
+#. js-lingui-explicit-id
+msgid "documents.name_now"
+msgstr "The name is now \"{name}\"."
+
+#. js-lingui-explicit-id
+msgid "documents.name_now_help"
+msgstr "Save again to use your name, or cancel to keep this one."
+
+#. js-lingui-explicit-id
+msgid "documents.download"
+msgstr "Download original"
+
+#. js-lingui-explicit-id
+msgid "documents.loading_file"
+msgstr "The original is loaded. It is saved when it is complete."
+
+#. js-lingui-explicit-id
+msgid "documents.not_saved"
+msgstr "The original was not saved."
+
+#. js-lingui-explicit-id
+msgid "documents.empty"
+msgstr "No documents yet."
+
+#. js-lingui-explicit-id
+msgid "documents.empty_help"
+msgstr "Papers of earlier years help too. The app then sees what is missing this year and what changed."
+
+#. js-lingui-explicit-id
+msgid "documents.no_list"
+msgstr "The list cannot be shown."
+
+#. js-lingui-explicit-id
+msgid "documents.page_empty"
+msgstr "This page of the list has no documents."
+
+#. js-lingui-explicit-id
+msgid "documents.damaged"
+msgstr "This document cannot be read. The other documents are not affected. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "documents.file_damaged"
+msgstr "This file cannot be read. The other files are not affected. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "documents.old_key"
+msgstr "This document cannot be read now. Nothing was deleted. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "documents.file_old_key"
+msgstr "This file cannot be read now. Nothing was deleted. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "documents.reading_receiving"
+msgstr "Sending"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_stored"
+msgstr "Stored. Not read yet"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_reading"
+msgstr "Reading"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_split_review"
+msgstr "Your decision is needed: split this scan"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_read"
+msgstr "Read"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_failed"
+msgstr "Reading failed"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_blocked"
+msgstr "Virus found. The file can only be deleted"
+
+#. js-lingui-explicit-id
+msgid "documents.failed_reason"
+msgstr "Reading failed: {reason}"
+
+#. js-lingui-explicit-id
+msgid "documents.in_work"
+msgstr "In work ({count}):"
+
+#. js-lingui-explicit-id
+msgid "documents.work_reading"
+msgstr "{count, plural, one {# is read now} other {# are read now}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_waits"
+msgstr "{count, plural, one {# waits} other {# wait}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_failed"
+msgstr "{count} failed"
+
+#. js-lingui-explicit-id
+msgid "documents.work_decision"
+msgstr "{count, plural, one {# needs your decision} other {# need your decision}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_unreadable"
+msgstr "{count} cannot be read"
+
+#. js-lingui-explicit-id
+msgid "documents.work_list"
+msgstr "Files in work"
+
+#. js-lingui-explicit-id
+msgid "documents.no_work"
+msgstr "The files in work cannot be shown now."

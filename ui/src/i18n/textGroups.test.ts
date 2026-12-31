@@ -14,7 +14,7 @@ const GROUPS = {
   unlock: /^(?:unlock|vault_code|recovery_key|fresh)\./,
   setup: /^(?:setup|stepper)\./,
   settings: /^(?:settings|keys)\./,
-  documents: /^upload\./,
+  documents: /^(?:upload|documents)\./,
 };
 const IMPORT = /\bfrom "(\.[^"]+)"|^import "(\.[^"]+)"/gm;
 /** The first characters of a key in quotes, also of one that the code puts together. */

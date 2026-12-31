@@ -94,6 +94,13 @@ function isOpenedRead(method: Method, path: ApiPath): boolean {
   return method === "GET" && reads[path]?.[0] === "open";
 }
 
+/** The body as it is. A file that ends too early rejects, and then nothing of it is kept. */
+async function readFile(response: Response): Promise<Outcome> {
+  noteServerTime(response.headers.get("Date"));
+  if (!response.ok) return { error: await readError(response) };
+  return { answer: await response.blob() };
+}
+
 async function readAnswer(response: Response): Promise<Outcome> {
   noteServerTime(response.headers.get("Date"));
   if (!response.ok) return { error: await readError(response) };
@@ -123,6 +130,25 @@ export async function apiFetch<
   Path extends ApiPath,
   Name extends Method = "GET",
 >(path: Path, options: CallOptions<Name>): Promise<Answer<Path, Name>> {
+  return (await call(path, options, readAnswer)) as Answer<Path, Name>;
+}
+
+/**
+ * A file of the vault, for a download (part 08, section 3.6). It is only in the memory of the page. The
+ * same rules as for apiFetch.
+ */
+export async function apiFile(
+  path: ApiPath,
+  options: CallOptions<"GET">,
+): Promise<Blob> {
+  return (await call(path, options, readFile)) as Blob;
+}
+
+async function call(
+  path: ApiPath,
+  options: CallOptions,
+  read: (response: Response) => Promise<Outcome>,
+): Promise<unknown> {
   const method: Method = options.method ?? "GET";
   const period = openPeriod();
   const signal =
@@ -146,14 +172,14 @@ export async function apiFetch<
     await period.mayRead;
   }
   const { answer, error } = await transport(addressOf(path, options), request)
-    .then(readAnswer)
+    .then(read)
     .catch((): Outcome => ({ error: NO_CONNECTION }));
 
   // Also an error of an old period: it must not lock the vault that is open now.
   if (signal.aborted || openPeriod().number !== period.number) {
     throw new DOMException("The call was stopped", "AbortError");
   }
-  if (error === undefined) return answer as Answer<Path, Name>;
+  if (error === undefined) return answer;
   if (error.code !== options.ownCode) react(error);
   throw new ApiFault(error, method);
 }

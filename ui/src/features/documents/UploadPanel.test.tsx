@@ -223,20 +223,26 @@ it("takes no file of too many, and says the limit at the top", async () => {
 });
 
 it.each([
-  ["en", "Not sent.", "Your vault is full. No more files fit."],
+  [
+    "en",
+    "Not sent. This file does not fit into your vault any more.",
+    "A file does not fit into your vault any more.",
+  ],
   [
     "de",
-    "Nicht gesendet.",
-    "Ihr Tresor ist voll. Es passen keine weiteren Dateien hinein.",
+    "Nicht gesendet. Diese Datei passt nicht mehr in Ihren Tresor.",
+    "Eine Datei passt nicht mehr in Ihren Tresor.",
   ],
 ] as const)(
-  "a full vault stands at the top and beside its file, and names nothing that the app cannot do: %s",
-  async (language, notSent, sentence) => {
+  "a file without room stands at the top and in its row, and nothing calls the vault full: %s",
+  async (language, row, top) => {
     refusal = "vault_full";
     await open(language);
     await choose(pdf("TEST.pdf"));
-    await screen.findByText(`${notSent} ${sentence}`);
-    screen.getByText(sentence, { selector: "strong" });
+    await screen.findByText(row);
+    screen.getByText(top, { selector: "strong" });
+    // A smaller file can still fit.
+    expect(document.body.textContent).not.toMatch(/is full|ist voll/i);
     // The app has no delete of a document and no export yet.
     expect(document.body.textContent).not.toMatch(/delet|export|lösch/i);
   },
@@ -268,6 +274,22 @@ it("NFR-11: a lock during the read of the first bytes takes no file", async () =
   });
   expect(pendingFiles()).toEqual([]);
   expect(document.body.textContent).not.toContain("CANARY-name");
+});
+
+it("NFR-11: a lock while the browser still gives the dropped files takes no file", async () => {
+  await open();
+  const late = pdf("CANARY-late.pdf");
+  // The browser gives a dropped file some time after the drop. Until then a lock comes, and another
+  // person can unlock in another tab.
+  Object.defineProperty(late, "then", {
+    value: (give: (file: File) => void) => {
+      endOpenPeriod();
+      give(pdf("CANARY-name.pdf"));
+    },
+  });
+  await drop(dropped(late));
+  expect(pendingFiles()).toEqual([]);
+  expect(document.body.textContent).not.toContain("CANARY");
 });
 
 it("a dropped file is taken", async () => {

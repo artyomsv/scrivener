@@ -23,6 +23,8 @@ export interface UploadPanelProps {
   limits: PublicLimits;
   /** Of GET /api/me. The files go only to the vault of this login. */
   loginMark: string | undefined;
+  /** Of useChoice, if the page has a second place to choose files. Else the panel has its own. */
+  choice?: Choice | undefined;
 }
 
 function SumLine({ files }: { files: readonly PendingFile[] }): ReactElement {
@@ -42,7 +44,7 @@ function SumLine({ files }: { files: readonly PendingFile[] }): ReactElement {
 }
 
 /** Why the last choice or drop took no file. */
-type Nothing = "too_many" | "no_file" | undefined;
+export type Nothing = "too_many" | "no_file" | undefined;
 
 interface NoticesProps {
   files: readonly PendingFile[];
@@ -81,17 +83,18 @@ function Notices({ files, limits, nothing }: NoticesProps): ReactElement {
   );
 }
 
-/** Adds documents (part 08, page P05). The files go on when the panel is closed. */
-export function UploadPanel({
-  isOpen,
-  onClose,
-  limits,
-  loginMark,
-}: UploadPanelProps): ReactElement {
-  const text = useText();
-  const files = usePendingFiles();
+export interface Choice {
+  nothing: Nothing;
+  choose: (files: readonly File[]) => void;
+  onNothing: () => void;
+}
+
+/** Takes the files of one choice or drop. The panel shows them, wherever they were chosen. */
+export function useChoice(
+  limits: PublicLimits,
+  loginMark: string | undefined,
+): Choice {
   const [nothing, setNothing] = useState<Nothing>(undefined);
-  const list = useRef<HTMLUListElement>(null);
 
   async function choose(chosen: readonly File[]): Promise<void> {
     const { number } = openPeriod();
@@ -102,6 +105,31 @@ export function UploadPanel({
     setNothing(checked === null ? "too_many" : undefined);
     if (checked !== null) sendFiles(checked, loginMark);
   }
+
+  return {
+    nothing,
+    choose: (chosen) => {
+      void choose(chosen);
+    },
+    onNothing: () => {
+      setNothing("no_file");
+    },
+  };
+}
+
+/** Adds documents (part 08, page P05). The files go on when the panel is closed. */
+export function UploadPanel({
+  isOpen,
+  onClose,
+  limits,
+  loginMark,
+  choice,
+}: UploadPanelProps): ReactElement {
+  const text = useText();
+  const files = usePendingFiles();
+  const own = useChoice(limits, loginMark);
+  const { nothing, choose, onNothing } = choice ?? own;
+  const list = useRef<HTMLUListElement>(null);
 
   function remove(id: string): void {
     removeFile(id);
@@ -121,15 +149,7 @@ export function UploadPanel({
       }
     >
       <Notices files={files} limits={limits} nothing={nothing} />
-      <DropArea
-        limits={limits}
-        onChoose={(chosen) => {
-          void choose(chosen);
-        }}
-        onNothing={() => {
-          setNothing("no_file");
-        }}
-      />
+      <DropArea limits={limits} onChoose={choose} onNothing={onNothing} />
       <div>
         <ul
           ref={list}

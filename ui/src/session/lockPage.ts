@@ -5,6 +5,7 @@ import { forgetOpened } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { type LockCall, lockedPage, setLockedPage } from "./lockedPage";
 import { endOpenPeriod, holdOpenedReads } from "./openPeriod";
+import { dropPageState } from "./pageState";
 import { type TabMessage, tellTabs } from "./tabMessages";
 
 /**
@@ -40,6 +41,11 @@ export function isPageLocked(client: QueryClient): boolean {
   return !isOld && appStateOf(client) === "LOCKED";
 }
 
+/** True if this page shows an open vault and knows of no lock. */
+export function isPageOpen(client: QueryClient): boolean {
+  return !lockedPage().isLocked && appStateOf(client) === "OPEN";
+}
+
 /** False as long as the page does not know the user. */
 export function isLoggedIn(client: QueryClient): boolean {
   const state = appStateOf(client);
@@ -65,6 +71,9 @@ export function clearPage(client: QueryClient, next: () => void): void {
     () => {
       forgetOpened(client);
     },
+    // A page that stays, for example after another login, must not keep a row or a form of the person
+    // before. The next step shows the new page at once.
+    dropPageState,
     // The last one: the locked page can ask for something while it is drawn, and nobody would repeat a
     // call that a later step stops. It comes at once, and not with the next picture of the browser.
     () => {
