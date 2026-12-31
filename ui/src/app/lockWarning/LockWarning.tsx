@@ -2,6 +2,7 @@ import { type ReactElement, type ReactNode, use, useLayoutEffect } from "react";
 import {
   endText,
   isIdleEnd,
+  isLoginEnd,
   type VaultTimes,
 } from "../../design/domain/vaultEnd";
 import { PageExitContext } from "../../design/forms/pageExit";
@@ -24,8 +25,6 @@ export interface LockWarningProps {
   /** Undefined: the vault is not open. */
   times: VaultTimes | undefined;
   isOpen: boolean;
-  /** The login ends the session, so no unlock gives more time. */
-  isLoginEnd: boolean;
   stay: StayOpen;
   unlock: UnlockStep;
   onUnlock: () => void;
@@ -60,10 +59,10 @@ function Fault({ stay, unlock }: LockWarningProps): ReactElement | null {
  * login, nothing does.
  */
 function MoreTime(
-  props: LockWarningProps & { isIdle: boolean },
+  props: LockWarningProps & { kind: "idle" | "total" | "login" },
 ): ReactElement | null {
   const text = useText();
-  const { isIdle, stay, unlock, onUnlock, formId } = props;
+  const { kind, stay, unlock, onUnlock, formId } = props;
   if (unlock.state === "FORM") {
     const { form } = unlock;
     if (form === "OFF") return null;
@@ -80,14 +79,14 @@ function MoreTime(
       </Button>
     );
   }
-  if (isIdle) {
+  if (kind === "idle") {
     return (
       <Button kind="primary" busy={stay.isBusy} onPress={stay.start}>
         {text("action.stay_open")}
       </Button>
     );
   }
-  if (props.isLoginEnd) return null;
+  if (kind === "login") return null;
   return (
     <Button kind="primary" busy={unlock.state === "LOADING"} onPress={onUnlock}>
       {text("action.unlock_again")}
@@ -108,7 +107,7 @@ export function LockWarning(props: LockWarningProps): ReactElement {
   const isUnsaved = use(PageExitContext)?.isHeld() === true;
   const isIdle = times !== undefined && isIdleEnd(times);
   const isForm = unlock.state === "FORM";
-  const end = props.isLoginEnd ? "login" : "total";
+  const end = times !== undefined && isLoginEnd(times) ? "login" : "total";
   const kind = isIdle ? "idle" : end;
   const step = isForm ? "form" : kind;
   return (
@@ -120,7 +119,7 @@ export function LockWarning(props: LockWarningProps): ReactElement {
       title={text(`warning.${step}`)}
       actions={
         <>
-          <MoreTime {...props} isIdle={isIdle} />
+          <MoreTime {...props} kind={kind} />
           <Button onPress={onLock}>{text("action.lock_now")}</Button>
         </>
       }
