@@ -5,6 +5,7 @@ import { faultOf, type FormFault, isStopped } from "../../design/forms/refusal";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { useToast } from "../../design/primitives/Toasts";
 import { useText } from "../../i18n/useText";
+import { openPeriod } from "../../session/openPeriod";
 import { deleteWords } from "./deleteTexts";
 import {
   forgetDeleted,
@@ -16,14 +17,12 @@ import {
   sendDeletion,
 } from "./deletion";
 import { readDocumentAgain } from "./documentQueries";
-import { useSettled } from "./useSettled";
+import { SECOND_PRESS_MILLISECONDS, useSettled } from "./useSettled";
 
 /**
- * Longer than a person needs for the second press of a double click. If the dialog is gone before, this
- * press goes to the page behind it: it takes the focus away, or presses what stands there.
+ * If the dialog is gone before the second press of a double click, this press goes to the page behind it:
+ * it takes the focus away, or presses what stands there.
  */
-const SECOND_PRESS_MILLISECONDS = 500;
-
 function secondPress(): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, SECOND_PRESS_MILLISECONDS);
@@ -42,7 +41,9 @@ export interface DeleteRequest {
   target: Seen | UnreadUpload;
   /** Of the page of the list that is on the screen. A document is found again from there. */
   offset: number;
-  /** The thing is gone, and its row with it: the opener gives the focus a new place. */
+  /** The thing is gone, and the dialog is still open: a row that is not in a list of the service goes now. */
+  onDeleted?: (() => void) | undefined;
+  /** The dialog is closed after it: the opener gives the focus a new place. */
   onGone: () => void;
 }
 
@@ -143,19 +144,17 @@ export function useDeletion(
   }, []);
   const { target } = request;
 
-  /** A function, because the value can change during each "await". */
-  function isOpen(): boolean {
-    return isThere.current;
-  }
-
   async function end(gone: Gone, words: string): Promise<void> {
+    const { number } = openPeriod();
+    request.onDeleted?.();
     await forgetDeleted(client, gone);
-    if (isOpen()) {
+    if (isThere.current) {
       setWork("ends");
       await pressIsOver.current;
-      // A lock or another login took the dialog away. Its name must not come back in a toast.
-      if (!isOpen()) return;
     }
+    // A lock or another login came in between. The name must not come back in a toast. After "Back" of the
+    // browser it is still the same person, who hears that the thing is deleted.
+    if (openPeriod().number !== number) return;
     showToast(words);
     onGone();
   }
