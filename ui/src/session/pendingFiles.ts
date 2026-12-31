@@ -95,7 +95,7 @@ function problemOf(fault: unknown): ApiError {
 }
 
 function signalOf({ removal }: Queued): AbortSignal {
-  return AbortSignal.any([openPeriod().signal, removal.signal, running.signal]);
+  return AbortSignal.any([openPeriod().signal, removal.signal, calls.signal]);
 }
 
 /** Gives its place to another file. A lock ends the rest, and then the unlock starts the file. */
