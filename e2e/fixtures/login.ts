@@ -115,20 +115,35 @@ export function codeField(page: Page, language: LoginLanguage = "en"): Locator {
 }
 
 /**
- * With a click, as a person does it. Firefox writes a warning about a site that sends a person to another
- * one without a click.
+ * The login page, opened as a person does it. When a test opens the address of the login directly, nobody
+ * pressed something in the app, and Firefox writes a warning about a "bounce tracker".
  */
+export async function openLogin(
+  page: Page,
+  language: LoginLanguage = "en",
+): Promise<void> {
+  await page.goto("/");
+  if (language === "de") {
+    await page.getByRole("button", { name: "Deutsch", exact: true }).click();
+  }
+  const words = LOGIN_WORDS[language];
+  await page.getByRole("link", { name: words.logIn, exact: true }).click();
+  // The whole login page, with its styles, before a test presses something. Without this wait the form of
+  // the password was red once in 20 runs in Chromium, with an error line about a style without a type. The
+  // cause is not proven: 80 more runs without the wait did not show the line again.
+  await expect(
+    page.getByRole("textbox", { name: words.user, exact: true }),
+  ).toBeVisible();
+  await page.waitForLoadState("load");
+}
+
 export async function sendPassword(
   page: Page,
   user: TestUser,
   language: LoginLanguage = "en",
 ): Promise<void> {
   const words = LOGIN_WORDS[language];
-  await page.goto("/");
-  if (language === "de") {
-    await page.getByRole("button", { name: "Deutsch", exact: true }).click();
-  }
-  await page.getByRole("link", { name: words.logIn, exact: true }).click();
+  await openLogin(page, language);
   await enter(
     page.getByRole("textbox", { name: words.user, exact: true }),
     user.name,

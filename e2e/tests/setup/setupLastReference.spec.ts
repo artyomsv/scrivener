@@ -18,6 +18,8 @@ test(
   "T-REF-01 the last steps of the set-up beside the reference",
   { tag: ["@pr", "@NFR-65"] },
   async ({ page }) => {
+    // 10 states with up to 4 pictures each. WebKit needs more than the 30 seconds of a test for them.
+    test.slow();
     const paths = new VaultPaths();
     paths.save("ACTIVE");
     await paths.start(page);
