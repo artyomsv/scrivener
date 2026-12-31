@@ -20,7 +20,6 @@ import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
-import docvault.service.storage.TestFiles;
 import docvault.service.storage.TestStorage;
 import docvault.service.vault.TestUnlock;
 import io.quarkus.test.common.WithTestResource;
@@ -55,6 +54,9 @@ import org.junit.jupiter.api.Test;
 class DownloadLineTest {
 
     private static final int SIZE = 2_500_000;
+
+    /** More than all buffers between the service and the browser hold. */
+    private static final int LARGE = 30_000_000;
 
     private static final String NONE = "0 in 0";
     private static final String ONE = "1 in 1";
@@ -110,6 +112,7 @@ class DownloadLineTest {
     @AfterEach
     void closeTheVaults() {
         storage.memory.reading = UnaryOperator.identity();
+        Originals.forgetLarge(storage.memory);
         TestPlaces.free(vaults);
     }
 
@@ -242,30 +245,22 @@ class DownloadLineTest {
         assertEquals(ONE, opened(ids));
     }
 
-    /** The deletion does not wait for the end of a file that is on its way. */
+    /** The browser has the first bytes and takes no more, so the file is on its way for long. */
     @Test
     void aDeletionWaitsForNoDownload() throws Exception {
-        byte[] original = Originals.original(SIZE);
+        byte[] original = Originals.original(LARGE);
         Ids ids = Originals.stored(browser, original);
-        List<Integer> deleted = new CopyOnWriteArrayList<>();
-        storage.memory.reading =
-                content -> TestFiles.during(content, () -> deleted.add(deleteUpload(ids)));
 
-        HttpResponse<byte[]> file = browser.download(Originals.pathOf(ids.document()));
+        try (SlowDownload download = new SlowDownload(browser, Originals.pathOf(ids.document()))) {
+            SlowDownload.waitUntilTheWriterWaits();
+            String upload = ids.upload().toString();
+            assertEquals(204, new UploadCall(browser).deleteUpload(upload, 2, 1).statusCode());
 
-        assertEquals(List.of(204), deleted);
-        assertEquals(200, file.statusCode());
-        assertArrayEquals(original, file.body());
+            assertArrayEquals(original, download.body());
+        }
+
         assertEquals(ONE, opened(ids));
         assertRefused(404, "not_found", get(browser, ids));
-    }
-
-    private int deleteUpload(Ids ids) {
-        try {
-            return new UploadCall(browser).deleteUpload(ids.upload().toString(), 2, 1).statusCode();
-        } catch (IOException | InterruptedException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private int download(Ids ids) {
