@@ -7,6 +7,7 @@ import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.deletion.dao.DeletionPickDao;
 import docvault.service.deletion.dao.DeletionTaskDao;
+import docvault.service.document.DocumentId;
 import docvault.service.document.RowDeletion;
 import docvault.service.document.TestUploads;
 import docvault.service.document.TestUploads.Rows;
@@ -125,6 +126,27 @@ final class TestDeletions implements AutoCloseable {
                 user,
                 (tx, vault) -> {
                     deletions.plan(tx, vault, target, id, wait);
+                    return id;
+                });
+    }
+
+    /**
+     * What a request of the person does: the rows go at once. The next round writes the entry in
+     * the delete list and deletes the file.
+     */
+    void deleteNow(String user, DeletionTarget target, UUID id) {
+        users.with(
+                user,
+                (tx, vault) -> {
+                    if (target == DeletionTarget.UPLOAD) {
+                        rows.delete(tx, vault, new UploadId(id));
+                    } else {
+                        rows.delete(tx, vault, new DocumentId(id))
+                                .ifPresent(upload ->
+                                        deletions.rowsGo(
+                                                tx, vault, DeletionTarget.UPLOAD, upload.value()));
+                    }
+                    deletions.rowsGo(tx, vault, target, id);
                     return id;
                 });
     }

@@ -45,9 +45,10 @@ documentChange:
 documentContentGet:
   class: ID
   path: { documentId: "{storedDocument}" }
+# With its file, so an attack that takes only the file is seen too.
 documentDelete:
   class: ID
-  path: { documentId: "{document}" }
+  path: { documentId: "{storedDocument}" }
   query: version=1&last=true
 documentGet:
   class: ID
