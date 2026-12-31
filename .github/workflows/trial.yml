@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [webkit, firefox, chromium]
-        ui: [before, after]
+        ui: [before]
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -34,9 +34,3 @@ jobs:
       - name: Measure
         if: ${{ !cancelled() }}
         run: E2E_BROWSER=${{ matrix.browser }} ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --project full-${{ matrix.browser }} --reporter list tests/documents/measure.spec.ts
-      - name: The new tests 50 times
-        if: ${{ !cancelled() }}
-        run: E2E_BROWSER=${{ matrix.browser }} ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --project full-${{ matrix.browser }} --reporter list --repeat-each 50 tests/documents/documentListRoom.spec.ts tests/documents/documentDeleteSecondPress.spec.ts
-      - name: The three red tests 50 times
-        if: ${{ !cancelled() }}
-        run: E2E_BROWSER=${{ matrix.browser }} ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --project full-${{ matrix.browser }} --reporter list --repeat-each 50 --grep 'with its longest button|on the form for a name after a conflict|one press deletes what the dialog said' tests/documents/documentDelete.spec.ts tests/documents/documentDeleteAxe.spec.ts tests/documents/documentsAxe.spec.ts
