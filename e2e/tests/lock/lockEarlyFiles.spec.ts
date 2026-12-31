@@ -1,11 +1,9 @@
 import { expect, test } from "../../fixtures/listeners.ts";
 import { openDocument, OpenVault } from "./lock.ts";
 
-// The files of the unlock page load after the lock. WebKit looks about 3 seconds after the load of the page
-// for files that a link has asked for and nobody has used. It writes a line for each, and the listener finds it.
-
-/** Milliseconds. Later than the look of WebKit. */
-const AFTER_THE_LOOK = 4_500;
+// The files of the unlock page load after the lock. WebKit looks once, about 3 seconds after the load of the page,
+// for files that a link has asked for and nobody has used, and writes a warning for each. A lock can come at any
+// time, so no link may ask for them. The styles are held back: the links of Vite wait unused for them.
 
 test(
   "NFR-67 a lock whose styles come late loads its programs at once and with no link",
@@ -26,11 +24,14 @@ test(
       await held.promise;
       await route.continue();
     });
+    // The head of the page: no element there has a role.
     const countLinks = () =>
       page.evaluate(
         () =>
-          document.querySelectorAll(
-            'link[rel="modulepreload"], link[rel="preload"]',
+          [...document.head.children].filter(
+            (part) =>
+              part instanceof HTMLLinkElement &&
+              ["modulepreload", "preload"].includes(part.rel),
           ).length,
       );
     const before = await countLinks();
@@ -44,19 +45,8 @@ test(
         .poll(() => programs.some((file) => file.includes(name)))
         .toBe(true);
     }
-    // Soft, so WebKit can still write its line.
-    expect.soft(await countLinks()).toBe(before);
+    expect(await countLinks()).toBe(before);
 
-    await page.waitForFunction((time) => {
-      const [load] = performance.getEntriesByType(
-        "navigation",
-      ) as PerformanceNavigationTiming[];
-      return (
-        load !== undefined &&
-        load.loadEventEnd > 0 &&
-        performance.now() > load.loadEventEnd + time
-      );
-    }, AFTER_THE_LOOK);
     held.resolve(undefined);
     await expect(page.getByLabel("Vault code", { exact: true })).toBeVisible();
   },
