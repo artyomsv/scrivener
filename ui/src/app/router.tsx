@@ -65,6 +65,12 @@ export function makeRouter(): AppRouter {
   return router;
 }
 
+/** The open page is only for a person who is logged in. */
+export function needsLogin({ state }: AppRouter): boolean {
+  const pageId = state.matches.at(-1)?.route.id;
+  return PAGES.some((page) => page.pageId === pageId && page.needs !== "A");
+}
+
 /** For the reactions to a code of the service. "Back" does not show the page that was refused. */
 export function jumpWith(router: AppRouter): (page: ReactionPage) => void {
   return (page) => {
