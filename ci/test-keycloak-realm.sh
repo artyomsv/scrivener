@@ -9,7 +9,7 @@ set -euo pipefail
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 root=$(dirname "$(dirname "$self")")
 template=$root/deploy/keycloak/realm-docvault.json
-# THEME and KNOWN_PAGE are only for the planted faults.
+# THEME, KNOWN_PAGE and FEATURES_OFF are only for the planted faults.
 theme=${THEME:-$root/deploy/keycloak/theme/docvault}
 blacklists=/opt/keycloak/data/password-blacklists
 work=$(mktemp -d)
@@ -120,6 +120,7 @@ start_keycloak() {
     --volume "$theme:/opt/keycloak/themes/docvault:ro" \
     --env KC_DB=dev-file --env KC_HOSTNAME_STRICT=false \
     --env KC_HTTPS_CERTIFICATE_FILE=/run/tls/tls.crt --env KC_HTTPS_CERTIFICATE_KEY_FILE=/run/tls/tls.key \
+    ${FEATURES_OFF:+--env "KC_FEATURES_DISABLED=$FEATURES_OFF"} \
     --env KC_BOOTSTRAP_ADMIN_CLIENT_ID=TEST-admin --env "KC_BOOTSTRAP_ADMIN_CLIENT_SECRET=$(<"$work/secrets/admin")" \
     "$image" start --import-realm)
   address=https://localhost:$(docker port "$container" 8443/tcp | sed 's/.*://')
@@ -239,12 +240,29 @@ test_password_grant() {
       "$address/realms/docvault/protocol/openid-connect/token") $(grep -c access_token "$work/grant" || true)"
 }
 
+# The privacy page of the app names what the login cookie holds. It holds these two tokens.
+test_tokens() {
+  local client id kind
+  jq -n '{username: "TEST-mail", enabled: true, email: "test-mail@example.invalid", firstName: "TEST-first", lastName: "TEST-last"}' |
+    send_json -X POST /users >/dev/null
+  same "Keycloak knows the email of a user" test-mail@example.invalid "$(user test-mail .email)"
+  id=$(user test-mail .id)
+  client=$(admin '/clients?clientId=docvault-web' | jq -r '.[0].id')
+  for kind in id access; do
+    same "docvault-web: the $kind token holds the name and the login name, and no email" \
+      '["TEST-first TEST-last","test-mail",null,0]' \
+      "$(admin "/clients/$client/evaluate-scopes/generate-example-$kind-token?scope=openid&userId=$id" |
+        jq -c '[.name, .preferred_username, .email, (tostring | [scan("example\\.invalid")] | length)]')"
+  done
+}
+
 # What a browser shows after a request. The page stays in a file. Nobody listens on the address of the
 # app, so curl ends there with a fault, and the address has the answer of Keycloak.
+phone="Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 browse() { # curl option..., address
   local result back="https://app.localhost:8443/api/auth/callback?"
   result=$(ask --location --max-redirs 5 --cookie "$work/cookies" --cookie-jar "$work/cookies" \
-    -o "$work/page" -w '%{http_code} %{url_effective}' "$@" 2>/dev/null) || true
+    -A "$phone" -o "$work/page" -w '%{http_code} %{url_effective}' "$@" 2>/dev/null) || true
   if [[ $result == *" $back"* ]]; then
     if [[ $result =~ [?\&]code= ]]; then
       echo "code for the app"
@@ -394,6 +412,39 @@ test_log() {
     "$(grep -qi test-refused "$work/log" && echo yes || echo no)"
 }
 
+# The privacy page of the app names these data (architecture.md, section 4.9). The row stands in the
+# database of Keycloak, so this stops the server and reads its file.
+test_stored_login() {
+  local jar=/opt/keycloak/lib/lib/main image
+  image=$(docker inspect -f '{{.Config.Image}}' "$container")
+  mkdir "$work/db"
+  docker stop --time 60 "$container" >/dev/null
+  docker cp "$container:/opt/keycloak/data/h2/keycloakdb.mv.db" "$work/db/" >/dev/null
+  docker run --rm --network none --user "$(id -u):0" --volume "$work/db:/db" --entrypoint bash "$image" -c "
+    java -cp $jar/com.h2database.h2-*.jar org.h2.tools.Shell -url 'jdbc:h2:file:/db/keycloakdb;IFEXISTS=TRUE' \
+      -user sa -password password -sql \"CALL CSVWRITE('/db/rows',
+        'SELECT RAWTOHEX(STRINGTOUTF8(CAST(DATA AS VARCHAR))), CREATED_ON, LAST_SESSION_REFRESH FROM OFFLINE_USER_SESSION')\"" \
+    >"$work/h2" 2>&1 || cat "$work/h2" >&2
+  same "Keycloak stores the login name, the address, the times, the browser, the system and the device of an open login" \
+    "test-user-2, address: yes, times: yes, Mobile Safari/18.5, iOS 18.5, iPhone" "$(stored_login)"
+}
+
+stored_login() { # reads the rows. Prints no address
+  node -e '
+    const lines = require("node:fs").readFileSync(process.argv[1], "utf8").trim().split("\n").slice(1);
+    const rows = lines.map((line) => {
+      const [data, start, last] = line.split(",").map((cell) => cell.replaceAll("\"", ""));
+      return { ...JSON.parse(Buffer.from(data, "hex")), start: Number(start), last: Number(last) };
+    });
+    const row = rows.find(({ loginUsername }) => loginUsername === "test-user-2");
+    if (row === undefined) { console.log("no row of this login"); process.exit(); }
+    const device = JSON.parse(Buffer.from(row.notes.KC_DEVICE_NOTE ?? "e30=", "base64"));
+    const word = (isThere) => (isThere ? "yes" : "no");
+    console.log([row.loginUsername, "address: " + word(row.ipAddress && device.ipAddress),
+      "times: " + word(row.start > 0 && row.last >= row.start),
+      device.browser, device.os + " " + device.osVersion, device.device].join(", "));' "$work/db/rows" 2>&1
+}
+
 plant() { # jq filter for the template, titles of all cases that must turn red
   local out code=0 title
   out=$(FAULT=$1 "$self" 2>&1) || code=$?
@@ -421,7 +472,7 @@ plant_theme() {
   cp "$theme/login/field.ftl" "$bad/login/field.ftl"
   sed -i '3s/$/<b>TEST<\/b>/' "$bad/login/field.ftl"
   rm -r "$bad/login/resources"
-  THEME=$bad KNOWN_PAGE=TEST plant '.displayName = "docvault"
+  THEME=$bad KNOWN_PAGE=TEST FEATURES_OFF=persistent-user-sessions plant '.displayName = "docvault"
     | .browserSecurityHeaders.contentSecurityPolicy = "object-src '"'none'"';"' \
     "theme: the page that ours replaces is the one that we know" \
     "theme: our copy has only the change that we know" \
@@ -434,7 +485,8 @@ plant_theme() {
     "theme: Keycloak gives css/tokens.css" \
     "theme: Keycloak gives fonts/archivo-latin.woff2" \
     "theme: Keycloak gives img/favicon.svg" \
-    "theme: the CSP is the one of Keycloak"
+    "theme: the CSP is the one of Keycloak" \
+    "Keycloak stores the login name, the address, the times, the browser, the system and the device of an open login"
 }
 
 make_files
@@ -448,17 +500,20 @@ if [[ $started == yes ]]; then
   test_users
   test_service_clients
   test_password_grant
+  test_tokens
   test_login
   test_theme
   test_older_realm
   test_accounts_right
   test_log
+  test_stored_login
 fi
 if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
   plant '.clients[2].protocolMappers = .clients[1].protocolMappers
     | .clients[4].authorizationSettings.policies[0].config.clients = "[\"docvault-runner\"]"
     | del(.clients[3], .directGrantFlow, .clients[1].protocolMappers, .clients[0].attributes["pkce.code.challenge.method"])
     | .clients[0].redirectUris = ["https://@PUBLIC_HOST_PORT@/*"]
+    | .clients[0].defaultClientScopes += ["email"]
     | .authenticationFlows[1].authenticationExecutions[1].requirement = "DISABLED"
     | .requiredActions[0].defaultAction = false
     | .registrationAllowed = true
@@ -469,6 +524,8 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "a new user must set up the second factor" \
     "docvault-runner: audience, role and life of its token" \
     "docvault-accounts: its token holds no role" \
+    "docvault-web: the id token holds the name and the login name, and no email" \
+    "docvault-web: the access token holds the name and the login name, and no email" \
     "docvault-runner cannot delete a user, docvault-accounts can" \
     "what docvault-accounts can and cannot do" \
     "a user who is gone is told from a missing right" \
