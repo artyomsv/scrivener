@@ -38,6 +38,10 @@ public final class TestUploads {
                     now() - make_interval(mins => ?), CASE WHEN ? = 'STORED' THEN now() END)
             """;
 
+    private static final String VALUES =
+            "INSERT INTO vault.value_set (vault_id, id, document_id, version, locked_content)"
+                    + " VALUES (?, ?, ?, ?, '\\x01')";
+
     /** Uploads, documents, data keys and files of this user, and how many files are marked. */
     private static final String COUNTS =
             """
@@ -61,11 +65,16 @@ public final class TestUploads {
                         ids,
                         UUID.randomUUID(),
                         ObjectName.random());
+        return addAgain(users, user, rows);
+    }
+
+    /** The same rows with their old IDs, as an older backup brings them back. */
+    public static Rows addAgain(TestVaults users, String user, Rows rows) {
         return users.with(
                 user,
                 (tx, vault) -> {
                     addUpload(tx, vault, rows.upload());
-                    for (DocumentId id : ids) {
+                    for (DocumentId id : rows.documents()) {
                         addDocument(tx, vault, rows.upload(), id);
                     }
                     addFile(tx, vault, rows, "STORED", 0);
@@ -102,6 +111,27 @@ public final class TestUploads {
         addKey(tx, vault, "document", id.value(), 1);
         // The key of an older version. No part of the service leaves one, but a deletion takes it.
         addKey(tx, vault, "document", id.value(), 2);
+    }
+
+    /** The next version of the values of each document of this upload. */
+    public static void addValues(TestVaults users, String user, Rows rows, int version) {
+        users.with(
+                user,
+                (tx, vault) -> {
+                    for (DocumentId document : rows.documents()) {
+                        UUID id = UUID.randomUUID();
+                        tx.update(
+                                VALUES,
+                                statement -> {
+                                    statement.setObject(1, vault.id().value());
+                                    statement.setObject(2, id);
+                                    statement.setObject(3, document.value());
+                                    statement.setInt(4, version);
+                                });
+                        addKey(tx, vault, "value_set", id, version);
+                    }
+                    return rows;
+                });
     }
 
     private static void addUpload(Tx tx, VaultRef vault, UploadId id) {

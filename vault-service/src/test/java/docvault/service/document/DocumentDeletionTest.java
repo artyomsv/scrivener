@@ -152,6 +152,7 @@ class DocumentDeletionTest {
         assertGone(browser.deleteUpload(upload, 2, 2));
 
         assertEquals(GONE, state(upload));
+        assertEquals(List.of("UPLOAD"), texts(KINDS));
         assertEquals(0, keys());
         assertEquals(
                 documents.stream().map(id -> "DOCUMENT_DELETED " + id).sorted().toList(), log());

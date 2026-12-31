@@ -31,6 +31,7 @@ public final class AppFaults {
     /** How many writes still work. Below zero: no fault is planted. */
     private final AtomicInteger good = new AtomicInteger(-1);
 
+    private final AtomicReference<String> bad = new AtomicReference<>();
     private final AtomicReference<LostCommit> lost = new AtomicReference<>();
     private final AtomicReference<Foreign> foreign = new AtomicReference<>();
     private final AtomicReference<Later> later = new AtomicReference<>();
@@ -55,6 +56,15 @@ public final class AppFaults {
     /** The write after this many good ones fails, once. */
     public void failAfter(int writes) {
         good.set(writes);
+    }
+
+    /** Each write with this text fails, until {@link #heal}. */
+    public void failAt(String write) {
+        bad.set(write);
+    }
+
+    public void heal() {
+        bad.set(null);
     }
 
     /** True when the planted fault has not come. Then no fault is planted any more. */
@@ -139,6 +149,10 @@ public final class AppFaults {
         if (next != null && sql.contains(next.statement())) {
             later.set(null);
             seen.work = next.work();
+        }
+        String write = bad.get();
+        if (isWrite && write != null && sql.contains(write)) {
+            throw new SQLException("TEST-fault", FAULT);
         }
         if (isWrite && good.getAndUpdate(left -> Math.max(left - 1, -1)) == 0) {
             throw new SQLException("TEST-fault", FAULT);
