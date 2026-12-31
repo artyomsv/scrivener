@@ -229,7 +229,7 @@ class UploadContentLimitsTest {
             SlowUpload.waitUntilStarted(2);
             one.send(UploadRows.content());
             two.send(UploadRows.content());
-            return List.of(one.firstAnswer(), two.refusal());
+            return List.of(one.firstAnswer(), two.firstAnswer());
         }
     }
 
