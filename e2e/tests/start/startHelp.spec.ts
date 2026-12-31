@@ -7,7 +7,8 @@ import { SENTENCE } from "./welcome.ts";
 // Screen X7 (part 08, section 14.7): a first file of the app does not come.
 
 // See startPageAxe.spec.ts.
-test.use({ trace: "off", locale: "en-GB" });
+test.use({ trace: "off" });
+test.use({ locale: "en-GB" });
 
 const TAGS = { tag: ["@pr", "@NFR-65"] };
 const TEXTS = /\/assets\/en-[^/]*\.js$/;
