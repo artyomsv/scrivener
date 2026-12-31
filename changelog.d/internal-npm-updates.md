@@ -1,0 +1,1 @@
+- The libraries of the web pages and the tools that build and test them have small updates: React Router, TanStack Query, Vite, TypeScript, typescript-eslint and Playwright with its three browsers.

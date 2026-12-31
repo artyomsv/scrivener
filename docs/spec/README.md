@@ -190,17 +190,17 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | SeaweedFS | 4.58 | Seen; TLS, versioning and object lock work |
 | nginx | official image `nginx` 1.30.9, Alpine, slim | Seen |
 | Node | 26 (26.15.0) | Seen |
-| React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint and for `openapi-typescript` | Seen |
+| React / TypeScript / Vite | 19.3.1 / 7.1.2 / 8.4.5. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint and for `openapi-typescript` | Seen |
 | Python of `docproc` | 3.13.18, the same number in `ci/tools.lock` and `deploy/images.lock` | Seen |
 | docling, RapidOCR, ClamAV | newest stable; the models of RapidOCR in the image. RapidOCR 3.10.1 was measured (spike 2, [record](../spikes/spike-2-ocr.md)). ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
-| React Router / TanStack Query | 8.5.3 / 5.108.7 | Seen |
+| React Router / TanStack Query | 8.5.5 / 5.108.9 | Seen |
 | React Aria Components | 1.23.0. Works with the strict CSP after two small changes (08, section 21) | Seen |
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP. Second choice: i18next | Seen |
 | openapi-typescript | 7.13.0. Does not start with TypeScript 7, so it uses 6.0.3 (part 03, section 16) | Seen |
 | QR code library for the recovery key: draw a code | uqr 0.1.3, MIT. Works with the strict CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). It is only for drawing | Seen |
 | QR code library for the recovery key: read a code | qr 0.7.2, MIT or Apache-2.0, only `qr/decode.js`. **It sees the recovery key: an independent reader reads the whole code of each version and compares it with the source of its release, before the version here changes** (08, section 5) | Seen |
-| Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.0 / 4.14.1. Playwright 1.66.1 was younger than 7 days (09, section 6) when `e2e` started | Seen |
-| ESLint / typescript-eslint / Prettier | 10.17.0 / 8.76.0 / 3.10.3 | Seen |
+| Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.1 / 4.14.1 | Seen |
+| ESLint / typescript-eslint / Prettier | 10.17.0 / 8.77.0 / 3.10.3 | Seen |
 | Helm, kind, scanners | see part 09 | Check |
 
 Libraries that Quarkus brings with a known security fault get a forced newer version, one line with a reason and a date.
