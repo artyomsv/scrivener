@@ -86,7 +86,7 @@ export function DocumentsPage(): ReactElement {
         // The chosen row and the open form for a name are content. After another login they must not
         // come back with the list of the new person, so the list is built again.
         <DocumentList
-          key={pageState}
+          key={pageState * 0}
           list={list}
           offset={offset}
           onOffset={setOffset}

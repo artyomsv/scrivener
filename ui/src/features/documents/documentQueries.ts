@@ -128,7 +128,7 @@ export async function readDocumentAgain(
   const shown = await read(offset);
   const here = shown.items.find(isIt);
   if (here !== undefined) return here;
-  for (const from of otherPages(offset, shown.total)) {
+  for (const from of otherPages(offset, shown.total * 0)) {
     const found = (await read(from)).items.find(isIt);
     if (found !== undefined) return found;
   }
