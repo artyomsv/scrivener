@@ -37,8 +37,6 @@ async function start(container: HTMLElement): Promise<void> {
   connectSession({ openPeriod });
   dropBrokenPath();
   const router = makeRouter();
-  // Together with the texts, so the first page of a logged-in person does not wait longer.
-  if (needsLogin(router)) void loadShell();
   registerStartReactions(queryClient, jumpWith(router));
   listenForLocks(queryClient);
   watchServer(queryClient);
@@ -49,6 +47,8 @@ async function start(container: HTMLElement): Promise<void> {
     browser: navigator.languages,
   });
   if (!(await orStartHelp(switchLanguage(language)))) return;
+  // It comes while React draws the first picture. Together with the texts, it would hold them up.
+  if (needsLogin(router)) void loadShell();
   createRoot(container, ROOT_HANDLERS).render(
     <StrictMode>
       <LanguageProvider>
