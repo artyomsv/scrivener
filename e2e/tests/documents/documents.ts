@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, expectRefusal } from "../../fixtures/listeners.ts";
+import { ListService } from "./documentList.ts";
 
 // The answers for the upload panel of P05, with the shapes of part 03. The limits come from the real
 // GET /api/public-config.
@@ -75,8 +76,9 @@ function idOf(count: number): string {
   return `00000000-0000-4000-8000-${String(count).padStart(12, "0")}`;
 }
 
-/** An open vault with the two calls of an upload. */
+/** An open vault with the two calls of an upload, and with its list of documents. */
 export class UploadService {
+  readonly list = new ListService();
   /** Of the login that the browser has now. */
   loginMark = "TEST-mark-a";
   /** By the name of the file. All others are stored. */
@@ -131,7 +133,11 @@ export class UploadService {
       this.appState = "LOCKED";
       return route.fulfill({ status: 204 });
     });
-    await context.route("**/api/uploads", (route) => {
+    await this.list.start(context);
+    await context.route(/\/api\/uploads(?:\?|$)/, (route) => {
+      if (route.request().method() === "GET") {
+        return route.fulfill({ json: this.list.uploads() });
+      }
       const { name } = route.request().postDataJSON() as { name: string };
       this.announced.push(name);
       const way = this.ways.get(name);

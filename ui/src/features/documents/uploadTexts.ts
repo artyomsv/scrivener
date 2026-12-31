@@ -15,9 +15,9 @@ function hasPhotoButton(): boolean {
 
 /**
  * One reason. The codes "file_..." without a text of the service are only of this page. Two codes of the
- * service have a text of this page: the general one of `vault_full` sends the person to delete and export,
- * which the app cannot do yet, and the one of `too_many_files` names the limit of one choice, which this
- * file did not break.
+ * service have a text of this page: `vault_full` says that this one file does not fit, and a smaller one
+ * can still fit, so the row does not call the vault full. The general text of `too_many_files` names the
+ * limit of one choice, which this file did not break.
  */
 function reasonOf(
   text: TextFunction,
@@ -36,7 +36,7 @@ function reasonOf(
     case "file_changed":
       return text("upload.file_changed");
     case "vault_full":
-      return text("upload.vault_full");
+      return text("upload.no_room");
     case "too_many_files":
       return text("upload.too_many_open");
     default:

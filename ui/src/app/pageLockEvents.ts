@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { hashKey, type QueryClient } from "@tanstack/react-query";
 import { onClearFault } from "../api/openedData";
 import { chooseLanguage } from "../i18n/language";
 import { switchLanguage } from "../i18n/switchLanguage";
@@ -8,6 +8,7 @@ import {
   isLoggedIn,
   isLoggedOut,
   isPageLocked,
+  isPageOpen,
   lockPage,
 } from "../session/lockPage";
 import { dropPendingFiles } from "../session/pendingFiles";
@@ -24,6 +25,8 @@ import { PAGES } from "./pages";
 import { readPreference, readTheme, switchTheme } from "./preferences";
 import { meQuery } from "./startQueries";
 import { keepEndReason, userOf } from "./vaultTimes";
+
+const ME_HASH = hashKey(meQuery.queryKey);
 
 function isForEverybody(path: string): boolean {
   return PAGES.some((page) => page.needs === "A" && isPathOf(page.path, path));
@@ -48,6 +51,23 @@ function leave(client: QueryClient): void {
   // The logout of the other tab may still run. With this reason, the welcome page stays and does not poll.
   keepStartReason("LOGIN_ENDED");
   openPath("/welcome");
+}
+
+/**
+ * All tabs have one login. When the mark of the login changes, another person has logged in, or the same
+ * person again, and this page never heard of a lock. What it holds of the open vault goes at once, and it
+ * reads it again with the login of now. The files that wait have their own guard (session/fileOwner.ts).
+ */
+function watchLogin(client: QueryClient): () => void {
+  let known: string | undefined;
+  return client.getQueryCache().subscribe(({ query }) => {
+    if (query.queryHash !== ME_HASH) return;
+    const mark = client.getQueryData(meQuery.queryKey)?.loginMark;
+    if (mark === undefined || mark === known) return;
+    const isOther = known !== undefined;
+    known = mark;
+    if (isOther) clearPage(client, () => undefined);
+  });
 }
 
 function showPreferences(): void {
@@ -77,6 +97,9 @@ export function listenForLocks(client: QueryClient): () => void {
         void client.invalidateQueries({ queryKey: meQuery.queryKey });
         break;
       case "opened":
+        // This tab knows of no lock, so it has missed one. The person who unlocked can be another one: what
+        // the page holds of the open vault goes, and the page reads it again with the login of now.
+        if (isPageOpen(client)) clearPage(client, () => undefined);
         // The cookie belongs to the browser, so one unlock opens all tabs.
         endPageLock();
         void client.invalidateQueries({ queryKey: meQuery.queryKey });
@@ -103,10 +126,12 @@ export function listenForLocks(client: QueryClient): () => void {
   // Keeps the class of the fault in memory, and nothing of its message. No screen shows it.
   onClearFault(ROOT_HANDLERS.onCaughtError);
   const end = onTabMessage(hear);
+  const endLogin = watchLogin(client);
   window.addEventListener("pagehide", hide);
   window.addEventListener("pageshow", show);
   return () => {
     end();
+    endLogin();
     window.removeEventListener("pagehide", hide);
     window.removeEventListener("pageshow", show);
   };

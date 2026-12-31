@@ -371,3 +371,7 @@ msgstr "Ist es ein älteres Papier? Nehmen Sie das neueste."
 #. js-lingui-explicit-id
 msgid "fresh.not_affected"
 msgstr "Ihr Tresor und Ihre Dokumente sind nicht betroffen."
+
+#. js-lingui-explicit-id
+msgid "unlock.files_wait"
+msgstr "{count, plural, one {# Datei wartet} other {# Dateien warten}} auf das Senden. Nach dem Entsperren geht es weiter."
