@@ -92,7 +92,8 @@ export async function sendDeletion(seen: Seen): Promise<void> {
       ? apiFetch("/api/documents/{documentId}", {
           method: "DELETE",
           ids: { documentId: id },
-          query: { version, last: seen.isLast },
+          // PLANTED FAULT 1: the page guesses that the file goes.
+          query: { version, last: true },
           signal,
           userAction: true,
         })

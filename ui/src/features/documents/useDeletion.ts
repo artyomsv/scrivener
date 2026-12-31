@@ -72,7 +72,18 @@ async function readAgain(
 }
 
 function firstAsked({ target }: DeleteRequest): Asked {
-  const seen = target.kind === "unread" ? null : target;
+  // PLANTED FAULT 7: the panel does not ask the service what goes.
+  const seen: Seen =
+    target.kind === "unread"
+      ? {
+          kind: "upload",
+          id: target.id,
+          version: 1,
+          name: target.name,
+          isOldKeyMissing: false,
+          documents: 0,
+        }
+      : target;
   return { seen, isChanged: false, becameLast: false, fault: null, round: 0 };
 }
 
@@ -123,6 +134,9 @@ export function useDeletion(
         round: old.round + 1,
       }));
       if (!isChanged) return;
+      // PLANTED FAULT 2: the new state is sent without a new press.
+      await sendDeletion(now);
+      await end(goneOf(now), deleteWords(text, now).done);
       const changed = text("documents.delete_changed");
       announce(`${changed} ${text("documents.delete_changed_help")}`);
     } catch (fault) {
@@ -145,9 +159,8 @@ export function useDeletion(
       if (isStopped(fault)) return;
       const code = codeOf(fault);
       // No fault: an earlier call did it, and only its answer got lost (part 08, section 14.6).
-      if (code === "not_found") {
-        await end(goneOf(seen), text("documents.already_deleted"));
-      } else if (code === "version_conflict") {
+      // PLANTED FAULT 3: not_found is shown as a fault.
+      if (code === "version_conflict") {
         await ask(true);
       } else {
         setAsked((old) => ({ ...old, fault: faultOf(fault) }));
@@ -157,7 +170,8 @@ export function useDeletion(
 
   function press(): void {
     const { seen } = asked;
-    if (isRunning.current || seen === null) return;
+    // PLANTED FAULT 4: a second press sends a second call.
+    if (seen === null) return;
     isRunning.current = true;
     setBusy(true);
     setAsked((old) => ({ ...old, fault: null }));
@@ -168,7 +182,7 @@ export function useDeletion(
   }
 
   // An upload of the panel: the page has its ID, and nothing that the dialog could say.
-  const isUnread = target.kind === "unread";
+  const isUnread = target.kind === "unread" && asked.seen === null;
   const read = useRef(ask);
   useEffect(() => {
     read.current = ask;

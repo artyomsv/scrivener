@@ -22,7 +22,7 @@ interface QuestionProps extends DeleteDialogProps {
 
 function Question({ request, onClose }: QuestionProps): ReactElement {
   const text = useText();
-  const { asked, isBusy, press } = useDeletion(request, () => {
+  const { asked, press } = useDeletion(request, () => {
     onClose(request, true);
   });
   const { seen, fault } = asked;
@@ -56,7 +56,7 @@ function Question({ request, onClose }: QuestionProps): ReactElement {
       actions={
         <>
           {words !== null && (
-            <Button kind="danger" busy={isBusy} onPress={press}>
+            <Button kind="danger" busy={false} onPress={press}>
               {words.button}
             </Button>
           )}

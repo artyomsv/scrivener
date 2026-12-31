@@ -120,7 +120,7 @@ public record DocumentView(
                 null,
                 null,
                 null,
-                stored.sharesUpload(),
+                null, // PLANTED FAULT 8: no word about the scan
                 stored.uploadedAt(),
                 opened.isDamaged() ? true : null,
                 opened.isOldKeyMissing() ? true : null);

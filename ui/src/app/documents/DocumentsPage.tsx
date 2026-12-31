@@ -71,17 +71,14 @@ function useDeleting(pageState: number): Deleting {
   const [askedIn, setAskedIn] = useState(pageState);
   const [gone, setGone] = useState<DeleteRequest | null>(null);
   if (askedIn !== pageState) {
+    // PLANTED FAULT 5: the dialog stays after another login.
     setAskedIn(pageState);
-    setRequest(null);
     setGone(null);
   }
   useEffect(() => {
     if (gone === null) return undefined;
-    gone.onGone();
-    // The dialog gives the focus back to its opener a moment later. That one is gone, so nothing has it.
-    const timer = setTimeout(() => {
-      if (document.activeElement === document.body) gone.onGone();
-    }, FOCUS_BACK_MILLISECONDS);
+    // PLANTED FAULT 6: the focus gets no place after a deletion.
+    const timer = setTimeout(() => undefined, FOCUS_BACK_MILLISECONDS);
     return () => {
       clearTimeout(timer);
     };
