@@ -83,10 +83,13 @@ final class ScanOutcome {
                     : Optional.empty();
         }
         return isReading(upload, jobId)
-                ? Optional.of(ended(
-                        upload,
-                        code == FailureCode.FILE_DAMAGED ? ReadingState.BLOCKED : ReadingState.FAILED,
-                        code))
+                ? Optional.of(
+                        ended(
+                                upload,
+                                code == FailureCode.FILE_DAMAGED
+                                        ? ReadingState.BLOCKED
+                                        : ReadingState.FAILED,
+                                code))
                 : Optional.empty();
     }
 
@@ -115,6 +118,6 @@ final class ScanOutcome {
      * Not so for a job that ends late: the person has started a new one, or the reading is over.
      */
     private static boolean isReading(UploadContentV1 upload, UUID jobId) {
-        return jobId != null;
+        return upload.readingState() != null && jobId != null;
     }
 }
