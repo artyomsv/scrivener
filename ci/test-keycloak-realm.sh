@@ -263,6 +263,7 @@ browse() { # curl option..., address
   local result back="https://app.localhost:8443/api/auth/callback?"
   result=$(ask --location --max-redirs 5 --cookie "$work/cookies" --cookie-jar "$work/cookies" \
     -A "$phone" -o "$work/page" -w '%{http_code} %{url_effective}' "$@" 2>/dev/null) || true
+  printf '%s' "$result" >"$work/answer"
   if [[ $result == *" $back"* ]]; then
     if [[ $result =~ [?\&]code= ]]; then
       echo "code for the app"
@@ -282,8 +283,8 @@ browse() { # curl option..., address
   fi
 }
 
-login_page() { # curl option... that changes the request
-  rm -f "$work/cookies"
+login_page() { # curl option... that changes the request. With "keep", the browser is the same as before
+  if [[ -z ${keep:-} ]]; then rm -f "$work/cookies"; fi
   browse --get -d client_id=docvault-web -d response_type=code -d scope=openid -d state=TEST \
     --data-urlencode "redirect_uri=${redirect:-https://app.localhost:8443/api/auth/callback}" "$@" \
     "$address/realms/docvault/protocol/openid-connect/${page:-auth}"
@@ -305,6 +306,11 @@ one_time_code() { # reads the key from the last page, as an app does with the pi
     process.stdout.write(String(number % 1000000).padStart(6, "0"));' "$work/page"
 }
 
+send_second_factor() { # one-time code. The key of the set-up comes from the last page
+  sed -nE 's/.*name="totpSecret" value="([^"]+)".*/\1/p' "$work/page" | tr -d '\n' >"$work/totp-secret"
+  send_form --data-urlencode "totpSecret@$work/totp-secret" -d "totp=$1" -d userLabel=TEST
+}
+
 test_login() {
   local pkce=(-d "code_challenge=$(printf TEST | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')" -d code_challenge_method=S256)
   local password=(--data-urlencode "password@$work/secrets/password") key
@@ -322,13 +328,55 @@ test_login() {
   same "login: the right password alone opens nothing" "set-up of the second factor" \
     "$(send_form -d username=test-user-2 "${password[@]}")"
   key=$(one_time_code)
-  sed -nE 's/.*name="totpSecret" value="([^"]+)".*/\1/p' "$work/page" | tr -d '\n' >"$work/totp-secret"
-  same "login: password and one-time code open it" "code for the app" \
-    "$(send_form --data-urlencode "totpSecret@$work/totp-secret" -d "totp=$key" -d userLabel=TEST)"
+  same "login: password and one-time code open it" "code for the app" "$(send_second_factor "$key")"
   login_page "${pkce[@]}" >/dev/null
   same "login: the next one asks for the one-time code" "form for the one-time code" \
     "$(send_form -d username=test-user-2 "${password[@]}")"
   same "login: the same one-time code does not work again" "form for the one-time code" "$(send_form -d "otp=$key")"
+}
+
+# The names of the cookies that the browser still has in more than one minute, with their end. A session
+# cookie has the end 0. KC_AUTH_SESSION_HASH lives one minute from the login page on, so it is never here.
+cookies() {
+  awk -F '\t' -v now="$(date +%s)" 'NF >= 7 && ($5 == 0 || $5 > now + 60) {
+    print $6 " " ($5 == 0 ? "until the browser closes" : int(($5 - now) / 3600 + 0.5) " h") }' "$work/cookies" |
+    LC_ALL=C sort | paste -sd , -
+}
+
+login_id_in_cookie() { # AUTH_SESSION_ID is the ID and its signature in base64url, then the name of the server
+  awk -F '\t' '$6 == "AUTH_SESSION_ID" { print $7 }' "$work/cookies" |
+    jq -Rr 'split(".")[0] | gsub("-"; "+") | gsub("_"; "/") | @base64d | split(".")[0]'
+}
+
+# The privacy page of the app says which cookie stays after the logout, and that a login stores no language.
+test_logout() {
+  local app=https://app.localhost:8443 verifier sid
+  verifier=$(openssl rand -hex 32)
+  local pkce=(-d "code_challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')" -d code_challenge_method=S256)
+  login_page "${pkce[@]}" -d ui_locales=en >/dev/null
+  send_form -d username=test-user-1 --data-urlencode "password@$work/secrets/password" >/dev/null
+  same "logout: a person is logged in" "code for the app" "$(send_second_factor "$(one_time_code)")"
+  same "logout: the cookies of an open login" \
+    "AUTH_SESSION_ID until the browser closes,KEYCLOAK_IDENTITY until the browser closes,KEYCLOAK_SESSION 10 h" "$(cookies)"
+  # Without this action, Keycloak never writes a language to a person, also not after a choice.
+  same "login: the realm has no action that stores a language for the person" "yes no" \
+    "$(admin /authentication/required-actions | jq -r 'map(.alias) | [any(. == "CONFIGURE_TOTP"), any(. == "update_user_locale")]
+      | map(if . then "yes" else "no" end) | join(" ")')"
+  sed -nE 's/.*[?&]code=([^&]+).*/\1/p' "$work/answer" | tr -d '\n' >"$work/code"
+  token docvault docvault-web oidc_web -d grant_type=authorization_code --data-urlencode "code@$work/code" \
+    -d "code_verifier=$verifier" --data-urlencode "redirect_uri=$app/api/auth/callback" | jq -j '.id_token // ""' >"$work/id-token"
+  sid=$(jq -Rr 'split(".")[1] // "" | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson? | .sid' "$work/id-token")
+  same "logout: Keycloak sends the browser back to the app" "302 $app/" \
+    "$(ask --cookie "$work/cookies" --cookie-jar "$work/cookies" -A "$phone" -o "$work/page" -w '%{http_code} %{redirect_url}' \
+      --get --data-urlencode "id_token_hint@$work/id-token" --data-urlencode "post_logout_redirect_uri=$app/" \
+      "$address/realms/docvault/protocol/openid-connect/logout")"
+  same "logout: only this cookie of Keycloak stays" "AUTH_SESSION_ID until the browser closes" "$(cookies)"
+  same "logout: it holds the ID of the ended login" "${sid:-no ID in the token}" "$(login_id_in_cookie)"
+  same "logout: it opens nothing" "form for the password" "$(keep=yes login_page "${pkce[@]}")"
+  # Our theme hides this choice (part 09, section 11.3). It shows that the search for cookies can find a language.
+  browse "$address$(grep -oE '(https://[^/"]+)?/realms/[^"]*kc_locale=en[^"]*' "$work/page" | head -n 1 | sed -E 's|^https://[^/]+||; s/&amp;/\&/g')" >/dev/null
+  same "login: only the hidden choice of Keycloak stores a language" yes \
+    "$(grep -q 'KEYCLOAK_LOCALE until the browser closes' <<<"$(cookies)" && echo yes || echo no)"
 }
 
 # Our page for the second factor stands in the place of this one. When Keycloak changes its page, read
@@ -474,6 +522,8 @@ plant_theme() {
   sed -i '3s/$/<b>TEST<\/b>/' "$bad/login/field.ftl"
   rm -r "$bad/login/resources"
   THEME=$bad KNOWN_PAGE=TEST FEATURES_OFF=persistent-user-sessions plant '.displayName = "docvault"
+    | .clients[0].attributes["post.logout.redirect.uris"] = "https://TEST.invalid/"
+    | .requiredActions += [{alias: "update_user_locale", name: "TEST", providerId: "update_user_locale", enabled: true, defaultAction: false, priority: 30}]
     | .browserSecurityHeaders.contentSecurityPolicy = "object-src '"'none'"';"' \
     "theme: the page that ours replaces is the one that we know" \
     "theme: our copy has only the change that we know" \
@@ -487,6 +537,10 @@ plant_theme() {
     "theme: Keycloak gives fonts/archivo-latin.woff2" \
     "theme: Keycloak gives img/favicon.svg" \
     "theme: the CSP is the one of Keycloak" \
+    "logout: Keycloak sends the browser back to the app" \
+    "logout: only this cookie of Keycloak stays" \
+    "logout: it opens nothing" \
+    "login: the realm has no action that stores a language for the person" \
     "Keycloak stores the address, the times, the browser, the system and the device of an open login"
 }
 
@@ -503,6 +557,7 @@ if [[ $started == yes ]]; then
   test_password_grant
   test_tokens
   test_login
+  test_logout
   test_theme
   test_older_realm
   test_accounts_right

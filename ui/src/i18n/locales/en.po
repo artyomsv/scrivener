@@ -1354,7 +1354,7 @@ msgstr "Your login on this device"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_cookie_how"
-msgstr "In an encrypted cookie: your name, your login name, the ID and the time of the login, and the proofs (tokens) of the login service. The login service also has its own cookies with IDs of your login. The logout deletes all of them"
+msgstr "In an encrypted cookie: your name, your login name, the ID and the time of the login, and the proofs (tokens) of the login service. The login service also has its own cookies with IDs of your login. The logout ends your login, but one cookie with the ID of the ended login stays. It opens nothing"
 
 #. js-lingui-explicit-id
 msgid "privacy.login_log"
@@ -1514,7 +1514,7 @@ msgstr "Your last unlocks and orders to the app"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_requests_time"
-msgstr "About 2 days"
+msgstr "About 2 days. Copies of the orders stay longer in the backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_files"
@@ -1586,7 +1586,7 @@ msgstr "Your login on this device"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_cookie_time"
-msgstr "Until you log out. If you do not: about 1 hour after your last use, and the cookies of the login service max 10 hours or until you close the browser"
+msgstr "Until you log out. If you do not: about 1 hour after your last use, and the cookies of the login service max 10 hours or until you close the browser. The cookie that stays after the logout: until you close the browser. A browser that opens your last pages again can keep it longer"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_browser"

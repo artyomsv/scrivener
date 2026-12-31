@@ -64,7 +64,7 @@ function DeleteQuestion({
         <>
           <p>
             The file, its text and its values are deleted. Backups keep locked
-            copies for max 35 days.
+            copies for max 35 days, or longer when the backup job stops.
           </p>
           <p>
             Text was sent to TEST AI Provider. Storage time there: not stored.

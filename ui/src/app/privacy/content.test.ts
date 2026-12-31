@@ -231,6 +231,41 @@ it("the row of the login cookie names what the token of the realm holds", () => 
   expect(german).not.toContain("Mail");
 });
 
+// ci/test-keycloak-realm.sh reads the cookies of the real login service before and after a logout.
+it("the page says which cookie stays after the logout, and how long", () => {
+  const english = textsOf("en");
+  const german = textsOf("de");
+  expect(english.get("privacy.stored_cookie_how")).toContain(
+    "one cookie with the ID of the ended login stays",
+  );
+  expect(german.get("privacy.stored_cookie_how")).toContain(
+    "ein Cookie mit der ID der beendeten Anmeldung bleibt",
+  );
+  expect(english.get("privacy.kept_cookie_time")).toContain(
+    "stays after the logout: until you close the browser",
+  );
+  expect(german.get("privacy.kept_cookie_time")).toContain(
+    "nach der Abmeldung bleibt: bis Sie den Browser schliessen",
+  );
+});
+
+it("a short time of data that each dump takes along names the backups", () => {
+  // The unlocks are in a table that no dump holds, the orders are not (V7, V9).
+  for (const id of [
+    "kept_events",
+    "kept_device",
+    "kept_log",
+    "kept_requests",
+  ]) {
+    expect(textsOf("en").get(`privacy.${id}_time`)).toMatch(
+      /Copies .*stay longer in the backups/,
+    );
+    expect(textsOf("de").get(`privacy.${id}_time`)).toMatch(
+      /Kopien .*bleiben länger in den Backups/,
+    );
+  }
+});
+
 it("a time that needs the backup job says that the job must end well", () => {
   // A job that runs and fails each day deletes nothing (part 09, section 20.2).
   for (const id of ["kept_backups_time", "kept_deletions_time"]) {

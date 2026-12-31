@@ -1319,7 +1319,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 
 ### P27 Account, `/settings/account` (FR-16, needs L)
 
-**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for max 35 days; text at the AI provider by its own rules), "Export first" (link to P26).
+**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for max 35 days, or longer when the backup job stops; text at the AI provider by its own rules), "Export first" (link to P26).
 
 ```mermaid
 flowchart TD
@@ -1430,7 +1430,7 @@ States: no document found: "No document fits your question. Add documents by han
 
 ### 14.6 `D-DELETE` (FR-10)
 
-Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and its values are deleted. Backups keep locked copies for max 35 days." The button says "Delete document", not "OK".
+Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and its values are deleted. Backups keep locked copies for max 35 days, or longer when the backup job stops." The button says "Delete document", not "OK".
 
 | Case | Extra |
 |---|---|
@@ -1448,10 +1448,10 @@ Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and 
 
 | What goes | The dialog says | The call |
 |---|---|---|
-| A document that has its file alone (`sharesUpload` is false). "The file" is the uploaded original | "The file, its text and its values are deleted. Backups keep locked copies for max 35 days." (de: "Die Datei, ihr Text und ihre Werte werden gelöscht. Backups behalten gesperrte Kopien höchstens 35 Tage.") | `last=true` |
-| One document of a scan with others (`sharesUpload` is true) | "The document, its text and its values are deleted. Backups keep locked copies for max 35 days." and "The original scan stays until its last document is deleted." (de: "Der Original-Scan bleibt, bis sein letztes Dokument gelöscht ist.") | `last=false` |
-| An upload without a document | "The file is deleted. It never became a document. Backups keep locked copies for max 35 days." (de: "Die Datei wird gelöscht. Sie ist nie ein Dokument geworden. …") The button says "Delete file" | `documents=0` |
-| An upload with documents | "The file and its 2 documents are deleted, with their texts and their values. Backups keep locked copies for max 35 days." For one: "The file and its document are deleted, with its text and its values." The button says "Delete file and 2 documents" | `documents=2` |
+| A document that has its file alone (`sharesUpload` is false). "The file" is the uploaded original | "The file, its text and its values are deleted. Backups keep locked copies for max 35 days, or longer when the backup job stops." (de: "Die Datei, ihr Text und ihre Werte werden gelöscht. Backups behalten gesperrte Kopien höchstens 35 Tage, oder länger, wenn der Backup-Auftrag stoppt.") | `last=true` |
+| One document of a scan with others (`sharesUpload` is true) | "The document, its text and its values are deleted. Backups keep locked copies for max 35 days, or longer when the backup job stops." and "The original scan stays until its last document is deleted." (de: "Der Original-Scan bleibt, bis sein letztes Dokument gelöscht ist.") | `last=false` |
+| An upload without a document | "The file is deleted. It never became a document. Backups keep locked copies for max 35 days, or longer when the backup job stops." (de: "Die Datei wird gelöscht. Sie ist nie ein Dokument geworden. …") The button says "Delete file" | `documents=0` |
+| An upload with documents | "The file and its 2 documents are deleted, with their texts and their values. Backups keep locked copies for max 35 days, or longer when the backup job stops." For one: "The file and its document are deleted, with its text and its values." The button says "Delete file and 2 documents" | `documents=2` |
 | A record with `oldKeyMissing` | Before the text: "This cannot be read now. The operator can perhaps still save it. If you delete it, nobody can save it any more." (de: "Das kann im Moment nicht gelesen werden. Der Betreiber kann es vielleicht noch retten. Wenn Sie es löschen, kann es niemand mehr retten.") | as above |
 | A record that does not open | The heading is "Delete this document?" or "Delete this file?". For a damaged one, first: "This cannot be read, so nobody knows its name." (de: "Das ist nicht lesbar, deshalb kennt niemand seinen Namen.") | as above |
 

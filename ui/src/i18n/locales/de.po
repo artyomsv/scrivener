@@ -1354,7 +1354,7 @@ msgstr "Ihre Anmeldung auf diesem Gerät"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_cookie_how"
-msgstr "In einem verschlüsselten Cookie: Ihr Name, Ihr Anmeldename, die ID und die Zeit der Anmeldung und die Nachweise (Tokens) des Anmeldedienstes. Der Anmeldedienst hat auch eigene Cookies mit IDs Ihrer Anmeldung. Die Abmeldung löscht sie alle"
+msgstr "In einem verschlüsselten Cookie: Ihr Name, Ihr Anmeldename, die ID und die Zeit der Anmeldung und die Nachweise (Tokens) des Anmeldedienstes. Der Anmeldedienst hat auch eigene Cookies mit IDs Ihrer Anmeldung. Die Abmeldung beendet Ihre Anmeldung, aber ein Cookie mit der ID der beendeten Anmeldung bleibt. Es öffnet nichts"
 
 #. js-lingui-explicit-id
 msgid "privacy.login_log"
@@ -1514,7 +1514,7 @@ msgstr "Ihre letzten Entsperrungen und Aufträge an die App"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_requests_time"
-msgstr "Etwa 2 Tage"
+msgstr "Etwa 2 Tage. Kopien der Aufträge bleiben länger in den Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_files"
@@ -1586,7 +1586,7 @@ msgstr "Ihre Anmeldung auf diesem Gerät"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_cookie_time"
-msgstr "Bis Sie sich abmelden. Wenn Sie es nicht tun: etwa 1 Stunde nach der letzten Nutzung, und die Cookies des Anmeldedienstes höchstens 10 Stunden oder bis Sie den Browser schliessen"
+msgstr "Bis Sie sich abmelden. Wenn Sie es nicht tun: etwa 1 Stunde nach der letzten Nutzung, und die Cookies des Anmeldedienstes höchstens 10 Stunden oder bis Sie den Browser schliessen. Das Cookie, das nach der Abmeldung bleibt: bis Sie den Browser schliessen. Ein Browser, der Ihre letzten Seiten wieder öffnet, kann es länger behalten"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_browser"

@@ -25,7 +25,8 @@ import {
 
 const TAGS = { tag: ["@pr", "@FR-10"] };
 
-const BACKUPS = "Backups keep locked copies for max 35 days.";
+const BACKUPS =
+  "Backups keep locked copies for max 35 days, or longer when the backup job stops.";
 const LAST = `The file, its text and its values are deleted. ${BACKUPS}`;
 const STAYS = "The original scan stays until its last document is deleted.";
 const GOES =
