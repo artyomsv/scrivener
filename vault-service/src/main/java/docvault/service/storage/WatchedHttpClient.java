@@ -71,7 +71,7 @@ final class WatchedHttpClient implements SdkHttpClient {
         /** The answer comes, but the write goes on. */
         private HttpExecuteResponse leave() throws IOException {
             java.util.concurrent.FutureTask<HttpExecuteResponse> task =
-                    new java.util.concurrent.FutureTask<>(request::call);
+                    new java.util.concurrent.FutureTask<>(request);
             Thread.ofPlatform().daemon().start(task);
             while (true) {
                 try {
