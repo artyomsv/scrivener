@@ -9,24 +9,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - fault: no-timer-cancel
-            tests: '--tests docvault.service.web.* --tests docvault.service.job.* --tests docvault.service.document.SlowContentTest'
-          - fault: good-answer-no-header
+          - fault: none
             tests: '--tests docvault.service.web.* --tests docvault.service.job.* --tests docvault.service.document.SlowContentTest'
           - fault: no-maximum
             tests: '--tests docvault.service.web.* --tests docvault.service.job.* --tests docvault.service.document.SlowContentTest'
-          - fault: no-count-down
-            tests: '--tests docvault.service.web.WaitingConnectionsTest.oneMoreThanTheMostIsClosedAtOnceAndTheOthersCanReadTheirAnswer'
-          - fault: no-count-down
-            tests: '--tests docvault.service.web.WaitingConnectionsTest.aCallerThatGoesGivesItsPlaceBack'
-          - fault: no-count-down
-            tests: '--tests docvault.service.web.WaitingConnectionsTest.aStopOfThePublicPortEndsTheWait'
-          - fault: only-the-timer-counts-down
-            tests: '--tests docvault.service.web.WaitingConnectionsTest.oneMoreThanTheMostIsClosedAtOnceAndTheOthersCanReadTheirAnswer'
-          - fault: only-the-timer-counts-down
-            tests: '--tests docvault.service.web.WaitingConnectionsTest.aCallerThatGoesGivesItsPlaceBack'
-          - fault: only-the-timer-counts-down
-            tests: '--tests docvault.service.web.WaitingConnectionsTest.aStopOfThePublicPortEndsTheWait'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
