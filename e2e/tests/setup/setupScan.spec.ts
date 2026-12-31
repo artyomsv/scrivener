@@ -118,12 +118,14 @@ test(
     // The start file runs already. A link to it makes WebKit load it a second time, and WebKit writes
     // a line about it 3 seconds later, when this test is over.
     const again = await page.evaluate(() => {
-      const start = document.querySelector<HTMLScriptElement>(
-        "script[type=module]",
-      )?.src;
-      if (start === undefined) throw new Error("No start file");
-      return [...document.querySelectorAll("link")].filter(
-        ({ href }) => href === start,
+      const starts = [...document.scripts]
+        .filter(({ type }) => type === "module")
+        .map(({ src }) => src);
+      if (starts.length === 0) throw new Error("No start file");
+      // Vite puts its links into the head.
+      return [...document.head.children].filter(
+        (element) =>
+          element instanceof HTMLLinkElement && starts.includes(element.href),
       ).length;
     });
     expect(again).toBe(0);
