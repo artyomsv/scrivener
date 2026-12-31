@@ -13,6 +13,9 @@ enum LoginDeletionFault {
     /** The certificate is not trusted, or the server speaks no TLS. */
     TLS,
 
+    /** The file is gone since the start, or holds no good secret now. Nothing was sent. */
+    SECRET_NOT_VALID,
+
     /** This realm does not take the secret of our client. */
     CLIENT_REFUSED,
 

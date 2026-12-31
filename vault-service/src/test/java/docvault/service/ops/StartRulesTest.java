@@ -74,7 +74,9 @@ class StartRulesTest {
                 "https://id.example/realms/docvault",
                 "https://localhost:8444/realms/docvault",
                 "https://[::1]:8444/realms/TEST-realm",
-                "https://app.example/test-id/realms/docvault"
+                "https://app.example/test-id/realms/docvault",
+                "https://127.0.0.1:65535/realms/docvault",
+                "https://id.example/realms/..docvault"
             })
     void theAddressOfTheLoginNamesARealm(String address) {
         assertTrue(StartRules.isRealm(address));
@@ -94,6 +96,15 @@ class StartRulesTest {
                 "https://id.example/realms/docvault#a",
                 "https://user@id.example/realms/docvault",
                 "https://id.example//realms/docvault",
+                "https://id.example:a:b/realms/docvault",
+                "https://id.example:0/realms/docvault",
+                "https://id.example:65536/realms/docvault",
+                "https://id.example:99999999999/realms/docvault",
+                "https://-/realms/docvault",
+                "https://[::1/realms/docvault",
+                "https://id.example/realms/.",
+                "https://id.example/realms/..",
+                "https://id.example/../realms/docvault",
                 "https://id.example/realms/docvault\n"
             })
     void anotherAddressOfTheLoginIsRefused(String address) {

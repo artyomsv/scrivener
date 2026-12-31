@@ -32,11 +32,15 @@ public class AccountsSecret {
         return found.length > 0;
     }
 
-    /** The caller overwrites the array after the use. */
+    /**
+     * The caller overwrites the array after the use.
+     *
+     * @throws LoginDeletionException when the file is gone since the start, or not good now
+     */
     byte[] bytes() {
         byte[] found = read();
         if (found.length == 0) {
-            throw new IllegalStateException("the file has changed after the start check");
+            throw new LoginDeletionException(LoginDeletionFault.SECRET_NOT_VALID);
         }
         return found;
     }

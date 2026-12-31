@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.SSLContext;
 import org.eclipse.microprofile.config.ConfigProvider;
 
@@ -15,11 +16,14 @@ import org.eclipse.microprofile.config.ConfigProvider;
 public class TestLoginDeletion {
 
     private final LoginDeletion logins;
+    private final AccountsSecret secret;
     private final SSLContext trust;
 
     @Inject
-    TestLoginDeletion(LoginDeletion logins, TlsConfigurationRegistry certificates) {
+    TestLoginDeletion(
+            LoginDeletion logins, AccountsSecret secret, TlsConfigurationRegistry certificates) {
         this.logins = logins;
+        this.secret = secret;
         this.trust = LoginDeletion.trust(certificates);
     }
 
@@ -32,17 +36,43 @@ public class TestLoginDeletion {
         return delete(with(secret, trust), sub);
     }
 
+    /** The change comes before the question with this number. The first one asks for the token. */
+    public String deleteWithChange(String sub, int question, Runnable change) {
+        LoginServer server = new TrustedLoginServer(trust);
+        AtomicInteger asked = new AtomicInteger();
+        LoginDeletion changed =
+                new LoginDeletion(
+                        realm(),
+                        secret::bytes,
+                        request -> {
+                            if (asked.incrementAndGet() == question) {
+                                change.run();
+                            }
+                            return server.send(request);
+                        });
+        return delete(changed, sub);
+    }
+
+    /** The right secret and our CA, but the certificate is for "localhost". */
+    public String deleteAtAnotherName(String sub) {
+        String other = realm().replace("//localhost:", "//127.0.0.1:");
+        return delete(new LoginDeletion(other, secret::bytes, new TrustedLoginServer(trust)), sub);
+    }
+
     /** The CAs of Java do not know the test certificate. */
     public String deleteWithoutOurCa(String sub, SSLContext other) {
         return delete(with("TEST-not-sent", other), sub);
     }
 
     private static LoginDeletion with(String secret, SSLContext trust) {
-        String realm = ConfigProvider.getConfig().getValue("docvault.login.url", String.class);
         return new LoginDeletion(
-                realm,
+                realm(),
                 () -> secret.getBytes(StandardCharsets.US_ASCII),
                 new TrustedLoginServer(trust));
+    }
+
+    private static String realm() {
+        return ConfigProvider.getConfig().getValue("docvault.login.url", String.class);
     }
 
     private static String delete(LoginDeletion logins, String sub) {

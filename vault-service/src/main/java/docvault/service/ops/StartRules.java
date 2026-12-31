@@ -3,6 +3,8 @@ package docvault.service.ops;
 import docvault.service.db.RoleRights;
 import docvault.service.db.RowSecurity;
 import docvault.service.db.SchemaAge;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +24,9 @@ final class StartRules {
     /** The paths of the realm and of its administration are made from it (section 11.1). */
     private static final Pattern REALM =
             Pattern.compile("https://[A-Za-z0-9.:\\[\\]-]+(?:/[\\w.~-]+)*/realms/[\\w.~-]+");
+
+    /** On the way to the server they would become another path. */
+    private static final Pattern DOTS = Pattern.compile(".*/\\.{1,2}(?:/.*)?");
 
     private static final int MAX_PORT = 65_535;
 
@@ -66,7 +71,21 @@ final class StartRules {
 
     /** Without TLS, each one on the way could read the secrets of our clients. */
     static boolean isRealm(String address) {
-        return REALM.matcher(address).matches();
+        return REALM.matcher(address).matches()
+                && !DOTS.matcher(address).matches()
+                && hasServer(address);
+    }
+
+    /** Java gives no host for an address that its client cannot call. */
+    private static boolean hasServer(String address) {
+        try {
+            URI server = new URI(address);
+            return server.getHost() != null
+                    && server.getPort() != 0
+                    && server.getPort() <= MAX_PORT;
+        } catch (URISyntaxException _) {
+            return false;
+        }
     }
 
     /** Without a login there is no cookie. With one, the default of Quarkus is not good enough. */

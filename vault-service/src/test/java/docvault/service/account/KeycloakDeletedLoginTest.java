@@ -104,12 +104,42 @@ class KeycloakDeletedLoginTest {
         assertEquals("gone", logins.delete(sub));
     }
 
+    /** Keycloak has given the token, and goes away before the next question. */
     @Test
-    void aWrongSecretAndAnUnknownCertificateDeleteNothing() throws Exception {
+    void whenKeycloakGoesAwayBeforeTheDeletionTheLoginStays() throws Exception {
+        String sub = sub(logIn("TEST-user-28"));
+
+        assertEquals(
+                List.of("unreachable", "other"),
+                List.of(
+                        deleteWhenItGoes(TestKeycloak.CLOSED, sub, 2),
+                        deleteWhenItGoes(TestKeycloak.WRONG, sub, 2)));
+
+        assertCanLogIn("TEST-user-28");
+    }
+
+    /** Keycloak has said "not permitted". The question for the right and the second deletion fail. */
+    @Test
+    void whenKeycloakGoesAwayBeforeTheProofNobodySaysGone() throws Exception {
+        String sub = sub(logIn("TEST-user-29"));
+        assertEquals("gone", logins.delete(sub));
+
+        assertEquals(
+                List.of("unreachable", "unreachable"),
+                List.of(
+                        deleteWhenItGoes(TestKeycloak.CLOSED, sub, 3),
+                        deleteWhenItGoes(TestKeycloak.CLOSED, sub, 4)));
+
+        assertEquals("gone", logins.delete(sub));
+    }
+
+    @Test
+    void aWrongSecretAndAWrongCertificateDeleteNothing() throws Exception {
         String sub = sub(logIn("TEST-user-27"));
 
         assertEquals("client_refused", logins.deleteWithSecret(sub, "TEST-wrong-secret"));
         assertEquals("tls", logins.deleteWithoutOurCa(sub, SSLContext.getDefault()));
+        assertEquals("tls", logins.deleteAtAnotherName(sub));
 
         assertCanLogIn("TEST-user-27");
     }
@@ -117,6 +147,15 @@ class KeycloakDeletedLoginTest {
     private String deleteWhile(String away, String sub) {
         wayToKeycloak.accept(away);
         return logins.delete(sub);
+    }
+
+    /** Afterwards Keycloak is there again. */
+    private String deleteWhenItGoes(String away, String sub, int question) {
+        try {
+            return logins.deleteWithChange(sub, question, () -> wayToKeycloak.accept(away));
+        } finally {
+            wayToKeycloak.accept(TestKeycloak.OPEN);
+        }
     }
 
     private static void assertCanLogIn(String name) throws Exception {

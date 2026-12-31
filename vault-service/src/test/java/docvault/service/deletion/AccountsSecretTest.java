@@ -44,7 +44,18 @@ class AccountsSecretTest {
         AccountsSecret secret = of(text);
 
         assertFalse(secret.isValid());
-        assertThrows(IllegalStateException.class, secret::bytes);
+        assertHasACode(secret);
+    }
+
+    /** So the task of the deletion waits with a code, as for each other fault. */
+    @Test
+    void aFileThatIsGoneAfterTheStartHasACode() throws IOException {
+        AccountsSecret secret = of(SHORTEST);
+        assertTrue(secret.isValid());
+
+        Files.delete(folder.resolve("TEST-secret"));
+
+        assertHasACode(secret);
     }
 
     @Test
@@ -52,6 +63,11 @@ class AccountsSecretTest {
         Path nothing = folder.resolve("TEST-nothing");
 
         assertFalse(new AccountsSecret(() -> nothing).isValid());
+    }
+
+    private static void assertHasACode(AccountsSecret secret) {
+        LoginDeletionException refused = assertThrows(LoginDeletionException.class, secret::bytes);
+        assertEquals("secret_not_valid", refused.fault().toString());
     }
 
     private AccountsSecret of(String text) throws IOException {

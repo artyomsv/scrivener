@@ -78,7 +78,8 @@ class LoginDeletion {
     }
 
     /**
-     * After it the login is gone. It can run twice.
+     * After it the login is gone, except in the open cases of docs/spec/09, section 11.1. It can
+     * run twice.
      *
      * @throws LoginDeletionException when the login is perhaps still there
      */
@@ -156,8 +157,9 @@ class LoginDeletion {
     }
 
     /**
-     * Keycloak says "not permitted" for a user who is gone and also for a missing right. A new user
-     * without a name tells them apart: with the right only the form is wrong. It makes no user.
+     * Keycloak says "not permitted" for a user who is gone and also for a missing right. With the
+     * right, a new user without a name is only a wrong form. It makes no user. It proves only the
+     * right of this moment, and not that the login is gone.
      */
     private void checkRight(String token) {
         HttpRequest request =
