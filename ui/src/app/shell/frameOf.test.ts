@@ -25,12 +25,12 @@ const LETTERS: Record<string, FrameKind> = {
 /** The pages that differ from the others. */
 const SPECIAL: Record<string, string> = {
   P01: "wwwwwwww",
-  P02: "pspppppp",
+  P02: "sspppppp",
   P31: "pppppppp",
   // Nobody is sent away from "Page not found", so its buttons stay.
   P32: "pplllolp",
 };
-const OTHERS = "pslllolp";
+const OTHERS = "sslllolp";
 
 it.each(PAGES)("$pageId has the right frame in each state", (page) => {
   const row = SPECIAL[page.pageId] ?? OTHERS;
@@ -39,14 +39,9 @@ it.each(PAGES)("$pageId has the right frame in each state", (page) => {
   );
 });
 
-it.each(PAGES)(
-  "$pageId has buttons before the first answer only if it is for everybody",
-  (page) => {
-    const FINAL: Record<string, FrameKind> = {
-      P01: "welcome",
-      P31: "public",
-      P32: "public",
-    };
-    expect(frameOf(page, undefined, true)).toBe(FINAL[page.pageId] ?? "start");
-  },
-);
+it.each(PAGES)("$pageId has buttons around a screen that stays", (page) => {
+  const kind = page.pageId === "P01" ? "welcome" : "public";
+  expect(
+    [undefined, "ANONYMOUS"].map((state) => frameOf(page, state, false)),
+  ).toEqual([kind, kind]);
+});

@@ -17,18 +17,17 @@ const WITHOUT_OPEN_VAULT = ["NO_VAULT", "SETUP", "LOCKED", "CLOSING"];
 
 /**
  * The state is undefined as long as nobody knows the user. An unknown state gets no navigation.
- * isWaiting: the first answer about the user can still come, and no start screen is shown.
+ * isWaiting: the page can still go to another one. False: a start screen or "Page not found" stays.
  */
 export function frameOf(
   { pageId, needs }: Pick<Page, "pageId" | "needs">,
   appState: string | undefined,
-  isWaiting = false,
+  isWaiting = true,
 ): FrameKind {
   if (pageId === "P01") return "welcome";
   // An anonymous user goes to P01 from each page that is not for everybody.
-  const isMoving =
-    appState === undefined ? isWaiting : appState === "ANONYMOUS";
-  if (needs !== "A" && isMoving) return "start";
+  const hasNoPlace = appState === undefined || appState === "ANONYMOUS";
+  if (needs !== "A" && hasNoPlace && isWaiting) return "start";
   if (WITHOUT_NAVIGATION.includes(pageId)) return "public";
   if (appState === "OPEN") return "open";
   return WITHOUT_OPEN_VAULT.includes(appState ?? "") ? "locked" : "public";
