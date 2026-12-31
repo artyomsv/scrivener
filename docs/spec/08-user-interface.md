@@ -130,7 +130,7 @@ flowchart TD
 - A missing role shows "Page not found", not "Forbidden".
 - **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. A logout deletes the path. When a login ends by itself, the path stays in this tab, also when the next login is one of another person: then it can hold the ID of a record of the person before. The service answers 404 for it. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
 - **Reason for the welcome page.** The same file stores why the user comes to P01, because a logout is a page load by way of Keycloak: `LOGIN_ENDED`, `LOGGED_OUT` or `ACCOUNT_DELETED` (key `docvault.reason`). P01 reads it once and deletes it. Any other text is ignored. The reason is never in the address: else a foreign link could say "Your account is deleted."
-- **Reason for the unlock page.** The button "Lock now" of the error screen X4 loads the app again, so the same file stores why the vault is locked: `USER_LOCK` or `IDLE` (key `docvault.lock`). P03 reads it once and deletes it. Any other text is ignored.
+- **Reason for the unlock page.** The button "Lock now" of the error screen X4, and of X5 for the missing shell (section 2.4), loads the app again, so the same file stores why the vault is locked: `USER_LOCK` or `IDLE` (key `docvault.lock`). P03 reads it once and deletes it. Any other text is ignored.
 - **Focus.** At a change of the page, the heading gets the focus. On P03 the field for the vault code gets it, also on the first page, because it is the one task of the page.
 
 ### 2.4 Code splitting
@@ -139,7 +139,8 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 
 | Chunk | Content |
 |---|---|
-| `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the rows that name their own texts |
+| `start` | `app`, `api`, base primitives, P01, P04, P32, error screens, what watches and does the lock, and the texts of one language without those of the rows that name their own texts |
+| `shellParts` | What stands around a page for a person who is logged in: the navigation, the lock state button with its menu, "Lock everywhere" and `D-LOCK-WARNING`. Always loaded before the first page of this person (below) |
 | `unlock` | P03, the forms for the vault code and the recovery key. The form for the vault code is also a step of `D-LOCK-WARNING`. Its texts have an own chunk for each language |
 | `QrScanner` | The camera and the library that reads the QR code. Only a press loads it |
 | `setup` | P02, QR code, print sheet. Its texts have an own chunk for each language, and it also loads the texts of `unlock` |
@@ -155,6 +156,10 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 | `pack-ch-zh-tax-<lang>` | Texts of the pack |
 
 P04 is in `start`, because it is the first page after each unlock. When a chunk cannot be loaded (for example after an update of the app), the route boundary shows "A new version is available" with the button "Load again". It reloads once. It never reloads by itself, because unsaved input would be lost.
+
+The files of a chunk load at the same time, each program with `import()` and not with `<link rel="modulepreload">`: WebKit writes a warning to the console when nobody has used such a link a few seconds after the load of the page, and a person can open a chunk at any time.
+
+**The shell comes before the first page.** A person without a login needs none of `shellParts`, so it is not in `start`. When the first page needs a login, `app/main.tsx` asks for it as soon as the texts of the language are there. It asks `GET /api/me` even before the texts. As soon as the guard has chosen the page, `AppLayout` also asks for the file of this page, so the two files come at the same time and not one after the other. Two first pages of a logged-in person were measured on 31.12.2026, as a slow phone on three machines, against the shell in `start`: `/activity` with an open vault comes 3 to 9 ms later (of about 520 ms), and `/unlock` 0 to 6 ms later (of about 830 ms). The other pages of this person were not measured. `/welcome` comes 27 to 29 ms earlier. A browser without the needed functions (X6) asks for nothing of this. `AppLayout` asks for the file before each later page. No page of a logged-in person shows before it is there: until then the page says that it loads, and it has no button of the vault. The header is the one of section 6.2: on P02 it already has the language and the link to P31, and it stays when the file comes. So "Lock now", "Lock everywhere" and the warning never wait for a file when somebody needs them, and nobody has typed anything yet when the file is missing. A file that is not complete 30 s (T) after it was asked for counts as missing, also when its data still comes on a very slow line. Then the boundary of the root shows X5, here with "Lock now" too. It stays until "Load again", also when the file comes later. The button is there in each state: the state that the page knows can be old, or the server did not answer the last lock call. The lock at the end time, the lock of the other tabs and the lock call are in `start`. P01, P31 and P32 do not ask for the file as long as nobody is logged in, also not when P32 stands for an address with a wrong ID.
 
 ### 2.5 Error boundaries
 
@@ -485,8 +490,8 @@ Phone
 |---|---|
 | P01 | Only the name of the app. Its footer stands after `main` |
 | X7 | Nothing (section 14.7) |
-| P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
-| Any other page as long as nobody knows the user | Only the name of the app, without a link or a button. The page can still go to P01 or P03, and a button that goes away during a press does nothing. With a start screen (X1 to X3) or "Page not found": as in the row of P31 |
+| P02, P31, X1 to X4, X6, and X5 for the missing shell (section 2.4) | Name of the app, link to P31, language. P02 has it as soon as the user is known, also while the file of the shell is on its way |
+| Any other page as long as nobody knows the user or the file of the shell is on its way | Only the name of the app, without a link or a button. Without a known user, the page can still go to P01 or P03, and a button that goes away during a press does nothing. With a start screen (X1 to X3) or "Page not found": as in the row of P31 |
 | Any other page with `OPEN` | The whole navigation |
 | Any other page with `NO_VAULT`, `SETUP`, `LOCKED` or `CLOSING` | The navigation of the row "Locked or in set-up" |
 
@@ -500,7 +505,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 | State | What the user sees | Rule |
 |---|---|---|
-| **Start** | The frame with the name of the app. After 1 s (T): "The page is loading." with grey shapes and the progress sign (`Skeleton` with a title) | Until `/api/me` or the file of the page is there. A shorter wait shows nothing. After 10 s (T): "This takes longer than normal." |
+| **Start** | The frame with the name of the app. After 1 s (T): "The page is loading." with grey shapes and the progress sign (`Skeleton` with a title) | Until `/api/me`, the file of the shell and the file of the page are there. A shorter wait shows nothing. After 10 s (T): "This takes longer than normal." |
 | **Loading** | Grey shapes in the form of the content (`Skeleton`), after 200 ms (T). `aria-busy` on the region, one announcement "Loading" | Old data stays while new data loads. No full-page spinner |
 | **Empty** | One sentence why it is empty and one button for the next step (`EmptyState`) | "No data" and "no match for the filter" are two different texts |
 | **Error** | `ErrorPanel`: text by code, "Try again", request ID under "Details" | Only the part that failed. Typed input stays |
@@ -1460,7 +1465,7 @@ They have no own path. They replace the page and never show content.
 | X2 | `service_unavailable` at the start of the app. Later it is an error of the part that asked | "The service is not ready. Your data is not lost." Count down of `Retry-After`, Try again |
 | X3 | `login_service_unavailable` | "The login service does not answer." Try again |
 | X4 | Error in the program | "Something went wrong in this page." Load again, Lock now, Details (page ID, request ID, version) |
-| X5 | New version, old files are gone | "A new version is available." Load again |
+| X5 | New version, old files are gone | "A new version is available." Load again. When the missing file is the one of the shell, or it did not come in 30 s (section 2.4), also Lock now |
 | X6 | Browser without the needed functions (WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
 | X7 | The first files of the app do not come, or its program fails before the first page | In both languages: "The app does not load. Check your connection and load the page again. Your documents are not affected." (de: "Die App lädt nicht. Prüfen Sie Ihre Verbindung und laden Sie die Seite neu. Ihre Dokumente sind nicht betroffen.") One button "Load again" (de: "Neu laden") |
 
@@ -1552,6 +1557,7 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 - **Library:** Lingui 6, messages compiled at build time. It passes the CSP without `eval` (spike 1 and `ci/component-page.sh`). Second choice: i18next.
 - **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys. The folders `en` and `de` beside them hold the texts that come with their page: `unlockTexts.po`, `setupTexts.po`, `settingsTexts.po` and `documentsTexts.po`. A page and its texts load together, and a change of the language loads them again. A test finds a key that is used without its texts. Pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
+- **The texts of the other language do not come:** at once after a fault, or 10 s (T) after the press, the page says it in both languages: "The page cannot change the language now. Try it again." (de: "Die Seite kann die Sprache jetzt nicht wechseln. Versuchen Sie es noch einmal."). The text stands below the language buttons, in the header or in the footer. In the header the buttons do not move, so that a second press meets the same one. A screen reader hears each sentence in its language. When the person has gone to another page with these buttons before the 10 s end, that page shows the text. The page stays usable, keeps its language and stores no choice, else the next start would wait for the same texts. Texts that come later change nothing. The next press tries again with a second copy of the texts, because Chromium keeps a failed import. This is also so when two presses waited for the same copy. When both copies failed there, only a new load of the page helps. This text and X7 (section 14.7) are never there together: X7 stands only as long as the app shows no page, and the buttons are a part of a page.
 - **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `list.*` (tables and lists), `unit.*`.
 - **CI fails** if a key is missing in one language, if a code of README 10.3, 11.1, 11.2 or 18 has no text, or if a component has a fixed text.
 - **German:** Swiss spelling without `ß`, polite form "Sie", gender-neutral words where they are short. **English:** British spelling, simple words.
@@ -1721,7 +1727,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 
 | Item | Budget |
 |---|---|
-| `start` chunk with one language, compressed JavaScript | 200 kB. 187 kB on 26.12.2026, after the texts of `setup` and `unlock` left it (196 kB before) |
+| `start` chunk with one language, compressed JavaScript | 200 kB. 165 kB on 31.12.2026, after the shell of a logged-in person left it (199 kB before) |
 | Each other chunk, compressed | 60 kB; `setup` 80 kB because of the QR code |
 | All CSS, compressed | 40 kB |
 | Fonts | max 3 files, 150 kB, from our origin: Archivo (Latin with the width axis, more Latin letters without it) and Martian Mono (Latin) |
@@ -1736,7 +1742,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 | Page cleared after a lock | 1 s |
 | Polling | max 1 request per 3 s, 0 in a hidden tab |
 
-CI fails if a chunk is over its budget: `ui/scripts/checkBudgets.ts` reads each production build (T-PER-07). It counts with the gzip level of `web/nginx.conf`. The start is `theme.js`, the first module, all modules that it imports at once, and the larger of the two languages. The script also refuses a source map and a file without a hash in its name, except `index.html`, `theme.js` and the licence texts. The other numbers are measured in part 10 and reported, not guessed.
+CI fails if a chunk is over its budget: `ui/scripts/checkBudgets.ts` reads each production build (T-PER-07). It counts with the gzip level of `web/nginx.conf`. The start is `theme.js`, the first module, all modules that it imports at once, and the larger of the two languages. The script also refuses a source map and a file without a hash in its name, except `index.html`, `theme.js` and the licence texts. The build also prints how much each library and each folder of ours needs in the start, so a person sees early what fills it (`ui/scripts/startParts.ts`). These numbers are only a help: each part is compressed alone. The other numbers are measured in part 10 and reported, not guessed.
 
 ---
 

@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { MissingValue } from "../../design/domain/MissingValue";
 import type { ErrorTrace } from "../../design/errorTrace";
 import { Button } from "../../design/primitives/Button";
@@ -43,19 +43,14 @@ function SupportDetails({ trace }: { trace: ErrorTrace }): ReactElement {
   );
 }
 
-export interface ProgramErrorScreenProps {
-  trace: ErrorTrace;
-  onLoadAgain: () => void;
-  /** Rejects if the server did not lock the vault. */
-  onLock: () => Promise<void>;
+interface LockButton {
+  button: ReactElement;
+  /** Says that the lock did not work. */
+  notice: ReactElement | false;
 }
 
-/** X4 */
-export function ProgramErrorScreen({
-  trace,
-  onLoadAgain,
-  onLock,
-}: ProgramErrorScreenProps): ReactElement {
+/** "Lock now" of a screen without the shell. Its work rejects if the server did not lock the vault. */
+function useLockButton(onLock: () => Promise<void>): LockButton {
   const text = useText();
   const [lock, setLock] = useState<"idle" | "running" | "failed">("idle");
 
@@ -71,6 +66,35 @@ export function ProgramErrorScreen({
     );
   }
 
+  return {
+    button: (
+      <Button icon="lock" busy={lock === "running"} onPress={lockNow}>
+        {text("action.lock_now")}
+      </Button>
+    ),
+    notice: lock === "failed" && (
+      <NoticeBar tone="danger" title={text("screen.lock_failed")}>
+        {text("screen.lock_failed_help")}
+      </NoticeBar>
+    ),
+  };
+}
+
+export interface ProgramErrorScreenProps {
+  trace: ErrorTrace;
+  onLoadAgain: () => void;
+  /** Rejects if the server did not lock the vault. */
+  onLock: () => Promise<void>;
+}
+
+/** X4 */
+export function ProgramErrorScreen({
+  trace,
+  onLoadAgain,
+  onLock,
+}: ProgramErrorScreenProps): ReactElement {
+  const text = useText();
+  const { button, notice } = useLockButton(onLock);
   return (
     <Screen
       title={text("screen.program_error")}
@@ -80,18 +104,12 @@ export function ProgramErrorScreen({
           <Button kind="primary" icon="reload" onPress={onLoadAgain}>
             {text("action.load_again")}
           </Button>
-          <Button icon="lock" busy={lock === "running"} onPress={lockNow}>
-            {text("action.lock_now")}
-          </Button>
+          {button}
         </>
       }
       details={<SupportDetails trace={trace} />}
     >
-      {lock === "failed" && (
-        <NoticeBar tone="danger" title={text("screen.lock_failed")}>
-          {text("screen.lock_failed_help")}
-        </NoticeBar>
-      )}
+      {notice}
     </Screen>
   );
 }
@@ -99,8 +117,13 @@ export function ProgramErrorScreen({
 /** X5. Only a click loads the app again, because input that was not saved is lost then. */
 export function NewVersionScreen({
   onLoadAgain,
+  more,
+  children,
 }: {
   onLoadAgain: () => void;
+  /** A second button. */
+  more?: ReactNode;
+  children?: ReactNode;
 }): ReactElement {
   const text = useText();
   const [isLoading, setLoading] = useState(false);
@@ -109,19 +132,37 @@ export function NewVersionScreen({
       title={text("screen.new_version")}
       lead={text("screen.new_version_lead")}
       actions={
-        <Button
-          kind="primary"
-          icon="reload"
-          busy={isLoading}
-          onPress={() => {
-            setLoading(true);
-            onLoadAgain();
-          }}
-        >
-          {text("action.load_again")}
-        </Button>
+        <>
+          <Button
+            kind="primary"
+            icon="reload"
+            busy={isLoading}
+            onPress={() => {
+              setLoading(true);
+              onLoadAgain();
+            }}
+          >
+            {text("action.load_again")}
+          </Button>
+          {more}
+        </>
       }
-    />
+    >
+      {children}
+    </Screen>
+  );
+}
+
+/** X5 for the file of the shell. The vault can be open, so this screen has "Lock now" too. */
+export function MissingShellScreen({
+  onLoadAgain,
+  onLock,
+}: Omit<ProgramErrorScreenProps, "trace">): ReactElement {
+  const { button, notice } = useLockButton(onLock);
+  return (
+    <NewVersionScreen onLoadAgain={onLoadAgain} more={button}>
+      {notice}
+    </NewVersionScreen>
   );
 }
 

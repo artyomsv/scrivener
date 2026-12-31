@@ -1,7 +1,7 @@
 // Checks the production build in dist/. Exit code 1: a check is red.
 //
-//   node scripts/checkBuild.ts   index.html has no inline code, no file asks for the start file again,
-//                                and the app starts in each language while Node refuses to make code
+//   node scripts/checkBuild.ts   index.html has no inline code, no file asks for the start file again
+//                                or for a program with a link, and the app starts in each language while Node refuses to make code
 //                                from text, as the CSP does
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { inlineCode } from "./inlineCode.ts";
-import { preloadedFiles } from "./preloads.ts";
+import { loadsWithLink, preloadedFiles } from "./preloads.ts";
 
 const DIST = path.resolve(import.meta.dirname, "../dist");
 const NO_CODE_FROM_TEXT = "--disallow-code-generation-from-strings";
@@ -91,9 +91,11 @@ function checkPreloads(html: string): void {
   let lists = 0;
   for (const name of readdirSync(path.join(DIST, "assets"))) {
     if (!name.endsWith(".js")) continue;
-    const files = preloadedFiles(
-      readFileSync(path.join(DIST, "assets", name), "utf8"),
-    );
+    const code = readFileSync(path.join(DIST, "assets", name), "utf8");
+    if (loadsWithLink(code)) {
+      fail(`${name} loads programs early with a link, see scripts/preloads.ts`);
+    }
+    const files = preloadedFiles(code);
     if (files.length > 0) lists += 1;
     if (files.includes(start)) {
       fail(`${name} asks the browser to load the start file ${start} again`);
