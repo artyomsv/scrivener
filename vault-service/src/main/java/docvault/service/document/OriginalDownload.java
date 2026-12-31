@@ -38,7 +38,8 @@ final class OriginalDownload implements StreamingOutput {
     }
 
     @Override
-    public void write(OutputStream browser) throws IOException {
+    public void write(OutputStream answer) throws IOException {
+        OutputStream browser = new PacedOutput(answer);
         try (InputStream content = downloads.open(document, file)) {
             byte[] part = new byte[PART];
             long left = bytes;
