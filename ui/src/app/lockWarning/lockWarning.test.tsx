@@ -351,7 +351,8 @@ it("an answer that sets the clock back a little does not open it a second time",
 
 it("opens within a second after a sleep, in which the timers stood still", async () => {
   await open();
-  await goTo(12);
+  // Not at a full minute: there the page looks again in any case.
+  await goTo(12.2);
   vi.setSystemTime(13.5 * MINUTE);
   await act(() => vi.advanceTimersByTimeAsync(1_000));
   expect(dialog()?.textContent).toContain("in 2 minutes, because");

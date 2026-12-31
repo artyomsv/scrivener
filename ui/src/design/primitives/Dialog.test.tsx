@@ -1,7 +1,13 @@
 import { I18nProvider } from "@lingui/react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { type ReactElement, type ReactNode, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "../../i18n/i18n";
 import { renderWithText } from "../../test/renderWithText";
 import { AlertDialog } from "./AlertDialog";
@@ -371,6 +377,78 @@ describe("two dialogs", () => {
     show("");
     await waitFor(() => {
       expect(document.activeElement).toBe(opener);
+    });
+  });
+
+  describe("while the warning fades", () => {
+    let endFade: () => void;
+
+    beforeEach(() => {
+      // jsdom has no animations, so there a dialog is gone at once.
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      endFade = () => {
+        resolve(undefined);
+      };
+      vi.stubGlobal("CSSTransition", class {});
+      Object.defineProperty(HTMLElement.prototype, "getAnimations", {
+        configurable: true,
+        value: () => [{ playState: "running", finished: promise }],
+      });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+    });
+
+    /** The warning W opens above A and closes again, but it is still there. */
+    function closeEarly() {
+      const { show } = showTwo();
+      show("A");
+      const below = screen.getByRole("button", { name: "TEST button" });
+      below.focus();
+      show("AW");
+      expect(document.activeElement?.textContent).toBe("TEST W");
+      show("A");
+      expect(openNames()).toEqual(["TEST A", "TEST W"]);
+      return { show, below };
+    }
+
+    async function expectBack(below: HTMLElement): Promise<void> {
+      // The longest fade is 200 ms.
+      await new Promise((done) => {
+        setTimeout(done, 200);
+      });
+      await act(async () => {
+        endFade();
+        await Promise.resolve();
+      });
+      await waitFor(() => {
+        expect(openNames()).toEqual(["TEST A"]);
+        expect(document.activeElement).toBe(below);
+      });
+    }
+
+    it("the focus goes back at the end of the fade", async () => {
+      const { below } = closeEarly();
+      await expectBack(below);
+    });
+
+    it("one that opens again gets the focus again", async () => {
+      const { show, below } = closeEarly();
+      // Nothing holds the focus in the warning any more.
+      below.focus();
+      expect(document.activeElement).toBe(below);
+      show("AW");
+      expect(document.activeElement?.textContent).toBe("TEST W");
+      show("A");
+      await expectBack(below);
+    });
+
+    it("one that opens again with the focus in itself still knows the one below", async () => {
+      const { show, below } = closeEarly();
+      show("AW");
+      show("A");
+      await expectBack(below);
     });
   });
 
