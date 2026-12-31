@@ -526,7 +526,7 @@ msgstr "Ein technischer Fehler. Das Original ist sicher."
 
 #. js-lingui-explicit-id
 msgid "failure.cancelled"
-msgstr "Das Lesen wurde gestoppt. Das Original ist sicher."
+msgstr "Sie haben das Lesen gestoppt. Das Original ist sicher."
 
 #. js-lingui-explicit-id
 msgid "field_error.required"

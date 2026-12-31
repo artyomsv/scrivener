@@ -75,7 +75,6 @@ record ScanCheck(int maxPages, long maxPagePixels, Duration maxSignatureAge) {
     private static boolean isPlainNumber(BigDecimal side) {
         return side.signum() > 0
                 && side.precision() <= MAX_DIGITS
-                && side.scale() <= MAX_DIGITS
                 && side.scale() >= -MAX_DIGITS;
     }
 

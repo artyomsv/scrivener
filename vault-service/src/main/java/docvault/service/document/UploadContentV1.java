@@ -86,7 +86,6 @@ public record UploadContentV1(
 
         public Page {
             Objects.requireNonNull(width);
-            Objects.requireNonNull(height);
         }
 
         @Override
