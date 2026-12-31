@@ -92,12 +92,14 @@ times=1
 max_seconds=700
 end=$((SECONDS + max_seconds))
 red=0
-# Tests that change a global setting run alone, after the others.
+# Tests that change a global setting run alone, after the others. Each run deletes its folder with reports first,
+# so each has its own.
 for project in repeat repeat-serial; do
   left=$((end - SECONDS))
   [[ $left -gt 0 ]] || fail "$times runs need more than $max_seconds seconds on this machine. Make the tests faster or the change smaller"
   ci/browser-tests.sh "$ca" --config playwright.repeat.config.ts --project "$project" \
-    --workers 1 --repeat-each "$times" --reporter list --global-timeout "${left}000" --pass-with-no-tests "${patterns[@]}" || red=1
+    --workers 1 --repeat-each "$times" --reporter list --output "test-results/$project" \
+    --global-timeout "${left}000" --pass-with-no-tests "${patterns[@]}" || red=1
 done
 [[ $red -eq 0 ]] || echo "A new or changed browser test is unstable, broken or too slow (part 11, section 7.7)"
 exit "$red"
