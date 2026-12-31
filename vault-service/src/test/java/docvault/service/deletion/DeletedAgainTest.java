@@ -58,7 +58,7 @@ class DeletedAgainTest {
 
         restore(upload);
         assertEquals("2 4 15 2 0", test.counts(user));
-        for (String target : order.split(" ")) {
+        for (String target : List.of(order.split(" "))) {
             test.plan(user, DeletionTarget.valueOf(target), gone.get(target));
             test.run().round();
         }
