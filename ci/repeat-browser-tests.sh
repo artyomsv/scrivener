@@ -82,6 +82,14 @@ mapfile -d '' -t patterns < <(printf '%s\0' "${files[@]#e2e/}" | sed -z 's/[][\\
 times=$((repeats / parts))
 [[ $part -gt $((repeats % parts)) ]] || times=$((times + 1))
 echo "Part $part of $parts: each test runs $times of $repeats times"
+git worktree add --quiet --detach /tmp/base origin/master
+mkdir -p /tmp/start-times
+for each in "before /tmp/base" "after $PWD"; do
+  (cd "${each#* }/ui" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npx vite build --outDir "/tmp/start-times/${each%% *}" --emptyOutDir >/dev/null)
+done
+patterns=(start/startTimes)
+times=1
+max_seconds=700
 end=$((SECONDS + max_seconds))
 red=0
 # Tests that change a global setting run alone, after the others.
@@ -89,7 +97,7 @@ for project in repeat repeat-serial; do
   left=$((end - SECONDS))
   [[ $left -gt 0 ]] || fail "$times runs need more than $max_seconds seconds on this machine. Make the tests faster or the change smaller"
   ci/browser-tests.sh "$ca" --config playwright.repeat.config.ts --project "$project" \
-    --repeat-each "$times" --reporter list --global-timeout "${left}000" --pass-with-no-tests "${patterns[@]}" || red=1
+    --workers 1 --repeat-each "$times" --reporter list --global-timeout "${left}000" --pass-with-no-tests "${patterns[@]}" || red=1
 done
 [[ $red -eq 0 ]] || echo "A new or changed browser test is unstable, broken or too slow (part 11, section 7.7)"
 exit "$red"
