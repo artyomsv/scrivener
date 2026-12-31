@@ -14,7 +14,7 @@ import {
 } from "./documents.ts";
 import { makeVault } from "./newVault.ts";
 
-// The part of step 2d of the main path (part 11, section 6.3) with the real service: upload, list, download
+// The part of step 2d of the main path test (part 11, section 6.3; the ID is in open-tests.txt) with the real service: upload, list, download
 // with the same hash, and delete. "View" comes with the page of one document (P06), which is not built.
 
 /** The first bytes are enough for the service. The other ones must come back as they are. */
@@ -28,7 +28,7 @@ function hashOf(content: string): string {
 }
 
 test(
-  "T-UIX-01 a TEST- file is uploaded, listed, saved with the same hash and deleted, and a second tab loses it within one interval",
+  "FR-10 the main path of step 2d: a TEST- file is uploaded, listed, saved with the same hash and deleted, and a second tab loses it within one interval",
   { tag: ["@pr", "@FR-10"] },
   async ({ page, makeUser, vaultCode }) => {
     test.setTimeout(60_000);

@@ -34,59 +34,71 @@ function middleOf({ x, y, width, height }: Box): [number, number] {
 
 /** The time of the page stands still from here on. So a slow machine does not make the second tap late. */
 async function stopTime(page: Page): Promise<void> {
-  await page.clock.pauseAt(Date.now() + 1_000);
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 1_000);
 }
 
-/** One stored file in the open upload panel. Gives its button "Delete". */
-async function storedFile(page: Page): Promise<Locator> {
+/** One stored file in the open upload panel. */
+async function storeFile(page: Page): Promise<void> {
   const panel = await openPanel(page);
   await chooseFiles(page, panel, [pdf("TEST-Brief.pdf")]);
   await expect(rowsOf(panel)).toContainText([
     /Stored\. Not read yet|Gespeichert/,
   ]);
-  return rowsOf(panel).getByRole("button", { name: /^Delete | löschen$/ });
 }
 
-/** Opens the line "In work" with one file that failed. Gives its button "Delete". */
-async function failedFile(page: Page): Promise<Locator> {
+function deleteStored(page: Page): Locator {
+  return rowsOf(page.getByRole("complementary")).getByRole("button", {
+    name: /^Delete | löschen$/,
+  });
+}
+
+async function openWork(page: Page): Promise<void> {
   await page
     .getByRole("group")
     .filter({ hasText: /^In work/ })
     .click();
+}
+
+function deleteInWork(page: Page): Locator {
   return page
     .getByRole("list", { name: "Files in work" })
     .getByRole("button", { name: "Delete TEST-Brief.pdf" });
 }
 
-/** Opens the menu of a document. Gives its entry "Delete". */
-async function menuEntry(page: Page): Promise<Locator> {
+async function deleteInMenu(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Actions for TEST-Brief" }).tap();
   return page.getByRole("menuitem", { name: "Delete" });
 }
 
+const OPENERS = [
+  {
+    place: "in the upload panel",
+    prepare: storeFile,
+    find: deleteStored,
+    title: "Delete TEST-Brief.pdf?",
+    words: "Delete file",
+  },
+  {
+    place: "in the line In work",
+    prepare: openWork,
+    find: deleteInWork,
+    title: "Delete TEST-Brief.pdf?",
+    words: "Delete file",
+  },
+  {
+    place: "in the menu of a document",
+    prepare: () => Promise.resolve(),
+    find: deleteInMenu,
+    title: "Delete TEST-Brief?",
+    words: "Delete document",
+  },
+];
+
 test.describe(() => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  for (const { place, open, title, words } of [
-    {
-      place: "in the upload panel",
-      open: storedFile,
-      title: "Delete TEST-Brief.pdf?",
-      words: "Delete file",
-    },
-    {
-      place: "in the line In work",
-      open: failedFile,
-      title: "Delete TEST-Brief.pdf?",
-      words: "Delete file",
-    },
-    {
-      place: "in the menu of a document",
-      open: menuEntry,
-      title: "Delete TEST-Brief?",
-      words: "Delete document",
-    },
-  ]) {
+  for (const { place, prepare, find, title, words } of OPENERS) {
     test(
       `FR-10 a double tap on Delete ${place} of a phone deletes nothing`,
       TAGS,
@@ -96,33 +108,52 @@ test.describe(() => {
         await page.clock.install();
         await service.start(page);
         await openDocuments(page);
-        const opener = await open(page);
-        const first = middleOf(await boxOf(opener));
-        await stopTime(page);
-        await page.touchscreen.tap(...first);
-        await page.clock.runFor(100);
-        const dialog = await deleteDialog(page, title);
-        await expect(dialog.getByRole("paragraph")).toContainText([
-          "Backups keep locked copies for max 35 days.",
-        ]);
-        const button = dialog.getByRole("button", { name: words });
-        const second = middleOf(await boxOf(button));
-        // At the place of the first tap, and on the button that deletes, wherever it stands.
-        await page.touchscreen.tap(...first);
-        await page.touchscreen.tap(...second);
-        await page.clock.runFor(400);
-        await expect(button).toBeDisabled();
-        await page.touchscreen.tap(...second);
-        await page.clock.runFor(400);
-        await expect(button).toBeEnabled();
-        await expect(dialog).toBeVisible();
-        expect(service.list.removals).toEqual([]);
+        await prepare(page);
 
-        // The same place counts now, so the taps before did reach the button.
-        await page.clock.resume();
-        await page.touchscreen.tap(...second);
-        await expect(dialog).toHaveCount(0);
-        expect(service.list.removals).toHaveLength(1);
+        /** The first tap opens the dialog, and 100 ms later the finger comes down again. */
+        async function tapOnce(): Promise<[number, number]> {
+          const at = middleOf(await boxOf(await find(page)));
+          await stopTime(page);
+          await page.touchscreen.tap(...at);
+          await page.clock.runFor(100);
+          await deleteDialog(page, title);
+          return at;
+        }
+        const dialog = page.getByRole("dialog");
+
+        await test.step("the second tap comes to the same place", async () => {
+          const at = await tapOnce();
+          await page.touchscreen.tap(...at);
+          await page.clock.runFor(1_000);
+          expect(service.list.removals).toEqual([]);
+          await page.clock.resume();
+          // It can have been on "Cancel", the safe way out. Then Escape would go to the panel below.
+          if (await dialog.isVisible()) await page.keyboard.press("Escape");
+          await expect(dialog).toHaveCount(0);
+        });
+
+        await test.step("the second tap comes on the button that deletes", async () => {
+          await tapOnce();
+          await expect(dialog.getByRole("paragraph")).toContainText([
+            "Backups keep locked copies for max 35 days.",
+          ]);
+          const button = dialog.getByRole("button", { name: words });
+          const at = middleOf(await boxOf(button));
+          await page.touchscreen.tap(...at);
+          await page.clock.runFor(400);
+          await expect(button).toBeDisabled();
+          await page.touchscreen.tap(...at);
+          await page.clock.runFor(400);
+          await expect(button).toBeEnabled();
+          await expect(dialog).toBeVisible();
+          expect(service.list.removals).toEqual([]);
+
+          // The same place counts now, so the taps before did reach the button.
+          await page.clock.resume();
+          await page.touchscreen.tap(...at);
+          await expect(dialog).toHaveCount(0);
+          expect(service.list.removals).toHaveLength(1);
+        });
       },
     );
   }
@@ -137,7 +168,8 @@ test(
     await page.clock.install();
     await service.start(page);
     await openDocuments(page);
-    const opener = await failedFile(page);
+    await openWork(page);
+    const opener = deleteInWork(page);
     await stopTime(page);
     await opener.click();
     await page.clock.runFor(100);
@@ -180,7 +212,8 @@ for (const language of ["en", "de"] as const) {
         const service = new UploadService();
         await service.start(page);
         await openDocuments(page);
-        const opener = await storedFile(page);
+        await storeFile(page);
+        const opener = deleteStored(page);
         for (const [width, height] of [
           [1280, 900],
           [390, 844],

@@ -165,7 +165,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.useRealTimers();
   cleanup();
   dropPendingFiles();
   act(endPageLock);
@@ -484,22 +483,12 @@ it.each(["the connection breaks", "no answer comes in 10 seconds"])(
       });
     await show();
     const dialog = await askFor("TEST-2", "Delete TEST-2?");
-    await waitFor(
-      () => {
-        expect(
-          within(dialog)
-            .getByRole("button", { name: "Delete document" })
-            .getAttribute("aria-disabled"),
-        ).toBeNull();
-      },
-      { timeout: 3_000 },
+    // The limit of the call is short here. Fake timers would stop requestAnimationFrame of jsdom for the next tests.
+    const start = globalThis.setTimeout;
+    vi.stubGlobal("setTimeout", (run: () => void, milliseconds?: number) =>
+      start(run, milliseconds === 10_000 ? 20 : milliseconds),
     );
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    press("Delete document");
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
-    });
-    vi.useRealTimers();
+    await pressDelete("Delete document");
     await waitFor(() => {
       expect(dialog.textContent).toContain(
         "You can try again. If it is deleted already, the app says so.",
