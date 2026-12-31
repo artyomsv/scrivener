@@ -5,6 +5,7 @@ import { holdPolling } from "../api/changes";
 import { clearAtLock } from "../api/openedData";
 import { makeQueryClient } from "../api/queryClient";
 import { keys, READS } from "../api/queryKeys";
+import { serverNow } from "../api/serverClock";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
@@ -143,6 +144,19 @@ it("a lock in another tab at the end of the idle time names this reason", async 
     expect(lockedPage().isLocked).toBe(true);
   });
   expect(readLockReason()).toBe("IDLE");
+});
+
+it("a lock in another tab one second before the end has no reason", async () => {
+  client.setQueryData(ME, {
+    appState: "OPEN",
+    idleEndsAt: new Date(serverNow() + 1_000).toISOString(),
+    totalEndsAt: new Date(serverNow() + 60_000).toISOString(),
+  });
+  otherTab.postMessage({ type: "locked" });
+  await vi.waitFor(() => {
+    expect(lockedPage().isLocked).toBe(true);
+  });
+  expect(readLockReason()).toBeNull();
 });
 
 it("a tab that does not know the user yet locks too", async () => {

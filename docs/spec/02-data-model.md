@@ -1695,7 +1695,7 @@ UPDATE session.vault_session
 RETURNING idle_ends_at, total_ends_at;
 ```
 
-A gain of less than 15 seconds is skipped, to save writes (01, section 10.3). So 0 rows mean: a small gain, or the session has ended.
+A gain of up to 15 seconds is skipped, to save writes (01, section 10.3). So 0 rows mean: a small gain, or the session has ended.
 
 **13.3 Update with a version**
 

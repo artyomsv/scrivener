@@ -53,7 +53,11 @@ export function SidePanel({
         >
           <Fragment key={step}>
             <header className={styles["header"]}>
-              <LayerHeading id={titleId} focusField={focusField}>
+              <LayerHeading
+                id={titleId}
+                focusField={focusField}
+                isOpen={isOpen}
+              >
                 {title}
               </LayerHeading>
               <IconButton

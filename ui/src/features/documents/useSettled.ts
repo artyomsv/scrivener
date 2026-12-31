@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useIsBelowWarning } from "../../design/primitives/onlyDialog";
 
 /**
  * Longer than the time between the two taps of a double tap, and than a press needs that was already on
@@ -6,16 +7,22 @@ import { useEffect, useState } from "react";
  */
 const SETTLE_MILLISECONDS = 700;
 
-/** False for a short time after each new value of `shown`. A person has not read it yet. */
+/**
+ * False for a short time after each new value of `shown`. A person has not read it yet. The same is true
+ * after the lock warning: its "Stay open" can stand above the button that waits here.
+ */
 export function useSettled(shown: object): boolean {
   const [settled, setSettled] = useState<object | null>(null);
+  const isBelow = useIsBelowWarning();
   useEffect(() => {
+    if (isBelow) return undefined;
     const timer = setTimeout(() => {
       setSettled(shown);
     }, SETTLE_MILLISECONDS);
     return () => {
       clearTimeout(timer);
+      setSettled(null);
     };
-  }, [shown]);
+  }, [shown, isBelow]);
   return settled === shown;
 }
