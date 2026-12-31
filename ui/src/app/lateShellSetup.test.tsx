@@ -7,6 +7,11 @@ vi.mock(import("./shell/shellParts"), async (importOriginal) => {
   await gate.promise;
   return importOriginal();
 });
+const setup = vi.hoisted(() => ({ isAsked: false }));
+vi.mock(import("./setup/setup"), (importOriginal) => {
+  setup.isAsked = true;
+  return importOriginal();
+});
 
 it("before the shell, the set-up has its header and no page, and the header stays", async () => {
   await showApp("NO_VAULT", "/setup");
@@ -18,6 +23,9 @@ it("before the shell, the set-up has its header and no page, and the header stay
   expect(within(header).getByRole("link", { name: "Privacy" })).toBeDefined();
   // No button of the vault, and none of the page.
   expect(screen.getAllByRole("button")).toEqual(buttons);
+
+  // Its file comes at the same time, not after the one of the shell.
+  expect(setup.isAsked).toBe(true);
 
   gate.resolve(undefined);
   await vi.waitFor(() => {
