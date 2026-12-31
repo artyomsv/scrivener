@@ -8,8 +8,8 @@ import { expect, test } from "@playwright/test";
 // Trial: the first page of two builds on one machine, in turn, as a phone sees it (part 08, section 20).
 test.use({ trace: "off", viewport: { width: 390, height: 844 }, locale: "en-GB" });
 
-const RUNS = 21;
-const BUILDS = ["before", "one", "two"] as const;
+const RUNS = 31;
+const BUILDS = ["before", "after"] as const;
 const TYPES: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
