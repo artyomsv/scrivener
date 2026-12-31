@@ -26,21 +26,27 @@ java_test() { # filter
 events() {
   docker compose exec -T postgres bash -c 'PGPASSWORD=$(cat /run/secrets/db_superuser) exec psql -X -q -w -At "host=postgres.localhost user=postgres dbname=keycloak sslmode=verify-full sslrootcert=/run/secrets/tls_ca" -c "SELECT type, error, count(*) FROM event_entity WHERE error IS NOT NULL OR type LIKE '"'USER_DIS%'"' GROUP BY 1,2 ORDER BY 1,2"' </dev/null || true
 }
-# All cores are busy, and Linux gives the threads that count failures the least time. Keycloak is not changed.
-slow() {
-  local task name
+# Linux gives the threads that count failures only 1 ms of time in each <period>. Keycloak is not changed.
+slow() { # period in microseconds
+  local group task name id
+  id=$(docker compose ps --quiet keycloak)
+  group=/sys/fs/cgroup$(cut -d : -f 3 "/proc/$(docker inspect -f '{{.State.Pid}}' "$id")/cgroup")
+  sudo mkdir "$group/slow"
+  echo threaded | sudo tee "$group/slow/cgroup.type"
+  echo +cpu | sudo tee "$group/cgroup.subtree_control"
+  echo "1000 $1" | sudo tee "$group/slow/cpu.max"
   while :; do
-    for task in /proc/[0-9]*/task/[0-9]*; do
+    for task in "/proc/$(docker inspect -f '{{.State.Pid}}' "$id")"/task/* $(for one in $(cat "$group/cgroup.procs"); do echo "/proc/$one/task/"*; done); do
       name=$(cat "$task/comm" 2>/dev/null) || continue
-      [[ $name == kc-bruteforce* ]] && sudo chrt --idle --pid 0 "${task##*/}" >/dev/null 2>&1
+      if [[ $name == kc-bruteforce* ]]; then echo "${task##*/}" | sudo tee "$group/slow/cgroup.threads" >/dev/null || true; fi
     done
-    sleep 2
+    echo "$(wc -l <"$group/slow/cgroup.threads") slow threads, $(grep nr_throttled "$group/slow/cpu.stat")" >"$work/slow"
+    sleep 5
   done
 }
 make_users warm warm 40
-if [[ $3 == slow ]]; then
-  for ((i = 0; i < 12; i++)); do (exec timeout 3000 sh -c 'while :; do :; done') & done
-  slow &
+if [[ $3 != normal ]]; then
+  slow "$3" &
   slower=$!
 fi
 java_test '*LoginRaceTest.warm' || tail -40 "$work/gradle"
@@ -61,6 +67,7 @@ for ((round = 1; round <= $1; round++)); do
   results=$(grep -ho '<testsuite [^>]*' "$root"/stack-tests/build/test-results/testStack/TEST-docvault.stack.LoginTest.xml | grep -oE '(tests|skipped|failures|errors)="[0-9]+"' | xargs)
   if ((round % 10 == 1)); then echo "round $round: $results"; fi
 done
+cat "$work/slow" || true
 echo "== LoginTest: $good green, $bad red of $1 rounds"
 events
 if [[ -n ${slower:-} ]]; then kill "$slower"; fi
