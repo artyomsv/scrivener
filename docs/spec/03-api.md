@@ -469,7 +469,7 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 | GET `/api/documents/{documentId}` | V | - | `DocumentView` | `old_key_missing` |
 | PATCH `/api/documents/{documentId}` | V | `{ version, name?, documentTypeId?, year?, personId?, issuer? }`. Each sent field becomes `CHECKED`, also with the same value. `null` = there is none, for example no year | `DocumentView` | `old_key_missing` |
 | DELETE `/api/documents/{documentId}` | V | `?confirm=frozen` | 204 | `used_in_frozen_return` |
-| GET `/api/documents/{documentId}/content` | V | - | Raw original file of the whole upload | - |
+| GET `/api/documents/{documentId}/content` | V | - | Raw original file of the whole upload | `old_key_missing`, `state_conflict` (`BLOCKED`) |
 | GET `/api/documents/{documentId}/pages/{page}/image` | V | - | Raw image | `not_found` (not read yet, or not a page of this document) |
 | GET `/api/documents/{documentId}/pages/{page}/text` | V | - | `PageText` | same |
 | GET `/api/documents/{documentId}/values` | V | - | `ValueSetView` | - |
