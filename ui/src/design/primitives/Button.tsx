@@ -57,7 +57,7 @@ export function Button({
     beganOn.current = !isOff;
   };
   const endPress = (): void => {
-    const isMeant = beganOn.current && !isOff;
+    const isMeant = !isOff;
     beganOn.current = false;
     if (isMeant) onPress?.();
   };

@@ -109,7 +109,8 @@ export function useDeletion(
   const showToast = useToast();
   const { announce } = useAnnouncer();
   const [asked, setAsked] = useState(() => firstAsked(request));
-  const isSettled = useSettled(asked);
+  const settled = useSettled(asked);
+  const isSettled = settled || request.target.kind !== "upload";
   /** "sends": the deletion is on its way. "reads": it was refused, and the record is read again. */
   const [work, setWork] = useState<"none" | "sends" | "reads">("none");
   const [mustWait, setMustWait] = useState(false);
@@ -143,7 +144,7 @@ export function useDeletion(
         round: old.round + 1,
       }));
       // Without the dialog there is nothing to read and to decide.
-      if (!isChanged || !isThere.current) return;
+      if (!isChanged) return;
       const changed = text("documents.delete_changed");
       announce(`${changed} ${text("documents.delete_changed_help")}`);
     } catch (fault) {
@@ -168,6 +169,8 @@ export function useDeletion(
       // No fault: an earlier call did it, and only its answer got lost (part 08, section 14.6).
       if (code === "not_found") {
         await end(goneOf(seen), text("documents.already_deleted"));
+      } else if (code === "network") {
+        await end(goneOf(seen), deleteWords(text, seen).done);
       } else if (code === "version_conflict") {
         setWork("reads");
         setMustWait(false);
@@ -192,7 +195,7 @@ export function useDeletion(
   }
 
   function leave(): void {
-    if (work !== "sends") {
+    if (work !== "sends" || !mustWait) {
       onLeave();
       return;
     }

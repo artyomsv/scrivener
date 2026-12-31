@@ -67,7 +67,7 @@ function Question({ request, onClose }: QuestionProps): ReactElement {
       actions={
         <>
           {(isReading || words !== null) && (
-            <span className={styles[isUnread ? "place" : "alone"]}>
+            <span className={styles["alone"]}>
               <Button
                 kind="danger"
                 busy={isBusy}

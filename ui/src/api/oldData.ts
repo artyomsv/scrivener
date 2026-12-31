@@ -29,7 +29,7 @@ function isAbout(key: readonly unknown[], { kind, id }: ChangeItem): boolean {
   if (other !== undefined && scope === other[0] && ofKind === other[1]) {
     return true;
   }
-  if (ofKind !== kind) return false;
+  if (ofKind !== kind || kind === "document") return false;
   const isOther = typeof third === "string" && UUID.test(third) && third !== id;
   return !(isOther && OWN_ID.includes(kind));
 }
