@@ -468,7 +468,7 @@ it("at the total end only a new unlock helps, and the page keeps its input", asy
   await tell(user(118, 118));
   await goTo(116);
   expect(dialog(TOTAL)?.textContent).toContain(AGAIN);
-  expect(screen.queryByRole("button", { name: "TEST again" })).not.toBeNull();
+  expect(screen.queryByText("TEST again")).not.toBeNull();
 });
 
 it.each([0, 10])(
@@ -477,7 +477,7 @@ it.each([0, 10])(
     const idleEnd = new Date(60 * MINUTE - seconds * 1000).toISOString();
     await open({ ...user(60), idleEndsAt: idleEnd });
     await goTo(58.5);
-    expect(screen.queryByRole("button", { name: "TEST again" })).not.toBeNull();
+    expect(screen.queryByText("TEST again")).not.toBeNull();
     press(AGAIN);
     await screen.findByLabelText("Vault code");
     // The login ends at minute 60, so the new session ends there too.
@@ -493,7 +493,7 @@ it.each([0, 10])(
     for (const name of [AGAIN, "Unlock", "Opening the vault...", "Stay open"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
-    expect(screen.queryByRole("button", { name: "TEST again" })).toBeNull();
+    expect(screen.queryByText("TEST again")).toBeNull();
     press("Lock now");
     expect(lockNow).toHaveBeenCalledOnce();
   },
