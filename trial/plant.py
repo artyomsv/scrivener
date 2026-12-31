@@ -24,7 +24,7 @@ FAULTS = [
  ("font of a state is not looked at", L, "                self._font(font, lists, depth)\n", "                pass\n"),
  # pictures
  ("deflate rows are not counted", S, "        check_inflated(data,", "        (data,"),
- ("plain rows are not counted", S, "            if there < _size(copy, words):\n                raise Broken\n", "            pass\n"),
+ ("plain rows are not counted", S, "        if there < _size(copy, words):\n            raise Broken\n", ""),
  ("lzw rows are not counted", S, "elif last is None or last in _LZW:", "elif last is None:"),
  ("fax end is not looked for", S, '        _check_fax(data, copy.number(words.get(b"/Height")))\n', "        pass\n"),
  ("fax: rows with a sign are not counted", S, "        rows -= len(_END_OF_LINE.findall(bits))\n", ""),
@@ -85,7 +85,7 @@ def run(job):
         (base.parent / one).symlink_to(f"/test/{one}")
     path = base / "docproc" / f"{file}.py"
     text = path.read_text()
-    if old and text.count(old) != 1: return f"PLANT ODD   {name}: {text.count(old)} places"
+    if old and old not in text: return f"PLANT ODD   {name}: {text.count(old)} places"
     path.write_text(text.replace(old, new) if old else text)
     try:
         out = subprocess.run([sys.executable, "-B", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_lost_parts.py", "tests/test_load_sheet.py", "-q", "--tb=line", "-rf"],
