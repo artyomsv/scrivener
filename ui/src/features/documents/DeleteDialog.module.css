@@ -1,0 +1,6 @@
+/* The squares stand before the words, as in the line of a download above the list. */
+.reading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

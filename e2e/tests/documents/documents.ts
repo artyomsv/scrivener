@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { expect, expectRefusal } from "../../fixtures/listeners.ts";
 import { ListService } from "./documentList.ts";
 
@@ -92,6 +92,8 @@ export class UploadService {
   /** "LOCKED" after a lock call. A test sets "OPEN" for an unlock. */
   appState = "OPEN";
   readonly #names = new Map<string, string>();
+  /** The uploads that a person deleted. */
+  readonly #removed = new Set<string>();
 
   #me() {
     return {
@@ -106,8 +108,26 @@ export class UploadService {
     return { id, version: 1, documentIds: [], createdAt: DAY, readingState };
   }
 
+  /** A file that this panel sent: version 1, and no document was made of it. */
+  #removeStored(route: Route, id: string): Promise<void> {
+    const { pathname, search } = new URL(route.request().url());
+    this.list.removals.push(pathname + search);
+    const isSeen = search === "?version=1&documents=0";
+    if (isSeen) {
+      this.#names.delete(id);
+      this.#removed.add(id);
+    }
+    return isSeen
+      ? route.fulfill({ status: 204 })
+      : route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          body: JSON.stringify({ code: "version_conflict" }),
+        });
+  }
+
   #wayOf(address: string): { id: string; way: Way } {
-    const id = /\/api\/uploads\/([^/]+)/.exec(address)?.[1] ?? "";
+    const id = /\/api\/uploads\/([^/?]+)/.exec(address)?.[1] ?? "";
     return { id, way: this.ways.get(this.#names.get(id) ?? "") ?? "stored" };
   }
 
@@ -169,9 +189,23 @@ export class UploadService {
       return route.fulfill({ json: this.#upload(id, "STORED") });
     });
     await context.route("**/api/uploads/*", (route) => {
-      this.reads += 1;
       const { id } = this.#wayOf(route.request().url());
-      return route.fulfill({ json: this.#upload(id, "STORED") });
+      if (route.request().method() === "DELETE") {
+        return this.#names.has(id)
+          ? this.#removeStored(route, id)
+          : this.list.remove(route);
+      }
+      this.reads += 1;
+      if (this.#removed.has(id)) {
+        return route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          body: JSON.stringify({ code: "not_found" }),
+        });
+      }
+      // As the service: one upload alone has its name.
+      const name = this.#names.get(id);
+      return route.fulfill({ json: { ...this.#upload(id, "STORED"), name } });
     });
   }
 }

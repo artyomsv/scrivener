@@ -1,5 +1,11 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { type ReactElement, useEffect, useId, useState } from "react";
+import {
+  type ReactElement,
+  type RefObject,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 import type { DocumentView, PageDocumentView } from "../../api/generated";
 import { MissingValue } from "../../design/domain/MissingValue";
 import { faultOf, type FormFault, isStopped } from "../../design/forms/refusal";
@@ -8,7 +14,11 @@ import { EmptyState } from "../../design/primitives/EmptyState";
 import { ErrorPanel } from "../../design/primitives/ErrorPanel";
 import { Icon } from "../../design/primitives/Icon";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
-import { Menu, type MenuEntry } from "../../design/primitives/Menu";
+import {
+  Menu,
+  type MenuEntry,
+  type MenuGroup,
+} from "../../design/primitives/Menu";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { Pager } from "../../design/primitives/Pager";
 import { Skeleton } from "../../design/primitives/Skeleton";
@@ -18,6 +28,7 @@ import { WorkSquares } from "../../design/primitives/WorkSquares";
 import { errorText } from "../../i18n/codeText";
 import { formatTime } from "../../i18n/format";
 import { type TextFunction, useText } from "../../i18n/useText";
+import { type Seen, seenDocument } from "./deletion";
 import styles from "./DocumentList.module.css";
 import { downloadOriginal, PAGE_SIZE } from "./documentQueries";
 import { fileIcon, fileWords, isUnreadable, nameOf } from "./documentTexts";
@@ -30,6 +41,12 @@ export interface DocumentListProps {
   /** The first document of the page, counted from 0. */
   offset: number;
   onOffset: (offset: number) => void;
+  /** Opens D-DELETE for a document or for an upload in work. */
+  onDelete: (target: Seen) => void;
+  /** The heading above the list. After a deletion the focus goes there, because the row is gone. */
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  /** The list is built again after another login. The element with the focus went away with the old one. */
+  takesFocus: boolean;
 }
 
 /** "id": this original is on its way. "fault": the last one did not come. */
@@ -72,12 +89,10 @@ function State({ row }: { row: DocumentView }): ReactElement {
 interface Actions {
   rename: (row: DocumentView) => void;
   save: (row: DocumentView) => void;
+  remove: (target: Seen) => void;
 }
 
-/**
- * What a person can do with one document now. A record that does not open has no menu: nobody may write
- * over it, and its file does not come. "Delete" comes with its dialog (artyomsv/scrivener#279).
- */
+/** What changes or gives one document. A record that does not open has none of it: nobody may write over it. */
 function entriesOf(
   text: TextFunction,
   row: DocumentView,
@@ -104,6 +119,37 @@ function entriesOf(
     });
   }
   return entries;
+}
+
+/**
+ * The menu of one document. "Delete" stands alone below a line, also for a record that does not open and
+ * for a file with a virus: the service opens nothing that goes. It is missing only if the service did not
+ * say whether the scan goes too, because then the dialog could not say it.
+ */
+function groupsOf(
+  text: TextFunction,
+  row: DocumentView,
+  actions: Actions,
+): MenuGroup[] {
+  const entries = entriesOf(text, row, actions);
+  const groups: MenuGroup[] = entries.length > 0 ? [{ entries }] : [];
+  const target = seenDocument(row);
+  if (target !== null) {
+    const remove = (): void => {
+      actions.remove(target);
+    };
+    groups.push({
+      entries: [
+        {
+          label: text("action.delete"),
+          icon: "delete",
+          danger: true,
+          onAction: remove,
+        },
+      ],
+    });
+  }
+  return groups;
 }
 
 function columnsOf(
@@ -138,12 +184,12 @@ function columnsOf(
       label: text("documents.actions"),
       kind: "menu",
       cell: (row) => {
-        const entries = entriesOf(text, row, actions);
-        if (entries.length === 0) return null;
+        const groups = groupsOf(text, row, actions);
+        if (groups.length === 0) return null;
         return (
           <Menu
             label={text("documents.actions_for", { name: nameOf(text, row) })}
-            groups={[{ entries }]}
+            groups={groups}
           />
         );
       },
@@ -185,12 +231,23 @@ export function DocumentList({
   list,
   offset,
   onOffset,
+  onDelete,
+  headingRef,
+  takesFocus,
 }: DocumentListProps): ReactElement {
   const text = useText();
   const { download, save } = useDownload();
   const [renamed, setRenamed] = useState<DocumentView | null>(null);
   const countId = useId();
   const { data } = list;
+  const isShown = data !== undefined;
+  useEffect(() => {
+    // Only a focus that is nowhere moves: a person can be in the upload panel.
+    if (!isShown || !takesFocus || document.activeElement !== document.body) {
+      return;
+    }
+    headingRef.current?.focus({ preventScroll: true });
+  }, [headingRef, isShown, takesFocus]);
   if (data === undefined) {
     if (!list.isError) {
       return (
@@ -217,14 +274,18 @@ export function DocumentList({
   const count = text("documents.count", { count: data.total });
   return (
     <section className={styles["list"]} aria-labelledby={countId}>
-      <h2 id={countId} className={styles["bar"]}>
+      <h2 ref={headingRef} id={countId} tabIndex={-1} className={styles["bar"]}>
         {count}
       </h2>
       <DownloadNotice download={download} />
-      <WorkLine />
+      <WorkLine onDelete={onDelete} />
       <Table
         caption={text("documents.caption")}
-        columns={columnsOf(text, { rename: setRenamed, save })}
+        columns={columnsOf(text, {
+          rename: setRenamed,
+          save,
+          remove: onDelete,
+        })}
         rows={data.items}
         rowKey={({ id }) => id}
         rowName={(row) => nameOf(text, row)}

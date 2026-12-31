@@ -14,6 +14,8 @@ export interface FileRowProps {
   each: PendingFile;
   limits: PublicLimits;
   onRemove: (id: string) => void;
+  /** Opens D-DELETE for a file that the service has stored. Without it, the row has no "Delete". */
+  onDelete?: ((each: PendingFile) => void) | undefined;
 }
 
 /** One chosen file: its name, its state, one reason if it was refused, its size and the way out. */
@@ -21,6 +23,7 @@ export function FileRow({
   each,
   limits,
   onRemove,
+  onDelete,
 }: FileRowProps): ReactElement {
   const text = useText();
   const { id, file, state } = each;
@@ -55,7 +58,19 @@ export function FileRow({
             </p>
           </>
         )}
-        {/* What the service has can only be deleted there. */}
+        {/* What the service has can only be deleted there, and that is for ever: the dialog asks. */}
+        {state === "SENT" && each.uploadId !== undefined && onDelete && (
+          <Button
+            kind="quiet"
+            size="small"
+            label={text("documents.delete_named", { name })}
+            onPress={() => {
+              onDelete(each);
+            }}
+          >
+            {text("action.delete")}
+          </Button>
+        )}
         {state !== "SENT" && (
           <Button
             kind="quiet"

@@ -182,8 +182,9 @@ test(
     ).toBeVisible();
     // The service refuses this one file. A smaller one can still fit.
     await expect(panel).not.toContainText(/is full/i);
-    // The app has no delete of a document and no export yet, so the panel sends nobody there.
-    await expect(panel).not.toContainText(/delet|export/i);
+    // The app has no export yet, so the panel does not send the person to "delete, or export". The row
+    // of a stored file has its own button "Delete".
+    await expect(panel).not.toContainText(/export|delete documents/i);
   },
 );
 

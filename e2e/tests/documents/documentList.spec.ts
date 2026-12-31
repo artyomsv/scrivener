@@ -271,7 +271,7 @@ test(
 );
 
 test(
-  "a document or a file that cannot be read has its own words and no menu",
+  "a document or a file that cannot be read has its own words, and its menu only deletes",
   TAGS,
   async ({ page }) => {
     const service = new UploadService();
@@ -295,10 +295,17 @@ test(
       "This document cannot be read now. Nothing was deleted. Contact the operator.",
       /TEST-Brief.*Virus found\. The file can only be deleted/,
     ]);
-    // Nobody may write over a record that does not open. A file with a virus is not sent.
-    await expect(page.getByRole("table").getByRole("button")).toHaveCount(1);
+    // Nobody may write over a record that does not open: it can only go. A file with a virus is not sent.
+    await expect(page.getByRole("table").getByRole("button")).toHaveCount(4);
+    await page
+      .getByRole("button", {
+        name: "Actions for This document cannot be read now. Nothing was deleted. Contact the operator.",
+      })
+      .click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Delete"]);
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Actions for TEST-Brief" }).click();
-    await expect(page.getByRole("menuitem")).toHaveText(["Rename"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Rename", "Delete"]);
     await page.keyboard.press("Escape");
 
     // The line above the list. A file on its way is in the upload panel and not here.
@@ -312,8 +319,9 @@ test(
       page.getByRole("list", { name: "Files in work" }).getByRole("listitem"),
     ).toHaveText([
       "TEST-Scan.pdf Reading",
-      "TEST-Foto.jpg Stored. Not read yet",
-      /^TEST-Kaputt\.pdf Reading failed: \S/,
+      // A file that waits or that failed can be deleted here. One that is read now cannot.
+      /^TEST-Foto\.jpg Stored\. Not read yet\s*Delete$/,
+      /^TEST-Kaputt\.pdf Reading failed: \S.*Delete$/,
     ]);
   },
 );

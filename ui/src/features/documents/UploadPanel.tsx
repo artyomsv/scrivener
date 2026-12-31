@@ -16,6 +16,7 @@ import { DropArea } from "./DropArea";
 import { checkFiles } from "./fileCheck";
 import { FileRow } from "./FileRow";
 import styles from "./UploadPanel.module.css";
+import type { UnreadUpload } from "./useDeletion";
 
 export interface UploadPanelProps {
   isOpen: boolean;
@@ -25,6 +26,13 @@ export interface UploadPanelProps {
   loginMark: string | undefined;
   /** Of useChoice, if the page has a second place to choose files. Else the panel has its own. */
   choice?: Choice | undefined;
+  /**
+   * Opens D-DELETE for a stored file. The panel has only the ID of its upload, so the dialog reads what
+   * would go.
+   *
+   * @param onGone the upload is gone: its row goes, and the focus gets a place
+   */
+  onDelete?: ((target: UnreadUpload, onGone: () => void) => void) | undefined;
 }
 
 function SumLine({ files }: { files: readonly PendingFile[] }): ReactElement {
@@ -64,7 +72,7 @@ function Notices({ files, limits, nothing }: NoticesProps): ReactElement {
       {isOtherLogin && (
         <NoticeBar tone="warning" title={text("upload.other_login")} />
       )}
-      {/* The app has no delete and no export yet, so the text sends nobody there. */}
+      {/* The app has no export yet, so the text does not send the person to "delete, or export". */}
       {isVaultFull && (
         <NoticeBar tone="danger" title={text("upload.vault_full")} />
       )}
@@ -124,6 +132,7 @@ export function UploadPanel({
   limits,
   loginMark,
   choice,
+  onDelete,
 }: UploadPanelProps): ReactElement {
   const text = useText();
   const files = usePendingFiles();
@@ -136,6 +145,15 @@ export function UploadPanel({
     // The button is gone, and the focus must not go to the start of the page.
     list.current?.focus();
   }
+
+  /** Undefined: the page has no dialog, so no row offers "Delete". */
+  const ask =
+    onDelete &&
+    (({ id, file, uploadId = "" }: PendingFile): void => {
+      onDelete({ kind: "unread", id: uploadId, name: file.name }, () => {
+        remove(id);
+      });
+    });
 
   return (
     <SidePanel
@@ -163,6 +181,7 @@ export function UploadPanel({
               each={each}
               limits={limits}
               onRemove={remove}
+              onDelete={ask}
             />
           ))}
         </ul>
