@@ -1,0 +1,27 @@
+name: Trial
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  fault:
+    strategy:
+      fail-fast: false
+      matrix:
+        fault: [none, no-timer-cancel, no-pause, public-no-close, public-no-header, second-request-runs, only-the-timer-counts-down, no-maximum, no-count-down, thread-held, good-answer-no-header, fault-after-answer, slow-body-closed, memory-number]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-java
+      - run: ci/foreign-images.sh postgres ryuk seaweedfs temurin-jre
+      - run: node ci/trial-fault.mjs "$FAULT"
+        env:
+          FAULT: ${{ matrix.fault }}
+      - run: ./gradlew :vault-service:testServices --tests 'docvault.service.web.*' --tests 'docvault.service.job.*' --tests 'docvault.service.document.SlowContentTest' --console=plain
+      - if: ${{ !cancelled() }}
+        run: |
+          grep -hoE '<testsuite name="[^"]*" tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"' vault-service/build/test-results/testServices/*.xml | awk -F'"' '{t+=$4;f+=$8+$10} END{print "TRIAL tests " t " red " f}'
+          grep -hE -B1 '<failure ' vault-service/build/test-results/testServices/*.xml | cut -c1-400 | sed 's/^/TRIAL /' || true
