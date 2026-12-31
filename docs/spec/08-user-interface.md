@@ -156,6 +156,8 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 
 P04 is in `start`, because it is the first page after each unlock. When a chunk cannot be loaded (for example after an update of the app), the route boundary shows "A new version is available" with the button "Load again". It reloads once. It never reloads by itself, because unsaved input would be lost.
 
+The files of a chunk load at the same time, each program with `import()` and not with `<link rel="modulepreload">`: WebKit writes a warning to the console when nobody has used such a link a few seconds after the load of the page, and a person can open a chunk at any time.
+
 ### 2.5 Error boundaries
 
 | Level | Catches | Shows |
