@@ -92,8 +92,6 @@ class LoginDeletion {
         String token = token();
         if (!isDeleted(task, token)) {
             checkRight(token);
-            // The right can have come back after the first answer. Then the login is still there.
-            isDeleted(task, token);
         }
     }
 
@@ -111,7 +109,6 @@ class LoginDeletion {
     private String token() {
         byte[] own = secret.get();
         byte[] form = form(own);
-        Arrays.fill(own, (byte) 0);
         HttpRequest request =
                 HttpRequest.newBuilder(URI.create(realm + "/protocol/openid-connect/token"))
                         .header("Content-Type", "application/x-www-form-urlencoded")
@@ -167,7 +164,7 @@ class LoginDeletion {
                         .build();
         int status = server.send(request).status();
         switch (status) {
-            case WRONG_FORM -> {}
+            case WRONG_FORM, 201 -> {}
             case NOT_PERMITTED ->
                     throw new LoginDeletionException(LoginDeletionFault.RIGHT_MISSING);
             default -> throw fault(status);
