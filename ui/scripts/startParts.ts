@@ -67,6 +67,11 @@ export function printStartParts(): Plugin {
       for (const { name, bytes } of startParts(bundle)) {
         console.log(`part of the start ${name}: about ${String(bytes)} bytes`);
       }
+      const short = (id: string) =>
+        id.replaceAll("\\", "/").replace(/^.*\/(?=node_modules\/|src\/)/, "");
+      for (const { name, bytes } of startParts(bundle, short)) {
+        console.log(`module ${name}: ${String(bytes)}`);
+      }
     },
   };
 }
