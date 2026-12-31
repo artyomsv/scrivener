@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiFault } from "../../api/apiError";
 import type { VaultTimes } from "../../design/domain/vaultEnd";
+import { isStopped } from "../../design/forms/refusal";
 import { openUntil } from "../lockNow";
 import { sendActivity } from "../sendActivity";
 import { activitySignal } from "../watchActivity";
@@ -41,6 +42,11 @@ export function useStayOpen(times: VaultTimes | undefined): StayOpen {
       await sendActivity(client, activitySignal());
       setCall({ state: "NONE" });
     } catch (fault) {
+      // A call that changes the session has stopped this one (holdActivity). The server is not away.
+      if (isStopped(fault)) {
+        setCall({ state: "NONE" });
+        return;
+      }
       const isSilent = !(fault instanceof ApiFault) || fault.status === 0;
       setCall({
         state: "FAILED",

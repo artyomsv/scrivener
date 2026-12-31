@@ -44,6 +44,9 @@ export function useLockWarning(
   const [closed, setClosed] = useState<Of<number>>();
   const [step, setStep] = useState<Of<UnlockStep>>();
   const [loaded, setLoaded] = useState<Loaded>();
+  // The total end of a session that the login ends. A new unlock would get the same end.
+  const [loginEnd, setLoginEnd] = useState<string>();
+  const isLoginEnd = times !== undefined && times.totalEnd === loginEnd;
   const unlock = step?.end === end ? (step?.value ?? NO_UNLOCK) : NO_UNLOCK;
 
   // Closed at 2 minutes, it comes again at 1 minute. Closed at 1 minute, it stays away.
@@ -107,12 +110,16 @@ export function useLockWarning(
     });
   }
   return {
-    actions: { stayOpen: stay.start, unlockAgain: startUnlock },
+    actions: {
+      stayOpen: stay.start,
+      unlockAgain: isLoginEnd ? undefined : startUnlock,
+    },
     notices,
     dialog: (
       <LockWarning
         times={times}
         isOpen={isOpen}
+        isLoginEnd={isLoginEnd}
         stay={stay}
         unlock={unlock}
         onUnlock={startUnlock}
@@ -128,6 +135,15 @@ export function useLockWarning(
                 setStep((now) =>
                   now?.end === end && now?.value.state === "FORM"
                     ? { end, value: { state: "FORM", form } }
+                    : now,
+                );
+              }}
+              onDone={(newLoginEnd) => {
+                setLoginEnd(newLoginEnd);
+                // The form of a later press stays.
+                setStep((now) =>
+                  now?.value.state === "FORM" && now.value.form === "BUSY"
+                    ? undefined
                     : now,
                 );
               }}

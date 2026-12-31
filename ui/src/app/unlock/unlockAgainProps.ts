@@ -9,4 +9,10 @@ export interface UnlockAgainProps {
   /** The button of the dialog names it. */
   formId: string;
   onState: (state: UnlockFormState) => void;
+  /**
+   * The vault is open again, and the page has the ends of the new session if the service told them.
+   *
+   * @param loginEnd UTC. The login ends the new session then, so the next unlock cannot give more time
+   */
+  onDone: (loginEnd: string | undefined) => void;
 }

@@ -174,3 +174,111 @@ for (const { language, title, again, form, field } of [
     },
   );
 }
+
+test(
+  "at the end of the login, a new unlock gets the same end: the warning says it and offers no other unlock",
+  TAGS,
+  async ({ page }) => {
+    const paths = new VaultPaths();
+    paths.save("ACTIVE");
+    await paths.start(page);
+    const vault = new OpenVault();
+    // The login ends then. So each new session has these ends, and the unlock changes nothing.
+    vault.endIn(115, 115);
+    const end = vault.idleEnd;
+    await vault.start(page);
+    await page.goto(`/documents/${ID}`);
+    await warning(page, "Your session ends soon")
+      .getByRole("button", { name: "Unlock again now", exact: true })
+      .click();
+    await enterTestCode(codeField(page));
+
+    const dialog = warning(page, "Your login ends soon");
+    await expect(dialog).toContainText(
+      "because your login ends then. A new unlock gives no more time. After that, log in again.",
+    );
+    expect(paths.calls).toEqual(KEY_CALLS);
+    expect(vault.idleEnd).toBe(end);
+    // The new step has the first focus again, and it is not on a button.
+    await expect(dialog.getByRole("heading")).toBeFocused();
+    await expect(codeField(page)).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: /unlock/i })).toHaveCount(
+      0,
+    );
+    await expect(dialog.getByRole("button", { name: /open/i })).toHaveCount(0);
+    await expect(
+      dialog.getByRole("button", { name: "Lock now", exact: true }),
+    ).toBeVisible();
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().map(({ finished }) => finished)),
+    );
+    await takePicture(page, {
+      path: `${PICTURES}/lock-warning-login-en.png`,
+    });
+    // The busy button is spoken in an element of its own, which stays for 7 seconds.
+    await expect.poll(() => axeFaults(page), { timeout: 15_000 }).toEqual([]);
+    const wide = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 568 });
+    expect(await isTooWide(page)).toBe(false);
+    // The side bar with the box of the vault needs a wide window.
+    await page.setViewportSize(wide ?? { width: 1280, height: 720 });
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/documents/${ID}$`));
+    const banner = page.getByRole("banner");
+    await expect(
+      banner.getByRole("button", { name: "Lock now", exact: true }),
+    ).toBeVisible();
+    await expect(banner.getByRole("button", { name: /unlock/i })).toHaveCount(
+      0,
+    );
+  },
+);
+
+test(
+  "Lock now while the new unlock is on its way stops the call, and the page locks without the code",
+  TAGS,
+  async ({ page }) => {
+    const paths = new VaultPaths();
+    paths.save("ACTIVE");
+    await paths.start(page);
+    const vault = new OpenVault();
+    vault.endIn(115, 115);
+    await vault.start(page);
+    const answer = Promise.withResolvers<undefined>();
+    let asked = 0;
+    // Asked before the one of VaultPaths. The service works on the key and has not answered yet.
+    await page.context().route("**/api/vault/checks/*/unlock-key", async () => {
+      asked += 1;
+      // The page stops the call, so nothing is left to answer.
+      await answer.promise;
+    });
+    const stopped: string[] = [];
+    page.on("requestfailed", (request) => {
+      stopped.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    });
+    await page.goto(`/documents/${ID}`);
+    await warning(page, "Your session ends soon")
+      .getByRole("button", { name: "Unlock again now", exact: true })
+      .click();
+    await enterTestCode(codeField(page));
+    await expect.poll(() => asked).toBe(1);
+
+    await warning(page, "Unlock again")
+      .getByRole("button", { name: "Lock now", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/unlock$/);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(vault.locks).toEqual([{ scope: "THIS" }]);
+    await expect
+      .poll(() => stopped.filter((name) => name.endsWith("/unlock-key")))
+      .toHaveLength(1);
+
+    // The form is gone with its code. The field of the unlock page is a new one.
+    await expect(codeField(page)).toHaveValue("");
+    expect(asked).toBe(1);
+    answer.resolve(undefined);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  },
+);

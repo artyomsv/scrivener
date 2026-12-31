@@ -25,7 +25,7 @@ import {
 import { isHeldByReact } from "../../test/heldByReact";
 import { renderWithText } from "../../test/renderWithText";
 import { meQuery } from "../startQueries";
-import { watchActivity } from "../watchActivity";
+import { holdActivity, watchActivity } from "../watchActivity";
 import { useLockWarning } from "./useLockWarning";
 import { useVaultTimes } from "./useVaultTimes";
 
@@ -33,6 +33,7 @@ const MINUTE = 60_000;
 const ACTIVITY = "POST /api/vault/activity";
 const IDLE = "Your vault locks soon";
 const TOTAL = "Your session ends soon";
+const LOGIN = "Your login ends soon";
 const AGAIN = "Unlock again now";
 
 let client: QueryClient;
@@ -63,6 +64,11 @@ function Page(): ReactElement {
       <button type="button" onClick={actions.stayOpen}>
         TEST stay
       </button>
+      {actions.unlockAgain !== undefined && (
+        <button type="button" onClick={actions.unlockAgain}>
+          TEST again
+        </button>
+      )}
       {notices.map(({ kind, title }) => (
         <p key={kind}>{title}</p>
       ))}
@@ -145,6 +151,7 @@ beforeEach(() => {
   service.answers["GET /api/public-config"] = {
     appName: "TEST app",
     features: [],
+    limits: { totalSeconds: 3600 },
   };
   client = makeQueryClient();
   exit = makePageExit();
@@ -429,7 +436,9 @@ it("at the total end only a new unlock helps, and the page keeps its input", asy
   const input = screen.getByLabelText<HTMLInputElement>("TEST input");
   fireEvent.input(input, { target: { value: "TEST words" } });
   await goTo(58);
-  expect(dialog(TOTAL)?.textContent).toContain("For more time, unlock again.");
+  expect(dialog(TOTAL)?.textContent).toContain(
+    "A new unlock starts a new session.",
+  );
   expect(screen.queryByRole("button", { name: "Stay open" })).toBeNull();
   press(AGAIN);
   await screen.findByLabelText("Vault code");
@@ -454,6 +463,90 @@ it("at the total end only a new unlock helps, and the page keeps its input", asy
     expect(told.mock.calls).toEqual([[{ type: "opened" }]]);
   });
   otherTab.close();
+
+  // The new session has its full time, so the next unlock can give more time too.
+  await tell(user(118, 118));
+  await goTo(116);
+  expect(dialog(TOTAL)?.textContent).toContain(AGAIN);
+  expect(screen.queryByRole("button", { name: "TEST again" })).not.toBeNull();
+});
+
+it.each([0, 10])(
+  "at the end of the login a new unlock gets the same end: the warning says it and offers no other unlock (old idle end %i seconds before)",
+  async (seconds) => {
+    const idleEnd = new Date(60 * MINUTE - seconds * 1000).toISOString();
+    await open({ ...user(60), idleEndsAt: idleEnd });
+    await goTo(58.5);
+    expect(screen.queryByRole("button", { name: "TEST again" })).not.toBeNull();
+    press(AGAIN);
+    await screen.findByLabelText("Vault code");
+    // The login ends at minute 60, so the new session ends there too.
+    service.answers["GET /api/me"] = user(60);
+    unlock();
+    const warning = await screen.findByRole("alertdialog", { name: LOGIN });
+    const time = formatClock(new Date(60 * MINUTE).toISOString());
+    expect(warning.textContent).toContain(
+      `It ends at ${time}, in 2 minutes, because your login ends then. A new unlock gives no more time. After that, log in again.`,
+    );
+    expect(service.calls.map(({ name }) => name)).toContain(PUT_KEY);
+    expect(screen.queryByLabelText("Vault code")).toBeNull();
+    for (const name of [AGAIN, "Unlock", "Opening the vault...", "Stay open"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.queryByRole("button", { name: "TEST again" })).toBeNull();
+    press("Lock now");
+    expect(lockNow).toHaveBeenCalledOnce();
+  },
+);
+
+it.each([
+  [60, LOGIN, "A new unlock gives no more time."],
+  [30, TOTAL, AGAIN],
+])(
+  "a new session of 30 minutes, where a full one has %i: its end is the one of %s",
+  async (fullMinutes, title, words) => {
+    service.answers["GET /api/public-config"] = {
+      appName: "TEST app",
+      features: [],
+      limits: { totalSeconds: fullMinutes * 60 },
+    };
+    await open(user(60));
+    await goTo(58);
+    press(AGAIN);
+    await screen.findByLabelText("Vault code");
+    service.answers["GET /api/me"] = user(73, 88);
+    unlock();
+    // It has 30 minutes, so nothing ends soon.
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    await tell(user(88, 88));
+    await goTo(86);
+    expect(dialog(title)?.textContent).toContain(words);
+  },
+);
+
+it("Stay open that a call for a new session stops: no fault, and it can start again", async () => {
+  await open();
+  await goTo(13);
+  let calls = 0;
+  vi.stubGlobal("fetch", (_path: string, { signal }: RequestInit) => {
+    calls += 1;
+    const { promise, reject } = Promise.withResolvers<Response>();
+    signal?.addEventListener("abort", () => {
+      reject(new DOMException("TEST", "AbortError"));
+    });
+    return promise;
+  });
+  press("Stay open");
+  expect(calls).toBe(1);
+  await act(() => {
+    holdActivity()();
+    return vi.advanceTimersByTimeAsync(100);
+  });
+  expect(dialog()?.textContent).not.toContain("The server");
+  press("Stay open");
+  expect(calls).toBe(2);
 });
 
 it("while the new unlock runs, a key is no activity, also after Escape", async () => {
@@ -524,10 +617,20 @@ it("has all texts in German", async () => {
   await open(user(60), "de");
   await goTo(58);
   expect(dialog("Ihre Sitzung endet bald")?.textContent).toContain(
-    "in 2 Minuten, weil eine Sitzung 60 Minuten dauert.",
+    "in 2 Minuten, weil die Zeit dieser Sitzung um ist. Ein neues Entsperren beginnt eine neue Sitzung.",
   );
   press("Jetzt noch einmal entsperren");
   await screen.findByLabelText("Tresorcode");
+  fireEvent.input(screen.getByLabelText("Tresorcode"), {
+    target: { value: VAULT_CODE },
+  });
+  press("Entsperren");
+  const warning = await screen.findByRole("alertdialog", {
+    name: "Ihre Anmeldung endet bald",
+  });
+  expect(warning.textContent).toContain(
+    "in 2 Minuten, weil dann Ihre Anmeldung endet. Ein neues Entsperren bringt keine Zeit mehr. Melden Sie sich danach neu an.",
+  );
   expect(document.body.textContent).not.toMatch(
     /\b(warning|action|unlock|vault_code|vault)\.[a-z]/,
   );

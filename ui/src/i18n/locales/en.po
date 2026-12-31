@@ -986,7 +986,15 @@ msgstr "It locks at {time}, in {minutes, plural, one {# minute} other {# minutes
 
 #. js-lingui-explicit-id
 msgid "warning.total_help"
-msgstr "It ends at {time}, in {minutes, plural, one {# minute} other {# minutes}}, because a session lasts 60 minutes. For more time, unlock again."
+msgstr "It ends at {time}, in {minutes, plural, one {# minute} other {# minutes}}, because the time of this session is over. A new unlock starts a new session."
+
+#. js-lingui-explicit-id
+msgid "warning.login"
+msgstr "Your login ends soon"
+
+#. js-lingui-explicit-id
+msgid "warning.login_help"
+msgstr "It ends at {time}, in {minutes, plural, one {# minute} other {# minutes}}, because your login ends then. A new unlock gives no more time. After that, log in again."
 
 #. js-lingui-explicit-id
 msgid "warning.unsaved"

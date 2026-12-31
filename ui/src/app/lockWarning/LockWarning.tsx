@@ -24,6 +24,8 @@ export interface LockWarningProps {
   /** Undefined: the vault is not open. */
   times: VaultTimes | undefined;
   isOpen: boolean;
+  /** The login ends the session, so no unlock gives more time. */
+  isLoginEnd: boolean;
   stay: StayOpen;
   unlock: UnlockStep;
   onUnlock: () => void;
@@ -53,7 +55,10 @@ function Fault({ stay, unlock }: LockWarningProps): ReactElement | null {
   );
 }
 
-/** The button that makes the time longer. After the total time, only a new unlock does. */
+/**
+ * The button that makes the time longer. After the total time, only a new unlock does. At the end of the
+ * login, nothing does.
+ */
 function MoreTime(
   props: LockWarningProps & { isIdle: boolean },
 ): ReactElement | null {
@@ -82,6 +87,7 @@ function MoreTime(
       </Button>
     );
   }
+  if (props.isLoginEnd) return null;
   return (
     <Button kind="primary" busy={unlock.state === "LOADING"} onPress={onUnlock}>
       {text("action.unlock_again")}
@@ -102,7 +108,8 @@ export function LockWarning(props: LockWarningProps): ReactElement {
   const isUnsaved = use(PageExitContext)?.isHeld() === true;
   const isIdle = times !== undefined && isIdleEnd(times);
   const isForm = unlock.state === "FORM";
-  const kind = isIdle ? "idle" : "total";
+  const end = props.isLoginEnd ? "login" : "total";
+  const kind = isIdle ? "idle" : end;
   const step = isForm ? "form" : kind;
   return (
     <AlertDialog
