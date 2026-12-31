@@ -17,8 +17,22 @@ export interface TestDocument {
   mediaType?: string;
   sizeBytes?: number;
   readingState?: string;
+  /** Other documents use the same file. The dialog that deletes says what the service says here. */
+  sharesUpload?: boolean;
   contentDamaged?: true;
   oldKeyMissing?: true;
+}
+
+/** An upload in work, as the list of the uploads gives it. */
+export interface TestUpload {
+  id: string;
+  version: number;
+  documentIds: string[];
+  createdAt: string;
+  name?: string;
+  readingState?: string;
+  problem?: string;
+  contentDamaged?: true;
 }
 
 export function idOf(count: number): string {
@@ -38,23 +52,33 @@ export function paper(
     mediaType: "application/pdf",
     sizeBytes: ORIGINAL.length,
     readingState: "READ",
+    sharesUpload: false,
     createdAt: DAY,
     ...part,
   };
 }
 
-/** A record that does not open has only these fields (part 03, section 10). */
+/** A record that does not open has only these fields, with the word about its scan (part 03, section 10). */
 export function unreadable(
   count: number,
   mark: "contentDamaged" | "oldKeyMissing",
 ): TestDocument {
-  const bare = { id: idOf(count), version: 1, createdAt: DAY };
+  const bare = {
+    id: idOf(count),
+    version: 1,
+    sharesUpload: false,
+    createdAt: DAY,
+  };
   return mark === "contentDamaged"
     ? { ...bare, contentDamaged: true }
     : { ...bare, oldKeyMissing: true };
 }
 
-export function upload(count: number, name: string, readingState: string) {
+export function upload(
+  count: number,
+  name: string,
+  readingState: string,
+): TestUpload {
   return {
     id: idOf(2000 + count),
     version: 1,
@@ -82,7 +106,9 @@ export class ListService {
     paper(1, "TEST-Brief", { readingState: "STORED" }),
   ];
   /** The uploads that are not read yet. */
-  work: object[] = [];
+  work: TestUpload[] = [];
+  /** The path and the query of each deletion, in the order of the calls. */
+  readonly removals: string[] = [];
   /** Undefined: as many as there are. More says that a page was short. */
   total: number | undefined;
   /** "error": the list answers 500. "late": it answers only after `ready`. */
@@ -156,6 +182,38 @@ export class ListService {
     });
   }
 
+  /**
+   * As the service (part 03, section 6): it deletes only what the person saw. A document needs its
+   * version and the word about its scan, an upload its version and the number of its documents.
+   */
+  remove(route: Route): Promise<void> {
+    const { pathname, searchParams } = new URL(route.request().url());
+    this.removals.push(`${pathname}?${searchParams.toString()}`);
+    const id = pathname.split("/").at(-1);
+    const version = Number(searchParams.get("version"));
+    if (pathname.startsWith("/api/uploads/")) {
+      const found = this.work.find((each) => each.id === id);
+      if (found === undefined) return problem(route, 404, "not_found");
+      const documents = Number(searchParams.get("documents"));
+      if (found.version !== version || found.documentIds.length !== documents) {
+        return problem(route, 409, "version_conflict");
+      }
+      this.work = this.work.filter((each) => each !== found);
+      this.documents = this.documents.filter(
+        ({ uploadId }) => uploadId !== found.id,
+      );
+      return route.fulfill({ status: 204 });
+    }
+    const found = this.documents.find((each) => each.id === id);
+    if (found === undefined) return problem(route, 404, "not_found");
+    const isLast = String(found.sharesUpload !== true);
+    if (found.version !== version || searchParams.get("last") !== isLast) {
+      return problem(route, 409, "version_conflict");
+    }
+    this.documents = this.documents.filter((each) => each !== found);
+    return route.fulfill({ status: 204 });
+  }
+
   /** Somebody else gives a new name, in another window or on another device. */
   renameElsewhere(count: number, name: string): void {
     const found = this.documents.find(({ id }) => id === idOf(count));
@@ -182,6 +240,11 @@ export class ListService {
         ? this.#change(route)
         : route.fallback(),
     );
+    await context.route(/\/api\/documents\/[^/?]+\?/, (route) =>
+      route.request().method() === "DELETE"
+        ? this.remove(route)
+        : route.fallback(),
+    );
     // Also with a query, so a name in the address is seen and not sent to the real service.
     await context.route(/\/api\/documents\/[^/]+\/content(?:\?|$)/, (route) =>
       this.#content(route),
@@ -196,6 +259,41 @@ export function expectRefusedList(page: Page): void {
 
 export function expectConflict(page: Page): void {
   expectRefusal(page, { path: /^\/api\/documents\/[^/]+$/, status: 409 });
+}
+
+/** The line of the browser for a deletion that the service refused. */
+export function expectRefusedRemoval(
+  page: Page,
+  kind: "documents" | "uploads",
+  status: 404 | 409,
+): void {
+  const path =
+    kind === "documents"
+      ? /^\/api\/documents\/[^/]+$/
+      : /^\/api\/uploads\/[^/]+$/;
+  expectRefusal(page, { path, status });
+}
+
+/** D-DELETE with the focus on its heading. Never on a button, and never on the one that deletes. */
+export async function deleteDialog(
+  page: Page,
+  title: string,
+): Promise<Locator> {
+  const dialog = page.getByRole("dialog", { name: title, exact: true });
+  await expect(
+    dialog.getByRole("heading", { level: 2, name: title, exact: true }),
+  ).toBeFocused();
+  return dialog;
+}
+
+/** Chooses "Delete" in the menu of a document. Gives the dialog. */
+export async function askToDelete(
+  page: Page,
+  name: string,
+  title = `Delete ${name}?`,
+): Promise<Locator> {
+  await chooseAction(page, name, /^(Delete|Löschen)$/);
+  return deleteDialog(page, title);
 }
 
 /** The table of a desktop. Each row without the one of the head. */

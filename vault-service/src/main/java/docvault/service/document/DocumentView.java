@@ -16,7 +16,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * A document as its user sees it (docs/spec/03, section 10). A field without a value is not in the
  * JSON. What comes from its values and from a frozen return is not there yet.
  *
- * @param sharesUpload true when other documents use the same file
+ * @param sharesUpload true when other documents use the same file. Also for a document that does
+ *     not open, because the dialog that deletes it needs this
  * @param createdAt the time of its upload
  * @param contentDamaged true when the document or its upload is damaged, else not in the JSON
  * @param oldKeyMissing the same when the vault key for one of them is gone. Nobody may write over
@@ -96,7 +97,11 @@ public record DocumentView(
                 opened.isOldKeyMissing() ? true : null);
     }
 
-    /** Its readable column can name a wrong upload, so the view does not show one. */
+    /**
+     * Its readable column can name a wrong upload, so the view does not show one. It does say
+     * whether other documents have the same upload: a person can still delete the document, and the
+     * dialog must say before whether the file goes too. The deletion counts in the same way.
+     */
     static DocumentView unopened(LockedDocument stored, OpenedRecord<?> opened) {
         return new DocumentView(
                 stored.record().id(),
@@ -115,7 +120,7 @@ public record DocumentView(
                 null,
                 null,
                 null,
-                null,
+                stored.sharesUpload(),
                 stored.uploadedAt(),
                 opened.isDamaged() ? true : null,
                 opened.isOldKeyMissing() ? true : null);

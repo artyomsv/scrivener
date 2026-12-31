@@ -44,6 +44,8 @@ export interface PendingFile {
   problem?: ApiError | undefined;
   /** How long the queue waits before the next try of a file that rests. It can be longer than `Retry-After`. */
   restSeconds?: number | undefined;
+  /** Only for "SENT": the upload that the service made of it. The dialog that deletes needs it. */
+  uploadId?: string | undefined;
 }
 
 /** "RESTS": it waits for the service, and another file can have its place. */
@@ -146,7 +148,8 @@ async function run(sending: Queued, userAction: boolean): Promise<void> {
       },
     });
     queue.delete(id);
-    change(id, { state: "SENT", sentBytes: file.size });
+    const uploadId = sending.announcement?.uploadId;
+    change(id, { state: "SENT", sentBytes: file.size, uploadId });
   } catch (fault) {
     endRun(sending, fault);
   }

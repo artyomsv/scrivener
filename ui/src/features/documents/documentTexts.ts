@@ -102,6 +102,16 @@ export function workKind({ readingState }: FileFacts): WorkKind | null {
   return readingState === undefined ? "unreadable" : WORK[readingState];
 }
 
+/**
+ * True for the uploads that the line "In work" offers to delete: the reference shows "Delete" for a file
+ * that waits, that failed and that has a virus. One that does not open can only go. A file that is read
+ * now, or that waits for a decision, has other ways there.
+ */
+export function canDeleteWork(file: FileFacts): boolean {
+  const kind = workKind(file);
+  return kind === "waits" || kind === "failed" || kind === "unreadable";
+}
+
 /** For example "1 is read now, 2 wait". Only the kinds that are there. */
 export function workWords(
   text: TextFunction,
