@@ -32,8 +32,14 @@ final class HalfFiles {
 
     private static final long SMALL = 5_000;
 
-    /** So few bytes fit into the connections. Else the refusal can come before the last of them. */
-    private static final long REST = 100_000;
+    /** web keeps 64 KiB of an upload. */
+    private static final long MORE_THAN_WEB_KEEPS = 100_000;
+
+    /**
+     * So few bytes always fit into the connection to the storage, and then the answer comes. With 1
+     * MB left, the service waited in its write to the storage for more than a minute.
+     */
+    private static final long REST = 10_000;
 
     /** The storage starts, and the service asks it again after some seconds. */
     private static final Duration LONGEST_BREAK = Duration.ofSeconds(90);
@@ -83,9 +89,11 @@ final class HalfFiles {
      * whole before web sends it on. So this one is larger than the buffer of web.
      */
     private void sendWithoutASize() throws Exception {
-        String id = uploads.announce(REST);
+        String id = uploads.announce(MORE_THAN_WEB_KEEPS);
         Uploads.assertRefused(
-                422, "size_mismatch", uploads.put(id, Uploads.withoutLength(half(REST))));
+                422,
+                "size_mismatch",
+                uploads.put(id, Uploads.withoutLength(half(MORE_THAN_WEB_KEEPS))));
         browser.leaveTheConnection();
         assertEquals("", uploads.statesOf(id));
     }

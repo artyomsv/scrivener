@@ -3,7 +3,8 @@
 # knows about them (part 10, section 8). First it sends markers to the app and to the login. A
 # person of create-user.sh makes a vault, and the unlock keys are markers too. The person sends files, one
 # with 50 MB, and the search looks while they are on their way (T-UPL-02, T-UPL-03). For this it changes the
-# settings of the running "web" for a moment, and stops the storage and starts it again. Then it
+# settings of the running "web" for a moment, gives the connections small buffers, and stops the storage and
+# starts it again. Then it
 # stops the stack, so nothing runs in it at the end. A helper container holds the control markers
 # (T-CAN-04). The same run tests the search program with each form of a planted marker.
 # Before that, while the stack still runs, it makes a backup and searches the copy (T-CPY-05).
