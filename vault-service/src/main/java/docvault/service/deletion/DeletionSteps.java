@@ -243,8 +243,7 @@ public class DeletionSteps implements DeletionRun.Steps {
         ObjectStoreException failure = null;
         for (DueFile file : due) {
             try {
-                // Planted G: the row goes and the file stays.
-                store.get().requireOpen();
+                store.get().deleteAllVersions(file.name());
                 gone.add(file);
             } catch (ObjectStoreException e) {
                 failure = e;
@@ -277,10 +276,7 @@ public class DeletionSteps implements DeletionRun.Steps {
             return;
         }
         DeleteListEntry entry = new DeleteListEntry(task, now.get());
-        // Planted H: no entry for an upload.
-        if (task.target() != DeletionTarget.UPLOAD) {
-            list.get().add(entry.day(), task.id(), entry.json());
-        }
+        list.get().add(entry.day(), task.id(), entry.json());
         sql.asKnownUser(
                 task,
                 tx -> {

@@ -138,8 +138,7 @@ class CopyMarks {
     }
 
     private OpenedRecord<DocumentContentV1> look(OpenVault open, LockedPaper document) {
-        // Planted K: nobody looks if the document was moved.
-        return records.look(open, DOCUMENT, document.record());
+        return records.lookBelow(open, DOCUMENT, document.record(), document.uploadId().value());
     }
 
     /**
