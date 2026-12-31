@@ -19,7 +19,7 @@ export function preloadedFiles(code: string): string[] {
 /** The part of Vite that a built file calls before an import() of a part with more files. */
 const HELPER = "\0vite/preload-helper.js";
 
-const ONE_FILE = /return preloadOnce\(seen, dep\.href, \(\) => \{/;
+const ONE_FILE = "return preloadOnce(seen, dep.href, () => {";
 
 const LINK =
   /link\.rel = isCss \? "stylesheet" : scriptRel;\s*if \(!isCss\) link\.as = "script";/;
@@ -30,7 +30,7 @@ const LINK =
  * each link that nobody has used yet. An import() loads all files at the same time too, and needs no use.
  */
 export function withImports(code: string): string {
-  if (!ONE_FILE.test(code) || !LINK.test(code)) {
+  if (!code.includes(ONE_FILE) || !LINK.test(code)) {
     throw new Error(
       "The early load of Vite is new: compare it with scripts/preloads.ts",
     );
@@ -39,8 +39,8 @@ export function withImports(code: string): string {
     .replace(
       ONE_FILE,
       // The import() of the part itself meets the same fault and tells it.
-      (start) =>
-        `${start} if (!isCss) { import(/* @vite-ignore */ dep.href).catch(() => {}); return; }`,
+      () =>
+        `${ONE_FILE} if (!isCss) { import(/* @vite-ignore */ dep.href).catch(() => {}); return; }`,
     )
     .replace(LINK, 'link.rel = "stylesheet";');
 }

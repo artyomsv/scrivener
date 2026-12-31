@@ -26,10 +26,14 @@ test(
       await held.promise;
       await route.continue();
     });
-    const links = page.locator(
-      'link[rel="modulepreload"], link[rel="preload"]',
-    );
-    const before = await links.count();
+    const countLinks = () =>
+      page.evaluate(
+        () =>
+          document.querySelectorAll(
+            'link[rel="modulepreload"], link[rel="preload"]',
+          ).length,
+      );
+    const before = await countLinks();
 
     await page.getByRole("button", { name: "Lock now" }).first().click();
     await expect(page).toHaveURL(/\/unlock$/);
@@ -41,7 +45,7 @@ test(
         .toBe(true);
     }
     // Soft, so WebKit can still write its line.
-    expect.soft(await links.count()).toBe(before);
+    expect.soft(await countLinks()).toBe(before);
 
     await page.waitForFunction((time) => {
       const [load] = performance.getEntriesByType(
