@@ -78,8 +78,10 @@ export class OpenVault {
 
   /** From now on the vault has these ends, until an action of the user or a new unlock. */
   endIn(idleSeconds: number, totalSeconds = 3600): void {
+    // Read once: two reads can be 1 ms apart, and then the total end is no more the nearer one.
+    const now = this.now();
     const at = (seconds: number) =>
-      new Date(this.now() + seconds * 1000).toISOString();
+      new Date(now + seconds * 1000).toISOString();
     this.#fixed = {
       idleEndsAt: at(Math.min(idleSeconds, totalSeconds)),
       totalEndsAt: at(totalSeconds),
