@@ -353,6 +353,7 @@ def test_a_note_that_the_file_does_not_have_is_found(page: str) -> None:
         "/Subtype /Widget /FT /Btn /AS /Off /AP << /N << /Yes 11 0 R >> >>",
         "/Subtype /Widget /FT /Btn /AP << /N << /Yes 20 0 R >> >>",  # it is not ticked
         "/Subtype /Widget /FT /Btn /V /Yes /AP << /N << /Yes 11 0 R >> >>",
+        "/Subtype /Widget /FT /Btn /V (Yes) /AP << /N << /Yes 11 0 R >> >>",
         "/Subtype /Widget /FT /Sig /V << /Type /Sig >>",  # a signature that nobody should see
         "/Subtype /Highlight /QuadPoints [50 390 390 390 50 50 390 50] /C [1 0 0]",
     ],
@@ -467,6 +468,35 @@ def test_a_form_in_a_pattern_does_not_see_the_list_of_the_page() -> None:
     assert is_shown(on_page)
     assert not is_shown(in_pattern)
     assert not is_shown(both)
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("lost", [12, 13])
+@pytest.mark.parametrize("place", ["list", "pattern"])
+def test_the_second_parent_counts_also_when_it_is_not_deeper(place: str, lost: int) -> None:
+    """The order of the names must not decide."""
+    inner = "/Resources << >>" if place == "pattern" else ""
+    good = 25 - lost
+    objects = {
+        10: scan("DCTDecode", SCANS["DCTDecode"]),
+        11: bare(b"q 200 0 0 200 50 500 cm /X10 Do Q", inner),
+        14: bare(b"/X11 Do", "/Resources << /XObject << /X10 10 0 R /X11 11 0 R >> >>"),
+        15: stream(b"/X11 Do", PATTERN.replace("X10 10", "X11 11")),
+        good: bare(b"/X14 Do", "/Resources << /XObject << /X14 14 0 R >> >>"),
+        lost: bare(FILL, "/Resources << /Pattern << /P1 15 0 R >> >>"),
+    }
+    if place == "list":
+        objects[16] = bare(b"/X11 Do", "/Resources << /XObject << /X11 11 0 R >> >>")
+        objects[lost] = bare(b"/X16 Do", "/Resources << /XObject << /X16 16 0 R >> >>")
+    names = "/XObject << /X10 10 0 R /X12 12 0 R /X13 13 0 R >>"
+
+    def page(draw: str) -> bytes:
+        return pdf(draw.encode(), f"/Resources << {names} >>", objects)
+
+    assert dark(page(f"/X{good} Do")) > dark(page(f"/X{lost} Do")) == 0
+    assert is_shown(page(f"/X{good} Do"))
+    assert not is_shown(page(f"/X{lost} Do"))
+    assert not is_shown(page("/X12 Do /X13 Do"))
 
 
 @pytest.mark.covers("FR-22")
