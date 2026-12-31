@@ -143,13 +143,18 @@ export function useDeletion(
   }, []);
   const { target } = request;
 
+  /** A function, because the value can change during each "await". */
+  function isOpen(): boolean {
+    return isThere.current;
+  }
+
   async function end(gone: Gone, words: string): Promise<void> {
     await forgetDeleted(client, gone);
-    if (isThere.current) {
+    if (isOpen()) {
       setWork("ends");
       await pressIsOver.current;
       // A lock or another login took the dialog away. Its name must not come back in a toast.
-      if (!isThere.current) return;
+      if (!isOpen()) return;
     }
     showToast(words);
     onGone();
