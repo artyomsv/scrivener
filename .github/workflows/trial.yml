@@ -1,0 +1,43 @@
+name: Trial
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: trial-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  login:
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [master, head]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    env:
+      CA: deploy/local/secrets/tls/ca.crt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tests of master
+        if: matrix.tests == 'master'
+        run: git checkout 462ff19f -- e2e && git diff --cached --stat && git -c user.name=TEST -c user.email=TEST@example.invalid commit -qm TEST-master
+      - uses: $/.github/actions/setup-java
+      - uses: $/.github/actions/setup-node
+      - run: ci/build.sh && ci/foreign-images.sh postgres seaweedfs
+      - run: cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit
+      - run: ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+      - name: Firefox, 30 times
+        if: ${{ !cancelled() }}
+        run: E2E_BROWSER=firefox ci/browser-tests.sh "$RUNNER_TEMP/browser-set/$CA" --project full-firefox --reporter list --repeat-each 30 --grep 'password and one-time code open|a late shell|a wrong code in the set-up' tests/login/login.spec.ts tests/login/loginLook.spec.ts tests/lock/lockWithoutFiles.spec.ts
+      - name: WebKit, 30 times
+        if: ${{ !cancelled() }}
+        run: E2E_BROWSER=webkit ci/browser-tests.sh "$RUNNER_TEMP/browser-set/$CA" --project full-webkit --reporter list --repeat-each 30 --grep 'password and one-time code open|a late shell|a wrong code in the set-up' tests/login/login.spec.ts tests/login/loginLook.spec.ts tests/lock/lockWithoutFiles.spec.ts
+      - name: The logout without the login service in Firefox, 3 times
+        if: ${{ !cancelled() }}
+        run: E2E_BROWSER=firefox ci/browser-tests.sh "$RUNNER_TEMP/browser-set/$CA" --project serial-firefox --reporter list --repeat-each 3 tests/login/logoutServiceAway.spec.ts
