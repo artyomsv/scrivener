@@ -53,7 +53,10 @@ async function warn(
   await expect.poll(() => vault.activities).toBeGreaterThan(0);
   vault.endIn(115, totalSeconds);
   await comeBack(page);
-  await expect(page.getByRole("alertdialog")).toBeVisible();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  // Never on a button: the next key of a person who types would press it.
+  await expect(dialog.getByRole("heading")).toBeFocused();
 }
 
 function isInert(part: Locator): Promise<boolean> {

@@ -9,6 +9,8 @@ export interface LayerHeadingProps {
   id: string;
   children: string;
   focusField: boolean;
+  /** False while the layer fades out. It can open again before it is gone, and then it needs the focus again. */
+  isOpen: boolean;
 }
 
 /**
@@ -19,11 +21,13 @@ export function LayerHeading({
   id,
   children,
   focusField,
+  isOpen,
 }: LayerHeadingProps): ReactElement {
   const ref = useRef<HTMLHeadingElement>(null);
   // No layout effect: a side panel below would still take the focus back, because React Aria does not
   // know the new layer yet.
   useEffect(() => {
+    if (!isOpen) return;
     const heading = ref.current;
     const layer = heading?.closest("section");
     const field = focusField
@@ -31,7 +35,7 @@ export function LayerHeading({
       : undefined;
     // The layer is already in the window. Without the option, iOS moves the page behind it.
     (field ?? heading)?.focus({ preventScroll: true });
-  }, [focusField]);
+  }, [focusField, isOpen]);
   return (
     <h2 ref={ref} id={id} tabIndex={-1} className={styles["heading"]}>
       {children}
