@@ -216,7 +216,7 @@ test(
     page.on("request", (request) => {
       asked.push(new URL(request.url()).pathname);
     });
-    for (const address of ["/welcome", "/privacy"]) {
+    for (const address of ["/welcome", "/privacy", "/documents/TEST-name"]) {
       await page.goto(address);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     }

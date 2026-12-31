@@ -4,7 +4,6 @@ import { RouterProvider as LinkProvider } from "react-aria-components";
 import { useLocation, useMatches, useNavigate } from "react-router";
 import { useText } from "../i18n/useText";
 import { missingFunctions } from "../session/browserFunctions";
-import { isPathOf } from "../session/returnPath";
 import { loadAgain, openPath } from "./browserPage";
 import { RouteBoundary } from "./errors/boundaries";
 import { MissingFileError } from "./errors/missingFile";
@@ -14,7 +13,7 @@ import { useLockWarning } from "./lockWarning/useLockWarning";
 import { useVaultTimes } from "./lockWarning/useVaultTimes";
 import { logOut } from "./logOut";
 import { PageContent } from "./PageContent";
-import { HOME, NOT_FOUND, type Page, PAGES } from "./pages";
+import { HOME, NOT_FOUND, openPageOf, type Page } from "./pages";
 import { RequireState } from "./RequireState";
 import { StartWait } from "./StartWait";
 import { AppFrame, type ShellFacts } from "./shell/AppFrame";
@@ -31,13 +30,9 @@ import { usePageStart } from "./usePageStart";
 
 const PRIVACY = "/privacy";
 
-/** The router also takes a coded letter, a "/" at the end and any text as an ID. Our paths have one form only. */
 function useOpenPage(): Page {
   const { pathname } = useLocation();
-  const id = useMatches().at(-1)?.id;
-  const page = PAGES.find(({ pageId }) => pageId === id);
-  if (page === undefined || page === NOT_FOUND) return NOT_FOUND;
-  return isPathOf(page.path, pathname) ? page : NOT_FOUND;
+  return openPageOf(useMatches().at(-1)?.id, pathname);
 }
 
 /** False after the first change of the page, also when the user comes back to the first one. */

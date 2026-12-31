@@ -44,7 +44,10 @@ async function start(container: HTMLElement): Promise<void> {
   watchVaultEnd(queryClient);
   watchActivity(queryClient);
   // The first page waits for this answer, so the question does not wait for the texts.
-  if (needsLogin(router)) void queryClient.prefetchQuery(meQuery);
+  if (needsLogin(router)) {
+    // RequireState shows a fault.
+    queryClient.query(meQuery).catch(() => undefined);
+  }
   const language = chooseLanguage({
     stored: readPreference("lang"),
     browser: navigator.languages,

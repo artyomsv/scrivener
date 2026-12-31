@@ -12,7 +12,7 @@ import { ROOT_HANDLERS, setSupportFacts } from "./errors/supportFacts";
 import { FLAGS, type Flags } from "./flags";
 import { keepPathBefore } from "./jump";
 import { LeavingGate } from "./LeavingGate";
-import { type Page, PAGES, type RouteHandle } from "./pages";
+import { openPageOf, type Page, PAGES, type RouteHandle } from "./pages";
 
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
 
@@ -65,10 +65,10 @@ export function makeRouter(): AppRouter {
   return router;
 }
 
-/** The open page is only for a person who is logged in. */
+/** The open page is only for a person who is logged in. An address with a wrong ID is a page for everybody. */
 export function needsLogin({ state }: AppRouter): boolean {
-  const pageId = state.matches.at(-1)?.route.id;
-  return PAGES.some((page) => page.pageId === pageId && page.needs !== "A");
+  const routeId = state.matches.at(-1)?.route.id;
+  return openPageOf(routeId, state.location.pathname).needs !== "A";
 }
 
 /** For the reactions to a code of the service. "Back" does not show the page that was refused. */
