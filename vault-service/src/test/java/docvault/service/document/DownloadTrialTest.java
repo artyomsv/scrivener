@@ -71,16 +71,33 @@ class DownloadTrialTest {
     void measure() throws Exception {
         say(run("sh", "-c", "uname -r; nproc; sysctl net.ipv4.tcp_rmem net.ipv4.tcp_wmem"
                 + " net.core.rmem_max net.core.wmem_max net.ipv4.tcp_moderate_rcvbuf"));
-        for (int i = 0; i < 40; i++) {
-            one("old", false, 1, false);
-            one("new", true, 1, false);
+        String mode = String.valueOf(System.getenv("TRIAL_MODE"));
+        for (int i = 0; i < 60; i++) {
+            if (mode.equals("both")) {
+                guarded("old-8", false);
+            }
+            guarded("new-8", true);
         }
-        for (int i = 0; i < 10; i++) {
-            one("old-8", false, 8, false);
-            one("new-8", true, 8, false);
-            one("old-held", false, 1, true);
-            one("new-held", true, 1, true);
+    }
+
+    private void guarded(String name, boolean paced) throws Exception {
+        long start = System.nanoTime();
+        try {
+            one(name, paced, 8, false);
+        } catch (IOException e) {
+            say(name + " STUCK " + e + " on=" + PacedOutput.on);
+            for (var thread : Thread.getAllStackTraces().entrySet()) {
+                String name2 = thread.getKey().getName();
+                if (name2.contains("vert.x") || name2.contains("executor")) {
+                    say(name2 + " " + thread.getKey().getState() + " "
+                            + Arrays.stream(thread.getValue()).limit(14).toList());
+                }
+            }
+            say(run("ss", "-tna", "sport", "=", ":8443"));
         }
+        say(name + " seconds " + (System.nanoTime() - start) / 1_000_000_000.0
+                + " heap " + Runtime.getRuntime().totalMemory() + " max "
+                + Runtime.getRuntime().maxMemory() + " free " + Runtime.getRuntime().freeMemory());
     }
 
     private void one(String name, boolean paced, int browsers, boolean held) throws Exception {
