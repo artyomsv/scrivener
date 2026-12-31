@@ -180,7 +180,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Tink Python | 1.16.1. Has HPKE and streaming AEAD, works with Tink Java 1.24.0 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)) | Seen |
 | Lucene | 10.6.1 | Seen |
 | LangChain4j (`langchain4j-open-ai`) | 1.24.1. Low-level `ChatModel` only, automatic tool execution off, retries 0 | Seen |
-| AWS SDK for Java, S3 | 2.61.1 | Seen |
+| AWS SDK for Java, S3 | 2.61.4 | Seen |
 | docker-java | 3.7.1 | Seen |
 | fabric8 Kubernetes client | from the Quarkus BOM | Check |
 | JUnit / Testcontainers / WireMock | 6.1.3 / 2.0.5 / 3.13.2 | Seen |

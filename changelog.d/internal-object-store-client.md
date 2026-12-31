@@ -1,0 +1,1 @@
+- The library that talks to the object store has a small update.
