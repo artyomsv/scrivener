@@ -112,13 +112,13 @@ async function open(
   });
   await renderWithText(
     <StrictMode>
-      <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
-        <QueryClientProvider client={client}>
-          <LiveRegions>
+      <LiveRegions>
+        <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
+          <QueryClientProvider client={client}>
             <AppPages router={router} />
-          </LiveRegions>
-        </QueryClientProvider>
-      </RootBoundary>
+          </QueryClientProvider>
+        </RootBoundary>
+      </LiveRegions>
     </StrictMode>,
     "en",
   );
