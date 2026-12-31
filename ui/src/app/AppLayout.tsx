@@ -98,9 +98,13 @@ function useShell(
     </>
   );
   const features = config?.features ?? [];
-  // A start screen or "Page not found" stays, also while it tries again. So it has the buttons.
+  const hasFlag = flagOf(page.pageId, flags) !== undefined;
   const isOff = config !== undefined && !isOn(page.pageId, features, flags);
-  const isWaiting = meFaults + configFaults === 0 && !isOff;
+  // A start screen stays also while it tries again.
+  const hasStartScreen =
+    (me === undefined && meFaults > 0) ||
+    (hasFlag && config === undefined && configFaults > 0);
+  const isWaiting = !isOff && !hasStartScreen;
   if (user === undefined) return { facts: undefined, isWaiting, dialogs };
   return {
     facts: {
@@ -113,7 +117,7 @@ function useShell(
       notices,
       lockDoubt,
     },
-    isWaiting: false,
+    isWaiting,
     dialogs,
   };
 }

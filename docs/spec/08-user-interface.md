@@ -484,6 +484,7 @@ Phone
 | Page or state | Around the page |
 |---|---|
 | P01 | Only the name of the app. Its footer stands after `main` |
+| X7 | Nothing (section 14.7) |
 | P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
 | Any other page as long as nobody knows the user | Only the name of the app, without a link or a button. The page can still go to P01 or P03, and a button that goes away during a press does nothing. With a start screen (X1 to X3) or "Page not found": as in the row of P31 |
 | Any other page with `OPEN` | The whole navigation |
@@ -1459,10 +1460,13 @@ They have no own path. They replace the page and never show content.
 | X4 | Error in the program | "Something went wrong in this page." Load again, Lock now, Details (page ID, request ID, version) |
 | X5 | New version, old files are gone | "A new version is available." Load again |
 | X6 | Browser without the needed functions (WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
+| X7 | The first files of the app do not come, or its program fails before the first page | In both languages: "The app does not load. Check your connection and load the page again. Your documents are not affected." (de: "Die App lädt nicht. Prüfen Sie Ihre Verbindung und laden Sie die Seite neu. Ihre Dokumente sind nicht betroffen.") One button "Load again" (de: "Neu laden") |
+
+X7 stands in `index.html` and not in the text files, because they can be what is missing. The app shows it at once when its first text file fails. CSS alone shows it 10 seconds (T) after the start, so it also comes when a file hangs, when the first script is missing or when the program fails before the first page. After such a fault of the program, "Check your connection" does not name the cause, because X7 has one text for all cases. "Load again" is right in both cases. The button is a link to the same page, so it needs no script. If the file comes late, the app takes the place of X7. The name of the tab is "Start" (the same word in both languages) until the app or the text of X7 gives its own one. Without the first script, or when the program fails before it asks for its texts, it stays. X7 has no header, because nothing knows the name of the app then. Two files are needed before anything can be on the page: while `theme.js` or the CSS file hangs, the page stays empty. When the CSS file answers with an error, X7 can show at once and without its look, because only the CSS hides it.
 
 `web` answers errors of its own with the same format or without a JSON body. Then the status gives the code: 413 `file_too_large`, 429 `too_many_requests`, 502, 503 and 504 `service_unavailable` (X2), all others `internal_error`.
 
-The pause of X1 is 5, 10, 20, 40 and then 60 seconds (T). X2 waits for the longer one of this pause and `Retry-After`. When the service is back, X1 and X2 go away with the next try, without a new load of the page. So this normally needs one pause: after a short fault some seconds, after a long one up to 60 seconds. It can need one more, because a try in the first 3 seconds after the return can still get 502 (09, section 9). A longer `Retry-After` makes the pause longer. Who does not want to wait uses "Try again". An error of the program that comes before the first page has no screen: without the texts there is nothing to show. Unknown `/api` paths must never answer with `index.html` (see 09).
+The pause of X1 is 5, 10, 20, 40 and then 60 seconds (T). X2 waits for the longer one of this pause and `Retry-After`. When the service is back, X1 and X2 go away with the next try, without a new load of the page. So this normally needs one pause: after a short fault some seconds, after a long one up to 60 seconds. It can need one more, because a try in the first 3 seconds after the return can still get 502 (09, section 9). A longer `Retry-After` makes the pause longer. Who does not want to wait uses "Try again". An error of the program that comes before the first page shows X7 after its 10 seconds, because the app never takes its place. Unknown `/api` paths must never answer with `index.html` (see 09).
 
 ---
 

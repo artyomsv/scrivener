@@ -40,6 +40,7 @@ import { openPath } from "./browserPage";
 import { RootBoundary } from "./errors/boundaries";
 import type { Flags } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
+import { publicConfigQuery } from "./startQueries";
 import { registerStartReactions } from "./startReactions";
 import { watchServer } from "./watchServer";
 
@@ -302,6 +303,49 @@ describe("the shell", () => {
       }
     },
   );
+
+  it.each([
+    [NOT_FOUND, { features: [] }],
+    ["The app cannot reach the server.", undefined],
+  ])(
+    'has its buttons around "%s" for a known user without a login',
+    async (name, config) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
+      try {
+        if (config === undefined) {
+          Reflect.deleteProperty(answers, "/api/public-config");
+        } else {
+          answers["/api/public-config"] = config;
+        }
+        const client = makeQueryClient();
+        client.setQueryData(READS["/api/me"], {
+          appState: "ANONYMOUS",
+          roles: [],
+        });
+        await open("/search", { "TEST-flag": ["P08"] }, client);
+        await act(() => vi.advanceTimersByTimeAsync(4000));
+        await heading(name);
+        screen.getByRole("button", { name: "Deutsch" });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("an old fault of a call that this page does not need brings no button", async () => {
+    const client = makeQueryClient();
+    Reflect.deleteProperty(answers, "/api/public-config");
+    await expect(
+      client.query({ ...publicConfigQuery, retry: false }),
+    ).rejects.toThrow();
+    const { queryKey } = publicConfigQuery;
+    expect(client.getQueryState(queryKey)?.errorUpdateCount).toBe(1);
+    silent = "/api/me";
+    await open("/search", { "TEST-flag": ["P09"] }, client);
+    expect(calls).toContain("/api/me");
+    expect(screen.getByRole("banner").textContent).toBe(appName());
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
 
   it("has its buttons around a page that is off", async () => {
     answers["/api/public-config"] = { features: [] };
