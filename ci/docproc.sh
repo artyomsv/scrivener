@@ -38,8 +38,8 @@ make_java() { # sets the places of the Java programs
 
 # In one container the tests use only one core, and all other checks of the machine end long before them. So
 # two containers run them at the same time. The first one runs these files, the second one all others.
-first_half=(tests/test_channel.py tests/test_clamscan.py tests/test_contract.py tests/test_cross.py tests/test_crypto.py
-  tests/test_file_type.py tests/test_hostile_page.py tests/test_job.py tests/test_layout.py tests/test_numbers.py)
+# About half of the 330 seconds that all tests need one after the other (31.12.2026).
+first_half=(tests/test_page_image.py tests/test_hostile_page.py)
 
 results() { # number of tests, log... True when the logs have so many green tests together
   local all=$1 log passed sum=0
@@ -64,9 +64,9 @@ test_halves() {
   done
   in_image -m pytest --collect-only --quiet --ignore=tests/test_official_signatures.py >"$work/all"
   all=$(sed -nE 's/^([0-9]+) tests collected in .*/\1/p' "$work/all")
-  in_image -m pytest --durations=0 --durations-min=0.3 --override-ini=verbosity_test_cases=1 "${one[@]}" >"$work/half-1" 2>&1 &
+  in_image -m pytest --override-ini=verbosity_test_cases=1 "${one[@]}" >"$work/half-1" 2>&1 &
   running=$!
-  in_image -m pytest --durations=0 --durations-min=0.3 --override-ini=verbosity_test_cases=1 "${ignored[@]}" >"$work/half-2" 2>&1 || red=1
+  in_image -m pytest --override-ini=verbosity_test_cases=1 "${ignored[@]}" >"$work/half-2" 2>&1 || red=1
   wait "$running" || red=1
   cat "$work/half-1" "$work/half-2"
   [[ $red -eq 0 ]] || exit 1
