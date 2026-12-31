@@ -131,6 +131,7 @@ class CopyMarks {
             // Planted fault F: an upload that does not open is not counted.
             // Planted fault G: it gets the rank of an unread upload.
             if (content.isEmpty()) {
+                damage.count += 0;
                 ranks.put(
                         new UploadId(upload.record().id()), new Rank(false, upload.createdAt()));
             }
