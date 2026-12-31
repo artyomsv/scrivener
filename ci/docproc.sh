@@ -39,7 +39,7 @@ make_java() { # sets the places of the Java programs
 # In one container the tests use only one core, and all other checks of the machine end long before them. So
 # two containers run them at the same time. The first one runs these files, the second one all others.
 # About half of the 330 seconds that all tests need one after the other (31.12.2026).
-first_half=(tests/test_page_image.py tests/test_hostile_page.py)
+first_half=(tests/test_page_image.py tests/test_hostile_page.py tests/test_ocr.py)
 
 results() { # number of tests, log... True when the logs have so many green tests together
   local all=$1 log passed sum=0
