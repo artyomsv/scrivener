@@ -16,8 +16,10 @@ import java.util.TreeMap;
 
 /**
  * Where the marks of the copies go when their first paper goes away (docs/spec/05, section 11.3). A
- * mark never names a paper that is gone, and never a copy. Else two papers would count after a
- * restore, because a restore deletes without an open vault and moves no mark.
+ * mark that moves never names a paper that goes, and never a copy. Else two papers would count
+ * after a restore, because a restore deletes without an open vault and moves no mark. Two kinds of
+ * marks do not move and go on to name the paper that is gone: those of a group in which no copy can
+ * count, and the one of a document that does not open, which is not in the list at all.
  */
 final class MarkMoves {
 

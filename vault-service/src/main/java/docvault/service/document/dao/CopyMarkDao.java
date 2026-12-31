@@ -37,7 +37,7 @@ public class CopyMarkDao {
 
     private static final String HOLD =
             "SELECT id FROM vault.document WHERE vault_id = ? AND id = ANY(?) ORDER BY id"
-                    + " FOR UPDATE";
+                    + " FOR NO KEY UPDATE";
 
     /** The next documents after this ID, in the order of the IDs. */
     public List<LockedPaper> after(Tx tx, VaultRef vault, DocumentId last, int most) {
@@ -58,7 +58,8 @@ public class CopyMarkDao {
 
     /**
      * Holds the rows of these documents until the transaction ends, in the order of their IDs. The
-     * caller writes their data keys only after this (docs/spec/02, rule R4).
+     * caller writes their data keys only after this (docs/spec/02, rule R4). The lock is the one of
+     * the write that follows, so it does not wait for a new row that names one of the documents.
      *
      * @return those that the vault has
      */
