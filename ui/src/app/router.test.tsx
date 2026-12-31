@@ -335,7 +335,9 @@ describe("the shell", () => {
   it("an old fault of a call that this page does not need brings no button", async () => {
     const client = makeQueryClient();
     Reflect.deleteProperty(answers, "/api/public-config");
-    await client.prefetchQuery({ ...publicConfigQuery, retry: false });
+    await expect(
+      client.query({ ...publicConfigQuery, retry: false }),
+    ).rejects.toThrow();
     const { queryKey } = publicConfigQuery;
     expect(client.getQueryState(queryKey)?.errorUpdateCount).toBe(1);
     silent = "/api/me";
