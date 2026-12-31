@@ -2,6 +2,7 @@ package docvault.service.document;
 
 import static docvault.service.document.DocumentDeletionTest.assertGone;
 import static docvault.service.document.TestCopies.sameFileAs;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
@@ -118,11 +119,12 @@ class CopyMarksTest {
 
         assertGone(browser.deleteDocument(middle, 1, false));
 
-        assertEquals("SAME_FILE " + first, copies.markOf(copy));
-        assertEquals("", copies.markOf(other));
-        assertEquals("2", copies.text(KEYS, copy));
-        assertEquals("2", copies.text(KEYS, other));
-        assertEquals(before, copies.rowOf("document", first));
+        assertAll(
+                () -> assertEquals("SAME_FILE " + first, copies.markOf(copy)),
+                () -> assertEquals("", copies.markOf(other)),
+                () -> assertEquals("2", copies.text(KEYS, copy)),
+                () -> assertEquals("2", copies.text(KEYS, other)),
+                () -> assertEquals(before, copies.rowOf("document", first)));
     }
 
     /**
