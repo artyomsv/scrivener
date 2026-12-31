@@ -69,4 +69,7 @@ const container = document.getElementById("root");
 if (container === null) {
   throw new Error("index.html has no element with the ID root");
 }
-void start(container);
+void start(container).catch((fault: unknown) => {
+  container.replaceChildren();
+  throw fault;
+});

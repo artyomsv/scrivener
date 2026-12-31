@@ -1,0 +1,51 @@
+# Trial only, never on master.
+name: Trial Start
+on:
+  push:
+    branches: [g2-trial-start-fault]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  good:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # The good code: the head of the real pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 040796e362c0de4695818cab767abc026df5b7e3849f71048639aa3253012a2b
+          persist-credentials: false
+      - uses: ./.github/actions/setup-java
+        with:
+          restore-cache: "false"
+      - uses: ./.github/actions/setup-node
+        with:
+          restore-cache: "false"
+      - run: ci/npm-projects.sh ui e2e
+      - name: The unit test with and without its planted fault
+        if: ${{ !cancelled() }}
+        run: |
+          cd ui
+          npx vitest run src/app/router.test.tsx
+          sed -i 's/(hasFlag && config === undefined/(config === undefined/' src/app/AppLayout.tsx
+          ! git diff --quiet -- src/app/AppLayout.tsx
+          if npx vitest run src/app/router.test.tsx; then echo "TRIAL NOT SEEN"; exit 1; fi
+          git checkout -- src/app/AppLayout.tsx
+          echo "TRIAL unit fault is red"
+      - if: ${{ !cancelled() }}
+        run: ci/build.sh && ci/foreign-images.sh postgres seaweedfs
+      - if: ${{ !cancelled() }}
+        run: |
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit)
+          ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+          export COMPOSE_FILE="$RUNNER_TEMP/browser-set/deploy/local/compose.yml:$RUNNER_TEMP/browser-set/deploy/local/compose.e2e.yml"
+          ca="$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
+          red=0
+          for browser in webkit firefox; do
+            E2E_BROWSER=$browser ci/browser-tests.sh "$ca" --reporter list --project "full-$browser" --repeat-each 5 \
+              tests/start/startHelp.spec.ts tests/start/startStill.spec.ts && echo "TRIAL $browser green" || { red=1; echo "TRIAL $browser RED"; }
+          done
+          exit "$red"
