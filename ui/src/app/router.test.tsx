@@ -40,6 +40,7 @@ import { openPath } from "./browserPage";
 import { RootBoundary } from "./errors/boundaries";
 import type { Flags } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
+import { publicConfigQuery } from "./startQueries";
 import { registerStartReactions } from "./startReactions";
 import { watchServer } from "./watchServer";
 
@@ -330,6 +331,19 @@ describe("the shell", () => {
       }
     },
   );
+
+  it("an old fault of a call that this page does not need brings no button", async () => {
+    const client = makeQueryClient();
+    Reflect.deleteProperty(answers, "/api/public-config");
+    await client.prefetchQuery({ ...publicConfigQuery, retry: false });
+    const { queryKey } = publicConfigQuery;
+    expect(client.getQueryState(queryKey)?.errorUpdateCount).toBe(1);
+    silent = "/api/me";
+    await open("/search", { "TEST-flag": ["P09"] }, client);
+    expect(calls).toContain("/api/me");
+    expect(screen.getByRole("banner").textContent).toBe(appName());
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
 
   it("has its buttons around a page that is off", async () => {
     answers["/api/public-config"] = { features: [] };

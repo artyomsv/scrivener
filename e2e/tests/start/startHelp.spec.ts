@@ -4,7 +4,8 @@ import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
 import { compareWithReference } from "../../fixtures/reference.ts";
 import { SENTENCE } from "./welcome.ts";
 
-// Screen X7 (part 08, section 14.7): a first file of the app does not come.
+// Screen X7 (part 08, section 14.7): a first file of the app does not come, or the
+// program fails before the first page.
 
 // See startPageAxe.spec.ts.
 test.use({ trace: "off" });
@@ -87,17 +88,52 @@ test(
 test(
   "without the first script, the page says so too",
   TAGS,
-  async ({ page }) => {
+  async ({ page, browserName }) => {
     await breakFile(page, FIRST_SCRIPT);
     // WebKit can ask a second time for a script that it had asked for early.
-    expectRefusal(page, { path: FIRST_SCRIPT, status: 404 });
+    if (browserName === "webkit") {
+      expectRefusal(page, { path: FIRST_SCRIPT, status: 404 });
+    }
     await page.goto("/welcome");
     await expect(headingOf(page)).toBeHidden();
     await endTheWait(page);
     await expect(headingOf(page)).toBeVisible();
+    await expect(page).toHaveTitle("Start");
     await page.unroute(FIRST_SCRIPT);
     await buttonOf(page).click();
     await expectTheApp(page);
+  },
+);
+
+test(
+  "a program that fails before the first page: the page says so after 10 seconds",
+  TAGS,
+  async ({ page }) => {
+    await page.addInitScript(() => {
+      const { languages } = navigator;
+      Object.defineProperty(navigator, "languages", {
+        get: () => {
+          // theme.js reads them too, before this element is there.
+          if (document.querySelector(".start-help") === null) return languages;
+          throw new Error("TEST-fault");
+        },
+      });
+      // The listeners of each test would find the error. So it goes into the page, and not to the console.
+      window.addEventListener("unhandledrejection", (event) => {
+        event.preventDefault();
+        document.documentElement.dataset["fault"] = String(event.reason);
+      });
+    });
+    await page.goto("/welcome");
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-fault",
+      "Error: TEST-fault",
+    );
+    await expect(headingOf(page)).toBeHidden();
+    await expect.poll(() => endTheWait(page)).toBe(10_000);
+    await expect(headingOf(page)).toBeVisible();
+    await expect(buttonOf(page)).toBeVisible();
+    await expect(page).toHaveTitle("Start");
   },
 );
 
