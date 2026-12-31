@@ -118,7 +118,7 @@ start_keycloak() {
     --volume "$work/realm/realm-docvault.json:/opt/keycloak/data/import/realm-docvault.json:ro" \
     --volume "$root/deploy/keycloak/refused-passwords.txt:$blacklists/refused-passwords.txt:ro" \
     --volume "$theme:/opt/keycloak/themes/docvault:ro" \
-    --env KC_DB=dev-file --env KC_HOSTNAME_STRICT=false \
+    --env KC_DB=dev-file --env KC_DB_USERNAME=TEST --env KC_DB_PASSWORD=TEST --env KC_HOSTNAME_STRICT=false \
     --env KC_HTTPS_CERTIFICATE_FILE=/run/tls/tls.crt --env KC_HTTPS_CERTIFICATE_KEY_FILE=/run/tls/tls.key \
     ${FEATURES_OFF:+--env "KC_FEATURES_DISABLED=$FEATURES_OFF"} \
     --env KC_BOOTSTRAP_ADMIN_CLIENT_ID=TEST-admin --env "KC_BOOTSTRAP_ADMIN_CLIENT_SECRET=$(<"$work/secrets/admin")" \
@@ -422,7 +422,7 @@ test_stored_login() {
   docker cp "$container:/opt/keycloak/data/h2/keycloakdb.mv.db" "$work/db/" >/dev/null
   docker run --rm --network none --user "$(id -u):0" --volume "$work/db:/db" --entrypoint bash "$image" -c "
     java -cp $jar/com.h2database.h2-*.jar org.h2.tools.Shell -url 'jdbc:h2:file:/db/keycloakdb;IFEXISTS=TRUE' \
-      -user sa -password password -sql \"CALL CSVWRITE('/db/rows',
+      -user TEST -password TEST -sql \"CALL CSVWRITE('/db/rows',
         'SELECT RAWTOHEX(STRINGTOUTF8(CAST(DATA AS VARCHAR))), CREATED_ON, LAST_SESSION_REFRESH FROM OFFLINE_USER_SESSION')\"" \
     >"$work/h2" 2>&1 || cat "$work/h2" >&2
   same "Keycloak stores the login name, the address, the times, the browser, the system and the device of an open login" \
