@@ -1,0 +1,42 @@
+name: Trial
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: trial-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  repeat:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, firefox, chromium]
+        ui: [before, after]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The old pages
+        if: matrix.ui == 'before'
+        run: git checkout 3b6be119 -- ui && git diff --cached --stat
+      - uses: $/.github/actions/setup-java
+      - uses: $/.github/actions/setup-node
+      - run: ci/build.sh && ci/foreign-images.sh postgres seaweedfs
+      - run: cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit
+      - run: ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+      - name: Measure
+        if: ${{ !cancelled() }}
+        run: E2E_BROWSER=${{ matrix.browser }} ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --project full-${{ matrix.browser }} --reporter list tests/documents/measure.spec.ts
+      - name: The new tests 50 times
+        if: ${{ !cancelled() }}
+        run: E2E_BROWSER=${{ matrix.browser }} ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --project full-${{ matrix.browser }} --reporter list --repeat-each 50 tests/documents/documentListRoom.spec.ts tests/documents/documentDeleteSecondPress.spec.ts
+      - name: The three red tests 50 times
+        if: ${{ !cancelled() }}
+        run: E2E_BROWSER=${{ matrix.browser }} ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --project full-${{ matrix.browser }} --reporter list --repeat-each 50 --grep 'with its longest button|on the form for a name after a conflict|one press deletes what the dialog said' tests/documents/documentDelete.spec.ts tests/documents/documentDeleteAxe.spec.ts tests/documents/documentsAxe.spec.ts

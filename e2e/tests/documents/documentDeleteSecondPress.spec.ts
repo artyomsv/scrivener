@@ -42,6 +42,11 @@ test(
 
     await page.clock.resume();
     await expect(dialog).toHaveCount(0);
+    console.log("MEASURE focus", await page.evaluate(async () => {
+      await new Promise((r) => { setTimeout(r, 300); });
+      const a = document.activeElement;
+      return [a?.localName, a?.id, String(getSelection())].join("|");
+    }));
     await expect(
       page.getByRole("heading", { level: 2, name: "2 documents" }),
     ).toBeFocused();
