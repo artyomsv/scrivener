@@ -85,6 +85,7 @@ class OriginalDownloadEndTest {
     @AfterEach
     void closeTheVaults() {
         storage.memory.reading = UnaryOperator.identity();
+        Originals.forgetLarge(storage.memory);
         TestPlaces.free(vaults);
     }
 

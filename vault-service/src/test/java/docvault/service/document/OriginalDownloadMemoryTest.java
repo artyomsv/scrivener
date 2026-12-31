@@ -80,6 +80,7 @@ class OriginalDownloadMemoryTest {
     void closeTheVaults() {
         free.countDown();
         storage.memory.reading = UnaryOperator.identity();
+        Originals.forgetLarge(storage.memory);
         TestPlaces.free(vaults);
     }
 
