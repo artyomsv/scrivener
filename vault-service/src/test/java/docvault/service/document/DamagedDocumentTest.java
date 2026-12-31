@@ -107,7 +107,10 @@ class DamagedDocumentTest {
         List<JsonObject> seen = new ArrayList<>();
         List<JsonObject> log = logOf(() -> seen.addAll(items(browser.query("{}"))));
 
-        assertEquals(marked(seen.getFirst(), damaged.document()), seen.getFirst());
+        // The page needs this to ask before a deletion: the file of this document goes with it.
+        assertEquals(
+                marked(seen.getFirst(), damaged.document()).put("sharesUpload", false),
+                seen.getFirst());
         assertEquals(before, seen.get(1));
         assertEquals(2, seen.size());
         assertEquals(List.of(DAMAGED + " document 1"), alarms(log));

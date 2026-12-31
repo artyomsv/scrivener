@@ -279,3 +279,103 @@ msgstr "Files in work"
 #. js-lingui-explicit-id
 msgid "documents.no_work"
 msgstr "The files in work cannot be shown now."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_named"
+msgstr "Delete {name}"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_title"
+msgstr "Delete {name}?"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_title_document"
+msgstr "Delete this document?"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_title_file"
+msgstr "Delete this file?"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_last"
+msgstr "The file, its text and its values are deleted. Backups keep locked copies for max 35 days."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_shared"
+msgstr "The document, its text and its values are deleted. Backups keep locked copies for max 35 days."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_scan_stays"
+msgstr "The original scan stays until its last document is deleted."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_scan_goes"
+msgstr "This is the last document of the scan. The original scan is deleted too."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_file"
+msgstr "The file is deleted. It never became a document. Backups keep locked copies for max 35 days."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_file_documents"
+msgstr "{count, plural, one {The file and its document are deleted, with its text and its values.} other {The file and its # documents are deleted, with their texts and their values.}} Backups keep locked copies for max 35 days."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_old_key"
+msgstr "This cannot be read now. The operator can perhaps still save it. If you delete it, nobody can save it any more."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_damaged"
+msgstr "This cannot be read, so nobody knows its name."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_document"
+msgstr "Delete document"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_only_file"
+msgstr "Delete file"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_file_and"
+msgstr "{count, plural, one {Delete file and document} other {Delete file and # documents}}"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_changed"
+msgstr "This was changed in another window or on another device. Nothing was deleted."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_changed_help"
+msgstr "Read what is deleted now, and decide again."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_failed_help"
+msgstr "You can try again. If it is deleted already, the app says so."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_no_facts"
+msgstr "The app could not read what would be deleted, so it deletes nothing."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_reading"
+msgstr "The app reads what would be deleted."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_wait"
+msgstr "The deletion was sent, and the answer is not here yet. Please wait."
+
+#. js-lingui-explicit-id
+msgid "documents.deleted"
+msgstr "{name} is deleted."
+
+#. js-lingui-explicit-id
+msgid "documents.deleted_document"
+msgstr "The document is deleted."
+
+#. js-lingui-explicit-id
+msgid "documents.deleted_file"
+msgstr "The file is deleted."
+
+#. js-lingui-explicit-id
+msgid "documents.already_deleted"
+msgstr "Already deleted."

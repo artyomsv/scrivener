@@ -23,7 +23,13 @@ export const PAGE_SIZE = 50;
 /** The most that one request for uploads may ask for (L21). */
 const MOST_UPLOADS = 200;
 
-const LISTS = { queryKey: [...READS["/api/documents/query"], "list"] };
+/** Each page of the list that the page has read. */
+export const LISTS = { queryKey: [...READS["/api/documents/query"], "list"] };
+/**
+ * So many other pages are read at most to find one document again: 1,000 documents around the page on
+ * the screen. The pages come one after the other, and the service limits the requests of one second (AP14).
+ */
+const MOST_OTHER_PAGES = 20;
 
 /** One page of the documents, newest first. While the next page loads, the old rows stay. */
 export function documentListQuery(offset: number) {
@@ -115,7 +121,8 @@ function otherPages(offset: number, total: number): number[] {
  * The document as the service has it now, after somebody else changed it. It comes from the list, so the
  * access log gets no line "opened". The page on the screen is read first, so it is new too. An upload or
  * a deletion on another device can have moved the document to another page: then the other pages are
- * read. Only a document that no page has is gone.
+ * read, but not more than MOST_OTHER_PAGES. Only a document that no page has is gone. If pages are left
+ * that nobody read, nobody knows it: then the fault is the conflict again, and nothing says "gone".
  */
 export async function readDocumentAgain(
   client: QueryClient,
@@ -128,11 +135,18 @@ export async function readDocumentAgain(
   const shown = await read(offset);
   const here = shown.items.find(isIt);
   if (here !== undefined) return here;
-  for (const from of otherPages(offset, shown.total)) {
+  const others = otherPages(offset, shown.total);
+  for (const from of others.slice(0, MOST_OTHER_PAGES)) {
     const found = (await read(from)).items.find(isIt);
     if (found !== undefined) return found;
   }
-  throw new ApiFault({ status: 404, code: "not_found" }, "POST");
+  const isUnknown = others.length > MOST_OTHER_PAGES;
+  throw new ApiFault(
+    isUnknown
+      ? { status: 409, code: "version_conflict" }
+      : { status: 404, code: "not_found" },
+    "POST",
+  );
 }
 
 /**
