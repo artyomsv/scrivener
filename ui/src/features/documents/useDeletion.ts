@@ -5,6 +5,7 @@ import { faultOf, type FormFault, isStopped } from "../../design/forms/refusal";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { useToast } from "../../design/primitives/Toasts";
 import { useText } from "../../i18n/useText";
+import { openPeriod } from "../../session/openPeriod";
 import { deleteWords } from "./deleteTexts";
 import {
   forgetDeleted,
@@ -16,7 +17,17 @@ import {
   sendDeletion,
 } from "./deletion";
 import { readDocumentAgain } from "./documentQueries";
-import { useSettled } from "./useSettled";
+import { SECOND_PRESS_MILLISECONDS, useSettled } from "./useSettled";
+
+/**
+ * If the dialog is gone before the second press of a double click, this press goes to the page behind it:
+ * it takes the focus away, or presses what stands there.
+ */
+function secondPress(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, SECOND_PRESS_MILLISECONDS);
+  });
+}
 
 /** An upload of which the opener has only the ID. The dialog reads from the service what would go. */
 export interface UnreadUpload {
@@ -30,7 +41,9 @@ export interface DeleteRequest {
   target: Seen | UnreadUpload;
   /** Of the page of the list that is on the screen. A document is found again from there. */
   offset: number;
-  /** The thing is gone, and its row with it: the opener gives the focus a new place. */
+  /** The thing is gone, and the dialog is still open: a row that is not in a list of the service goes now. */
+  onDeleted?: (() => void) | undefined;
+  /** The dialog is closed after it: the opener gives the focus a new place. */
   onGone: () => void;
 }
 
@@ -48,7 +61,7 @@ export interface Asked {
 
 export interface Deletion {
   asked: Asked;
-  /** The call runs, or the read after a refused one. */
+  /** The call runs, or the read after a refused one, or the dialog is about to close. */
   isBusy: boolean;
   /** What the dialog says now stands there long enough to be read. Before, its button takes no press. */
   isSettled: boolean;
@@ -110,15 +123,21 @@ export function useDeletion(
   const { announce } = useAnnouncer();
   const [asked, setAsked] = useState(() => firstAsked(request));
   const isSettled = useSettled(asked);
-  /** "sends": the deletion is on its way. "reads": it was refused, and the record is read again. */
-  const [work, setWork] = useState<"none" | "sends" | "reads">("none");
+  /**
+   * "sends": the deletion is on its way. "reads": it was refused, and the record is read again. "ends": the
+   * thing is gone, and the dialog closes by itself in a moment.
+   */
+  const [work, setWork] = useState<"none" | "sends" | "reads" | "ends">("none");
   const [mustWait, setMustWait] = useState(false);
   /** A second press before the answer does nothing. The state would be too late for it. */
   const isRunning = useRef(false);
   /** False after the dialog is gone. An answer can still come then. */
   const isThere = useRef(true);
+  /** The second press of the last double click is over. The first press can be the one that opened the dialog. */
+  const pressIsOver = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     isThere.current = true;
+    pressIsOver.current = secondPress();
     return () => {
       isThere.current = false;
     };
@@ -126,7 +145,16 @@ export function useDeletion(
   const { target } = request;
 
   async function end(gone: Gone, words: string): Promise<void> {
+    const { number } = openPeriod();
+    request.onDeleted?.();
     await forgetDeleted(client, gone);
+    if (isThere.current) {
+      setWork("ends");
+      await pressIsOver.current;
+    }
+    // A lock or another login came in between. The name must not come back in a toast. After "Back" of the
+    // browser it is still the same person, who hears that the thing is deleted.
+    if (openPeriod().number !== number) return;
     showToast(words);
     onGone();
   }
@@ -182,6 +210,7 @@ export function useDeletion(
     const { seen } = asked;
     if (isRunning.current || seen === null) return;
     isRunning.current = true;
+    pressIsOver.current = secondPress();
     setWork("sends");
     setAsked((old) => ({ ...old, fault: null }));
     void send(seen).finally(() => {
@@ -192,6 +221,7 @@ export function useDeletion(
   }
 
   function leave(): void {
+    if (work === "ends") return;
     if (work !== "sends") {
       onLeave();
       return;

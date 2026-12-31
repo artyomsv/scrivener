@@ -209,6 +209,50 @@ test(
 );
 
 test(
+  "NFR-67 a lock between the answer of a deletion and the end of its dialog: no line on the locked page names the document",
+  TAGS,
+  async ({ page }) => {
+    const service = new UploadService();
+    service.list.documents = [paper(1, "CANARY-name")];
+    await page.clock.install();
+    await service.start(page);
+    await openDocuments(page);
+    const second = await page.context().newPage();
+    await second.goto("/privacy");
+    const dialog = await askToDelete(page, "CANARY-name");
+    const button = dialog.getByRole("button", { name: "Delete document" });
+    await expect(button).toBeEnabled();
+    const box = await button.boundingBox();
+    if (box === null) throw new Error("The button is not on the screen");
+    // The time of the page stands still, so the dialog cannot close before the lock.
+    const now = await page.evaluate(() => Date.now());
+    await page.clock.pauseAt(now + 1_000);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(10);
+        return page
+          .getByRole("row", { name: /^CANARY-name/, includeHidden: true })
+          .count();
+      })
+      .toBe(0);
+    expect(service.list.removals).toHaveLength(1);
+    await expect(dialog).toHaveCount(1);
+
+    service.appState = "LOCKED";
+    await second.evaluate(() => {
+      new BroadcastChannel("docvault").postMessage({ type: "locked" });
+    });
+    await expect(page).toHaveURL(/\/unlock$/);
+    await expect(dialog).toHaveCount(0);
+    await page.clock.runFor(1_000);
+    await expectNowhere(page, "CANARY");
+    expect(await keptBy(page)).not.toContain("CANARY");
+    await page.clock.resume();
+  },
+);
+
+test(
   "after another login in another tab the dialog that deletes a document of the person before is gone",
   TAGS,
   async ({ page }) => {

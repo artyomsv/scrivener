@@ -170,8 +170,8 @@ export function DocumentsPage(): ReactElement {
         limits={config.limits}
         loginMark={me?.loginMark}
         choice={choice}
-        onDelete={(target, onGone) => {
-          deleting.ask({ target, offset, onGone });
+        onDelete={(target, after) => {
+          deleting.ask({ target, offset, ...after });
         }}
       />
       <DeleteDialog request={deleting.request} onClose={deleting.close} />
