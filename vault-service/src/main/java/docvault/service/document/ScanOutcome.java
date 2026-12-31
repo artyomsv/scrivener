@@ -46,7 +46,8 @@ final class ScanOutcome {
         if (!check.isPossible(upload, report, startedAt)) {
             return ofFailure(upload, jobId, FailureCode.RESULT_INVALID);
         }
-        if (otherPages + report.pageCount() > maxVaultPages) {
+        // Not as a sum: a huge number would turn negative and count as an empty vault.
+        if (otherPages > maxVaultPages - report.pageCount()) {
             return ofFailure(upload, jobId, FailureCode.VAULT_FULL);
         }
         return Optional.of(
@@ -67,7 +68,8 @@ final class ScanOutcome {
 
     /**
      * The upload after a job that has no more tries, or that was cancelled. What an earlier reading
-     * found stays.
+     * found stays. Before the caller writes a BLOCKED upload, it calls {@link CopyMarks#moveFrom}
+     * with the documents of the upload.
      *
      * @param jobId a job of this upload, also an old one: the file is the same, so its virus counts
      */

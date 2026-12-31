@@ -1,6 +1,7 @@
 package docvault.service.document;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
@@ -35,6 +36,20 @@ class ScanCheckTest {
         assertPossible(possible, MediaType.PDF, count, pages(count));
     }
 
+    /** A number that no list can have. It is refused before anybody counts up to it. */
+    @ParameterizedTest
+    @ValueSource(ints = {Integer.MIN_VALUE, -1, Integer.MAX_VALUE})
+    void aNumberOfPagesThatNoFileHasIsRefused(int count) {
+        assertPossible(false, MediaType.PDF, count, pages(1));
+    }
+
+    /** The parser gives a missing value as null, and a decimal number is never NaN. */
+    @Test
+    void aPageWithoutASizeCannotExist() {
+        assertThrows(NullPointerException.class, () -> new Page(1, false, null, BigDecimal.ONE));
+        assertThrows(NullPointerException.class, () -> new Page(1, false, BigDecimal.ONE, null));
+    }
+
     @Test
     void theListHasEachPageInOrder() {
         assertPossible(false, MediaType.PDF, 3, pages(2));
@@ -67,18 +82,29 @@ class ScanCheckTest {
     @EnumSource(
             value = MediaType.class,
             names = {"JPEG", "PNG"})
-    void aPictureHasOnePageAndNoText(MediaType type) {
-        Page good = picture("1", "1");
+    void aPictureHasOnePage(MediaType type) {
         Page second = new Page(2, false, BigDecimal.ONE, BigDecimal.ONE);
 
-        assertPossible(true, type, 1, List.of(good));
-        assertPossible(false, type, 2, List.of(good, second));
+        assertPossible(true, type, 1, List.of(picture("1", "1")));
+        assertPossible(false, type, 2, List.of(picture("1", "1"), second));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = MediaType.class,
+            names = {"JPEG", "PNG"})
+    void aPictureHasNoTextLayer(MediaType type) {
         assertPossible(false, type, 1, pages(1));
-        assertFalse(
-                CHECK.isPossible(
-                        upload(type, Optional.empty()),
-                        new ScanReport(type, 1, List.of(good), true, MADE),
-                        START));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = MediaType.class,
+            names = {"JPEG", "PNG"})
+    void aPictureHasNoStatement(MediaType type) {
+        ScanReport report = new ScanReport(type, 1, List.of(picture("1", "1")), true, MADE);
+
+        assertFalse(CHECK.isPossible(upload(type, Optional.empty()), report, START));
     }
 
     @ParameterizedTest
@@ -95,6 +121,7 @@ class ScanCheckTest {
         "-1, -1, false",
         "1E-1000000000, 1, false",
         "1, 1E+1000000000, false",
+        "1E+2147483647, 1E+2147483647, false",
     })
     void aPictureHasWholePixelsToTheLimit(String width, String height, boolean possible) {
         assertPossible(possible, MediaType.PNG, 1, List.of(picture(width, height)));
@@ -122,13 +149,15 @@ class ScanCheckTest {
         assertPossible(possible, MediaType.PDF, 2, List.of(page(1), high));
     }
 
-    /** Max 7 days before the start of the job and one day after it, and one day for the clocks. */
+    /** Max 7 days before the start of the attempt and one day after it, to the second. */
     @ParameterizedTest
     @CsvSource({
-        "1970-01-23T00:00:00Z, true",
-        "1970-01-22T23:59:59Z, false",
-        "1970-02-02T00:00:00Z, true",
-        "1970-02-02T00:00:01Z, false",
+        "1970-01-24T00:00:00Z, true",
+        "1970-01-23T23:59:59Z, false",
+        "1970-02-01T00:00:00Z, true",
+        "1970-02-01T00:00:01Z, false",
+        "-1000000000-01-01T00:00:00Z, false",
+        "+1000000000-12-31T23:59:59Z, false",
     })
     void theDateOfTheSignaturesFitsTheJob(String made, boolean possible) {
         assertTrue(possible == isPossibleWith(made));

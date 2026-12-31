@@ -360,7 +360,7 @@ Intake of `SCAN`:
    - Each size is above 0 and has max 20 digits, also behind the point. This is checked first: a number like 1E-1000000000 is short here and fills the memory when somebody writes it out.
    - A side of a PDF page has max 5,000 mm. A picture has whole pixels, and max L47 of them.
    - A picture has one page, no text layer and no bank tax statement.
-   - `signaturesAt` is a real date. It is max L40 before the start of the attempt and max one day after it, each with one day more for the clocks (T).
+   - `signaturesAt` is a real date. It is max L40 before the start of the attempt and max one day after it (T), as in 04, section 20.4. The program looks at the age after this start, so with equal clocks a good result is never too old here.
 2. Check L16 for pages. Above it: job and upload are `FAILED` with `vault_full`.
 3. Set `pageCount` and the range of the document.
 4. Make one `OCR` job per 40 pages (L30): 1 to 40, 41 to 80, and so on. Make `STATEMENT_IMPORT` if a statement was found (S).
@@ -372,13 +372,14 @@ The upload of a failed `SCAN` is `FAILED` with the code of the job in `problem`,
 What the caller of these rules does (`ScanOutcome` stores nothing):
 
 1. It locks the row of the vault first and then the row of the upload. In this transaction it counts the pages of all other uploads for L16, without this upload.
-2. The upload comes from the locked work description of the job, never from the result.
+2. The upload comes from the locked work description of the job, never from the result. Job, upload and open vault belong to the same person. Else nothing is written: a file that waits never goes to another person.
 3. It checks the schema before it makes a record of the result.
 4. It ends the job in the same transaction, with the number of the attempt. When this changes 0 rows, it rolls back.
 5. A late job that changes nothing still gets its end and loses its result secret.
 6. When the upload is gone, it ends the job and writes nothing else.
 7. It adds the IDs of the new `OCR` jobs to `jobIds`.
 8. When the upload becomes `BLOCKED`, it cancels all other jobs of the upload in the same transaction.
+9. When the upload becomes `BLOCKED`, it also calls `CopyMarks.moveFrom` with all documents of the upload (11.3), in the same transaction. It does this after step 1 and before it writes the upload, because the rows of the other documents must be locked before the first data key (02, rule R4).
 
 After `virus_found` the upload is `BLOCKED`. Its content cannot be downloaded, read, exported or sent to a sandbox. Only delete is possible (`state_conflict` for all else).
 

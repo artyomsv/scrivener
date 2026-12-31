@@ -25,10 +25,8 @@ record ScanCheck(int maxPages, long maxPagePixels, Duration maxSignatureAge) {
     /** No size that docproc writes needs more. 1E-1000000000 would fill the memory as a text. */
     private static final int MAX_DIGITS = 20;
 
-    /** The clocks of two computers, and the day that docproc permits (part 04, section 20.4). */
-    private static final Duration AFTER_START = Duration.ofDays(2);
-
-    private static final Duration CLOCKS = Duration.ofDays(1);
+    /** The day that docproc permits too (part 04, section 20.4). */
+    private static final Duration AFTER_START = Duration.ofDays(1);
 
     /**
      * @param startedAt the start of the attempt that gave this result
@@ -80,7 +78,7 @@ record ScanCheck(int maxPages, long maxPagePixels, Duration maxSignatureAge) {
     private boolean isPossibleDate(String text, Instant startedAt) {
         try {
             Instant made = Instant.parse(text);
-            return !made.isBefore(startedAt.minus(maxSignatureAge).minus(CLOCKS))
+            return !made.isBefore(startedAt.minus(maxSignatureAge))
                     && !made.isAfter(startedAt.plus(AFTER_START));
         } catch (DateTimeParseException noDate) {
             return false;

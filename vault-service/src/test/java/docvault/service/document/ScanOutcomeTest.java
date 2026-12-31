@@ -97,8 +97,9 @@ class ScanOutcomeTest {
     }
 
     @Test
-    void aSumOfPagesAboveAnIntIsStillAFullVault() {
+    void aHugeNumberOfPagesIsStillAFullVault() {
         assertFailed("vault_full", result(NEW, report(1), Integer.MAX_VALUE));
+        assertFailed("vault_full", result(NEW, report(1), Long.MAX_VALUE));
     }
 
     /** The person can repair a full vault, but not a result that cannot be true. */

@@ -391,7 +391,7 @@ Meaning and rules: part [05](05-documents-and-search.md).
 interface UploadView {
   id: Uuid; version: number; name: string; mediaType: string; sizeBytes: number;
   readingState: 'RECEIVING' | 'STORED' | 'READING' | 'SPLIT_REVIEW' | 'READ' | 'FAILED' | 'BLOCKED';
-  problem?: string;                                           // failure code
+  problem?: string;                                           // failure code or cancelled (README 10.3)
   pageCount?: number; unreadablePages?: number[]; statement?: 'FOUND' | 'IMPORTED' | 'INVALID';
   documentIds: Uuid[]; jobs: JobView[]; createdAt: Instant;
   contentDamaged?: true;                                      // the upload cannot be opened
