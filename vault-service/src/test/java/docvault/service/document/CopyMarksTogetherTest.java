@@ -91,11 +91,10 @@ class CopyMarksTogetherTest {
                             read.set(copyOf(tx, first, ReadingState.READ));
                             return 2;
                         },
-                        List.of(
-                                () ->
-                                        isUpload
-                                                ? browser.deleteUpload(upload, 2, 1)
-                                                : browser.deleteDocument(first, 1, true)));
+                        List.of(() ->
+                                isUpload
+                                        ? browser.deleteUpload(upload, 2, 1)
+                                        : browser.deleteDocument(first, 1, true)));
 
         assertGone(answers.getFirst());
         assertEquals("", copies.markOf(read.get()));
