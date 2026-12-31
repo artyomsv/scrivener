@@ -74,7 +74,8 @@ def _with_test_page(copy: PdfCopy, pictures: list[Ref], fonts: list[bytes]) -> b
     names = b" ".join(b"/I%d %d 0 R" % (one, one) for one in pictures)
     letters = b" ".join(b"/F%d %s" % one for one in enumerate(fonts))
     draw = b" ".join(b"/I%d Do" % one for one in pictures)
-    draw += b"".join(b" BT /F%d 1 Tf <0020> Tj ET" % at for at in range(len(fonts)))
+    # Each font alone: PDFium takes the font before it for one that it cannot load.
+    draw += b"".join(b" q BT /F%d 1 Tf <0020> Tj ET Q" % at for at in range(len(fonts)))
     file = bytearray(copy.content + b"\n")
     rows = b""
     for number, words in enumerate(
