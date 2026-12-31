@@ -525,7 +525,7 @@ msgid "failure.internal_error"
 msgstr "A technical error. The original is safe."
 
 #. js-lingui-explicit-id
-msgid "failure.stopped"
+msgid "failure.cancelled"
 msgstr "You stopped the reading. The original is safe."
 
 #. js-lingui-explicit-id

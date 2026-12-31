@@ -43,12 +43,12 @@ final class ScanOutcome {
         if (!isReading(upload, jobId)) {
             return Optional.empty();
         }
-        // Not as a sum: a huge number would turn negative and count as an empty vault.
-        if (otherPages + report.pageCount() >= maxVaultPages) {
-            return ofFailure(upload, jobId, FailureCode.VAULT_FULL);
-        }
         if (!check.isPossible(upload, report, startedAt)) {
             return ofFailure(upload, jobId, FailureCode.RESULT_INVALID);
+        }
+        // Not as a sum: a huge number would turn negative and count as an empty vault.
+        if (otherPages > maxVaultPages - report.pageCount()) {
+            return ofFailure(upload, jobId, FailureCode.VAULT_FULL);
         }
         return Optional.of(
                 new UploadContentV1(
@@ -60,9 +60,9 @@ final class ScanOutcome {
                         ReadingState.READING,
                         Optional.of(report.pageCount()),
                         Optional.of(report.pages()),
-                        upload.problem(),
                         Optional.empty(),
-                        report.statementFound() ? Optional.of(Statement.INVALID) : Optional.empty(),
+                        Optional.empty(),
+                        report.statementFound() ? Optional.of(Statement.FOUND) : Optional.empty(),
                         upload.jobIds()));
     }
 
@@ -74,22 +74,16 @@ final class ScanOutcome {
      * @param jobId a job of this upload, also an old one: the file is the same, so its virus counts
      */
     static Optional<UploadContentV1> ofFailure(UploadContentV1 upload, UUID jobId, EndCode code) {
-        if (code == NormalEnd.OK) {
+        if (code == NormalEnd.OK || code == NormalEnd.VAULT_LOCKED) {
             throw new IllegalArgumentException("This is not the last end of a job");
         }
         if (code == FailureCode.VIRUS_FOUND) {
-            return canBeBlocked(upload) && upload.jobIds().contains(jobId)
+            return canBeBlocked(upload)
                     ? Optional.of(ended(upload, ReadingState.BLOCKED, code))
                     : Optional.empty();
         }
         return isReading(upload, jobId)
-                ? Optional.of(
-                        ended(
-                                upload,
-                                code == FailureCode.FILE_DAMAGED
-                                        ? ReadingState.BLOCKED
-                                        : ReadingState.FAILED,
-                                code))
+                ? Optional.of(ended(upload, ReadingState.FAILED, code))
                 : Optional.empty();
     }
 
@@ -104,20 +98,21 @@ final class ScanOutcome {
                 upload.pageCount(),
                 upload.pages(),
                 Optional.of(code.code()),
-                Optional.empty(),
+                upload.unreadablePages(),
                 upload.statement(),
                 upload.jobIds());
     }
 
     /** Before the file is there, no job can have scanned it. */
     private static boolean canBeBlocked(UploadContentV1 upload) {
-        return upload.readingState() != null;
+        return upload.readingState() != ReadingState.RECEIVING
+                && upload.readingState() != ReadingState.BLOCKED;
     }
 
     /**
      * Not so for a job that ends late: the person has started a new one, or the reading is over.
      */
     private static boolean isReading(UploadContentV1 upload, UUID jobId) {
-        return upload.readingState() != null && jobId != null;
+        return upload.readingState() == ReadingState.READING && upload.jobIds().contains(jobId);
     }
 }

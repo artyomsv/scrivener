@@ -85,6 +85,7 @@ public record UploadContentV1(
     public record Page(int page, boolean textLayer, BigDecimal width, BigDecimal height) {
 
         public Page {
+            Objects.requireNonNull(width);
             Objects.requireNonNull(height);
         }
 
