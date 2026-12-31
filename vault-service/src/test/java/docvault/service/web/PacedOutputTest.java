@@ -39,10 +39,11 @@ class PacedOutputTest {
     }
 
     private int takenAfter(Write write) throws Exception {
-        return vertx.executeBlocking(() -> {
-                    write.to(new PacedOutput(new LateAnswer()));
-                    return taken.get();
-                })
+        return vertx.executeBlocking(
+                        () -> {
+                            write.to(new PacedOutput(new LateAnswer()));
+                            return taken.get();
+                        })
                 .toCompletionStage()
                 .toCompletableFuture()
                 .get(10, TimeUnit.SECONDS);
