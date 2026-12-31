@@ -1,0 +1,46 @@
+name: Trial
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: trial-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  fault:
+    strategy:
+      fail-fast: false
+      matrix:
+        fault: [none, lock, untested-code, early-upload, key-twice, kept-vault, red-stored]
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Plant one fault
+        env:
+          FAULT: ${{ matrix.fault }}
+        run: ci/trial-fault.sh "$FAULT"
+      - uses: $/.github/actions/setup-java
+      - uses: $/.github/actions/setup-node
+      - name: Build the outputs and the images
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
+      - name: Start the stack
+        run: ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+      - name: All tests of part 2
+        env:
+          FAULT: ${{ matrix.fault }}
+        run: |
+          ca=$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt
+          if [[ $FAULT == red-stored ]]; then
+            ci/browser-tests.sh "$ca" --project pr --reporter list --repeat-each 12 --workers 4 tests/unlock/TestStored
+          else
+            mapfile -t patterns < <(node ci/browser-set.mjs files 2)
+            ci/browser-tests.sh "$ca" --project pr --reporter list "${patterns[@]}"
+          fi
