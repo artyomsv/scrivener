@@ -48,7 +48,7 @@ function Fault({ stay, unlock }: LockWarningProps): ReactElement | null {
   const name = fault.isSilent ? "stay_silent" : "stay_failed";
   return (
     <NoticeBar key={fault.number} tone="danger" title={text(`warning.${name}`)}>
-      {text("warning.stay_help")}
+      {text("warning.stay_help", { time: formatClock(fault.openUntil) })}
     </NoticeBar>
   );
 }
@@ -124,7 +124,7 @@ export function LockWarning(props: LockWarningProps): ReactElement {
             {isForm
               ? endText(text, times)
               : text(`warning.${kind}_help`, {
-                  time: formatClock(isIdle ? times.idleEnd : times.totalEnd),
+                  time: formatClock(times.idleEnd),
                   minutes: times.minutesLeft,
                 })}
           </p>

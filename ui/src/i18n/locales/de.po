@@ -1002,7 +1002,7 @@ msgstr "Der Server hat mit einem Fehler geantwortet."
 
 #. js-lingui-explicit-id
 msgid "warning.stay_help"
-msgstr "Die Endzeit Ihres Tresors ist gleich geblieben. Versuchen Sie es erneut."
+msgstr "Diese Seite wird weiter zur alten Endzeit gesperrt, aber der Tresor kann bis {time} offen bleiben. Versuchen Sie es erneut."
 
 #. js-lingui-explicit-id
 msgid "warning.no_form"

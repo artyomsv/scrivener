@@ -19,6 +19,54 @@ test.use({ trace: "off" });
 
 const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06"] };
 
+test(
+  "an idle end 10 seconds before the total end cannot move, so only a new unlock is offered",
+  TAGS,
+  async ({ page }) => {
+    const paths = new VaultPaths();
+    paths.save("ACTIVE");
+    await paths.start(page);
+    const vault = new OpenVault();
+    vault.endIn(105, 115);
+    const end = vault.idleEnd;
+    await vault.start(page);
+    await page
+      .context()
+      .route("**/api/vault/checks/*/unlock-key", async (route) => {
+        vault.endIn(900);
+        await route.fallback();
+      });
+    await page.goto(`/documents/${ID}`);
+    const dialog = warning(page, "Your session ends soon");
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Unlock again now", exact: true }),
+    ).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Stay open" })).toHaveCount(
+      0,
+    );
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    // A person who still works. The service skips the small gain.
+    await page.keyboard.press("Shift");
+    await expect.poll(() => vault.activities).toBe(1);
+    expect(vault.idleEnd).toBe(end);
+    const banner = page.getByRole("banner");
+    await expect(banner.getByRole("button", { name: "Stay open" })).toHaveCount(
+      0,
+    );
+    await banner
+      .getByRole("button", { name: "Unlock again now", exact: true })
+      .click();
+    await enterTestCode(codeField(page));
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(banner).toContainText("Locks in 15 minutes if you do nothing");
+    await expect(page).toHaveURL(new RegExp(`/documents/${ID}$`));
+    expect(paths.calls).toEqual(KEY_CALLS);
+  },
+);
+
 for (const { language, title, again, form, field } of [
   {
     language: "en",

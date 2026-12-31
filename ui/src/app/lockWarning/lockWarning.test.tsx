@@ -9,6 +9,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../../api/queryClient";
 import { makePageExit, PageExitContext } from "../../design/forms/pageExit";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
+import { formatClock } from "../../i18n/format";
 import type { Language } from "../../i18n/language";
 import { noteServerTime } from "../../api/serverClock";
 import { endPageLock } from "../../session/lockedPage";
@@ -275,6 +276,41 @@ it.each([
     await waitFor(() => {
       expect(dialog()).toBeNull();
     });
+  },
+);
+
+it.each([
+  ["the idle time from now", 60, 28],
+  ["the total end", 20, 20],
+])(
+  "Stay open without an answer: the vault can stay open until %s",
+  async (_name, totalMinutes, until) => {
+    await open(user(15, totalMinutes));
+    await goTo(13);
+    service.answers[ACTIVITY] = LOST;
+    press("Stay open");
+    await screen.findByText("The server did not answer.");
+    const time = formatClock(new Date(until * MINUTE).toISOString());
+    expect(dialog()?.textContent).toContain(
+      `the vault can stay open until ${time}.`,
+    );
+  },
+);
+
+it.each([
+  [1, TOTAL, AGAIN],
+  [15, TOTAL, AGAIN],
+  [16, IDLE, "Stay open"],
+])(
+  "an idle end %i seconds before the total end",
+  async (seconds, title, button) => {
+    const idleEnd = new Date(60 * MINUTE - seconds * 1000).toISOString();
+    await open({ ...user(60), idleEndsAt: idleEnd });
+    await goTo(58.5);
+    const text = dialog(title)?.textContent;
+    expect(text).toContain(`at ${formatClock(idleEnd)}, in 2 minutes,`);
+    expect(text).toContain(button);
+    expect(text).not.toContain(button === AGAIN ? "Stay open" : AGAIN);
   },
 );
 

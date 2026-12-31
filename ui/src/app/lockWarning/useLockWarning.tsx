@@ -1,12 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ComponentType, type ReactElement, useId, useState } from "react";
 import type { VaultActions } from "../../design/domain/LockState";
-import {
-  isIdleEnd,
-  isSoon,
-  type VaultTimes,
-} from "../../design/domain/vaultEnd";
+import { isSoon, type VaultTimes } from "../../design/domain/vaultEnd";
 import { Button } from "../../design/primitives/Button";
+import { formatClock } from "../../i18n/format";
 import { loadTexts } from "../../i18n/switchLanguage";
 import { useText } from "../../i18n/useText";
 import type { ShellNotice } from "../shell/shellNotice";
@@ -42,9 +39,8 @@ export function useLockWarning(
   const client = useQueryClient();
   const text = useText();
   const formId = useId();
-  const end =
-    times === undefined || isIdleEnd(times) ? times?.idleEnd : times.totalEnd;
-  const stay = useStayOpen(end);
+  const end = times?.idleEnd;
+  const stay = useStayOpen(times);
   const [closed, setClosed] = useState<Of<number>>();
   const [step, setStep] = useState<Of<UnlockStep>>();
   const [loaded, setLoaded] = useState<Loaded>();
@@ -100,7 +96,9 @@ export function useLockWarning(
       title: text(
         stay.fault.isSilent ? "warning.stay_silent" : "warning.stay_failed",
       ),
-      help: text("warning.stay_help"),
+      help: text("warning.stay_help", {
+        time: formatClock(stay.fault.openUntil),
+      }),
       actions: (
         <Button size="small" onPress={stay.start}>
           {text("action.try_again")}

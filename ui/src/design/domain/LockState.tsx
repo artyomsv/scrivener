@@ -87,7 +87,8 @@ function menuOf(
   if (times === undefined) return [{ entries }, { entries: [logout] }];
   const title = text("vault.ends", {
     idle: formatClock(times.idleEnd),
-    total: formatClock(times.totalEnd),
+    // The nearer end counts, also when an idle end just before the total end cannot move any more.
+    total: formatClock(isIdleEnd(times) ? times.totalEnd : times.idleEnd),
   });
   return [{ title, entries }, { entries: [logout] }];
 }

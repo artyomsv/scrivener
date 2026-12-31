@@ -190,6 +190,26 @@ describe("the state of the vault", () => {
     expect(unlockAgain).toHaveBeenCalledOnce();
   });
 
+  it("an idle end 15 seconds before the total end cannot move, so the menu has the same words as at the total end", async () => {
+    await show("P05", "OPEN", {
+      times: {
+        minutesLeft: 12,
+        idleEnd: new Date(1970, 0, 1, 14, 45, 45).toISOString(),
+        totalEnd: TIMES.totalEnd,
+      },
+      actions: { stayOpen: vi.fn(), unlockAgain: vi.fn() },
+    });
+    const banner = within(screen.getByRole("banner"));
+    banner.getByText("Locks in 12 minutes in any case");
+    fireEvent.click(
+      banner.getByRole("button", { name: "Vault: Open, 12 min" }),
+    );
+    const menu = await screen.findByRole("menu");
+    expect(menu.textContent).toContain("Ends at 14:45 in any case.");
+    expect(menu.textContent).toContain("Unlock again now");
+    expect(menu.textContent).not.toContain("Stay open");
+  });
+
   it("locked leads to the unlock page, but not on that page", async () => {
     await show("P21", "LOCKED");
     const banner = within(screen.getByRole("banner"));

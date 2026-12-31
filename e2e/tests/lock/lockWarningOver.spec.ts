@@ -13,7 +13,7 @@ import {
   UploadService,
 } from "../documents/documents.ts";
 import { codeField, enterTestCode } from "../unlock/unlock.ts";
-import { comeBack, OpenVault, warning } from "./lock.ts";
+import { comeBack, expectNowhere, OpenVault, warning } from "./lock.ts";
 
 // The box of the open vault on P05, and the lock warning above a form, a dialog and the upload panel
 // (part 08, sections 6.4 and 14.1).
@@ -130,6 +130,31 @@ test(
     await expect
       .poll(() => service.list.changes)
       .toMatchObject([{ name: "TEST-typed" }]);
+  },
+);
+
+test(
+  "at the end, the page locks below the warning and a form, and nothing of the form is left",
+  TAGS,
+  async ({ page }) => {
+    const { service, vault } = await openList(page);
+    const panel = await openRename(page, NAME);
+    await panel.getByRole("textbox", { name: /^Name/ }).fill("CANARY-typed");
+    await expect.poll(() => vault.activities).toBeGreaterThan(0);
+    vault.locksAtEnd = true;
+    vault.endIn(9);
+    await comeBack(page);
+    await expect(warning(page)).toContainText(UNSAVED);
+    await expect(page).toHaveURL(/\/unlock$/, { timeout: 20_000 });
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(page.getByRole("complementary")).toHaveCount(0);
+    await expectNowhere(page, NAME);
+    expect(
+      await page.evaluate(() =>
+        [...document.querySelectorAll("input")].map(({ value }) => value),
+      ),
+    ).not.toContain("CANARY-typed");
+    expect(service.list.changes).toEqual([]);
   },
 );
 

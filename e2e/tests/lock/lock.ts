@@ -27,8 +27,10 @@ export class OpenVault {
   locksAtEnd = false;
   /** Milliseconds that the clock of the service is ahead of the one of the test. */
   #ahead = 0;
-  /** The next activity calls get an error. */
+  /** The next activity calls get no answer, and they move no end. */
   isActivityBroken = false;
+  /** The service does its work, but no answer about the state of the vault reaches the page. */
+  isAway = false;
   #appState = "OPEN";
   /** Undefined: each answer has a new end. */
   #fixed: { idleEndsAt: string; totalEndsAt: string } | undefined;
@@ -90,6 +92,20 @@ export class OpenVault {
     };
   }
 
+  /** As the service does it: never after the total end, and no gain of up to 15 seconds. */
+  #keepOpen(): void {
+    if (this.#fixed === undefined) return;
+    const { idleEndsAt, totalEndsAt } = this.#fixed;
+    const next = Math.min(this.now() + 900_000, Date.parse(totalEndsAt));
+    if (next - Date.parse(idleEndsAt) <= 15_000) return;
+    this.#fixed = { idleEndsAt: new Date(next).toISOString(), totalEndsAt };
+  }
+
+  /** The browser drops this answer. */
+  #lostIfAway(): Record<string, string> {
+    return this.isAway ? { "X-Test": "lost" } : this.#headers();
+  }
+
   #ends() {
     if (this.#state() !== "OPEN") return {};
     if (this.#fixed !== undefined) return this.#fixed;
@@ -116,7 +132,7 @@ export class OpenVault {
     await context.route("**/api/me", async (route) => {
       await this.questions;
       await route.fulfill({
-        headers: this.#headers(),
+        headers: this.#lostIfAway(),
         json: this.#me(),
       });
     });
@@ -124,7 +140,7 @@ export class OpenVault {
       this.polls.push(route.request().headers()["x-docvault-activity"]);
       await this.questions;
       await route.fulfill({
-        headers: this.#headers(),
+        headers: this.#lostIfAway(),
         json: {
           cursor: "TEST-1",
           reset: false,
@@ -143,9 +159,9 @@ export class OpenVault {
         await route.fulfill({ json: {}, headers: { "X-Test": "lost" } });
         return;
       }
-      if (isAction && this.#fixed !== undefined) this.endIn(900);
+      if (isAction) this.#keepOpen();
       await route.fulfill({
-        headers: this.#headers(),
+        headers: this.#lostIfAway(),
         json: this.#me(),
       });
     });

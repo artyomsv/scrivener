@@ -118,6 +118,47 @@ test(
 );
 
 test(
+  "T-A11-06 after a lost answer, Stay open says until when the vault can stay open",
+  TAGS,
+  async ({ page }) => {
+    const vault = await openWith(page, 115);
+    const oldEnd = vault.idleEnd;
+    const dialog = warning(page);
+    await expect(dialog).toBeVisible();
+    // The service moves the end, and then the connection is gone.
+    vault.isAway = true;
+    await dialog.getByRole("button", { name: "Stay open" }).click();
+    await expect(dialog).toContainText("The server did not answer.");
+    expect(vault.activities).toBe(1);
+    expect(vault.idleEnd).not.toBe(oldEnd);
+    const words = /can stay open until (\d\d:\d\d)\. Try again\./;
+    await expect(dialog).toContainText(words);
+    const shown = words.exec((await dialog.textContent()) ?? "")?.[1];
+    // The page counts from the moment of the fault, a little after the service.
+    const possible = await page.evaluate(
+      (end) =>
+        [0, 10_000].map((later) =>
+          new Date(end + later).toLocaleTimeString("en-GB", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        ),
+      Date.parse(vault.idleEnd ?? ""),
+    );
+    expect(possible).toContain(shown);
+    await page.setViewportSize({ width: 320, height: 568 });
+    expect(await isTooWide(page)).toBe(false);
+    await takePicture(page, { path: `${PICTURES}/lock-warning-lost-320.png` });
+
+    vault.isAway = false;
+    await comeBack(page);
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("banner")).toContainText(/Open, 15 min/);
+    expect(vault.activities).toBe(1);
+  },
+);
+
+test(
   "a key in another tab makes the time longer and closes the warning here",
   TAGS,
   async ({ page }) => {

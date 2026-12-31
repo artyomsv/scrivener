@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { Me } from "../api/generated";
 import { serverNow } from "../api/serverClock";
+import { isIdleEnd } from "../design/domain/vaultEnd";
 import { keepLockReason } from "../session/returnPath";
 import { meQuery } from "./startQueries";
 
@@ -34,8 +35,11 @@ export function keepEndReason(
 ): void {
   const end = user === undefined ? undefined : endOf(user);
   if (end === undefined || end - serverNow() > nearly) return;
-  // The idle end is never after the total end. If both are the same, the total time is over.
-  if (user?.idleEndsAt !== user?.totalEndsAt) keepLockReason("IDLE");
+  const { idleEndsAt: idleEnd, totalEndsAt: totalEnd } = user ?? {};
+  if (idleEnd === undefined) return;
+  if (totalEnd === undefined || isIdleEnd({ idleEnd, totalEnd })) {
+    keepLockReason("IDLE");
+  }
 }
 
 /**
