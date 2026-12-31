@@ -51,8 +51,15 @@ enum Packing {
             return end <= header.length ? end : MORE;
         }
 
+        // Four fixed bytes also come by chance. So each other byte that is there must be possible
+        // too. A header that is cut counts with what it has.
         @Override
         boolean isCertain(byte[] header) {
+            for (int at = start(); at < Math.min(header.length, 10); at++) {
+                if (!isPossibleInZip(at, header[at] & 0xff)) {
+                    return false;
+                }
+            }
             return true;
         }
     },
@@ -71,6 +78,9 @@ enum Packing {
     };
 
     static final int MORE = -1;
+
+    /** Version 6.3 of the format, the newest one. */
+    private static final int NEWEST_ZIP = 63;
 
     private final int start;
 
@@ -112,6 +122,24 @@ enum Packing {
             return GZIP;
         }
         return lastFour == 0x504b0304 ? ZIP : null;
+    }
+
+    /**
+     * The rules of the format (APPNOTE of PKWARE), and not what most writers do. So these stay
+     * possible: version 0 or a system in the version (old writers), the bits that PKWARE keeps for
+     * itself, a password, and each number of a method below 256, also one that nobody has yet.
+     */
+    private static boolean isPossibleInZip(int at, int value) {
+        return switch (at) {
+            case 4 -> value <= NEWEST_ZIP;
+            // Which system made the file: 0 to 19, and one more that Info-ZIP added
+            case 5 -> value <= 19 || value == 30;
+            // The bits 7 to 10 of the flags have no meaning
+            case 6 -> (value & 0x80) == 0;
+            case 7 -> (value & 0x07) == 0;
+            case 9 -> value == 0;
+            default -> true;
+        };
     }
 
     static int number(byte[] bytes, int at) {

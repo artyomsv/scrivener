@@ -1321,7 +1321,6 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | L66 is enough when many documents change in one go; what happens when a merge, or a rebuild that is found only after the opening, has no room in the sum of all indexes | Slice 14 |
 | Document list with 5,000 entries in less than 50 ms (section 13) | Slice 15 |
 | L12 with scans: a clean grey page with 300 dpi has about 556 KB ([run](https://github.com/artyomsv/scrivener/actions/runs/51467829995)), so such a scan reaches L11 at about 90 pages and never the 200 pages of L12 | Decision about L11 and L12; real scans |
-| Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
 | S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
 | The limit of 95 for amounts (L28). Preliminary: spike 2 had only six wrong amounts with the first setting and two with the chosen one | More scans, T-QUA-01 |
 | The rules for the blocks of a text layer (6.4). They were tried only with made pages | Official samples, then the owner looks at pages of real papers |

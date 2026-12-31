@@ -46,6 +46,16 @@ final class Packed {
         });
     }
 
+    /** Only this content. Java writes it as a stream, with the sizes behind it. */
+    static byte[] zipOfOne(byte[] content) {
+        return written(target -> {
+            try (ZipOutputStream zip = new ZipOutputStream(target)) {
+                zip.putNextEntry(new ZipEntry("TEST.txt"));
+                zip.write(content);
+            }
+        });
+    }
+
     static byte[] stored(byte[] content) {
         CRC32 sum = new CRC32();
         sum.update(content);
