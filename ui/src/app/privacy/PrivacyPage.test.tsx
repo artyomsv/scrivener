@@ -32,8 +32,8 @@ async function show(language: Language = "en") {
 }
 
 it.each([
-  ["en", "Draft 1 of ", "This text is a draft.", "Planned"],
-  ["de", "Entwurf 1 vom ", "Dieser Text ist ein Entwurf.", "Geplant"],
+  ["en", "Draft 2 of ", "This text is a draft.", "Planned"],
+  ["de", "Entwurf 2 vom ", "Dieser Text ist ein Entwurf.", "Geplant"],
 ] as const)(
   "says in %s that it is a draft and what is planned",
   async (language, version, draft, planned) => {
@@ -65,7 +65,7 @@ it("does not call a danger of today planned", async () => {
   await show();
   const danger = screen.getByText(/^The server and the AI provider read text/);
   expect(danger.textContent).not.toContain("Planned");
-  expect(document.body.textContent).not.toMatch(/cannot (store|open)/);
+  expect(document.body.textContent).not.toMatch(/cannot store|open a vault/);
 });
 
 it("a link of the contents moves the focus and keeps the address", async () => {

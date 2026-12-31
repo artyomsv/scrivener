@@ -1454,7 +1454,7 @@ msgstr "Was Sie gelöscht haben"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_deletions_how"
-msgstr "Lesbar: die Art, eine zufällige ID und die Zeit. Kein Name eines Dokuments"
+msgstr "Lesbar: die ID Ihrer Anmeldung, die Art, eine zufällige ID und die Zeit. Kein Name eines Dokuments"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_requests"

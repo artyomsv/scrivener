@@ -1454,7 +1454,7 @@ msgstr "What you deleted"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_deletions_how"
-msgstr "Readable: the kind, a random ID and the time. No name of a document"
+msgstr "Readable: the ID of your login, the kind, a random ID and the time. No name of a document"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_requests"
