@@ -279,3 +279,103 @@ msgstr "Dateien in Arbeit"
 #. js-lingui-explicit-id
 msgid "documents.no_work"
 msgstr "Die Dateien in Arbeit können im Moment nicht angezeigt werden."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_named"
+msgstr "{name} löschen"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_title"
+msgstr "{name} löschen?"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_title_document"
+msgstr "Dieses Dokument löschen?"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_title_file"
+msgstr "Diese Datei löschen?"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_last"
+msgstr "Die Datei, ihr Text und ihre Werte werden gelöscht. Backups behalten gesperrte Kopien höchstens 35 Tage."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_shared"
+msgstr "Das Dokument, sein Text und seine Werte werden gelöscht. Backups behalten gesperrte Kopien höchstens 35 Tage."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_scan_stays"
+msgstr "Der Original-Scan bleibt, bis sein letztes Dokument gelöscht ist."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_scan_goes"
+msgstr "Das ist das letzte Dokument des Scans. Der Original-Scan wird auch gelöscht."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_file"
+msgstr "Die Datei wird gelöscht. Sie ist nie ein Dokument geworden. Backups behalten gesperrte Kopien höchstens 35 Tage."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_file_documents"
+msgstr "{count, plural, one {Die Datei und ihr Dokument werden gelöscht, mit seinem Text und seinen Werten.} other {Die Datei und ihre # Dokumente werden gelöscht, mit ihren Texten und ihren Werten.}} Backups behalten gesperrte Kopien höchstens 35 Tage."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_old_key"
+msgstr "Das kann im Moment nicht gelesen werden. Der Betreiber kann es vielleicht noch retten. Wenn Sie es löschen, kann es niemand mehr retten."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_damaged"
+msgstr "Das ist nicht lesbar, deshalb kennt niemand seinen Namen."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_document"
+msgstr "Dokument löschen"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_only_file"
+msgstr "Datei löschen"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_file_and"
+msgstr "{count, plural, one {Datei und Dokument löschen} other {Datei und # Dokumente löschen}}"
+
+#. js-lingui-explicit-id
+msgid "documents.delete_changed"
+msgstr "Das wurde in einem anderen Fenster oder auf einem anderen Gerät geändert. Es wurde nichts gelöscht."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_changed_help"
+msgstr "Lesen Sie, was jetzt gelöscht wird, und entscheiden Sie neu."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_failed_help"
+msgstr "Sie können es noch einmal versuchen. Wenn es schon gelöscht ist, sagt die App das."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_no_facts"
+msgstr "Die App konnte nicht lesen, was gelöscht würde. Deshalb löscht sie nichts."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_reading"
+msgstr "Die App liest, was gelöscht würde."
+
+#. js-lingui-explicit-id
+msgid "documents.delete_wait"
+msgstr "Die Löschung wurde gesendet, und die Antwort ist noch nicht da. Bitte warten Sie."
+
+#. js-lingui-explicit-id
+msgid "documents.deleted"
+msgstr "{name} ist gelöscht."
+
+#. js-lingui-explicit-id
+msgid "documents.deleted_document"
+msgstr "Das Dokument ist gelöscht."
+
+#. js-lingui-explicit-id
+msgid "documents.deleted_file"
+msgstr "Die Datei ist gelöscht."
+
+#. js-lingui-explicit-id
+msgid "documents.already_deleted"
+msgstr "Bereits gelöscht."

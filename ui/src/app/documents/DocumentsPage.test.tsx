@@ -209,7 +209,7 @@ it("shows the documents with name, state and time, newest first as the service g
   // The first form of the list: the default order and no filter (part 03, section 10).
   expect(bodiesOf(QUERY)).toEqual([{ offset: 0, limit: 50 }]);
   // Nothing that the app cannot do yet.
-  expect(document.body.textContent).not.toMatch(/Delete|Filter|Sort/);
+  expect(document.body.textContent).not.toMatch(/Filter|Sort/);
 });
 
 it("the list ends by total, not by a short page", async () => {
@@ -296,7 +296,7 @@ it.each([
     "Dieses Dokument kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber.",
   ],
 ] as const)(
-  "a damaged document, a damaged upload and a missing old key have their own texts and no menu: %s",
+  "a damaged document, a damaged upload and a missing old key have their own texts, and their menu only deletes: %s",
   async (language, damaged, damagedFile, oldKey) => {
     const bare = {
       name: undefined,
@@ -317,10 +317,15 @@ it.each([
     expect(second).toContain("TEST-kept");
     expect(second).toContain(damagedFile);
     expect(third).toContain(oldKey);
-    // Nobody may write over such a record, and its file does not come.
+    // Nobody may write over such a record, and its file does not come. It can only go
+    // (DocumentsDelete.test.tsx).
     expect(
       within(screen.getByRole("table")).getAllByRole("button"),
-    ).toHaveLength(1);
+    ).toHaveLength(4);
+    press(`${language === "en" ? "Actions for" : "Aktionen für"} ${oldKey}`);
+    expect(
+      screen.getAllByRole("menuitem").map((entry) => entry.textContent),
+    ).toEqual([language === "en" ? "Delete" : "Löschen"]);
   },
 );
 
@@ -331,7 +336,7 @@ it("the file of a document with a virus is not offered", async () => {
   press("Actions for TEST-1");
   expect(
     screen.getAllByRole("menuitem").map((entry) => entry.textContent),
-  ).toEqual(["Rename"]);
+  ).toEqual(["Rename", "Delete"]);
 });
 
 it("the line above the list counts the files in work and names them", async () => {
@@ -374,8 +379,9 @@ it("the line above the list counts the files in work and names them", async () =
     .map((file) => file.textContent);
   expect(files).toHaveLength(5);
   expect(files[2]).toMatch(/^TEST-file-3 Reading failed: /);
+  // The words of its button come last: a file that does not open can only be deleted.
   expect(files[4]).toBe(
-    " This file cannot be read. The other files are not affected. Contact the operator.",
+    " This file cannot be read. The other files are not affected. Contact the operator.Delete",
   );
 });
 

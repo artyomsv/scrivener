@@ -1,18 +1,32 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
+import { Button } from "../../design/primitives/Button";
 import { Disclosure } from "../../design/primitives/Disclosure";
 import { Icon } from "../../design/primitives/Icon";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { useText } from "../../i18n/useText";
+import { type Seen, seenUpload } from "./deletion";
 import styles from "./DocumentList.module.css";
 import { uploadsQuery } from "./documentQueries";
-import { fileIcon, fileWords, workKind, workWords } from "./documentTexts";
+import {
+  canDeleteWork,
+  fileIcon,
+  fileWords,
+  workKind,
+  workWords,
+} from "./documentTexts";
+
+export interface WorkLineProps {
+  /** Opens D-DELETE for an upload. */
+  onDelete: (target: Seen) => void;
+}
 
 /**
- * One line above the list: the files that the app still works on. It opens their names and states. It has
- * no buttons yet: "Read again" has no path, and "Delete" comes with its dialog (artyomsv/scrivener#279).
+ * One line above the list: the files that the app still works on. It opens their names and states. A
+ * file that waits, that failed, that has a virus or that does not open can be deleted here. "Read again"
+ * has no path yet.
  */
-export function WorkLine(): ReactElement | null {
+export function WorkLine({ onDelete }: WorkLineProps): ReactElement | null {
   const text = useText();
   const { data, isError } = useQuery(uploadsQuery);
   if (data === undefined) {
@@ -34,10 +48,26 @@ export function WorkLine(): ReactElement | null {
           {work.map((each) => (
             <li key={each.id}>
               <Icon name={fileIcon(each)} size="small" />
-              <span>
+              <span className={styles["file"]}>
                 {each.name !== undefined && <strong>{each.name}</strong>}{" "}
                 {fileWords(text, each)}
               </span>
+              {canDeleteWork(each) && (
+                <Button
+                  kind="quiet"
+                  size="small"
+                  label={
+                    each.name === undefined
+                      ? undefined
+                      : text("documents.delete_named", { name: each.name })
+                  }
+                  onPress={() => {
+                    onDelete(seenUpload(each));
+                  }}
+                >
+                  {text("action.delete")}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

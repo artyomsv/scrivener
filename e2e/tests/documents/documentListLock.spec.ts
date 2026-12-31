@@ -2,7 +2,12 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../../fixtures/listeners.ts";
 import { compareWithReference } from "../../fixtures/reference.ts";
 import { expectNowhere } from "../lock/lock.ts";
-import { documentRows, openRename, paper } from "./documentList.ts";
+import {
+  askToDelete,
+  documentRows,
+  openRename,
+  paper,
+} from "./documentList.ts";
 import {
   chooseFiles,
   openDocuments,
@@ -121,6 +126,10 @@ test(
     await expect(documentRows(page)).toHaveText([/TEST-of-b/]);
     await expectNowhere(page, "CANARY");
     expect(await keptBy(page)).not.toContain("CANARY");
+    // The old list went away with the element that had the focus. Now it is on the new list.
+    await expect(
+      page.getByRole("heading", { level: 2, name: "1 document" }),
+    ).toBeFocused();
   },
 );
 
@@ -157,5 +166,74 @@ test(
     await expectNowhere(page, "CANARY");
     expect(await keptBy(page)).not.toContain("CANARY");
     expect(service.list.changes).toEqual([]);
+    // Without the form, the page is there for a screen reader again, and the focus is on the new list.
+    await expect(page.getByRole("table")).toContainText("TEST-of-b");
+    await expect(
+      page.getByRole("heading", { level: 2, name: "1 document" }),
+    ).toBeFocused();
+  },
+);
+
+test(
+  "T-UIX-03 a lock closes the dialog that deletes and takes the name away, and nothing is sent",
+  TAGS,
+  async ({ page }) => {
+    const service = new UploadService();
+    service.list.documents = [paper(1, "CANARY-name")];
+    await service.start(page);
+    await openDocuments(page);
+    await askToDelete(page, "CANARY-name");
+
+    // The dialog covers the page, so the person locks in a second tab.
+    const second = await page.context().newPage();
+    await openDocuments(second);
+    await second.getByRole("button", { name: "Lock now" }).first().click();
+    await expect(page).toHaveURL(/\/unlock$/, { timeout: 1_000 });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    for (const tab of [page, second]) {
+      await expectNowhere(tab, "CANARY");
+      expect(await keptBy(tab)).not.toContain("CANARY");
+    }
+
+    service.appState = "OPEN";
+    await second.goto("/privacy");
+    await second.evaluate(() => {
+      new BroadcastChannel("docvault").postMessage({ type: "opened" });
+    });
+    await expect(page).toHaveURL(/\/documents$/);
+    await expect(documentRows(page)).toContainText(["CANARY-name"]);
+    // The question was one of the open vault. It does not come back, and nothing was deleted.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(service.list.removals).toEqual([]);
+  },
+);
+
+test(
+  "after another login in another tab the dialog that deletes a document of the person before is gone",
+  TAGS,
+  async ({ page }) => {
+    const service = new UploadService();
+    service.list.documents = [paper(1, "CANARY-of-a")];
+    await service.start(page);
+    await openDocuments(page);
+    await askToDelete(page, "CANARY-of-a");
+
+    // Another person logs in and unlocks in a second tab. This tab stays on its page.
+    service.loginMark = "TEST-mark-b";
+    service.list.documents = [paper(1, "TEST-of-b")];
+    const second = await page.context().newPage();
+    await second.goto("/privacy");
+    await second.evaluate(() => {
+      new BroadcastChannel("docvault").postMessage({ type: "opened" });
+    });
+    await expect(page.getByRole("table")).toContainText("TEST-of-b");
+    // The document of the new person has the same ID here. No dialog names it, and no press can delete it.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expectNowhere(page, "CANARY");
+    expect(await keptBy(page)).not.toContain("CANARY");
+    expect(service.list.removals).toEqual([]);
+    await expect(
+      page.getByRole("heading", { level: 2, name: "1 document" }),
+    ).toBeFocused();
   },
 );
