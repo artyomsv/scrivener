@@ -113,8 +113,8 @@ test(
       const { languages } = navigator;
       Object.defineProperty(navigator, "languages", {
         get: () => {
-          // theme.js reads them too, before this element is there.
-          if (document.querySelector(".start-help") === null) return languages;
+          // theme.js reads them too, while the page still loads. The app starts after that.
+          if (document.readyState === "loading") return languages;
           throw new Error("TEST-fault");
         },
       });
@@ -125,10 +125,9 @@ test(
       });
     });
     await page.goto("/welcome");
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-fault",
-      "Error: TEST-fault",
-    );
+    const faultOf = () =>
+      page.evaluate(() => document.documentElement.dataset["fault"]);
+    await expect.poll(faultOf).toBe("Error: TEST-fault");
     await expect(headingOf(page)).toBeHidden();
     await expect.poll(() => endTheWait(page)).toBe(10_000);
     await expect(headingOf(page)).toBeVisible();
