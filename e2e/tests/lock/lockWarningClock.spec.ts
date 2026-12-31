@@ -11,6 +11,7 @@ test(
   async ({ page }) => {
     const vault = new OpenVault();
     vault.tellsTime = true;
+    vault.locksAtEnd = true;
     vault.endIn(115);
     await vault.start(page);
     await page.clock.install({ time: Date.now() + WRONG });

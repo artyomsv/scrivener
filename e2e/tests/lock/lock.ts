@@ -23,6 +23,8 @@ export class OpenVault {
   facts: Readonly<Record<string, string>> = {};
   /** The answers have the time of the service. Without it, the page uses the clock of the device. */
   tellsTime = false;
+  /** After its end, each answer says that the vault is locked, as the real service does. */
+  locksAtEnd = false;
   /** Milliseconds that the clock of the service is ahead of the one of the test. */
   #ahead = 0;
   /** The next activity calls get an error. */
@@ -54,9 +56,9 @@ export class OpenVault {
     return this.#fixed?.idleEndsAt;
   }
 
-  /** As the service: after its end, the vault is locked. */
   #state(): string {
     const isOver =
+      this.locksAtEnd &&
       this.#fixed !== undefined &&
       Date.parse(this.#fixed.idleEndsAt) <= this.now();
     return isOver && this.#appState === "OPEN" ? "LOCKED" : this.#appState;

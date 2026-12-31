@@ -18,6 +18,7 @@ const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06"] };
 
 async function openWith(page: Page, idleSeconds: number): Promise<OpenVault> {
   const vault = new OpenVault();
+  vault.locksAtEnd = true;
   vault.endIn(idleSeconds);
   await vault.start(page);
   await openDocument(page);
