@@ -1,0 +1,1 @@
+- The library that reads and draws PDF pages in the program for documents is a newer version. The pages and pictures of the test files are the same as before.

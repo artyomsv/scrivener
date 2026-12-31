@@ -26,4 +26,4 @@ Maven  org.pcollections:pcollections  MIT  https://repo1.maven.org/maven2/org/pc
 Maven  org.tukaani:xz  LicenseRef-Public-Domain  https://repo1.maven.org/maven2/org/tukaani/xz/1.9/xz-1.9.pom
 PyPI  bazel-runfiles  Apache-2.0  https://github.com/bazel-contrib/rules_python/blob/2.5.2/LICENSE
 PyPI  pypdfium2  BSD-3-Clause  https://github.com/pypdfium2-team/pypdfium2/blob/main/README.md
-PyPI  reportlab  BSD-3-Clause  https://pypi.org/project/reportlab/5.1.3/
+PyPI  reportlab  BSD-3-Clause  https://pypi.org/project/reportlab/5.2.0/

@@ -25,6 +25,8 @@ public interface ObjectStore {
     /**
      * Writes one new file. The stream is read once and stays open. When it breaks, or is shorter or
      * longer than the length, no file is made and the fault is {@link StoreFault#SOURCE_BROKEN}.
+     * When the storage takes no part for L83, the fault is {@link StoreFault#UNREACHABLE}. The wait
+     * for the stream does not count.
      */
     void put(ObjectName name, long length, InputStream locked);
 

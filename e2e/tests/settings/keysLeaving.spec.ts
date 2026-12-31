@@ -65,8 +65,12 @@ test(
     const vault = new KeysVault();
     vault.state = "named";
     await vault.start(page);
+    // With "<!doctype html>": Firefox writes a line about a page without it.
     await page.route("**/api/auth/logout", (route) =>
-      route.fulfill({ contentType: "text/html", body: "<h1>TEST logout</h1>" }),
+      route.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>TEST</title><h1>TEST logout</h1>",
+      }),
     );
     const asked: string[] = [];
     page.on("dialog", (dialog) => {

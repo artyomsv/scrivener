@@ -70,6 +70,8 @@ spec:
               value: /run/secrets/login_ca
             - name: DOCVAULT_LOGIN_SECRET_FILE
               value: /run/secrets/oidc_web
+            - name: DOCVAULT_ACCOUNTS_SECRET_FILE
+              value: /run/secrets/oidc_accounts
             - name: DOCVAULT_STORAGE_ENDPOINT
               value: {{ .Values.storage.endpoint | quote }}
             - name: DOCVAULT_STORAGE_REGION
@@ -180,6 +182,7 @@ spec:
                   items:
                     - key: secret
                       path: oidc_web
+              {{- include "docvault.secretFile" (list .Values.secrets.accountsClient "secret" "oidc_accounts") | nindent 14 }}
               {{- include "docvault.secretFile" (list .Values.secrets.storageApp "secret" "s3_app") | nindent 14 }}
               {{- if .Values.secrets.storageCa }}
               {{- include "docvault.secretFile" (list .Values.secrets.storageCa "ca.crt" "storage_ca") | nindent 14 }}

@@ -15,7 +15,7 @@ import java.util.UUID;
  * @param trueBytes the size before the padding
  * @param sha256 hex, only after the file is stored
  * @param pageCount only after {@code SCAN}, as the pages
- * @param problem a failure code
+ * @param problem a failure code, or {@code cancelled}
  * @param jobIds the jobs of the newest reading
  */
 // holds content

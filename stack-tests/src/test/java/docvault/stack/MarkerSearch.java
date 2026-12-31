@@ -56,8 +56,14 @@ final class MarkerSearch {
             ByteSearch search = new ByteSearch(forms, findings);
             try (InputStream bytes = place.source().open()) {
                 byte[] step = new byte[STEP];
+                TarNames names = new TarNames();
                 for (int size = bytes.read(step); size >= 0; size = bytes.read(step)) {
-                    search.accept(step, 0, size);
+                    for (int from = 0; from < size; ) {
+                        int part = names.follow(step, from, size - from);
+                        findings.readsFile(names.current());
+                        search.accept(step, from, part);
+                        from += part;
+                    }
                 }
             } catch (IOException e) {
                 findings.fault(Reason.UNREADABLE);

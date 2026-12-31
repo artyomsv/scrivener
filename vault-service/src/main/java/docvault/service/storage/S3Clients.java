@@ -40,10 +40,23 @@ final class S3Clients {
     /** For one whole call without a body. */
     private static final Duration CALL_LIMIT = Duration.ofSeconds(15);
 
+    /**
+     * L83: so long the storage may take no part of a body. A break of the network of 25 s can still
+     * end well, and the answer comes before "web" gives up after 60 s.
+     */
+    static final Duration WRITE_LIMIT = Duration.ofSeconds(30);
+
     private S3Clients() {}
 
     static S3Client client(StorageSettings settings, HostLookup lookup)
             throws IOException, GeneralSecurityException {
+        return client(settings, lookup, WRITE_LIMIT);
+    }
+
+    /** With another L83, for a test. */
+    static S3Client client(StorageSettings settings, HostLookup lookup, Duration writeLimit)
+            throws IOException, GeneralSecurityException {
+        Apache5HttpClient.Builder http = http(settings, lookup);
         AwsBasicCredentials key =
                 AwsBasicCredentials.create(settings.key().name(), settings.key().secret());
         return S3Client.builder()
@@ -61,7 +74,8 @@ final class S3Clients {
                 .serviceConfiguration(
                         S3Configuration.builder().chunkedEncodingEnabled(false).build())
                 .overrideConfiguration(limits())
-                .httpClientBuilder(http(settings, lookup))
+                .httpClientBuilder(defaults ->
+                        new WatchedHttpClient(http.buildWithDefaults(defaults), writeLimit))
                 .build();
     }
 

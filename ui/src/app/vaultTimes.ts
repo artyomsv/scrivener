@@ -1,10 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { Me } from "../api/generated";
 import { serverNow } from "../api/serverClock";
+import { isIdleEnd } from "../design/domain/vaultEnd";
 import { keepLockReason } from "../session/returnPath";
 import { meQuery } from "./startQueries";
 
-type Ends = Pick<Me, "idleEndsAt" | "totalEndsAt">;
+type Ends = Pick<Me, "idleEndsAt" | "totalEndsAt" | "loginEndsAt">;
 
 export function userOf(client: QueryClient): Me | undefined {
   return client.getQueryData(meQuery.queryKey);
@@ -26,21 +27,29 @@ const NEARLY_OVER = 2_000;
  * person did not ask for: a poll or another tab can say "LOCKED" in the second of the own end.
  *
  * @param user as the page knew it while the vault was open
+ * @param nearly so many milliseconds before the end count as over
  */
-export function keepEndReason(user: Ends | undefined): void {
+export function keepEndReason(
+  user: Ends | undefined,
+  nearly = NEARLY_OVER,
+): void {
   const end = user === undefined ? undefined : endOf(user);
-  if (end === undefined || end - serverNow() > NEARLY_OVER) return;
-  // The idle end is never after the total end. If both are the same, the total time is over.
-  if (user?.idleEndsAt !== user?.totalEndsAt) keepLockReason("IDLE");
+  if (end === undefined || end - serverNow() > nearly) return;
+  const { idleEndsAt: idleEnd, totalEndsAt: totalEnd } = user ?? {};
+  if (idleEnd === undefined) return;
+  if (totalEnd === undefined || isIdleEnd({ idleEnd, totalEnd })) {
+    keepLockReason("IDLE");
+  }
 }
 
 /**
  * Puts newer end times into the answer of GET /api/me. An answer that is old already, or that comes just
- * now, stays as it is: it must not look new again.
+ * now, stays as it is: it must not look new again. A poll does not tell the end of the login, so the known
+ * one stays.
  */
 export function keepEnds(
   client: QueryClient,
-  { idleEndsAt, totalEndsAt }: Ends,
+  { idleEndsAt, totalEndsAt, loginEndsAt }: Ends,
 ): void {
   const state = client.getQueryState(meQuery.queryKey);
   if (state?.data === undefined || state.isInvalidated) return;
@@ -54,6 +63,7 @@ export function keepEnds(
       ...others,
       ...(idleEndsAt === undefined ? {} : { idleEndsAt }),
       ...(totalEndsAt === undefined ? {} : { totalEndsAt }),
+      ...(loginEndsAt === undefined ? {} : { loginEndsAt }),
     },
     { updatedAt: state.dataUpdatedAt },
   );

@@ -236,7 +236,7 @@ Each attempt reserves its own budget and is settled alone, once. Rules and SQL: 
 | `POST /api/jobs/cancel-all` | The same for all active jobs of the user |
 | Consent taken back (FR-71) | The same for all AI jobs with this consent. Works with a locked vault, because `consent_id` is readable. The result secret then goes at the next unlock |
 | Delete of an upload, period or account | The same, before the first data key is deleted |
-| `POST /api/jobs/{jobId}/retry` | Only for `FAILED` and `CANCELLED`, and not for `virus_found`. Makes a **new** job with the same work description (`retryOf` names the old one) and a new result secret. The old row stays |
+| `POST /api/jobs/{jobId}/retry` | Only for `FAILED` and `CANCELLED`, and not for `virus_found`. Makes a **new** job with the same work description (`retryOf` names the old one) and a new result secret. The old row stays. For a `SCAN`, the same transaction sets the upload back to `READING`, clears its `problem` and puts the ID of the new job in the place of the old one ([05, section 3.6](05-documents-and-search.md)) |
 
 A cancel cannot take back text that the AI provider already has. The UI says this (part 08).
 
@@ -644,7 +644,7 @@ A result that cannot be opened or fails a check gives `FAILED`, `result_invalid`
 
 ### 12.4 Failed and cancelled jobs
 
-These jobs change locked fields too, for example `readingState` of the upload to `FAILED` or `BLOCKED`. No own column is needed for this: `IntakeRun` takes jobs in `FAILED` or `CANCELLED` that still have a `locked_result_secret`, calls `ResultHandler.failed(work, code)`, and deletes the secret in the same transaction. If the vault is open when a job fails, this happens at once. Until then `/api/jobs` already shows the failure, because state and code are readable.
+These jobs change locked fields too, for example `readingState` of the upload to `FAILED` or `BLOCKED`. A cancelled `SCAN` gives `FAILED` with the problem `cancelled`. No own column is needed for this: `IntakeRun` takes jobs in `FAILED` or `CANCELLED` that still have a `locked_result_secret`, calls `ResultHandler.failed(work, code)`, and deletes the secret in the same transaction. If the vault is open when a job fails, this happens at once. Until then `/api/jobs` already shows the failure, because state and code are readable.
 
 `JobPurge` can delete such a row after 30 days (L71) while the vault stays locked. So at each unlock, an upload in `READING` without a living job becomes `FAILED` with `sandbox_lost`. The user can start "read again".
 

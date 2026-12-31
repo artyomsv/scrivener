@@ -103,6 +103,7 @@ class PagingTest {
     @Test
     void thePermittedParametersAreOnTheList() {
         assertTrue(QueryRules.isPermitted("offset=0&limit=1&after=0&active=true&confirm=frozen"));
+        assertTrue(QueryRules.isPermitted("version=1&last=true&documents=0"));
         assertFalse(QueryRules.isPermitted("prompt=login"));
         assertFalse(QueryRules.isPermitted("limit=%zz"));
     }

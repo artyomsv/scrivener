@@ -1,0 +1,105 @@
+/* The text of index.html for a start that does not come to its end (part 08, section 14.7, X7). It needs no
+   script, because a script can be what is missing. The first picture of the app takes its place. */
+.start-help {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  min-height: 100dvh;
+  align-content: end;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+  /* A normal start is over long before. */
+  animation: start-help 0s 10s forwards;
+  gap: var(--space-6);
+  visibility: hidden;
+}
+
+/* The app has seen the fault, so nobody has to wait. */
+.start-help[data-failed] {
+  animation: none;
+  visibility: visible;
+}
+
+@keyframes start-help {
+  to {
+    visibility: visible;
+  }
+}
+
+.start-help > svg {
+  display: block;
+  width: min(22rem, 60vw);
+  fill: none;
+  stroke: var(--color-line-strong);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.5;
+}
+
+/* The words stay above the drawing. */
+.start-help > div {
+  position: relative;
+  display: grid;
+  max-width: 52rem;
+  gap: var(--space-5);
+  justify-items: start;
+}
+
+.start-help h1 span {
+  display: block;
+}
+
+.start-help h1 span + span {
+  margin-top: var(--space-3);
+}
+
+.start-help p {
+  max-width: 34rem;
+  font-size: var(--text-lg);
+}
+
+.start-help a {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  padding: var(--space-2) var(--space-5);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+  gap: 0.4em;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.start-help a svg {
+  width: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+}
+
+.start-help a:hover {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+@media (min-width: 64rem) {
+  .start-help {
+    align-content: center;
+    padding: var(--space-6) var(--space-5);
+  }
+
+  .start-help > svg {
+    position: absolute;
+    right: -4rem;
+    bottom: -5rem;
+    width: 27rem;
+  }
+}
+
+/* The button must be in the first view, also of a small phone. */
+@media (max-width: 63.99rem) and (max-height: 50rem) {
+  .start-help > svg {
+    display: none;
+  }
+}

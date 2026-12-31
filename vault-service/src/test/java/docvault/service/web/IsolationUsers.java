@@ -105,6 +105,8 @@ final class IsolationUsers implements AutoCloseable {
         String claims =
                 TestBrowser.person(sub, SID)
                         + ", \"name\": \"%s\", \"email\": \"%s\"".formatted(shown, email)
+                        // The deletion of the account asks for the password.
+                        + ", \"acr\": \"1\""
                         // Without this time, the login is too old for a vault session.
                         + ", \"auth_time\": "
                         + Instant.now().getEpochSecond();

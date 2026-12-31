@@ -73,14 +73,27 @@ jobs:
           "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       # Before the stack, because both need the port 8443. The packages come from Ubuntu.
       - name: Enter a new vault code in Firefox and WebKit
+        id: component-page
         run: |
           (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit)
           ci/component-page.sh "$RUNNER_TEMP/component-page" firefox webkit
+      # Its reports are in another folder than those of the full set.
+      - name: Check the reports of the component page before the upload
+        id: component-reports
+        if: ${{ !cancelled() && steps.component-page.outcome == 'failure' }}
+        run: ci/report-upload.sh "Reports of the component page" e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"
+      - name: Keep the reports of a red component page
+        if: ${{ !cancelled() && steps.component-reports.outputs.upload == 'yes' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: full-component-reports
+          path: e2e/component-page/test-results/
+          retention-days: 7
       # A red step before it hides no result of the full set.
       - name: Start the stack and run the set of a pull request
         id: stack
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ci/browser-set.sh "$RUNNER_TEMP/browser-set"
+        run: ci/browser-set.sh --open-vaults "$RUNNER_TEMP/browser-set"
       - name: Run all browser tests
         id: full
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}

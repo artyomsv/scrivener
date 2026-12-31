@@ -1,0 +1,1 @@
+- The files of a page that loads later come with import() and not with a link. WebKit no longer writes a warning to the console when a lock comes about 3 seconds after the start.

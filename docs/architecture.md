@@ -361,7 +361,7 @@ Rules for the second wall:
 | Runner state | Runner ID, version, times, age of the virus signatures, number of sandboxes | (nothing) |
 | Access log | Number, time, random log ID of the user, action, reason of a lock, record ID, session ID | (no content) |
 | Corpus | All: it is public. Also who approved and when | The approval signs the file hash and all fields of FR-51. The signing key is a server secret. It protects against a changed database, not against a stolen server secret |
-| Login account (Keycloak) | Name, email, login times. Not vault data, but a thief sees who uses the app | Password and second factor by the rules of Keycloak |
+| Login account (Keycloak) | Name, login name, email, key and name of the second factor, times of the logins, network address, first and last use of an open login, browser, operating system, kind of device. Not vault data, but a thief sees who uses the app, and with which device | (nothing). Of the password, Keycloak stores only a hash |
 
 Rules:
 

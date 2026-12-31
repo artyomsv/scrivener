@@ -19,7 +19,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The person of create-user.sh, who makes a vault, locks it, opens it again, sends two files and
+ * The person of create-user.sh, who makes a vault, locks it, opens it again, sends some files and
  * logs out. The unlock keys, the old vault cookies and the files are markers, so a search can look
  * for them.
  */
@@ -51,35 +51,36 @@ final class Person {
 
     private final Browser browser;
 
+    private final Containers stack;
+
     /** The container of the database. */
     private final String postgres;
 
-    /** The container of vault-service. */
-    private final String service;
-
-    private final SentFiles.Search search;
+    private final LiveSearch live;
 
     private final List<Marker> oldCookies = new ArrayList<>();
 
-    private Person(Browser browser, String postgres, String service, SentFiles.Search search) {
+    /** The files that stopped in the middle. */
+    private HalfFiles halves;
+
+    private Person(Browser browser, Containers stack, LiveSearch live) {
         this.browser = browser;
-        this.postgres = postgres;
-        this.service = service;
-        this.search = search;
+        this.stack = stack;
+        this.postgres = stack.postgres();
+        this.live = live;
     }
 
     /**
      * Gives the two keys that it has sent, then the cookies of its vault sessions, and the marks of
      * its files.
      *
-     * @param search runs while a file is on its way
+     * @param live looks into the containers while a file is on its way
      */
-    static List<Marker> useAVault(String postgres, String service, SentFiles.Search search)
-            throws IOException, InterruptedException, GeneralSecurityException {
+    static List<Marker> useAVault(Containers stack, LiveSearch live) throws Exception {
         KEYS.values().forEach(key -> assertEquals(32, key.text().getBytes(US_ASCII).length));
         List<Marker> sent = new ArrayList<>(KEYS.values());
         try (Browser browser = new Browser()) {
-            Person person = new Person(browser, postgres, service, search);
+            Person person = new Person(browser, stack, live);
             person.useIt();
             person.goOnAfterARestartAndACrash();
             sent.addAll(person.oldCookies);
@@ -88,7 +89,7 @@ final class Person {
         return sent;
     }
 
-    private void useIt() throws IOException, InterruptedException, GeneralSecurityException {
+    private void useIt() throws Exception {
         String secondFactor = firstLogin();
         makeAVault();
         assertEquals("OPEN", appState());
@@ -100,7 +101,7 @@ final class Person {
 
         useTheKey(CODE, UNLOCK);
         assertEquals("OPEN", appState());
-        SentFiles.send(browser, postgres, search);
+        halves = SentFiles.send(browser, stack, live);
 
         oldCookie = vaultCookie();
         String session =
@@ -119,13 +120,16 @@ final class Person {
 
     /**
      * T-SES-04. The cookie opens the vault again after a restart of the service. A crash of the
-     * database deletes the sessions and nothing else, so the person unlocks again.
+     * database deletes the sessions and nothing else, so the person unlocks again. The start also
+     * begins the work of a day, and it deletes the files that stopped in the middle.
      */
     private void goOnAfterARestartAndACrash() throws IOException, InterruptedException {
         useTheKey(CODE, UNLOCK);
         vaultCookie();
-        Docker.run("restart", service);
+        Docker.run("restart", stack.service());
         waitFor("OPEN");
+        // Before the crash: a round of the deletion that meets it waits for an hour.
+        halves.assertNothingIsLeft();
         assertEquals(200, stayOpen(), browser::text);
 
         String before = Docker.ask(postgres, VAULTS);

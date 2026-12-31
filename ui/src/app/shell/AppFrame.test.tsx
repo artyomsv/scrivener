@@ -5,10 +5,12 @@ import { makeQueryClient } from "../../api/queryClient";
 import { connectSession } from "../../api/sessionPort";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import { renderWithText } from "../../test/renderWithText";
+import { endPageLock, setLockedPage } from "../../session/lockedPage";
 import { NOT_FOUND, PAGES } from "../pages";
 import { AppFrame, type ShellFacts } from "./AppFrame";
 import { frameOf } from "./frameOf";
 import { NOTICE_ORDER, mostImportant } from "./shellNotice";
+import * as parts from "./shellParts";
 import { useShellNotices } from "./useShellNotices";
 
 const TIMES = {
@@ -33,7 +35,7 @@ async function show(
   };
   await renderWithText(
     <LiveRegions>
-      <AppFrame kind={frameOf(page, appState)} shell={shell}>
+      <AppFrame kind={frameOf(page, appState)} shell={shell} parts={parts}>
         TEST
       </AppFrame>
     </LiveRegions>,
@@ -177,13 +179,36 @@ describe("the state of the vault", () => {
     expect(stayOpen).toHaveBeenCalledOnce();
   });
 
-  it("offers more time in the last minutes, and names the total end", async () => {
+  it("offers more time in the last minutes, and at the total end only a new unlock", async () => {
+    const unlockAgain = vi.fn();
     await show("P05", "OPEN", {
       times: { ...TIMES, minutesLeft: 1, idleEnd: TIMES.totalEnd },
-      actions: { stayOpen: vi.fn() },
+      actions: { stayOpen: vi.fn(), unlockAgain },
     });
     screen.getByText("Locks in 1 minute in any case");
-    screen.getByRole("button", { name: "Stay open" });
+    expect(screen.queryByRole("button", { name: "Stay open" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Unlock again now" }));
+    expect(unlockAgain).toHaveBeenCalledOnce();
+  });
+
+  it("an idle end 15 seconds before the total end cannot move, so the menu has the same words as at the total end", async () => {
+    await show("P05", "OPEN", {
+      times: {
+        minutesLeft: 12,
+        idleEnd: new Date(1970, 0, 1, 14, 45, 45).toISOString(),
+        totalEnd: TIMES.totalEnd,
+      },
+      actions: { stayOpen: vi.fn(), unlockAgain: vi.fn() },
+    });
+    const banner = within(screen.getByRole("banner"));
+    banner.getByText("Locks in 12 minutes in any case");
+    fireEvent.click(
+      banner.getByRole("button", { name: "Vault: Open, 12 min" }),
+    );
+    const menu = await screen.findByRole("menu");
+    expect(menu.textContent).toContain("Ends at 14:45 in any case.");
+    expect(menu.textContent).toContain("Unlock again now");
+    expect(menu.textContent).not.toContain("Stay open");
   });
 
   it("locked leads to the unlock page, but not on that page", async () => {
@@ -226,6 +251,26 @@ describe("the notice bar", () => {
     const text = screen.getByRole("main").textContent;
     expect(text).toContain("TEST lock_failed");
     expect(text).not.toContain("TEST no_connection");
+  });
+
+  // The picture of this state shows a fixed time, so it cannot find a wrong one. lockNow.test.ts has the sum.
+  it("says until when the vault can stay open after a lock that failed", async () => {
+    function Help() {
+      return useShellNotices(vi.fn()).map(({ help }) => help);
+    }
+    setLockedPage({
+      isLocked: true,
+      call: {
+        state: "FAILED",
+        scope: "THIS",
+        isSilent: true,
+        openUntil: TIMES.idleEnd,
+      },
+    });
+    const { container } = await renderWithText(<Help />, "en");
+    expect(container.textContent).toBe("The vault can stay open until 14:17.");
+    act(endPageLock);
+    expect(container.textContent).toBe("");
   });
 
   it("does not call an error of the server a lost connection", async () => {
