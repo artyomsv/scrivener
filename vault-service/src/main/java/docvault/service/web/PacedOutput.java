@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 
 /**
- * The body of a large answer, for a client that can be slower than we are (docs/spec/05, section 4).
+ * The body of a large answer, for a client that can be slower than we are (part 05, section 4).
  *
  * <p>The stream of Quarkus gives each write to the thread of the connection as a task. Only this
  * thread finds out that the queue to the client is full, so until its turn comes the stream takes
