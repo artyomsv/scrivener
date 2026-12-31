@@ -1,6 +1,7 @@
 package docvault.service.web;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -81,8 +82,11 @@ class WaitingConnectionsTest {
                 memory.look();
                 assertTrue(memory.most() < MOST_MEMORY, () -> "bytes: " + memory.most());
 
-                // It returns only when the service has closed the connection.
-                LongBody.send(server.open(), HEAD, SIZE);
+                // It ends only when the service has closed the connection.
+                Future<LongBody.Seen> last =
+                        callers.submit(() -> LongBody.send(server.open(), HEAD, SIZE));
+                assertDoesNotThrow(
+                        () -> last.get(20, TimeUnit.SECONDS), "the last one is not closed at once");
 
                 assertEquals(MOST, server.timers().count(), "the last one got a timer");
                 assertEquals(MOST, LateClose.waiting());
