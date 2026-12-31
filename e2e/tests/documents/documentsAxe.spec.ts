@@ -179,8 +179,11 @@ test(
     await expect(panel.getByRole("heading", { level: 2 })).toBeFocused();
 
     // The drop area is never the only way: the button opens the choice of the device.
-    await panel.getByRole("button", { name: "Choose files" }).focus();
+    // First the wait, then the focus. Only after a message of Playwright does the browser give the choice to the
+    // test, and Playwright does not wait for the answer. A key goes another way and can come first. The answer to
+    // "focus" says that the browser has this message too.
     const waiting = page.waitForEvent("filechooser");
+    await panel.getByRole("button", { name: "Choose files" }).focus();
     await page.keyboard.press("Enter");
     await (
       await waiting
