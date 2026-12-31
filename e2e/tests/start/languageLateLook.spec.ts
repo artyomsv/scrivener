@@ -33,6 +33,8 @@ for (const { id, path, place } of PLACES) {
         TAGS,
         async ({ page }) => {
           await page.goto(path);
+          // The page comes in its own file, and before that it has no title.
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
           await breakFirstFile(page, other);
           await buttonOf(page, other).click();
           await expectTheProblem(page, place);
@@ -52,6 +54,8 @@ for (const { id, path, place } of PLACES) {
       TAGS,
       async ({ page }) => {
         await page.goto(path);
+        // The page comes in its own file, and before that it has no title.
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await breakFirstFile(page, "de");
         await buttonOf(page, "de").click();
         await expectTheProblem(page, place);
