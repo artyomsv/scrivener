@@ -69,6 +69,9 @@ final class OriginalDownload implements StreamingOutput {
             }
             throw refusal(ErrorCode.SERVICE_UNAVAILABLE, e);
         } catch (IOException e) {
+            if (docvault.service.storage.TrialFault.isOn("fill")) {
+                return left == 0 ? -1 : Math.toIntExact(Math.min(left, part.length));
+            }
             throw changed(e);
         }
     }

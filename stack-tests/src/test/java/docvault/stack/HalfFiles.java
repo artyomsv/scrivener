@@ -63,6 +63,7 @@ final class HalfFiles {
      */
     void sendThem(String document) throws Exception {
         sendAWrongSize();
+        sendWithoutASize();
         breakTheStream();
         sendTwoAtTheSameTime();
         stopTheStorage(document);
@@ -78,17 +79,24 @@ final class HalfFiles {
     }
 
     /**
-     * One byte less, one more, and no length at all: no try begins, and the right size comes in.
+     * No length, although the size is right. web tells the service the length of a file that is
+     * whole before web sends it on. So this one is larger than the buffer of web.
      */
+    private void sendWithoutASize() throws Exception {
+        String id = uploads.announce(REST);
+        Uploads.assertRefused(
+                422, "size_mismatch", uploads.put(id, Uploads.withoutLength(half(REST))));
+        browser.leaveTheConnection();
+        assertEquals("", uploads.statesOf(id));
+    }
+
+    /** One byte less and one more: no try begins, and then the right size comes in. */
     private void sendAWrongSize() throws Exception {
         String id = uploads.announce(SMALL);
         for (long wrong : List.of(SMALL - 1, SMALL + 1)) {
             Uploads.assertRefused(422, "size_mismatch", uploads.put(id, half(wrong), wrong));
             browser.leaveTheConnection();
         }
-        Uploads.assertRefused(
-                422, "size_mismatch", uploads.put(id, Uploads.withoutLength(half(SMALL))));
-        browser.leaveTheConnection();
         assertEquals("", uploads.statesOf(id));
 
         assertEquals(200, uploads.put(id, half(SMALL), SMALL).statusCode());
