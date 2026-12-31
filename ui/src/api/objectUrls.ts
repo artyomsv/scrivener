@@ -29,8 +29,9 @@ export function saveFile(file: Blob, name: string): void {
   link.href = url;
   link.download = name;
   link.click();
+  // PLANTED FAULT 4: the address is forgotten and never given back.
   setTimeout(() => {
-    dropObjectUrl(url);
+    living.delete(url);
   }, SAVE_MILLISECONDS);
 }
 

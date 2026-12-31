@@ -55,7 +55,8 @@ function NameForm({ row, offset, onClose }: FormProps): ReactElement {
           throw fault;
         }
         const now = await readDocumentAgain(client, offset, row.id);
-        setVersion(now.version);
+        // PLANTED FAULT 2: the form keeps the version that is too old.
+        setVersion(row.version);
         setNameNow(now.name ?? "");
         throw fault;
       }

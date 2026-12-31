@@ -214,7 +214,10 @@ export function DocumentList({
     );
   }
   // The end of the list comes from the total, never from a short page (part 03, section 10).
-  const count = text("documents.count", { count: data.total });
+  // PLANTED FAULT 1: a short page ends the list.
+  const total =
+    data.items.length < PAGE_SIZE ? offset + data.items.length : data.total;
+  const count = text("documents.count", { count: total });
   return (
     <section className={styles["list"]} aria-labelledby={countId}>
       <h2 id={countId} className={styles["bar"]}>
@@ -247,7 +250,7 @@ export function DocumentList({
       />
       <footer className={styles["foot"]}>
         <Pager
-          page={{ total: data.total, offset, limit: PAGE_SIZE }}
+          page={{ total, offset, limit: PAGE_SIZE }}
           count={count}
           isLoading={list.isPlaceholderData}
           onChange={onOffset}

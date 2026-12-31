@@ -23,13 +23,16 @@ export const PAGE_SIZE = 50;
 /** The most that one request for uploads may ask for (L21). */
 const MOST_UPLOADS = 200;
 
-const LISTS = { queryKey: [...READS["/api/documents/query"], "list"] };
+const LISTS = {
+  queryKey: ["login", ...READS["/api/documents/query"].slice(1), "list"],
+};
 
 /** One page of the documents, newest first. While the next page loads, the old rows stay. */
 export function documentListQuery(offset: number) {
   const query = { offset, limit: PAGE_SIZE };
   return queryOptions({
-    queryKey: keys.documentList(query),
+    // PLANTED FAULT 5: a lock does not clear this key.
+    queryKey: ["login", ...keys.documentList(query).slice(1)],
     queryFn: ({ signal }) =>
       apiFetch("/api/documents/query", {
         method: "POST",
@@ -127,6 +130,8 @@ export async function readDocumentAgain(
 export async function downloadOriginal(row: DocumentView): Promise<void> {
   const file = await apiFile("/api/documents/{documentId}/content", {
     ids: { documentId: row.id },
+    // PLANTED FAULT 3: the name of the file is in the address.
+    query: { name: fileNameOf(row) },
     userAction: true,
   });
   saveFile(file, fileNameOf(row));

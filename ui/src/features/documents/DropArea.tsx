@@ -43,8 +43,9 @@ export function DropArea({
         }
         // The browser gives the files later. A lock during this wait must be seen too: another person can
         // have unlocked in another tab since then.
-        const { number } = openPeriod();
+        // PLANTED FAULT 7: the number of the open period is read after the wait.
         void Promise.all(files).then((dropped) => {
+          const { number } = openPeriod();
           if (openPeriod().number === number) onChoose(dropped);
         });
       }}

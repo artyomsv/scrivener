@@ -64,7 +64,8 @@ function watchLogin(client: QueryClient): () => void {
     if (query.queryHash !== ME_HASH) return;
     const mark = client.getQueryData(meQuery.queryKey)?.loginMark;
     if (mark === undefined || mark === known) return;
-    const isOther = known !== undefined;
+    // PLANTED FAULT 6: another login changes nothing.
+    const isOther = known !== undefined && mark === known;
     known = mark;
     if (isOther) clearPage(client, () => undefined);
   });
@@ -99,7 +100,9 @@ export function listenForLocks(client: QueryClient): () => void {
       case "opened":
         // This tab knows of no lock, so it has missed one. The person who unlocked can be another one: what
         // the page holds of the open vault goes, and the page reads it again with the login of now.
-        if (isPageOpen(client)) clearPage(client, () => undefined);
+        if (isPageOpen(client) && lockedPage().isLocked) {
+          clearPage(client, () => undefined);
+        }
         // The cookie belongs to the browser, so one unlock opens all tabs.
         endPageLock();
         void client.invalidateQueries({ queryKey: meQuery.queryKey });

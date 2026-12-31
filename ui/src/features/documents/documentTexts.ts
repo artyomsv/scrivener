@@ -49,7 +49,8 @@ export function isUnreadable({
   contentDamaged = false,
   oldKeyMissing = false,
 }: Pick<DocumentView, "contentDamaged" | "oldKeyMissing">): boolean {
-  return contentDamaged || oldKeyMissing;
+  // PLANTED FAULT 8: a record that does not open has a menu.
+  return contentDamaged && oldKeyMissing;
 }
 
 /** A document that does not open has no name, so these words stand in its place. */

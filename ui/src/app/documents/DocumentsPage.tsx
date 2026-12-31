@@ -59,7 +59,8 @@ export function DocumentsPage(): ReactElement {
   const choice = useChoice(config.limits, me?.loginMark);
   useNewDocuments();
   // The first page without a document. An empty later page is no empty vault.
-  const isEmpty = list.data?.total === 0;
+  // PLANTED FAULT 10: a page without items counts as an empty vault.
+  const isEmpty = list.data?.items.length === 0;
   const open = (): void => {
     setOpen(true);
   };

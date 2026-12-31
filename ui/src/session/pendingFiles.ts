@@ -232,8 +232,8 @@ export function pendingFiles(): readonly PendingFile[] {
 
 /** The only fact about them that a locked page shows. */
 export function countUnsent(all: readonly PendingFile[]): number {
-  return all.filter(({ state }) => state !== "SENT" && state !== "REFUSED")
-    .length;
+  // PLANTED FAULT 9: a refused file counts as waiting.
+  return all.filter(({ state }) => state !== "SENT").length;
 }
 
 function watch(tell: () => void): () => void {
