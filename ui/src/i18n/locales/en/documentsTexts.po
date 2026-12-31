@@ -1,0 +1,281 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en\n"
+
+#. js-lingui-explicit-id
+msgid "upload.title"
+msgstr "Upload documents"
+
+#. js-lingui-explicit-id
+msgid "upload.drop"
+msgstr "Put your papers here"
+
+#. js-lingui-explicit-id
+msgid "upload.limits"
+msgstr "PDF, JPEG, PNG. Max {megabytes} MB and {pages, plural, one {# page} other {# pages}} per file, {files, plural, one {# file} other {# files}} at once."
+
+#. js-lingui-explicit-id
+msgid "upload.choose"
+msgstr "Choose files"
+
+#. js-lingui-explicit-id
+msgid "upload.photo"
+msgstr "Take a photo"
+
+#. js-lingui-explicit-id
+msgid "upload.photo_hint"
+msgstr "One photo is one page. Scan a letter with several pages to one PDF."
+
+#. js-lingui-explicit-id
+msgid "upload.list"
+msgstr "Chosen files"
+
+#. js-lingui-explicit-id
+msgid "upload.waits"
+msgstr "Waits. {files, plural, one {# file is} other {# files are}} sent at the same time"
+
+#. js-lingui-explicit-id
+msgid "upload.sending"
+msgstr "Sending, {percent}%"
+
+#. js-lingui-explicit-id
+msgid "upload.lost"
+msgstr "Not sent yet. The page tries again by itself. Keep it open."
+
+#. js-lingui-explicit-id
+msgid "upload.stored"
+msgstr "Stored. Not read yet"
+
+#. js-lingui-explicit-id
+msgid "upload.refused"
+msgstr "Not sent. {reason}"
+
+#. js-lingui-explicit-id
+msgid "upload.too_large"
+msgstr "This file is larger than {megabytes} MB."
+
+#. js-lingui-explicit-id
+msgid "upload.file_empty"
+msgstr "This file is empty."
+
+#. js-lingui-explicit-id
+msgid "upload.file_heic"
+msgstr "This is a HEIC photo. Send a PDF or a JPEG."
+
+#. js-lingui-explicit-id
+msgid "upload.file_heic_camera"
+msgstr "This is a HEIC photo. Take the photo with \"Take a photo\" on this page, or send a PDF or a JPEG."
+
+#. js-lingui-explicit-id
+msgid "upload.file_changed"
+msgstr "The device cannot read this file any more. Choose it again."
+
+#. js-lingui-explicit-id
+msgid "upload.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+msgid "upload.cancel_file"
+msgstr "Cancel {name}"
+
+#. js-lingui-explicit-id
+msgid "upload.remove"
+msgstr "Remove"
+
+#. js-lingui-explicit-id
+msgid "upload.remove_file"
+msgstr "Remove {name}"
+
+#. js-lingui-explicit-id
+msgid "upload.sum"
+msgstr "{sent} of {all} sent. {refused} not sent."
+
+#. js-lingui-explicit-id
+msgid "upload.too_many"
+msgstr "Max {files, plural, one {# file} other {# files}} at once. No file was taken."
+
+#. js-lingui-explicit-id
+msgid "upload.too_many_help"
+msgstr "Choose fewer files."
+
+#. js-lingui-explicit-id
+msgid "upload.other_login"
+msgstr "Files were removed because the login changed."
+
+#. js-lingui-explicit-id
+msgid "upload.done"
+msgstr "Done"
+
+#. js-lingui-explicit-id
+msgid "upload.lost_space"
+msgstr "Not sent yet. The storage frees space. The page tries again in about {minutes, plural, one {# minute} other {# minutes}}. Keep it open."
+
+#. js-lingui-explicit-id
+msgid "upload.vault_full"
+msgstr "A file does not fit into your vault any more."
+
+#. js-lingui-explicit-id
+msgid "upload.too_many_open"
+msgstr "Too many of your files are still on their way. Choose this file again later."
+
+#. js-lingui-explicit-id
+msgid "upload.nothing"
+msgstr "Nothing was taken. Only files can be put here, no folders."
+
+#. js-lingui-explicit-id
+msgid "upload.no_room"
+msgstr "This file does not fit into your vault any more."
+
+#. js-lingui-explicit-id
+msgid "documents.count"
+msgstr "{count, plural, one {# document} other {# documents}}"
+
+#. js-lingui-explicit-id
+msgid "documents.caption"
+msgstr "Documents, newest first"
+
+#. js-lingui-explicit-id
+msgid "documents.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+msgid "documents.state"
+msgstr "State"
+
+#. js-lingui-explicit-id
+msgid "documents.uploaded"
+msgstr "Uploaded"
+
+#. js-lingui-explicit-id
+msgid "documents.actions"
+msgstr "Actions"
+
+#. js-lingui-explicit-id
+msgid "documents.actions_for"
+msgstr "Actions for {name}"
+
+#. js-lingui-explicit-id
+msgid "documents.rename"
+msgstr "Rename"
+
+#. js-lingui-explicit-id
+msgid "documents.rename_title"
+msgstr "Rename the document"
+
+#. js-lingui-explicit-id
+msgid "documents.name_now"
+msgstr "The name is now \"{name}\"."
+
+#. js-lingui-explicit-id
+msgid "documents.name_now_help"
+msgstr "Save again to use your name, or cancel to keep this one."
+
+#. js-lingui-explicit-id
+msgid "documents.download"
+msgstr "Download original"
+
+#. js-lingui-explicit-id
+msgid "documents.loading_file"
+msgstr "The original is loaded. It is saved when it is complete."
+
+#. js-lingui-explicit-id
+msgid "documents.not_saved"
+msgstr "The original was not saved."
+
+#. js-lingui-explicit-id
+msgid "documents.empty"
+msgstr "No documents yet."
+
+#. js-lingui-explicit-id
+msgid "documents.empty_help"
+msgstr "Papers of earlier years help too. The app then sees what is missing this year and what changed."
+
+#. js-lingui-explicit-id
+msgid "documents.no_list"
+msgstr "The list cannot be shown."
+
+#. js-lingui-explicit-id
+msgid "documents.page_empty"
+msgstr "This page of the list has no documents."
+
+#. js-lingui-explicit-id
+msgid "documents.damaged"
+msgstr "This document cannot be read. The other documents are not affected. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "documents.file_damaged"
+msgstr "This file cannot be read. The other files are not affected. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "documents.old_key"
+msgstr "This document cannot be read now. Nothing was deleted. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "documents.file_old_key"
+msgstr "This file cannot be read now. Nothing was deleted. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "documents.reading_receiving"
+msgstr "Sending"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_stored"
+msgstr "Stored. Not read yet"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_reading"
+msgstr "Reading"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_split_review"
+msgstr "Your decision is needed: split this scan"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_read"
+msgstr "Read"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_failed"
+msgstr "Reading failed"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_blocked"
+msgstr "Virus found. The file can only be deleted"
+
+#. js-lingui-explicit-id
+msgid "documents.failed_reason"
+msgstr "Reading failed: {reason}"
+
+#. js-lingui-explicit-id
+msgid "documents.in_work"
+msgstr "In work ({count}):"
+
+#. js-lingui-explicit-id
+msgid "documents.work_reading"
+msgstr "{count, plural, one {# is read now} other {# are read now}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_waits"
+msgstr "{count, plural, one {# waits} other {# wait}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_failed"
+msgstr "{count} failed"
+
+#. js-lingui-explicit-id
+msgid "documents.work_decision"
+msgstr "{count, plural, one {# needs your decision} other {# need your decision}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_unreadable"
+msgstr "{count} cannot be read"
+
+#. js-lingui-explicit-id
+msgid "documents.work_list"
+msgstr "Files in work"
+
+#. js-lingui-explicit-id
+msgid "documents.no_work"
+msgstr "The files in work cannot be shown now."

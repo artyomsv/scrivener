@@ -195,6 +195,32 @@ class SessionAfterRestartTest {
         assertEnded();
     }
 
+    /** The session row is still there, so only the state of the account refuses. */
+    @Test
+    void aDeletionOfTheAccountAtTheSameTimeWins() throws Exception {
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            Future<HttpResponse<String>> answer =
+                    rows.asUser(
+                            user,
+                            tx -> {
+                                tx.list(
+                                        "SELECT 1 FROM vault.vault FOR NO KEY UPDATE",
+                                        Binder.NONE,
+                                        row -> row.getInt(1));
+                                tx.update(
+                                        "UPDATE vault.app_user SET state = 'CLOSING'", Binder.NONE);
+                                Future<HttpResponse<String>> sent =
+                                        thread.submit(() -> browser.get(OPEN));
+                                RowLocks.untilOneWaits();
+                                return sent;
+                            });
+
+            assertRefused(423, "vault_locked", answer.get());
+        }
+        assertEquals(0, opened.get());
+        assertFalse(isInMemory());
+    }
+
     /** An ended row waits for the sweep. */
     @ParameterizedTest
     @ValueSource(strings = {"idle_ends_at = now()", "idle_ends_at = now(), total_ends_at = now()"})

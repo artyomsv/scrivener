@@ -237,6 +237,8 @@ The forms of the markers are those of 7.2, step 3. File names of the user and `s
 |---|---|
 | Writable layers of all containers, all volumes, container log files, the temporary folders of the host | The same places on the node; all objects of the API server as JSON; the etcd data file; events |
 
+**What runs today:** `ci/test-images.sh` starts the real image with a page that needs no engine, with a start file of the test, because the program does not start `OCR` yet. It searches the log, the writable layer and the settings of its container after the end. The answers to the gateway hold the text only locked. A page that goes to the engine joins with artyomsv/scrivener#400. The other places and the other ends of a job come with artyomsv/scrivener#380.
+
 Also after a killed sandbox, a job at its memory limit, and a timeout. The swap file of the host is outside the test; the start check refuses swap.
 
 **T-CAN-03, browser.** After the flow and a lock: page content, title, history, all browser storage, HTTP cache folder of the browser profile, console, other tabs. See T-UIX-03.
@@ -255,7 +257,7 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 - Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
 - The check sum at the end of a gzip or ZIP part is not compared. So a damage that does not stop the unpacking is no fault. The unpacked bytes and the packed ones are still searched.
 
-`ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. A person logs in, goes through the set-up with a vault code and a recovery key, locks, unlocks, sends three files of 6 MB and logs out. The files and their name are markers. The first file is stored. The second one has a wrong type and is refused with `file_type_refused`. The third one stops in the middle, and while the containers wait for the rest, the test searches the temporary folders of `web`, `vault-service` and the database. The unlock keys are markers of 32 bytes, and the old vault cookies are markers too. The old vault cookie must open nothing after the lock and after the next login, and the logout must delete the row of the vault session. While the stack runs, some folders in memory are searched, because they are empty after a stop: `/tmp` and `/dev/shm` of `vault-service` and `web`, `/tmp` and `/run/postgresql` of the database. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The logs of `vault-service` and `web` must hold the line of the request with the unlock key. Not seen: a file that was deleted before the search, the folders in memory of Keycloak and of the storage, `/dev/shm` of the database, and the memory of a process. The rest of the flow and the other places of T-CAN-01 are not in it yet.
+`ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. A person logs in, goes through the set-up with a vault code and a recovery key, locks, unlocks, sends three files of 6 MB and logs out. The files and their name are markers. The first file is stored and downloaded again through `web`, and it must be whole. No search runs during this download: 6 MB fit into the buffers of the connections, so `vault-service` and `web` have ended before a search can look. In a trial, such a search found neither a file that `vault-service` wrote and deleted at the end, nor a file of a proxy that buffers. For the download, T-ARC-12 and `ci/test-web-proxy.sh` see these two faults, and the search after the end sees a file that stays. The second one has a wrong type and is refused with `file_type_refused`. The third one stops in the middle, and while the containers wait for the rest, the test searches the temporary folders of `web`, `vault-service` and the database. The unlock keys are markers of 32 bytes, and the old vault cookies are markers too. The old vault cookie must open nothing after the lock and after the next login, and the logout must delete the row of the vault session. While the stack runs, some folders in memory are searched, because they are empty after a stop: `/tmp` and `/dev/shm` of `vault-service` and `web`, `/tmp` and `/run/postgresql` of the database. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The logs of `vault-service` and `web` must hold the line of the request with the unlock key. Not seen: a file that was deleted before the search, the folders in memory of Keycloak and of the storage, `/dev/shm` of the database, and the memory of a process. The rest of the flow and the other places of T-CAN-01 are not in it yet.
 
 ---
 
@@ -311,7 +313,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-VCO-04 | Wrong input: empty, a letter outside the alphabet, 32 characters, wrong check group. The page shows the fault and sends no request. A recovery key in the field of the vault code, and the other way round: a test of a new code or key stops and names the kind; an unlock and a fresh check go on with the other kind (01, section 7.2) |
 | T-VCO-05 | Test of a new code or key (FR-17): the field is empty at the start, and the app does not fill it. Another valid code gives `method_test_failed`; the new method stays `ENROLLED`, and the old one still works |
 | T-VCO-06 | Server check, tier 2: a check that is too old, used, of another login or of another user; a body of 0, 31 and 33 bytes; the unlock key of the other kind. Each gives the code of part 03, section 9.1, and no vault session |
-| T-VCO-07 | The form of the vault code: a real form; user name field read-only, with the same text at the first save and at each unlock; `type="password"`; `autocomplete` is `new-password` at the first save and `current-password` later. "Show" button and pasting work. The field of the recovery key has `autocomplete="off"` |
+| T-VCO-07 | The form of the vault code: a real form; user name field read-only, with the same text at the first save and at each unlock; `type="password"`; `autocomplete` is `new-password` at the first save and `current-password` later. "Show" button and pasting work; the field of a new code has no such button. The field of the recovery key has `autocomplete="off"` |
 | T-VCO-08 | Replace the vault code: the old one works until the new one passes its test. After that, the new code and the recovery key open the vault, and the old code gives `unlock_failed` (MVP check 9). All other sessions end. Stop after each step and start again. A direct request without `replaces` gives `state_conflict` |
 | T-VCO-09 | Fresh check, with the vault code and with the recovery key: for **each** purpose of README 9.4 that needs one, the action fails without a check, with a check that never got the unlock key, with a check of another purpose, with a used check, and after 2 minutes |
 | T-VCO-10 | Replace the recovery key: as T-VCO-08; the old key gives `unlock_failed` |
@@ -396,7 +398,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SBX-04 | Job token: second public key gives `second_key_refused`, stops the job, raises the alarm. The same key again works. Used after 5 min, for another job, for an old attempt: refused |
 | T-SBX-05 | Runner killed in each phase; Docker restarted; node stopped: no unit lives longer than the lease time plus one start of a runner |
 | T-SBX-06 | Limits: memory, processes, full memory folder, endless loop. Each gives the right failure code, and the host stays healthy |
-| T-SBX-07 | Hostile files: ZIP bomb, PDF with 10,000 pages, very large page, XML with outer entities, endless references, script in a PDF, image with a wrong size. Failure code, no network try, time under 60 s (T). The virus scan is never clean with a set that is not complete, has another file or a changed one, when it hangs, crashes or reports a fault, and for a file that it cannot unlock or reads only in part |
+| T-SBX-07 | Hostile files: ZIP bomb, PDF with 10,000 pages, very large page, XML with outer entities, endless references, script in a PDF, image with a wrong size. Failure code, no network try, time under 60 s (T). The virus scan is never clean with a set that is not complete, has another file or a changed one, when it hangs, crashes or reports a fault, and for a file that it cannot unlock or reads only in part. The name of a virus is in no output and no call of the program |
 | T-SBX-08 | A cluster without network rules, a missing runtime class, Docker Engine older than 28: the runner refuses to start |
 | T-SBX-09 | Pod proof and admission policy: other image, command, variable, host alias, extra container, host path, service account or runtime class is refused; a pod with a wrong token gets `pod_proof_invalid`. Gate step |
 | T-SBX-10 | The whole contract test with gVisor on the k3s test system |
@@ -496,7 +498,7 @@ The target is the chosen layout (D20) in [design/reference](../../design/referen
 
 | ID | Test | How |
 |---|---|---|
-| T-REF-01 | For each page, state and dialog that the pull request touches, one picture shows the reference on the left and the built page on the right: desktop light, and for the normal state also desktop dark and phone light | `compareWithReference(page, "p01", "ready")` of `e2e/fixtures/reference.ts` makes the pictures with the sizes of `design/reference/index.json`. A name that is not there is an error. A dialog has the state `dialog`. The test of each page in `e2e/tests` calls it. CI keeps the pictures in the artifact `browser-set-reports` of the run |
+| T-REF-01 | For each page, state and dialog that the pull request touches, one picture shows the reference on the left and the built page on the right: desktop light, and for the normal state also desktop dark and phone light | `compareWithReference(page, "p01", "ready")` of `e2e/fixtures/reference.ts` makes the pictures with the sizes of `design/reference/index.json`. A name that is not there is an error. A dialog has the state `dialog`. The test of each page in `e2e/tests` calls it. CI keeps the pictures in the artifact `browser-set-reports` of the run. On a pull request it holds only the pages that differ from `master` (part 11, section 7.8) |
 
 1. The author opens each picture and the HTML file of the reference. The author checks: order and place of the parts, sizes and spacing, type sizes, icons, colours by meaning, the one primary button, all states.
 2. Each difference is repaired, or it is named in the pull request with a reason. The reviewer looks at the same pictures.
@@ -727,7 +729,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-29 | S | 05, 07 | T-DOC-14 |
 | FR-30 | M | 07 | T-PAC-02 |
 | FR-31 | C | 05 | later |
-| FR-32 | M | 04, 05, 08 | T-DOC-10, T-UPL-03, T-UPL-05, T-JOB-01, T-JOB-03, T-JOB-05 |
+| FR-32 | M | 04, 05, 08 | T-DOC-10, T-DOC-12, T-UPL-03, T-UPL-05, T-JOB-01, T-JOB-03, T-JOB-05 |
 | FR-33 | M | 05, 07 | T-DOC-08, T-PAC-01 |
 | FR-34 | M | 04, 08 | T-DOC-09, T-JOB-02 |
 | FR-35 | M | 05, 03 | T-DOC-07 |
@@ -790,7 +792,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-16 | 09 | T-SES-11, T-ARC-19; from the gate: document |
 | NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01, T-OPS-01, T-ARC-09 |
 | NFR-20 | 04 | T-SBX-01, T-SBX-05 |
-| NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-12, T-DOC-18, T-CAN-02, T-OPS-01 |
+| NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-SBX-07, T-SBX-12, T-DOC-18, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08, T-SBX-12 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
 | NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10, T-DOC-17, T-DOC-18, T-OPS-20, T-ARC-46 |

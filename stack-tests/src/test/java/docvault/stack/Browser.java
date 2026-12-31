@@ -1,6 +1,7 @@
 package docvault.stack;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -99,6 +100,26 @@ final class Browser implements AutoCloseable {
                 UUID.randomUUID().toString());
     }
 
+    /** Opens a file of the app. The caller reads it as slowly as it wants. */
+    InputStream download(String path) throws IOException, InterruptedException {
+        HttpRequest request =
+                HttpRequest.newBuilder(URI.create(Stack.APP + path))
+                        .timeout(Stack.LIMIT)
+                        .header("Cookie", cookieHeader(cookiesOfTheApp()))
+                        .build();
+        HttpResponse<InputStream> answer = client.send(request, BodyHandlers.ofInputStream());
+        if (answer.statusCode() != 200) {
+            throw new AssertionError("the download gets " + answer.statusCode());
+        }
+        return answer.body();
+    }
+
+    private static String cookieHeader(Map<String, String> known) {
+        return known.entrySet().stream()
+                .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
+                .collect(Collectors.joining("; "));
+    }
+
     /**
      * The next request gets a new connection. After an answer before the end of a body, nginx says
      * "keep-alive" and then closes the connection. The client of Java does not send a POST again
@@ -178,11 +199,7 @@ final class Browser implements AutoCloseable {
         HttpRequest target = request.timeout(Stack.LIMIT).build();
         Map<String, String> known = cookiesOf(target.uri());
         if (!known.isEmpty()) {
-            String header =
-                    known.entrySet().stream()
-                            .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
-                            .collect(Collectors.joining("; "));
-            request.setHeader("Cookie", header);
+            request.setHeader("Cookie", cookieHeader(known));
         }
         HttpResponse<String> answer = client.send(request.build(), BodyHandlers.ofString());
         for (String cookie : answer.headers().allValues("Set-Cookie")) {

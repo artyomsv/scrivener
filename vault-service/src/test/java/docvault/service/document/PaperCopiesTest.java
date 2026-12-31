@@ -87,6 +87,15 @@ class PaperCopiesTest {
                 build(ONE, blocked.entry(), blockedCopy.entry(), copy(12, SAME).entry()), 0, 0, 12);
     }
 
+    /** Nobody read the good copy yet. Else the blocked one would win, and nothing would count. */
+    @Test
+    void aBlockedCopyNeverTakesThePlaceOfAPaperThatIsGone() {
+        Paper blocked = copy(11, SAME).reading(ReadingState.BLOCKED);
+        Paper stored = copy(12, SAME).reading(ReadingState.STORED).uploadedAt(1);
+
+        assertPapers(build(ONE, blocked.entry(), stored.entry()), 0, 0, 12);
+    }
+
     /** The first paper is there, so the answer of the user counts. */
     @Test
     void aCopyOfACopyStaysAway() {

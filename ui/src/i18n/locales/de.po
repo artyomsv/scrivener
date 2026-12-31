@@ -689,6 +689,10 @@ msgid "form.leave_text"
 msgstr "Ihre Eingaben auf dieser Seite gehen verloren."
 
 #. js-lingui-explicit-id
+msgid "form.saved_first"
+msgstr "Zuerst wird gespeichert. Danach geht es weiter."
+
+#. js-lingui-explicit-id
 msgid "form.entry_refused"
 msgstr "Der Server hat eine Angabe abgelehnt."
 

@@ -126,16 +126,7 @@ public final class TestKeys {
             Tx tx, VaultRef vault, KeyBytes vaultKey, DataKeyName name, byte[] content) {
         UUID vaultId = vault.id().value();
         try (KeyBytes dataKey = KeyBytes.random()) {
-            LockContext.DataKey ofKey =
-                    new LockContext.DataKey(
-                            vaultId,
-                            name.recordType(),
-                            name.recordId(),
-                            name.part(),
-                            name.version(),
-                            vault.epoch());
-            byte[] lockedKey = SUITE.lock(vaultKey, dataKey.copy(), ofKey);
-            new DataKeyDao().add(tx, vault, name, lockedKey);
+            add(tx, vault, vaultKey, name, dataKey);
             return SUITE.lock(
                     dataKey,
                     content,
@@ -146,6 +137,24 @@ public final class TestKeys {
                             name.part(),
                             name.version()));
         }
+    }
+
+    /** Adds the data key of a record that the test locks itself. */
+    public static void addDataKey(Tx tx, VaultRef vault, DataKeyName name, KeyBytes dataKey) {
+        add(tx, vault, VAULT_KEY, name, dataKey);
+    }
+
+    private static void add(
+            Tx tx, VaultRef vault, KeyBytes vaultKey, DataKeyName name, KeyBytes dataKey) {
+        LockContext.DataKey ofKey =
+                new LockContext.DataKey(
+                        vault.id().value(),
+                        name.recordType(),
+                        name.recordId(),
+                        name.part(),
+                        name.version(),
+                        vault.epoch());
+        new DataKeyDao().add(tx, vault, name, SUITE.lock(vaultKey, dataKey.copy(), ofKey));
     }
 
     /**

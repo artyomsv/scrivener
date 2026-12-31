@@ -17,6 +17,11 @@
 /api/changes         no effect
 /api/vault           no effect
 /api/vault/sessions  no effect
+/api/uploads         no effect
+/api/uploads/{uploadId}   no effect
+/api/documents/{documentId}   access log line
+# Only a file that somebody changed gives a line.
+/api/documents/{documentId}/content   access log line
 /api/periods         no effect
 /api/periods/{periodId}   no effect
 /api/filings/{filingId}   no effect

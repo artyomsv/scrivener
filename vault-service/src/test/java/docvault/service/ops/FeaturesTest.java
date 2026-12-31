@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.config.EnvConfigSource;
 import io.smallrye.config.PropertiesConfigSource;
@@ -99,6 +100,21 @@ class FeaturesTest {
         assertDoesNotThrow(() -> features.check(new StartupEvent()));
     }
 
+    /** The mode "test" is only there in a test of Quarkus. */
+    @Test
+    void aFlagOnlyForTestsStopsTheFinishedProgram() {
+        Set<Feature> onlyInTests = Set.of(FLAG);
+        Features on = from(onlyInTests, environment(Map.of("DOCVAULT_FEATURES_TEST_FLAG", "true")));
+        Features off = from(onlyInTests, file(Map.of("docvault.features.test-flag", "false")));
+
+        assertThrows(IllegalStateException.class, () -> on.check(LaunchMode.NORMAL));
+        assertThrows(IllegalStateException.class, () -> on.check(LaunchMode.DEVELOPMENT));
+        assertDoesNotThrow(() -> on.check(LaunchMode.TEST));
+        assertDoesNotThrow(() -> off.check(LaunchMode.NORMAL));
+        assertDoesNotThrow(() ->
+                inFile(Map.of("docvault.features.test-flag", "true")).check(LaunchMode.NORMAL));
+    }
+
     private static Features inFile(Map<String, String> values) {
         return from(file(values));
     }
@@ -108,8 +124,14 @@ class FeaturesTest {
     }
 
     private static Features from(ConfigSource... sources) {
+        return from(Set.of(), sources);
+    }
+
+    private static Features from(Set<Feature> onlyInTests, ConfigSource... sources) {
         return new Features(
-                new SmallRyeConfigBuilder().withSources(sources).build(), List.of(FLAG));
+                new SmallRyeConfigBuilder().withSources(sources).build(),
+                List.of(FLAG),
+                onlyInTests);
     }
 
     private static ConfigSource file(Map<String, String> values) {

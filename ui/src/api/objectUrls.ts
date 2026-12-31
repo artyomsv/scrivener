@@ -16,6 +16,24 @@ export function dropObjectUrl(url: string): void {
   living.delete(url);
 }
 
+/** Safari reads the address some time after the click. A lock takes it back earlier. */
+const SAVE_MILLISECONDS = 10_000;
+
+/**
+ * Saves a file on the device, and never shows it (part 08, section 3.6). The browser gets the name only
+ * here, in the page: it is in no address and in no header.
+ */
+export function saveFile(file: Blob, name: string): void {
+  const url = makeObjectUrl(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => {
+    dropObjectUrl(url);
+  }, SAVE_MILLISECONDS);
+}
+
 clearAtLock(() => {
   living.forEach(dropObjectUrl);
 });

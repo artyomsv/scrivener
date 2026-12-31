@@ -412,7 +412,7 @@ A password app must be able to save the code and to fill it in. So the page uses
 | Code field, first save and replacement | `type="password"`, `autocomplete="new-password"` | The password app offers to save |
 | Code field, unlock, test and fresh check | `type="password"`, `autocomplete="current-password"` | The password app offers to fill |
 | Other attributes of the code field | `spellcheck="false"`, `autocapitalize="characters"`, no `maxlength`, no `name` | No text goes to a spelling service. The code may have `-` or not. A password app can send a form without any script (`form.submit()`), and the browser then leaves out a field without a name |
-| "Show" button | Changes the type to `text` and back. It changes back before the submit | For typing from paper |
+| "Show" button | Changes the type to `text` and back. It changes back before the submit. Not at the first save and in a replacement: the page shows the new code above the field | For typing from paper |
 | Paste | Permitted | Not each password app can fill |
 
 - The page says once, beside the field: "Let your password app fill in the code. If it does not offer the code, check the address of this page first." A password app fills only on the host that it knows. This is the best wall against a false website, and pasting by hand goes around it.
@@ -633,6 +633,8 @@ The technical log gets only the kind. A vault without another session then leave
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
 | A `DORMANT` vault fails a test when it opens again (11.3) | This one | `UNLOCK_FAILED` |
 
+**No new session in a closing account.** A request can pass step 2 of 10.4 just before the deletion begins. So each transaction that starts a session, opens a `DORMANT` vault again (11.3) or makes a vault asks for `app_user.state` once more, after it holds the row of the vault. In `CLOSING` an unlock and a new vault get `account_closing`, and a `DORMANT` vault stays closed (`vault_locked`). The deletion locks the same row first. So a session comes before it and is ended by it, or it does not start.
+
 An end from the list writes `USER_ENDED_SESSION` also for a session of an older login of the user. This is on purpose: the person chose it, and no other login sent its cookie.
 
 Each of these events writes `IDLE` or `TOTAL` for a row whose time was over before it came.
@@ -805,7 +807,7 @@ Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). Keycloak ke
 
 A copy of the cookie of **Keycloak itself** is a login at Keycloak. After the person has logged in again, its holder can start a normal login at the app without a password, and gets a first token with a `nonce` and the new `auth_time`. But Keycloak gives `acr` = `0` to a login that its own cookie permits, and `1` only after the password. So this login is not fresh (T-SES-11). T-ARC-19 refuses two settings of the realm that would change this meaning of `1`: `acr.loa.map`, and the login with a passkey in place of the password. When the login passkey comes (part 09, section 11.2), this rule must be looked at again. The service cannot use `prompt` or `max_age` for this check, because they are in the address that the browser of the holder opens. If the person comes back to the app without a password, that login is not fresh either, and the page asks for one more.
 
-Known limit: Keycloak calculates `acr` and `auth_time` when it changes the code into tokens, from its session. So the holder of the cookie of Keycloak could get a code just before the person logs in again and use it just after. This comes from the sources of Keycloak and **is not tested**. The holder could then plan an account deletion. The deletion waits 7 days (L07). The person can cancel it, but only if they open the app within these 7 days. The copy never opens a vault, because that needs the vault cookie or an unlock. But a planned deletion also ends all vault sessions, and most paths answer `account_closing` until the person cancels. This is a question for the external review.
+Known limit: Keycloak calculates `acr` and `auth_time` when it changes the code into tokens, from its session. So the holder of the cookie of Keycloak could get a code just before the person logs in again and use it just after. This comes from the sources of Keycloak and **is not tested**. The holder could then plan an account deletion. A copy of the login cookie of **the app** can do the same, if somebody takes it within 5 minutes after the person typed the password: until its token is renewed, it is the same login as the one of the person. In both cases the deletion waits 7 days (L07). The person can cancel it, but only if they open the app within these 7 days. A cancel needs only a normal login, no fresh one and no unlock: the vault is locked, and the person can have lost each key. The copy never opens a vault, because that needs the vault cookie or an unlock. But a planned deletion also ends all vault sessions, and most paths answer `account_closing` until the person cancels. This is a question for the external review.
 
 With the same `sid` the vault session goes on. If the `sid` changes, the next request with the vault cookie ends it with `LOGIN_CHANGED` (10.4), which is safe.
 

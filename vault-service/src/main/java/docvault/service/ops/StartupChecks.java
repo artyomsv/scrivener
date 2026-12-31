@@ -6,6 +6,7 @@ import docvault.service.db.Pools;
 import docvault.service.db.SchemaAge;
 import docvault.service.db.StartState;
 import docvault.service.deletion.AccountsSecret;
+import docvault.service.deletion.DeletionWait;
 import docvault.service.document.UploadLimits;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
@@ -35,6 +36,7 @@ class StartupChecks {
 
     private final StartConfig config;
     private final AccountsSecret accountsSecret;
+    private final DeletionWait deletionWait;
     private final CorpusKeys corpusKeys;
     private final Packs packs;
     private final Storage storage;
@@ -50,6 +52,7 @@ class StartupChecks {
     StartupChecks(
             Config config,
             AccountsSecret accountsSecret,
+            DeletionWait deletionWait,
             CorpusKeys corpusKeys,
             Packs packs,
             Storage storage,
@@ -59,6 +62,7 @@ class StartupChecks {
             InstanceGuard instance) {
         this.config = new StartConfig(config);
         this.accountsSecret = accountsSecret;
+        this.deletionWait = deletionWait;
         this.corpusKeys = corpusKeys;
         this.packs = packs;
         this.storage = storage;
@@ -94,6 +98,7 @@ class StartupChecks {
                 new Check(
                         StartFault.LOG_LEVEL_REFUSED,
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
+                new Check(StartFault.DELETION_WAIT_NOT_VALID, deletionWait::isValid),
                 new Check(
                         StartFault.LOGIN_ADDRESS_NOT_VALID,
                         () -> StartRules.isRealm(config.loginAddress())),

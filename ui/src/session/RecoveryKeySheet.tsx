@@ -60,17 +60,20 @@ function QrCode({
 }): ReactElement {
   const text = useText();
   return (
-    <svg
-      ref={ref}
-      className={classes(styles["qr"], className)}
-      // A camera reads only dark squares on a light ground.
-      data-theme="light"
-      role="img"
-      aria-label={text("recovery_key.qr")}
-      shapeRendering="crispEdges"
-    >
-      <path fill="currentColor" />
-    </svg>
+    <figure className={classes(styles["picture"], className)}>
+      <svg
+        ref={ref}
+        className={styles["qr"]}
+        // A camera reads only dark squares on a light ground.
+        data-theme="light"
+        role="img"
+        aria-label={text("recovery_key.qr")}
+        shapeRendering="crispEdges"
+      >
+        <path fill="currentColor" />
+      </svg>
+      <figcaption>{text("recovery_key.qr_for_app")}</figcaption>
+    </figure>
   );
 }
 

@@ -129,7 +129,7 @@ async function saveSheet(page: Page, html: string, width: number, to: string) {
   await sheet.evaluate(async () => {
     await Promise.all([...document.images].map((image) => image.decode()));
   });
-  await sheet.screenshot({ path: to, fullPage: true });
+  await takePicture(sheet, { path: to, fullPage: true });
   await sheet.close();
 }
 
