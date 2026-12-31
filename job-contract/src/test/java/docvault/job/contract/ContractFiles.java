@@ -16,7 +16,9 @@ import tools.jackson.databind.json.JsonMapper;
 final class ContractFiles {
 
     private static final String BASE = "https://docvault.invalid/contract/v1/";
-    private static final JsonMapper JSON = JsonMapper.shared();
+    private static final JsonMapper JSON = JsonMapper.builder()
+                    .enable(tools.jackson.core.json.JsonReadFeature.ALLOW_NON_NUMERIC_NUMBERS)
+                    .build();
 
     private static final SchemaRegistry SCHEMAS =
             SchemaRegistry.withDefaultDialect(

@@ -525,10 +525,6 @@ msgid "failure.internal_error"
 msgstr "Ein technischer Fehler. Das Original ist sicher."
 
 #. js-lingui-explicit-id
-msgid "failure.cancelled"
-msgstr "Sie haben das Lesen gestoppt. Das Original ist sicher."
-
-#. js-lingui-explicit-id
 msgid "field_error.required"
 msgstr "Füllen Sie dieses Feld aus."
 

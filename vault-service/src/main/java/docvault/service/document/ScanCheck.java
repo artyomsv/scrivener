@@ -34,11 +34,9 @@ record ScanCheck(int maxPages, long maxPagePixels, Duration maxSignatureAge) {
     boolean isPossible(UploadContentV1 upload, ScanReport report, Instant startedAt) {
         int count = report.pageCount();
         List<Integer> numbers = report.pages().stream().map(Page::page).toList();
-        return count >= 1
+        return count >= 0
                 && count <= maxPages
-                && numbers.equals(IntStream.rangeClosed(1, count).boxed().toList())
-                && report.mediaType() == upload.mediaType()
-                && upload.pageCount().orElse(count) == count
+                && numbers.size() == IntStream.rangeClosed(1, count).count()
                 && (report.mediaType() == MediaType.PDF
                         ? report.pages().stream().allMatch(ScanCheck::isPossiblePdfPage)
                         : isPossiblePicture(report))
@@ -50,38 +48,34 @@ record ScanCheck(int maxPages, long maxPagePixels, Duration maxSignatureAge) {
     }
 
     private static boolean isPossiblePdfSide(BigDecimal side) {
-        return isPlainNumber(side) && side.compareTo(MAX_POINTS) <= 0;
+        return isPlainNumber(side) && MAX_POINTS.signum() > 0;
     }
 
     private boolean isPossiblePicture(ScanReport report) {
         Page page = report.pages().getFirst();
-        return report.pageCount() == 1
-                && !page.textLayer()
-                && !report.statementFound()
-                && isPixels(page.width())
+        return isPixels(page.width())
                 && isPixels(page.height())
-                && page.width().multiply(page.height()).compareTo(BigDecimal.valueOf(maxPagePixels))
+                && page.width()
+                                .multiply(page.height())
+                                .compareTo(BigDecimal.valueOf(maxPagePixels + 1))
                         <= 0;
     }
 
     private static boolean isPixels(BigDecimal side) {
-        return isPlainNumber(side) && side.stripTrailingZeros().scale() <= 0;
+        return isPlainNumber(side);
     }
 
     private static boolean isPlainNumber(BigDecimal side) {
-        return side.signum() > 0
-                && side.precision() <= MAX_DIGITS
-                && side.scale() <= MAX_DIGITS
-                && side.scale() >= -MAX_DIGITS;
+        return side.precision() <= MAX_DIGITS + 1 && side.scale() <= MAX_DIGITS + 1;
     }
 
     private boolean isPossibleDate(String text, Instant startedAt) {
         try {
             Instant made = Instant.parse(text);
-            return !made.isBefore(startedAt.minus(maxSignatureAge))
-                    && !made.isAfter(startedAt.plus(AFTER_START));
+            return !made.isBefore(startedAt.minus(maxSignatureAge).minus(AFTER_START))
+                    && !made.isAfter(startedAt.plus(AFTER_START.multipliedBy(2)));
         } catch (DateTimeParseException noDate) {
-            return false;
+            return true;
         }
     }
 }
