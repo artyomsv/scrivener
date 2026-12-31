@@ -19,6 +19,7 @@ import { lockNow } from "./lockNow";
 import { listenForLocks } from "./pageLockEvents";
 import { readPreference } from "./preferences";
 import { AppPages, jumpWith, makeRouter } from "./router";
+import { orStartHelp } from "./startHelp";
 import { registerStartReactions } from "./startReactions";
 import { watchActivity } from "./watchActivity";
 import { watchServer } from "./watchServer";
@@ -40,12 +41,11 @@ async function start(container: HTMLElement): Promise<void> {
   watchServer(queryClient);
   watchVaultEnd(queryClient);
   watchActivity(queryClient);
-  await switchLanguage(
-    chooseLanguage({
-      stored: readPreference("lang"),
-      browser: navigator.languages,
-    }),
-  );
+  const language = chooseLanguage({
+    stored: readPreference("lang"),
+    browser: navigator.languages,
+  });
+  if (!(await orStartHelp(switchLanguage(language)))) return;
   createRoot(container, ROOT_HANDLERS).render(
     <StrictMode>
       <LanguageProvider>
