@@ -64,9 +64,9 @@ test_halves() {
   done
   in_image -m pytest --collect-only --quiet --ignore=tests/test_official_signatures.py >"$work/all"
   all=$(sed -nE 's/^([0-9]+) tests collected in .*/\1/p' "$work/all")
-  in_image -m pytest --override-ini=verbosity_test_cases=1 "${one[@]}" >"$work/half-1" 2>&1 &
+  in_image -m pytest --durations=0 --durations-min=0.3 --override-ini=verbosity_test_cases=1 "${one[@]}" >"$work/half-1" 2>&1 &
   running=$!
-  in_image -m pytest --override-ini=verbosity_test_cases=1 "${ignored[@]}" >"$work/half-2" 2>&1 || red=1
+  in_image -m pytest --durations=0 --durations-min=0.3 --override-ini=verbosity_test_cases=1 "${ignored[@]}" >"$work/half-2" 2>&1 || red=1
   wait "$running" || red=1
   cat "$work/half-1" "$work/half-2"
   [[ $red -eq 0 ]] || exit 1
