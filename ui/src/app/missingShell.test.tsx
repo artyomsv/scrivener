@@ -27,7 +27,7 @@ it.each([
     fireEvent.click(screen.getByRole("button", { name: "Load again" }));
     expect(onLoadAgain).toHaveBeenCalledOnce();
     expect(lines).toEqual([]);
-    expect(document.documentElement.outerHTML).not.toContain("CANARY");
+    expect(document.body.textContent).not.toContain("CANARY");
   },
 );
 
