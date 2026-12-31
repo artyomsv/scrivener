@@ -115,6 +115,20 @@ test(
 
     await press(page, "Scan the code");
     await expect.poll(() => loaded.length).toBeGreaterThan(0);
+    // The start file runs already. A link to it makes WebKit load it a second time, and WebKit writes
+    // a line about it 3 seconds later, when this test is over.
+    const again = await page.evaluate(() => {
+      const starts = [...document.scripts]
+        .filter(({ type }) => type === "module")
+        .map(({ src }) => src);
+      if (starts.length === 0) throw new Error("No start file");
+      // Vite puts its links into the head.
+      return [...document.head.children].filter(
+        (element) =>
+          element instanceof HTMLLinkElement && starts.includes(element.href),
+      ).length;
+    });
+    expect(again).toBe(0);
     if (browserName === "chromium") {
       // Our Permissions-Policy lets the page ask. Else the sentence is the one for a refused camera.
       await expect(page.getByRole("main")).toContainText(
