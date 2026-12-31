@@ -24,7 +24,11 @@ function countUndelivered(page: Page): Promise<void> {
 }
 
 const LAYERS = [
-  { layer: "the form for a name", title: "Rename document", open: openRename },
+  {
+    layer: "the form for a name",
+    title: "Rename the document",
+    open: openRename,
+  },
   {
     layer: "the dialog that deletes",
     title: "Delete TEST-Brief?",
