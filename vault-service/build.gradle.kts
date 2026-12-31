@@ -88,6 +88,9 @@ tasks.named<Test>("testServices") {
       "3" -> include(classes(rows.filter { it.last() == servicesPart }))
       else -> throw GradleException("servicesPart is 1, 2 or 3")
     }
+    // Planted faults of a trial: a class in no part, and a class in two parts.
+    exclude("docvault/service/job/InternalServerTest*")
+    if (servicesPart == "3") include("docvault/service/job/BodyStreamTest*")
   }
 }
 
