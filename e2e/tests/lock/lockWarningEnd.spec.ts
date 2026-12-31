@@ -67,7 +67,16 @@ for (const { language, title, again, form, field } of [
       await page.evaluate(() => {
         Object.assign(window, { testIsSamePage: true });
       });
-      // The reference has no picture for this end.
+      // The words have a row of their own in the side bar, so they need not more than two lines.
+      const side = await page
+        .getByRole("banner")
+        .getByRole("button", { name: again, exact: true })
+        .boundingBox();
+      expect(side?.height).toBeLessThan(60);
+      // The reference has no picture for this end. The dialog fades in.
+      await page.evaluate(() =>
+        Promise.all(document.getAnimations().map(({ finished }) => finished)),
+      );
       await takePicture(page, {
         path: `${PICTURES}/lock-warning-total-${language}.png`,
       });

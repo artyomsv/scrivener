@@ -48,6 +48,8 @@ const SQUARES = Array.from({ length: 15 }, (_, minute) => minute);
 interface MoreTime {
   label: string;
   work: (() => void) | undefined;
+  /** The words are too long for a place beside "Lock now". */
+  isLong: boolean;
 }
 
 /** When the total time ends first, "Stay open" cannot help. */
@@ -57,8 +59,8 @@ function moreTimeOf(
   { stayOpen, unlockAgain }: VaultActions,
 ): MoreTime {
   return times === undefined || isIdleEnd(times)
-    ? { label: text("action.stay_open"), work: stayOpen }
-    : { label: text("action.unlock_again"), work: unlockAgain };
+    ? { label: text("action.stay_open"), work: stayOpen, isLong: false }
+    : { label: text("action.unlock_again"), work: unlockAgain, isLong: true };
 }
 
 function menuOf(
@@ -140,9 +142,11 @@ function OpenBox({ times, actions, logoutPath }: OpenProps): ReactElement {
       </div>
       <div className={styles["buttons"]}>
         {soon && more.work !== undefined && (
-          <Button kind="primary" size="small" onPress={more.work}>
-            {more.label}
-          </Button>
+          <div className={styles[more.isLong ? "row" : "part"]}>
+            <Button kind="primary" size="small" onPress={more.work}>
+              {more.label}
+            </Button>
+          </div>
         )}
         {lockNow !== undefined && (
           <Button size="small" onPress={lockNow}>
