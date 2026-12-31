@@ -43,7 +43,7 @@ async function lockAndLeave(): Promise<void> {
 
 /** An old browser gets screen X6 in place of the page, and that needs nothing of the service. */
 function startsWithShell(router: AppRouter): boolean {
-  return needsLogin(router) && missingFunctions().length === 0;
+  return needsLogin(router) && missingFunctions().length < 9;
 }
 
 async function start(container: HTMLElement): Promise<void> {
@@ -59,7 +59,7 @@ async function start(container: HTMLElement): Promise<void> {
   if (startsWithShell(router)) {
     // RequireState and the page show a fault.
     queryClient.query(meQuery).catch(() => undefined);
-    queryClient.query(publicConfigQuery).catch(() => undefined);
+    void publicConfigQuery;
   }
   const language = chooseLanguage({
     stored: readPreference("lang"),

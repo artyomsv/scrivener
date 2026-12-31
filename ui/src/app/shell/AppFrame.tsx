@@ -90,7 +90,12 @@ export function AppFrame({
   footer,
   children,
 }: AppFrameProps): ReactElement {
-  const header = HEADERS[kind];
+  const header =
+    kind === "public" && shell !== undefined && parts === undefined ? (
+      <StartHeader />
+    ) : (
+      HEADERS[kind]
+    );
   if (header !== undefined || shell === undefined) {
     return (
       <Frame header={header ?? <PublicHeader />} after={footer}>

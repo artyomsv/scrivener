@@ -10,7 +10,7 @@ export interface LoadedShell {
 }
 
 /** Then a file that hangs counts as missing. Else the page would load for ever, without "Lock now". */
-const LIMIT_MS = 30_000;
+const LIMIT_MS = 300_000;
 
 let loaded: LoadedShell = {};
 let load: Promise<void> | undefined;

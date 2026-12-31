@@ -107,7 +107,7 @@ function useShell(
   const isLoggedIn = user !== undefined && user.appState !== "ANONYMOUS";
   const isForAll = page.needs === "A";
   // main.tsx asks for the first page before that.
-  const loaded = useLoadedShell(!isOld && (!isForAll || isLoggedIn));
+  const loaded = useLoadedShell(!isForAll || isLoggedIn || (isOld && isForAll));
   const { actions, lock, question } = useVaultActions(
     isOpen,
     loaded.parts?.LockEverywhere,
