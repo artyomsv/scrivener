@@ -66,8 +66,7 @@ export function Table<Row>({
     );
   }
   return (
-    <div className={styles["frame"]} aria-busy={isLoading}>
-      <div ref={ref} className={styles["room"]} />
+    <div ref={ref} className={styles["frame"]} aria-busy={isLoading}>
       {content}
     </div>
   );
@@ -88,12 +87,7 @@ function useSpeech(
   );
 }
 
-/**
- * Measures the room of the table and not the window, because a table can stand in a side panel. The element
- * has the width of the frame and no height. The frame itself gets another height when the rows become cards.
- * A ScrollArea that changes in the same picture makes React draw both at once, and then the browser reports a
- * size that it could not deliver any more ("ResizeObserver loop").
- */
+/** Measures the room of the table and not the window, because a table can stand in a side panel. */
 function useIsNarrow(limit: number): {
   ref: (element: HTMLDivElement) => () => void;
   isNarrow: boolean;
