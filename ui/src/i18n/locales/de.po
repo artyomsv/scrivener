@@ -1002,7 +1002,7 @@ msgstr "Ihre Anmeldung endet bald"
 
 #. js-lingui-explicit-id
 msgid "warning.login_help"
-msgstr "Sie endet um {time}, in {minutes, plural, one {# Minute} other {# Minuten}}, weil dann Ihre Anmeldung endet. Ein neues Entsperren bringt keine Zeit mehr. Melden Sie sich danach neu an."
+msgstr "Ihr Tresor wird um {time} gesperrt, in {minutes, plural, one {# Minute} other {# Minuten}}, weil dann Ihre Anmeldung endet. Ein neues Entsperren bringt keine Zeit mehr. Melden Sie sich danach neu an."
 
 #. js-lingui-explicit-id
 msgid "warning.unsaved"
@@ -1122,7 +1122,7 @@ msgstr "Auf dieser Seite"
 
 #. js-lingui-explicit-id
 msgid "privacy.promises_intro"
-msgstr "Die fertige App hält diese Versprechen. Heute kann sie noch kein Dokument speichern und keinen Tresor öffnen."
+msgstr "Wir bauen die App so, dass diese Sätze wahr sind. Ein Beweis fehlt noch: der Test, der eine gestohlene Kopie mit allen Passwörtern des Servers zu öffnen versucht."
 
 #. js-lingui-explicit-id
 msgid "privacy.planned"
@@ -1186,7 +1186,7 @@ msgstr "Ihr Konto in der App"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_account_how"
-msgstr "Lesbar: die ID Ihrer Anmeldung, eine zufällige ID, Ihre Sprache, der Stand und die Zeiten des Kontos"
+msgstr "Lesbar: die ID Ihrer Anmeldung, eine zufällige ID, Ihre Sprache, der Stand und die Zeiten Ihres Kontos und Ihres Tresors"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_browser"
@@ -1195,14 +1195,6 @@ msgstr "Ihre Farben, Ihre Sprache und die Seite, die Sie öffnen wollten"
 #. js-lingui-explicit-id
 msgid "privacy.stored_browser_how"
 msgstr "Lesbar, nur in diesem Browser"
-
-#. js-lingui-explicit-id
-msgid "privacy.stored_documents"
-msgstr "Ihre Dateien, ihr Text und ihre Werte"
-
-#. js-lingui-explicit-id
-msgid "privacy.stored_documents_how"
-msgstr "Mit Ihrem Schlüssel gesperrt"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_questions"
@@ -1214,11 +1206,11 @@ msgstr "Mit Ihrem Schlüssel gesperrt"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_sizes"
-msgstr "Anzahl, Grösse und Zeit der Dateien"
+msgstr "Anzahl, Grösse, Stand und Zeiten der Dateien"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_sizes_how"
-msgstr "Lesbar, weil die App sie zum Arbeiten braucht"
+msgstr "Lesbar, weil die App sie zum Arbeiten braucht. Die Grösse ist aufgerundet"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_log"
@@ -1226,7 +1218,7 @@ msgstr "Zugriffsprotokoll"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_log_how"
-msgstr "Lesbar, mit einer zufälligen ID und ohne Ihren Namen"
+msgstr "Lesbar, ohne Ihren Namen. Es enthält eine zufällige ID, und Ihr Konto verbindet diese ID mit Ihnen"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_backups"
@@ -1234,7 +1226,7 @@ msgstr "Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_backups_how"
-msgstr "Wie oben, höchstens 35 Tage lang"
+msgstr "Wie oben, aber ohne den offenen Tresor, Ihre letzten Entsperrungen und alles, was nur in Ihrem Browser ist. Die Kopie der Datenbank ist noch einmal gesperrt, mit einem Schlüssel des Betreibers"
 
 #. js-lingui-explicit-id
 msgid "privacy.no_countries"
@@ -1257,16 +1249,12 @@ msgid "privacy.read_login"
 msgstr "Ihr Name und Ihre E-Mail-Adresse"
 
 #. js-lingui-explicit-id
-msgid "privacy.read_documents"
-msgstr "Ihre Belege und Werte"
-
-#. js-lingui-explicit-id
 msgid "privacy.read_sizes"
 msgstr "Anzahl und Grösse Ihrer Dateien"
 
 #. js-lingui-explicit-id
 msgid "privacy.read_times"
-msgstr "Wann Sie die App benutzt haben"
+msgstr "Wann und mit welchem Gerät Sie die App benutzt haben"
 
 #. js-lingui-explicit-id
 msgid "privacy.yes"
@@ -1297,20 +1285,12 @@ msgid "privacy.ai_consent"
 msgstr "Kein Text geht an einen Anbieter, bevor Sie zustimmen. Die App funktioniert auch ohne KI."
 
 #. js-lingui-explicit-id
-msgid "privacy.kept_documents"
-msgstr "Dokumente"
-
-#. js-lingui-explicit-id
-msgid "privacy.kept_documents_time"
-msgstr "Bis Sie sie löschen"
-
-#. js-lingui-explicit-id
 msgid "privacy.kept_log"
 msgstr "Zugriffsprotokoll"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_log_time"
-msgstr "12 Monate, auch nachdem Sie Ihr Konto gelöscht haben, dann ohne Ihren Namen"
+msgstr "12 Monate, wenn der Betreiber das Aufräumen jeden Tag laufen lässt. Kopien bleiben länger in den Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_jobs"
@@ -1326,7 +1306,7 @@ msgstr "Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_backups_time"
-msgstr "Höchstens 35 Tage"
+msgstr "Höchstens 35 Tage, wenn der Backup-Auftrag des Betreibers jeden Tag gut endet. Nach einem Fehler bleiben alte Kopien, bis der Betreiber ihn behoben hat. Der Auftrag stoppt auch, wenn viele Dateien auf einmal weg sind. Bei nur wenigen Dateien genügt eine gelöschte Datei"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_ai"
@@ -1342,7 +1322,7 @@ msgstr "Das technische Protokoll der App enthält die Zeit und die Art jeder Anf
 
 #. js-lingui-explicit-id
 msgid "privacy.access_log"
-msgstr "Das Zugriffsprotokoll enthält die Zeit, die Aktion und die Sitzung, zum Beispiel «Dokument geöffnet». Es enthält nie den Namen eines Dokuments, ein Suchwort oder einen Betrag. Sie können Ihr eigenes Protokoll jederzeit lesen."
+msgstr "Das Zugriffsprotokoll enthält die Zeit, die Aktion, die Sitzung und die zufällige ID des Dokuments, zum Beispiel «Dokument geöffnet». Wenn Sie ein Dokument öffnen oder herunterladen, bekommt es eine Zeile für dieses Dokument, und eine neue erst nach dem nächsten Entsperren. Es enthält nie den Namen eines Dokuments, ein Suchwort oder einen Betrag."
 
 #. js-lingui-explicit-id
 msgid "privacy.right_see"
@@ -1362,7 +1342,7 @@ msgstr "Eine Zustimmung für KI zurücknehmen."
 
 #. js-lingui-explicit-id
 msgid "privacy.right_delete"
-msgstr "Ein Dokument, ein Jahr oder Ihr Konto löschen."
+msgstr "Ein Jahr oder Ihr Konto löschen."
 
 #. js-lingui-explicit-id
 msgid "privacy.no_contact"
@@ -1374,11 +1354,11 @@ msgstr "Ihre Anmeldung auf diesem Gerät"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_cookie_how"
-msgstr "In einem verschlüsselten Cookie. Die Abmeldung löscht es"
+msgstr "In einem verschlüsselten Cookie: Ihr Name, Ihr Anmeldename, die ID und die Zeit der Anmeldung und die Nachweise (Tokens) des Anmeldedienstes. Der Anmeldedienst hat auch eigene Cookies mit IDs Ihrer Anmeldung. Die Abmeldung beendet Ihre Anmeldung, aber ein Cookie mit der ID der beendeten Anmeldung bleibt. Es öffnet nichts"
 
 #. js-lingui-explicit-id
 msgid "privacy.login_log"
-msgstr "Der Anmeldedienst führt eine Liste der Anmeldungen, auch der fehlgeschlagenen: den Anmeldenamen, die Zeit und die Netzwerkadresse des Geräts."
+msgstr "Der Anmeldedienst führt eine Liste der Anmeldungen, auch der fehlgeschlagenen: den Anmeldenamen, die Zeit und die Netzwerkadresse des Geräts. Solange Sie angemeldet sind, speichert er auch Ihren Browser, Ihr Betriebssystem und die Art Ihres Geräts."
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_password"
@@ -1386,7 +1366,7 @@ msgstr "Ihr Passwort und der Schlüssel Ihres zweiten Faktors"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_password_how"
-msgstr "Beim Anmeldedienst: das Passwort nur als Prüfwert (Hash), der Schlüssel lesbar"
+msgstr "Beim Anmeldedienst: das Passwort nur als Prüfwert (Hash), der Schlüssel und der Name, den Sie ihm gegeben haben, lesbar"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_events"
@@ -1398,7 +1378,7 @@ msgstr "Lesbar für den Anmeldedienst: Anmeldename, Zeit und Netzwerkadresse"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_account"
-msgstr "Ihre Anmeldung und Ihr Konto"
+msgstr "Ihre Anmeldung, Ihr Konto und Ihr Tresor"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_account_time"
@@ -1410,7 +1390,7 @@ msgstr "Liste Ihrer Anmeldungen"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_events_time"
-msgstr "30 Tage"
+msgstr "30 Tage. Kopien bleiben länger in den Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_technical"
@@ -1418,7 +1398,7 @@ msgstr "Technisches Protokoll"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_technical_time"
-msgstr "Höchstens 14 Tage"
+msgstr "Heute begrenzt nichts seine Zeit. Höchstens 14 Tage sind geplant"
 
 #. js-lingui-explicit-id
 msgid "action.show"
@@ -1427,3 +1407,191 @@ msgstr "Anzeigen"
 #. js-lingui-explicit-id
 msgid "action.hide"
 msgstr "Verbergen"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_sessions"
+msgstr "Ihr offener Tresor"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_sessions_how"
+msgstr "Lesbar: die Art des Geräts und die Zeiten. Der Schlüssel des Tresors ist mit einem Geheimnis gesperrt, und dieses Geheimnis ist nur in einem Cookie Ihres Browsers"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_keys"
+msgstr "Ihr Tresorcode und Ihr Wiederherstellungsschlüssel"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_keys_how"
+msgstr "Der Code und der Schlüssel sind nicht gespeichert. Lesbar: ihre Art, ihr Stand und ihre Zeiten. Die Namen, die Sie ihnen gegeben haben, sind mit Ihrem Schlüssel gesperrt"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_files"
+msgstr "Ihre Dateien und ihre Namen"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_files_how"
+msgstr "Mit Ihrem Schlüssel gesperrt"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_texts"
+msgstr "Der Text und die Werte Ihrer Dateien"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_texts_how"
+msgstr "Mit Ihrem Schlüssel gesperrt"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_years"
+msgstr "Ihre Jahre und Steuererklärungen"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_years_how"
+msgstr "Mit Ihrem Schlüssel gesperrt"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_deletions"
+msgstr "Was Sie gelöscht haben"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_deletions_how"
+msgstr "Lesbar: die ID Ihrer Anmeldung, die Art, eine zufällige ID und die Zeit. Kein Name eines Dokuments"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_requests"
+msgstr "Ihre letzten Entsperrungen und Aufträge an die App"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_requests_how"
+msgstr "Lesbar: die ID Ihrer Anmeldung, die Art, das Ergebnis, die Zeit und zufällige IDs. Die App braucht sie, um falsche Versuche zu stoppen und nichts doppelt zu tun"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_jobs"
+msgstr "Aufträge, zum Beispiel das Lesen einer Datei"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_jobs_how"
+msgstr "Lesbar: die Art, der Stand, die Zeiten und die Kosten"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_ai"
+msgstr "Ihre Zustimmungen für KI und ihre Kosten"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_ai_how"
+msgstr "Lesbar"
+
+#. js-lingui-explicit-id
+msgid "privacy.no_check"
+msgstr "Heute sucht die App in Ihren Dateien nicht nach Viren, und sie liest ihren Text nicht."
+
+#. js-lingui-explicit-id
+msgid "privacy.read_files"
+msgstr "Ihre Dateien und ihre Namen"
+
+#. js-lingui-explicit-id
+msgid "privacy.read_texts"
+msgstr "Der Text und die Werte Ihrer Dateien"
+
+#. js-lingui-explicit-id
+msgid "privacy.while_vault_open"
+msgstr "Während Ihr Tresor offen ist"
+
+#. js-lingui-explicit-id
+msgid "privacy.reads_today"
+msgstr "Heute ist das nur der Server, denn die App hat keinen KI-Anbieter."
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_sessions"
+msgstr "Ihr offener Tresor"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_sessions_time"
+msgstr "Bis der Tresor gesperrt wird"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_requests"
+msgstr "Ihre letzten Entsperrungen und Aufträge an die App"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_requests_time"
+msgstr "Etwa 2 Tage. Kopien der Aufträge bleiben länger in den Backups"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_files"
+msgstr "Ihre Dateien"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_files_time"
+msgstr "Bis Sie sie löschen. Gesperrte Kopien bleiben noch einige Zeit in den Backups. Nach einem Fehler kann eine gesperrte Datei ohne Ende bleiben, denn das Aufräumen dafür ist noch nicht eingeschaltet"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_texts"
+msgstr "Text, Werte, Fragen und Antworten"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_texts_time"
+msgstr "Bis Sie sie löschen"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_log_account"
+msgstr "Zugriffsprotokoll, nachdem Sie Ihr Konto gelöscht haben"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_log_account_time"
+msgstr "Noch 12 Monate, dann ohne Verbindung zu Ihnen"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_deletions"
+msgstr "Was Sie gelöscht haben"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_deletions_time"
+msgstr "In der Liste für ein wiederhergestelltes Backup: etwa 6 Wochen, wenn der Backup-Auftrag des Betreibers jeden Tag gut endet. In der Datenbank: Die App kann diese Notiz noch nicht löschen"
+
+#. js-lingui-explicit-id
+msgid "privacy.access_log_read"
+msgstr "Sie können Ihr eigenes Protokoll jederzeit lesen."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_files"
+msgstr "Die Liste Ihrer Dateien sehen und jede herunterladen."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_rename"
+msgstr "Den Namen eines Dokuments ändern."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_delete_document"
+msgstr "Ein Dokument oder eine Datei löschen."
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_device"
+msgstr "Das Gerät Ihrer Anmeldung"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_device_how"
+msgstr "Lesbar für den Anmeldedienst: die ID Ihrer Anmeldung, Netzwerkadresse, die erste und die letzte Nutzung, Ihr Browser und Ihr Betriebssystem mit ihren Versionen und die Art des Geräts"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_device"
+msgstr "Das Gerät Ihrer Anmeldung"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_device_time"
+msgstr "Bis Sie sich abmelden, höchstens etwa 10 Stunden. Kopien bleiben länger in den Backups"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_cookie"
+msgstr "Ihre Anmeldung auf diesem Gerät"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_cookie_time"
+msgstr "Bis Sie sich abmelden. Wenn Sie es nicht tun: etwa 1 Stunde nach der letzten Nutzung, und die Cookies des Anmeldedienstes höchstens 10 Stunden oder bis Sie den Browser schliessen. Das Cookie, das nach der Abmeldung bleibt: bis Sie den Browser schliessen. Ein Browser, der Ihre letzten Seiten wieder öffnet, kann es länger behalten"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_browser"
+msgstr "Ihre Farben, Ihre Sprache und die Seite, die Sie öffnen wollten"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_browser_time"
+msgstr "Die Seite bis zur Anmeldung. Die Farben und die Sprache, bis Sie die Daten dieses Browsers löschen"

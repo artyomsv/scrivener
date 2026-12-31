@@ -134,6 +134,20 @@ class DownloadLineTest {
                         .toList());
     }
 
+    /** The answer has the size of the file and no byte of it. It counts as the opening. */
+    @Test
+    void theQuestionForTheHeadersWritesTheLineToo() throws Exception {
+        Ids ids = Originals.stored(browser, Originals.original(SIZE));
+
+        HttpResponse<String> head = browser.send("HEAD", Originals.pathOf(ids.document()), "");
+
+        assertEquals(200, head.statusCode());
+        assertEquals("", head.body());
+        assertEquals(ONE, opened(ids));
+        assertEquals(200, download(ids));
+        assertEquals(ONE, opened(ids));
+    }
+
     /** The rule of GET /api/documents/{documentId}: once for a document and a session. */
     @Test
     void anotherSessionWritesItsOwnLine() throws Exception {
