@@ -12,8 +12,12 @@ export type Language = keyof typeof PROBLEM;
 
 const NAMES = { en: "English", de: "Deutsch" };
 
-export const textsOf = (language: Language) =>
-  new RegExp(`/assets/${language}[^/]*\\.js$`);
+const TEXTS = {
+  en: /\/assets\/en[^/]*\.js$/,
+  de: /\/assets\/de[^/]*\.js$/,
+};
+
+export const textsOf = (language: Language) => TEXTS[language];
 
 export const buttonOf = (page: Page, language: Language) =>
   page.getByRole("button", { name: NAMES[language], exact: true });
