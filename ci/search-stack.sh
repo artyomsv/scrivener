@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Searches markers in the containers of a running local stack: logs, own files, volumes and what Docker
 # knows about them (part 10, section 8). First it sends markers to the app and to the login. A
-# person of create-user.sh makes a vault, and the unlock keys are markers too. Then it
+# person of create-user.sh makes a vault, and the unlock keys are markers too. The person sends files, one
+# with 50 MB, and the search looks while they are on their way (T-UPL-02, T-UPL-03). For this it changes the
+# settings of the running "web" for a moment, and stops the storage and starts it again. Then it
 # stops the stack, so nothing runs in it at the end. A helper container holds the control markers
 # (T-CAN-04). The same run tests the search program with each form of a planted marker.
 # Before that, while the stack still runs, it makes a backup and searches the copy (T-CPY-05).
@@ -25,6 +27,8 @@ rm -rf "$results"
 (umask 077 && COMPOSE_PROJECT_NAME=docvault-e2e "$local/create-user.sh" TEST-search >"$local/login")
 code=0
 ./gradlew :stack-tests:testStack "-PstackFolder=$local" -PsearchedStack=docvault-e2e --console=plain || code=$?
+# Which moments the searches met, and how many bytes they read. Only numbers and names of our own.
+[[ ! -e $local/measured ]] || cat "$local/measured"
 grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"| [^>]*time="[0-9.]+")?' \
   "$results"/*.xml || code=1
 exit "$code"

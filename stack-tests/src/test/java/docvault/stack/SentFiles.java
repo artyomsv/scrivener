@@ -1,200 +1,236 @@
 package docvault.stack;
 
-import static java.nio.charset.StandardCharsets.US_ASCII;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayInputStream;
+import docvault.stack.LiveSearch.Result;
+import docvault.stack.Report.Hit;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InterruptedIOException;
-import java.io.SequenceInputStream;
-import java.net.http.HttpRequest.BodyPublisher;
-import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
 import java.security.GeneralSecurityException;
-import java.time.Instant;
+import java.time.Duration;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
- * Files that a person sends into the open vault. One arrives, and one is refused. The last one
- * stops in the middle, and a search can look into the containers while they wait for the rest of
- * it: a file that somebody has written to a disk for a short time is still there then.
+ * T-UPL-02: a file of the largest size goes slowly through web and vault-service in both
+ * directions, and none of them writes a readable part of it to a file. Each search looks while the
+ * file is in the middle, and the test proves that. The same search finds the file when nginx keeps
+ * it (docs/spec/10, section 8).
  */
 final class SentFiles {
 
-    /** Looks for these texts in the running containers. */
-    @FunctionalInterface
-    interface Search {
-        void lookFor(List<Marker> markers) throws IOException;
-    }
+    /** L11. A smaller one fits into the buffers of the connections on its way to the client. */
+    static final long LARGEST = 50_000_000;
 
-    /** More than a buffer in memory holds, so a program that uses a disk has to use it here. */
-    private static final int SIZE = 6_000_000;
+    private static final long SMALL = 6_000_000;
 
-    private static final Marker WHOLE = Marker.fresh("whole-file");
+    private static final Marker LARGE = Marker.fresh("large-file");
 
-    private static final Marker HALF = Marker.fresh("half-file");
-
-    private static final Marker NAME = Marker.fresh("file-name");
+    private static final Marker WRONG = Marker.fresh("wrong-file");
 
     /** All that must be nowhere in a readable form. */
-    static final List<Marker> MARKERS = List.of(WHOLE, HALF, NAME);
+    static final List<Marker> MARKERS = List.of(LARGE, WRONG, HalfFiles.HALF, Uploads.NAME);
 
-    private static final Pattern DOCUMENT = Pattern.compile("\"documentIds\":\\[\"([^\"]+)\"");
+    /** What the service may hold of one download (docs/spec/05, section 4). web holds 16 KiB. */
+    private static final long HELD = 8L * 1024 * 1024;
 
-    private static final Pattern ID = Pattern.compile("\"id\":\"([^\"]+)\"");
+    private static final Duration PATIENCE = Duration.ofSeconds(8);
+
+    /** A thing that is done while a file waits in the middle. */
+    @FunctionalInterface
+    private interface Look {
+        void at(SlowStream file) throws IOException;
+    }
 
     private final Browser browser;
 
-    /** The container of the database. */
-    private final String postgres;
+    private final Containers stack;
 
-    /** The one of the whole file. */
+    private final LiveSearch live;
+
+    private final Uploads uploads;
+
     private String document = "";
 
-    private final CountDownLatch end = new CountDownLatch(1);
-
-    private SentFiles(Browser browser, String postgres) {
+    private SentFiles(Browser browser, Containers stack, LiveSearch live) {
         this.browser = browser;
-        this.postgres = postgres;
+        this.stack = stack;
+        this.live = live;
+        this.uploads = new Uploads(browser, stack);
     }
 
-    static void send(Browser browser, String postgres, Search search)
-            throws IOException, InterruptedException, GeneralSecurityException {
-        SentFiles files = new SentFiles(browser, postgres);
-        files.sendTheWholeOne();
-        files.downloadTheWholeOne();
+    /** Gives the files that stopped in the middle, for the check after the next start. */
+    static HalfFiles send(Browser browser, Containers stack, LiveSearch live) throws Exception {
+        SentFiles files = new SentFiles(browser, stack, live);
+        files.sendTheLargeOne();
+        files.downloadTheLargeOne();
         files.sendAWrongOne();
-        files.stopInTheMiddle(search);
+        HalfFiles halves = new HalfFiles(browser, stack, files.uploads);
+        halves.sendThem(files.document);
+        live.assertNothingIn("after all files", MARKERS);
+        files.findAProxyThatKeepsAnUpload();
+        files.findAProxyThatKeepsADownload();
+        return halves;
     }
 
-    private void sendTheWholeOne() throws IOException, InterruptedException {
-        String id = announce();
-        assertEquals(200, put(id, BodyPublishers.ofByteArray(file(WHOLE))), browser::text);
-        Matcher found = DOCUMENT.matcher(browser.text());
-        assertTrue(found.find(), "the upload has a document");
-        document = found.group(1);
-        assertEquals("STORED", stateOf(id));
+    private void sendTheLargeOne() throws Exception {
+        String id = uploads.announce(LARGEST);
+
+        HttpResponse<String> answer =
+                sendSlowly(
+                        id,
+                        new SlowStream(
+                                new MadeFile(MadeFile.PDF, LARGE, LARGEST), LARGEST, 10_000_000),
+                        LARGEST,
+                        file -> {
+                            boolean isWriting = uploads.reaches(id, "WRITING", PATIENCE);
+                            live.assertNothingIn("in the middle of an upload", MARKERS);
+                            assertTrue(isWriting, "the service gets the file while it comes");
+                            assertEquals("WRITING", uploads.statesOf(id));
+                            assertThatProgramsHaveAPart(file);
+                        });
+
+        document = Uploads.documentOf(answer);
+        assertEquals("STORED", uploads.statesOf(id));
+    }
+
+    /** The client still holds more than a MiB, and the programs took more than a small part. */
+    private void assertThatProgramsHaveAPart(SlowStream file) throws IOException {
+        long onTheWay = Connections.onTheWay(stack);
+        long given = file.given();
+        Measured.note(
+                "upload: "
+                        + given
+                        + " of "
+                        + LARGEST
+                        + " bytes sent, max "
+                        + onTheWay
+                        + " of them in the connections");
+        assertTrue(given < LARGEST, "the client has the rest");
+        assertTrue(given - onTheWay > 5_000_000, "web and the service took the start");
+    }
+
+    private HttpResponse<String> sendSlowly(String id, SlowStream file, long size, Look look)
+            throws Exception {
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            Future<HttpResponse<String>> answer = thread.submit(() -> uploads.put(id, file, size));
+            try {
+                file.awaitMiddle();
+                look.at(file);
+            } finally {
+                file.goOn();
+            }
+            return answer.get(1, TimeUnit.MINUTES);
+        }
+    }
+
+    private void downloadTheLargeOne() throws Exception {
+        downloadSlowly(file -> {
+            live.assertNothingIn("in the middle of a download", MARKERS);
+            assertThatTheServiceStillSends(stack, file);
+        });
     }
 
     /**
-     * The file comes back through the proxy as it was sent. No search runs during the download: a
-     * file of this size fits into the buffers of the connections, so the service and the proxy have
-     * ended before a search can look. A trial showed it. The search after the end sees what they
-     * left behind (docs/spec/10, T-UPL-02).
+     * All bytes that are not in the client, in a connection or in the memory of the two programs
+     * are still in the storage. A program that keeps the whole answer in a file takes it at once,
+     * and then this is red too.
      */
-    private void downloadTheWholeOne() throws IOException, InterruptedException {
-        try (InputStream content = browser.download("/api/documents/" + document + "/content")) {
-            assertArrayEquals(file(WHOLE), content.readAllBytes());
+    static void assertThatTheServiceStillSends(Containers stack, SlowStream file)
+            throws IOException {
+        long unsent = Connections.unsentOfTheService(stack);
+        long onTheWay = Connections.onTheWay(stack);
+        long given = file.given();
+        long rest = LARGEST - given - onTheWay - HELD;
+        Measured.note(
+                "download: %d bytes read, %d in the connections, so at least %d not sent; %d wait at the service"
+                        .formatted(given, onTheWay, rest, unsent));
+        assertTrue(rest > 0, "the service has more than the buffers hold");
+        assertTrue(unsent > 0, "the service waits for web");
+    }
+
+    private void downloadSlowly(Look look) throws Exception {
+        try (OpenDownload answer = browser.openFile(contentOf(document));
+                ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            assertEquals(LARGEST, answer.length());
+            SlowStream file = new SlowStream(answer.content(), LARGEST, 5_000_000);
+            Future<Boolean> isWhole =
+                    thread.submit(() ->
+                            OpenDownload.isWhole(new MadeFile(MadeFile.PDF, LARGE, LARGEST), file));
+            try {
+                file.awaitMiddle();
+                look.at(file);
+            } finally {
+                file.goOn();
+            }
+            assertTrue(isWhole.get(1, TimeUnit.MINUTES), "the file comes back as it was sent");
         }
+    }
+
+    static String contentOf(String document) {
+        return "/api/documents/" + document + "/content";
     }
 
     /** The answer comes before the end of the body, and the proxy must not lose it. */
     private void sendAWrongOne()
             throws IOException, InterruptedException, GeneralSecurityException {
-        String id = announce();
-        byte[] noPdf = file(HALF);
-        noPdf[0] = 0;
-        assertEquals(422, put(id, BodyPublishers.ofByteArray(noPdf)), browser::text);
-        assertTrue(browser.text().contains("\"file_type_refused\""), browser::text);
+        String id = uploads.announce(SMALL);
+        MadeFile noPdf = new MadeFile(MadeFile.OTHER, WRONG, SMALL);
+
+        Uploads.assertRefused(422, "file_type_refused", uploads.put(id, noPdf, SMALL));
+
         browser.leaveTheConnection();
     }
 
-    private void stopInTheMiddle(Search search) throws IOException, InterruptedException {
-        String id = announce();
-        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
-            Future<Integer> answer = thread.submit(() -> put(id, half()));
-            try {
-                waitFor(id, "WRITING");
-                search.lookFor(MARKERS);
-                // Else the search came too late, and it says nothing about a file on its way.
-                assertEquals("WRITING", stateOf(id));
-            } finally {
-                end.countDown();
-            }
-            assertThrows(ExecutionException.class, () -> answer.get(30, TimeUnit.SECONDS));
-        }
-        waitFor(id, "DELETE_PENDING");
+    /** The planted fault of the ticket: with this setting the search is red. */
+    private void findAProxyThatKeepsAnUpload() throws Exception {
+        plant(PlantedProxy.KEEPS_REQUESTS);
+        String id = uploads.announce(SMALL);
+
+        HttpResponse<String> answer =
+                sendSlowly(
+                        id,
+                        new SlowStream(new MadeFile(MadeFile.PDF, WRONG, SMALL), SMALL, SMALL / 2),
+                        SMALL,
+                        file -> {
+                            assertFoundInWeb(live.search("with a kept upload", MARKERS), WRONG);
+                            assertEquals("", uploads.statesOf(id), "the service gets nothing");
+                        });
+
+        assertEquals(200, answer.statusCode(), answer::body);
+        takeBack();
     }
 
-    private String announce() throws IOException, InterruptedException {
-        String json =
-                "{\"name\":\"%s.pdf\",\"sizeBytes\":%d,\"mediaType\":\"application/pdf\"}"
-                        .formatted(NAME.text(), SIZE);
-        assertEquals(201, browser.postToTheApp("/api/uploads", json), browser::text);
-        Matcher id = ID.matcher(browser.text());
-        assertTrue(id.find(), "the upload has an ID");
-        return id.group(1);
+    private void findAProxyThatKeepsADownload() throws Exception {
+        plant(PlantedProxy.KEEPS_ANSWERS);
+
+        downloadSlowly(
+                file -> assertFoundInWeb(live.search("with a kept download", MARKERS), LARGE));
+
+        takeBack();
     }
 
-    private int put(String id, BodyPublisher content) throws IOException, InterruptedException {
-        return browser.sendToTheApp(
-                "PUT",
-                "/api/uploads/" + id + "/content",
-                content,
-                "Content-Type",
-                "application/octet-stream");
+    private void plant(String fault) throws IOException, GeneralSecurityException {
+        browser.leaveTheConnection();
+        PlantedProxy.change(stack, fault);
     }
 
-    /** The marker is in it again and again, so also a part of the file shows it. */
-    private static byte[] file(Marker marker) {
-        String line = marker.text() + "\n";
-        String text = "%PDF-\n" + line.repeat(SIZE / line.length() + 1);
-        return text.substring(0, SIZE).getBytes(US_ASCII);
+    private void takeBack() throws IOException, GeneralSecurityException {
+        browser.leaveTheConnection();
+        PlantedProxy.takeBack(stack);
     }
 
-    /** Says the full size, gives the first half and then waits. */
-    private BodyPublisher half() {
-        InputStream first = new ByteArrayInputStream(file(HALF), 0, SIZE / 2);
-        return BodyPublishers.fromPublisher(
-                BodyPublishers.ofInputStream(() -> new SequenceInputStream(first, new Rest())),
-                SIZE);
-    }
-
-    /** The browser breaks here when the search is done. */
-    private final class Rest extends InputStream {
-
-        @Override
-        public int read() throws IOException {
-            try {
-                end.await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new InterruptedIOException();
-            }
-            throw new IOException("TEST-end in the middle");
-        }
-
-        @Override
-        public int read(byte[] target, int offset, int count) throws IOException {
-            return read();
-        }
-    }
-
-    private void waitFor(String id, String state) throws IOException {
-        Instant limit = Instant.now().plus(Stack.LIMIT);
-        while (!stateOf(id).equals(state)) {
-            assertTrue(Instant.now().isBefore(limit), "the file does not get the state " + state);
-        }
-    }
-
-    /** Empty before the first bytes. Each question starts a program, so a loop is no busy one. */
-    private String stateOf(String id) throws IOException {
-        return Docker.ask(
-                postgres,
-                "SELECT state FROM vault.stored_object WHERE owner_id = '"
-                        + UUID.fromString(id)
-                        + "'");
+    /** nginx deletes the name of its file at once, so only the search of the open files sees it. */
+    private void assertFoundInWeb(Result result, Marker marker) throws IOException {
+        String place = OpenFiles.nameOf(stack.web());
+        List<Hit> hits =
+                result.report().hits().stream()
+                        .filter(hit -> hit.marker().equals(marker.name()))
+                        .toList();
+        assertTrue(hits.stream().anyMatch(hit -> hit.place().equals(place)), hits::toString);
     }
 }
