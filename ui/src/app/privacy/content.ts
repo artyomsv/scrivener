@@ -22,7 +22,6 @@ export const STORED: readonly Fact[] = [
   { id: "stored_login", state: "now" },
   { id: "stored_password", state: "now" },
   { id: "stored_events", state: "now" },
-  { id: "stored_device", state: "now" },
   { id: "stored_account", state: "now" },
   { id: "stored_cookie", state: "now" },
   { id: "stored_browser", state: "now" },
@@ -57,7 +56,7 @@ export interface Reader extends Fact {
 
 export const READERS: readonly Reader[] = [
   { id: "read_login", state: "now", copy: YES, server: YES, ai: NO },
-  // The login service stores each login, and the device as long as the login is open.
+  // The login service stores each login.
   { id: "read_times", state: "now", copy: YES, server: YES, ai: NO },
   {
     id: "read_files",
@@ -79,17 +78,13 @@ export const READERS: readonly Reader[] = [
 export const KEPT: readonly Fact[] = [
   { id: "kept_account", state: "now" },
   { id: "kept_events", state: "now" },
-  { id: "kept_device", state: "now" },
-  { id: "kept_cookie", state: "now" },
-  { id: "kept_browser", state: "now" },
   { id: "kept_files", state: "now" },
   { id: "kept_backups", state: "now" },
   { id: "kept_log", state: "now" },
   { id: "kept_deletions", state: "now" },
   { id: "kept_sessions", state: "now" },
   { id: "kept_requests", state: "now" },
-  // The log is written today, and only its 14 days are planned. The text says both.
-  { id: "kept_technical", state: "now" },
+  { id: "kept_technical", state: "planned" },
   { id: "kept_texts", state: "planned" },
   { id: "kept_jobs", state: "planned" },
   { id: "kept_log_account", state: "planned" },
