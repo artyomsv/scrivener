@@ -123,3 +123,38 @@ test(
     expect(await keptBy(page)).not.toContain("CANARY");
   },
 );
+
+test(
+  "after another login in another tab the open form for a name of the person before is gone",
+  TAGS,
+  async ({ page }) => {
+    const service = new UploadService();
+    service.list.documents = [paper(1, "CANARY-of-a")];
+    await service.start(page);
+    await openDocuments(page);
+    const panel = await openRename(page, "CANARY-of-a");
+    await panel.getByRole("textbox", { name: /^Name/ }).fill("CANARY-typed");
+
+    // Another person logs in and unlocks in a second tab. This tab stays on its page.
+    service.loginMark = "TEST-mark-b";
+    service.list.documents = [paper(2, "TEST-of-b")];
+    const second = await page.context().newPage();
+    await second.goto("/privacy");
+    await second.evaluate(() => {
+      new BroadcastChannel("docvault").postMessage({ type: "opened" });
+    });
+    // An open form hides the table from a screen reader, so this looks at the element.
+    await expect(page.locator("table").first()).toContainText("TEST-of-b");
+
+    // The chosen row was content of the person before. No form comes back with its name, its ID and its
+    // version. The text of a field is not in the text of the page, so the fields are read too.
+    await expect(page.getByRole("complementary")).toHaveCount(0);
+    const typed = await page.evaluate(() =>
+      [...document.querySelectorAll("input")].map(({ value }) => value).join(),
+    );
+    expect(typed).not.toContain("CANARY");
+    await expectNowhere(page, "CANARY");
+    expect(await keptBy(page)).not.toContain("CANARY");
+    expect(service.list.changes).toEqual([]);
+  },
+);

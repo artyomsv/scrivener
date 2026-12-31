@@ -15,6 +15,7 @@ import {
 import { FirstDocuments } from "../../features/documents/FirstDocuments";
 import { UploadPanel, useChoice } from "../../features/documents/UploadPanel";
 import { useText } from "../../i18n/useText";
+import { usePageStateNumber } from "../../session/pageState";
 import { usePendingFiles } from "../../session/pendingFiles";
 import { meQuery, publicConfigQuery } from "../startQueries";
 import styles from "./DocumentsPage.module.css";
@@ -57,6 +58,7 @@ export function DocumentsPage(): ReactElement {
   const [offset, setOffset] = useOffset();
   const list = useQuery(documentListQuery(offset));
   const choice = useChoice(config.limits, me?.loginMark);
+  const pageState = usePageStateNumber();
   useNewDocuments();
   // The first page without a document. An empty later page is no empty vault.
   const isEmpty = list.data?.total === 0;
@@ -81,7 +83,14 @@ export function DocumentsPage(): ReactElement {
           onChosen={open}
         />
       ) : (
-        <DocumentList list={list} offset={offset} onOffset={setOffset} />
+        // The chosen row and the open form for a name are content. After another login they must not
+        // come back with the list of the new person, so the list is built again.
+        <DocumentList
+          key={pageState}
+          list={list}
+          offset={offset}
+          onOffset={setOffset}
+        />
       )}
       {/* On a phone the button stays above the navigation. */}
       {!isEmpty && <div className={styles["small"]}>{opener(true)}</div>}

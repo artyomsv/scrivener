@@ -14,6 +14,7 @@ import { connectSession } from "../../api/sessionPort";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import type { Language } from "../../i18n/language";
 import { endPageLock } from "../../session/lockedPage";
+import { clearPage } from "../../session/lockPage";
 import { openPeriod } from "../../session/openPeriod";
 import { dropPendingFiles } from "../../session/pendingFiles";
 import { renderWithText } from "../../test/renderWithText";
@@ -59,6 +60,8 @@ function page(items: object[], total = items.length, offset = 0): object {
 type Answer = Response | object;
 
 let answers: Record<string, Answer> = {};
+/** Set: the list answers by the first row that the query asks for. It wins over `answers`. */
+let listPages: Record<number, object> | undefined;
 /** Method, path and JSON body of each call. */
 let calls: [string, unknown][] = [];
 let client = makeQueryClient();
@@ -81,6 +84,7 @@ function bodiesOf(name: string): unknown[] {
 
 beforeEach(() => {
   client = makeQueryClient();
+  listPages = undefined;
   calls = [];
   saved = [];
   sent = [];
@@ -110,12 +114,14 @@ beforeEach(() => {
       path,
       ...[...new Headers(init.headers)].map((header) => header.join(": ")),
     );
-    calls.push([
-      name,
-      typeof init.body === "string" ? JSON.parse(init.body) : undefined,
-    ]);
+    const body: unknown =
+      typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+    calls.push([name, body]);
+    const first = (body as { offset?: number } | undefined)?.offset ?? 0;
+    const listed = name === QUERY ? listPages?.[first] : undefined;
     // Also for an address with a query that no answer names: the test must see what was sent.
-    const answer = answers[name] ?? answers[name.replace(/\?.*$/, "")];
+    const answer =
+      listed ?? answers[name] ?? answers[name.replace(/\?.*$/, "")];
     if (answer === undefined) return Promise.reject(new TypeError("TEST"));
     return Promise.resolve(
       answer instanceof Response ? answer.clone() : Response.json(answer),
@@ -461,6 +467,115 @@ it("a document that is gone after a conflict says so and writes nothing", async 
     ).toBeGreaterThan(0);
   });
   expect(bodiesOf(path)).toHaveLength(1);
+});
+
+const THEIRS = { version: 5, name: "TEST-theirs" };
+
+it.each([
+  [
+    "an upload on another device moved it to the next page",
+    "/documents",
+    {
+      0: page([paper(3), paper(2)], 51, 0),
+      50: page([paper(1, THEIRS)], 51, 50),
+    },
+    [0, 50],
+  ],
+  [
+    "a deletion on another device moved it to the page before",
+    "/documents?page=2",
+    { 0: page([paper(3), paper(1, THEIRS)], 50, 0), 50: page([], 50, 50) },
+    [50, 0],
+  ],
+] as const)(
+  "T-DOC-06 after version_conflict the document is found on another page of the list: %s",
+  async (_title, address, pagesAfter, asked) => {
+    const path = `PATCH /api/documents/${idOf(1)}`;
+    answers[path] = refusal("version_conflict", 409);
+    listPages = {
+      0: page([paper(2), paper(1)], 51, 0),
+      50: page([paper(1)], 51, 50),
+    };
+    await show("en", address);
+    await rows();
+    const before = bodiesOf(QUERY).length;
+    choose("TEST-1", "Rename");
+    type("TEST-mine");
+    listPages = pagesAfter;
+    save();
+    // The document exists, so the form does not say that it is gone.
+    expect(
+      await screen.findByText('The name is now "TEST-theirs".'),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain(
+      "This does not exist, or it was deleted.",
+    );
+    expect(bodiesOf(QUERY).slice(before)).toEqual(
+      asked.map((offset) => ({ offset, limit: 50 })),
+    );
+
+    answers[path] = paper(1, { version: 6, name: "TEST-mine" });
+    save();
+    await waitFor(() => {
+      expect(screen.queryByRole("textbox")).toBeNull();
+    });
+    expect(bodiesOf(path)).toEqual([
+      { version: 1, name: "TEST-mine" },
+      { version: 5, name: "TEST-mine" },
+    ]);
+  },
+);
+
+it("a document that no page of the list has after a conflict is gone, and each page was asked once", async () => {
+  const path = `PATCH /api/documents/${idOf(2)}`;
+  answers[path] = refusal("version_conflict", 409);
+  listPages = {
+    0: page([paper(1)], 101, 0),
+    50: page([paper(2)], 101, 50),
+    100: page([paper(3)], 101, 100),
+  };
+  await show("en", "/documents?page=2");
+  await rows();
+  const before = bodiesOf(QUERY).length;
+  choose("TEST-2", "Rename");
+  type("TEST-mine");
+  // Somebody else has deleted it in the meantime.
+  listPages = { ...listPages, 50: page([paper(5)], 101, 50) };
+  save();
+  await waitFor(() => {
+    expect(
+      screen.getAllByText("This does not exist, or it was deleted.").length,
+    ).toBeGreaterThan(0);
+  });
+  // The page of the screen first, then the one before it, then the one after it.
+  expect(bodiesOf(QUERY).slice(before)).toEqual(
+    [50, 0, 100].map((offset) => ({ offset, limit: 50 })),
+  );
+  expect(bodiesOf(path)).toHaveLength(1);
+});
+
+it("NFR-67 another login closes the open form for a name, and nothing of the person before comes back", async () => {
+  const path = `PATCH /api/documents/${idOf(1)}`;
+  answers[QUERY] = page([paper(1, { name: "CANARY-of-a" })]);
+  await show();
+  await rows();
+  choose("CANARY-of-a", "Rename");
+  type("CANARY-typed");
+  // Another person has unlocked in another tab, and this page stays (app/pageLockEvents.ts).
+  answers[QUERY] = page([paper(2, { name: "TEST-of-b" })]);
+  act(() => {
+    clearPage(client, () => undefined);
+  });
+  await waitFor(() => {
+    expect(tableText()).toContain("TEST-of-b");
+  });
+  // The chosen row was content of the person before: no form comes back with it.
+  expect(screen.queryAllByRole("textbox")).toEqual([]);
+  expect(
+    [...document.querySelectorAll("input")].map(({ value }) => value).join(),
+  ).not.toContain("CANARY");
+  expect(document.body.textContent).not.toContain("CANARY");
+  expect(bodiesOf(path)).toEqual([]);
 });
 
 it("NFR-67 the original is saved with its name, and no address, header or line of the console has the name", async () => {

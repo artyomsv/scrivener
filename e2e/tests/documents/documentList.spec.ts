@@ -148,6 +148,44 @@ test(
 );
 
 test(
+  "T-DOC-06 a document that moved to the next page of the list is found after version_conflict",
+  TAGS,
+  async ({ page }) => {
+    const service = new UploadService();
+    service.list.documents = Array.from({ length: 50 }, (_, index) =>
+      paper(50 - index, `TEST-Beleg-${String(50 - index)}`),
+    );
+    await service.start(page);
+    await openDocuments(page);
+    await expect(documentRows(page)).toHaveCount(50);
+    const panel = await openRename(page, "TEST-Beleg-1");
+    const field = panel.getByRole("textbox", { name: /^Name/ });
+    await field.fill("TEST-mine");
+
+    // On another device one file is uploaded, and this document gets a name. It was the last row of the
+    // first page, and it is now the first row of the second one.
+    service.list.documents.unshift(paper(51, "TEST-Beleg-51"));
+    service.list.renameElsewhere(1, "TEST-theirs");
+    expectConflict(page);
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(panel).toContainText('The name is now "TEST-theirs".');
+    // The document exists, so the form does not say that it is gone.
+    await expect(panel).not.toContainText("This does not exist");
+    await expect(field).toHaveValue("TEST-mine");
+    expect(service.list.queries).toContainEqual({ offset: 50, limit: 50 });
+    expect(service.list.documents.at(-1)?.name).toBe("TEST-theirs");
+
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(panel).toHaveCount(0);
+    expect(service.list.changes).toEqual([
+      { id: idOf(1), version: 1, name: "TEST-mine" },
+      { id: idOf(1), version: 2, name: "TEST-mine" },
+    ]);
+    expect(service.list.documents.at(-1)?.name).toBe("TEST-mine");
+  },
+);
+
+test(
   "a new name works with the keyboard only, and the focus is never lost",
   TAGS,
   async ({ page }) => {

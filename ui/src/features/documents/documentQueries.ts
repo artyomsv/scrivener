@@ -100,24 +100,39 @@ export async function renameDocument(
   return renamed;
 }
 
+/** The first rows of all other pages of the list. The page next to this one comes first. */
+function otherPages(offset: number, total: number): number[] {
+  const all = Array.from(
+    { length: Math.ceil(total / PAGE_SIZE) },
+    (_, index) => index * PAGE_SIZE,
+  );
+  return all
+    .filter((from) => from !== offset)
+    .sort((one, other) => Math.abs(one - offset) - Math.abs(other - offset));
+}
+
 /**
- * The document as the service has it now, after somebody else changed it. It comes from its page of the
- * list, so the list is new too, and the access log gets no line "opened".
+ * The document as the service has it now, after somebody else changed it. It comes from the list, so the
+ * access log gets no line "opened". The page on the screen is read first, so it is new too. An upload or
+ * a deletion on another device can have moved the document to another page: then the other pages are
+ * read. Only a document that no page has is gone.
  */
 export async function readDocumentAgain(
   client: QueryClient,
   offset: number,
   documentId: string,
 ): Promise<DocumentView> {
-  const { items } = await client.query({
-    ...documentListQuery(offset),
-    staleTime: 0,
-  });
-  const found = items.find(({ id }) => id === documentId);
-  if (found === undefined) {
-    throw new ApiFault({ status: 404, code: "not_found" }, "POST");
+  const read = (from: number): Promise<PageDocumentView> =>
+    client.query({ ...documentListQuery(from), staleTime: 0 });
+  const isIt = ({ id }: DocumentView): boolean => id === documentId;
+  const shown = await read(offset);
+  const here = shown.items.find(isIt);
+  if (here !== undefined) return here;
+  for (const from of otherPages(offset, shown.total)) {
+    const found = (await read(from)).items.find(isIt);
+    if (found !== undefined) return found;
   }
-  return found;
+  throw new ApiFault({ status: 404, code: "not_found" }, "POST");
 }
 
 /**
