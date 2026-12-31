@@ -18,7 +18,8 @@ test(
       await shell.promise;
       await route.continue();
     });
-    await page.goto("/setup");
+    // Firefox holds "load" back until the file has come.
+    await page.goto("/setup", { waitUntil: "commit" });
     const waiting = page.getByRole("heading", { name: "The page is loading." });
     await expect(waiting).toBeVisible();
 
