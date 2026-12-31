@@ -27,6 +27,12 @@ public final class PacedOutput extends FilterOutputStream {
         connection = Objects.requireNonNull(Vertx.currentContext(), "no request");
     }
 
+    /** Else {@link FilterOutputStream} gives the byte on without a wait. */
+    @Override
+    public void write(int value) throws IOException {
+        write(new byte[] {(byte) value}, 0, 1);
+    }
+
     @Override
     public void write(byte[] bytes, int offset, int count) throws IOException {
         out.write(bytes, offset, count);

@@ -284,15 +284,15 @@ With an `InputStream` and a heap of 40 MiB, already the second of two single dow
 
 **Quarkus alone waits too late.** Its stream gives each write to the thread of the connection as a task, and only this thread finds out that the queue is full. Until its turn comes, the stream takes any number of bytes, up to the whole file. So `PacedOutput` ends each write only when this thread has done it. Each large body goes through this class.
 
-Measured on GitHub machines with an original of 40 MB and browsers that read nothing ([run](https://github.com/artyomsv/scrivener/actions/runs/52922638255)):
+Measured on GitHub machines with an original of 40 MB and browsers that read nothing ([run](https://github.com/artyomsv/scrivener/actions/runs/52922638255)). The storage of this test is in memory, so the buffers of the S3 client are not in the numbers:
 
-| Read from S3 | Quarkus alone | With `PacedOutput` |
+| Read from the storage | Quarkus alone | With `PacedOutput` |
 |---|---|---|
 | 1 download, 120 times | 3.1 to 16.8 MB | 3.1 MB each time |
 | 8 downloads at once, together | 124 to 318 MB | 25 to 29 MB |
 | 1 download, the thread of the connection stands still | 40.9 MB, the whole file | 1.0 MB |
 
-The rest of 3.1 MB per download is mostly in the operating system: 2.5 MB wait in the socket of the service and 0.1 MB in the socket of the browser.
+Of the 3.1 MB, about 2.6 MB are in the operating system: 2.5 MB in the socket of the service and 0.1 MB in the socket of the browser.
 
 **Delivery to the browser.** The original has `Content-Disposition: attachment` without a file name, and `Content-Type: application/octet-stream`. The browser never shows an original inside the app. The page takes the name from the document data. A page image is sent as `image/png` or `image/jpeg`, the type that we made. All have `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` (03).
 

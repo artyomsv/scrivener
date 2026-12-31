@@ -83,8 +83,8 @@ class OriginalDownloadMemoryTest {
     }
 
     /**
-     * The sockets take some MB from the service: 64 KiB in the browser, and max 4 MiB on the side
-     * of the service, the default of Linux.
+     * The sockets take some MB of the limit: 64 KiB in the browser, and max 4 MiB on the side of
+     * the service, the default of Linux. About 3 MB were measured in all.
      */
     @Test
     void theServiceReadsNoFasterThanTheBrowser() throws Exception {
@@ -94,7 +94,7 @@ class OriginalDownloadMemoryTest {
 
         try (SlowDownload download = new SlowDownload(browser, Originals.pathOf(ids.document()))) {
             SlowDownload.waitUntilTheWriterWaits();
-            assertTrue(read.get() < LARGEST / 2, () -> "read " + read.get());
+            assertTrue(read.get() <= LIMIT, () -> "read " + read.get());
 
             assertArrayEquals(original, download.body());
         }
