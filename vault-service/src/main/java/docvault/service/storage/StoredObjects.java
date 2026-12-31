@@ -206,6 +206,9 @@ public final class StoredObjects {
      * first failure, so the log has the second one.
      */
     private void giveUp(ObjectId id, Throwable failure) {
+        if (TrialFault.isOn("stay")) {
+            return;
+        }
         try {
             sql.asWorker(tx -> purge.giveUp(tx, id, ObjectStore.LONGEST_WRITE));
         } catch (RuntimeException e) {

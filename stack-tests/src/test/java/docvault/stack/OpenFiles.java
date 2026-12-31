@@ -41,6 +41,7 @@ final class OpenFiles {
                 file=$process/fd/$file
                 [ -f "$file" ] || continue
                 [ "$(stat -L -c %d "$file" 2>/dev/null)" != "$image" ] || continue
+                if [ -e /tmp/TEST-fault-names ]; then file=$(readlink "$file"); fi
                 cat "$file" 2>/dev/null || [ ! -e "$file" ] || exit 1
               done
             done

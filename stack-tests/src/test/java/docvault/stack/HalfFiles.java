@@ -95,7 +95,7 @@ final class HalfFiles {
         assertEquals("STORED", uploads.statesOf(id));
     }
 
-    private void breakTheStream() throws Exception {
+    void breakTheStream() throws Exception {
         String id = uploads.announce(SIZE);
         ids.add(id);
         SlowStream file = new SlowStream(half(SIZE), SIZE, SIZE / 2);
@@ -135,7 +135,7 @@ final class HalfFiles {
     }
 
     /** An upload and a download are in the middle when the process of the storage ends. */
-    private void stopTheStorage(String document) throws Exception {
+    void stopTheStorage(String document) throws Exception {
         String id = uploads.announce(SIZE);
         ids.add(id);
         SlowStream upload = new SlowStream(half(SIZE), SIZE, SIZE - REST);
@@ -183,7 +183,7 @@ final class HalfFiles {
     }
 
     /** A small file goes in as soon as the service knows that the storage is back. */
-    private void startTheStorage() throws Exception {
+    void startTheStorage() throws Exception {
         Docker.run("start", stack.storage());
         String id = uploads.announce(SMALL);
         Instant start = Instant.now();

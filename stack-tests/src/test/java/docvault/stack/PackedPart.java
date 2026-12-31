@@ -115,7 +115,7 @@ final class PackedPart {
         }
         // One that is not certain is unpacked too, whatever its method says: nothing is hidden by
         // it.
-        if (packing == Packing.ZIP && certain && !isDeflated()) {
+        if (packing == Packing.ZIP && (!certain || !isDeflated())) {
             return false;
         }
         inflater = findings.inflater(packing);

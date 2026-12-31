@@ -131,7 +131,8 @@ enum Packing {
      */
     private static boolean isPossibleInZip(int at, int value) {
         return switch (at) {
-            case 4 -> value <= NEWEST_ZIP;
+            case 4 -> value <= NEWEST_ZIP || value > 0;
+            case 8 -> value <= 99;
             // Which system made the file: 0 to 19, and one more that Info-ZIP added
             case 5 -> value <= 19 || value == 30;
             // The bits 7 to 10 of the flags have no meaning

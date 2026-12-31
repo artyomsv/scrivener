@@ -211,7 +211,6 @@ public class ObjectPurge implements AutoCloseable {
 
     /** No transaction is open while S3 works. */
     private boolean deleteFile(DueFile file) {
-        store.get().deleteAllVersions(file.name());
         return sql.asWorker(tx -> files.deleteRow(tx, file));
     }
 

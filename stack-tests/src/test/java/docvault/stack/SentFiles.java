@@ -69,12 +69,83 @@ final class SentFiles {
         files.sendTheLargeOne();
         files.downloadTheLargeOne();
         files.sendAWrongOne();
+        files.tryTheFaults();
         HalfFiles halves = new HalfFiles(browser, stack, files.uploads);
         halves.sendThem(files.document);
         live.assertNothingIn("after all files", MARKERS);
         files.findAProxyThatKeepsAnUpload();
         files.findAProxyThatKeepsADownload();
         return halves;
+    }
+
+    /** One thing that a fault makes red. */
+    @FunctionalInterface
+    private interface Step {
+        void run() throws Exception;
+    }
+
+    static final java.util.List<String> GREEN = new java.util.ArrayList<>();
+
+    private static boolean isOverBefore;
+
+    private void tryTheFaults() throws Exception {
+        inTheService("upload", this::sendTheLargeOne);
+        inTheService("download", this::downloadTheLargeOne);
+        inTheService("names", this::sendTheLargeOne);
+        inTheService("stay", () -> new HalfFiles(browser, stack, uploads).breakTheStream());
+        inTheService(
+                "fill",
+                () -> {
+                    HalfFiles halves = new HalfFiles(browser, stack, uploads);
+                    try {
+                        halves.stopTheStorage(document);
+                    } finally {
+                        halves.startTheStorage();
+                    }
+                });
+        plant(PlantedProxy.KEEPS_REQUESTS);
+        expectRed("nginx keeps an upload", this::sendTheLargeOne);
+        takeBack();
+        plant(PlantedProxy.KEEPS_ANSWERS);
+        expectRed("nginx keeps a download", this::downloadTheLargeOne);
+        takeBack();
+        isOverBefore = true;
+        expectRed("the upload is over before the search", this::sendTheLargeOne);
+        expectRed("the download is over before the search", this::downloadTheLargeOne);
+        isOverBefore = false;
+    }
+
+    private void inTheService(String fault, Step step) throws Exception {
+        Docker.run("exec", stack.service(), "touch", "/tmp/TEST-fault-" + fault);
+        expectRed(fault, step);
+        Docker.run("exec", stack.service(), "rm", "/tmp/TEST-fault-" + fault);
+    }
+
+    private void expectRed(String fault, Step step) throws Exception {
+        String result = "GREEN";
+        try {
+            step.run();
+            GREEN.add(fault);
+        } catch (AssertionError | Exception e) {
+            String text = String.valueOf(e.getMessage()).replace("\n", " ");
+            String was = text.contains("but was") ? text.substring(text.indexOf("but was")) : "";
+            result =
+                    e.getClass().getSimpleName()
+                            + ": "
+                            + text.substring(0, Math.min(80, text.length()))
+                            + " ... "
+                            + java.util.regex.Pattern.compile(
+                                            "Hit.kind=\\w+, place=[^,]*,"
+                                                + " marker=(?!memory)[^,]*|Fault[^\\]]*")
+                                    .matcher(was)
+                                    .results()
+                                    .map(java.util.regex.MatchResult::group)
+                                    .toList()
+                            + (was.contains("Report") ? "" : was)
+                            + (was.contains("open files, marker=memory") ? "" : " no planted file");
+        }
+        Measured.note("TRIAL " + fault + " -> " + result);
+        browser.leaveTheConnection();
     }
 
     private void sendTheLargeOne() throws Exception {
@@ -120,6 +191,10 @@ final class SentFiles {
             Future<HttpResponse<String>> answer = thread.submit(() -> uploads.put(id, file, size));
             try {
                 file.awaitMiddle();
+                if (isOverBefore) {
+                    file.goOn();
+                    Thread.sleep(5000);
+                }
                 look.at(file);
             } finally {
                 file.goOn();
@@ -163,6 +238,10 @@ final class SentFiles {
                             OpenDownload.isWhole(new MadeFile(MadeFile.PDF, LARGE, LARGEST), file));
             try {
                 file.awaitMiddle();
+                if (isOverBefore) {
+                    file.goOn();
+                    Thread.sleep(5000);
+                }
                 look.at(file);
             } finally {
                 file.goOn();

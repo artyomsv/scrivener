@@ -41,10 +41,13 @@ final class OriginalDownload implements StreamingOutput {
     @Override
     public void write(OutputStream answer) throws IOException {
         OutputStream browser = new PacedOutput(answer);
-        try (InputStream content = downloads.open(document, file)) {
+        try (InputStream content =
+                docvault.service.storage.TrialFault.isOn("download")
+                        ? docvault.service.storage.TrialFault.kept(downloads.open(document, file))
+                        : downloads.open(document, file)) {
             byte[] part = new byte[PART];
             long left = bytes;
-            for (int got = next(content, part); got != -1; got = next(content, part)) {
+            for (int got = next(content, part, left); got != -1; got = next(content, part, left)) {
                 left -= got;
                 if (left < 0) {
                     throw changed(new IOException("the file is longer than its record says"));
@@ -57,10 +60,13 @@ final class OriginalDownload implements StreamingOutput {
         }
     }
 
-    private int next(InputStream content, byte[] part) {
+    private int next(InputStream content, byte[] part, long left) {
         try {
             return content.read(part);
         } catch (ObjectStoreException e) {
+            if (docvault.service.storage.TrialFault.isOn("fill")) {
+                return left == 0 ? -1 : Math.toIntExact(Math.min(left, part.length));
+            }
             throw refusal(ErrorCode.SERVICE_UNAVAILABLE, e);
         } catch (IOException e) {
             throw changed(e);

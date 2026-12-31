@@ -47,7 +47,12 @@ public final class UploadStream {
             InputStream body,
             UploadEnd end) {
         files.requireStore();
-        IncomingFile file = IncomingFile.start(body, upload.bytes());
+        IncomingFile file =
+                IncomingFile.start(
+                        docvault.service.storage.TrialFault.isOn("upload")
+                                ? docvault.service.storage.TrialFault.kept(body)
+                                : body,
+                        upload.bytes());
         try {
             ObjectId id =
                     files.write(
