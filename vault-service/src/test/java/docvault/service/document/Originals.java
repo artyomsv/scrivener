@@ -19,6 +19,8 @@ final class Originals {
 
     static final String NAME = "CANARY-original-name";
 
+    private static final int LARGE = 10_000_000;
+
     private static final String ALARMS =
             """
             SELECT count(*)::text FROM audit.access_log
@@ -50,6 +52,11 @@ final class Originals {
     static void change(MemoryStore store, TestUsers users, String sub, Ids ids, int place) {
         ObjectName name = UploadRows.fileName(users, sub, ids.upload().toString());
         store.files.get(name)[place] ^= 1;
+    }
+
+    /** The storage keeps its files in the memory, and the next tests need this memory. */
+    static void forgetLarge(MemoryStore store) {
+        store.files.values().removeIf(file -> file.length > LARGE);
     }
 
     static String pathOf(UUID document) {
