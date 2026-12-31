@@ -55,7 +55,12 @@ final class WatchedHttpClient implements SdkHttpClient {
                 return request.call();
             }
             if (fault.equals("ONLY_THE_ANSWER")) {
-                return leave();
+                Thread mark = Thread.ofVirtual().name("storage-write").start(Watched::sleep);
+                try {
+                    return leave();
+                } finally {
+                    mark.interrupt();
+                }
             }
             Thread writer = Thread.currentThread();
             Thread watch = Thread.ofVirtual().name("storage-write").start(() -> watch(writer));
@@ -65,6 +70,14 @@ final class WatchedHttpClient implements SdkHttpClient {
                 if (!fault.equals("WATCH_STAYS")) {
                     watch.interrupt();
                 }
+            }
+        }
+
+        private static void sleep() {
+            try {
+                Thread.sleep(Duration.ofHours(1));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
         }
 
