@@ -16,7 +16,10 @@ import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +37,10 @@ class InstanceLockTest {
 
     private static final TestCertificate CERTIFICATE = new TestCertificate();
     private static final PoolSettings POOLS = new PoolSettings();
+
+    /** An event of the lock, with its code when it has one. */
+    private static final Pattern LOCK_LINE =
+            Pattern.compile("\"event\":\"instance_lock_\\w+\"(,\"failureCode\":\"\\w+\")?");
 
     private static TestDatabase database;
     private static Map<String, String> pools;
@@ -88,6 +95,10 @@ class InstanceLockTest {
         assertEquals(Answer.NO_ANSWER, new InstanceLock(new TestConfig(refused, refused)).ask());
     }
 
+    /**
+     * The lines are read after the end of each instance. Docker brings them from the container to
+     * the file, and an answer over the network can be faster. At the end, all of them are there.
+     */
     @Test
     void aSecondInstanceWaitsAndIsReadyAfterTheEndOfTheFirst() throws Exception {
         HttpClient client = TestCertificate.clientFor(CERTIFICATE.certificate());
@@ -100,17 +111,27 @@ class InstanceLockTest {
             try (BuiltService second = BuiltService.start(with(storage, two))) {
                 second.waitFor(client, health(two, "live"), 200);
                 second.waitFor(client, health(two, "ready"), 503);
-                String waits =
-                        "\"event\":\"instance_lock_waits\",\"failureCode\":\"second_instance\"";
-                assertTrue(second.output().contains(waits), second.allOutput());
-                assertTrue(first.output().contains("\"event\":\"service_started\""));
-                assertFalse(first.output().contains("instance_lock_"), first.allOutput());
 
                 first.askToStop();
                 first.exitCode();
+                assertTrue(
+                        first.output().contains("\"event\":\"service_started\""),
+                        first.allOutput());
+                assertFalse(first.output().contains("instance_lock_"), first.allOutput());
 
                 second.waitFor(client, health(two, "ready"), 200);
-                assertTrue(second.output().contains("\"event\":\"instance_lock_taken\""));
+                second.askToStop();
+                second.exitCode();
+                assertEquals(
+                        List.of(
+                                "\"event\":\"instance_lock_waits\",\"failureCode\":\"second_instance\"",
+                                "\"event\":\"instance_lock_taken\""),
+                        LOCK_LINE
+                                .matcher(second.output())
+                                .results()
+                                .map(MatchResult::group)
+                                .toList(),
+                        second.allOutput());
             }
         }
     }
