@@ -90,6 +90,15 @@ async function expectOff(sentence: string): Promise<void> {
   button("Scan the code");
 }
 
+it("the picture of the camera is no stop of the Tab key", async () => {
+  await show();
+  await scan();
+  // The attribute, because jsdom gives each video the number -1.
+  expect(
+    screen.getByLabelText("Picture of the camera").getAttribute("tabindex"),
+  ).toBe("-1");
+});
+
 it("asks for no camera before the press", async () => {
   await show();
   expect(camera.getUserMedia).not.toHaveBeenCalled();
