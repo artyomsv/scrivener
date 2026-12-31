@@ -43,6 +43,7 @@ FAULTS = [
  ("list of the page is always used", L, 'whose = page if self._copy.get(own.get(kind)) in (None, b"null") else own', "whose = page"),
  ("no limit of depth", L, " or depth > MAX_DEPTH", ""),
  # the reading of 31.12.2026
+ ("a font hides the next one", S, 'b" q BT /F%d 1 Tf <0020> Tj ET Q"', 'b" BT /F%d 1 Tf <0020> Tj ET"'),
  ("a form is looked at once, not for each own list", L, "_number(lists.own), ", "0, "),
  ("a form is looked at once, not for each list of a page", L, "_number(lists.page))", "0)"),
  ("a form is not looked at again when it is deeper", L, "self._seen.get(place, -1) >= depth", "place in self._seen"),
