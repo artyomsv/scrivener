@@ -55,8 +55,6 @@ async function warn(
   await comeBack(page);
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
-  // Never on a button: the next key of a person who types would press it.
-  await expect(dialog.getByRole("heading")).toBeFocused();
 }
 
 function isInert(part: Locator): Promise<boolean> {
@@ -105,12 +103,32 @@ test("TEST focus log", TAGS, async ({ page }) => {
         ? `${at.tagName}:${(at.textContent || at.getAttribute("name") || "").slice(0, 25)}`
         : String(at);
     const add = (what: string) =>
-      log.push(`${performance.now().toFixed(1)} ${what} [${name(document.activeElement)}]`);
+      log.push(
+        `${performance.now().toFixed(1)} ${what} [${name(document.activeElement)}]`,
+      );
     for (const kind of ["focusin", "focusout", "keydown", "visibilitychange"])
-      document.addEventListener(kind, (event) => add(`${kind} ${name(event.target)}`), true);
+      document.addEventListener(
+        kind,
+        (event) => add(`${kind} ${name(event.target)}`),
+        true,
+      );
+    const real = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) {
+      add(
+        `focus() ${name(this)} by ${(new Error().stack ?? "")
+          .split("\n")
+          .slice(2, 7)
+          .map((line) => line.replace(/https:.*\/assets\//, ""))
+          .join(" < ")}`,
+      );
+      real.call(this, options);
+    };
     let was = "";
     const frame = () => {
-      const now = String(document.body.innerHTML.match(/role="alertdialog"/g)?.length ?? 0) + name(document.activeElement);
+      const now =
+        String(
+          document.body.innerHTML.match(/role="alertdialog"/g)?.length ?? 0,
+        ) + name(document.activeElement);
       if (now !== was) add(`frame dialogs ${now}`);
       was = now;
       requestAnimationFrame(frame);
@@ -121,15 +139,36 @@ test("TEST focus log", TAGS, async ({ page }) => {
   const panel = await openRename(page, NAME);
   const field = panel.getByRole("textbox", { name: /^Name/ });
   await field.fill("TEST-typed");
-  for (let round = 0; round < 12; round += 1) {
+  for (let round = 0; round < 14; round += 1) {
+    const active = () =>
+      page.evaluate(() =>
+        `${document.activeElement?.tagName ?? ""}:${document.activeElement?.textContent ?? ""}`.slice(
+          0,
+          60,
+        ),
+      );
+    if (round > 5) await new Promise((resolve) => setTimeout(resolve, 1000));
     await warn(page, vault);
+    const first = await active();
     await page.keyboard.press("Escape");
     await warn(page, vault);
     await new Promise((resolve) => setTimeout(resolve, 400));
+    const second = await active();
     await page.keyboard.press("Escape");
     await new Promise((resolve) => setTimeout(resolve, 500));
-    const log = await page.evaluate(() => (window as unknown as { testLog: string[] }).testLog.splice(0));
-    if ((await warning(page).count()) > 0) throw new Error(`round ${String(round)}\n${log.join("\n")}`);
+    const log = [
+      first,
+      second,
+      ...(await page.evaluate(() =>
+        (window as unknown as { testLog: string[] }).testLog.splice(0),
+      )),
+    ];
+    if (
+      !first.startsWith("H2") ||
+      !second.startsWith("H2") ||
+      (await warning(page).count()) > 0
+    )
+      throw new Error(`round ${String(round)}\n${log.join("\n")}`);
     await expect(field).toBeFocused();
   }
 });
