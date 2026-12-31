@@ -124,7 +124,7 @@ export interface paths {
         get: operations["documentGet"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["documentDelete"];
         options?: never;
         head?: never;
         patch: operations["documentChange"];
@@ -268,7 +268,7 @@ export interface paths {
         get: operations["uploadGet"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["uploadDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1177,6 +1177,30 @@ export interface operations {
             };
         };
     };
+    documentDelete: {
+        parameters: {
+            query?: {
+                confirm?: string;
+                last?: string;
+                version?: string;
+            };
+            header?: never;
+            path: {
+                documentId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     documentChange: {
         parameters: {
             query?: never;
@@ -1471,6 +1495,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UploadView"];
                 };
+            };
+        };
+    };
+    uploadDelete: {
+        parameters: {
+            query?: {
+                confirm?: string;
+                documents?: string;
+                version?: string;
+            };
+            header?: never;
+            path: {
+                uploadId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
