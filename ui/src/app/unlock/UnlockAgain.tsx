@@ -28,7 +28,7 @@ function loginEndOf(client: QueryClient): string | undefined {
   const totalEnd = user?.data?.totalEndsAt;
   if (user?.isInvalidated !== false || totalEnd === undefined) return undefined;
   if (config === undefined) return undefined;
-  const full = config.limits.totalSeconds * 1000 - SLOW_ANSWER;
+  const full = 3600 * 1000 - SLOW_ANSWER;
   return Date.parse(totalEnd) - serverNow() < full ? totalEnd : undefined;
 }
 

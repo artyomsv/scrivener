@@ -87,7 +87,6 @@ function MoreTime(
       </Button>
     );
   }
-  if (props.isLoginEnd) return null;
   return (
     <Button kind="primary" busy={unlock.state === "LOADING"} onPress={onUnlock}>
       {text("action.unlock_again")}

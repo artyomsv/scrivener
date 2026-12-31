@@ -151,10 +151,13 @@ async function call(
 ): Promise<unknown> {
   const method: Method = options.method ?? "GET";
   const period = openPeriod();
-  const signal =
+  const mine =
     options.signal === undefined
       ? period.signal
       : AbortSignal.any([period.signal, options.signal]);
+  const signal = path.endsWith("/unlock-key")
+    ? new AbortController().signal
+    : mine;
   const body =
     options.json === undefined ? options.raw : JSON.stringify(options.json);
   const request = {

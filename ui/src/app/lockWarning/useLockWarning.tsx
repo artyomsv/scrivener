@@ -140,12 +140,6 @@ export function useLockWarning(
               }}
               onDone={(newLoginEnd) => {
                 setLoginEnd(newLoginEnd);
-                // The form of a later press stays.
-                setStep((now) =>
-                  now?.value.state === "FORM" && now.value.form === "BUSY"
-                    ? undefined
-                    : now,
-                );
               }}
             />
           )
