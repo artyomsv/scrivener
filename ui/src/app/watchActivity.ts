@@ -1,10 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { ApiFault } from "../api/apiError";
-import { apiFetch } from "../api/apiFetch";
 import { lockedPage } from "../session/lockedPage";
-import { askIfLocked } from "./askIfLocked";
+import { sendActivity } from "./sendActivity";
 import { meQuery } from "./startQueries";
-import { endOf, keepEnds, userOf } from "./vaultTimes";
+import { endOf, userOf } from "./vaultTimes";
 
 /** Moving the mouse alone does not count (part 08, section 4). */
 const EVENTS = ["keydown", "pointerdown", "wheel", "touchstart"] as const;
@@ -14,21 +12,31 @@ const PAUSE_MILLISECONDS = 30_000;
 let holds = 0;
 let running = new AbortController();
 
+/** Until the returned function is called, no event of this tab counts. A call that runs already goes on. */
+export function pauseActivity(): () => void {
+  let isHeld = true;
+  holds += 1;
+  return () => {
+    if (!isHeld) return;
+    isHeld = false;
+    holds -= 1;
+  };
+}
+
 /**
  * Before a call that ends the vault session of this browser or puts a new one in its place. An activity call
  * of the old session would get "vault_locked", and the page would take that for a lock of the new one. So this
  * stops the call that runs, and starts no other one until the returned function is called.
  */
 export function holdActivity(): () => void {
-  let isHeld = true;
-  holds += 1;
   running.abort();
   running = new AbortController();
-  return () => {
-    if (!isHeld) return;
-    isHeld = false;
-    holds -= 1;
-  };
+  return pauseActivity();
+}
+
+/** Ends an activity call at the next holdActivity(). */
+export function activitySignal(): AbortSignal {
+  return running.signal;
 }
 
 /**
@@ -51,28 +59,19 @@ export function watchActivity(client: QueryClient): () => void {
     if (state?.isInvalidated === true && state.fetchStatus === "fetching") {
       return;
     }
-    const { signal } = running;
     sentAt = performance.now();
     try {
-      const answer = await apiFetch("/api/vault/activity", {
-        method: "POST",
-        json: {},
-        signal,
-        userAction: true,
-        ownCode: "vault_locked",
-      });
-      keepEnds(client, answer);
-    } catch (fault) {
-      // After any other fault, the next event tries again.
-      if (fault instanceof ApiFault && fault.code === "vault_locked") {
-        await askIfLocked(client, fault, signal);
-      }
+      await sendActivity(client, activitySignal());
+    } catch {
+      // The next event tries again.
     }
   }
 
-  function hear({ isTrusted }: Event): void {
+  function hear(event: Event): void {
     // A script of the page can make events too.
-    if (!isTrusted) return;
+    if (!event.isTrusted || holds > 0) return;
+    // A key that is held down counts once. Else Escape would count after it has closed the warning.
+    if ("repeat" in event && event.repeat === true) return;
     isSeen = true;
     const pause = sentAt + PAUSE_MILLISECONDS - performance.now();
     timer ??= setTimeout(

@@ -113,6 +113,10 @@ msgid "action.try_again"
 msgstr "Try again"
 
 #. js-lingui-explicit-id
+msgid "action.unlock_again"
+msgstr "Unlock again now"
+
+#. js-lingui-explicit-id
 msgid "action.unlock"
 msgstr "Unlock"
 
@@ -963,6 +967,62 @@ msgstr "Locked"
 #. js-lingui-explicit-id
 msgid "vault.locked_help"
 msgstr "Your login is not enough. The vault code opens it."
+
+#. js-lingui-explicit-id
+msgid "warning.idle"
+msgstr "Your vault locks soon"
+
+#. js-lingui-explicit-id
+msgid "warning.total"
+msgstr "Your session ends soon"
+
+#. js-lingui-explicit-id
+msgid "warning.form"
+msgstr "Unlock again"
+
+#. js-lingui-explicit-id
+msgid "warning.idle_help"
+msgstr "It locks at {time}, in {minutes, plural, one {# minute} other {# minutes}}, because nothing was done."
+
+#. js-lingui-explicit-id
+msgid "warning.total_help"
+msgstr "It ends at {time}, in {minutes, plural, one {# minute} other {# minutes}}, because the time of this session is over. A new unlock starts a new session."
+
+#. js-lingui-explicit-id
+msgid "warning.login"
+msgstr "Your login ends soon"
+
+#. js-lingui-explicit-id
+msgid "warning.login_help"
+msgstr "It ends at {time}, in {minutes, plural, one {# minute} other {# minutes}}, because your login ends then. A new unlock gives no more time. After that, log in again."
+
+#. js-lingui-explicit-id
+msgid "warning.unsaved"
+msgstr "Unsaved input on this page will be lost."
+
+#. js-lingui-explicit-id
+msgid "warning.stay_silent"
+msgstr "The server did not answer."
+
+#. js-lingui-explicit-id
+msgid "warning.stay_failed"
+msgstr "The server answered with an error."
+
+#. js-lingui-explicit-id
+msgid "warning.stay_help"
+msgstr "This page still locks at the old end time, but the vault can stay open until {time}. Try again."
+
+#. js-lingui-explicit-id
+msgid "warning.no_form"
+msgstr "The form for the vault code did not load."
+
+#. js-lingui-explicit-id
+msgid "warning.no_form_help"
+msgstr "Your vault stays open until its end time. After that, unlock it on the unlock page."
+
+#. js-lingui-explicit-id
+msgid "warning.opening"
+msgstr "Opening the vault..."
 
 #. js-lingui-explicit-id
 msgid "lock.everywhere_question"

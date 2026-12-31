@@ -9,6 +9,8 @@ import { loadAgain, openPath } from "./browserPage";
 import { RouteBoundary } from "./errors/boundaries";
 import { OldBrowserScreen } from "./errors/startScreens";
 import { type Flags, flagOf, isOn } from "./flags";
+import { useLockWarning } from "./lockWarning/useLockWarning";
+import { useVaultTimes } from "./lockWarning/useVaultTimes";
 import { logOut } from "./logOut";
 import { PageContent } from "./PageContent";
 import { HOME, NOT_FOUND, type Page, PAGES } from "./pages";
@@ -69,7 +71,7 @@ function useShell(
 ): {
   facts: ShellFacts | undefined;
   isWaiting: boolean;
-  question: ReactElement;
+  dialogs: ReactElement;
 } {
   const { data: me, errorUpdateCount: meFaults } = useQuery({
     ...meQuery,
@@ -81,11 +83,20 @@ function useShell(
     ...publicConfigQuery,
     enabled: user !== undefined && Object.keys(flags).length > 0,
   });
-  const { actions, lock, question } = useVaultActions(
-    user?.appState === "OPEN",
-  );
+  const isOpen = user?.appState === "OPEN";
+  const { actions, lock, question } = useVaultActions(isOpen);
+  const times = useVaultTimes(isOpen ? me : undefined);
+  const warning = useLockWarning(times, () => {
+    lock("THIS");
+  });
   const lockDoubt = useLockDoubt();
-  const notices = useShellNotices(lock, lockDoubt);
+  const notices = [...useShellNotices(lock, lockDoubt), ...warning.notices];
+  const dialogs = (
+    <>
+      {question}
+      {warning.dialog}
+    </>
+  );
   const features = config?.features ?? [];
   const hasFlag = flagOf(page.pageId, flags) !== undefined;
   const isOff = config !== undefined && !isOn(page.pageId, features, flags);
@@ -94,11 +105,20 @@ function useShell(
     (me === undefined && meFaults > 0) ||
     (hasFlag && config === undefined && configFaults > 0);
   const isWaiting = !isOff && !hasStartScreen;
-  if (user === undefined) return { facts: undefined, isWaiting, question };
+  if (user === undefined) return { facts: undefined, isWaiting, dialogs };
   return {
-    facts: { page, user, features, flags, actions, notices, lockDoubt },
+    facts: {
+      page,
+      user,
+      features,
+      flags,
+      actions: { ...actions, ...warning.actions },
+      times,
+      notices,
+      lockDoubt,
+    },
     isWaiting,
-    question,
+    dialogs,
   };
 }
 
@@ -114,7 +134,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
   const page = useOpenPage();
   const isFirst = useIsFirst(key);
   const [missing] = useState(missingFunctions);
-  const { facts: shell, isWaiting, question } = useShell(page, flags);
+  const { facts: shell, isWaiting, dialogs } = useShell(page, flags);
 
   function open(path: string): void {
     // The login and the logout are pages of the service.
@@ -169,7 +189,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
           </RequireState>
         )}
       </AppFrame>
-      {question}
+      {dialogs}
     </LinkProvider>
   );
 }

@@ -498,7 +498,7 @@ The target is the chosen layout (D20) in [design/reference](../../design/referen
 
 | ID | Test | How |
 |---|---|---|
-| T-REF-01 | For each page, state and dialog that the pull request touches, one picture shows the reference on the left and the built page on the right: desktop light, and for the normal state also desktop dark and phone light | `compareWithReference(page, "p01", "ready")` of `e2e/fixtures/reference.ts` makes the pictures with the sizes of `design/reference/index.json`. A name that is not there is an error. A dialog has the state `dialog`. The test of each page in `e2e/tests` calls it. CI keeps the pictures in the artifact `browser-set-reports` of the run. On a pull request it holds only the pages that differ from `master` (part 11, section 7.8) |
+| T-REF-01 | For each page, state and dialog that the pull request touches, one picture shows the reference on the left and the built page on the right: desktop light, and for the normal state also desktop dark and phone light | `compareWithReference(page, "p01", "ready")` of `e2e/fixtures/reference.ts` makes the pictures with the sizes of `design/reference/index.json`. A name that is not there is an error. A dialog has the state `dialog`. The test of each page in `e2e/tests` calls it. CI keeps the pictures in the artifacts `browser-set-reports-1` and `browser-set-reports-2` of the run, one for each part of the browser set. On a pull request they hold only the pages that differ from `master` (part 11, section 7.8) |
 
 1. The author opens each picture and the HTML file of the reference. The author checks: order and place of the parts, sizes and spacing, type sizes, icons, colours by meaning, the one primary button, all states.
 2. Each difference is repaired, or it is named in the pull request with a reason. The reviewer looks at the same pictures.
@@ -704,7 +704,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
 | FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
 | FR-05 | M | 08 | T-VCO-01 |
-| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04, T-UIX-03 |
+| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04, T-UIX-03, T-A11-06 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
 | FR-09 | M | 05 | T-DOC-11, T-DOC-15, T-VCO-09 |

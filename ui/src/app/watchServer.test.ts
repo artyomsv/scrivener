@@ -1,5 +1,6 @@
 import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { holdPolling } from "../api/changes";
 import type { Me } from "../api/generated";
 import { makeQueryClient } from "../api/queryClient";
 import { keys } from "../api/queryKeys";
@@ -141,6 +142,29 @@ it("the page locks at the end also when the server is away", async () => {
   await pass(14 * MINUTE + 2_000);
   expect(lockedPage().isLocked).toBe(true);
   expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
+});
+
+it("a person who worked until the total end does not read that nothing was done", async () => {
+  // The service skips a gain of up to 15 seconds (part 01, section 10.3).
+  totalEnd = idleEnd + 15_000;
+  await open();
+  await pass(15 * MINUTE + 1_000);
+  expect(lockedPage().isLocked).toBe(true);
+  expect(readLockReason()).toBeNull();
+});
+
+it("just before the end, the page asks nothing while a new unlock runs", async () => {
+  await open();
+  await pass(15 * MINUTE - 6_000);
+  const questions = count("/api/me");
+  const end = holdPolling();
+  await pass(3_000);
+  const held = count("/api/me");
+  // Before a check can fail: the next tests poll too.
+  end();
+  expect(held).toBe(questions);
+  await pass(1_000);
+  expect(count("/api/me")).toBe(questions + 1);
 });
 
 it("a tab whose end was moved by another tab stays open", async () => {

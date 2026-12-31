@@ -10,11 +10,14 @@ import { type SecretKind, VaultCodeForm } from "./VaultCodeForm";
 export interface UnlockFormProps {
   /** The fields that the page shows. The other kind works in them too. */
   way: SecretKind;
-  onWay: (way: SecretKind) => void;
+  /** Without it, there is no button for the other fields. */
+  onWay?: (way: SecretKind) => void;
   /** "appName" of GET /api/public-config. */
   appName: string;
   /** The field has the focus when the page starts. */
   isPageStart: boolean;
+  /** Only for the vault code: the button stands outside of the form and names this ID, as in a dialog. */
+  formId?: string;
   /** The code has the right form, and the first request goes out. */
   onStarted: () => void;
   onOpened: () => void;
@@ -31,6 +34,7 @@ export function UnlockForm({
   onWay,
   appName,
   isPageStart,
+  formId,
   onStarted,
   onOpened,
   onStopped,
@@ -67,7 +71,7 @@ export function UnlockForm({
     },
   };
   // Else the check of one key could end while the person types the other one.
-  const other = !isBusy && (
+  const other = !isBusy && onWay !== undefined && (
     <Button
       kind="quiet"
       onPress={() => {
@@ -81,8 +85,12 @@ export function UnlockForm({
     <VaultCodeForm
       appName={appName}
       isPageStart={isPageStart}
-      submitLabel={text("action.unlock")}
-      submitIcon="key"
+      {...(formId === undefined
+        ? {
+            submitLabel: text("action.unlock"),
+            submitIcon: "key" as const,
+          }
+        : { formId })}
       {...form}
     >
       {other}
