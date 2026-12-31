@@ -1,13 +1,15 @@
 // Checks the production build in dist/. Exit code 1: a check is red.
 //
-//   node scripts/checkBuild.ts   index.html has no inline code, and the app starts in each language
-//                                while Node refuses to make code from text, as the CSP does
+//   node scripts/checkBuild.ts   index.html has no inline code, no file asks for the start file again,
+//                                and the app starts in each language while Node refuses to make code
+//                                from text, as the CSP does
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { inlineCode } from "./inlineCode.ts";
+import { preloadedFiles } from "./preloads.ts";
 
 const DIST = path.resolve(import.meta.dirname, "../dist");
 const NO_CODE_FROM_TEXT = "--disallow-code-generation-from-strings";
@@ -79,6 +81,31 @@ async function start(html: string, language: string): Promise<void> {
   process.exit(0);
 }
 
+/** The start file runs already when another file loads. A second request for it is only cost. */
+function checkPreloads(html: string): void {
+  const start = new JSDOM(html).window.document
+    .querySelector("script[type=module]")
+    ?.getAttribute("src")
+    ?.replace(/^\//, "");
+  if (start == null) fail("index.html starts no module");
+  let lists = 0;
+  for (const name of readdirSync(path.join(DIST, "assets"))) {
+    if (!name.endsWith(".js")) continue;
+    const files = preloadedFiles(
+      readFileSync(path.join(DIST, "assets", name), "utf8"),
+    );
+    if (files.length > 0) lists += 1;
+    if (files.includes(start)) {
+      fail(`${name} asks the browser to load the start file ${start} again`);
+    }
+  }
+  // Else a new form of the list would make this check blind.
+  if (lists === 0) fail("no file has a list of files to load early");
+  console.log(
+    `ok   build: ${String(lists)} lists of files to load early, none has the start file`,
+  );
+}
+
 const html = readFileSync(path.join(DIST, "index.html"), "utf8");
 const [language] = process.argv.slice(2);
 if (language !== undefined) {
@@ -87,6 +114,7 @@ if (language !== undefined) {
   const problems = inlineCode(html);
   if (problems.length > 0) fail(`index.html has ${problems.join(", ")}`);
   console.log("ok   build: index.html has no inline code");
+  checkPreloads(html);
   for (const each of LANGUAGES) {
     const run = spawnSync(
       process.execPath,

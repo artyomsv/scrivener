@@ -3,7 +3,7 @@ import { i18n } from "./i18n";
 import { type Language, LANGUAGES } from "./language";
 
 /** Texts that come with their page, so that the start stays small (part 08, section 20). */
-export type TextGroup = "unlock" | "setup" | "settings";
+export type TextGroup = "unlock" | "setup" | "settings" | "documents";
 
 type Load = () => Promise<{ messages: Messages }>;
 
@@ -14,12 +14,14 @@ const CATALOGUES: Record<Language, Record<"start" | TextGroup, Load>> = {
     unlock: () => import("./locales/de/unlockTexts.po"),
     setup: () => import("./locales/de/setupTexts.po"),
     settings: () => import("./locales/de/settingsTexts.po"),
+    documents: () => import("./locales/de/documentsTexts.po"),
   },
   en: {
     start: () => import("./locales/en.po"),
     unlock: () => import("./locales/en/unlockTexts.po"),
     setup: () => import("./locales/en/setupTexts.po"),
     settings: () => import("./locales/en/settingsTexts.po"),
+    documents: () => import("./locales/en/documentsTexts.po"),
   },
 };
 

@@ -8,7 +8,10 @@ import docvault.pack.api.YearFacts;
 import java.util.Comparator;
 import java.util.List;
 
-/** The same facts in another order must give the same guide, so the order comes from the IDs. */
+/**
+ * The same facts in another order must give the same guide, so the order comes from the IDs. A
+ * printed value stands without the calculated one that checks it.
+ */
 final class SortedFacts {
 
     private SortedFacts() {}
@@ -19,7 +22,7 @@ final class SortedFacts {
                 facts.persons().stream()
                         .sorted(Comparator.comparing(PersonFact::personId))
                         .toList(),
-                facts.documents().stream()
+                PrintedValues.of(facts).documents().stream()
                         .sorted(Comparator.comparing(DocumentFact::documentId))
                         .map(SortedFacts::of)
                         .toList());

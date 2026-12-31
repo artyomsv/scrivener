@@ -1,0 +1,281 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+
+#. js-lingui-explicit-id
+msgid "upload.title"
+msgstr "Dokumente hochladen"
+
+#. js-lingui-explicit-id
+msgid "upload.drop"
+msgstr "Legen Sie Ihre Unterlagen hier ab"
+
+#. js-lingui-explicit-id
+msgid "upload.limits"
+msgstr "PDF, JPEG, PNG. Höchstens {megabytes} MB und {pages, plural, one {# Seite} other {# Seiten}} pro Datei, {files, plural, one {# Datei} other {# Dateien}} auf einmal."
+
+#. js-lingui-explicit-id
+msgid "upload.choose"
+msgstr "Dateien wählen"
+
+#. js-lingui-explicit-id
+msgid "upload.photo"
+msgstr "Foto aufnehmen"
+
+#. js-lingui-explicit-id
+msgid "upload.photo_hint"
+msgstr "Ein Foto ist eine Seite. Scannen Sie einen Brief mit mehreren Seiten in ein PDF."
+
+#. js-lingui-explicit-id
+msgid "upload.list"
+msgstr "Gewählte Dateien"
+
+#. js-lingui-explicit-id
+msgid "upload.waits"
+msgstr "Wartet. {files, plural, one {# Datei wird} other {# Dateien werden}} gleichzeitig gesendet"
+
+#. js-lingui-explicit-id
+msgid "upload.sending"
+msgstr "Wird gesendet, {percent} %"
+
+#. js-lingui-explicit-id
+msgid "upload.lost"
+msgstr "Noch nicht gesendet. Die Seite versucht es von selbst wieder. Lassen Sie sie offen."
+
+#. js-lingui-explicit-id
+msgid "upload.stored"
+msgstr "Gespeichert. Noch nicht gelesen"
+
+#. js-lingui-explicit-id
+msgid "upload.refused"
+msgstr "Nicht gesendet. {reason}"
+
+#. js-lingui-explicit-id
+msgid "upload.too_large"
+msgstr "Diese Datei ist grösser als {megabytes} MB."
+
+#. js-lingui-explicit-id
+msgid "upload.file_empty"
+msgstr "Diese Datei ist leer."
+
+#. js-lingui-explicit-id
+msgid "upload.file_heic"
+msgstr "Das ist ein HEIC-Foto. Senden Sie ein PDF oder JPEG."
+
+#. js-lingui-explicit-id
+msgid "upload.file_heic_camera"
+msgstr "Das ist ein HEIC-Foto. Nehmen Sie es mit «Foto aufnehmen» auf dieser Seite auf, oder senden Sie ein PDF oder JPEG."
+
+#. js-lingui-explicit-id
+msgid "upload.file_changed"
+msgstr "Das Gerät kann diese Datei nicht mehr lesen. Wählen Sie sie noch einmal."
+
+#. js-lingui-explicit-id
+msgid "upload.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+msgid "upload.cancel_file"
+msgstr "Abbrechen: {name}"
+
+#. js-lingui-explicit-id
+msgid "upload.remove"
+msgstr "Entfernen"
+
+#. js-lingui-explicit-id
+msgid "upload.remove_file"
+msgstr "Entfernen: {name}"
+
+#. js-lingui-explicit-id
+msgid "upload.sum"
+msgstr "{sent} von {all} gesendet. {refused} nicht gesendet."
+
+#. js-lingui-explicit-id
+msgid "upload.too_many"
+msgstr "Höchstens {files, plural, one {# Datei} other {# Dateien}} auf einmal. Keine Datei wurde übernommen."
+
+#. js-lingui-explicit-id
+msgid "upload.too_many_help"
+msgstr "Wählen Sie weniger Dateien."
+
+#. js-lingui-explicit-id
+msgid "upload.other_login"
+msgstr "Dateien wurden entfernt, weil die Anmeldung gewechselt hat."
+
+#. js-lingui-explicit-id
+msgid "upload.done"
+msgstr "Fertig"
+
+#. js-lingui-explicit-id
+msgid "upload.lost_space"
+msgstr "Noch nicht gesendet. Der Speicher wird gerade frei. Die Seite versucht es in etwa {minutes, plural, one {# Minute} other {# Minuten}} wieder. Lassen Sie sie offen."
+
+#. js-lingui-explicit-id
+msgid "upload.vault_full"
+msgstr "Eine Datei passt nicht mehr in Ihren Tresor."
+
+#. js-lingui-explicit-id
+msgid "upload.too_many_open"
+msgstr "Zu viele Ihrer Dateien sind noch unterwegs. Wählen Sie diese Datei später noch einmal."
+
+#. js-lingui-explicit-id
+msgid "upload.nothing"
+msgstr "Nichts wurde übernommen. Hier sind nur Dateien möglich, keine Ordner."
+
+#. js-lingui-explicit-id
+msgid "upload.no_room"
+msgstr "Diese Datei passt nicht mehr in Ihren Tresor."
+
+#. js-lingui-explicit-id
+msgid "documents.count"
+msgstr "{count, plural, one {# Dokument} other {# Dokumente}}"
+
+#. js-lingui-explicit-id
+msgid "documents.caption"
+msgstr "Dokumente, neueste zuerst"
+
+#. js-lingui-explicit-id
+msgid "documents.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+msgid "documents.state"
+msgstr "Zustand"
+
+#. js-lingui-explicit-id
+msgid "documents.uploaded"
+msgstr "Hochgeladen"
+
+#. js-lingui-explicit-id
+msgid "documents.actions"
+msgstr "Aktionen"
+
+#. js-lingui-explicit-id
+msgid "documents.actions_for"
+msgstr "Aktionen für {name}"
+
+#. js-lingui-explicit-id
+msgid "documents.rename"
+msgstr "Umbenennen"
+
+#. js-lingui-explicit-id
+msgid "documents.rename_title"
+msgstr "Dokument umbenennen"
+
+#. js-lingui-explicit-id
+msgid "documents.name_now"
+msgstr "Der Name ist jetzt «{name}»."
+
+#. js-lingui-explicit-id
+msgid "documents.name_now_help"
+msgstr "Speichern Sie noch einmal, um Ihren Namen zu verwenden, oder brechen Sie ab, um diesen zu behalten."
+
+#. js-lingui-explicit-id
+msgid "documents.download"
+msgstr "Original herunterladen"
+
+#. js-lingui-explicit-id
+msgid "documents.loading_file"
+msgstr "Das Original wird geladen. Es wird gespeichert, sobald es vollständig ist."
+
+#. js-lingui-explicit-id
+msgid "documents.not_saved"
+msgstr "Das Original wurde nicht gespeichert."
+
+#. js-lingui-explicit-id
+msgid "documents.empty"
+msgstr "Noch keine Dokumente."
+
+#. js-lingui-explicit-id
+msgid "documents.empty_help"
+msgstr "Auch Belege früherer Jahre helfen. Die App sieht dann, was dieses Jahr fehlt und was sich geändert hat."
+
+#. js-lingui-explicit-id
+msgid "documents.no_list"
+msgstr "Die Liste kann nicht angezeigt werden."
+
+#. js-lingui-explicit-id
+msgid "documents.page_empty"
+msgstr "Diese Seite der Liste hat keine Dokumente."
+
+#. js-lingui-explicit-id
+msgid "documents.damaged"
+msgstr "Dieses Dokument ist nicht lesbar. Die anderen Dokumente sind nicht betroffen. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "documents.file_damaged"
+msgstr "Diese Datei ist nicht lesbar. Die anderen Dateien sind nicht betroffen. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "documents.old_key"
+msgstr "Dieses Dokument kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "documents.file_old_key"
+msgstr "Diese Datei kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "documents.reading_receiving"
+msgstr "Wird gesendet"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_stored"
+msgstr "Gespeichert. Noch nicht gelesen"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_reading"
+msgstr "Wird gelesen"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_split_review"
+msgstr "Ihre Entscheidung fehlt: Scan aufteilen"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_read"
+msgstr "Gelesen"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_failed"
+msgstr "Lesen fehlgeschlagen"
+
+#. js-lingui-explicit-id
+msgid "documents.reading_blocked"
+msgstr "Virus gefunden. Die Datei kann nur gelöscht werden"
+
+#. js-lingui-explicit-id
+msgid "documents.failed_reason"
+msgstr "Lesen fehlgeschlagen: {reason}"
+
+#. js-lingui-explicit-id
+msgid "documents.in_work"
+msgstr "In Arbeit ({count}):"
+
+#. js-lingui-explicit-id
+msgid "documents.work_reading"
+msgstr "{count, plural, one {# wird gelesen} other {# werden gelesen}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_waits"
+msgstr "{count, plural, one {# wartet} other {# warten}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_failed"
+msgstr "{count} fehlgeschlagen"
+
+#. js-lingui-explicit-id
+msgid "documents.work_decision"
+msgstr "{count, plural, one {# braucht Ihre Entscheidung} other {# brauchen Ihre Entscheidung}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_unreadable"
+msgstr "{count, plural, one {# ist nicht lesbar} other {# sind nicht lesbar}}"
+
+#. js-lingui-explicit-id
+msgid "documents.work_list"
+msgstr "Dateien in Arbeit"
+
+#. js-lingui-explicit-id
+msgid "documents.no_work"
+msgstr "Die Dateien in Arbeit können im Moment nicht angezeigt werden."

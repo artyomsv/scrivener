@@ -197,7 +197,8 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | React Aria Components | 1.23.0. Works with the strict CSP after two small changes (08, section 21) | Seen |
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP. Second choice: i18next | Seen |
 | openapi-typescript | 7.13.0. Does not start with TypeScript 7, so it uses 6.0.3 (part 03, section 16) | Seen |
-| QR code library for the recovery key: draw a code | uqr 0.1.3, MIT. Works with the strict CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). Reading with the camera is optional; its library is open | Seen |
+| QR code library for the recovery key: draw a code | uqr 0.1.3, MIT. Works with the strict CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). It is only for drawing | Seen |
+| QR code library for the recovery key: read a code | qr 0.7.2, MIT or Apache-2.0, only `qr/decode.js`. **It sees the recovery key: an independent reader reads the whole code of each version and compares it with the source of its release, before the version here changes** (08, section 5) | Seen |
 | Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.0 / 4.14.1. Playwright 1.66.1 was younger than 7 days (09, section 6) when `e2e` started | Seen |
 | ESLint / typescript-eslint / Prettier | 10.17.0 / 8.76.0 / 3.10.3 | Seen |
 | Helm, kind, scanners | see part 09 | Check |
@@ -410,13 +411,13 @@ An ID of another user always gives 404 `not_found`.
 | GET `/api/uploads` | Uploads that are not finished, with state and reason | V |
 | GET `/api/uploads/{uploadId}` | One upload with its documents and jobs | V |
 | POST `/api/uploads/{uploadId}/read` | Start or repeat reading | V |
-| DELETE `/api/uploads/{uploadId}` | Delete the upload and all its documents. `?confirm=frozen` if a frozen return uses one of them | V |
+| DELETE `/api/uploads/{uploadId}` | Delete the upload and all its documents. The query says what the person saw: `version` and `documents`. `confirm=frozen` if a frozen return uses one of them | V |
 | GET `/api/uploads/{uploadId}/split-plan` | Proposed split | V |
 | POST `/api/uploads/{uploadId}/split-plan/decision` | Approve (with changed page ranges) or reject | V |
 | POST `/api/documents/query` | Document list: filter, sort, paging. All filters in the body | V |
 | GET `/api/documents/{documentId}` | One document | V |
 | PATCH `/api/documents/{documentId}` | Change name, type, year, person, issuer | V |
-| DELETE `/api/documents/{documentId}` | Delete. `?confirm=frozen` if a frozen return uses it | V |
+| DELETE `/api/documents/{documentId}` | Delete. The query says what the person saw: `version` and `last`. `confirm=frozen` if a frozen return uses it | V |
 | GET `/api/documents/{documentId}/content` | Raw original file of the upload | V |
 | GET `/api/documents/{documentId}/pages/{page}/image` | Raw page image | V |
 | GET `/api/documents/{documentId}/pages/{page}/text` | Text and places | V |
@@ -540,7 +541,7 @@ The sandbox may send `/job/v1/key` again with the **same** public key after a lo
 | `SETUP` | Vault exists, fewer than two tested methods, no data possible | `OPEN` |
 | `LOCKED` | Vault is ready, not open in this browser | `OPEN` |
 | `OPEN` | Vault is open in this browser | `LOCKED` |
-| `CLOSING` | Account deletion is planned or runs | `LOCKED` (cancelled) or end |
+| `CLOSING` | Account deletion is planned or runs | Cancelled: `LOCKED`, `SETUP` or `NO_VAULT`, as before. Else the end |
 
 Stored: `vault.state` = `SETUP`, `ACTIVE`, `CLOSING`. `app_user.state` = `ACTIVE`, `CLOSING`. `appState` is calculated.
 
@@ -745,7 +746,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `IntakeRun` | at unlock and after each result, one per vault at a time | Result intake |
 | `KeyChangeRun` | while the vault is open | Relock or re-encrypt in batches |
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
-| `DeletionRun` | every 60 s | Next steps of deletion tasks |
+| `DeletionRun` | every 60 s, and at once after a person deleted a document or an upload | Next steps of deletion tasks |
 | `ObjectPurge` | at the start, then daily; failed writes every 60 s | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
@@ -938,7 +939,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L04 | Memory dropped after a lock | 5 s | - | `vault-service` |
 | L05 | Life of an unlock check | 2 min | `checks.ttl` | `vault-service` |
 | L06 | Age of the Keycloak login for an account deletion without unlock | 5 min | `checks.fresh-login` | `vault-service` |
-| L07 | Waiting time of an account deletion without unlock | 7 days | `retention.deletion-wait` | `vault-service` |
+| L07 | Waiting time of an account deletion without unlock. Less than 1 day stops the start | 7 days | `retention.deletion-wait` | `vault-service` |
 | L08 | Failed unlocks per user | 10 in 10 min, then 429 for 10 min | `checks.max-failed` | `vault-service` |
 | L09 | Unlock methods | exactly 1 active of each kind; max 2 rows of each kind, the second only during a replacement | fixed in the database | `vault-service`, PostgreSQL |
 | L10 | Batch of a key change | 500 rows | `key-change.batch` | `vault-service` |

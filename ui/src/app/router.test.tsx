@@ -48,6 +48,17 @@ vi.mock("./browserPage", { spy: true });
 const ID = "00000000-0000-4000-8000-00000000000a";
 const DOCUMENT = `/documents/${ID}`;
 
+/** P05 shows them in its upload panel. */
+const LIMITS = {
+  fileBytes: 50_000_000,
+  filePages: 200,
+  filesPerUpload: 100,
+  idleSeconds: 1,
+  parallelUploads: 3,
+  totalSeconds: 1,
+  warningSeconds: 1,
+};
+
 /** What each path answers: a whole answer, or its JSON. A missing path is a server without a connection. */
 let answers: Record<string, object>;
 /** The server gets a call of this path and never answers. */
@@ -73,8 +84,10 @@ beforeEach(() => {
   takeReturnPath([]);
   dropStartReason();
   endPageLock();
-  // P02 and P03 ask for the name of the app.
-  answers = { "/api/public-config": { appName: "TEST app", features: [] } };
+  // P02 and P03 ask for the name of the app, and P05 for the limits.
+  answers = {
+    "/api/public-config": { appName: "TEST app", features: [], limits: LIMITS },
+  };
   silent = "";
   calls = [];
   lines = watchConsole();
@@ -119,6 +132,7 @@ const UNLOCK = "Unlock your vault";
 
 // The first load of a file can take longer than a test waits for a heading.
 beforeAll(async () => {
+  await import("./documents/documents");
   await import("./settings/settings");
   await import("./setup/setup");
   await import("./unlock/unlock");
@@ -326,13 +340,12 @@ describe("the shell", () => {
 
   it("comes with the user and stays at a change of the page", async () => {
     user("OPEN");
-    const router = await open("/documents");
+    // A page that asks nothing itself.
+    const router = await open("/activity");
     const main = screen.getByRole("main");
-    await heading("Documents");
+    await heading("Activity");
     const [side] = navigation();
-    expect(side?.querySelector("[aria-current]")?.textContent).toBe(
-      "Documents",
-    );
+    expect(side?.querySelector("[aria-current]")?.textContent).toBe("Activity");
     await act(() => router.navigate("/years"));
     await heading("Years");
     expect(navigation()[0]).toBe(side);

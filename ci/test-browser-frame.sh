@@ -423,7 +423,11 @@ test_full_set() {
   names "No tests found"
   plant_test TEST-normal '[]' 'expect(testInfo.retry).toBe(0);'
   expect "full run: a browser that does not exist" 2 full_set TEST
+  mkdir -p "$copy/e2e/test-results/pictures"
+  touch "$copy/e2e/test-results/pictures/TEST.png"
   expect "full run: good tests" 0 full_set
+  [[ -d $copy/e2e/test-results && ! -e $copy/e2e/test-results/pictures ]] || fail "full run: the pictures of green tests are there"
+  echo "ok   full run: only a red test leaves pictures"
   names "[full-chromium]"
   names "[serial]"
   unstable '[]'

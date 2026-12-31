@@ -738,6 +738,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.step.own_entry": "Ihre Eingabe",
   "ch-zh-tax.step.sum": "Summe",
   "ch-zh-tax.step.subtract": "Differenz",
+  "ch-zh-tax.step.net_salary": "Bruttolohn abzüglich Beiträge",
   "ch-zh-tax.step.min": "Der kleinste dieser Beträge",
   "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
   "ch-zh-tax.note.pension_amount_unusable":

@@ -6,6 +6,8 @@ import { keys, READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { openPeriod } from "../session/openPeriod";
+import { pendingFiles, sendFiles } from "../session/pendingFiles";
+import { contentCalls, fakeUploads } from "../test/fakeUploads";
 import { dropLockReason, readLockReason } from "../session/returnPath";
 import { registerStartReactions } from "./startReactions";
 
@@ -77,6 +79,32 @@ it("login_required drops all data, tells the other tabs once and opens /welcome"
   expect(signal.aborted).toBe(true);
   expect(client.getQueryCache().getAll()).toEqual([]);
   expect(openPage.mock.calls).toEqual([["/welcome"], ["/welcome"]]);
+});
+
+it("login_required at a file drops all files that wait", async () => {
+  fakeUploads();
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(Response.json({ id: "TEST", loginMark: "TEST-mark" })),
+  );
+  const file = new File(["TEST"], "TEST-1.pdf");
+  sendFiles(
+    [1, 2, 3, 4].map(() => ({ file, mediaType: "application/pdf" })),
+    "TEST-mark",
+  );
+  await vi.waitFor(() => {
+    expect(contentCalls()).toHaveLength(3);
+  });
+  contentCalls()[0]?.answer(401, { code: "login_required" });
+  await vi.waitFor(() => {
+    expect(pendingFiles()).toEqual([]);
+  });
+  // Nobody sends the fourth one with the login of the next user.
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(contentCalls().map(({ isOver }) => isOver)).toEqual([
+    true,
+    true,
+    true,
+  ]);
 });
 
 it("another code drops nothing and opens no page", async () => {
