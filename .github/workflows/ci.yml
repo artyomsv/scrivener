@@ -345,7 +345,7 @@ jobs:
           PART: ${{ matrix.part }}
         run: node ci/java-services.mjs record "$PART" >>"$GITHUB_OUTPUT"
       - name: The configuration cache works with Quarkus
-        if: matrix.part == 2
+        if: matrix.part == 3
         run: ci/gradle-base-check.sh quarkus-cache
       - name: Keep the test reports
         if: always()

@@ -227,7 +227,7 @@ The exact list is `ci/changes.paths`. This table and that file change together.
 
 - `ci/java-services.parts` lists packages of `vault-service`, each with its part, 2 or 3. Part 1 runs everything that is not in this list, and the other modules. So a new class or package always runs, without a change here.
 - Each part prints its compiled test classes and those with a result. `java-services-parts` compares them. It is red when a class ran in no part or in more than one, when a part has no test, and when the list names a package twice or one without a test class. It starts from the compiled classes, so it also finds a class that Gradle left out.
-- The check of the configuration cache runs once, in part 2.
+- The check of the configuration cache runs once, in part 3.
 - No part needs more than 12 minutes, 60 % of its limit. When one comes near and another one has room, a package moves. When all are near, first look for waste, then add a part. The list holds the measured seconds.
 
 ### 4.2 `security.yml`
