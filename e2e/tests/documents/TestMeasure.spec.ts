@@ -122,11 +122,13 @@ for (const way of ["Enter", "Space", "virtual"] as const) {
     test.setTimeout(600_000);
     await watch(page);
     let choices = 0;
+    await new UploadService().start(page);
+    await openDocuments(page);
+    // After the page is there: a new page can have a new process, and Firefox forgets the message then.
     page.on("filechooser", () => {
       choices += 1;
     });
-    await new UploadService().start(page);
-    await openDocuments(page);
+    await take(page);
     if (browserName === "chromium") {
       const session = await page.context().newCDPSession(page);
       await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
@@ -174,5 +176,49 @@ for (const way of ["Enter", "Space", "virtual"] as const) {
       await expect(page.getByRole("complementary")).toHaveCount(0);
     }
     console.log(`RESULT person-${way}: ${JSON.stringify(count)}`);
+  });
+}
+
+// Escape after a press on the button, while the panel can still fade in.
+for (const how of ["choice", "plain"] as const) {
+  test(`TEST-escape-${how}`, { tag: "@pr" }, async ({ page }) => {
+    test.setTimeout(600_000);
+    await watch(page);
+    await new UploadService().start(page);
+    await openDocuments(page);
+    page.on("filechooser", () => undefined);
+    let stuck = 0;
+    for (let round = 0; round < ROUNDS; round += 1) {
+      await take(page);
+      const panel = await open(page);
+      if (how === "choice") {
+        await panel.getByRole("button", { name: "Choose files" }).focus();
+        await page.keyboard.press("Enter");
+      }
+      await page.keyboard.press("Escape");
+      const gone = await expect(panel).toHaveCount(0, { timeout: 3000 }).then(() => true, () => false);
+      if (gone) continue;
+      stuck += 1;
+      const state = await page.evaluate(() => {
+        const place = document.querySelector("section[role=complementary]")?.parentElement?.parentElement;
+        return JSON.stringify({
+          attributes: place?.getAttributeNames().filter((name) => name.startsWith("data-")),
+          opacity: place && getComputedStyle(place).opacity,
+          animations: place?.getAnimations().map((a) => [a.playState, String(a.currentTime), a.pending]),
+          active: document.activeElement?.tagName + ":" + document.activeElement?.textContent?.slice(0, 20),
+          visible: document.visibilityState,
+          hasFocus: document.hasFocus(),
+        });
+      });
+      const trail = JSON.stringify(await take(page));
+      await page.keyboard.press("Escape");
+      const second = await expect(panel).toHaveCount(0, { timeout: 3000 }).then(() => true, () => false);
+      if (stuck <= 3) console.log(`STUCK ${how} round ${round} ${state} second Escape closes: ${second}\n  ${trail}`);
+      if (!second) {
+        await page.reload();
+        await openDocuments(page);
+      }
+    }
+    console.log(`RESULT escape-${how}: ${stuck} of ${ROUNDS} stuck`);
   });
 }

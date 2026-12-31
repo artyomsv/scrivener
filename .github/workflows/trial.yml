@@ -45,19 +45,29 @@ jobs:
         run: |
           ca=$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt
           run() { ci/browser-tests.sh "$ca" --project "$PROJECT" --reporter list "$@" || true; }
-          echo "== unheard and person"
+          echo "== person"
           run --workers 2 tests/documents/TestMeasure.spec.ts --grep 'TEST-(unheard|person)'
-          echo "== no delay, quiet machine"
-          run --workers 2 --repeat-each 3 tests/documents/TestMeasure.spec.ts --grep TEST-wire
-          echo "== no delay, busy machine"
+          echo "== escape, quiet"
+          run --workers 2 tests/documents/TestMeasure.spec.ts --grep TEST-escape
+          echo "== escape and person, busy machine"
           for _ in 1 2 3 4; do (while :; do :; done) & done
-          run --workers 4 --repeat-each 12 tests/documents/TestMeasure.spec.ts --grep TEST-wire-old
-          run --workers 4 --repeat-each 4 tests/documents/TestMeasure.spec.ts --grep TEST-wire-new
+          run --workers 4 --repeat-each 4 tests/documents/TestMeasure.spec.ts --grep TEST-escape
+          run --workers 3 tests/documents/TestMeasure.spec.ts --grep TEST-person
           kill $(jobs -p)
-          echo "== all but the input is 50 ms late"
+          keys='the upload panel works with the keyboard only'
+          echo "== all but the input is 50 ms late: the old test"
           echo 50 >/tmp/TRIAL_SLOW
-          run --workers 4 --repeat-each 100 --timeout 15000 --quiet tests/documents/TestOld.spec.ts | grep -vE '^ +(at|[0-9]+ \||\|)' | tail -n 60
-          run --workers 4 --repeat-each 100 tests/documents/TestNew.spec.ts
+          run --workers 4 --repeat-each 100 --timeout 15000 tests/documents/TestOld.spec.ts >"$RUNNER_TEMP/old.log"
+          echo "red tests: $(grep -c '✘' "$RUNNER_TEMP/old.log")"
+          grep -E '^ *Error: ' "$RUNNER_TEMP/old.log" | sort | uniq -c
+          grep -E '^ +> ' "$RUNNER_TEMP/old.log" | sort | uniq -c
+          tail -n 2 "$RUNNER_TEMP/old.log"
+          echo "== the same delay: the new test"
+          run --workers 4 --repeat-each 100 tests/documents/documentsAxe.spec.ts --grep "$keys"
           rm /tmp/TRIAL_SLOW
-          echo "== no delay, 100 times"
-          run --workers 2 --repeat-each 100 tests/documents/TestNew.spec.ts
+          echo "== no delay: the new test"
+          run --workers 2 --repeat-each 100 tests/documents/documentsAxe.spec.ts --grep "$keys"
+          echo "== no delay, busy machine: the new test"
+          for _ in 1 2 3 4; do (while :; do :; done) & done
+          run --workers 4 --repeat-each 100 tests/documents/documentsAxe.spec.ts --grep "$keys"
+          kill $(jobs -p)

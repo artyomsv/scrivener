@@ -17,7 +17,7 @@ const faults = {
     edit(f, "SentBody body, Duration limit)", "SentBody body, Duration limit, java.util.concurrent.atomic.AtomicBoolean lost)");
     edit(f, "        public HttpExecuteResponse call() throws IOException {\n", `        public HttpExecuteResponse call() throws IOException {
             if (lost.compareAndSet(false, true)) {
-                java.util.concurrent.FutureTask<HttpExecuteResponse> work = new java.util.concurrent.FutureTask<>(request::call);
+                java.util.concurrent.FutureTask<HttpExecuteResponse> work = new java.util.concurrent.FutureTask<>(request);
                 Thread.ofPlatform().daemon().start(work);
                 while (true) {
                     try {
@@ -41,7 +41,7 @@ const faults = {
   },
   // The machine stands still for 3 s in the middle of each good upload.
   pause() {
-    edit(test + "SilentStore.java", "        long left = Long.parseLong(length.group(1));\n", "        long left = Long.parseLong(length.group(1));\n        if (now == Way.GOOD) {\n            Thread.sleep(3000);\n        }\n");
+    edit(test + "SilentStore.java", "            left -= step;\n", "            left -= step;\n            if (now == Way.GOOD && left > 2 * STEP && left <= 3 * STEP) {\n                Thread.sleep(3000);\n            }\n");
   },
   person() {
     edit(main + "SentBody.java", "        since = null;\n", "        since = since == null ? System.nanoTime() : since;\n");
