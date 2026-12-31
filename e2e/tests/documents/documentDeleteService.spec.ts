@@ -23,7 +23,7 @@ const ONE_INTERVAL = 15_000 + 2_000;
 
 const CONTENT = `%PDF-1.4 TEST ${"0123456789".repeat(30)}`;
 const LAST =
-  "The file, its text and its values are deleted. Backups keep locked copies for max 35 days, or longer when the backup job stops.";
+  "The file, its text and its values are deleted. Backups keep locked copies for 35 days or more.";
 
 test(
   "FR-10 a TEST- file is uploaded and deleted: it is gone from the list, a second delete says so, a changed document is asked about again, and a second tab loses it within one interval",

@@ -1,4 +1,4 @@
-import type { BrowserContext, Locator, Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../../fixtures/listeners.ts";
 import { VaultPaths } from "../../fixtures/vaultPaths.ts";
 import { openRename } from "../documents/documentList.ts";
@@ -135,10 +135,14 @@ async function expectLocked(page: Page): Promise<void> {
   await expectNowhere(page, NAME);
 }
 
-/** The calls that wait have no page any more. */
-async function end(context: BrowserContext, answer: () => void): Promise<void> {
+/**
+ * The calls that wait have no page any more. The page can also ask for its settings again, and the answer of
+ * the real service then comes after the end of the test: "Fetch response has been disposed", once in 50 runs.
+ */
+async function end(page: Page, answer: () => void): Promise<void> {
   answer();
-  await context.unrouteAll({ behavior: "ignoreErrors" });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.context().unrouteAll({ behavior: "ignoreErrors" });
 }
 
 test(
@@ -162,13 +166,14 @@ test(
     await goTo(page, oldEnd + LONGEST_WAIT + 1_000);
     await expect(field).toHaveValue("CANARY-typed");
     await expect(page).toHaveURL(/\/documents$/);
+    await end(page, answer);
   },
 );
 
 test(
   "the page locks 5 seconds after the new unlock when /api/me never answers",
   TAGS,
-  async ({ page, context }) => {
+  async ({ page }) => {
     test.setTimeout(60_000);
     const { field, openedAt, answer } = await unlockLate(page);
     await goTo(page, openedAt + LONGEST_WAIT - 500);
@@ -176,14 +181,14 @@ test(
     await goTo(page, openedAt + LONGEST_WAIT);
     await expect(field).toHaveCount(0);
     await expectLocked(page);
-    await end(context, answer);
+    await end(page, answer);
   },
 );
 
 test(
   "a lock from another tab empties the page at once, also between a new unlock and the answer of /api/me",
   TAGS,
-  async ({ page, context }) => {
+  async ({ page }) => {
     test.setTimeout(60_000);
     const { field, openedAt, oldEnd, answer } = await unlockLate(page);
     await goTo(page, oldEnd + 100);
@@ -201,6 +206,6 @@ test(
     await goTo(page, openedAt + LONGEST_WAIT + 1_000);
     await expect(field).toHaveCount(0);
     await expectLocked(page);
-    await end(context, answer);
+    await end(page, answer);
   },
 );
