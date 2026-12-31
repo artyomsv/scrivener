@@ -8,12 +8,12 @@ The exact technical contracts (names, tables, paths, states, limits) are in [spe
 
 **Goal of the owner:** if somebody steals the database or the file storage, the data stays encrypted and not readable. The AI may read data for the analysis.
 
-| Approach                                                | How it works                                                                                                            | Result                                                             |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Operator key                                            | The server holds a master key                                                                                           | Rejected. A thief with the server secrets can read all             |
-| **User key, opened on the server (decided 23.12.2026)** | The vault code of the user (D21) makes the unlock key. The server opens the vault in memory only, for one short session | Reaches the goal. Search and AI jobs are simple                    |
-| User key, opened in the browser                         | The server never sees the vault key                                                                                     | Not chosen. A hacked running server sees less, but it is more work |
-| Device only                                             | OCR, search and AI run on the device                                                                                    | Rejected. AI too weak                                              |
+| Approach | How it works | Result |
+|---|---|---|
+| Operator key | The server holds a master key | Rejected. A thief with the server secrets can read all |
+| **User key, opened on the server (decided 23.12.2026)** | The vault code of the user (D21) makes the unlock key. The server opens the vault in memory only, for one short session | Reaches the goal. Search and AI jobs are simple |
+| User key, opened in the browser | The server never sees the vault key | Not chosen. A hacked running server sees less, but it is more work |
+| Device only | OCR, search and AI run on the device | Rejected. AI too weak |
 
 The locks are the same in the second and third approach. So the app can move to the browser approach later without a new data format.
 
@@ -62,15 +62,15 @@ flowchart LR
   GB --> LLM
 ```
 
-| Part                        | Job                                                                                                                                                                 | Technology                        | Existing code                                                                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Web app                     | Upload, unlock, search page, review screens                                                                                                                         | React 19, TypeScript, Vite        | Single origin, session start and test helpers as in `spire-ui`. Content security policy, languages and accessibility are new work |
-| `vault-service`             | Login with Keycloak, vault and keys, records, search, jobs, result intake, citation checker, access log, corpus, return. The browser has only session cookies       | Java 25, Quarkus, Flyway, JDBC    | Login setup and JDBC style as in `spire-orchestrator` (Quarkus OIDC)                                                              |
-| `sandbox-runner`            | Asks for jobs, starts sandboxes, enforces limits, cleans up. No database, no vault key                                                                              | Java 25, Quarkus                  | Rules from `spire-run-worker`, written new                                                                                        |
-| `docproc` image (sandbox A) | Virus scan, parsing, OCR, layout, page images                                                                                                                       | Python, docling, RapidOCR, ClamAV | New image                                                                                                                         |
-| `agent` image (sandbox B)   | Reads values with one fixed AI call; answers questions with a small own tool loop and exactly 5 tools                                                               | Java 25, no shell                 | Client idea from `spire-llm`                                                                                                      |
-| `gateway` image             | Two fixed routes: AI provider and job channel. Adds the AI key, checks each request with a strict schema, counts tokens, stops at the budget                        | Java 25, no framework             | `spire-model-proxy`, adapted                                                                                                      |
-| Storage                     | PostgreSQL 18, S3. Local, test and k3s: SeaweedFS, pinned by digest. Production: the S3 service of the host. Not MinIO ([archived](https://github.com/minio/minio)) |                                   | PostgreSQL as in `deploy/compose.yml` of code-spire; S3 client from `spire-object-store`                                          |
+| Part | Job | Technology | Existing code |
+|---|---|---|---|
+| Web app | Upload, unlock, search page, review screens | React 19, TypeScript, Vite | Single origin, session start and test helpers as in `spire-ui`. Content security policy, languages and accessibility are new work |
+| `vault-service` | Login with Keycloak, vault and keys, records, search, jobs, result intake, citation checker, access log, corpus, return. The browser has only session cookies | Java 25, Quarkus, Flyway, JDBC | Login setup and JDBC style as in `spire-orchestrator` (Quarkus OIDC) |
+| `sandbox-runner` | Asks for jobs, starts sandboxes, enforces limits, cleans up. No database, no vault key | Java 25, Quarkus | Rules from `spire-run-worker`, written new |
+| `docproc` image (sandbox A) | Virus scan, parsing, OCR, layout, page images | Python, docling, RapidOCR, ClamAV | New image |
+| `agent` image (sandbox B) | Reads values with one fixed AI call; answers questions with a small own tool loop and exactly 5 tools | Java 25, no shell | Client idea from `spire-llm` |
+| `gateway` image | Two fixed routes: AI provider and job channel. Adds the AI key, checks each request with a strict schema, counts tokens, stops at the budget | Java 25, no framework | `spire-model-proxy`, adapted |
+| Storage | PostgreSQL 18, S3. Local, test and k3s: SeaweedFS, pinned by digest. Production: the S3 service of the host. Not MinIO ([archived](https://github.com/minio/minio)) | | PostgreSQL as in `deploy/compose.yml` of code-spire; S3 client from `spire-object-store` |
 
 More rules for the images:
 
@@ -81,7 +81,7 @@ More rules for the images:
 
 **Roles:** the Keycloak roles `operator` and `corpus-editor` open an admin area in the same web app. No role gives access to a vault.
 
-**Core and packs (owner, 23.12.2026: later also other documents and other countries).** The core (vault, documents, search, jobs, agent, citations) knows nothing about tax or Switzerland. A _pack_ holds document types, fields, official sources and return rules. The first and only pack in the MVP is "Swiss tax, Zurich". We do not build a plug-in system now; the pack is one separate module, and an architecture test stops the core from using it directly.
+**Core and packs (owner, 23.12.2026: later also other documents and other countries).** The core (vault, documents, search, jobs, agent, citations) knows nothing about tax or Switzerland. A *pack* holds document types, fields, official sources and return rules. The first and only pack in the MVP is "Swiss tax, Zurich". We do not build a plug-in system now; the pack is one separate module, and an architecture test stops the core from using it directly.
 
 **Two differences from code-spire: no Kafka and no event sourcing.** Jobs use a PostgreSQL table. The app is small, and on Kafka readable text could stay.
 
@@ -113,13 +113,13 @@ flowchart TD
 
 **Suite 1** (all with SHA-256; Google Tink in Java and in Python; pinned in the specification):
 
-| Use                                                | Algorithm                                                            |
-| -------------------------------------------------- | -------------------------------------------------------------------- |
+| Use | Algorithm |
+|---|---|
 | Seal the vault key for a method; seal a job packet | HPKE base mode: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM |
-| Records, data keys, job results                    | AES-256-GCM, random 96-bit nonce                                     |
-| Files, output parts of a job                       | AES-GCM-HKDF streaming, SHA-256, parts of 1 MiB                      |
-| Key derivation                                     | HKDF-SHA-256                                                         |
-| Check value, hashes                                | HMAC-SHA-256, SHA-256                                                |
+| Records, data keys, job results | AES-256-GCM, random 96-bit nonce |
+| Files, output parts of a job | AES-GCM-HKDF streaming, SHA-256, parts of 1 MiB |
+| Key derivation | HKDF-SHA-256 |
+| Check value, hashes | HMAC-SHA-256, SHA-256 |
 
 One limit: HPKE with X25519 does not protect against a future large quantum computer. Each sealed value has a suite ID, so the suite can change. The external review decides when (NFR-08).
 
@@ -136,7 +136,7 @@ One limit: HPKE with X25519 does not protect against a future large quantum comp
 
 ### Session: login and unlock
 
-1. The user logs in with Keycloak. Now the app knows _who_ it is. All data is still locked.
+1. The user logs in with Keycloak. Now the app knows *who* it is. All data is still locked.
 2. The app asks for the vault code or the recovery key. The browser makes the unlock key from it and sends it over TLS, as a binary body.
 3. `vault-service` opens the vault key in memory. It makes a random session secret, locks the vault key with it, and puts this locked copy in a PostgreSQL session table with an end time. The browser gets the session secret as a protected cookie.
 4. **Open vault:** `vault-service` holds the vault key and the index in memory until lock or session end. Before each use of the key it reads the session row; if the row is gone or too old, it drops both. The copy in the session table only opens the vault again after a restart, at the next request with the cookie.
@@ -205,7 +205,7 @@ sequenceDiagram
 
 - **Upload:** each file is one request with a raw body, not multipart. The service encrypts the stream in parts of 1 MiB and sends it to S3. A readable file is never written to disk, also not by a proxy in front.
 - Job keys are never in the job table, in Kubernetes Secrets or on disk. The runner never sees the packet, a data key or a readable file.
-- **Base rule:** a job may _start_ only while its vault is open. If the vault is locked before the packet is given out, the job goes to "waiting for unlock" and continues at the next unlock. A job that already has its packet can finish after the lock, because the sandbox already has the keys for its result.
+- **Base rule:** a job may *start* only while its vault is open. If the vault is locked before the packet is given out, the job goes to "waiting for unlock" and continues at the next unlock. A job that already has its packet can finish after the lock, because the sandbox already has the keys for its result.
 - **Open owner decision D14:** may the service finish an import after the vault locks? Until the owner decides, only the base rule applies. The job table and the states need no change for a "yes".
 - **Result secret:** at job creation the service makes a random 256-bit secret and stores it locked with the vault key. Each attempt has its own result key (for the result) and output key (for the output parts): HKDF-SHA-256(result secret, job ID, attempt, use). The check data of a result holds suite, vault ID, job ID, attempt and job type. One result per attempt is accepted. The secret is deleted only after the result was opened and stored.
 - **Result intake:** when the vault is open, now or at the next unlock, `vault-service` opens the result, checks its format, runs the checker, writes the records with new data keys and updates the index. Then it deletes the locked result. Intake can be repeated without double records. Only one intake per vault runs at a time.
@@ -223,13 +223,13 @@ sequenceDiagram
 5. The runner has no right to exec, attach, port-forward, read Secrets or create service account tokens. It checks this at start.
 6. The sandbox checks the TLS certificate of its gateway. The gateway checks the certificates of `vault-service` and of the AI provider.
 
-| Who is hacked                              | What this person can do                                                                                   |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Runner on local Docker                     | All: the Docker socket gives root power on the host. Own machine only                                     |
-| Runner on Kubernetes, before the gate step | Take the token of a job that it starts and get the keys of the documents of that job. Not the vault key   |
-| Runner on Kubernetes, after the gate step  | Stop or repeat jobs. Not read them, as long as the admission policy holds                                 |
-| A sandbox                                  | Read the documents of this one job. Sandbox B can also send text to the AI provider in the permitted form |
-| Node or cluster admin                      | Read everything that is open on this node or in this cluster at that time                                 |
+| Who is hacked | What this person can do |
+|---|---|
+| Runner on local Docker | All: the Docker socket gives root power on the host. Own machine only |
+| Runner on Kubernetes, before the gate step | Take the token of a job that it starts and get the keys of the documents of that job. Not the vault key |
+| Runner on Kubernetes, after the gate step | Stop or repeat jobs. Not read them, as long as the admission policy holds |
+| A sandbox | Read the documents of this one job. Sandbox B can also send text to the AI provider in the permitted form |
+| Node or cluster admin | Read everything that is open on this node or in this cluster at that time |
 
 ## 4.6 Search
 
@@ -248,12 +248,11 @@ Rejected: "blind index" search in the database. It shows which records share the
 **Tools:** `list_documents`, `read_document`, `search_corpus`, `calculate`, `propose`. Exactly these five. All five work on data inside the sandbox. No internet, no shell, no harness program.
 
 **Steps:**
-
 1. The user asks. The app proposes documents from the search (max 50, T). It shows them, the AI provider and its country. The user approves each run; the provider itself also needs a stored consent (FR-71). In the MVP, one run is one question with a fixed set of documents. For more documents, the user starts a new run.
 2. The sandbox gets the text of these documents, read-only, and the official corpus. The question, the canton and the tax year travel inside the sealed packet, so they are not readable in the job table.
 3. The agent answers with a list of statements. Each has a type: tax rule, amount, explanation, unknown.
 4. The sandbox locks the raw result with the result key.
-5. **Checker** (normal code in `vault-service`, at result intake, against the same corpus version that the run used): a _tax rule_ needs a citation from an approved source that is valid for the tax year, and for the canton or the federation. An _amount_ needs a value ID or a `calculate` result. An _explanation_ with a money amount, a percentage or a law article is refused. One refused statement blocks the answer. If no statement is left, the app shows "I do not know".
+5. **Checker** (normal code in `vault-service`, at result intake, against the same corpus version that the run used): a *tax rule* needs a citation from an approved source that is valid for the tax year, and for the canton or the federation. An *amount* needs a value ID or a `calculate` result. An *explanation* with a money amount, a percentage or a law article is refused. One refused statement blocks the answer. If no statement is left, the app shows "I do not know".
 6. The user sees an answer only after the checker passes. A person accepts or rejects proposals.
 
 The checker proves the source text, not that the reading of the law is right. The app says this. The model chooses the type, so a wrong type is still possible; such cases are in the test set (NFR-43).
@@ -270,10 +269,10 @@ The checker proves the source text, not that the reading of the law is right. Th
 
 ### AI provider (biggest privacy choice)
 
-| Option                                        | Good                                                                                                                                                    | Bad                                                                                                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Option | Good | Bad |
+|---|---|---|
 | **Swiss-hosted open model (pick as default)** | Data stays in Switzerland. [Infomaniak](https://www.infomaniak.com/en/hosting/ai-services) says that it stores no queries and supports function calling | Quality for tax analysis not tested. Many models are [marked Beta](https://www.infomaniak.com/en/hosting/ai-services/open-source-models) |
-| Claude (option, user must agree)              | Reference for quality in spike 3                                                                                                                        | [Claude API](https://platform.claude.com/docs/en/manage-claude/data-residency): processing "US" or "global" only, storage US only        |
+| Claude (option, user must agree) | Reference for quality in spike 3 | [Claude API](https://platform.claude.com/docs/en/manage-claude/data-residency): processing "US" or "global" only, storage US only |
 
 More facts on Claude: Opus 5.6 is a model with [30 days of data retention unless the organisation qualifies for an exception](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention). Zero retention for other models needs a contract. On Amazon Bedrock from Zurich, the [region table](https://docs.aws.amazon.com/bedrock/latest/userguide/models-region-compatibility.md) shows only worldwide routing for Opus 5.6 and Sonnet 5.6; some older models such as [Sonnet 5](https://docs.aws.eu/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-5.html) have EU routing. These tables change; check again.
 
@@ -285,22 +284,22 @@ The app has one small interface for AI providers, so the choice can change. The 
 
 **We copy a small part of the code and adapt it. We do not depend on its modules.** They are not published as Maven packages, and their interfaces are made for Git work (clone, build, publish). Each copied file gets a note with source path and commit.
 
-| Take                                                                                                       | Licence there | Change needed                                                                                                                                                                                                                                                                                                                        |
-| ---------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `spire-model-proxy`                                                                                        | FSL-1.1-ALv2  | Becomes the gateway. It checks method, path and size and adds the key. New: check of the request body, token counting, budget, job channel. The Swiss provider needs only configuration (address, path, Bearer key)                                                                                                                  |
-| `spire-runtime-docker`, `spire-runtime-k8s`: isolated networks, pod security, cluster self-check, clean-up | Apache-2.0    | Only the helper classes. One work container and one gateway instead of clone, agent and publisher. New: input over the job channel (`UnitInputs` is text only, max 1 MiB, and travels as a Kubernetes Secret), every writable folder in memory with a limit, read-only root file system, no swap, a runtime class setting for gVisor |
-| Network probe ("seal") in `spire-publisher`                                                                | FSL-1.1-ALv2  | Proves before the work starts that forbidden targets are blocked and one permitted target answers                                                                                                                                                                                                                                    |
-| `spire-object-store`                                                                                       | Apache-2.0    | S3 client with address checks and a test server. New: streaming, list, object lock. It refuses loopback addresses                                                                                                                                                                                                                    |
-| `spire-secrets`                                                                                            | Apache-2.0    | `SecretScrub` removes secrets that it knows; the log filter is in `spire-run-worker` (FSL). Use both only in the runner. They do not remove document content, so NFR-62 is new work. `SealedEnvelope` uses RSA-OAEP, not HPKE, and is for small secrets; not used                                                                    |
-| `spire-orchestrator`: login setup, claim and lease SQL, JDBC style                                         | FSL-1.1-ALv2  | Patterns and small classes only                                                                                                                                                                                                                                                                                                      |
-| `spire-arch`                                                                                               | Apache-2.0    | The method (source files read as text) and the helper. Our rules are new; there is no rule about SQL there                                                                                                                                                                                                                           |
-| `spire-ui`                                                                                                 | FSL-1.1-ALv2  | One origin, session start, query rules, test helpers. Not the look                                                                                                                                                                                                                                                                   |
-| `spire-harness` and adapters                                                                               | Apache-2.0    | Ideas only. The adapters speak the OpenAI Responses format and the Anthropic Messages format, not chat completions                                                                                                                                                                                                                   |
+| Take | Licence there | Change needed |
+|---|---|---|
+| `spire-model-proxy` | FSL-1.1-ALv2 | Becomes the gateway. It checks method, path and size and adds the key. New: check of the request body, token counting, budget, job channel. The Swiss provider needs only configuration (address, path, Bearer key) |
+| `spire-runtime-docker`, `spire-runtime-k8s`: isolated networks, pod security, cluster self-check, clean-up | Apache-2.0 | Only the helper classes. One work container and one gateway instead of clone, agent and publisher. New: input over the job channel (`UnitInputs` is text only, max 1 MiB, and travels as a Kubernetes Secret), every writable folder in memory with a limit, read-only root file system, no swap, a runtime class setting for gVisor |
+| Network probe ("seal") in `spire-publisher` | FSL-1.1-ALv2 | Proves before the work starts that forbidden targets are blocked and one permitted target answers |
+| `spire-object-store` | Apache-2.0 | S3 client with address checks and a test server. New: streaming, list, object lock. It refuses loopback addresses |
+| `spire-secrets` | Apache-2.0 | `SecretScrub` removes secrets that it knows; the log filter is in `spire-run-worker` (FSL). Use both only in the runner. They do not remove document content, so NFR-62 is new work. `SealedEnvelope` uses RSA-OAEP, not HPKE, and is for small secrets; not used |
+| `spire-orchestrator`: login setup, claim and lease SQL, JDBC style | FSL-1.1-ALv2 | Patterns and small classes only |
+| `spire-arch` | Apache-2.0 | The method (source files read as text) and the helper. Our rules are new; there is no rule about SQL there |
+| `spire-ui` | FSL-1.1-ALv2 | One origin, session start, query rules, test helpers. Not the look |
+| `spire-harness` and adapters | Apache-2.0 | Ideas only. The adapters speak the OpenAI Responses format and the Anthropic Messages format, not chat completions |
 
-| Do not take                                                                      | Why                                                                |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `spire-encryption`                                                               | It is made for a key that the operator holds. This breaks our rule |
-| Orchestrator as a base, Kafka flow, event store, code-spire as a running service | Made for one trusted team and Git; readable data on Kafka          |
+| Do not take | Why |
+|---|---|
+| `spire-encryption` | It is made for a key that the operator holds. This breaks our rule |
+| Orchestrator as a base, Kafka flow, event store, code-spire as a running service | Made for one trusted team and Git; readable data on Kafka |
 
 The owner holds the copyright of code-spire. Before a file is copied, its author history is checked.
 
@@ -328,41 +327,41 @@ Rules for the second wall:
 
 "Readable" means: a thief of the database can read it. **This is the only list of readable fields.** A CI test compares the database columns with it.
 
-| Record                                                | Readable                                                                                                                                                                                                                                                   | Locked                                                                                                                                                                   |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| User                                                  | `sub`, random log ID, UI language, monthly AI limit, account state, times                                                                                                                                                                                  | (nothing)                                                                                                                                                                |
-| Vault                                                 | ID, owner `sub`, state, version, key epoch, check value of the method list, last key number, times                                                                                                                                                         | Name, people, canton                                                                                                                                                     |
-| Unlock method                                         | ID, vault ID, type, state, public key, sealed vault key, epoch, times                                                                                                                                                                                      | Label, key number of the recovery key                                                                                                                                    |
-| Old vault key, key change                             | Vault ID, epochs, kind, state, progress, place where it continues, times                                                                                                                                                                                   | The old key                                                                                                                                                              |
-| Data key                                              | ID, vault ID, record type, record ID, part, record version, epoch, format version                                                                                                                                                                          | The key                                                                                                                                                                  |
-| Vault session                                         | Lookup ID, session ID, `sub`, Keycloak session ID, vault ID, epoch, times, device type                                                                                                                                                                     | Vault key                                                                                                                                                                |
-| Unlock check                                          | ID, `sub`, Keycloak session ID, vault ID, purpose, method ID, state, times                                                                                                                                                                                 | (nothing)                                                                                                                                                                |
-| Stored object                                         | ID, vault ID, random object name, owner record type and ID, kind, padded size, format version, state, times                                                                                                                                                | The file                                                                                                                                                                 |
-| Upload                                                | ID, vault ID, version, format version, times                                                                                                                                                                                                               | Name, type, page count, file hash, reading state                                                                                                                         |
-| Page set                                              | ID, vault ID, upload ID, number, version, format version, times                                                                                                                                                                                            | Text, layout, list of page images                                                                                                                                        |
-| Document                                              | ID, vault ID, upload ID, version, format version, times                                                                                                                                                                                                    | Pages, name, type, year, person, issuer, duplicate marks                                                                                                                 |
-| Value set (one record holds all values of a document) | ID, vault ID, document ID, version, format version, time                                                                                                                                                                                                   | Fields, amounts, source places, status, who checked                                                                                                                      |
-| Split plan                                            | ID, vault ID, upload ID, version, format version, times                                                                                                                                                                                                    | Page ranges, decision                                                                                                                                                    |
-| Search index                                          | Vault ID, version, format version, padded size, time                                                                                                                                                                                                       | File list, all words                                                                                                                                                     |
-| Job                                                   | ID, vault ID, type, state, attempt, tries, times, lease data, error code, tokens, cost, reserved cost, consent ID, epoch, format version                                                                                                                   | Document IDs, question, parameters, result secret                                                                                                                        |
-| Job attempt                                           | Vault ID, job ID, attempt, runner ID, hash of the job token, public key, pod ID, times, end code, token counts                                                                                                                                             | (nothing)                                                                                                                                                                |
-| Job result                                            | Vault ID, job ID, attempt, object IDs, time                                                                                                                                                                                                                | The result (a stored object, not a column)                                                                                                                               |
-| Consent                                               | ID, `sub`, vault ID, provider, model group, country, purpose, retention class, text version, time given, time taken back                                                                                                                                   | (nothing)                                                                                                                                                                |
-| AI use                                                | `sub`, month, tokens, cost, reserved cost                                                                                                                                                                                                                  | (nothing)                                                                                                                                                                |
-| Agent run                                             | ID, vault ID, job ID, version, format version, times                                                                                                                                                                                                       | Question, document IDs, answer, state                                                                                                                                    |
-| Proposal, open question                               | ID, vault ID, run ID, version, format version, times                                                                                                                                                                                                       | Content, decision                                                                                                                                                        |
-| Period (a year)                                       | ID, vault ID, version, format version, times                                                                                                                                                                                                               | Year, pack, checklist                                                                                                                                                    |
-| Return                                                | ID, vault ID, period ID, version, format version, times                                                                                                                                                                                                    | Fields, calculations, state                                                                                                                                              |
-| Frozen return                                         | ID, vault ID, return ID, format version, time                                                                                                                                                                                                              | Frozen copy, receipt                                                                                                                                                     |
-| Deletion task                                         | ID, vault ID, `sub`, target type and ID, step, state, times                                                                                                                                                                                                | (nothing)                                                                                                                                                                |
-| Idempotency key                                       | `sub`, hash of the key, check value of the request, route name, record ID, end time                                                                                                                                                                        | (nothing)                                                                                                                                                                |
-| Mail queue (later)                                    | ID, `sub`, message code, state, times                                                                                                                                                                                                                      | (nothing)                                                                                                                                                                |
-| Installation                                          | ID, one row, time of the marker, server of the ID, stop of a deletion, number of files that a person permitted, time of the last count of the bucket, number of files without a row                                                                        | (nothing)                                                                                                                                                                |
-| File without a row                                    | Random name of the file, time since its row is missing                                                                                                                                                                                                     | (nothing)                                                                                                                                                                |
-| Runner state                                          | Runner ID, version, times, age of the virus signatures, number of sandboxes                                                                                                                                                                                | (nothing)                                                                                                                                                                |
-| Access log                                            | Number, time, random log ID of the user, action, reason of a lock, record ID, session ID                                                                                                                                                                   | (no content)                                                                                                                                                             |
-| Corpus                                                | All: it is public. Also who approved and when                                                                                                                                                                                                              | The approval signs the file hash and all fields of FR-51. The signing key is a server secret. It protects against a changed database, not against a stolen server secret |
-| Login account (Keycloak)                              | Name, login name, email, key and name of the second factor, times of the logins, network address, first and last use of an open login, browser, operating system, kind of device. Not vault data, but a thief sees who uses the app, and with which device | (nothing). Of the password, Keycloak stores only a hash                                                                                                                  |
+| Record | Readable | Locked |
+|---|---|---|
+| User | `sub`, random log ID, UI language, monthly AI limit, account state, times | (nothing) |
+| Vault | ID, owner `sub`, state, version, key epoch, check value of the method list, last key number, times | Name, people, canton |
+| Unlock method | ID, vault ID, type, state, public key, sealed vault key, epoch, times | Label, key number of the recovery key |
+| Old vault key, key change | Vault ID, epochs, kind, state, progress, place where it continues, times | The old key |
+| Data key | ID, vault ID, record type, record ID, part, record version, epoch, format version | The key |
+| Vault session | Lookup ID, session ID, `sub`, Keycloak session ID, vault ID, epoch, times, device type | Vault key |
+| Unlock check | ID, `sub`, Keycloak session ID, vault ID, purpose, method ID, state, times | (nothing) |
+| Stored object | ID, vault ID, random object name, owner record type and ID, kind, padded size, format version, state, times | The file |
+| Upload | ID, vault ID, version, format version, times | Name, type, page count, file hash, reading state |
+| Page set | ID, vault ID, upload ID, number, version, format version, times | Text, layout, list of page images |
+| Document | ID, vault ID, upload ID, version, format version, times | Pages, name, type, year, person, issuer, duplicate marks |
+| Value set (one record holds all values of a document) | ID, vault ID, document ID, version, format version, time | Fields, amounts, source places, status, who checked |
+| Split plan | ID, vault ID, upload ID, version, format version, times | Page ranges, decision |
+| Search index | Vault ID, version, format version, padded size, time | File list, all words |
+| Job | ID, vault ID, type, state, attempt, tries, times, lease data, error code, tokens, cost, reserved cost, consent ID, epoch, format version | Document IDs, question, parameters, result secret |
+| Job attempt | Vault ID, job ID, attempt, runner ID, hash of the job token, public key, pod ID, times, end code, token counts | (nothing) |
+| Job result | Vault ID, job ID, attempt, object IDs, time | The result (a stored object, not a column) |
+| Consent | ID, `sub`, vault ID, provider, model group, country, purpose, retention class, text version, time given, time taken back | (nothing) |
+| AI use | `sub`, month, tokens, cost, reserved cost | (nothing) |
+| Agent run | ID, vault ID, job ID, version, format version, times | Question, document IDs, answer, state |
+| Proposal, open question | ID, vault ID, run ID, version, format version, times | Content, decision |
+| Period (a year) | ID, vault ID, version, format version, times | Year, pack, checklist |
+| Return | ID, vault ID, period ID, version, format version, times | Fields, calculations, state |
+| Frozen return | ID, vault ID, return ID, format version, time | Frozen copy, receipt |
+| Deletion task | ID, vault ID, `sub`, target type and ID, step, state, times | (nothing) |
+| Idempotency key | `sub`, hash of the key, check value of the request, route name, record ID, end time | (nothing) |
+| Mail queue (later) | ID, `sub`, message code, state, times | (nothing) |
+| Installation | ID, one row, time of the marker, server of the ID, stop of a deletion, number of files that a person permitted, time of the last count of the bucket, number of files without a row | (nothing) |
+| File without a row | Random name of the file, time since its row is missing | (nothing) |
+| Runner state | Runner ID, version, times, age of the virus signatures, number of sandboxes | (nothing) |
+| Access log | Number, time, random log ID of the user, action, reason of a lock, record ID, session ID | (no content) |
+| Corpus | All: it is public. Also who approved and when | The approval signs the file hash and all fields of FR-51. The signing key is a server secret. It protects against a changed database, not against a stolen server secret |
+| Login account (Keycloak) | Name, login name, email, key and name of the second factor, times of the logins, network address, first and last use of an open login, browser, operating system, kind of device. Not vault data, but a thief sees who uses the app, and with which device | (nothing). Of the password, Keycloak stores only a hash |
 
 Rules:
 
@@ -372,14 +371,14 @@ Rules:
 
 ## 4.10 Where it runs
 
-| Stage                                                    | Use                                            | Note                                                                                                                                                                                                                                                                  |
-| -------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Local Docker                                             | Development                                    | The runner with the Docker socket has root power on the host: own machine only                                                                                                                                                                                        |
-| Local Kubernetes                                         | Test of network rules and sandbox              | `TEST-` data only                                                                                                                                                                                                                                                     |
-| Self-hosted cluster (k3s), `test`                        | Test system                                    | `TEST-` data only. gVisor on the nodes, with its overlay set to `none` or `memory`                                                                                                                                                                                    |
-| Self-hosted cluster (k3s), `owner`                       | First production system, own data of the owner | Separate namespace, database, bucket and secrets. A home is hard to certify: ISO 27001 also asks for physical security                                                                                                                                                |
-| **Swiss cloud with certificates (pick for other users)** | Production                                     | Example: [Exoscale](https://community.exoscale.com/platform/compliance/) lists ISO 27001, 27017 and 27018, and zones in Zurich and Geneva. Its services per zone, prices and gVisor support are not checked. Fallback for gVisor: k3s on virtual machines of the host |
-| DOKS                                                     | Not the first choice for production            | [No Swiss region](https://docs.digitalocean.com/platform/regional-availability/), nearest is Frankfurt. Lists [ISO 27001 for the Frankfurt building](https://digitalocean.com/trust/certification-reports); no 27017 or 27018 was found                               |
+| Stage | Use | Note |
+|---|---|---|
+| Local Docker | Development | The runner with the Docker socket has root power on the host: own machine only |
+| Local Kubernetes | Test of network rules and sandbox | `TEST-` data only |
+| Self-hosted cluster (k3s), `test` | Test system | `TEST-` data only. gVisor on the nodes, with its overlay set to `none` or `memory` |
+| Self-hosted cluster (k3s), `owner` | First production system, own data of the owner | Separate namespace, database, bucket and secrets. A home is hard to certify: ISO 27001 also asks for physical security |
+| **Swiss cloud with certificates (pick for other users)** | Production | Example: [Exoscale](https://community.exoscale.com/platform/compliance/) lists ISO 27001, 27017 and 27018, and zones in Zurich and Geneva. Its services per zone, prices and gVisor support are not checked. Fallback for gVisor: k3s on virtual machines of the host |
+| DOKS | Not the first choice for production | [No Swiss region](https://docs.digitalocean.com/platform/regional-availability/), nearest is Frankfurt. Lists [ISO 27001 for the Frankfurt building](https://digitalocean.com/trust/certification-reports); no 27017 or 27018 was found |
 
 Each stage: default-deny network rules in every namespace, own namespace for sandboxes, no swap, no core dumps, encrypted disks. The app uses only standard Kubernetes, PostgreSQL and S3, so the host can change.
 
@@ -391,40 +390,40 @@ Container images are public packages on `ghcr.io` (D16). They are checked for se
 
 A spike is a small throwaway test.
 
-| No. | Question                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Stop sign                                                                                                                                                                     |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Do the vault code and the recovery key work on your real devices and browsers? First result (23.12.2026): a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Tink, the strict CSP and the key derivation passed in CI. Still to test by hand: the same code on two devices, the key derivation on a phone, other password apps, Firefox, Android, saving a new code over an old one. Results and tested devices: [record](spikes/spike-1-vault-code.md)                                                               | If a password app does not fill in the code: the user pastes or types it. If the key derivation fails in a main browser: stop. No passphrase chosen by a person; NFR-03 stays |
-| 2   | Can OCR run in a locked sandbox, with sealed keys, memory-only disk, in acceptable time? Compare Tesseract, RapidOCR and EasyOCR on German scans: time per page, memory, wrong digits, with and without gVisor. Measure the virus scan. Java seals and Python opens, and the other way round. Check the temporary files of each tool. Measure index size and opening time for 25,000 pages. First result (25.12.2026): RapidOCR is chosen, 7 s per page on an empty machine, up to 21 s on a busy one, and 1.7 GiB ([record](spikes/spike-2-ocr.md)). Open: gVisor and the target host | If not: more hardware, or OCR on the device                                                                                                                                   |
-| 3   | Which AI model reads Swiss tax papers and cites rules correctly? First prove a loop with tool calls against the Swiss endpoint through the gateway. Test list: Mistral-Small-4-119B, Ministral-3-14B, Apertus-v1.5-70B (Beta), and one Claude model as reference (official samples only). Test text and page image separately                                                                                                                                                                                                                                                          | If Swiss-hosted models fail: Claude with consent. Pass marks: NFR-41 and NFR-42. Use official samples only (decision of 24.12.2026, part 06, section 18.1)                    |
+| No. | Question | Stop sign |
+|---|---|---|
+| 1 | Do the vault code and the recovery key work on your real devices and browsers? First result (23.12.2026): a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Tink, the strict CSP and the key derivation passed in CI. Still to test by hand: the same code on two devices, the key derivation on a phone, other password apps, Firefox, Android, saving a new code over an old one. Results and tested devices: [record](spikes/spike-1-vault-code.md) | If a password app does not fill in the code: the user pastes or types it. If the key derivation fails in a main browser: stop. No passphrase chosen by a person; NFR-03 stays |
+| 2 | Can OCR run in a locked sandbox, with sealed keys, memory-only disk, in acceptable time? Compare Tesseract, RapidOCR and EasyOCR on German scans: time per page, memory, wrong digits, with and without gVisor. Measure the virus scan. Java seals and Python opens, and the other way round. Check the temporary files of each tool. Measure index size and opening time for 25,000 pages. First result (25.12.2026): RapidOCR is chosen, 7 s per page on an empty machine, up to 21 s on a busy one, and 1.7 GiB ([record](spikes/spike-2-ocr.md)). Open: gVisor and the target host | If not: more hardware, or OCR on the device |
+| 3 | Which AI model reads Swiss tax papers and cites rules correctly? First prove a loop with tool calls against the Swiss endpoint through the gateway. Test list: Mistral-Small-4-119B, Ministral-3-14B, Apertus-v1.5-70B (Beta), and one Claude model as reference (official samples only). Test text and page image separately | If Swiss-hosted models fail: Claude with consent. Pass marks: NFR-41 and NFR-42. Use official samples only (decision of 24.12.2026, part 06, section 18.1) |
 
 ## 4.12 Build order (after approval)
 
 Small steps. Each step lists its requirements and one done check in its GitHub issue.
 
-| Step | Content                                                                                                                                                                                                                                                |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1    | Spikes 1 to 3                                                                                                                                                                                                                                          |
-| 2a   | Project skeleton, CI, local Docker, log rules, policy folder, design tokens from the approved brand book                                                                                                                                               |
-| 2b   | Keycloak login, DAO, row-level security, isolation test (NFR-14)                                                                                                                                                                                       |
-| 2c   | Vault, vault code, recovery key, first run, session, lock                                                                                                                                                                                              |
-| 2d   | Upload, list, view, delete for PDF, JPEG and PNG                                                                                                                                                                                                       |
-| 2e   | Access log, change of unlock methods, key change                                                                                                                                                                                                       |
-| 2f   | Export, account deletion, backup and restore test                                                                                                                                                                                                      |
-| 3a   | Job table, sandbox, gateway with job channel, scan-only job, job states, operator page. gVisor runs on the k3s test cluster                                                                                                                            |
-| 3b   | OCR and text view                                                                                                                                                                                                                                      |
-| 3c   | Search, filters, document list                                                                                                                                                                                                                         |
-| 3d   | Gateway with AI route, consent, cost limit                                                                                                                                                                                                             |
-| 3e   | Values and review screen                                                                                                                                                                                                                               |
-| 3f   | Split and duplicates                                                                                                                                                                                                                                   |
-| 4a   | Corpus import and approval                                                                                                                                                                                                                             |
-| 4b   | Agent run, citations, checker                                                                                                                                                                                                                          |
-| 4c   | Checklist and year overview                                                                                                                                                                                                                            |
-| 4d   | Year analysis and open questions                                                                                                                                                                                                                       |
-| 5a   | Return fields and calculations                                                                                                                                                                                                                         |
-| 5b   | Fill guide                                                                                                                                                                                                                                             |
-| 5c   | Attachments and frozen copy. _MVP is complete here. Only the owner uses it until now_                                                                                                                                                                  |
-| 6    | **Gate:** external crypto review, data protection impact assessment, gVisor or Kata, proof of the sandbox (4.5), "lost or stolen" key change, write-once log copy, lawyer, Swiss host. **Then** the first invited household. See compliance.md for ISO |
-| 7    | **Later:** partner access, eCH-0119 export, electronic filing, more cantons                                                                                                                                                                            |
+| Step | Content |
+|---|---|
+| 1 | Spikes 1 to 3 |
+| 2a | Project skeleton, CI, local Docker, log rules, policy folder, design tokens from the approved brand book |
+| 2b | Keycloak login, DAO, row-level security, isolation test (NFR-14) |
+| 2c | Vault, vault code, recovery key, first run, session, lock |
+| 2d | Upload, list, view, delete for PDF, JPEG and PNG |
+| 2e | Access log, change of unlock methods, key change |
+| 2f | Export, account deletion, backup and restore test |
+| 3a | Job table, sandbox, gateway with job channel, scan-only job, job states, operator page. gVisor runs on the k3s test cluster |
+| 3b | OCR and text view |
+| 3c | Search, filters, document list |
+| 3d | Gateway with AI route, consent, cost limit |
+| 3e | Values and review screen |
+| 3f | Split and duplicates |
+| 4a | Corpus import and approval |
+| 4b | Agent run, citations, checker |
+| 4c | Checklist and year overview |
+| 4d | Year analysis and open questions |
+| 5a | Return fields and calculations |
+| 5b | Fill guide |
+| 5c | Attachments and frozen copy. *MVP is complete here. Only the owner uses it until now* |
+| 6 | **Gate:** external crypto review, data protection impact assessment, gVisor or Kata, proof of the sandbox (4.5), "lost or stolen" key change, write-once log copy, lawyer, Swiss host. **Then** the first invited household. See compliance.md for ISO |
+| 7 | **Later:** partner access, eCH-0119 export, electronic filing, more cantons |
 
 **Until 2f is done and D6 is decided, the app holds only `TEST-` data.**
 

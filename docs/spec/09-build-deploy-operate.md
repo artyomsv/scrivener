@@ -78,13 +78,13 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 
 The commit ID has 64 characters, not 40. Consequences:
 
-| Topic                                                              | Rule                                                                                                                                                 |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tools with an own Git library                                      | They may not know SHA-256 repositories. Example: tools on JGit. Not verified. So no Gradle plugin reads Git, and Spotless does not use `ratchetFrom` |
-| Version in the build                                               | It comes in as `-PdocvaultVersion`, never from a Git plugin                                                                                          |
-| Short commit ID                                                    | The first 12 characters. No script expects a length of 40                                                                                            |
-| Actions of other projects                                          | Still pinned to the 40-character commit ID of _their_ repository                                                                                     |
-| `actions/checkout`, Dependabot, CodeQL, Semgrep baseline, gitleaks | Not verified with a SHA-256 repository. Slice B01 tests them first. If a tool fails, its check runs on a plain file export (`git archive`)           |
+| Topic | Rule |
+|---|---|
+| Tools with an own Git library | They may not know SHA-256 repositories. Example: tools on JGit. Not verified. So no Gradle plugin reads Git, and Spotless does not use `ratchetFrom` |
+| Version in the build | It comes in as `-PdocvaultVersion`, never from a Git plugin |
+| Short commit ID | The first 12 characters. No script expects a length of 40 |
+| Actions of other projects | Still pinned to the 40-character commit ID of *their* repository |
+| `actions/checkout`, Dependabot, CodeQL, Semgrep baseline, gitleaks | Not verified with a SHA-256 repository. Slice B01 tests them first. If a tool fails, its check runs on a plain file export (`git archive`) |
 
 ---
 
@@ -157,19 +157,19 @@ val forcedVersions: List<Forced> = listOf(
 )
 ```
 
-Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version _down_. T-ARC-17 also fails when a library of the catalogue is in the lock files only with another version: the BOM of Quarkus and an old force win over the catalogue without a message.
+Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*. T-ARC-17 also fails when a library of the catalogue is in the lock files only with another version: the BOM of Quarkus and an old force win over the catalogue without a message.
 
 The list is for the modules. A library that only the plugins of `build-logic` load gets its newer version from a constraint in `build-logic/build.gradle.kts`. A constraint never keeps a version down.
 
 ### 3.3 Convention plugins
 
-| Plugin                     | Used by                                                                                                                               | Content                                                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `docvault.java-base`       | all Java modules                                                                                                                      | Toolchain 25, UTF-8, `-Xlint:all -Werror`, Error Prone, Spotless, locking, repeatable archives (no time stamps, fixed order) |
-| `docvault.java-library`    | `vault-crypto`, `job-contract`, `pack-api`, `pack-ch-zh-tax`, `text-index`, `sandbox-api`, `sandbox-docker`, `sandbox-k8s`, `fake-ai` | `java-library`, `api` and `implementation` kept apart                                                                        |
-| `docvault.java-program`    | `gateway`, `agent`, `sandbox-probe`                                                                                                   | `application`, `installDist`, fixed start options                                                                            |
-| `docvault.quarkus-service` | `vault-service`, `sandbox-runner`                                                                                                     | Quarkus BOM, Quarkus plugin, no Dev Services for Keycloak, test profile                                                      |
-| `docvault.test-tier`       | all modules with tests                                                                                                                | Tier of the module, JUnit, the annotation `@Covers` of `arch`, report path, `failOnNoDiscoveredTests`                        |
+| Plugin | Used by | Content |
+|---|---|---|
+| `docvault.java-base` | all Java modules | Toolchain 25, UTF-8, `-Xlint:all -Werror`, Error Prone, Spotless, locking, repeatable archives (no time stamps, fixed order) |
+| `docvault.java-library` | `vault-crypto`, `job-contract`, `pack-api`, `pack-ch-zh-tax`, `text-index`, `sandbox-api`, `sandbox-docker`, `sandbox-k8s`, `fake-ai` | `java-library`, `api` and `implementation` kept apart |
+| `docvault.java-program` | `gateway`, `agent`, `sandbox-probe` | `application`, `installDist`, fixed start options |
+| `docvault.quarkus-service` | `vault-service`, `sandbox-runner` | Quarkus BOM, Quarkus plugin, no Dev Services for Keycloak, test profile |
+| `docvault.test-tier` | all modules with tests | Tier of the module, JUnit, the annotation `@Covers` of `arch`, report path, `failOnNoDiscoveredTests` |
 
 A module file then holds only its name, its tier and its dependencies:
 
@@ -186,12 +186,12 @@ If `-Werror` stops because of a warning in generated code or in a foreign annota
 
 ### 3.4 Test tasks
 
-| Task             | Rule                                                                         | Needs         |
-| ---------------- | ---------------------------------------------------------------------------- | ------------- |
-| `testFast`       | The test starts nothing                                                      | JVM           |
-| `testServices`   | The test starts what it needs (Testcontainers, containers of the Docker arm) | Docker        |
-| `testKubernetes` | The test gets a cluster                                                      | kind          |
-| `testStack`      | The test gets a running stack                                                | compose stack |
+| Task | Rule | Needs |
+|---|---|---|
+| `testFast` | The test starts nothing | JVM |
+| `testServices` | The test starts what it needs (Testcontainers, containers of the Docker arm) | Docker |
+| `testKubernetes` | The test gets a cluster | kind |
+| `testStack` | The test gets a running stack | compose stack |
 
 A module names its tier. Test T-ARC-16 fails if a module with tests has none. `build-logic` makes the tiers and cannot use them; `:build-logic:check` runs its tests. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
 
@@ -199,15 +199,15 @@ A module names its tier. Test T-ARC-16 fails if a module with tests has none. `b
 
 ## 4. Code style
 
-| Language                              | Format                                                                                                         | Static checks                                                            |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Java                                  | google-java-format in AOSP style (4 spaces) through Spotless. Support for Java 25: check when the build starts | `-Xlint:all -Werror`, Error Prone                                        |
-| Kotlin of `build-logic`               | ktfmt in Google style (2 spaces) through Spotless                                                              | Warnings are errors                                                      |
-| TypeScript, CSS, JSON, YAML, Markdown | Prettier, 2 spaces                                                                                             | ESLint with rules for types, React hooks and accessibility; `tsc` strict |
-| Python                                | Ruff format                                                                                                    | Ruff lint, mypy strict (T)                                               |
-| Shell                                 | `shfmt`, 2 spaces                                                                                              | ShellCheck                                                               |
-| SQL                                   | by hand: one clause per line                                                                                   | Migration test against PostgreSQL                                        |
-| Dockerfile, workflows, chart          | -                                                                                                              | hadolint, actionlint, zizmor, kubeconform                                |
+| Language | Format | Static checks |
+|---|---|---|
+| Java | google-java-format in AOSP style (4 spaces) through Spotless. Support for Java 25: check when the build starts | `-Xlint:all -Werror`, Error Prone |
+| Kotlin of `build-logic` | ktfmt in Google style (2 spaces) through Spotless | Warnings are errors |
+| TypeScript, CSS, JSON, YAML, Markdown | Prettier, 2 spaces | ESLint with rules for types, React hooks and accessibility; `tsc` strict |
+| Python | Ruff format | Ruff lint, mypy strict (T) |
+| Shell | `shfmt`, 2 spaces | ShellCheck |
+| SQL | by hand: one clause per line | Migration test against PostgreSQL |
+| Dockerfile, workflows, chart | - | hadolint, actionlint, zizmor, kubeconform |
 
 Two things are not checked by Prettier: `design/`, which is a reference, and Markdown, until one own pull request formats all pages at once.
 
@@ -216,7 +216,7 @@ Rules that a tool or `arch` checks:
 - No `var` in Java. No Lombok. Explicit types (T-ARC-31).
 - A class has max 300 lines, a method max 40 lines (T), counted from the line of its name to its last bracket (T-ARC-32). An exception is a line in a list with a reason. An exception that is not used any more fails.
 - No boolean parameter that switches a mode in public methods (T-ARC-33). The rule reports each boolean parameter; one that is only a value gets an exception.
-- Text comments say _why_, in simple English.
+- Text comments say *why*, in simple English.
 - Every guard has a test that fails without the guard.
 
 Local hook: `ci/hooks/pre-commit`, switched on with `git config core.hooksPath ci/hooks`. It runs the secret scan and the file guard on the staged files. If a file in `changelog.d/` is staged, it also checks the staged fragments (part 11, section 8.3). CI stays the real gate, because a hook can be skipped.
@@ -244,37 +244,37 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 ### 5.2 Workflows one by one
 
-| Workflow               | Trigger                                                                                   | Jobs                                                                                                                                                                                                 | Time limit (T)                    |
-| ---------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `ci.yml`               | pull request, push to `master`, nightly, by hand                                          | `static`, `self-tests-checks`, `self-tests-runs`, `self-tests-release`, `java-fast`, `java-services`, `java-services-parts`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `gate` | 20 min, `dependency-files` 25 min |
-| `security.yml`         | pull request, push to `master`, weekly                                                    | one job, `security gate`, with one step per scan (part 11, section 4.2)                                                                                                                              | 10 min                            |
-| `codeql.yml`           | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language                                                                                                                                                                  | 30 min                            |
-| `images.yml`           | pull request, push to `master`, nightly, by hand                                          | `image-checks`, `browser-set`, `component-page`, `changes`, `browser-repeat`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate`                   | 20 min                            |
-| `cluster.yml`          | pull request (filter: chart, foreign images, tools)                                       | one job, `cluster gate` (part 11, section 4.5). `kind-cilium` and `kind-open` run in `nightly.yml` from E17-28                                                                                       | 45 min                            |
-| `nightly.yml`          | nightly, by hand                                                                          | `commit`, `browser-full`, `stack-full`, `image-rescan`, `signatures`, `result`; later `restore`, `size-and-speed`, `alarm` (part 11, section 4.6)                                                    | 120 min                           |
-| `watch.yml`            | daily                                                                                     | `watch`: looks at the other workflows (part 11, section 4.7)                                                                                                                                         | 10 min                            |
-| `pipeline-numbers.yml` | each Monday                                                                               | `numbers`: writes the numbers of the pipeline (part 11, section 14)                                                                                                                                  | 10 min                            |
-| `foreign-scan.yml`     | each Wednesday                                                                            | `scan`, `issue`: known faults in the images of other makers (section 6; part 11, section 4.13)                                                                                                       | 15 min                            |
-| `official-samples.yml` | pull request that changes the list or its script, weekly, by hand                         | `test`, `load`: the files of the tax offices (part 11, section 4.11)                                                                                                                                 | 15 min                            |
-| `ai-quality.yml`       | by hand, `master` only                                                                    | `official-samples`                                                                                                                                                                                   | 120 min                           |
-| `release.yml`          | by hand (always a dry run), tag `v*`                                                      | section 23                                                                                                                                                                                           | 60 min                            |
+| Workflow | Trigger | Jobs | Time limit (T) |
+|---|---|---|---|
+| `ci.yml` | pull request, push to `master`, nightly, by hand | `static`, `self-tests-checks`, `self-tests-runs`, `self-tests-release`, `java-fast`, `java-services`, `java-services-parts`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `gate` | 20 min, `dependency-files` 25 min |
+| `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
+| `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
+| `images.yml` | pull request, push to `master`, nightly, by hand | `image-checks`, `browser-set`, `component-page`, `changes`, `browser-repeat`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
+| `cluster.yml` | pull request (filter: chart, foreign images, tools) | one job, `cluster gate` (part 11, section 4.5). `kind-cilium` and `kind-open` run in `nightly.yml` from E17-28 | 45 min |
+| `nightly.yml` | nightly, by hand | `commit`, `browser-full`, `stack-full`, `image-rescan`, `signatures`, `result`; later `restore`, `size-and-speed`, `alarm` (part 11, section 4.6) | 120 min |
+| `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
+| `pipeline-numbers.yml` | each Monday | `numbers`: writes the numbers of the pipeline (part 11, section 14) | 10 min |
+| `foreign-scan.yml` | each Wednesday | `scan`, `issue`: known faults in the images of other makers (section 6; part 11, section 4.13) | 15 min |
+| `official-samples.yml` | pull request that changes the list or its script, weekly, by hand | `test`, `load`: the files of the tax offices (part 11, section 4.11) | 15 min |
+| `ai-quality.yml` | by hand, `master` only | `official-samples` | 120 min |
+| `release.yml` | by hand (always a dry run), tag `v*` | section 23 | 60 min |
 
 The green run of a pull request is the proof of its tree. The night run of `ci.yml` and `images.yml` on `master`, with all jobs, is the second net (part 11, section 4.1).
 
 **`ci.yml`**
 
-| Job                                                          | Runs                                                                                                                                                                                                           | Fails when                                                                                                                                                                                                                                                                                       |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `static`                                                     | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, `ci/test-job-scripts.sh`, `ci/self-tests.mjs`                                                                                    | Format, lint, changed wrapper, a planted fault in the job filter or the gate that is not found, a self-test without a job                                                                                                                                                                        |
-| `self-tests-checks`, `self-tests-runs`, `self-tests-release` | The other self-tests `ci/test-*.sh`, `ci/*.test.mjs` and `tools/*/test/` (those of the scans are in `security.yml`; part 11, section 4.1)                                                                      | A planted fault that is not found                                                                                                                                                                                                                                                                |
-| `java-fast`                                                  | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/openapi-check.sh`; `ci/gradle-base-check.sh`                                                                             | Test, compiler warning, an OpenAPI file that is not the one that the code makes, other bytes in a second build, a fast test that needs Docker                                                                                                                                                    |
-| `java-services`                                              | `./gradlew testServices` in three parts at the same time (part 11, section 4.1)                                                                                                                                | Test. Reports are uploaded also after a failure                                                                                                                                                                                                                                                  |
-| `java-services-parts`                                        | `ci/java-services.mjs compare`                                                                                                                                                                                 | A compiled test class ran in no part or in more than one, or a part has no test                                                                                                                                                                                                                  |
-| `dependency-files`                                           | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies`                                                                                                                                         | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing                                                                                                                                                                               |
-| `local-init`                                                 | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack`, in three parts (`ci/local-parts.list`)   | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
-| `ui`                                                         | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh`                                                                                                                 | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault                                                                                                                                                                                      |
-| `docproc`                                                    | Install from `requirements.txt` and `dev/requirements.txt` with hashes, Ruff, mypy, pytest. It first plants a package without a hash, a format error, a fault of Ruff and a type error, and each must be found | Test, or empty OCR language                                                                                                                                                                                                                                                                      |
-| `build-test`                                                 | `ci/test-build.sh`                                                                                                                                                                                             | The build reads a document, takes a wrong JDK or Node, or does its work two times                                                                                                                                                                                                                |
+| Job | Runs | Fails when |
+|---|---|---|
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, `ci/test-job-scripts.sh`, `ci/self-tests.mjs` | Format, lint, changed wrapper, a planted fault in the job filter or the gate that is not found, a self-test without a job |
+| `self-tests-checks`, `self-tests-runs`, `self-tests-release` | The other self-tests `ci/test-*.sh`, `ci/*.test.mjs` and `tools/*/test/` (those of the scans are in `security.yml`; part 11, section 4.1) | A planted fault that is not found |
+| `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/openapi-check.sh`; `ci/gradle-base-check.sh` | Test, compiler warning, an OpenAPI file that is not the one that the code makes, other bytes in a second build, a fast test that needs Docker |
+| `java-services` | `./gradlew testServices` in three parts at the same time (part 11, section 4.1) | Test. Reports are uploaded also after a failure |
+| `java-services-parts` | `ci/java-services.mjs compare` | A compiled test class ran in no part or in more than one, or a part has no test |
+| `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
+| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack`, in three parts (`ci/local-parts.list`) | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
+| `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
+| `docproc` | Install from `requirements.txt` and `dev/requirements.txt` with hashes, Ruff, mypy, pytest. It first plants a package without a hash, a format error, a fault of Ruff and a type error, and each must be found | Test, or empty OCR language |
+| `build-test` | `ci/test-build.sh` | The build reads a document, takes a wrong JDK or Node, or does its work two times |
 
 **`images.yml`**
 
@@ -304,13 +304,13 @@ The first two are steps of the job `cluster gate`:
 
 Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
-| Part                                       | Public             | Private                           | What stays without a paid plan                                                         |
-| ------------------------------------------ | ------------------ | --------------------------------- | -------------------------------------------------------------------------------------- |
-| Runners                                    | free, 4 CPU, 16 GB | paid minutes, 2 CPU, 8 GB         | Same workflows, longer time limits; `java-services` and `images` get one Gradle worker |
-| CodeQL and the Security tab                | free               | needs GitHub Code Security        | `codeql.yml` stops. Semgrep, Error Prone and Ruff stay as gates                        |
-| GitHub secret scanning and push protection | free               | needs GitHub Secret Protection    | gitleaks in the hook and in CI                                                         |
-| Dependency review action                   | free               | paid                              | `osv-scanner` on the lock files                                                        |
-| Required checks, branch rules              | available          | depends on the plan, not verified | `ci/merge-check.sh` reads the check results before a merge                             |
+| Part | Public | Private | What stays without a paid plan |
+|---|---|---|---|
+| Runners | free, 4 CPU, 16 GB | paid minutes, 2 CPU, 8 GB | Same workflows, longer time limits; `java-services` and `images` get one Gradle worker |
+| CodeQL and the Security tab | free | needs GitHub Code Security | `codeql.yml` stops. Semgrep, Error Prone and Ruff stay as gates |
+| GitHub secret scanning and push protection | free | needs GitHub Secret Protection | gitleaks in the hook and in CI |
+| Dependency review action | free | paid | `osv-scanner` on the lock files |
+| Required checks, branch rules | available | depends on the plan, not verified | `ci/merge-check.sh` reads the check results before a merge |
 
 `ci/private-mode-check.sh` runs in `security.yml` today. It fails if a gate exists only as a GitHub function: each required check must have a script in `ci/`. The list is `ci/required-checks` (part 11, section 12).
 
@@ -318,18 +318,18 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 ## 6. Security scans
 
-| Scan                   | Script                                | Tool                                                                                                                                                                                                   | Blocks when                                                                                                                                                                                                                                                          | Exceptions                                                                                                     |
-| ---------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Secrets                | `ci/secret-scan.sh`                   | gitleaks binary, full history                                                                                                                                                                          | any finding                                                                                                                                                                                                                                                          | `.gitleaks.toml`, by exact value with a reason. No path is excluded, also not Markdown                         |
-| Private data           | same                                  | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, form of the vault code and of the recovery key (part 01), private key blocks. The form counts: gitleaks cannot calculate a check digit | any finding                                                                                                                                                                                                                                                          | Only values that start with `TEST-` or `CANARY-`, and the published examples of part 01, section 7.1           |
-| File types             | `ci/file-guard.sh`                    | shell                                                                                                                                                                                                  | document or image outside the permitted folders; file over 5 MB                                                                                                                                                                                                      | list in the script                                                                                             |
-| Own code               | `ci/semgrep.sh`                       | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off                                                                                               | a finding that the change brings in (`--baseline-commit`). The weekly run shows all and stays green. In a pull request also a comment without rule ID or reason                                                                                                      | comment `nosemgrep: <rule ID> <reason>`                                                                        |
-| Dependencies           | `ci/dependency-scan.sh`               | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`, `requirements.txt`. `ci/lock-packages.sh` reads them, also those of the build itself                                       | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version                                                                                                                                                          | `ci/exceptions/dependencies.yaml`                                                                              |
-| Images                 | `ci/image-scan.sh`                    | Trivy, exit code 1                                                                                                                                                                                     | HIGH or CRITICAL with a fixed version. It stops the candidate and the release, not the merge: there, `ci/image-scan.sh warn` makes a finding a warning. A database that does not load, a scan that stops, a missing parts list and a bad exception are red there too | `ci/exceptions/images.yaml`                                                                                    |
-| Images of other makers | `ci/image-scan.sh foreign`, each week | Trivy on each row `foreign` of `ci/image-programs`, by the digest of `deploy/images.lock`                                                                                                              | no finding, because often only the maker can repair it. A finding (HIGH or CRITICAL with a fixed version) is a line in the issue "Faults in foreign images". Red is a scan that did not run, a planted old version that it does not find, and a bad exception        | `ci/exceptions/foreign-images.yaml`                                                                            |
-| Workflows              | `ci/workflow-lint.sh`                 | actionlint, zizmor, own rules in `ci/workflow-rules.jq`; in all scripts: a login to a registry, except in the files of a short list                                                                    | any finding                                                                                                                                                                                                                                                          | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
-| Licences               | `ci/licence-check.sh`                 | osv-scanner and deps.dev for Java, npm and Python; later the list of the models                                                                                                                        | a licence that is not in `ci/licences/permitted`, or a library without a known licence                                                                                                                                                                               | `ci/exceptions/licences.yaml`                                                                                  |
-| Chart                  | `ci/test-chart.sh`, Trivy config scan | -                                                                                                                                                                                                      | rule of section 14.6                                                                                                                                                                                                                                                 | comment in the chart                                                                                           |
+| Scan | Script | Tool | Blocks when | Exceptions |
+|---|---|---|---|---|
+| Secrets | `ci/secret-scan.sh` | gitleaks binary, full history | any finding | `.gitleaks.toml`, by exact value with a reason. No path is excluded, also not Markdown |
+| Private data | same | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, form of the vault code and of the recovery key (part 01), private key blocks. The form counts: gitleaks cannot calculate a check digit | any finding | Only values that start with `TEST-` or `CANARY-`, and the published examples of part 01, section 7.1 |
+| File types | `ci/file-guard.sh` | shell | document or image outside the permitted folders; file over 5 MB | list in the script |
+| Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all and stays green. In a pull request also a comment without rule ID or reason | comment `nosemgrep: <rule ID> <reason>` |
+| Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`, `requirements.txt`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
+| Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version. It stops the candidate and the release, not the merge: there, `ci/image-scan.sh warn` makes a finding a warning. A database that does not load, a scan that stops, a missing parts list and a bad exception are red there too | `ci/exceptions/images.yaml` |
+| Images of other makers | `ci/image-scan.sh foreign`, each week | Trivy on each row `foreign` of `ci/image-programs`, by the digest of `deploy/images.lock` | no finding, because often only the maker can repair it. A finding (HIGH or CRITICAL with a fixed version) is a line in the issue "Faults in foreign images". Red is a scan that did not run, a planted old version that it does not find, and a bad exception | `ci/exceptions/foreign-images.yaml` |
+| Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq`; in all scripts: a login to a registry, except in the files of a short list | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
+| Licences | `ci/licence-check.sh` | osv-scanner and deps.dev for Java, npm and Python; later the list of the models | a licence that is not in `ci/licences/permitted`, or a library without a known licence | `ci/exceptions/licences.yaml` |
+| Chart | `ci/test-chart.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
 
 **Exceptions have an end date**, max 90 days (T). Only an exception of the secret scan has none, because the value stays in the history:
 
@@ -356,15 +356,15 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 ### 7.1 List
 
-| Image            | Final base                                                                                         | User  | Shell                                                                                                             | Writable                     |
-| ---------------- | -------------------------------------------------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `web`            | official `nginx` 1.30 Alpine, slim                                                                 | 101   | yes (start script)                                                                                                | `/tmp` in memory             |
-| `vault-service`  | Temurin 25 JRE, Alpine                                                                             | 10010 | yes                                                                                                               | `/tmp` in memory, 64 MB (T)  |
-| `sandbox-runner` | same                                                                                               | 10011 | yes                                                                                                               | `/tmp` in memory, 64 MB (T)  |
-| `gateway`        | small image with glibc, CA files and an own Java runtime from `jlink`. Also holds `sandbox-probe`  | 10002 | **no**                                                                                                            | `/tmp` in memory, 16 MiB (T) |
-| `agent`          | same base as `gateway`                                                                             | 10001 | **no**                                                                                                            | `/work`, `/tmp` in memory    |
-| `docproc`        | empty; only the files that the program needs, taken from Python slim. Content: part 04, section 20 | 10001 | **no**; also no package manager, no program curl, wget or git, no compiler. ClamAV is only the program `clamscan` | `/work`, `/tmp` in memory    |
-| `ops-tools`      | PostgreSQL 18 client, `rclone`, `age`                                                              | 10012 | yes                                                                                                               | `/tmp` in memory             |
+| Image | Final base | User | Shell | Writable |
+|---|---|---|---|---|
+| `web` | official `nginx` 1.30 Alpine, slim | 101 | yes (start script) | `/tmp` in memory |
+| `vault-service` | Temurin 25 JRE, Alpine | 10010 | yes | `/tmp` in memory, 64 MB (T) |
+| `sandbox-runner` | same | 10011 | yes | `/tmp` in memory, 64 MB (T) |
+| `gateway` | small image with glibc, CA files and an own Java runtime from `jlink`. Also holds `sandbox-probe` | 10002 | **no** | `/tmp` in memory, 16 MiB (T) |
+| `agent` | same base as `gateway` | 10001 | **no** | `/work`, `/tmp` in memory |
+| `docproc` | empty; only the files that the program needs, taken from Python slim. Content: part 04, section 20 | 10001 | **no**; also no package manager, no program curl, wget or git, no compiler. ClamAV is only the program `clamscan` | `/work`, `/tmp` in memory |
+| `ops-tools` | PostgreSQL 18 client, `rclone`, `age` | 10012 | yes | `/tmp` in memory |
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
 
@@ -425,18 +425,18 @@ Not permitted in any image or stage: `-agentlib:jdwp`, `-javaagent`, `-XX:StartF
 
 All connections use TLS (NFR-07). TLS 1.3 is preferred, 1.2 is the minimum. `vault-service` takes only 1.3 (measured in the local stack).
 
-| Connection                              | Certificate of           | Local                              | Kubernetes                           |
-| --------------------------------------- | ------------------------ | ---------------------------------- | ------------------------------------ |
-| Browser -> `web`                        | app host                 | Local CA                           | cert-manager, public CA              |
-| Browser -> Keycloak                     | Keycloak host            | Local CA                           | cert-manager, public CA              |
-| `web` -> `vault-service` 8443           | `vault-service`          | Local CA, `web` checks name and CA | Cluster CA (cert-manager), checked   |
-| runner, gateway -> `vault-service` 8444 | `vault-service`          | same                               | same                                 |
-| `vault-service` -> PostgreSQL           | `postgres`               | `sslmode=verify-full`              | same                                 |
-| `vault-service` -> S3                   | `s3`                     | Local CA                           | Cluster CA, or public CA of the host |
-| `vault-service`, runner -> Keycloak     | Keycloak                 | Local CA                           | Cluster CA                           |
-| sandbox -> gateway                      | one certificate per unit | part 04                            | part 04                              |
-| gateway -> AI provider                  | provider                 | public CA list of the image        | same                                 |
-| Prometheus -> 9000                      | service certificate      | -                                  | Cluster CA                           |
+| Connection | Certificate of | Local | Kubernetes |
+|---|---|---|---|
+| Browser -> `web` | app host | Local CA | cert-manager, public CA |
+| Browser -> Keycloak | Keycloak host | Local CA | cert-manager, public CA |
+| `web` -> `vault-service` 8443 | `vault-service` | Local CA, `web` checks name and CA | Cluster CA (cert-manager), checked |
+| runner, gateway -> `vault-service` 8444 | `vault-service` | same | same |
+| `vault-service` -> PostgreSQL | `postgres` | `sslmode=verify-full` | same |
+| `vault-service` -> S3 | `s3` | Local CA | Cluster CA, or public CA of the host |
+| `vault-service`, runner -> Keycloak | Keycloak | Local CA | Cluster CA |
+| sandbox -> gateway | one certificate per unit | part 04 | part 04 |
+| gateway -> AI provider | provider | public CA list of the image | same |
+| Prometheus -> 9000 | service certificate | - | Cluster CA |
 
 Rules:
 
@@ -456,11 +456,11 @@ Rules:
 
 The configuration is `web/nginx.conf`. At the start, `web/start.sh` checks the names of the table, writes them into the configuration in `/tmp` and starts nginx. A wrong or missing name stops the start. The certificate is `/run/tls/tls.crt`, its key `/run/tls/tls.key`, and the CA of the service `/run/tls/ca.crt`.
 
-| Variable                    | Content                                                                                                                                                                                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DOCVAULT_PUBLIC_HOST`      | Host name of the app, in small letters, without a port                                                                                                                                                                         |
-| `DOCVAULT_PUBLIC_HOST_PORT` | The same with the port, as the browser sends it in `Host`. Without a port if it is 443                                                                                                                                         |
-| `DOCVAULT_UPSTREAM`         | Name and port of `vault-service`. `web` compares the name with the certificate. Local: `vault-service.localhost:8443`. Cluster: the full name of the service, because nginx does not use the search list of `/etc/resolv.conf` |
+| Variable | Content |
+|---|---|
+| `DOCVAULT_PUBLIC_HOST` | Host name of the app, in small letters, without a port |
+| `DOCVAULT_PUBLIC_HOST_PORT` | The same with the port, as the browser sends it in `Host`. Without a port if it is 443 |
+| `DOCVAULT_UPSTREAM` | Name and port of `vault-service`. `web` compares the name with the certificate. Local: `vault-service.localhost:8443`. Cluster: the full name of the service, because nginx does not use the search list of `/etc/resolv.conf` |
 
 ```nginx
 # short form. The blocks for the headers, static files and other host names are left out
@@ -539,15 +539,15 @@ http {
 
 Headers of all answers of `web` itself, also of error pages.
 
-| Header                         | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Content-Security-Policy`      | `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; require-trusted-types-for 'script'`                                                                                                                                                                                                                                                           |
-| `Strict-Transport-Security`    | `max-age=31536000`. For `localhost` and names below it: not set, so that other local projects still work                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `X-Content-Type-Options`       | `nosniff`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `Referrer-Policy`              | `no-referrer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `Cross-Origin-Opener-Policy`   | `same-origin`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `Cross-Origin-Resource-Policy` | `same-origin`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `Permissions-Policy`           | `camera=(self), clipboard-write=(self), accelerometer=(), autoplay=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()` |
+| Header | Value |
+|---|---|
+| `Content-Security-Policy` | `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; require-trusted-types-for 'script'` |
+| `Strict-Transport-Security` | `max-age=31536000`. For `localhost` and names below it: not set, so that other local projects still work |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `no-referrer` |
+| `Cross-Origin-Opener-Policy` | `same-origin` |
+| `Cross-Origin-Resource-Policy` | `same-origin` |
+| `Permissions-Policy` | `camera=(self), clipboard-write=(self), accelerometer=(), autoplay=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()` |
 
 `Cross-Origin-Embedder-Policy` is not sent, because it only switches on functions that the app does not use (`SharedArrayBuffer`, more exact clocks), and a later worker without it would not start.
 
@@ -563,19 +563,19 @@ Headers of all answers of `web` itself, also of error pages.
 
 ### 10.1 Services
 
-| Service          | Image                                               | Networks                                                                    | Notes                                                                                                                                            |
-| ---------------- | --------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `web`            | own                                                 | `edge`, `app` (name `web-proxy`), `identity` (name `app.localhost`)         | Port 8443. Starts after `vault-service`                                                                                                          |
-| `keycloak`       | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data`                            | Port 8444, own database `keycloak`. Starts after `db-init`. Details below                                                                        |
-| `postgres`       | PostgreSQL 18                                       | `data` (name `postgres.localhost`)                                          | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host                                         |
-| `s3`             | SeaweedFS 4.58                                      | `data` (name `s3.localhost`)                                                | TLS, a client without a key is refused. Volume. No port on the host. Details below                                                               |
-| `db-init`        | `ops-tools`                                         | `data`                                                                      | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below                                    |
-| `migrate`        | `vault-service`, command `migrate`                  | `data`                                                                      | Runs Flyway with the owner role, then ends. Starts after `db-init`                                                                               |
-| `backup`         | `ops-tools`                                         | `data`                                                                      | **Profile `backup`**, so `up` does not start it. `deploy/ops/backup.sh` (section 20.2). A person makes its public key (`deploy/local/README.md`) |
-| `log-clean`      | `ops-tools`                                         | `data`                                                                      | **Profile `log-clean`**, so `up` does not start it. `deploy/ops/log-clean.sh`. Details below                                                     |
-| `vault-service`  | own                                                 | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate`, `s3` and `keycloak`. The only proxy that it trusts is `web-proxy`                                                        |
-| `sandbox-runner` | own                                                 | `identity`, `docvault-jobs`                                                 | **Profile `sandbox`**. Only service with the Docker socket                                                                                       |
-| `signatures`     | ClamAV 1.4.7                                        | `edge`                                                                      | Profile `sandbox`. `deploy/signatures/signatures.sh` runs `freshclam` once a day (section 14.4). Volume `clam-signatures`. No secret, no port    |
+| Service | Image | Networks | Notes |
+|---|---|---|---|
+| `web` | own | `edge`, `app` (name `web-proxy`), `identity` (name `app.localhost`) | Port 8443. Starts after `vault-service` |
+| `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak`. Starts after `db-init`. Details below |
+| `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host |
+| `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
+| `db-init` | `ops-tools` | `data` | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below |
+| `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends. Starts after `db-init` |
+| `backup` | `ops-tools` | `data` | **Profile `backup`**, so `up` does not start it. `deploy/ops/backup.sh` (section 20.2). A person makes its public key (`deploy/local/README.md`) |
+| `log-clean` | `ops-tools` | `data` | **Profile `log-clean`**, so `up` does not start it. `deploy/ops/log-clean.sh`. Details below |
+| `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate`, `s3` and `keycloak`. The only proxy that it trusts is `web-proxy` |
+| `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
+| `signatures` | ClamAV 1.4.7 | `edge` | Profile `sandbox`. `deploy/signatures/signatures.sh` runs `freshclam` once a day (section 14.4). Volume `clam-signatures`. No secret, no port |
 
 All networks except `edge` and `ai-out` are `internal`. So `vault-service` has no way to the internet. The runner connects each gateway to `docvault-jobs`, and gateways of unit B also to `docvault-ai-out`; both and the networks of a unit are in part 04, section 15.1.
 
@@ -624,11 +624,11 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 name: docvault
 
 x-hard: &hard
-  user: "${DOCVAULT_UID:?run init.sh}:${DOCVAULT_GID:?run init.sh}" # below
+  user: "${DOCVAULT_UID:?run init.sh}:${DOCVAULT_GID:?run init.sh}"   # below
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  ulimits: { core: 1 } # not 0, see part 04, 15.2
+  ulimits: { core: 1 }           # not 0, see part 04, 15.2
   restart: unless-stopped
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 
@@ -637,31 +637,20 @@ services:
     <<: *hard
     image: vault-service:local
     mem_limit: 4g
-    memswap_limit: 4g # equal to mem_limit = no swap
+    memswap_limit: 4g            # equal to mem_limit = no swap
     tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid"]
-    environment: # and the addresses, certificates and password files
+    environment:                 # and the addresses, certificates and password files
       DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?delete .env and run init.sh}
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
       DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
-    secrets:
-      [
-        corpus_signing_key,
-        db_app,
-        db_worker,
-        oidc_accounts,
-        oidc_web,
-        s3_app,
-        tls_ca,
-        tls_vault_service_crt,
-        tls_vault_service_key,
-      ]
+    secrets: [corpus_signing_key, db_app, db_worker, oidc_accounts, oidc_web, s3_app, tls_ca, tls_vault_service_crt, tls_vault_service_key]
     networks: [app, identity, data, jobs]
     depends_on:
       migrate: { condition: service_completed_successfully }
       s3: { condition: service_healthy }
       keycloak: { condition: service_healthy }
     healthcheck:
-      test: [CMD, sh, -c, "..."] # below
+      test: [CMD, sh, -c, "..."]   # below
 
 networks:
   edge: {}
@@ -671,8 +660,8 @@ networks:
   jobs:
     name: docvault-jobs
     internal: true
-    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated } # part 04, 15.1
-    labels: { docvault.role: jobs-network } # the runner uses only a labelled network
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }   # part 04, 15.1
+    labels: { docvault.role: jobs-network }   # the runner uses only a labelled network
   ai-out: { name: docvault-ai-out }
 ```
 
@@ -707,11 +696,11 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 
 File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It holds placeholders, no user and no secret. On the local stack, the container of Keycloak fills the placeholders at its start (section 10.1); for other stages a person or the chart job does it. Test T-ARC-19 checks the file. `ci/test-keycloak-realm.sh` loads it into a real Keycloak, compares each setting and tries the login.
 
-| Placeholder                                      | Value                                                                                                                             | From                                                                                                                           |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `@PUBLIC_HOST_PORT@`                             | Address of the app without `https://`                                                                                             | `DOCVAULT_PUBLIC_HOST_PORT`                                                                                                    |
-| `@BRAND_NAME@`                                   | Name of the app, max 60 letters, without `" \ < > & { } $ @` or a control character. The chart has the same rule for `brand.name` | `DOCVAULT_BRAND_NAME`, the same setting as for `vault-service`. If it is missing, the pages show "App", and the script says so |
-| `@OIDC_WEB@`, `@OIDC_RUNNER@`, `@OIDC_ACCOUNTS@` | Secret of the client, 32 or more letters, digits, `-` or `_`                                                                      | The secret files `oidc_web`, `oidc_runner`, `oidc_accounts`                                                                    |
+| Placeholder | Value | From |
+|---|---|---|
+| `@PUBLIC_HOST_PORT@` | Address of the app without `https://` | `DOCVAULT_PUBLIC_HOST_PORT` |
+| `@BRAND_NAME@` | Name of the app, max 60 letters, without `" \ < > & { } $ @` or a control character. The chart has the same rule for `brand.name` | `DOCVAULT_BRAND_NAME`, the same setting as for `vault-service`. If it is missing, the pages show "App", and the script says so |
+| `@OIDC_WEB@`, `@OIDC_RUNNER@`, `@OIDC_ACCOUNTS@` | Secret of the client, 32 or more letters, digits, `-` or `_` | The secret files `oidc_web`, `oidc_runner`, `oidc_accounts` |
 
 - The script is `deploy/ops/keycloak-realm.sh`. It writes `realm-docvault.json` with the mode 600 into the folder `DOCVAULT_REALM_DIR`. The filled file holds the three secrets, so only Keycloak gets it. A wrong value or an unknown placeholder stops the script, and no file is written.
 - Keycloak loads the file at its start (`--import-realm`), but only when it has no realm `docvault`. A later change of the template does not reach a realm that exists.
@@ -719,11 +708,11 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 
 ### 11.1 Clients
 
-| Client              | Type                                        | Use                                                   | Settings                                                                                                                                                                                                                                          |
-| ------------------- | ------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docvault-web`      | confidential, code flow, PKCE S256 required | Login of people                                       | Redirect URI exactly `https://<app host>/api/auth/callback`; return after logout exactly `https://<app host>/`; back-channel logout URL `https://<app host>/api/auth/backchannel-logout` with `sid` required; no password grant, no implicit flow |
-| `docvault-runner`   | confidential, service account only          | `/internal`                                           | Role `sandbox-runner`, audience `docvault-internal`, token life 5 min                                                                                                                                                                             |
-| `docvault-accounts` | confidential, service account only          | Delete a Keycloak user (architecture.md 4.13, step 4) | No role. One permission of the realm: `manage` for all users, only for tokens of this client                                                                                                                                                      |
+| Client | Type | Use | Settings |
+|---|---|---|---|
+| `docvault-web` | confidential, code flow, PKCE S256 required | Login of people | Redirect URI exactly `https://<app host>/api/auth/callback`; return after logout exactly `https://<app host>/`; back-channel logout URL `https://<app host>/api/auth/backchannel-logout` with `sid` required; no password grant, no implicit flow |
+| `docvault-runner` | confidential, service account only | `/internal` | Role `sandbox-runner`, audience `docvault-internal`, token life 5 min |
+| `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | No role. One permission of the realm: `manage` for all users, only for tokens of this client |
 
 - `docvault-runner` gets its role from a fixed entry of the client ("hardcoded role"), not from its user in Keycloak. So the template needs no user.
 - The token of a client holds only the roles that its entry in the template names. No client can ask for an offline token: it would live longer than the login.
@@ -739,16 +728,16 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 
 **How the service deletes a login.** Only the step `LOGIN` of an account deletion (part 02, section 14.2) does it, with the `sub` of its task. No request can name a user. The service takes a new token for each deletion, trusts only the CA of `docvault.login.ca`, and follows no redirect. Each question has a limit of 10 seconds (T). The paths for users are at the same server as `docvault.login.url`, below `/admin/realms/`. Only two answers mean "gone": 204, and 403 or 404 when the test request then gives 400 **and a second deletion gives 204, 403 or 404 again**. Without the second one, a right that somebody gives back between the two questions would make a login "gone" that is still there. Each other answer makes the task wait, with one of the codes below. There are cases where these answers come and the login is still there: see "Four cases stay open" after the table.
 
-| Code               | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unreachable`      | No answer in time, a status of 500 or more, or an answer of more than 64 KB (T)                                                                                                                                                                                                                                                                                                                                                                                        |
-| `tls`              | The certificate is not trusted, or it is for another host name                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `secret_not_valid` | The file of `docvault.accounts.secret-file` is gone since the start, or holds no good secret now (start check 21). Nothing was sent. Repair the file: the next try reads it again                                                                                                                                                                                                                                                                                      |
-| `client_refused`   | The realm does not take the secret. So another realm at this address cannot say that a user is gone                                                                                                                                                                                                                                                                                                                                                                    |
-| `right_missing`    | The client may not delete a user. Repair: the permission `manage` for all users of the realm, for `docvault-accounts`. A proxy that blocks all of `/admin` for the service gives the same answer: look at it first when the permission is there. A proxy that blocks only the method `DELETE` does **not** give this code: see the open cases below                                                                                                                    |
-| `token_refused`    | The realm gave a token, but the paths for users answer 401. Two reasons are known. The client has no scope `kc-admin-api`: Keycloak wants it since 26.8.2, and a realm that exists does not get it by itself (artyomsv/scrivener#1311). Repair: give it the scope. Or Keycloak sees another public address for these paths than the one in the token: then the scope is no help. Repair: `docvault.login.url` and `KC_HOSTNAME` of Keycloak must name the same address |
-| `user_id_refused`  | The `sub` has not the form of an ID of Keycloak. Nothing was sent                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `other`            | Any other answer                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Code | Meaning |
+|---|---|
+| `unreachable` | No answer in time, a status of 500 or more, or an answer of more than 64 KB (T) |
+| `tls` | The certificate is not trusted, or it is for another host name |
+| `secret_not_valid` | The file of `docvault.accounts.secret-file` is gone since the start, or holds no good secret now (start check 21). Nothing was sent. Repair the file: the next try reads it again |
+| `client_refused` | The realm does not take the secret. So another realm at this address cannot say that a user is gone |
+| `right_missing` | The client may not delete a user. Repair: the permission `manage` for all users of the realm, for `docvault-accounts`. A proxy that blocks all of `/admin` for the service gives the same answer: look at it first when the permission is there. A proxy that blocks only the method `DELETE` does **not** give this code: see the open cases below |
+| `token_refused` | The realm gave a token, but the paths for users answer 401. Two reasons are known. The client has no scope `kc-admin-api`: Keycloak wants it since 26.8.2, and a realm that exists does not get it by itself (artyomsv/scrivener#1311). Repair: give it the scope. Or Keycloak sees another public address for these paths than the one in the token: then the scope is no help. Repair: `docvault.login.url` and `KC_HOSTNAME` of Keycloak must name the same address |
+| `user_id_refused` | The `sub` has not the form of an ID of Keycloak. Nothing was sent |
+| `other` | Any other answer |
 
 Four cases stay open. In each one the service can say "gone" while a login is still there.
 
@@ -761,22 +750,22 @@ A thief of the `docvault-accounts` secret who knows the ID of a user can delete 
 
 ### 11.2 Realm settings
 
-| Setting                  | Value                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Self-registration        | off (FR-12)                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Second factor            | One-time code (TOTP) is a required action for each new user. The login flow requires it, also when somebody removed this action from a user. The first login sets it up. Later: login passkey, on the Keycloak host only                                                                                                                                                                                                   |
-| Password rule            | min 12 characters, not the user name, not in `refused-passwords.txt` (T)                                                                                                                                                                                                                                                                                                                                                   |
-| Brute-force protection   | on, 10 failures, then a wait that grows from 1 to 15 min (T)                                                                                                                                                                                                                                                                                                                                                               |
-| Require TLS              | all requests                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Access token             | 5 min                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Login session idle / max | 60 min / 10 h (T). The maximum must be equal to `docvault.session.login-max` (part 01). The vault has its own, shorter limits (L01, L02)                                                                                                                                                                                                                                                                                   |
-| Refresh token            | used once, then replaced                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Scopes of `docvault-web` | Default: `acr`, `basic`, `profile`, `roles`. Optional: none. Both lists stand in the template, because Keycloak else takes those of the realm. The fresh login needs `acr` (part 01, section 12.2)                                                                                                                                                                                                                         |
-| Realm roles              | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing                                                                                                                                                             |
-| Login event log          | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. Two settings of section 16.4 keep the names of users out of this log                                                                                                                                                                                                      |
-| Languages                | `de`, `en`. A language that the person has chosen at Keycloak comes first, then the one that the app names with `ui_locales` (part 01, section 12.1), then the browser, else `de`                                                                                                                                                                                                                                          |
-| Open login               | Keycloak keeps one row for each open login in its database (`offline_user_session`, feature `persistent-user-sessions`, on by default): login name, network address, first and last use, browser, operating system and kind of device. The row goes with the logout or after the times above. Until then each dump takes it along (section 20.1). The privacy page names it, and `ci/test-keycloak-realm.sh` reads the row |
-| Email                    | not used in the MVP. The token of `docvault-web` holds none, because the client has no scope `email`                                                                                                                                                                                                                                                                                                                       |
+| Setting | Value |
+|---|---|
+| Self-registration | off (FR-12) |
+| Second factor | One-time code (TOTP) is a required action for each new user. The login flow requires it, also when somebody removed this action from a user. The first login sets it up. Later: login passkey, on the Keycloak host only |
+| Password rule | min 12 characters, not the user name, not in `refused-passwords.txt` (T) |
+| Brute-force protection | on, 10 failures, then a wait that grows from 1 to 15 min (T) |
+| Require TLS | all requests |
+| Access token | 5 min |
+| Login session idle / max | 60 min / 10 h (T). The maximum must be equal to `docvault.session.login-max` (part 01). The vault has its own, shorter limits (L01, L02) |
+| Refresh token | used once, then replaced |
+| Scopes of `docvault-web` | Default: `acr`, `basic`, `profile`, `roles`. Optional: none. Both lists stand in the template, because Keycloak else takes those of the realm. The fresh login needs `acr` (part 01, section 12.2) |
+| Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing |
+| Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. Two settings of section 16.4 keep the names of users out of this log |
+| Languages | `de`, `en`. A language that the person has chosen at Keycloak comes first, then the one that the app names with `ui_locales` (part 01, section 12.1), then the browser, else `de` |
+| Open login | Keycloak keeps one row for each open login in its database (`offline_user_session`, feature `persistent-user-sessions`, on by default): login name, network address, first and last use, browser, operating system and kind of device. The row goes with the logout or after the times above. Until then each dump takes it along (section 20.1). The privacy page names it, and `ci/test-keycloak-realm.sh` reads the row |
+| Email | not used in the MVP. The token of `docvault-web` holds none, because the client has no scope `email` |
 
 The admin console is not reachable from the internet: in Kubernetes only by port-forward, on local Docker on `127.0.0.1`. The first admin account of Keycloak is a client and no person. In other stages it is deleted after the set-up.
 
@@ -786,16 +775,16 @@ The admin console is not reachable from the internet: in Kubernetes only by port
 
 The login pages have the look, the words and the name of the app. Else a careful person takes them for a false website. The theme is the folder `deploy/keycloak/theme/docvault`. It is only for login pages, and only the realm `docvault` uses it (`loginTheme`). The admin console keeps the look of Keycloak.
 
-| Part                 | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base                 | The theme `keycloak.v2` of the image. All that we do not write comes from there, also each script                                                                                                                                                                                                                                                                                                                                                           |
-| Colours, type, space | `tokens.css` is a copy of `design/brand/tokens.css`. The font and the mark are copies too. Light or dark follows the system                                                                                                                                                                                                                                                                                                                                 |
-| Name                 | `displayName` of the realm, from `DOCVAULT_BRAND_NAME`. The title of the page, its head and the authenticator app of the user show it. The code name is on no page                                                                                                                                                                                                                                                                                          |
-| Words                | `messages_de.properties` and `messages_en.properties` with the same keys. The three texts for a wrong password are equal, and the three for a wrong one-time code too. A locked login gets the same text as a wrong password, so the text does not tell it. Keycloak answers faster for a locked login; we cannot change this. The set-up of the second factor names apps for one-time codes and says: do not take the app that holds your password (FR-11) |
-| Language             | The app names it (section 11.2). The theme hides the language switch of Keycloak                                                                                                                                                                                                                                                                                                                                                                            |
-| Own page             | Only `login-config-totp.ftl`, the set-up of the second factor. It is written new, because the page of Keycloak gives its two fields no name for a screen reader                                                                                                                                                                                                                                                                                             |
-| Changed copy         | Only `field.ftl`, with one other line. After the password, the page shows the user name in a field, and the label of Keycloak does not name this field                                                                                                                                                                                                                                                                                                      |
-| Never                | A file from another address, an own script, a switch that turns off the escaping of a value, a header `<#ftl …>`, a change of the CSP of Keycloak                                                                                                                                                                                                                                                                                                           |
+| Part | Rule |
+|---|---|
+| Base | The theme `keycloak.v2` of the image. All that we do not write comes from there, also each script |
+| Colours, type, space | `tokens.css` is a copy of `design/brand/tokens.css`. The font and the mark are copies too. Light or dark follows the system |
+| Name | `displayName` of the realm, from `DOCVAULT_BRAND_NAME`. The title of the page, its head and the authenticator app of the user show it. The code name is on no page |
+| Words | `messages_de.properties` and `messages_en.properties` with the same keys. The three texts for a wrong password are equal, and the three for a wrong one-time code too. A locked login gets the same text as a wrong password, so the text does not tell it. Keycloak answers faster for a locked login; we cannot change this. The set-up of the second factor names apps for one-time codes and says: do not take the app that holds your password (FR-11) |
+| Language | The app names it (section 11.2). The theme hides the language switch of Keycloak |
+| Own page | Only `login-config-totp.ftl`, the set-up of the second factor. It is written new, because the page of Keycloak gives its two fields no name for a screen reader |
+| Changed copy | Only `field.ftl`, with one other line. After the password, the page shows the user name in a field, and the label of Keycloak does not name this field |
+| Never | A file from another address, an own script, a switch that turns off the escaping of a value, a header `<#ftl …>`, a change of the CSP of Keycloak |
 
 - T-ARC-45 checks each text file of the theme. Only a file that is equal to its original in the repository is free. `ci/test-keycloak-realm.sh` checks them in the real Keycloak: languages, name, files and CSP.
 - **An update of Keycloak.** The same script has the SHA-256 hash of the page that ours replaces. A new hash is red. Then a person reads the change, takes it over into our page if it is needed, and writes the new hash. For `field.ftl` it takes our one change back and compares the whole file. The browser tests show the other pages.
@@ -824,27 +813,27 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 
 ### 12.2 Secrets
 
-| Secret                                                                                                                                                                                           | Used by                                                                                                                                                    | Change                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Password `docvault_migrate`                                                                                                                                                                      | `migrate`. `db-init` sets it, as all passwords of roles. Never `vault-service`                                                                             | with each new host                                                |
-| Password of the superuser of PostgreSQL                                                                                                                                                          | `postgres` at its first start, and `db-init`                                                                                                               | with each new host                                                |
-| Password of the database role `keycloak`                                                                                                                                                         | Keycloak                                                                                                                                                   | yearly                                                            |
-| Passwords `docvault_app`, `docvault_worker`                                                                                                                                                      | `vault-service`                                                                                                                                            | yearly, or at once after a leak                                   |
-| Password `docvault_logclean`                                                                                                                                                                     | clean-up job                                                                                                                                               | yearly                                                            |
-| Passwords `docvault_backup`, `keycloak_backup`                                                                                                                                                   | backup job                                                                                                                                                 | yearly                                                            |
-| S3 key "app": read, write and list in the buckets `vault`, `corpus`, `control`. It cannot make, delete or change a bucket                                                                        | `vault-service`                                                                                                                                            | yearly                                                            |
-| S3 key "admin": makes the buckets. Only in the local stack and with the bundled services of the chart                                                                                            | `db-init`                                                                                                                                                  | with each new host                                                |
-| S3 key "backup_read": read and list in the buckets `vault`, `corpus`, `control`. It cannot write or delete there                                                                                 | backup job                                                                                                                                                 | yearly                                                            |
-| S3 key "backup": read, write and list at the backup place and at the place of the copied delete list. It has no right on the live buckets. Two keys, because the backup place is another account | backup job                                                                                                                                                 | yearly                                                            |
-| S3 key "backup_status": read and write `ops/backup-status.json` in the bucket `control`, and nothing else. An own key, so that the backup job can change no delete list and no object            | backup job                                                                                                                                                 | yearly                                                            |
-| Client secrets `docvault-web`, `docvault-accounts`                                                                                                                                               | `vault-service`                                                                                                                                            | yearly                                                            |
-| Client secret `docvault-runner`                                                                                                                                                                  | runner                                                                                                                                                     | yearly                                                            |
-| Client secret `docvault-setup`, the first admin account of Keycloak                                                                                                                              | Keycloak at its first start, and `create-user.sh`                                                                                                          | deleted after the set-up; the local stack keeps it (section 11.2) |
-| AI provider key                                                                                                                                                                                  | gateway of unit B. Kubernetes: Secret `ai-<providerId>` in the sandbox namespace, which the runner cannot read. Docker: the runner hands it over (part 04) | every 90 days (T)                                                 |
-| Corpus signing key                                                                                                                                                                               | `vault-service`                                                                                                                                            | when needed; old public keys stay for checking                    |
-| Private keys of certificates                                                                                                                                                                     | each service                                                                                                                                               | automatic                                                         |
-| Public backup key (`age` recipient)                                                                                                                                                              | backup job                                                                                                                                                 | not secret                                                        |
-| Private backup key                                                                                                                                                                               | **nobody on the server.** Two offline copies, owner only                                                                                                   | when needed; old key stays until old backups are gone             |
+| Secret | Used by | Change |
+|---|---|---|
+| Password `docvault_migrate` | `migrate`. `db-init` sets it, as all passwords of roles. Never `vault-service` | with each new host |
+| Password of the superuser of PostgreSQL | `postgres` at its first start, and `db-init` | with each new host |
+| Password of the database role `keycloak` | Keycloak | yearly |
+| Passwords `docvault_app`, `docvault_worker` | `vault-service` | yearly, or at once after a leak |
+| Password `docvault_logclean` | clean-up job | yearly |
+| Passwords `docvault_backup`, `keycloak_backup` | backup job | yearly |
+| S3 key "app": read, write and list in the buckets `vault`, `corpus`, `control`. It cannot make, delete or change a bucket | `vault-service` | yearly |
+| S3 key "admin": makes the buckets. Only in the local stack and with the bundled services of the chart | `db-init` | with each new host |
+| S3 key "backup_read": read and list in the buckets `vault`, `corpus`, `control`. It cannot write or delete there | backup job | yearly |
+| S3 key "backup": read, write and list at the backup place and at the place of the copied delete list. It has no right on the live buckets. Two keys, because the backup place is another account | backup job | yearly |
+| S3 key "backup_status": read and write `ops/backup-status.json` in the bucket `control`, and nothing else. An own key, so that the backup job can change no delete list and no object | backup job | yearly |
+| Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
+| Client secret `docvault-runner` | runner | yearly |
+| Client secret `docvault-setup`, the first admin account of Keycloak | Keycloak at its first start, and `create-user.sh` | deleted after the set-up; the local stack keeps it (section 11.2) |
+| AI provider key | gateway of unit B. Kubernetes: Secret `ai-<providerId>` in the sandbox namespace, which the runner cannot read. Docker: the runner hands it over (part 04) | every 90 days (T) |
+| Corpus signing key | `vault-service` | when needed; old public keys stay for checking |
+| Private keys of certificates | each service | automatic |
+| Public backup key (`age` recipient) | backup job | not secret |
+| Private backup key | **nobody on the server.** Two offline copies, owner only | when needed; old key stays until old backups are gone |
 
 Rules:
 
@@ -870,37 +859,37 @@ To change the key: make a new pair, add the old `public.pem` to `docvault.corpus
 
 Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a unit test. A failed check stops the service with one fixed code in the log.
 
-| No. | Check                                                                                                                                                                                                                                                                                               | Code                                                                              |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| 1   | `docvault.public-origin` is `https` and has only a host and a port                                                                                                                                                                                                                                  | `origin_not_valid`                                                                |
-| 2   | The login cookie is forced to `Secure`; the list of trusted proxies is set and has no `/0` range                                                                                                                                                                                                    | `proxy_not_valid`                                                                 |
-| 3   | `docvault_app` and `docvault_worker` own no table, are no superuser, have no BYPASSRLS, are no member of `docvault_migrate`                                                                                                                                                                         | `role_too_strong`                                                                 |
-| 4   | Every table with access V or U (README 7) has row-level security ENABLED and FORCED                                                                                                                                                                                                                 | `rls_missing`                                                                     |
-| 5   | The schema of the database is the one of this build, or a newer one on which this build still works                                                                                                                                                                                                 | `schema_mismatch`                                                                 |
-| 6   | No other instance holds the instance lock (below)                                                                                                                                                                                                                                                   | `second_instance`. It does not stop the start: the service waits and is not ready |
-| 7   | Real Java options: no debug port, agent, heap dump, flight recording                                                                                                                                                                                                                                | `java_option_refused`                                                             |
-| 8   | `/tmp` is a memory file system; the root file system is not writable                                                                                                                                                                                                                                | `disk_writable`                                                                   |
-| 9   | No swap for this process: cgroup swap limit is 0 or the host has none                                                                                                                                                                                                                               | `swap_active`                                                                     |
-| 10  | No core dump: the limit is 1, or the core pattern of the host drops dumps. The limit 0 is enough only if the core pattern does not start with `\|`. No limit helps if it starts with `@`                                                                                                            | `core_dump_active`                                                                |
-| 11  | Log level is not below INFO                                                                                                                                                                                                                                                                         | `log_level_refused`                                                               |
-| 12  | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2)                                                                                            | `delete_list_unreadable`                                                          |
-| 13  | Enabled packs are found, and their IDs and answer schemas are valid (below)                                                                                                                                                                                                                         | `pack_not_valid`                                                                  |
-| 14  | Each name under `docvault.features` is in the list of flags (section 12.1)                                                                                                                                                                                                                          | `feature_unknown`                                                                 |
-| 15  | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3)                                                                                                                                                                                          | `access_log_refused`                                                              |
-| 16  | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature))                                                                                                | `corpus_key_not_valid`                                                            |
-| 17  | `docvault.storage.*` is complete: no value is missing (only `ca` may be), the address of S3 is `https`, the buckets `vault` and `control` have different names, the files of the CA and of the key are there and not empty                                                                          | `storage_config_not_valid`                                                        |
-| 18  | `docvault.upload.unfinished` (L18) is at least two times the longest write to S3 (30 min, part 05, section 4)                                                                                                                                                                                       | `upload_limit_not_valid`                                                          |
-| 19  | No flag is on that is only for tests (section 12.1)                                                                                                                                                                                                                                                 | `feature_not_ready`                                                               |
-| 20  | `docvault.retention.deletion-wait` (L07) is missing or a time of at least 1 day. A shorter one, an empty value and a text that is no time are refused. A fresh login alone can plan a deletion, and the person needs time to cancel it                                                              | `deletion_wait_not_valid`                                                         |
-| 21  | The file of `docvault.accounts.secret-file` holds the secret of the client `docvault-accounts` (section 11.1): 32 or more characters, no space. Else nobody sees the fault before the first deletion of an account waits for its end                                                                | `accounts_secret_not_valid`                                                       |
-| 22  | `docvault.login.url` is `https` and is the address of a realm: it ends with `/realms/<name>`, without a slash after it. The host and the port (1 to 65535) are ones that the service can call, and no part of the path is `.` or `..`. The service sends the secrets of its clients to this address | `login_address_not_valid`                                                         |
+| No. | Check | Code |
+|---|---|---|
+| 1 | `docvault.public-origin` is `https` and has only a host and a port | `origin_not_valid` |
+| 2 | The login cookie is forced to `Secure`; the list of trusted proxies is set and has no `/0` range | `proxy_not_valid` |
+| 3 | `docvault_app` and `docvault_worker` own no table, are no superuser, have no BYPASSRLS, are no member of `docvault_migrate` | `role_too_strong` |
+| 4 | Every table with access V or U (README 7) has row-level security ENABLED and FORCED | `rls_missing` |
+| 5 | The schema of the database is the one of this build, or a newer one on which this build still works | `schema_mismatch` |
+| 6 | No other instance holds the instance lock (below) | `second_instance`. It does not stop the start: the service waits and is not ready |
+| 7 | Real Java options: no debug port, agent, heap dump, flight recording | `java_option_refused` |
+| 8 | `/tmp` is a memory file system; the root file system is not writable | `disk_writable` |
+| 9 | No swap for this process: cgroup swap limit is 0 or the host has none | `swap_active` |
+| 10 | No core dump: the limit is 1, or the core pattern of the host drops dumps. The limit 0 is enough only if the core pattern does not start with `\|`. No limit helps if it starts with `@` | `core_dump_active` |
+| 11 | Log level is not below INFO | `log_level_refused` |
+| 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
+| 13 | Enabled packs are found, and their IDs and answer schemas are valid (below) | `pack_not_valid` |
+| 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
+| 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
+| 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
+| 17 | `docvault.storage.*` is complete: no value is missing (only `ca` may be), the address of S3 is `https`, the buckets `vault` and `control` have different names, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
+| 18 | `docvault.upload.unfinished` (L18) is at least two times the longest write to S3 (30 min, part 05, section 4) | `upload_limit_not_valid` |
+| 19 | No flag is on that is only for tests (section 12.1) | `feature_not_ready` |
+| 20 | `docvault.retention.deletion-wait` (L07) is missing or a time of at least 1 day. A shorter one, an empty value and a text that is no time are refused. A fresh login alone can plan a deletion, and the person needs time to cancel it | `deletion_wait_not_valid` |
+| 21 | The file of `docvault.accounts.secret-file` holds the secret of the client `docvault-accounts` (section 11.1): 32 or more characters, no space. Else nobody sees the fault before the first deletion of an account waits for its end | `accounts_secret_not_valid` |
+| 22 | `docvault.login.url` is `https` and is the address of a realm: it ends with `/realms/<name>`, without a slash after it. The host and the port (1 to 65535) are ones that the service can call, and no part of the path is `.` or `..`. The service sends the secrets of its clients to this address | `login_address_not_valid` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate`, `mark-storage` or `release-garbage` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
-| Code                        | Meaning                                                                                      |
-| --------------------------- | -------------------------------------------------------------------------------------------- |
-| `database_config_not_valid` | An address has a wrong form, or the file of a CA or a password is missing                    |
-| `database_refused`          | No answer: address, certificate, password or server. `errorClass` has the class of the cause |
+| Code | Meaning |
+|---|---|
+| `database_config_not_valid` | An address has a wrong form, or the file of a CA or a password is missing |
+| `database_refused` | No answer: address, certificate, password or server. `errorClass` has the class of the cause |
 
 - The first fault stops the start, so our log has one line with one code. Quarkus then writes its own lines about the failed start. They repeat the code and show places in the code, no value. Order: first the checks of the process and its configuration, then the database. Check 5 runs before check 4, because an empty database has no table to look at. Check 6 is the last one.
 - **Check 1** wants the spelling of a browser: lower case, no slash at the end, no port 443. The header `Origin` is compared with it byte by byte.
@@ -942,11 +931,11 @@ One chart, `deploy/helm/docvault`. No kustomize and no rendered files in Git.
 
 ### 14.1 Namespaces
 
-| Namespace           | Content                                                                       | Pod Security level |
-| ------------------- | ----------------------------------------------------------------------------- | ------------------ |
-| `<release>`         | `web`, `vault-service`, `sandbox-runner`, clean-up and backup jobs            | `restricted`       |
-| `<release>-data`    | PostgreSQL, SeaweedFS, Keycloak, `db-init`, only with `bundled.enabled: true` | `restricted`       |
-| `<release>-sandbox` | Units, signature job                                                          | `restricted`       |
+| Namespace | Content | Pod Security level |
+|---|---|---|
+| `<release>` | `web`, `vault-service`, `sandbox-runner`, clean-up and backup jobs | `restricted` |
+| `<release>-data` | PostgreSQL, SeaweedFS, Keycloak, `db-init`, only with `bundled.enabled: true` | `restricted` |
+| `<release>-sandbox` | Units, signature job | `restricted` |
 
 - `<release>` is the name of the Helm release. The chart makes the three namespaces, each with the policy `default-deny`, so they must not exist before. Helm keeps its own record in the namespace of `--namespace`, which must be another one.
 - `helm uninstall` keeps the namespaces (`helm.sh/resource-policy: keep`), because one of them can hold the data.
@@ -955,18 +944,18 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 
 ### 14.2 Workloads
 
-| Workload                   | Kind                                                          | Replicas                                       | Memory limit (T)               | Notes                                                                              |
-| -------------------------- | ------------------------------------------------------------- | ---------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------- |
-| `web`                      | Deployment                                                    | 1; more is possible                            | 128 MiB                        | Config from the chart, certificate from cert-manager                               |
-| `vault-service`            | Deployment, strategy `Recreate`                               | **always 1**; the chart refuses another number | 4 GiB, request = limit         | Init container `migrate`. `terminationGracePeriodSeconds: 60` for `IndexSave`      |
-| `sandbox-runner`           | Deployment, `Recreate`                                        | 1                                              | 512 MiB                        | Only pod with an API token, until `vault-service` gets one at the gate step (14.5) |
-| `postgres`, `s3`           | StatefulSet                                                   | 1                                              | 1 GiB each                     | Bundled only                                                                       |
-| `keycloak`                 | StatefulSet                                                   | 1                                              | 1.5 GiB, as in the local stack | Bundled only. Normal start mode                                                    |
-| `db-init`                  | Job, a new one for each `helm upgrade`                        | -                                              | 128 MiB                        | Bundled only. The script of section 10.1; it can run again                         |
-| `backup`, `backup-request` | CronJobs: 01:30 UTC, and at minute 15 and 45 of each hour (T) | -                                              | 512 MiB each                   | `/ops/backup.sh`, and with the word `request`. Section 20                          |
-| `log-clean`                | CronJob, 02:30 UTC                                            | -                                              | 128 MiB                        | `/ops/log-clean.sh` as the role `docvault_logclean`, L70 (section 10.1)            |
-| `signature-update`         | CronJob, every 24 h                                           | -                                              | 4 GiB (T)                      | In the sandbox namespace                                                           |
-| `access-log-copy`          | CronJob, daily                                                | -                                              | 256 MiB                        | From the gate step, bucket `audit` with object lock                                |
+| Workload | Kind | Replicas | Memory limit (T) | Notes |
+|---|---|---|---|---|
+| `web` | Deployment | 1; more is possible | 128 MiB | Config from the chart, certificate from cert-manager |
+| `vault-service` | Deployment, strategy `Recreate` | **always 1**; the chart refuses another number | 4 GiB, request = limit | Init container `migrate`. `terminationGracePeriodSeconds: 60` for `IndexSave` |
+| `sandbox-runner` | Deployment, `Recreate` | 1 | 512 MiB | Only pod with an API token, until `vault-service` gets one at the gate step (14.5) |
+| `postgres`, `s3` | StatefulSet | 1 | 1 GiB each | Bundled only |
+| `keycloak` | StatefulSet | 1 | 1.5 GiB, as in the local stack | Bundled only. Normal start mode |
+| `db-init` | Job, a new one for each `helm upgrade` | - | 128 MiB | Bundled only. The script of section 10.1; it can run again |
+| `backup`, `backup-request` | CronJobs: 01:30 UTC, and at minute 15 and 45 of each hour (T) | - | 512 MiB each | `/ops/backup.sh`, and with the word `request`. Section 20 |
+| `log-clean` | CronJob, 02:30 UTC | - | 128 MiB | `/ops/log-clean.sh` as the role `docvault_logclean`, L70 (section 10.1) |
+| `signature-update` | CronJob, every 24 h | - | 4 GiB (T) | In the sandbox namespace |
+| `access-log-copy` | CronJob, daily | - | 256 MiB | From the gate step, bucket `audit` with object lock |
 
 **Migration in an init container.** Only this container has the password of `docvault_migrate`. `Recreate` guarantees that the old pod is gone before the migration starts. A Helm hook would run while the old version still works.
 
@@ -1001,33 +990,33 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 ### 14.3 Settings of every pod
 
 ```yaml
-automountServiceAccountToken: false # true only for sandbox-runner; from the gate step also vault-service
+automountServiceAccountToken: false        # true only for sandbox-runner; from the gate step also vault-service
 enableServiceLinks: false
 securityContext:
   runAsNonRoot: true
-  runAsUser: <user of the image> # runAsGroup has the same number. The images of PostgreSQL and SeaweedFS name no user
-  fsGroup: <the same number> # so the process can read its Secrets, which have the mode 0440
+  runAsUser: <user of the image>           # runAsGroup has the same number. The images of PostgreSQL and SeaweedFS name no user
+  fsGroup: <the same number>               # so the process can read its Secrets, which have the mode 0440
   seccompProfile: { type: RuntimeDefault }
 containers:
-  - image: <repository>@sha256:<digest> # a tag alone is refused
+  - image: <repository>@sha256:<digest>    # a tag alone is refused
     securityContext:
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
       capabilities: { drop: [ALL] }
     volumeMounts: [{ name: tmp, mountPath: /tmp }]
 volumes:
-  - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 64Mi } } # Keycloak: 128Mi
+  - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 64Mi } }   # Keycloak: 128Mi
 ```
 
 These are the settings of the common block in `deploy/local/compose.yml`. Two of them have no field in a pod: the core dump limit (section 13, check 10: the chart does not set it yet, E02-13, so until then the node must drop dumps) and the size of the container logs. Runbook R08 checks both on the node.
 
 Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its ready probe asks for the start page with the public host name, because `web` answers 421 to each other name, and its live probe opens the port. Each other path of port 9000 answers 404 (`ManagementPaths` in `vault-service`):
 
-| Probe | Path                | Checks                                                                                                                        |
-| ----- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| start | `/q/health/started` | Start-up checks done; max 5 min (T)                                                                                           |
-| ready | `/q/health/ready`   | PostgreSQL, S3, instance lock. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
-| live  | `/q/health/live`    | Process answers. Never the database or S3: their fault must not close all open vaults by a restart                            |
+| Probe | Path | Checks |
+|---|---|---|
+| start | `/q/health/started` | Start-up checks done; max 5 min (T) |
+| ready | `/q/health/ready` | PostgreSQL, S3, instance lock. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
+| live | `/q/health/live` | Process answers. Never the database or S3: their fault must not close all open vaults by a restart |
 
 - The ready path never waits for S3. `vault-service` asks S3 for the marker of the bucket `vault` and of the bucket `control` (02, section 12.4). So it looks at the address, the certificate, the key and both buckets: without `control` no deletion can end. After each start it asks each bucket once for a version too. The key `app` needs the read and the list right in both (section 12.2). It asks at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing.
 - **When S3 is away, the service runs on.** It is not ready until S3 answers again. In Kubernetes no browser reaches the app in this time; open vaults stay open in memory, because the live path does not ask S3 and nothing starts the service again. The log has one line `storage_away` with the fault of S3 (05, section 4) in `failureCode`, a new one when the fault changes, and then `storage_back`. A bucket with a missing or foreign marker has the same lines with the code `wrong_bucket`: S3 answers then, but it is not our bucket.
@@ -1058,7 +1047,7 @@ The sandbox needs signatures that are max 7 days old (L40) and has no internet.
 
 One Role in the sandbox namespace, no ClusterRole. The table of rights is in part 04, section 16.4; the chart copies it exactly, and `ci/test-chart.sh` compares it. The runner refuses to work if it has more rights than that.
 
-The chart also makes: the fixed service accounts `sandbox-work` and `sandbox-gateway` without rights, the fixed network policies of part 04, section 17.2, the resource quota with all keys set, and the Secret _name_ `ai-<providerId>`.
+The chart also makes: the fixed service accounts `sandbox-work` and `sandbox-gateway` without rights, the fixed network policies of part 04, section 17.2, the resource quota with all keys set, and the Secret *name* `ai-<providerId>`.
 
 From the gate step, `vault-service` gets the right to create `tokenreviews`, and the chart installs the admission policies (content: part 04, section 18). The runner has no right on admission policies.
 
@@ -1066,26 +1055,26 @@ From the gate step, `vault-service` gets the right to create `tokenreviews`, and
 
 The script renders the chart with the production example and with the values of the test cluster. Each rule has a case and a planted fault that breaks it and must be found. `ci/chart-rule-cases.sh` names the case of each rule, and the script is red when one is missing.
 
-| Rule | Text                                                                                                           | Not in the chart yet                                         |
-| ---- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| 1    | Every image has a digest. Ours are those of `release.json`                                                     |                                                              |
-| 2    | Every pod has the settings of 14.3                                                                             |                                                              |
-| 3    | Default-deny exists in each namespace                                                                          |                                                              |
-| 4    | `vault-service` has one replica and `Recreate`                                                                 |                                                              |
-| 5    | Only the runner has an API token, and from the gate step `vault-service` for `tokenreviews`                    | The runner. Until then no pod has a token                    |
-| 6    | The role of the runner is exactly the list of part 04, 16.4                                                    | The runner. Until then no Role and no service account exists |
-| 7    | The secret of `docvault_migrate` is only in the init container; the backup secrets only in the two backup jobs |                                                              |
-| 8    | No secret value in the output: no Secret, no variable with a value from one, no password in an address         |                                                              |
-| 9    | No port 8444 or 9000 in an Ingress, load balancer or NodePort                                                  |                                                              |
-| 10   | No `hostPath`, `hostNetwork`, `hostPID`                                                                        |                                                              |
-| 11   | A missing required value stops the render with a clear text                                                    |                                                              |
-| 12   | `bundled.enabled` is false in the production example                                                           |                                                              |
-| 13   | The sandbox namespace is not the release namespace                                                             |                                                              |
-| 14   | The ingress passes TLS through. The chart itself makes no Ingress, no Gateway and no route                     |                                                              |
-| 15   | Each object has a component label and the commit of the release                                                |                                                              |
-| 16   | A new version alone changes no pod. `vault-service` reads it from a mounted folder                             |                                                              |
-| 17   | With `registry`, each image comes from there and each pod has the pull secret                                  |                                                              |
-| 18   | No object is a hook of Helm                                                                                    |                                                              |
+| Rule | Text | Not in the chart yet |
+|---|---|---|
+| 1 | Every image has a digest. Ours are those of `release.json` | |
+| 2 | Every pod has the settings of 14.3 | |
+| 3 | Default-deny exists in each namespace | |
+| 4 | `vault-service` has one replica and `Recreate` | |
+| 5 | Only the runner has an API token, and from the gate step `vault-service` for `tokenreviews` | The runner. Until then no pod has a token |
+| 6 | The role of the runner is exactly the list of part 04, 16.4 | The runner. Until then no Role and no service account exists |
+| 7 | The secret of `docvault_migrate` is only in the init container; the backup secrets only in the two backup jobs | |
+| 8 | No secret value in the output: no Secret, no variable with a value from one, no password in an address | |
+| 9 | No port 8444 or 9000 in an Ingress, load balancer or NodePort | |
+| 10 | No `hostPath`, `hostNetwork`, `hostPID` | |
+| 11 | A missing required value stops the render with a clear text | |
+| 12 | `bundled.enabled` is false in the production example | |
+| 13 | The sandbox namespace is not the release namespace | |
+| 14 | The ingress passes TLS through. The chart itself makes no Ingress, no Gateway and no route | |
+| 15 | Each object has a component label and the commit of the release | |
+| 16 | A new version alone changes no pod. `vault-service` reads it from a mounted folder | |
+| 17 | With `registry`, each image comes from there and each pod has the pull secret | |
+| 18 | No object is a hook of Helm | |
 
 ### 14.7 Nodes
 
@@ -1097,25 +1086,25 @@ Runbook R08 checks each node: disks encrypted; swap off; core pattern drops dump
 
 Default-deny for incoming and outgoing traffic in every namespace. Then only these paths. Rules inside a unit are in part 04.
 
-| From                                             | To                                | Port                  | Note                                                 |
-| ------------------------------------------------ | --------------------------------- | --------------------- | ---------------------------------------------------- |
-| ingress or load balancer                         | `web`                             | 8443                  | Only public path of the app                          |
-| ingress or load balancer                         | `keycloak`                        | 8444                  |                                                      |
-| `web`                                            | `vault-service`                   | 8443                  |                                                      |
-| `sandbox-runner`                                 | `vault-service`                   | 8444                  |                                                      |
-| gateway pods (sandbox namespace)                 | `vault-service`                   | 8444                  |                                                      |
-| `vault-service`                                  | `postgres` / `s3` / `keycloak`    | 5432 / S3 port / 8444 |                                                      |
-| `keycloak`                                       | `postgres`                        | 5432                  |                                                      |
-| `keycloak`                                       | `web`                             | 8443                  | Back-channel logout                                  |
-| `db-init`                                        | `postgres`, `s3`                  | 5432, S3 port         | Bundled only                                         |
-| `sandbox-runner`                                 | `keycloak`, Kubernetes API        | 8444, API port        |                                                      |
-| `vault-service`                                  | Kubernetes API                    | API port              | Only from the gate step (TokenReview)                |
-| `backup`                                         | `postgres`, `s3`, backup place    | 5432, S3 port, 443    |                                                      |
-| `log-clean`, `access-log-copy`                   | `postgres`; the copy also `s3`    | 5432, S3 port         |                                                      |
-| `signature-update`                               | internet without private ranges   | 443                   | What `freshclam` sends: section 14.4                 |
-| gateway of unit B                                | AI provider                       | 443                   | Part 04                                              |
-| Prometheus                                       | `vault-service`, `sandbox-runner` | 9000                  | Only with `metrics.enabled`                          |
-| each pod in the column "From" inside the cluster | cluster DNS                       | 53                    | `postgres` and `s3` ask nobody, so they have no rule |
+| From | To | Port | Note |
+|---|---|---|---|
+| ingress or load balancer | `web` | 8443 | Only public path of the app |
+| ingress or load balancer | `keycloak` | 8444 | |
+| `web` | `vault-service` | 8443 | |
+| `sandbox-runner` | `vault-service` | 8444 | |
+| gateway pods (sandbox namespace) | `vault-service` | 8444 | |
+| `vault-service` | `postgres` / `s3` / `keycloak` | 5432 / S3 port / 8444 | |
+| `keycloak` | `postgres` | 5432 | |
+| `keycloak` | `web` | 8443 | Back-channel logout |
+| `db-init` | `postgres`, `s3` | 5432, S3 port | Bundled only |
+| `sandbox-runner` | `keycloak`, Kubernetes API | 8444, API port | |
+| `vault-service` | Kubernetes API | API port | Only from the gate step (TokenReview) |
+| `backup` | `postgres`, `s3`, backup place | 5432, S3 port, 443 | |
+| `log-clean`, `access-log-copy` | `postgres`; the copy also `s3` | 5432, S3 port | |
+| `signature-update` | internet without private ranges | 443 | What `freshclam` sends: section 14.4 |
+| gateway of unit B | AI provider | 443 | Part 04 |
+| Prometheus | `vault-service`, `sandbox-runner` | 9000 | Only with `metrics.enabled` |
+| each pod in the column "From" inside the cluster | cluster DNS | 53 | `postgres` and `s3` ask nobody, so they have no rule |
 
 - **No rule lets `vault-service` reach the internet.**
 - If the database, S3 or Keycloak is outside the cluster, the rule names its address range, not "any". The values are `addressRanges` of `database`, `login`, `storage` and `backup`; the chart refuses a range that is larger than /8 (IPv4) or /16 (IPv6). Only `vault-service` and the backup jobs reach `storage`.
@@ -1133,29 +1122,29 @@ Default-deny for incoming and outgoing traffic in every namespace. Then only the
 
 One JSON object per line to standard output. **Only** these fields:
 
-| Field                                                | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Example                                 |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `ts`                                                 | time, UTC                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `1970-01-01T00:00:00Z`                  |
-| `level`                                              | `INFO`, `WARN`, `ERROR`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |                                         |
-| `service`, `version`                                 | fixed text                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `vault-service`                         |
-| `event`                                              | code from an enum                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `job_ended`                             |
-| `requestId`, `jobId`, `runnerId`                     | UUID                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |                                         |
-| `installationId`, `markerId`                         | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |                                         |
-| `bucket`, `marker`, `markerBucket`, `otherFiles`     | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `vault`, `ours`, `vault`, `delete_list` |
-| `methodId`                                           | UUID of an unlock method, only with the events `method_content_damaged`, `old_key_missing` and `record_format_unknown`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |                                         |
-| `periodId`                                           | UUID of a year, only with the events `period_content_damaged`, `old_key_missing` and `record_format_unknown`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |                                         |
-| `recordType`                                         | Table of a locked record, only with the events `record_moved`, `record_format_unknown`, `record_content_damaged` and `old_key_missing`. `record_content_damaged` and, for an upload or a document, `old_key_missing`: a request could not open so many records (`count`) of this type (03, section 10). `record_moved`: somebody put the record below another row in the database (02, section 10.1). The line has only the type, and no alarm rule looks at it before artyomsv/scrivener#641. `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period`                                |
-| `route`                                              | template, never the real path                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `/api/documents/{documentId}`           |
-| `method`, `status`, `durationMs`                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |                                         |
-| `jobType`, `jobState`, `attempt`, `failureCode`      | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the events `object_garbage_stopped` and `object_garbage_release_failed` it holds the reason (02, section 12.3). With the event `security_alarm` it holds the kind of the alarm (section 19.2)                                                                                                                                                                                                                                                                                  |                                         |
-| `commit`                                             | first 12 characters of the commit ID, only in `service_started` of an image                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `000000000000`                          |
-| `logger`                                             | name of the logger, only with the event `library`. `other` if it does not have the form of a class name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `io.quarkus`                            |
-| `sqlState`, `constraint`                             | SQLSTATE and name of the constraint, only with the event `database_fault`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `23505`                                 |
-| `provider`                                           | ID of an AI provider in the configuration, only with the events `ai_provider_off` and `ai_provider_warned`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `test-provider`                         |
-| `packId`, `rule`                                     | ID of a pack; number of a rule for packs (README, section 16). Only with the event `pack_answer_refused`. No `rule` if the pack ended with an exception                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `test-pack`, `5`                        |
-| `errorClass`, `errorAt`                              | class name; own class and line number                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Missing when an error has no cause      |
-| `count`, `bytes`                                     | number                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |                                         |
-| `files`, `withoutRow`, `due`, `otherKeys`, `leftOut` | numbers of objects in the bucket `vault` (02, section 12.3), only with the events `object_garbage_counted` and `object_garbage_stopped`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `1000`, `1`, `0`, `0`, `0`              |
+| Field | Type | Example |
+|---|---|---|
+| `ts` | time, UTC | `1970-01-01T00:00:00Z` |
+| `level` | `INFO`, `WARN`, `ERROR` | |
+| `service`, `version` | fixed text | `vault-service` |
+| `event` | code from an enum | `job_ended` |
+| `requestId`, `jobId`, `runnerId` | UUID | |
+| `installationId`, `markerId` | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen` | |
+| `bucket`, `marker`, `markerBucket`, `otherFiles` | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen` | `vault`, `ours`, `vault`, `delete_list` |
+| `methodId` | UUID of an unlock method, only with the events `method_content_damaged`, `old_key_missing` and `record_format_unknown` | |
+| `periodId` | UUID of a year, only with the events `period_content_damaged`, `old_key_missing` and `record_format_unknown` | |
+| `recordType` | Table of a locked record, only with the events `record_moved`, `record_format_unknown`, `record_content_damaged` and `old_key_missing`. `record_content_damaged` and, for an upload or a document, `old_key_missing`: a request could not open so many records (`count`) of this type (03, section 10). `record_moved`: somebody put the record below another row in the database (02, section 10.1). The line has only the type, and no alarm rule looks at it before artyomsv/scrivener#641. `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
+| `route` | template, never the real path | `/api/documents/{documentId}` |
+| `method`, `status`, `durationMs` | | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the events `object_garbage_stopped` and `object_garbage_release_failed` it holds the reason (02, section 12.3). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
+| `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
+| `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
+| `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
+| `provider` | ID of an AI provider in the configuration, only with the events `ai_provider_off` and `ai_provider_warned` | `test-provider` |
+| `packId`, `rule` | ID of a pack; number of a rule for packs (README, section 16). Only with the event `pack_answer_refused`. No `rule` if the pack ended with an exception | `test-pack`, `5` |
+| `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
+| `count`, `bytes` | number | |
+| `files`, `withoutRow`, `due`, `otherKeys`, `leftOut` | numbers of objects in the bucket `vault` (02, section 12.3), only with the events `object_garbage_counted` and `object_garbage_stopped` | `1000`, `1`, `0`, `0`, `0` |
 
 Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID, a method ID and a period ID are random and tell nothing without the database.
 
@@ -1195,16 +1184,16 @@ Libraries write messages that we do not control: a parser can put a part of a do
 
 ### 16.4 Other parts
 
-| Part                    | Setting                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `web`                   | Section 9                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| PostgreSQL              | `log_statement=none`, `log_min_duration_statement=-1`, `log_parameter_max_length=0`, `log_parameter_max_length_on_error=0`, `log_min_error_statement=panic`, `log_error_verbosity=terse`, `log_min_messages=log`. The last one keeps errors of statements out of the log, because the message itself can hold a value: `invalid input syntax for type integer: "..."`. The service logs the SQLSTATE code instead. Start, stop, crash and refused logins stay in the log |
-| JDBC driver             | `logServerErrorDetail=false`                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Quarkus HTTP access log | off, and start check 15 refuses it. Our filter writes `REQUEST_ENDED` for each request to the public and to the internal port, also for a refused one. `route` is a constant of the list `Route`: the template, or `none`. A method outside the list is `OTHER`. The health port writes no line                                                                                                                                                                          |
-| Keycloak                | WARN; login events in its database, 30 days (T). Two more settings, because Keycloak would write the name of a user into the log. `org.keycloak.services.resources.admin` is on ERROR: an operator typed a password that the rule refuses. The listener `jboss-logging` writes its events only on DEBUG: a failed login in the realm `master`                                                                                                                            |
-| SeaweedFS               | object names are random; lowest level: `-stderrthreshold=ERROR`, only errors                                                                                                                                                                                                                                                                                                                                                                                             |
-| Sandboxes               | no container log, or fixed codes only (part 04)                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Traces                  | none in the MVP                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Part | Setting |
+|---|---|
+| `web` | Section 9 |
+| PostgreSQL | `log_statement=none`, `log_min_duration_statement=-1`, `log_parameter_max_length=0`, `log_parameter_max_length_on_error=0`, `log_min_error_statement=panic`, `log_error_verbosity=terse`, `log_min_messages=log`. The last one keeps errors of statements out of the log, because the message itself can hold a value: `invalid input syntax for type integer: "..."`. The service logs the SQLSTATE code instead. Start, stop, crash and refused logins stay in the log |
+| JDBC driver | `logServerErrorDetail=false` |
+| Quarkus HTTP access log | off, and start check 15 refuses it. Our filter writes `REQUEST_ENDED` for each request to the public and to the internal port, also for a refused one. `route` is a constant of the list `Route`: the template, or `none`. A method outside the list is `OTHER`. The health port writes no line |
+| Keycloak | WARN; login events in its database, 30 days (T). Two more settings, because Keycloak would write the name of a user into the log. `org.keycloak.services.resources.admin` is on ERROR: an operator typed a password that the rule refuses. The listener `jboss-logging` writes its events only on DEBUG: a failed login in the realm `master` |
+| SeaweedFS | object names are random; lowest level: `-stderrthreshold=ERROR`, only errors |
+| Sandboxes | no container log, or fixed codes only (part 04) |
+| Traces | none in the MVP |
 
 Technical logs are kept 14 days (T). They are not the access log (part 02), which has its own table and time (L70).
 
@@ -1214,23 +1203,23 @@ Technical logs are kept 14 days (T). They are not the access log (part 02), whic
 
 Prometheus format on port 9000, path `/q/metrics`, extension `quarkus-micrometer-registry-prometheus` (name: check). Labels come only from fixed lists. Never a user, vault, document, file type or year.
 
-| Metric                                                                | Type             | Labels                                                                                    |
-| --------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------- |
-| `http_server_requests_seconds`                                        | histogram        | `uri` (template), `method`, `status`                                                      |
-| `docvault_open_vaults`                                                | gauge            | -                                                                                         |
-| `docvault_index_bytes`                                                | gauge            | -                                                                                         |
-| `docvault_unlock_total`                                               | counter          | `result`: `ok`, `failed`, `refused`, `capacity`                                           |
-| `docvault_jobs`                                                       | gauge            | `type`, `state`                                                                           |
-| `docvault_job_oldest_seconds`                                         | gauge            | `state`: `QUEUED`, `RESULT_STORED`. For `RESULT_STORED` only jobs whose vault is open now |
-| `docvault_job_duration_seconds`                                       | histogram        | `type`, `result`                                                                          |
-| `docvault_job_end_total`                                              | counter          | `type`, `code`                                                                            |
-| `docvault_ocr_page_seconds`                                           | histogram        | -                                                                                         |
-| `docvault_ai_tokens_total`, `docvault_ai_cost_micros_total`           | counter          | `provider`, `direction`                                                                   |
-| `docvault_deletion_oldest_seconds`                                    | gauge            | -                                                                                         |
-| `docvault_runner_last_seen_seconds`, `docvault_signature_age_seconds` | gauge            | -                                                                                         |
-| `docvault_backup_age_seconds`                                         | gauge            | `kind`: `database`, `objects`, `restore_test`                                             |
-| `docvault_security_alarm_total`                                       | counter          | `kind` of section 19.2                                                                    |
-| `docvault_runner_units`, `docvault_runner_unit_start_seconds`         | gauge, histogram | `sandbox`: `a`, `b`                                                                       |
+| Metric | Type | Labels |
+|---|---|---|
+| `http_server_requests_seconds` | histogram | `uri` (template), `method`, `status` |
+| `docvault_open_vaults` | gauge | - |
+| `docvault_index_bytes` | gauge | - |
+| `docvault_unlock_total` | counter | `result`: `ok`, `failed`, `refused`, `capacity` |
+| `docvault_jobs` | gauge | `type`, `state` |
+| `docvault_job_oldest_seconds` | gauge | `state`: `QUEUED`, `RESULT_STORED`. For `RESULT_STORED` only jobs whose vault is open now |
+| `docvault_job_duration_seconds` | histogram | `type`, `result` |
+| `docvault_job_end_total` | counter | `type`, `code` |
+| `docvault_ocr_page_seconds` | histogram | - |
+| `docvault_ai_tokens_total`, `docvault_ai_cost_micros_total` | counter | `provider`, `direction` |
+| `docvault_deletion_oldest_seconds` | gauge | - |
+| `docvault_runner_last_seen_seconds`, `docvault_signature_age_seconds` | gauge | - |
+| `docvault_backup_age_seconds` | gauge | `kind`: `database`, `objects`, `restore_test` |
+| `docvault_security_alarm_total` | counter | `kind` of section 19.2 |
+| `docvault_runner_units`, `docvault_runner_unit_start_seconds` | gauge, histogram | `sandbox`: `a`, `b` |
 
 A request without a known route gets the label `uri="UNKNOWN"`. The canary test reads this endpoint too, because a wrong setting can put real paths into labels.
 
@@ -1242,11 +1231,11 @@ One user in the system means that "one failed unlock" points to this user. This 
 
 Page P30 reads three paths (README 8.6, role `operator`). Part 03, section 14, fixes the bodies. The sources:
 
-| Path                    | Fields                                                                                                                                                                     | Source                                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `/api/admin/ops/jobs`   | Counts by type, state and failure code; list with job ID, type, state, attempt, tries, times, cost                                                                         | Worker role, readable columns of `vault.job`                                              |
-| `/api/admin/ops/users`  | `sub`, cost and reserved cost of the month, padded size of stored objects                                                                                                  | Worker role on `vault.stored_object`, `vault.ai_month`, `vault.vault` (`id`, `owner_sub`) |
-| `/api/admin/ops/system` | Version, open vaults, runners (last sign of life, version, signature time, units), index memory, last backup, last object copy, last restore test, oldest waiting deletion | `ops.runner_state`, memory, status file of the backup job                                 |
+| Path | Fields | Source |
+|---|---|---|
+| `/api/admin/ops/jobs` | Counts by type, state and failure code; list with job ID, type, state, attempt, tries, times, cost | Worker role, readable columns of `vault.job` |
+| `/api/admin/ops/users` | `sub`, cost and reserved cost of the month, padded size of stored objects | Worker role on `vault.stored_object`, `vault.ai_month`, `vault.vault` (`id`, `owner_sub`) |
+| `/api/admin/ops/system` | Version, open vaults, runners (last sign of life, version, signature time, units), index memory, last backup, last object copy, last restore test, oldest waiting deletion | `ops.runner_state`, memory, status file of the backup job |
 
 - **Backup age:** the backup job writes `ops/backup-status.json` into the bucket `control` after each good run: kind, end time, size, count of objects (form: section 20.2). `vault-service` reads it every 10 minutes (T).
 - The class is `OpsReadDao` (part 02) with the worker role.
@@ -1260,43 +1249,43 @@ In the MVP only the owner uses the app. The operator page shows the state. Alarm
 
 ### 19.1 Rules (`deploy/alarms/docvault-rules.yaml`), all values (T)
 
-| Alarm               | Condition                                                                                                                                                                                                                                                                              | Runbook |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Service down        | No good answer of `/api/public-config` for 5 min, asked from **outside** the cluster                                                                                                                                                                                                   | R01     |
-| Not ready           | `vault-service` not ready for 5 min                                                                                                                                                                                                                                                    | R01     |
-| Backup old          | Database or object copy older than 26 h                                                                                                                                                                                                                                                | R02     |
-| Daily backup failed | Entry `daily_run` of the status file older than 26 h. An extra dump does not count                                                                                                                                                                                                     | R02     |
-| Restore test old    | Older than 100 days                                                                                                                                                                                                                                                                    | R03     |
-| Queue stuck         | Oldest `QUEUED` job older than 15 min                                                                                                                                                                                                                                                  | R04     |
-| Results wait        | Oldest `RESULT_STORED` older than 5 min while its vault is open                                                                                                                                                                                                                        | R04     |
-| Runner lost         | No sign of life for 2 min                                                                                                                                                                                                                                                              | R04     |
-| Signatures old      | Older than 3 days (warning), 6 days (error)                                                                                                                                                                                                                                            | R04     |
-| Deletion late       | A deletion task that is not `DONE` or `CANCELLED`, and whose `due_at` is more than 24 h ago. Also a `PLANNED` one: a busy vault can hold it (02, section 14.1). Not an `UNLOCK_METHOD` in step `NEW`: after a restore it waits until the user changes the vault key (02, section 14.3) | R05     |
-| Error rate          | More than 2% `internal_error` in 10 min                                                                                                                                                                                                                                                | R01     |
-| Memory              | Index memory over 80% of L60                                                                                                                                                                                                                                                           | R01     |
-| Certificate         | Ends in less than 14 days                                                                                                                                                                                                                                                              | R07     |
-| Disk                | Less than 20% free on a data volume                                                                                                                                                                                                                                                    | R01     |
-| Security            | `docvault_security_alarm_total` grows                                                                                                                                                                                                                                                  | R06     |
+| Alarm | Condition | Runbook |
+|---|---|---|
+| Service down | No good answer of `/api/public-config` for 5 min, asked from **outside** the cluster | R01 |
+| Not ready | `vault-service` not ready for 5 min | R01 |
+| Backup old | Database or object copy older than 26 h | R02 |
+| Daily backup failed | Entry `daily_run` of the status file older than 26 h. An extra dump does not count | R02 |
+| Restore test old | Older than 100 days | R03 |
+| Queue stuck | Oldest `QUEUED` job older than 15 min | R04 |
+| Results wait | Oldest `RESULT_STORED` older than 5 min while its vault is open | R04 |
+| Runner lost | No sign of life for 2 min | R04 |
+| Signatures old | Older than 3 days (warning), 6 days (error) | R04 |
+| Deletion late | A deletion task that is not `DONE` or `CANCELLED`, and whose `due_at` is more than 24 h ago. Also a `PLANNED` one: a busy vault can hold it (02, section 14.1). Not an `UNLOCK_METHOD` in step `NEW`: after a restore it waits until the user changes the vault key (02, section 14.3) | R05 |
+| Error rate | More than 2% `internal_error` in 10 min | R01 |
+| Memory | Index memory over 80% of L60 | R01 |
+| Certificate | Ends in less than 14 days | R07 |
+| Disk | Less than 20% free on a data volume | R01 |
+| Security | `docvault_security_alarm_total` grows | R06 |
 
 ### 19.2 Security alarms
 
 Made in `vault-service`. Counting per user happens in memory. The metric and the technical log get only the kind; the access log gets `SECURITY_ALARM` with the `LogUserId`. `vault_epoch_wrong` is only in the technical log.
 
-| Kind                     | Condition                                                                                                                                     |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `many_not_found`         | More than 30 answers `not_found` on ID paths for one user in 5 min                                                                            |
-| `many_failed_unlocks`    | Limit L08 reached                                                                                                                             |
-| `method_list_damaged`    | Check value of the method list is wrong                                                                                                       |
-| `second_key_refused`     | A job token was used with a second public key                                                                                                 |
-| `isolation_not_proven`   | A probe failed                                                                                                                                |
-| `session_mismatch`       | Vault cookie with another `sub` or `sid`                                                                                                      |
-| `session_row_damaged`    | The right cookie does not open `locked_vault_key` of its session row, and the epoch is not old (01, section 11.3)                             |
-| `old_key_left`           | A row of `vault.old_vault_key` is there, and no key change needs it                                                                           |
-| `old_row_unreadable`     | A data key has an epoch whose vault key is gone, so its record cannot be opened. Once for each unlock                                         |
-| `vault_epoch_wrong`      | The vault in memory has another epoch than the database, and no key change runs                                                               |
-| `corpus_signature_wrong` | A release or source version does not match its signature                                                                                      |
-| `object_changed`         | A stored file does not open or has another size than its record says, or a page image does not match the hash in its page set (05, section 4) |
-| `old_record`             | A record is older than its entry in the index (05, section 14.5)                                                                              |
+| Kind | Condition |
+|---|---|
+| `many_not_found` | More than 30 answers `not_found` on ID paths for one user in 5 min |
+| `many_failed_unlocks` | Limit L08 reached |
+| `method_list_damaged` | Check value of the method list is wrong |
+| `second_key_refused` | A job token was used with a second public key |
+| `isolation_not_proven` | A probe failed |
+| `session_mismatch` | Vault cookie with another `sub` or `sid` |
+| `session_row_damaged` | The right cookie does not open `locked_vault_key` of its session row, and the epoch is not old (01, section 11.3) |
+| `old_key_left` | A row of `vault.old_vault_key` is there, and no key change needs it |
+| `old_row_unreadable` | A data key has an epoch whose vault key is gone, so its record cannot be opened. Once for each unlock |
+| `vault_epoch_wrong` | The vault in memory has another epoch than the database, and no key change runs |
+| `corpus_signature_wrong` | A release or source version does not match its signature |
+| `object_changed` | A stored file does not open or has another size than its record says, or a page image does not match the hash in its page set (05, section 4) |
+| `old_record` | A record is older than its entry in the index (05, section 14.5) |
 
 An alarm message holds the kind, the time and a link to the operator page. No user ID. The channel (mail or a messenger) is an owner decision.
 
@@ -1308,14 +1297,14 @@ Targets: each day, lose max 24 hours, restore in max 8 hours (T), nothing older 
 
 ### 20.1 What is saved
 
-| Data                           | How                                                                        | Not saved                                                                                              |
-| ------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Database `docvault`            | `pg_dump --format=custom --no-unlogged-table-data`, role `docvault_backup` | Rows of the schema `session`. The **table definitions** stay in the dump, or a restore would lack them |
-| Database `keycloak`            | the same, role `keycloak_backup`                                           | -                                                                                                      |
-| Bucket `vault`                 | Copy of new objects. Objects never change, a new version is a new object   | -                                                                                                      |
-| Bucket `corpus`                | same                                                                       | -                                                                                                      |
-| Bucket `control` (delete list) | Own copy to a **separate** place                                           | Never in the normal backup: a restore must not bring back an old list                                  |
-| Configuration and secrets      | The owner keeps them outside the system, encrypted                         | -                                                                                                      |
+| Data | How | Not saved |
+|---|---|---|
+| Database `docvault` | `pg_dump --format=custom --no-unlogged-table-data`, role `docvault_backup` | Rows of the schema `session`. The **table definitions** stay in the dump, or a restore would lack them |
+| Database `keycloak` | the same, role `keycloak_backup` | - |
+| Bucket `vault` | Copy of new objects. Objects never change, a new version is a new object | - |
+| Bucket `corpus` | same | - |
+| Bucket `control` (delete list) | Own copy to a **separate** place | Never in the normal backup: a restore must not bring back an old list |
+| Configuration and secrets | The owner keeps them outside the system, encrypted | - |
 
 Disk snapshots are not backups: they would copy the session table.
 
@@ -1339,10 +1328,10 @@ Disk snapshots are not backups: they would copy the session table.
 
 **The objects of steps 2 to 4.** The same script does them after both dumps. `ci/backup-object-cases.sh` tests them.
 
-| At the backup place                                                | Content                                                                   |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `current/vault/<key>`, `current/corpus/<key>`                      | The copy of the live objects. The keys are those of part 02, section 12.1 |
-| `removed/<yyyy-mm-dd>/vault/<key>`, and the same for `corpus`      | Objects that were gone on this day (UTC)                                  |
+| At the backup place | Content |
+|---|---|
+| `current/vault/<key>`, `current/corpus/<key>` | The copy of the live objects. The keys are those of part 02, section 12.1 |
+| `removed/<yyyy-mm-dd>/vault/<key>`, and the same for `corpus` | Objects that were gone on this day (UTC) |
 | Other bucket `_BUCKET_CONTROL`: `deleted/<yyyy-mm-dd>/<uuid>.json` | The copy of the delete list. The job refuses the bucket of the dumps here |
 
 - An object with a name that is in the copy is not copied again, because objects never change. So a damaged or replaced live object does not replace the good copy.
@@ -1357,10 +1346,10 @@ Disk snapshots are not backups: they would copy the session table.
 - **Two clocks.** The job looks at its own clock and at the time that the backup place gave to the last file of the new dumps. If they are more than one hour apart (T), or if the ID of the run is not from the last 24 hours, the run ends with `clock_wrong` before step 3. The age counts from the earlier clock.
 - **Two witnesses for each file.** A file is old only if its name says so **and** the time that the storage gave it. So a new file with an old name, made while a clock was wrong, stays.
 
-| Below                                      | Age by the name                   | Age by the storage                                                                                    |
-| ------------------------------------------ | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `dumps/`                                   | the run is 34 days old            | 34 days less one hour, because not each run needs the same time                                       |
-| `removed/`                                 | the end of the day is 33 days old | 33 days                                                                                               |
+| Below | Age by the name | Age by the storage |
+|---|---|---|
+| `dumps/` | the run is 34 days old | 34 days less one hour, because not each run needs the same time |
+| `removed/` | the end of the day is 33 days old | 33 days |
 | `deleted/` in the bucket `_BUCKET_CONTROL` | the end of the day is 40 days old | 40 days since the copy, and the entry is gone on the live side. Else the next run would copy it again |
 
 - The job deletes only below these three folders. It makes all lists first. A name with another form, or from the future, ends the run with `name_not_known` and nothing is deleted: a person looks, because the job does not know how old the file is.
@@ -1372,20 +1361,10 @@ The status file has one entry per line. `count` is the number of dumps or of obj
 
 ```json
 [
-  { "kind": "restore_test", "endedAt": "1970-01-01T00:00:00Z", "seconds": 1 },
-  { "kind": "daily_run", "endedAt": "1970-01-01T00:00:00Z" },
-  {
-    "kind": "database",
-    "endedAt": "1970-01-01T00:00:00Z",
-    "bytes": 1,
-    "count": 2
-  },
-  {
-    "kind": "objects",
-    "endedAt": "1970-01-01T00:00:00Z",
-    "bytes": 1,
-    "count": 1
-  }
+{"kind":"restore_test","endedAt":"1970-01-01T00:00:00Z","seconds":1},
+{"kind":"daily_run","endedAt":"1970-01-01T00:00:00Z"},
+{"kind":"database","endedAt":"1970-01-01T00:00:00Z","bytes":1,"count":2},
+{"kind":"objects","endedAt":"1970-01-01T00:00:00Z","bytes":1,"count":1}
 ]
 ```
 
@@ -1413,26 +1392,26 @@ Why `age` when the content is locked: the dump also holds readable technical dat
 
 Runbook R03. Time target 8 hours (T). The restore test of CI follows the same script with `TEST-` data.
 
-| Step | Action                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in. Then find out if the live bucket `control` can still be read, because step 7 needs its delete list. If the old database still answers, write down its deletion tasks for step 9 (below)                                                                                                                                                                                                                                                                                                                        |
-| 2    | Make an empty database server. Run `db-init` (roles are not in a dump)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| 3    | The owner opens the dumps with the offline backup key, on the restore machine, as a stream                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| 4    | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| 5    | Make **new** buckets for `vault` and `control`, and write their names into the settings. Copy objects back into the new `vault`, only those below `o/`: from `current/vault/`, plus those from `removed/<date>/vault/` that the restored rows name. The key in the new bucket begins with `o/` again. The old marker stays away                                                                                                                                                                                                                                                              |
-| 6    | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. If the backup is from before `V15`, run `migrate` **before** this script (below): without the table `ops.installation` there is no ID. Then look at the names of the buckets and start `mark-storage`, first without `--real` (below)                                                                                                                      |
-| 7    | Take the copied delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told. **Then add all files below `deleted/` of the live bucket `control`, if it still answers.** The copy is only as new as the last backup: without the live list, each record that was deleted after it comes back. A file has the same key in both places, so none is there twice. A copied entry stays. If the live file with the same key has another content, stop and look. After an attack, compare the two lists first (R06): a false entry deletes a record |
-| 8    | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed                                                                                                                                                                                                                                                                                                                           |
-| 9    | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. There is no tool for it yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID                                                                                                                                                                                                                                                                                            |
-| 10   | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup                                                                                                                                                                                                                                                                                                                      |
-| 11   | Open the public paths. Write date and duration into the status file (`restore_test`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Step | Action |
+|---|---|
+| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in. Then find out if the live bucket `control` can still be read, because step 7 needs its delete list. If the old database still answers, write down its deletion tasks for step 9 (below) |
+| 2 | Make an empty database server. Run `db-init` (roles are not in a dump) |
+| 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
+| 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
+| 5 | Make **new** buckets for `vault` and `control`, and write their names into the settings. Copy objects back into the new `vault`, only those below `o/`: from `current/vault/`, plus those from `removed/<date>/vault/` that the restored rows name. The key in the new bucket begins with `o/` again. The old marker stays away |
+| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. If the backup is from before `V15`, run `migrate` **before** this script (below): without the table `ops.installation` there is no ID. Then look at the names of the buckets and start `mark-storage`, first without `--real` (below) |
+| 7 | Take the copied delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told. **Then add all files below `deleted/` of the live bucket `control`, if it still answers.** The copy is only as new as the last backup: without the live list, each record that was deleted after it comes back. A file has the same key in both places, so none is there twice. A copied entry stays. If the live file with the same key has another content, stop and look. After an attack, compare the two lists first (R06): a false entry deletes a record |
+| 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
+| 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. There is no tool for it yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
+| 10 | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
+| 11 | Open the public paths. Write date and duration into the status file (`restore_test`) |
 
 **The notes of step 1.** Write down each `vault.deletion_task` whose entry can be missing in the delete list of step 7:
 
-| Can the live delete list be read? | Which tasks                                                                                                                                         |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Yes                               | `RUNNING`, and the step is not `LISTED`. The others have their entry. For an `ACCOUNT` also `LISTED`, because it writes the entry only in this step |
-| No                                | Each one in `RUNNING`, also in the step `LISTED`. And each one in `DONE` with a `finished_at` after the start of the last good backup               |
+| Can the live delete list be read? | Which tasks |
+|---|---|
+| Yes | `RUNNING`, and the step is not `LISTED`. The others have their entry. For an `ACCOUNT` also `LISTED`, because it writes the entry only in this step |
+| No | Each one in `RUNNING`, also in the step `LISTED`. And each one in `DONE` with a `finished_at` after the start of the last good backup |
 
 **A gap stays when the old database does not answer.** Nobody can see which records are in it. So tell the users the time from which it counts, and ask them to look at what they deleted since then:
 
@@ -1473,31 +1452,31 @@ Always look first. **Before `--real`, compare `count`:**
 - `vault`: the number of objects that step 5 copied. Another number: stop and find the reason.
 - `control`: 0 in a new bucket, because the delete list comes in step 7.
 
-| What you see                                                              | What you do                                                                                                                                                                                                       |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `marker` is `ours` for both                                               | Nothing. The buckets are marked                                                                                                                                                                                   |
-| `marker` is `missing`, and `count` is right                               | `--real`                                                                                                                                                                                                          |
-| `marker` is `foreign`, and `markerBucket` is the same as `bucket`         | The bucket belongs to another installation, often the old live one. Better: take a new bucket. Else first read the warning below, then `--real --replace <markerId>`                                              |
-| `marker` is `foreign`, and `markerBucket` is **not** the same as `bucket` | The two names changed places. Correct the names in the settings and look again. Never mark: the command refuses it                                                                                                |
-| `marker` is `unreadable`                                                  | Find out whose bucket it is. Only when it is the right one: `--real --replace unreadable`                                                                                                                         |
-| `otherFiles` is there, or the code is `other_files`                       | The bucket holds files that were written for another one. Mostly a name is wrong: correct it. If the name is right, a wrong copy brought the files: a person takes them away. Then look again. No word permits it |
-| The two buckets need two different `--replace`                            | Take new buckets. Else delete one `installation.json` by hand, and look again                                                                                                                                     |
-| The code is `unreachable`, `access_denied` or another fault of S3         | It is no answer about the marker. Repair the storage, the key or the name first                                                                                                                                   |
+| What you see | What you do |
+|---|---|
+| `marker` is `ours` for both | Nothing. The buckets are marked |
+| `marker` is `missing`, and `count` is right | `--real` |
+| `marker` is `foreign`, and `markerBucket` is the same as `bucket` | The bucket belongs to another installation, often the old live one. Better: take a new bucket. Else first read the warning below, then `--real --replace <markerId>` |
+| `marker` is `foreign`, and `markerBucket` is **not** the same as `bucket` | The two names changed places. Correct the names in the settings and look again. Never mark: the command refuses it |
+| `marker` is `unreadable` | Find out whose bucket it is. Only when it is the right one: `--real --replace unreadable` |
+| `otherFiles` is there, or the code is `other_files` | The bucket holds files that were written for another one. Mostly a name is wrong: correct it. If the name is right, a wrong copy brought the files: a person takes them away. Then look again. No word permits it |
+| The two buckets need two different `--replace` | Take new buckets. Else delete one `installation.json` by hand, and look again |
+| The code is `unreachable`, `access_denied` or another fault of S3 | It is no answer about the marker. Repair the storage, the key or the name first |
 
 **Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row. The service does not delete them for 35 days after the new marker, and not before a person has started `release-garbage` (02, section 12.3). Start it only after the comparison of R05.
 
 What `after-restore.sql` does, and why:
 
-| Table                   | Change                                                                                                                                                                 | Reason                                                                                                                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vault.idempotency_key` | Empty                                                                                                                                                                  | No old answers                                                                                                                                                                   |
-| `vault.mail_outbox`     | Empty                                                                                                                                                                  | No old mail                                                                                                                                                                      |
-| `vault.consent`         | End all consents                                                                                                                                                       | A consent that a user took back after the backup would be active again. Users must agree again                                                                                   |
-| `vault.job_attempt`     | End each open attempt with `vault_locked`                                                                                                                              | Its job token must not work again. `LeaseSweep` charges its full reservation (part 04, section 5.2)                                                                              |
-| `vault.job`             | `STARTING` and `RUNNING` go back to `WAITING_UNLOCK`, due now, without a lease. `tries` stays                                                                          | Their sandboxes are gone, and this is no fault of the job                                                                                                                        |
-| `ops.installation`      | A new ID, once for each restored database. `marked_at` is set if it is empty. `garbage_stopped_at` is set, `garbage_permitted` is 0 and `garbage_without_row` is empty | The restored copy must not delete in the old live buckets (02, section 12.4), and files that are newer than the backup must not go before a person has looked (02, section 12.3) |
-| `ops.unknown_object`    | Empty                                                                                                                                                                  | Its times belong to an older moment of the bucket. Each object without a row waits 7 days again                                                                                  |
-| `vault.ai_month`        | Current month (UTC), each user: the highest of the restored value and the provider bill. A missing row is made                                                         | The limit must not start again at a lower number                                                                                                                                 |
+| Table | Change | Reason |
+|---|---|---|
+| `vault.idempotency_key` | Empty | No old answers |
+| `vault.mail_outbox` | Empty | No old mail |
+| `vault.consent` | End all consents | A consent that a user took back after the backup would be active again. Users must agree again |
+| `vault.job_attempt` | End each open attempt with `vault_locked` | Its job token must not work again. `LeaseSweep` charges its full reservation (part 04, section 5.2) |
+| `vault.job` | `STARTING` and `RUNNING` go back to `WAITING_UNLOCK`, due now, without a lease. `tries` stays | Their sandboxes are gone, and this is no fault of the job |
+| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty. `garbage_stopped_at` is set, `garbage_permitted` is 0 and `garbage_without_row` is empty | The restored copy must not delete in the old live buckets (02, section 12.4), and files that are newer than the backup must not go before a person has looked (02, section 12.3) |
+| `ops.unknown_object` | Empty | Its times belong to an older moment of the bucket. Each object without a row waits 7 days again |
+| `vault.ai_month` | Current month (UTC), each user: the highest of the restored value and the provider bill. A missing row is made | The limit must not start again at a lower number |
 
 All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unlock_method`, `vault.old_vault_key`, `vault.key_change`, `vault.data_key`, `vault.stored_object`, `vault.upload`, `vault.page_set`, `vault.document`, `vault.value_set`, `vault.split_plan`, `vault.index_snapshot`, `vault.job_result`, `vault.agent_run`, `vault.proposal`, `vault.open_question`, `vault.period`, `vault.filing`, `vault.frozen_filing`, `vault.deletion_task`, `session.vault_session`, `session.unlock_check`, `corpus.source`, `corpus.source_version`, `corpus.corpus_release`, `corpus.corpus_event`, `audit.access_log`, `ops.runner_state`, `ops.flyway_schema_history`.
 
@@ -1543,17 +1522,17 @@ Versions of the app, one instance, short stop (about 1 to 2 minutes, T).
 
 Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in `/api/public-config`, from a mounted file. An image knows only its commit, which is in its label and in the start log (part 11, sections 9.1 and 11.4).
 
-| Step of `release.yml`                                                               | By hand (dry run) | Tag                        |
-| ----------------------------------------------------------------------------------- | ----------------- | -------------------------- |
-| 1. The tag is on `master`, and all `gate` checks of this commit are green           | yes               | yes                        |
-| 2. Changelog has a section for this version                                         | yes               | yes                        |
-| 3. Build all images new, without cache                                              | yes               | yes                        |
-| 4. Scan, SBOM, image rules                                                          | yes               | yes                        |
-| 5. Stack test, browser test, restore test on exactly these images                   | yes               | yes                        |
-| 6. Write `release.json`: image names, digests, versions of schema, formats and pack | shown             | release file               |
-| 7. Push to the registry by digest                                                   | no                | yes, public packages (D16) |
-| 8. Sign the digests and `release.json`                                              | no                | yes                        |
-| 9. GitHub release with notes, SBOM, `release.json`. **No image file**               | no                | yes                        |
+| Step of `release.yml` | By hand (dry run) | Tag |
+|---|---|---|
+| 1. The tag is on `master`, and all `gate` checks of this commit are green | yes | yes |
+| 2. Changelog has a section for this version | yes | yes |
+| 3. Build all images new, without cache | yes | yes |
+| 4. Scan, SBOM, image rules | yes | yes |
+| 5. Stack test, browser test, restore test on exactly these images | yes | yes |
+| 6. Write `release.json`: image names, digests, versions of schema, formats and pack | shown | release file |
+| 7. Push to the registry by digest | no | yes, public packages (D16) |
+| 8. Sign the digests and `release.json` | no | yes |
+| 9. GitHub release with notes, SBOM, `release.json`. **No image file** | no | yes |
 
 - **Local test:** a local stack may use images that were built on the same machine. Two builds of the same commit are not always equal, because system packages change; so digests of CI and of the machine can differ. A stage uses only released digests.
 - **Signature:** `ssh-keygen -Y sign` with an own Ed25519 key (part 11, section 9.5). Nothing goes into a public list. The private key is in the GitHub environment `release`, which needs the approval of the owner.
@@ -1567,19 +1546,19 @@ Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in `/api/publi
 
 `docs/runbooks/`, one page each. Public text: no host name, no address, no private process.
 
-| No.          | Title                                                                                                                                    | When                |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| R01          | Service down, slow or full                                                                                                               | Alarm               |
-| R02          | Backup failed or old                                                                                                                     | Alarm               |
-| R03          | Restore, and quarterly restore test                                                                                                      | Fault, each quarter |
-| R04          | Jobs stuck, runner lost, signatures old                                                                                                  | Alarm               |
-| R05          | Deletion late; account deletion without login                                                                                            | Alarm, request      |
-| R06          | Leak of a secret, security alarm, data breach. Includes the report to the FDPIC (NFR-34) with a contact list kept outside the repository | Alarm, report       |
-| R07          | Certificates and yearly change of secrets                                                                                                | Alarm, yearly       |
-| R08          | New node or new cluster                                                                                                                  | Set-up              |
-| R09          | New user, lost second factor                                                                                                             | Request             |
-| R10          | Update and way back                                                                                                                      | Each release        |
-| `release.md` | Make a release, repair in a hurry, new release key (part 11, section 10)                                                                 | Each release        |
+| No. | Title | When |
+|---|---|---|
+| R01 | Service down, slow or full | Alarm |
+| R02 | Backup failed or old | Alarm |
+| R03 | Restore, and quarterly restore test | Fault, each quarter |
+| R04 | Jobs stuck, runner lost, signatures old | Alarm |
+| R05 | Deletion late; account deletion without login | Alarm, request |
+| R06 | Leak of a secret, security alarm, data breach. Includes the report to the FDPIC (NFR-34) with a contact list kept outside the repository | Alarm, report |
+| R07 | Certificates and yearly change of secrets | Alarm, yearly |
+| R08 | New node or new cluster | Set-up |
+| R09 | New user, lost second factor | Request |
+| R10 | Update and way back | Each release |
+| `release.md` | Make a release, repair in a hurry, new release key (part 11, section 10) | Each release |
 
 R09 warns: a reset of the login never opens a vault, and an operator must not ask for a vault code or a recovery key.
 
@@ -1591,20 +1570,20 @@ R09 warns: a reset of the login never opens a vault, and an operator must not as
 
 Source: [code-spire](https://github.com/artyomsv/code-spire), commit `992eb3a`. Copied and adapted (TD7). `NOTICE` gets one line per copied file: source path, commit. Before the copy, the author history of the file is checked on a full clone.
 
-| Take                                                                                               | From                                                                     | Change                                                            |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| Test tiers, Docker lock for tests                                                                  | root `build.gradle.kts`                                                  | Moved into a convention plugin; other modules                     |
-| Forced versions with a reason                                                                      | same                                                                     | Date and age test added                                           |
-| Workflow patterns: pinned actions, `changes` and `gate` jobs, kind clusters with and without rules | `.github/workflows/ci.yml`, `manifests.yml`                              | Fewer jobs, scripts in `ci/`                                      |
-| Semgrep gate for new findings                                                                      | `semgrep.yml`                                                            | Script; report to the Security tab only while public              |
-| CodeQL with a manual Java build, Gradle cache off                                                  | `codeql.yml`                                                             | Smaller                                                           |
-| Image layers, package update argument                                                              | `Dockerfile`                                                             | One build stage, digests, read-only files                         |
-| nginx: names found at request time, headers on one level, buffers for the login cookie             | `spire-ui/nginx/default.conf.template`                                   | No buffering, security headers, required host, TLS to the service |
-| Compose habits: `:?`, health order, socket only in a profile                                       | `deploy/compose.yml`                                                     | TLS, secret files, internal networks                              |
-| Sandbox namespace, quota, role of the runner                                                       | `deploy/helm/spire/templates/run-namespace.yaml`, `run-worker-rbac.yaml` | Fewer rights, admission policy                                    |
-| Rule test with self-test                                                                           | `deploy/helm/spire/tests/render.sh`                                      | Rules of 14.6, here in `ci/test-chart.sh`                         |
-| Realm template test                                                                                | `spire-arch`, `ProductionRealmTemplateIsSafeTest`                        | One template                                                      |
-| Changelog tool, release with a dry run                                                             | `tools/changelog`, `release.yml`                                         | Later                                                             |
+| Take | From | Change |
+|---|---|---|
+| Test tiers, Docker lock for tests | root `build.gradle.kts` | Moved into a convention plugin; other modules |
+| Forced versions with a reason | same | Date and age test added |
+| Workflow patterns: pinned actions, `changes` and `gate` jobs, kind clusters with and without rules | `.github/workflows/ci.yml`, `manifests.yml` | Fewer jobs, scripts in `ci/` |
+| Semgrep gate for new findings | `semgrep.yml` | Script; report to the Security tab only while public |
+| CodeQL with a manual Java build, Gradle cache off | `codeql.yml` | Smaller |
+| Image layers, package update argument | `Dockerfile` | One build stage, digests, read-only files |
+| nginx: names found at request time, headers on one level, buffers for the login cookie | `spire-ui/nginx/default.conf.template` | No buffering, security headers, required host, TLS to the service |
+| Compose habits: `:?`, health order, socket only in a profile | `deploy/compose.yml` | TLS, secret files, internal networks |
+| Sandbox namespace, quota, role of the runner | `deploy/helm/spire/templates/run-namespace.yaml`, `run-worker-rbac.yaml` | Fewer rights, admission policy |
+| Rule test with self-test | `deploy/helm/spire/tests/render.sh` | Rules of 14.6, here in `ci/test-chart.sh` |
+| Realm template test | `spire-arch`, `ProductionRealmTemplateIsSafeTest` | One template |
+| Changelog tool, release with a dry run | `tools/changelog`, `release.yml` | Later |
 
 Not taken: kustomize and rendered manifests, multi-architecture builds, automatic merge of updates, the switch for a mode without login.
 
@@ -1612,21 +1591,21 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 
 ## 26. Not verified, and open
 
-| Point                                                                                                                                                                                                                                                                          | How to close it                     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-| GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository                                                                                                                                                                                                      | Slice B01                           |
-| `jlink` base image for Java 25                                                                                                                                                                                                                                                 | Slice B06                           |
-| Browser with a local CA. Chromium in CI trusts it (`ci/test-browser-frame.sh`). Open: a password app on such a page ([record](../spikes/spike-1-vault-code.md))                                                                                                                | Spike 1, slice B08                  |
-| SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage                                                                                                                                                 | Before the gate                     |
-| Quarkus: reload of certificates, metric labels for unknown paths                                                                                                                                                                                                               | Slices B09, B12                     |
-| PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network                                                                                            | Two pods on two nodes, slice B14    |
-| The steps for Windows from the first to the last: the build in WSL 2, and a browser with the local CA. The stack itself works on Docker Desktop, tried by hand on 25.12.2026                                                                                                   | Follow the steps by hand on Windows |
-| Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13)                                                                                                                                                                             | E02-13                              |
-| The chart on k3s and with gVisor: the network rules, the start of all pods, the way in with TLS passed through. Kind with its own network is tested (`ci/test-cluster.sh`). Also open: `vault-service` trusts only the pods of `web-proxy`, a back-channel logout in a cluster | E36-10, E17-29, first stage         |
-| Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers                   | Slice B17                           |
-| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`), also with the real tables of Keycloak (`BackupCopyTest`). Open: the real backup place, the copy of more than about 100 objects                                    | Slice B15                           |
-| GitHub rules and prices for a private repository                                                                                                                                                                                                                               | Before the change                   |
-| Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host                                                                                                                                                        | Before D10                          |
+| Point | How to close it |
+|---|---|
+| GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
+| `jlink` base image for Java 25 | Slice B06 |
+| Browser with a local CA. Chromium in CI trusts it (`ci/test-browser-frame.sh`). Open: a password app on such a page ([record](../spikes/spike-1-vault-code.md)) | Spike 1, slice B08 |
+| SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
+| Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
+| PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
+| The steps for Windows from the first to the last: the build in WSL 2, and a browser with the local CA. The stack itself works on Docker Desktop, tried by hand on 25.12.2026 | Follow the steps by hand on Windows |
+| Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |
+| The chart on k3s and with gVisor: the network rules, the start of all pods, the way in with TLS passed through. Kind with its own network is tested (`ci/test-cluster.sh`). Also open: `vault-service` trusts only the pods of `web-proxy`, a back-channel logout in a cluster | E36-10, E17-29, first stage |
+| Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
+| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`), also with the real tables of Keycloak (`BackupCopyTest`). Open: the real backup place, the copy of more than about 100 objects | Slice B15 |
+| GitHub rules and prices for a private repository | Before the change |
+| Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 
 ---
 
@@ -1634,25 +1613,25 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 
 Each slice is one small pull request. "Needs" names slices of this part, or a part of the specification.
 
-| No. | Slice                                                                                                                | Needs                           | Acceptance check                                                                                                                                            |
-| --- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| B01 | One empty workflow with checkout, gitleaks, Semgrep baseline and Dependabot in the SHA-256 repository                | -                               | Each tool runs or has a written second way; the result is in `docs/UNVERIFIED.md`                                                                           |
-| B02 | Gradle skeleton: wrapper with hash, catalogue, `build-logic`, Spotless, Error Prone, one empty module `vault-crypto` | B01                             | A wrong format and a compiler warning each fail CI; a changed dependency hash fails                                                                         |
-| B03 | `arch` module with file reader, tier test, top-level names, version test                                             | B02                             | Each rule has a self-test that finds a planted fault                                                                                                        |
-| B04 | `ci.yml` with composite actions and `gate`                                                                           | B02                             | A failing fast test turns `gate` red; a skipped job does not leave it open                                                                                  |
-| B05 | `security.yml`: secrets with own rules, file guard, dependencies, workflows, licences; local hook                    | B01                             | A planted `TEST-` file with an AHV-like number outside the exception fails; an exception past its date fails                                                |
-| B06 | Java image build with bake file, start options, image rules, Trivy                                                   | B02                             | `vault-service` image with only a health path runs with a read-only root and without root rights; a debug option is refused                                 |
-| B07 | `web` image: static page, headers, proxy to a test service                                                           | B06                             | Header test on `/`, a hashed file, 404 and `/api`; a 50 MB body creates no file in the container                                                            |
-| B08 | Local stack: CA, secrets script, PostgreSQL, SeaweedFS, networks                                                     | B06, B07                        | `up` works on a clean machine; no port listens outside `127.0.0.1`; PostgreSQL refuses a connection without TLS                                             |
-| B09 | `db-init`, `migrate`, start-up checks 1 to 11, instance lock                                                         | B08, part 02                    | A second instance waits; an owner role for the app stops the start                                                                                          |
-| B10 | Keycloak with the realm template and its test                                                                        | B08                             | Login of `TEST-user-1` with a second factor through a small test client; no user or secret in the file. Slice K15 of part 01 proves the back-channel logout |
-| B11 | `SafeLog`, log handler for libraries, PostgreSQL log settings                                                        | B09                             | A planted exception with `CANARY-` text in its message leaves no trace in any log                                                                           |
-| B12 | Metrics and operator data                                                                                            | B11, part 03                    | Unknown paths give `UNKNOWN`; the three paths refuse a user without the role                                                                                |
-| B13 | `images.yml` with stack test. Slice Q06 of part 10 adds the short browser path                                       | B07 to B10, part 01 (K06)       | A pull request that breaks the login turns `gate` red; no image is an artifact                                                                              |
-| B14 | Chart: namespaces, default-deny, `web`, `vault-service`, bundled data services, `ci/test-chart.sh`                   | B09                             | Self-test finds each broken rule; install on kind is ready; a forbidden path is blocked, a permitted one answers                                            |
-| B15 | Backup job with order, `age`, retention and status file                                                              | B08, B14                        | Backup of a `TEST-` stack; a dump holds no session row; a request makes one extra dump, and no request makes none; time moved by 35 days leaves no old file |
-| B16 | Restore script, delete list at start, restore test in `nightly.yml`                                                  | B15, parts 02 and 05            | A document deleted after the backup is not there after the restore; a replaced method is refused and forces a key change; consents are ended                |
-| B17 | Runner, sandbox namespace, role, signature job in the chart; `cluster.yml`                                           | B14, part 04 (slices 10 and 18) | `SCAN` job runs on kind; the runner refuses the cluster without network rules                                                                               |
-| B18 | Alarm rules with a rule test; runbooks R01 to R10                                                                    | B12, B16                        | Each alarm fires in a test with sample numbers and names an existing runbook                                                                                |
-| B19 | `release.yml` as a dry run; `release.json`; update and way back on kind                                              | B13, B14, B16                   | Update keeps a `DORMANT` session usable; no push happens                                                                                                    |
-| B20 | Gate step: signing with check at deployment, admission policy, write-once log copy, alarm channel                    | B17 to B19, D10                 | An unsigned image and a changed command are refused; a log copy cannot be deleted before its time                                                           |
+| No. | Slice | Needs | Acceptance check |
+|---|---|---|---|
+| B01 | One empty workflow with checkout, gitleaks, Semgrep baseline and Dependabot in the SHA-256 repository | - | Each tool runs or has a written second way; the result is in `docs/UNVERIFIED.md` |
+| B02 | Gradle skeleton: wrapper with hash, catalogue, `build-logic`, Spotless, Error Prone, one empty module `vault-crypto` | B01 | A wrong format and a compiler warning each fail CI; a changed dependency hash fails |
+| B03 | `arch` module with file reader, tier test, top-level names, version test | B02 | Each rule has a self-test that finds a planted fault |
+| B04 | `ci.yml` with composite actions and `gate` | B02 | A failing fast test turns `gate` red; a skipped job does not leave it open |
+| B05 | `security.yml`: secrets with own rules, file guard, dependencies, workflows, licences; local hook | B01 | A planted `TEST-` file with an AHV-like number outside the exception fails; an exception past its date fails |
+| B06 | Java image build with bake file, start options, image rules, Trivy | B02 | `vault-service` image with only a health path runs with a read-only root and without root rights; a debug option is refused |
+| B07 | `web` image: static page, headers, proxy to a test service | B06 | Header test on `/`, a hashed file, 404 and `/api`; a 50 MB body creates no file in the container |
+| B08 | Local stack: CA, secrets script, PostgreSQL, SeaweedFS, networks | B06, B07 | `up` works on a clean machine; no port listens outside `127.0.0.1`; PostgreSQL refuses a connection without TLS |
+| B09 | `db-init`, `migrate`, start-up checks 1 to 11, instance lock | B08, part 02 | A second instance waits; an owner role for the app stops the start |
+| B10 | Keycloak with the realm template and its test | B08 | Login of `TEST-user-1` with a second factor through a small test client; no user or secret in the file. Slice K15 of part 01 proves the back-channel logout |
+| B11 | `SafeLog`, log handler for libraries, PostgreSQL log settings | B09 | A planted exception with `CANARY-` text in its message leaves no trace in any log |
+| B12 | Metrics and operator data | B11, part 03 | Unknown paths give `UNKNOWN`; the three paths refuse a user without the role |
+| B13 | `images.yml` with stack test. Slice Q06 of part 10 adds the short browser path | B07 to B10, part 01 (K06) | A pull request that breaks the login turns `gate` red; no image is an artifact |
+| B14 | Chart: namespaces, default-deny, `web`, `vault-service`, bundled data services, `ci/test-chart.sh` | B09 | Self-test finds each broken rule; install on kind is ready; a forbidden path is blocked, a permitted one answers |
+| B15 | Backup job with order, `age`, retention and status file | B08, B14 | Backup of a `TEST-` stack; a dump holds no session row; a request makes one extra dump, and no request makes none; time moved by 35 days leaves no old file |
+| B16 | Restore script, delete list at start, restore test in `nightly.yml` | B15, parts 02 and 05 | A document deleted after the backup is not there after the restore; a replaced method is refused and forces a key change; consents are ended |
+| B17 | Runner, sandbox namespace, role, signature job in the chart; `cluster.yml` | B14, part 04 (slices 10 and 18) | `SCAN` job runs on kind; the runner refuses the cluster without network rules |
+| B18 | Alarm rules with a rule test; runbooks R01 to R10 | B12, B16 | Each alarm fires in a test with sample numbers and names an existing runbook |
+| B19 | `release.yml` as a dry run; `release.json`; update and way back on kind | B13, B14, B16 | Update keeps a `DORMANT` session usable; no push happens |
+| B20 | Gate step: signing with check at deployment, admission policy, write-once log copy, alarm channel | B17 to B19, D10 | An unsigned image and a changed command are refused; a log copy cannot be deleted before its time |
