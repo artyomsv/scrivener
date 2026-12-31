@@ -114,7 +114,8 @@ beforeEach(() => {
       name,
       typeof init.body === "string" ? JSON.parse(init.body) : undefined,
     ]);
-    const answer = answers[name];
+    // Also for an address with a query that no answer names: the test must see what was sent.
+    const answer = answers[name] ?? answers[name.replace(/\?.*$/, "")];
     if (answer === undefined) return Promise.reject(new TypeError("TEST"));
     return Promise.resolve(
       answer instanceof Response ? answer.clone() : Response.json(answer),
