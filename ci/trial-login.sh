@@ -35,6 +35,10 @@ slow() { # period in microseconds
   echo threaded | sudo tee "$group/slow/cgroup.type"
   echo +cpu | sudo tee "$group/cgroup.subtree_control"
   echo "1000 $1" | sudo tee "$group/slow/cpu.max"
+  # It uses the time of the same small group, so each count has to wait for its turn.
+  docker compose exec --detach keycloak bash -c 'while :; do :; done # TEST-hog'
+  sleep 1
+  echo "$(pgrep -f 'TEST-ho[g]' | tail -1)" | sudo tee "$group/slow/cgroup.threads"
   while :; do
     for task in "/proc/$(docker inspect -f '{{.State.Pid}}' "$id")"/task/* $(for one in $(cat "$group/cgroup.procs"); do echo "/proc/$one/task/"*; done); do
       name=$(cat "$task/comm" 2>/dev/null) || continue

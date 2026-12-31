@@ -9,9 +9,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [old, new]
-        threads: [100000, 300000]
-        rounds: [20]
+        include:
+          - { code: old, threads: 100000, rounds: 20 }
+          - { code: new, threads: 100000, rounds: 50 }
+          - { code: new, threads: 100000, rounds: 51 }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
