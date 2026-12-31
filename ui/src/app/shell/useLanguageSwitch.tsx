@@ -58,7 +58,7 @@ export function useLanguageSwitch(): {
     setFailed(null);
     const result = await tryLanguage(language);
     // Without these buttons, for example after a login, the text has no place. It must not wait for a later page.
-    if (result === "failed") {
+    if (result === "failed" && watchers.size > 0) {
       setFailed(language);
       // One message per sentence, so that each has the voice of its language.
       for (const spoken of LANGUAGES) announce(words[spoken], "polite", spoken);

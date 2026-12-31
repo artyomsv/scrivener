@@ -9,10 +9,8 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Request;
 import jakarta.ws.rs.core.Response;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
@@ -44,11 +42,8 @@ public class DocumentContentResource {
                     @Content(
                             mediaType = MediaType.APPLICATION_OCTET_STREAM,
                             schema = @Schema(type = SchemaType.STRING, format = "binary")))
-    public Response read(
-            @PathParam("documentId") UUID documentId, @Context Request request) {
-        OriginalDownload download = 
-                downloads.of(
-                        new DocumentId(documentId), !"HEAD".equals(request.getMethod()));
+    public Response read(@PathParam("documentId") UUID documentId) {
+        OriginalDownload download = downloads.of(new DocumentId(documentId));
         return Response.ok(download, MediaType.APPLICATION_OCTET_STREAM_TYPE)
                 .header(HttpHeaders.CONTENT_LENGTH, download.bytes())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment")

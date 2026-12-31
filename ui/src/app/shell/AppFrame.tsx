@@ -93,11 +93,7 @@ export function AppFrame({
   const header = HEADERS[kind];
   if (header !== undefined || shell === undefined) {
     return (
-      <Frame
-        key={parts === undefined ? "TEST-late" : "TEST-there"}
-        header={header ?? <PublicHeader />}
-        after={footer}
-      >
+      <Frame header={header ?? <PublicHeader />} after={footer}>
         {children}
       </Frame>
     );

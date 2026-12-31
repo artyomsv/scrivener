@@ -115,6 +115,7 @@ export function LockWarning(props: LockWarningProps): ReactElement {
       aboveDialogs
       isOpen={isOpen}
       onClose={onClose}
+      step={step === "login" ? "form" : step}
       title={text(`warning.${step}`)}
       actions={
         <>

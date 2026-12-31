@@ -6,7 +6,7 @@ import { meQuery } from "./startQueries";
  * So long after the "yes" to an unlock, the page can stay without the ends of the new session (part 08,
  * section 4). Only then it can show content after the end that it knows.
  */
-const LONGEST_WAIT = 1_000;
+const LONGEST_WAIT = 7_000;
 
 interface NewSession {
   /** Each lock puts another object in its place, also a lock from another tab. */
