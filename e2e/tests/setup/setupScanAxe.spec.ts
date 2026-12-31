@@ -23,6 +23,7 @@ const WORDS = {
     show: "Show my recovery key",
     done: "I have the key on paper",
     type: "Type the key from the paper",
+    check: "Check the key",
     scan: "Scan the code with the camera",
     camera: "Picture of the camera",
     stop: "Stop the camera",
@@ -31,6 +32,7 @@ const WORDS = {
     show: "Meinen Wiederherstellungsschlüssel anzeigen",
     done: "Ich habe den Schlüssel auf Papier",
     type: "Geben Sie den Schlüssel vom Papier ein",
+    check: "Schlüssel prüfen",
     scan: "Code mit der Kamera scannen",
     camera: "Bild der Kamera",
     stop: "Kamera ausschalten",
@@ -120,6 +122,20 @@ for (const language of ["en", "de"] as const) {
 
         // Else the checks looked at a page without the camera.
         await expect(camera).toBeVisible();
+
+        // The picture stands between the last field and this button, and it is no stop: one press
+        // each way. In Firefox a playing video was two stops, and the second one showed no focus.
+        // The 9 fields of the key are the only fields of this step.
+        const lastField = page.getByRole("textbox").last();
+        const next = page.getByRole("button", {
+          name: words.check,
+          exact: true,
+        });
+        await lastField.focus();
+        await page.keyboard.press("Tab");
+        await expect(next).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await expect(lastField).toBeFocused();
         await press(page, words.stop);
         await expect(camera).toHaveCount(0);
       },
