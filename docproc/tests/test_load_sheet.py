@@ -398,6 +398,21 @@ def test_a_part_that_makes_no_object_on_the_test_page_is_lost() -> None:
         look(COMPOSED.replace("13 0 R", ""))
 
 
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("fonts", [(b"3 0 R", b"14 0 R"), (b"14 0 R", b"3 0 R")])
+def test_a_good_font_does_not_hide_one_that_pdfium_cannot_load(fonts: tuple[bytes, ...]) -> None:
+    lost = COMPOSED.replace("13 0 R", "null")
+    others = {14: f"<< /Type /Font /BaseFont /AAAAAA+TEST {lost} >>".encode()}
+    file = io.BytesIO()
+    used = written(COMPOSED, PACKED, others=others).replace(b"/F 3 0 R", b"/F 3 0 R /G 14 0 R", 1)
+    PdfDocument(used).save(file)
+    copy = PdfCopy(file.getvalue())
+
+    load_sheet.check(copy, [], {b"3 0 R": True})
+    with pytest.raises(Broken):
+        load_sheet.check(copy, [], dict.fromkeys(fonts, True))
+
+
 @pytest.mark.covers("NFR-24")
 def test_a_bomb_in_a_picture_or_a_font_ends_in_time() -> None:
     packer = zlib.compressobj(9)
