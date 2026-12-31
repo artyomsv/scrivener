@@ -1,0 +1,30 @@
+name: Trial Java
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: trialjava-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+jobs:
+  storage:
+    strategy:
+      fail-fast: false
+      matrix:
+        fault: [none, lost, fewer, pause, person, whole]
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    env:
+      FAULT: ${{ matrix.fault }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-java
+      - run: node trial-fault.mjs "$FAULT" && git diff
+      - run: ./gradlew :vault-service:testServices --tests '*.storage.SilentStorage*' --console=plain
+      - if: always()
+        run: grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+")?|<failure message="[^"]{0,200}|time="[0-9.]+"' vault-service/build/test-results/testServices/*.xml
