@@ -18,6 +18,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Stands for a storage that keeps the connection open and says nothing more. A real one does this
@@ -47,6 +49,8 @@ final class SilentStore implements AutoCloseable {
     private static final int BUFFER = 16 * 1024;
 
     private static final int STEP = 1 << 20;
+
+    private static final Pattern LENGTH = Pattern.compile("\r\ncontent-length: ([0-9]+)\r\n");
 
     private static final byte[] PART = new byte[64 * 1024];
 
@@ -140,7 +144,11 @@ final class SilentStore implements AutoCloseable {
             end.await();
             return;
         }
-        long left = Long.parseLong(head.split("\r\ncontent-length: ")[1].split("\r\n")[0]);
+        Matcher length = LENGTH.matcher(head);
+        if (!length.find()) {
+            throw new IOException("An upload without its length");
+        }
+        long left = Long.parseLong(length.group(1));
         while (left > 0) {
             long step = Math.min(left, STEP);
             body.skipNBytes(step);

@@ -125,8 +125,7 @@ final class StandInStore implements AutoCloseable {
         certificate.stop();
     }
 
-    static SSLContext tls(Path certificate, Path key)
-            throws IOException, GeneralSecurityException {
+    static SSLContext tls(Path certificate, Path key) throws IOException, GeneralSecurityException {
         Certificate chain;
         try (InputStream file = Files.newInputStream(certificate)) {
             chain = CertificateFactory.getInstance("X.509").generateCertificate(file);
