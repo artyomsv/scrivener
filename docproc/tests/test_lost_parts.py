@@ -13,7 +13,7 @@ import pytest
 from PIL import Image
 from pypdfium2 import PdfDocument
 
-from docproc import image_worker, jbig2, load_sheet, lost_parts
+from docproc import image_worker, jbig2, load_sheet, lost_parts, pdf_copy
 from docproc.page_image import make_page_image
 from docproc.pdf_copy import Broken, PdfCopy, Ref, plain, read
 from tests.pdfs import WIDTH, form, pdf, stream, text
@@ -474,7 +474,7 @@ def test_a_bomb_in_the_content_ends_in_time(tmp_path: Path) -> None:
     tracemalloc.start()
     try:
         assert not is_shown(path.read_bytes())
-        assert tracemalloc.get_traced_memory()[1] < 3 * lost_parts.MAX_CONTENT
+        assert tracemalloc.get_traced_memory()[1] < 3 * pdf_copy.MAX_CONTENT
     finally:
         tracemalloc.stop()
 
@@ -484,7 +484,7 @@ def test_many_parts_share_one_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     forms = {number: form(WORDS, 10) for number in range(11, 16)}
     content = pdf(b" ".join(b"/X%d Do" % one for one in forms), "", forms, tuple(forms))
     assert is_shown(content)
-    monkeypatch.setattr(lost_parts, "MAX_CONTENT", 3 * len(WORDS))
+    monkeypatch.setattr(pdf_copy, "MAX_CONTENT", 3 * len(WORDS))
     assert not is_shown(content)
 
 

@@ -12,8 +12,8 @@ from typing import NamedTuple
 from pypdfium2 import PdfDocument
 from pypdfium2 import raw as pdfium
 
-from docproc import load_sheet
-from docproc.pdf_copy import MAX_CONTENT, Broken, PdfCopy, Ref, Value, names_in
+from docproc import load_sheet, pdf_copy
+from docproc.pdf_copy import Broken, PdfCopy, Ref, Value, names_in
 
 MAX_PARTS = 20_000
 # PDFium draws no form that is deeper than this, and says nothing.
@@ -56,7 +56,7 @@ class _Parts:
         self.fonts: dict[Ref, bool] = {}
         self.has_inner_pictures = False
         self._copy = copy
-        self._room = MAX_CONTENT
+        self._room = pdf_copy.MAX_CONTENT
         self._seen: set[Value] = set()
         self._todo: list[tuple[bytes, _Lists, int]] = []
         self._page(*self._leaf(page, pages))
@@ -177,7 +177,7 @@ class _Parts:
             for letter in self._copy.words(self._there(font.get(b"/CharProcs"))).values():
                 self._part(letter, _Lists(own, own), depth + 1)
             return
-        if value in self.fonts:
+        if isinstance(value, Ref) and value in self.fonts:
             return
         inner = self._copy.items(self._there(font.get(b"/DescendantFonts")))
         parts = [font, *(self._copy.words(self._there(one)) for one in inner)]

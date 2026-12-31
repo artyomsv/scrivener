@@ -32,7 +32,8 @@ def made_font() -> bytes:
     PdfDocument(MADE / "TEST-letter.pdf").save(file)
     copy = PdfCopy(file.getvalue())
     for number in range(1, copy.free):
-        if b"/FontFile2" in (words := copy.get(Ref(number)) or {}) and isinstance(words, dict):
+        words = copy.get(Ref(number))
+        if isinstance(words, dict) and b"/FontFile2" in words:
             return copy.unpacked(words[b"/FontFile2"], 1_000_000)
     raise AssertionError
 
@@ -299,7 +300,8 @@ def test_a_false_head_in_a_jpeg_2000_does_not_hide_its_size(
 ) -> None:
     data = SCANS["JPXDecode"]
     false = b"\xff\x4f\xff\x51" + bytes(4) + struct.pack(">IIII", 1, 1, 0, 0)
-    boxed = data[:12] + struct.pack(">I4s", len(false) + 8, b"free") + false + data[12:]
+    at = 12 + int.from_bytes(data[12:16])  # behind the two boxes that must be the first
+    boxed = data[:at] + struct.pack(">I4s", len(false) + 8, b"free") + false + data[at:]
     assert load_sheet._size_of_jpx(data) == load_sheet._size_of_jpx(boxed) == (SIDE, SIDE)
     assert is_shown(alone(scan("JPXDecode", boxed)))
     alone_in_file = data[data.index(false[:4]) :]

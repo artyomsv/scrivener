@@ -5,7 +5,7 @@ from docproc import lost_parts
 from docproc.pdf_copy import PdfCopy
 JB = lost_parts.load_sheet.jbig2.check; UN = PdfCopy.unpacked
 path = sys.argv[1]; name = path.rsplit("/", 1)[1]
-d = PdfDocument(path); n = len(d)
+d = PdfDocument(path); n = len(d); d.init_forms()
 for p in range(int(sys.argv[2]) - 1, min(n, 3)):
     t = time.monotonic(); print("TRY", name, p + 1, flush=True)
     try: d[p]

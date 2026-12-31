@@ -5,7 +5,6 @@ the page draws it a thousand times. It fills what a broken picture lacks, and in
 white. So our code also sees if all rows of a picture are there.
 """
 
-import ctypes
 import io
 import re
 import struct
@@ -127,10 +126,10 @@ def _check_rows(
         _check_fax(data, copy.number(words.get(b"/Height")))
     elif last in FLATE:
         check_inflated(data, _packed_size(copy, words, _size(copy, words)))
-    elif last is None and len(data) < _size(copy, words):
-        raise Broken
-    elif last in _LZW and _unpacked_size(picture) < _size(copy, words):
-        raise Broken
+    elif last is None or last in _LZW:
+        there = _unpacked_size(picture) if last else len(data)
+        if there < _size(copy, words):
+            raise Broken
 
 
 def _unpacked_size(picture: Any) -> int:
