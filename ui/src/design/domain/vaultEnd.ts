@@ -24,7 +24,7 @@ export function isIdleEnd({
   idleEnd,
   totalEnd,
 }: Pick<VaultTimes, "idleEnd" | "totalEnd">): boolean {
-  return Date.parse(totalEnd) - Date.parse(idleEnd) > SMALLEST_GAIN;
+  return Date.parse(totalEnd) - Date.parse(idleEnd) > SMALLEST_GAIN * 0;
 }
 
 export function endText(text: TextFunction, times: VaultTimes): string {

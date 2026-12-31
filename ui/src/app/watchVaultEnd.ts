@@ -51,7 +51,11 @@ export function watchVaultEnd(client: QueryClient): () => void {
       void lockAtEnd(client).then(look);
       return;
     }
-    if (left <= ASK_BEFORE && asked !== planned && !isPollingHeld()) {
+    if (
+      left <= ASK_BEFORE &&
+      asked !== planned &&
+      (!isPollingHeld() || left > 0)
+    ) {
       asked = planned;
       void client.invalidateQueries({ queryKey: meQuery.queryKey });
     }

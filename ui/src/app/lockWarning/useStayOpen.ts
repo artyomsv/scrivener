@@ -34,7 +34,7 @@ export function useStayOpen(times: VaultTimes | undefined): StayOpen {
   const end = times?.idleEnd;
   const isMine = call.state !== "NONE" && call.end === end;
 
-  async function run({ idleEnd: from, totalEnd }: VaultTimes): Promise<void> {
+  async function run({ idleEnd: from }: VaultTimes): Promise<void> {
     setCall({ state: "RUNNING", end: from });
     setCount(count + 1);
     try {
@@ -48,7 +48,7 @@ export function useStayOpen(times: VaultTimes | undefined): StayOpen {
         fault: {
           number: count,
           isSilent,
-          openUntil: openUntil(client, totalEnd),
+          openUntil: openUntil(client, from),
         },
       });
     }
