@@ -28,7 +28,7 @@ import {
 } from "./router";
 import { loadShell } from "./shell/loadShell";
 import { orStartHelp } from "./startHelp";
-import { meQuery, publicConfigQuery } from "./startQueries";
+import { meQuery } from "./startQueries";
 import { registerStartReactions } from "./startReactions";
 import { watchActivity } from "./watchActivity";
 import { watchServer } from "./watchServer";
@@ -55,11 +55,10 @@ async function start(container: HTMLElement): Promise<void> {
   watchServer(queryClient);
   watchVaultEnd(queryClient);
   watchActivity(queryClient);
-  // The first page waits for these answers, so the questions do not wait for the texts.
+  // The first page waits for this answer, so the question does not wait for the texts.
   if (startsWithShell(router)) {
-    // RequireState and the page show a fault.
+    // RequireState shows a fault.
     queryClient.query(meQuery).catch(() => undefined);
-    void publicConfigQuery;
   }
   const language = chooseLanguage({
     stored: readPreference("lang"),

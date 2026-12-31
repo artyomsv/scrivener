@@ -24,6 +24,14 @@ const SettingsPage = lazyPage(
 );
 const UnlockPage = lazyPage(() => import("./unlock/unlock"), ["unlock"]);
 
+/** For a page that waits for the shell: its own files come at the same time. */
+export function loadPageFiles({ pageId, nav }: Page): void {
+  if (pageId === "P02") void 0;
+  else if (pageId === "P03") UnlockPage.loadEarly();
+  else if (pageId === "P05") DocumentsPage.loadEarly();
+  else if (nav === "settings") SettingsPage.loadEarly();
+}
+
 /** For each page that nobody has built yet. It says so, and shows nothing that is not true. */
 function UnbuiltPage({ titleKey }: { titleKey: string }): ReactElement {
   const text = useText();

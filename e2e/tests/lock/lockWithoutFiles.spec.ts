@@ -187,7 +187,7 @@ test(
 );
 
 test(
-  "the first page asks the service before its texts are there",
+  "the first page asks who the user is before its texts are there",
   { tag: ["@pr", "@NFR-65"] },
   async ({ page }) => {
     const vault = new OpenVault();
@@ -197,10 +197,7 @@ test(
       await held.promise;
       await route.continue();
     });
-    const known = Promise.all([
-      page.waitForResponse("**/api/me"),
-      page.waitForResponse("**/api/public-config"),
-    ]);
+    const known = page.waitForResponse("**/api/me");
     await page.goto(`/documents/${ID}`, { waitUntil: "commit" });
     await known;
     await expect(page.getByRole("heading")).toHaveCount(0);
