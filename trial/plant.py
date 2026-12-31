@@ -77,6 +77,8 @@ FAULTS = [
  ("bomb has no limit", C, "        if size > room:\n            raise Broken\n        parts", "        parts"),
 ]
 OUT = []
+AGAIN = {"missing look is good", "pictures are not loaded"}  # the other 64 were red in the run before
+FAULTS = [one for one in FAULTS if one[0] in AGAIN]
 def run(job):
     number, (name, file, old, new) = job
     base = pathlib.Path(f"/tmp/plant/{number}/docproc")

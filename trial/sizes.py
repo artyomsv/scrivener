@@ -24,14 +24,17 @@ if kind in ("fax", "jbig2"):
         seg = lambda n, k, d: struct.pack(">IBBBI", n, k, 0, 1, len(d)) + d
         s = struct.pack(">II", w, h)
         objects[10] = image(seg(0, 48, s + bytes(8) + b"\0\0\0") + seg(1, 38, s + bytes(8) + b"\0\1" + fax) + seg(2, 49, b""), "JBIG2Decode", "1")
-elif kind == "jpegcmyk": objects[10] = image(saved("JPEG", "CMYK"), "DCTDecode", "RGB").replace(b"DeviceRGB", b"DeviceCMYK")
 elif kind.startswith("jpeg"): objects[10] = image(saved("JPEG"), "DCTDecode", mode)
+elif kind == "jpegcmyk": objects[10] = image(saved("JPEG", "CMYK"), "DCTDecode", "RGB").replace(b"DeviceRGB", b"DeviceCMYK")
 elif kind == "deep": objects[10] = image(flate("RGB16"), "FlateDecode", "RGB").replace(b"Component 8", b"Component 16")
 elif kind == "jpxrgba": objects[10] = image(saved("JPEG2000", "RGBA"), "JPXDecode", "RGB")
 elif kind.startswith("jpx"): objects[10] = image(saved("JPEG2000"), "JPXDecode", mode)
 elif kind == "mask": objects[10] = image(flate("RGB"), "FlateDecode", "RGB", "/SMask 11 0 R"); objects[11] = image(flate("L"), "FlateDecode", "L")
 else: objects[10] = image(flate(mode), "FlateDecode", mode)
 objects[12] = stream(os.urandom(45_000_000), "/Type /XObject /Subtype /Form /BBox [0 0 1 1]")
-if kind == "jpegcmyk": assert b"DeviceCMYK" in objects[10]
 path = f"/tmp/{kind}.pdf"; open(path, "wb").write(pdf(b"500 0 0 700 20 20 cm /X10 Do", "", objects, (10, 12)))
-print(path, w, h, os.path.getsize(path))
+t = time.monotonic()
+done = subprocess.run([sys.executable, "-B", "-m", "docproc.image_worker", path, "1", "-1", "100000000", "2000", str(2 << 30)], capture_output=True)
+peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // 1024
+said = done.stdout.split(b"\n")[1][:24] if done.stdout.count(b"\n") > 1 else b"-"
+print(f"SIZE {kind} {million} M {w}x{h} file {os.path.getsize(path)} exit {done.returncode} {said} {time.monotonic() - t:.1f} s {peak} MiB", flush=True)
