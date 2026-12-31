@@ -567,6 +567,35 @@ it("a new session that the login makes shorter: the next warning is the one of t
   );
 });
 
+it.each([
+  ["without an answer", undefined],
+  ["that is refused", "unlock_failed"],
+])(
+  "a new unlock %s made no new session: the page locks at the old end",
+  async (_name, refusal) => {
+    const stopActivity = stop;
+    const stopEnd = watchVaultEnd(client);
+    stop = () => {
+      stopEnd();
+      stopActivity();
+    };
+    await open(user(60));
+    await goTo(58);
+    press(AGAIN);
+    await screen.findByLabelText("Vault code");
+    await goTo(59.95);
+    service.answers[PUT_KEY] = refusal ?? new Promise(() => undefined);
+    unlock();
+    await waitFor(() => {
+      expect(service.calls.map(({ name }) => name)).toContain(PUT_KEY);
+    });
+    await goTo(59.99);
+    expect(lockedPage().isLocked).toBe(false);
+    await goTo(60);
+    expect(lockedPage().isLocked).toBe(true);
+  },
+);
+
 it("the input stays when the old end passes between the new unlock and the answer of /api/me", async () => {
   const stopActivity = stop;
   const stopEnd = watchVaultEnd(client);
