@@ -48,7 +48,7 @@ export function newSessionWait(client: QueryClient): number {
   const isOver =
     passed >= LONGEST_WAIT ||
     made.page !== lockedPage() ||
-    made.answers !== answersOf(client);
+    made.answers > answersOf(client);
   if (!isOver) return LONGEST_WAIT - passed;
   // For good: a clock that jumps back must not start it again.
   made = undefined;

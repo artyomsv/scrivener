@@ -49,7 +49,7 @@ class MyState {
                 user.roles(),
                 Language.of(stored.language()),
                 LoginMark.of(login),
-                login.endsAt(limits.loginMax()),
+                login.endsAt(limits.total()),
                 login.name(),
                 login.email(),
                 ends.map(SessionEnds::idleEndsAt).orElse(null),

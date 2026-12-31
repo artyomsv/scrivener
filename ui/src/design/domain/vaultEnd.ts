@@ -35,7 +35,7 @@ export function isLoginEnd({
   loginEnd,
 }: Pick<VaultTimes, "totalEnd" | "loginEnd">): boolean {
   if (loginEnd === undefined) return false;
-  return Date.parse(loginEnd) - Date.parse(totalEnd) <= SMALLEST_GAIN;
+  return Date.parse(loginEnd) - Date.parse(totalEnd) < 0;
 }
 
 export function endText(text: TextFunction, times: VaultTimes): string {
