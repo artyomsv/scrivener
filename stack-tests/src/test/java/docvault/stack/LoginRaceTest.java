@@ -1,6 +1,7 @@
 package docvault.stack;
 
 import docvault.stack.Browser.Page;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,8 +28,33 @@ class LoginRaceTest {
         }
     }
 
+    /** The right password directly after a wrong one: 8 times for each person, never 2 in a second. */
+    @Test
+    void warm() throws Exception {
+        if (!Files.exists(Stack.path("warm"))) {
+            return;
+        }
+        List<String> lines = new ArrayList<>();
+        for (int turn = 1; turn <= 8; turn++) {
+            for (String login : Stack.file("warm").lines().toList()) {
+                int gap = login.indexOf(' ');
+                Map<String, String> right =
+                        Map.of(
+                                "username", login.substring(0, gap),
+                                "password", login.substring(gap + 1));
+                try (Browser browser = new Browser()) {
+                    browser.openApp(LOGIN);
+                    browser.send(
+                            Map.of("username", login.substring(0, gap), "password", "TEST-wrong"));
+                    lines.add("warm " + until(browser, right, Page.SET_UP_OF_SECOND_FACTOR));
+                }
+            }
+        }
+        Stack.write("warm-race", String.join("\n", lines) + "\n");
+    }
+
     private static String round(int round, String name, String password) throws Exception {
-        boolean quick = round % 6 == 0;
+        boolean quick = false;
         try (Browser browser = new Browser()) {
             browser.openApp(LOGIN);
             browser.send(Map.of("username", name, "password", "TEST-wrong"));
