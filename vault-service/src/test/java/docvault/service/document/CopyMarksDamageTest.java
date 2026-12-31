@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestUsers;
+import docvault.service.db.ForeignChange;
 import docvault.service.db.PoolSettings;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.log.LogLines;
@@ -127,6 +128,30 @@ class CopyMarksDamageTest {
                 () -> assertEquals("SAME_FILE " + copy, copies.markOf(older)),
                 () -> assertEquals(List.of(1), counts),
                 () -> assertEquals(before, copies.rowOf("upload", upload)));
+    }
+
+    /**
+     * Somebody with the database put a copy below another upload that is read. Nobody knows where
+     * the copy belongs. So it does not take the place, though that upload is the older one, and
+     * nobody writes over it.
+     */
+    @Test
+    void aCopyBelowAnotherUploadCanNotTakeThePlace() throws Exception {
+        String first = UploadRows.documentOf(users, sub, browser.stored());
+        UploadId other = copies.upload(ReadingState.READ);
+        String moved = copies.copyOf(first, ReadingState.READ);
+        String copy = copies.copyOf(first, ReadingState.STORED);
+        ForeignChange.make(
+                "UPDATE vault.document SET upload_id = '%s' WHERE id = '%s'"
+                        .formatted(other.value(), moved));
+        String before = copies.rowOf("document", moved);
+
+        List<Integer> counts = countsOfTheDeletion(first);
+
+        assertAll(
+                () -> assertEquals("", copies.markOf(copy)),
+                () -> assertEquals(List.of(1), counts),
+                () -> assertEquals(before, copies.rowOf("document", moved)));
     }
 
     /** The numbers of the lines that say how many records did not open. Each one is a warning. */

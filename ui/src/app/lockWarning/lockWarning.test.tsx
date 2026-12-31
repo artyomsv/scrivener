@@ -26,6 +26,7 @@ import { isHeldByReact } from "../../test/heldByReact";
 import { renderWithText } from "../../test/renderWithText";
 import { meQuery } from "../startQueries";
 import { holdActivity, watchActivity } from "../watchActivity";
+import { LockWarning } from "./LockWarning";
 import { useLockWarning } from "./useLockWarning";
 import { useVaultTimes } from "./useVaultTimes";
 
@@ -57,7 +58,11 @@ function user(idleMinutes: number, totalMinutes = 60) {
 function Page(): ReactElement {
   const { data } = useQuery({ ...meQuery, enabled: false });
   const times = useVaultTimes(data?.appState === "OPEN" ? data : undefined);
-  const { actions, notices, dialog } = useLockWarning(times, lockNow);
+  const { actions, notices, dialog } = useLockWarning(
+    times,
+    lockNow,
+    LockWarning,
+  );
   return (
     <>
       <input aria-label="TEST input" />

@@ -10,6 +10,7 @@ import { NOT_FOUND, PAGES } from "../pages";
 import { AppFrame, type ShellFacts } from "./AppFrame";
 import { frameOf } from "./frameOf";
 import { NOTICE_ORDER, mostImportant } from "./shellNotice";
+import * as parts from "./shellParts";
 import { useShellNotices } from "./useShellNotices";
 
 const TIMES = {
@@ -34,7 +35,7 @@ async function show(
   };
   await renderWithText(
     <LiveRegions>
-      <AppFrame kind={frameOf(page, appState)} shell={shell}>
+      <AppFrame kind={frameOf(page, appState)} shell={shell} parts={parts}>
         TEST
       </AppFrame>
     </LiveRegions>,
