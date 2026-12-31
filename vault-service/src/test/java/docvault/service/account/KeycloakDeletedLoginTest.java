@@ -118,7 +118,7 @@ class KeycloakDeletedLoginTest {
         assertCanLogIn("TEST-user-28");
     }
 
-    /** Keycloak has said "not permitted". The question for the right and the second deletion fail. */
+    /** The question for the right and the second deletion get no answer. */
     @Test
     void whenKeycloakGoesAwayBeforeTheProofNobodySaysGone() throws Exception {
         String sub = sub(logIn("TEST-user-29"));
