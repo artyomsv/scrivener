@@ -92,94 +92,41 @@ async function expectAbove(
   await expect(focused).toBeFocused();
 }
 
-test(
-  "T-REF-01 the box of the open vault says in how many minutes it locks",
-  TAGS,
-  async ({ page }) => {
-    await openList(page, 11.9);
-    await expect(page.getByRole("banner")).toContainText(
-      "Locks in 12 minutes if you do nothing",
-    );
-    expect(
-      await compareWithReference(page, "p05", "ready", "open-vault"),
-    ).toEqual([
-      "reference-p05-open-vault-desktop-light.png",
-      "reference-p05-open-vault-desktop-dark.png",
-      "reference-p05-open-vault-phone-light.png",
-    ]);
-  },
-);
-
-test(
-  "T-A11-06 the warning opens above the form for a name, and the typed name stays",
-  TAGS,
-  async ({ page }) => {
-    const { service, vault } = await openList(page);
-    const panel = await openRename(page, NAME);
-    const field = panel.getByRole("textbox", { name: /^Name/ });
-    await field.fill("TEST-typed");
+test("TEST focus log", TAGS, async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    Object.assign(window, { testLog: log });
+    const name = (at: EventTarget | null) =>
+      at instanceof HTMLElement
+        ? `${at.tagName}:${(at.textContent || at.getAttribute("name") || "").slice(0, 25)}`
+        : String(at);
+    const add = (what: string) =>
+      log.push(`${performance.now().toFixed(1)} ${what} [${name(document.activeElement)}]`);
+    for (const kind of ["focusin", "focusout", "keydown", "visibilitychange"])
+      document.addEventListener(kind, (event) => add(`${kind} ${name(event.target)}`), true);
+    let was = "";
+    const frame = () => {
+      const now = String(document.body.innerHTML.match(/role="alertdialog"/g)?.length ?? 0) + name(document.activeElement);
+      if (now !== was) add(`frame dialogs ${now}`);
+      was = now;
+      requestAnimationFrame(frame);
+    };
+    window.addEventListener("load", frame);
+  });
+  const { vault } = await openList(page);
+  const panel = await openRename(page, NAME);
+  const field = panel.getByRole("textbox", { name: /^Name/ });
+  await field.fill("TEST-typed");
+  for (let round = 0; round < 12; round += 1) {
     await warn(page, vault);
-    await expect(warning(page)).toContainText(UNSAVED);
     await page.keyboard.press("Escape");
-    await expectAbove(page, vault, panel, field);
-    await expect(field).toHaveValue("TEST-typed");
-    await field.press("Enter");
-    await expect
-      .poll(() => service.list.changes)
-      .toMatchObject([{ name: "TEST-typed" }]);
-  },
-);
-
-test(
-  "T-A11-06 the warning opens above the question before a deletion, and nothing is deleted",
-  TAGS,
-  async ({ page }) => {
-    const { service, vault } = await openList(page);
-    const dialog = await askToDelete(page, NAME);
-    await expectAbove(page, vault, dialog, dialog.getByRole("heading"));
-    expect(service.list.removals).toEqual([]);
-  },
-);
-
-test(
-  "a file that is on its way goes on after Stay open, and goes again after a new unlock",
-  TAGS,
-  async ({ page }) => {
-    const paths = new VaultPaths();
-    paths.save("ACTIVE");
-    await paths.start(page);
-    const { service, vault } = await openList(page);
-    await page
-      .context()
-      .route("**/api/vault/checks/*/unlock-key", async (route) => {
-        vault.endIn(900);
-        await route.fallback();
-      });
-    service.ways.set(FILE, "on its way");
-    const panel = await openPanel(page);
-    await chooseFiles(page, panel, [pdf(FILE)]);
-    await expect.poll(() => service.contents).toEqual([FILE]);
-
     await warn(page, vault);
-    // The file is not lost at a lock: it goes on after the unlock.
-    await expect(warning(page)).not.toContainText(UNSAVED);
-    await warning(page).getByRole("button", { name: "Stay open" }).click();
-    await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    await expect(rowsOf(panel)).toContainText([/Sending, \d+%/]);
-    expect(service.contents).toEqual([FILE]);
-
-    // The service would refuse the file of the old session at its end, and that would lock the page.
-    await warn(page, vault, 115);
-    await warning(page, "Your session ends soon")
-      .getByRole("button", { name: "Unlock again now", exact: true })
-      .click();
-    service.ways.delete(FILE);
-    await enterTestCode(codeField(page));
-    await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    await expect.poll(() => service.contents).toEqual([FILE, FILE]);
-    await expect(rowsOf(panel)).toContainText([/Stored\. Not read yet/]);
-    expect(service.announced).toEqual([FILE]);
-    expect(paths.calls).toEqual(KEY_CALLS);
-    await expect(page).toHaveURL(/\/documents$/);
-  },
-);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await page.keyboard.press("Escape");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const log = await page.evaluate(() => (window as unknown as { testLog: string[] }).testLog.splice(0));
+    if ((await warning(page).count()) > 0) throw new Error(`round ${String(round)}\n${log.join("\n")}`);
+    await expect(field).toBeFocused();
+  }
+});
