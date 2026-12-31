@@ -5,7 +5,7 @@ import { isIdleEnd } from "../design/domain/vaultEnd";
 import { keepLockReason } from "../session/returnPath";
 import { meQuery } from "./startQueries";
 
-type Ends = Pick<Me, "idleEndsAt" | "totalEndsAt">;
+type Ends = Pick<Me, "idleEndsAt" | "totalEndsAt" | "loginEndsAt">;
 
 export function userOf(client: QueryClient): Me | undefined {
   return client.getQueryData(meQuery.queryKey);
@@ -44,11 +44,12 @@ export function keepEndReason(
 
 /**
  * Puts newer end times into the answer of GET /api/me. An answer that is old already, or that comes just
- * now, stays as it is: it must not look new again.
+ * now, stays as it is: it must not look new again. A poll does not tell the end of the login, so the known
+ * one stays.
  */
 export function keepEnds(
   client: QueryClient,
-  { idleEndsAt, totalEndsAt }: Ends,
+  { idleEndsAt, totalEndsAt, loginEndsAt }: Ends,
 ): void {
   const state = client.getQueryState(meQuery.queryKey);
   if (state?.data === undefined || state.isInvalidated) return;
@@ -62,6 +63,7 @@ export function keepEnds(
       ...others,
       ...(idleEndsAt === undefined ? {} : { idleEndsAt }),
       ...(totalEndsAt === undefined ? {} : { totalEndsAt }),
+      ...(loginEndsAt === undefined ? {} : { loginEndsAt }),
     },
     { updatedAt: state.dataUpdatedAt },
   );

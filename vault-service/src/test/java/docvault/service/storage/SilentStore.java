@@ -12,11 +12,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -57,6 +59,7 @@ final class SilentStore implements AutoCloseable {
     private final TestCertificate certificate = new TestCertificate();
     private final CountDownLatch end = new CountDownLatch(1);
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
+    private final List<S3ObjectStore> stores = new CopyOnWriteArrayList<>();
     private final StorageSettings settings;
     private final ServerSocket server;
 
@@ -87,9 +90,13 @@ final class SilentStore implements AutoCloseable {
         way = next;
     }
 
+    /** It ends with this server. */
     S3ObjectStore open(Duration writeLimit) {
-        return TestObjectStore.opened(
-                S3ObjectStore.open(settings, HostOfThisMachine.LOOKUP, writeLimit));
+        S3ObjectStore store =
+                TestObjectStore.opened(
+                        S3ObjectStore.open(settings, HostOfThisMachine.LOOKUP, writeLimit));
+        stores.add(store);
+        return store;
     }
 
     private void accept() {
@@ -176,6 +183,7 @@ final class SilentStore implements AutoCloseable {
         answer.write(text.getBytes(StandardCharsets.US_ASCII));
     }
 
+    /** The connections first: the end of a client waits for a write that nobody ends. */
     @Override
     public void close() throws IOException {
         server.close();
@@ -183,6 +191,7 @@ final class SilentStore implements AutoCloseable {
         for (Socket socket : sockets) {
             socket.close();
         }
+        stores.forEach(S3ObjectStore::close);
         certificate.stop();
     }
 }

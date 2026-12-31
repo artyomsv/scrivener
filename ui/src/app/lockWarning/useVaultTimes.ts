@@ -64,11 +64,15 @@ function minutesUntil(end: number | undefined): MinuteClock {
 
 /** Undefined without an open vault and after its end. It changes once a minute, and with each new end. */
 export function useVaultTimes(user: Me | undefined): VaultTimes | undefined {
-  const { idleEndsAt: idleEnd, totalEndsAt: totalEnd } = user ?? {};
+  const {
+    idleEndsAt: idleEnd,
+    totalEndsAt: totalEnd,
+    loginEndsAt: loginEnd,
+  } = user ?? {};
   const end = user === undefined ? undefined : endOf(user);
   const clock = useMemo(() => minutesUntil(end), [end]);
   const minutesLeft = useSyncExternalStore(clock.watch, clock.now);
   if (minutesLeft === undefined) return undefined;
   if (idleEnd === undefined || totalEnd === undefined) return undefined;
-  return { minutesLeft, idleEnd, totalEnd };
+  return { minutesLeft, idleEnd, totalEnd, loginEnd };
 }

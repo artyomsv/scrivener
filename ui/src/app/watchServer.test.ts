@@ -10,6 +10,7 @@ import { endPageLock, lockedPage } from "../session/lockedPage";
 import { openPeriod } from "../session/openPeriod";
 import { dropLockReason, readLockReason } from "../session/returnPath";
 import { listenForLocks } from "./pageLockEvents";
+import { noteNewSession } from "./newSession";
 import { meQuery } from "./startQueries";
 import { watchActivity } from "./watchActivity";
 import { watchServer } from "./watchServer";
@@ -23,6 +24,8 @@ let client: QueryClient;
 /** Milliseconds from START. */
 let idleEnd: number;
 let totalEnd: number;
+/** Undefined: the service does not tell it. */
+let loginEnd: number | undefined;
 let isAway: boolean;
 /** GET /api/me answers only after it. */
 let wait: Promise<unknown>;
@@ -47,6 +50,9 @@ function user(): Me {
       idleEndsAt: new Date(START + idleEnd).toISOString(),
       totalEndsAt: new Date(START + totalEnd).toISOString(),
     }),
+    ...(loginEnd !== undefined && {
+      loginEndsAt: new Date(START + loginEnd).toISOString(),
+    }),
   };
 }
 
@@ -56,7 +62,10 @@ function answerOf(path: string): object {
     idleEnd = serverTime() - START + 15 * MINUTE;
     return user();
   }
-  return { ...user(), cursor: "TEST-1", reset: false, items: [] };
+  const changes: Partial<Me> = user();
+  // A poll does not tell it.
+  delete changes.loginEndsAt;
+  return { ...changes, cursor: "TEST-1", reset: false, items: [] };
 }
 
 function count(path: string): number {
@@ -83,6 +92,25 @@ async function open(clock = START): Promise<void> {
   client.setQueryData(keys.document("TEST"), "CANARY-1");
 }
 
+/** What useUnlock does after the "yes" of the service. GET /api/me answers only after the returned function. */
+function unlockWithoutAnswer(): () => void {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  wait = promise;
+  endPageLock();
+  noteNewSession(client);
+  void client.invalidateQueries({ queryKey: meQuery.queryKey });
+  return () => {
+    resolve(undefined);
+  };
+}
+
+function expectOpen(isOpen: boolean): void {
+  expect(lockedPage().isLocked).toBe(!isOpen);
+  expect(client.getQueryData(keys.document("TEST"))).toBe(
+    isOpen ? "CANARY-1" : undefined,
+  );
+}
+
 beforeEach(() => {
   connectSession({ openPeriod });
   endPageLock();
@@ -92,6 +120,7 @@ beforeEach(() => {
   client.setQueryDefaults(keys.document("TEST"), { gcTime: Infinity });
   idleEnd = 15 * MINUTE;
   totalEnd = 60 * MINUTE;
+  loginEnd = undefined;
   isAway = false;
   wait = Promise.resolve();
   state = undefined;
@@ -313,3 +342,150 @@ it("without a user, nobody asks for changes", async () => {
   await pass(MINUTE);
   expect(count("/api/changes")).toBe(0);
 });
+
+it("after a new unlock, the page stays when the old end passes before the answer of /api/me", async () => {
+  await open();
+  await pass(15 * MINUTE - 2_000);
+  const answer = unlockWithoutAnswer();
+  idleEnd = 30 * MINUTE;
+  const questions = count("/api/me");
+  await pass(4_000);
+  expectOpen(true);
+  // The answer that the page waits for was not stopped by a second question.
+  expect(count("/api/me")).toBe(questions);
+  answer();
+  await pass(1_000);
+  expect(client.getQueryData(meQuery.queryKey)?.idleEndsAt).toBe(
+    "1970-01-01T00:30:00.000Z",
+  );
+  await pass(5 * MINUTE);
+  expectOpen(true);
+  await pass(10 * MINUTE);
+  expectOpen(false);
+});
+
+it.each([
+  ["never comes", false],
+  ["is an error", true],
+])(
+  "after a new unlock, the page locks 5 seconds later when the answer of /api/me %s",
+  async (_name, isError) => {
+    await open();
+    await pass(15 * MINUTE - 2_000);
+    const answer = unlockWithoutAnswer();
+    idleEnd = 30 * MINUTE;
+    if (isError) {
+      isAway = true;
+      answer();
+    }
+    await pass(4_900);
+    expectOpen(true);
+    await pass(100);
+    expectOpen(false);
+  },
+);
+
+it("a new unlock long before the old end gives no time after the old end without an answer", async () => {
+  await open();
+  await pass(15 * MINUTE - 10_000);
+  unlockWithoutAnswer();
+  idleEnd = 30 * MINUTE;
+  await pass(9_900);
+  expectOpen(true);
+  await pass(100);
+  expectOpen(false);
+});
+
+it("a question without an answer gives no time when no new session was made", async () => {
+  // Only the end that the page knows can lock it.
+  state = "OPEN";
+  await open();
+  await pass(15 * MINUTE - 2_000);
+  wait = new Promise(() => undefined);
+  void client.invalidateQueries({ queryKey: meQuery.queryKey });
+  await pass(1_900);
+  expectOpen(true);
+  await pass(100);
+  expectOpen(false);
+});
+
+it.each([
+  ["LOCKED", "LOCKED", 100],
+  ["OPEN with an end that is over", "OPEN", 1_000],
+] as const)(
+  "after a new unlock, the answer %s locks the page at once",
+  async (_name, answered, time) => {
+    await open();
+    await pass(15 * MINUTE - 1_000);
+    const answer = unlockWithoutAnswer();
+    // No poll locks the page first.
+    state = "OPEN";
+    await pass(2_000);
+    expectOpen(true);
+    state = answered;
+    answer();
+    await pass(time);
+    expectOpen(false);
+  },
+);
+
+it("a lock in another tab wins over a new unlock without an answer, and no later answer opens the page", async () => {
+  await open();
+  await pass(15 * MINUTE - 1_000);
+  const answer = unlockWithoutAnswer();
+  idleEnd = 30 * MINUTE;
+  await pass(2_000);
+  expectOpen(true);
+  const otherTab = new BroadcastChannel("docvault");
+  otherTab.postMessage({ type: "locked" });
+  await vi.waitFor(() => {
+    expectOpen(false);
+  });
+  answer();
+  await pass(2_000);
+  expectOpen(false);
+  otherTab.close();
+});
+
+it.each([
+  ["the clock is set back by 3 hours", -180 * MINUTE, 3_000],
+  ["the clock is set forward by 3 hours", 180 * MINUTE, 1_000],
+  ["the computer sleeps for 1 minute", MINUTE, 1_000],
+])(
+  "after a new unlock without an answer, %s: the page does not stay longer",
+  async (_name, jump, time) => {
+    await open();
+    await pass(15 * MINUTE - 1_000);
+    unlockWithoutAnswer();
+    idleEnd = 30 * MINUTE;
+    await pass(2_000);
+    expectOpen(true);
+    vi.setSystemTime(Date.now() + jump);
+    await pass(time);
+    expectOpen(false);
+  },
+);
+
+it.each([
+  ["at the end of the login", 10 * MINUTE, 1],
+  ["at another total end", 20 * MINUTE, 0],
+])(
+  "before the warning %s: only the end of the login is asked for again",
+  async (_name, end, times) => {
+    idleEnd = 10 * MINUTE;
+    totalEnd = 10 * MINUTE;
+    loginEnd = end;
+    await open();
+    await pass(7.9 * MINUTE);
+    const questions = count("/api/me");
+    // A fresh login in another tab.
+    loginEnd = 600 * MINUTE;
+    await pass(6_000);
+    expect(count("/api/me")).toBe(questions + times);
+    await pass(MINUTE);
+    expect(count("/api/me")).toBe(questions + times);
+    expect(client.getQueryData(meQuery.queryKey)?.loginEndsAt).toBe(
+      new Date(START + (times === 1 ? loginEnd : end)).toISOString(),
+    );
+  },
+);

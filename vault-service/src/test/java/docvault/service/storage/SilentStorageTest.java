@@ -74,8 +74,8 @@ class SilentStorageTest {
     void neitherAnInterruptNorTheLimitOfAnAnswerEndsAWrite() throws Exception {
         Duration limit = Duration.ofSeconds(14);
         Zeros content = new Zeros(SIZE);
-        try (SilentStore server = new SilentStore(Way.TAKES_NOTHING);
-                S3ObjectStore store = server.open(limit)) {
+        try (SilentStore server = new SilentStore(Way.TAKES_NOTHING)) {
+            S3ObjectStore store = server.open(limit);
             FutureTask<ObjectStoreException> write =
                     new FutureTask<>(() -> faultOf(store, content));
             Thread writer = Thread.ofPlatform().daemon().start(write);
@@ -91,8 +91,8 @@ class SilentStorageTest {
 
     @Test
     void moreSilentUploadsThanConnectionsKeepNoConnectionAndNoThread() throws Exception {
-        try (SilentStore server = new SilentStore(Way.TAKES_NOTHING);
-                S3ObjectStore store = server.open(LIMIT)) {
+        try (SilentStore server = new SilentStore(Way.TAKES_NOTHING)) {
+            S3ObjectStore store = server.open(LIMIT);
             List<Future<ObjectStoreException>> writes =
                     startAll(CONNECTIONS + 10, () -> faultOf(store, new Zeros(SIZE)));
             awaitWatches(true);
@@ -111,8 +111,8 @@ class SilentStorageTest {
     /** And not only when its limit is over. */
     @Test
     void theWatchEndsWithTheUpload() throws Exception {
-        try (SilentStore server = new SilentStore(Way.GOOD);
-                S3ObjectStore store = server.open(Duration.ofMinutes(10))) {
+        try (SilentStore server = new SilentStore(Way.GOOD)) {
+            S3ObjectStore store = server.open(Duration.ofMinutes(10));
             put(store, new Zeros(SIZE));
 
             awaitWatches(false);
@@ -123,8 +123,8 @@ class SilentStorageTest {
     @Test
     void theTryIsGivenUpAndTheNextOneIsStored() throws Exception {
         try (TestFiles test = new TestFiles();
-                SilentStore server = new SilentStore(Way.TAKES_NOTHING);
-                S3ObjectStore store = server.open(LIMIT)) {
+                SilentStore server = new SilentStore(Way.TAKES_NOTHING)) {
+            S3ObjectStore store = server.open(LIMIT);
             StoredObjects files = TestFiles.files(test.memory, test.memory.sql(), store);
             Owner owner = test.owner();
 
@@ -150,8 +150,8 @@ class SilentStorageTest {
     @Test
     void aSlowStorageThatGoesOnIsNotCut() throws Exception {
         Duration limit = Duration.ofSeconds(3);
-        try (SilentStore server = new SilentStore(Way.TAKES_SLOWLY);
-                S3ObjectStore store = server.open(limit)) {
+        try (SilentStore server = new SilentStore(Way.TAKES_SLOWLY)) {
+            S3ObjectStore store = server.open(limit);
             Instant start = Instant.now();
 
             put(store, new Zeros(SIZE));
@@ -163,8 +163,8 @@ class SilentStorageTest {
     /** The person sends nothing for longer than the limit, at the start and in the middle. */
     @Test
     void theWaitForThePersonDoesNotCount() throws Exception {
-        try (SilentStore server = new SilentStore(Way.GOOD);
-                S3ObjectStore store = server.open(Duration.ofSeconds(1))) {
+        try (SilentStore server = new SilentStore(Way.GOOD)) {
+            S3ObjectStore store = server.open(Duration.ofSeconds(1));
             put(store, new Zeros.Slow(SIZE, Duration.ofSeconds(3)));
         }
     }
@@ -172,8 +172,8 @@ class SilentStorageTest {
     /** All connections wait at once. The limit is that of each wait for the storage, 10 s. */
     @Test
     void silentDownloadsEndAndKeepNoConnection() throws Exception {
-        try (SilentStore server = new SilentStore(Way.STOPS_TO_GIVE);
-                S3ObjectStore store = server.open(LIMIT)) {
+        try (SilentStore server = new SilentStore(Way.STOPS_TO_GIVE)) {
+            S3ObjectStore store = server.open(LIMIT);
             List<Future<ObjectStoreException>> reads =
                     startAll(CONNECTIONS, () -> faultOfARead(store));
             for (Future<ObjectStoreException> read : reads) {
@@ -190,8 +190,8 @@ class SilentStorageTest {
     /** The person takes nothing for longer than the 10 s, and then the rest. */
     @Test
     void aDownloadWaitsForASlowPerson() throws Exception {
-        try (SilentStore server = new SilentStore(Way.GOOD);
-                S3ObjectStore store = server.open(LIMIT)) {
+        try (SilentStore server = new SilentStore(Way.GOOD)) {
+            S3ObjectStore store = server.open(LIMIT);
             readSlowly(store, 12);
         }
     }

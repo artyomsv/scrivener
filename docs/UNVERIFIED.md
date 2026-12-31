@@ -44,6 +44,7 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; with the code field of the app, which has no `name` (the field of the first test had one); the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](spikes/spike-1-vault-code.md)) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
+| End of the login after a fresh login (10.3): Keycloak can count its longest time from the first login and not from the new `auth_time`. Then the login ends before `loginEndsAt`. The vault never stays open for longer | A fresh login near the end of a real one, E14-11 |
 | Fresh login (12.2): another person logs in on the page of Keycloak that asks for the password again. The rule of 10.4 must then end the vault session | The account deletion, E14-11 |
 | Which settings of a realm change the meaning of the level 1 (12.2): other names for the levels, a passkey, another login service, a policy, a mapper. They come from the sources of Keycloak 26.7.0. T-ARC-19 refuses them in the file, but only the other names were tried with a server | Before one of them is wanted |
 

@@ -31,14 +31,21 @@ function placeOf(page: Page): string {
   return `${origin === APP ? "app" : "login"} ${pathname}`;
 }
 
-export async function expectStartPage(page: Page): Promise<void> {
-  await expect.poll(() => placeOf(page)).toBe("app /");
+/**
+ * The page where a person stays. Only an open vault stays at "/". Everybody else goes on from there to
+ * "/welcome", "/setup" or "/unlock" at once, and a browser can be faster than the test.
+ */
+export async function expectPage(
+  page: Page,
+  path: `/${string}`,
+): Promise<void> {
+  await expect.poll(() => placeOf(page)).toBe(`app ${path}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
 /** The start page of an open vault. The cookies are secret values of the user. */
 export async function expectOpened(page: Page, user: TestUser): Promise<void> {
-  await expectStartPage(page);
+  await expectPage(page, "/");
   addCookies(user, await page.context().cookies());
 }
 
