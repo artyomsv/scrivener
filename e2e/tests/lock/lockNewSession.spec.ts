@@ -61,7 +61,8 @@ async function useOnlyTheClockOfThePage(page: Page): Promise<void> {
   await page.route("**/api/public-config", async (route) => {
     const response = await route.fetch();
     const headers = response.headers();
-    delete headers["date"];
+    // Planted: the answer was on its way for 1.5 seconds.
+    headers["date"] = new Date(Date.now() - 1_500).toUTCString();
     await route.fulfill({ response, headers });
   });
 }
