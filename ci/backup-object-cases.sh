@@ -162,8 +162,8 @@ few_keys() { keys backup | sed -n "s|^$few_place/||p"; }
 few_counts() { echo "moved $(few_keys | grep -c '^removed/') copy $(few_keys | grep -c '^current/')"; }
 
 # Each case has an own small copy, in a folder of the backup place, and own folders of the live buckets.
-few_start() { # objects, how many go
-  few_place=TEST-few/$2-of-$1
+few_start() { # objects, how many go, end of the name of the copy
+  few_place=TEST-few/$2-of-$1${3:-}
   few=(-e DOCVAULT_S3_BUCKET_VAULT=vault/TEST-few -e DOCVAULT_S3_BUCKET_CORPUS=corpus/TEST-few
     -e "DOCVAULT_BACKUP_S3_BUCKET=backup/$few_place")
   same "few: $2 of $1: the live side is filled" "exit 0" "$(few_live "$1" 0)"
@@ -184,6 +184,24 @@ few_stopped() { # objects, how many are gone
   same "few: $2 of $1 gone: it counted before" "objects $1 gone $2" "$(job_objects)"
   same "few: $2 of $1 gone: nothing moved" "moved 0 copy $1" "$(few_counts)"
   status_stays few
+}
+
+# The stop waits for nobody (part 09, section 20.2). A stopped run has copied the new objects, so the next one
+# counts a larger copy.
+test_copy_stop_ends() {
+  few_start 50 11 -new
+  same "few: 5 new objects come" "exit 0" "$(few_live 55 11)"
+  plant_status few
+  same "few: 11 of 50 gone and 5 new: the job stops, and the new ones are in the copy" \
+    "too_many_gone exit 1 objects 50 gone 11 moved 0 copy 55" "$(run_backup "${few[@]}") $(job_objects) $(few_counts)"
+  status_stays few
+  same "few: 11 of 50 gone and 5 new: the next run ends the stop by itself" \
+    "exit 0 objects 55 gone 11 moved 11 copy 44" "$(run_backup "${few[@]}") $(job_objects) $(few_counts)"
+  few_start 50 11 -back
+  few_stopped 50 11
+  same "few: one of the 11 objects comes back" "exit 0" "$(few_live 50 10)"
+  same "few: with 10 of 50 still gone the next run ends the stop by itself" \
+    "exit 0 objects 50 gone 10 moved 10 copy 40" "$(run_backup "${few[@]}") $(job_objects) $(few_counts)"
 }
 
 # L84 and L85: only more than 20% and more than 10 objects stop the job.
@@ -211,6 +229,7 @@ test_copy_few() {
     rclone move --files-from-raw /tmp/gone s3:backup/$few_place/current/ s3:backup/$few_place/removed/\$(date -u +%Y-%m-%d)/")"
   same "few: after this repair the job ends well too" "exit 0 objects 39 gone 0 moved 11 copy 39" \
     "$(run_backup "${few[@]}") $(job_objects) $(few_counts)"
+  test_copy_stop_ends
   same "few: the small copies go" "exit 0" "$(change_live '
     for name in vault corpus backup; do rclone purge "s3:$name/TEST-few"; done')"
 }
