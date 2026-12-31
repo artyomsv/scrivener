@@ -56,7 +56,9 @@ jobs:
         id: changes
         run: |
           echo "start=$(date +%s)" >>"$GITHUB_OUTPUT"
-          images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
+          work=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD")
+          images=$(sed -n 's/^images=//p' <<<"$work")
+          grep '^open-vaults=' <<<"$work" | tee -a "$GITHUB_OUTPUT"
           for step in java node build checks licences browser-set browser-reports smoke search-stack; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
@@ -105,7 +107,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: >-
           ci/timed.sh "The browser tests are green in the real stack and find planted faults"
-          ci/browser-set.sh "$RUNNER_TEMP/browser-set"
+          ci/browser-set.sh ${OPEN_VAULTS:+"$OPEN_VAULTS"} "$RUNNER_TEMP/browser-set"
+        env:
+          # About a minute more, so only when a file of this proof changed (part 11, section 7.3).
+          OPEN_VAULTS: ${{ steps.changes.outputs.open-vaults != 'false' && '--open-vaults' || '' }}
       # Part 11, section 7.8: a pull request uploads only the pages that differ from master. The key is never
       # there, so this takes the newest list. No job on master restores it.
       - name: Load the list of the pictures on master

@@ -93,7 +93,7 @@ jobs:
       - name: Start the stack and run the set of a pull request
         id: stack
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ci/browser-set.sh "$RUNNER_TEMP/browser-set"
+        run: ci/browser-set.sh --open-vaults "$RUNNER_TEMP/browser-set"
       - name: Run all browser tests
         id: full
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}

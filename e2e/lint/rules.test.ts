@@ -1,4 +1,4 @@
-import { globSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
@@ -15,6 +15,7 @@ const NO_ADDRESS = "Only target.ts holds an address";
 const NO_ENVIRONMENT = "Only target.ts reads the environment";
 const NOT_OFF = "The listeners are on in every test";
 const NO_REPEAT = "A test has no automatic repeat";
+const ONLY_PICTURE = "Take a picture with takePicture";
 const ONLY_QUARANTINE = "Only quarantine.yaml takes a test out";
 
 type Fault = [title: string, code: string, message: string];
@@ -101,6 +102,12 @@ const IN_A_TEST: Fault[] = [
     "a context without listeners",
     "await page.context().browser()?.newPage();",
     NOT_OFF,
+  ],
+  ["a picture by another way", "await page.screenshot();", ONLY_PICTURE],
+  [
+    "a picture of one element",
+    'await page.getByRole("main").screenshot();',
+    ONLY_PICTURE,
   ],
   ["a red result that counts as green", "test.fail();", NOT_OFF],
   [
@@ -242,6 +249,18 @@ function unreadCode(files: string[]): string[] {
   return files.filter((file) => /\.([cm]?jsx?|[cm]ts|tsx)$/.test(file));
 }
 
+function startsAxe(code: string): boolean {
+  return /from "[./]+\/fixtures\/(accessibility|axe)\.ts"/.test(code);
+}
+
+/** The "test" of the last two fixtures has the trace off for each file. */
+function hasNoTrace(code: string): boolean {
+  return (
+    code.includes('test.use({ trace: "off" });') ||
+    /\btest\b[^;]*from "[./]+\/fixtures\/(login|vaultCode)\.ts"/.test(code)
+  );
+}
+
 it("the rules read each code file", () => {
   const files = globSync("{api,fixtures,lint,self-test,tests}/**/*", {
     cwd: ROOT,
@@ -251,6 +270,22 @@ it("the rules read each code file", () => {
 
   const planted = ["a.spec.js", "a.spec.mjs", "a.spec.mts", "a.spec.tsx"];
   expect(unreadCode([...planted, "a.spec.ts"])).toEqual(planted);
+});
+
+// A trace holds the program of axe with its foreign addresses, and then no report is uploaded.
+it("a test that starts axe has no trace", () => {
+  const files = globSync("tests/**/*.spec.ts", { cwd: ROOT }).filter((file) =>
+    startsAxe(readFileSync(path.join(ROOT, file), "utf8")),
+  );
+  expect(files.length).toBeGreaterThan(0);
+  expect(
+    files.filter(
+      (file) => !hasNoTrace(readFileSync(path.join(ROOT, file), "utf8")),
+    ),
+  ).toEqual([]);
+
+  const planted = 'import { axeFaults } from "../../fixtures/axe.ts";';
+  expect([startsAxe(planted), hasNoTrace(planted)]).toEqual([true, false]);
 });
 
 describe("lint rules", { timeout: 60_000 }, () => {
