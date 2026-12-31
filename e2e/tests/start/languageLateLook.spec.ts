@@ -1,0 +1,69 @@
+import { pageFaults } from "../../fixtures/accessibility.ts";
+import { expect, test } from "../../fixtures/listeners.ts";
+import { compareWithReference } from "../../fixtures/reference.ts";
+import {
+  breakFirstFile,
+  buttonOf,
+  expectTheProblem,
+  type Language,
+} from "./languageLate.ts";
+
+// The look of the text for a language that does not come: in the footer of P01 and in the header of P31.
+
+// See startPageAxe.spec.ts.
+test.use({ trace: "off" });
+
+const TAGS = { tag: ["@pr", "@NFR-65"] };
+const PLACES = [
+  { id: "P01", path: "/welcome", place: "contentinfo" },
+  { id: "P31", path: "/privacy", place: "banner" },
+] as const;
+const LOCALES: { locale: string; other: Language }[] = [
+  { locale: "en-GB", other: "de" },
+  { locale: "de-CH", other: "en" },
+];
+
+for (const { id, path, place } of PLACES) {
+  for (const { locale, other } of LOCALES) {
+    test.describe(() => {
+      test.use({ locale });
+
+      test(
+        `T-A11-01, T-A11-03 and T-A11-05 without the other language on ${id}: ${locale}`,
+        TAGS,
+        async ({ page }) => {
+          await page.goto(path);
+          await breakFirstFile(page, other);
+          await buttonOf(page, other).click();
+          await expectTheProblem(page, place);
+          expect(await pageFaults(page, id)).toEqual([]);
+          await expectTheProblem(page, place);
+        },
+      );
+    });
+  }
+
+  test.describe(() => {
+    test.use({ locale: "en-GB" });
+
+    // The reference does not have this text. The normal state of the page is the nearest one.
+    test(
+      `T-REF-01 the text about the other language on ${id}`,
+      TAGS,
+      async ({ page }) => {
+        await page.goto(path);
+        await breakFirstFile(page, "de");
+        await buttonOf(page, "de").click();
+        await expectTheProblem(page, place);
+        const name = id.toLowerCase();
+        expect(
+          await compareWithReference(page, name, "ready", "language-late"),
+        ).toEqual([
+          `reference-${name}-language-late-desktop-light.png`,
+          `reference-${name}-language-late-desktop-dark.png`,
+          `reference-${name}-language-late-phone-light.png`,
+        ]);
+      },
+    );
+  });
+}

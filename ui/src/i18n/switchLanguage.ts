@@ -7,8 +7,10 @@ export type TextGroup = "unlock" | "setup" | "settings" | "documents";
 
 type Load = () => Promise<{ messages: Messages }>;
 
+type Catalogues = Record<Language, Record<"start" | TextGroup, Load>>;
+
 // One chunk per language and group, so a browser loads only the texts that it shows.
-const CATALOGUES: Record<Language, Record<"start" | TextGroup, Load>> = {
+const FIRST: Catalogues = {
   de: {
     start: () => import("./locales/de.po"),
     unlock: () => import("./locales/de/unlockTexts.po"),
@@ -25,19 +27,44 @@ const CATALOGUES: Record<Language, Record<"start" | TextGroup, Load>> = {
   },
 };
 
+// The same texts in a second file. Chromium keeps a failed import, so the same address never comes again.
+const SECOND: Catalogues = {
+  de: {
+    start: () => import("./locales/de.po?lingui"),
+    unlock: () => import("./locales/de/unlockTexts.po?lingui"),
+    setup: () => import("./locales/de/setupTexts.po?lingui"),
+    settings: () => import("./locales/de/settingsTexts.po?lingui"),
+    documents: () => import("./locales/de/documentsTexts.po?lingui"),
+  },
+  en: {
+    start: () => import("./locales/en.po?lingui"),
+    unlock: () => import("./locales/en/unlockTexts.po?lingui"),
+    setup: () => import("./locales/en/setupTexts.po?lingui"),
+    settings: () => import("./locales/en/settingsTexts.po?lingui"),
+    documents: () => import("./locales/en/documentsTexts.po?lingui"),
+  },
+};
+
+/** How long somebody waits for a press. Then the page says that it did not work. */
+const LIMIT_MILLISECONDS = 10_000;
+
 /** What a new language needs. A group stays here after its page is gone. */
 const wanted = new Set<"start" | TextGroup>(["start"]);
 
 let lastCall = 0;
+
+/** Each try that failed changes the files for the next one. */
+const failures: Record<Language, number> = { de: 0, en: 0 };
 
 async function read(
   language: Language,
   groups: Iterable<"start" | TextGroup>,
 ): Promise<Messages> {
   const all: Messages = {};
+  const catalogue = (failures[language] % 2 === 0 ? FIRST : SECOND)[language];
   // A set also gives the groups that come while the loop runs.
   for (const group of groups) {
-    Object.assign(all, (await CATALOGUES[language][group]()).messages);
+    Object.assign(all, (await catalogue[group]()).messages);
   }
   return all;
 }
@@ -49,6 +76,33 @@ export async function switchLanguage(language: Language): Promise<void> {
   if (call !== lastCall) return;
   i18n.loadAndActivate({ locale: language, messages });
   document.documentElement.lang = language;
+}
+
+/** "replaced": a later call has taken its place, so nobody waits for this one any more. */
+export type SwitchResult = "done" | "replaced" | "failed";
+
+/** The same for a press. When the texts do not come in time, the page keeps its language. */
+export async function tryLanguage(language: Language): Promise<SwitchResult> {
+  const switched = switchLanguage(language);
+  const call = lastCall;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("The texts did not come in time"));
+    }, LIMIT_MILLISECONDS);
+  });
+  try {
+    await Promise.race([switched, limit]);
+    return call === lastCall ? "done" : "replaced";
+  } catch {
+    failures[language] += 1;
+    if (call !== lastCall) return "replaced";
+    // Texts that come later change nothing: the page has said that they are not there.
+    lastCall += 1;
+    return "failed";
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Undefined: no language is loaded yet. */

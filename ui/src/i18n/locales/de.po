@@ -917,6 +917,14 @@ msgid "language.de"
 msgstr "Deutsch"
 
 #. js-lingui-explicit-id
+msgid "language.failed_en"
+msgstr "The page cannot change the language now. Try it again."
+
+#. js-lingui-explicit-id
+msgid "language.failed_de"
+msgstr "Die Seite kann die Sprache jetzt nicht wechseln. Versuchen Sie es noch einmal."
+
+#. js-lingui-explicit-id
 msgid "nav.main"
 msgstr "Hauptnavigation"
 
