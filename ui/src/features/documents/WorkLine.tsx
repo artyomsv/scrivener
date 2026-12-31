@@ -10,7 +10,7 @@ import { fileIcon, fileWords, workKind, workWords } from "./documentTexts";
 
 /**
  * One line above the list: the files that the app still works on. It opens their names and states. It has
- * no buttons yet: "Read again" and "Delete" have no path that the page could call.
+ * no buttons yet: "Read again" has no path, and "Delete" comes with its dialog (artyomsv/scrivener#279).
  */
 export function WorkLine(): ReactElement | null {
   const text = useText();

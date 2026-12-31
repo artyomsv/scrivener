@@ -770,7 +770,7 @@ stateDiagram-v2
 
 **If the vault locks during an upload:** running files are stopped. The unlock page says "0 files wait to be sent. They go on after the unlock." (de: "0 Dateien warten auf das Senden. Nach dem Entsperren geht es weiter.") Only the tab that holds the files says it, and it names no file. After the unlock they go on by themselves, if the tab was not loaded again. After a reload: "The upload was stopped. Choose the files again."
 
-**First form of the list (artyomsv/scrivener#276).** The service gives the default order and no filter, no counts and no values yet (part 03, section 10), and it has no path that deletes. So the page shows only what works:
+**First form of the list (artyomsv/scrivener#276).** The service gives the default order and no filter, no counts and no values yet (part 03, section 10). The dialog that deletes is not built (artyomsv/scrivener#279). So the page shows only what works:
 
 - Columns: name, state and upload time. The state is the reading state with the words of section 6.5; a failed reading has its reason only in the in-work line, because only the upload has the code. No type, year, person, issuer or check state, no filter, no sort and no checkbox. The name is no link until P06 exists.
 - 50 rows per page. `page` in the address is the only parameter; a text that is no whole number from 1 on is the first page. The end of the list comes from `total`, never from a short page.
