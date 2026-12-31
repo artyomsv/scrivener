@@ -10,7 +10,7 @@ More than 20% **and** more than 10 of the objects in the copy are gone on the li
 
 > **Do not delete anything, and do not raise the limit.** The copy can be the last good one.
 
-Each daily run stops in the same way until you have done this page. No old dump goes in this time, so copies can stay longer than 35 days (NFR-55). Look on the same day.
+There is no alarm with a message yet (artyomsv/scrivener#641): the sign is the exit code of the run, and that `daily_run` in `ops/backup-status.json` gets old. Each daily run stops in the same way until you have done this page. No old dump goes in this time, so copies can stay longer than 35 days (NFR-55). Look on the same day.
 
 1. Read the line `objects <n> gone <m>` of the run: `m` of the `n` objects of the copy are gone. Compare it with the runs of the last days.
 2. Look at the names of the buckets in the settings of the job, `DOCVAULT_S3_BUCKET_VAULT` and `DOCVAULT_S3_BUCKET_CORPUS`. Are they those of the service? If not, correct them and start the job again.
@@ -35,4 +35,4 @@ There is no tool for this yet (artyomsv/scrivener#327). With a client for S3 and
 
 ## 4. What this limit does not show
 
-10 objects or fewer in one run never stop the job, also when they are all objects of the copy. So look at the count of the objects on the operator page from time to time. A number that falls without a reason needs steps 2 to 5 of section 1. The objects lie in `removed/<date>/` until this folder is older than 33 days.
+10 objects or fewer in one run never stop the job, also when they are all objects of the copy. So look at the line `objects <n> gone <m>` of the runs from time to time, or at `count` in `ops/backup-status.json`. The operator page will show this number later. A number that falls without a reason needs steps 2 to 5 of section 1. The objects lie in `removed/<date>/` until this folder is older than 33 days.

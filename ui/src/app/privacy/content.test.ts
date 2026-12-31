@@ -278,24 +278,30 @@ it("a time that needs the backup job says that the job must end well", () => {
   }
 });
 
-it("the time of the backups says when the job stops, with both limits", () => {
-  // L84 and L85: more than 20% and more than 10. One deleted file of a few is not enough.
-  const en = textsOf("en").get("privacy.kept_backups_time");
-  const de = textsOf("de").get("privacy.kept_backups_time");
-  expect(en).toContain(
+// L84 and L85: more than 20% and more than 10. One deleted file of a few is not enough. And no longest time
+// without a condition: after a fault nobody knows the end.
+it.each([
+  [
+    "en",
     "more than 10 stored files and more than a fifth of all stored files",
-  );
-  expect(de).toContain(
+    "old copies stay until the operator has repaired it",
+    "one deleted file",
+  ],
+  [
+    "de",
     "mehr als 10 gespeicherte Dateien und mehr als ein Fünftel aller gespeicherten Dateien",
-  );
-  expect(en).not.toContain("one deleted file");
-  expect(de).not.toContain("eine gelöschte Datei");
-  // No longest time without a condition: after a fault nobody knows the end.
-  expect(en).toContain("old copies stay until the operator has repaired it");
-  expect(de).toContain(
     "bleiben alte Kopien, bis der Betreiber ihn behoben hat",
-  );
-});
+    "eine gelöschte Datei",
+  ],
+])(
+  "the time of the backups says in %s when the job stops",
+  (language, limits, fault, old) => {
+    const time = textsOf(language).get("privacy.kept_backups_time");
+    expect(time).toContain(limits);
+    expect(time).toContain(fault);
+    expect(time).not.toContain(old);
+  },
+);
 
 /** Where the page says how long the data of a row stays. */
 const TIME_OF: Record<string, string> = {
