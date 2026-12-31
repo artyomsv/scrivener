@@ -10,6 +10,7 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 const FOCUS_IS_BACK = 1_000;
 
 interface AskingDialog {
+  titleId: string;
   isAbove: boolean;
   /** Only for a dialog above another one: what had the focus in the dialog below. */
   below: HTMLElement | null;
@@ -35,15 +36,13 @@ function change(next: readonly AskingDialog[]): void {
 function keepFocus(place: AskingDialog): void {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || active === document.body) return;
-  if (place.isAbove) place.below = active;
+  // It can open again while it fades out. Then the focus can still be in itself.
+  const layer = active.closest("[role=dialog], [role=alertdialog]");
+  const isOwn = layer?.getAttribute("aria-labelledby") === place.titleId;
+  if (place.isAbove && !isOwn) place.below = active;
   // One dialog can open in the same step in which another one closes. The focus is then still in the
   // old dialog or nowhere, so the opener of the old one stays.
-  if (
-    places.length === 0 &&
-    active.closest("[role=dialog], [role=alertdialog]") === null
-  ) {
-    opener = active;
-  }
+  if (places.length === 0 && layer === null) opener = active;
 }
 
 function enter(place: AskingDialog): void {
@@ -82,8 +81,16 @@ export interface DialogPlace {
 }
 
 /** Gives the dialogs their turn. One that "isAbove" does not wait. */
-export function useOnlyDialog(isOpen: boolean, isAbove: boolean): DialogPlace {
-  const [place] = useState<AskingDialog>(() => ({ isAbove, below: null }));
+export function useOnlyDialog(
+  isOpen: boolean,
+  isAbove: boolean,
+  titleId: string,
+): DialogPlace {
+  const [place] = useState<AskingDialog>(() => ({
+    titleId,
+    isAbove,
+    below: null,
+  }));
   useLayoutEffect(() => {
     if (!isOpen) return undefined;
     enter(place);
