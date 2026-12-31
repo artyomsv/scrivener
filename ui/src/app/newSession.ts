@@ -41,7 +41,10 @@ export function newSessionWait(client: QueryClient): number {
   if (made === undefined) return 0;
   // Not serverNow(): an answer can set that clock back. The longer one of both is right after a sleep and
   // when somebody sets the clock of the device back.
-  const passed = Date.now() - made.device;
+  const passed = Math.max(
+    Date.now() - made.device,
+    performance.now() - made.running,
+  );
   const isOver =
     passed >= LONGEST_WAIT ||
     made.page !== lockedPage() ||

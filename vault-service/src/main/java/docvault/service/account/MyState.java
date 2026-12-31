@@ -8,7 +8,6 @@ import docvault.service.web.Language;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -23,7 +22,6 @@ class MyState {
     private final CurrentVertxRequest request;
     private final RequestSessions sessions;
     private final SessionLimits limits;
-    private Instant last;
 
     @Inject
     MyState(
@@ -46,15 +44,12 @@ class MyState {
         Users.Stored stored = users.readOrCreate();
         Optional<SessionEnds> ends = sessions.ends(request.getCurrent(), login);
         AppState state = stored.appState();
-        Instant own = login.endsAt(limits.loginMax());
-        Instant shown = last == null ? own : last;
-        last = own;
         return new Me(
                 ends.isPresent() ? state.withSession() : state,
                 user.roles(),
                 Language.of(stored.language()),
                 LoginMark.of(login),
-                shown,
+                login.endsAt(limits.loginMax()),
                 login.name(),
                 login.email(),
                 ends.map(SessionEnds::idleEndsAt).orElse(null),
