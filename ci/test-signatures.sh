@@ -126,6 +126,18 @@ plant_error() {
   fault_later "$title" find_fault "the set before stays" '/then link previous/d' "$noisy"
 }
 
+# The old way to join the lines of an output. It ends at a single quote.
+plant_quote() {
+  local old=$work/old-join.sh title="a single quote in an output is only a sign"
+  sed 's/ | in_one_line$/ | xargs/' "$root/ci/signatures-in-container.sh" >"$old"
+  if cmp -s "$old" "$root/ci/signatures-in-container.sh"; then
+    same "planted fault: $title" found "the sed command changed nothing"
+    return
+  fi
+  # The job itself has no fault here, only one more comment.
+  fault_later "$title" find_fault "$title" '$a # TEST' "$old"
+}
+
 plant_setting() { # title, sed command for compose.yml
   local copy=$work/deploy/local/fault.yml text result=found
   sed "$2" "$work/deploy/local/compose.yml" >"$copy"
@@ -183,6 +195,7 @@ test_faults() {
   plant "after a fault the job waits four hours" 's/^retry=[0-9]*/retry=60/'
   plant "the output has no message of a tool" 's/ >\/dev\/null 2>&1 9>&-//'
   plant_error
+  plant_quote
   fault_results
 
   plant_setting "a port on the host" 's/^  signatures:$/&\n    ports: ["127.0.0.1::80"]/'
