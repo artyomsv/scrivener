@@ -211,7 +211,9 @@ def test_a_lost_picture_is_found_at_each_place(path: Path, place: str, good: boo
 @pytest.mark.covers("NFR-24")
 def test_a_huge_picture_in_a_small_pdf_costs_only_its_page(path: Path) -> None:
     """L47 does not see it: the page is small. L82 is below the wall, the memory of the worker."""
-    content = pdf(SCAN, "", {10: scan("FlateDecode", SCANS["FlateDecode"], 17_000)}, (10,))
+    packer = zlib.compressobj(1)
+    rows = b"".join(packer.compress(bytes(17_321)) for _ in range(17_321)) + packer.flush()
+    content = pdf(SCAN, "", {10: scan("FlateDecode", rows, 17_000)}, (10,))
     assert made(path, content)
     # Its pixels need 289 MB. The same file with less memory: so there is this wall behind the limit.
     assert answer_with(path, MAX_MEMORY // 8) == b'{"fault": "file_damaged"}'

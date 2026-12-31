@@ -1,0 +1,369 @@
+"""T-DOC-18: a font or picture that breaks is found, also where PDFium draws it white and says nothing."""
+
+import base64
+import io
+import struct
+import time
+import zlib
+from collections.abc import Callable, Mapping
+from typing import Any
+
+import pytest
+from PIL import Image
+from pypdfium2 import PdfDocument
+
+from docproc import load_sheet, lost_parts
+from docproc.pdf_copy import Broken, PdfCopy, Ref
+from tests.pdfs import pdf, stream, text
+from tests.samples import MEASURED, ROOT
+from tests.test_lost_parts import SIDE, dark, fax, is_shown
+from tests.test_page_image import SCAN, SCANS, saved, scan
+
+MADE = ROOT / "testdata" / "made"
+DEFLATE = "/Filter /FlateDecode"
+
+
+# --- Fonts
+
+
+def made_font() -> bytes:
+    """The letters of the made letter. They are signs that no other font has at these numbers."""
+    file = io.BytesIO()
+    PdfDocument(MADE / "TEST-letter.pdf").save(file)
+    copy = PdfCopy(file.getvalue())
+    for number in range(1, copy.free):
+        if b"/FontFile2" in (words := copy.get(Ref(number)) or {}) and isinstance(words, dict):
+            return copy.unpacked(words[b"/FontFile2"], 1_000_000)
+    raise AssertionError
+
+
+FONT = made_font()
+PACKED = zlib.compress(FONT)
+SIMPLE = (
+    f"/Subtype /TrueType /FirstChar 0 /LastChar 127 /FontDescriptor 11 0 R /Widths [{'600 ' * 128}]"
+)
+COMPOSED = "/Subtype /Type0 /Encoding /Identity-H /DescendantFonts [13 0 R]"
+
+
+def written(
+    kind: str = SIMPLE,
+    file: bytes | None = None,
+    more: str = "",
+    names: str = "/FontFile2 12 0 R",
+    others: Mapping[int, bytes] | None = None,
+) -> bytes:
+    """A page with some letters in this font. Without a "file" its object is missing."""
+    look = "/Flags 4 /FontBBox [-183 -235 1287 928] /Ascent 759 /Descent -240 /ItalicAngle 0"
+    system = "<< /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>"
+    inner = f"/Subtype /CIDFontType2 /CIDSystemInfo {system} /DW 600 /FontDescriptor 11 0 R {more}"
+    objects = {
+        3: f"<< /Type /Font /BaseFont /AAAAAA+TEST {kind} >>".encode(),
+        11: f"<< /Type /FontDescriptor /FontName /AAAAAA+TEST {look} /StemV 87 {names} >>".encode(),
+        13: f"<< /Type /Font /BaseFont /AAAAAA+TEST {inner} >>".encode(),
+    }
+    objects |= others or {}
+    if file is not None:
+        objects[12] = stream(file, DEFLATE if file[:1] == b"x" else "")
+    letters = b"BT /F 90 Tf 50 500 Td <0003000400050006000700080009> Tj ET"
+    return pdf(letters if "Type0" in kind else text(50, 500, "!#$%&", size=90), "", objects)
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("kind", [SIMPLE, COMPOSED])
+@pytest.mark.parametrize(
+    "file",
+    [None, b"", b"TEST" * 99, PACKED[:200], PACKED[: len(PACKED) // 2], FONT[:400], FONT[:12_000]],
+)
+def test_a_font_that_breaks_is_found(kind: str, file: bytes | None) -> None:
+    """PDFium draws other signs, or none, and a person would read a wrong number."""
+    good = written(kind, PACKED)
+    assert is_shown(good)
+    assert is_shown(written(kind, FONT))
+
+    broken = written(kind, file)
+    assert dark(broken) != dark(good)
+    assert not is_shown(broken)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_font_that_is_cut_at_its_end_is_found() -> None:
+    """PDFium still loads it."""
+    assert not is_shown(written(SIMPLE, PACKED[:-900]))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    "content",
+    [
+        written(COMPOSED.replace("13", "20"), PACKED),
+        written(COMPOSED.replace("13 0 R", ""), PACKED),
+        written(COMPOSED.replace("/Identity-H", "20 0 R"), PACKED),
+        written(COMPOSED, PACKED, "/CIDToGIDMap 20 0 R"),
+        written(SIMPLE.replace("11", "20"), PACKED),
+        pdf(b"BT /Q 90 Tf 50 500 Td (TEST) Tj ET"),
+        pdf(b"BT /F 90 Tf 50 500 Td (TEST) Tj ET", "/Resources << /Font << /F 20 0 R >> >>"),
+        pdf(
+            b"/G1 gs BT 50 500 Td (TEST) Tj ET",
+            "/Resources << /ExtGState << /G1 << /Font [20 0 R 90] >> >> >>",
+        ),
+    ],
+    ids=[
+        "inner font",
+        "no inner font",
+        "encoding",
+        "map",
+        "look",
+        "name",
+        "font",
+        "font of a state",
+    ],
+)
+def test_a_missing_part_of_a_font_is_found(content: bytes) -> None:
+    assert not is_shown(content)
+
+
+@pytest.mark.covers("FR-22")
+def test_the_map_of_a_font_must_be_whole() -> None:
+    signs = zlib.compress(b"".join(struct.pack(">H", at) for at in range(3_000)))
+
+    def page(data: bytes) -> bytes:
+        return written(COMPOSED, PACKED, "/CIDToGIDMap 10 0 R", others={10: stream(data, DEFLATE)})
+
+    assert is_shown(page(signs))
+    assert not is_shown(page(signs[: len(signs) // 2]))
+
+
+def test_a_font_without_a_file_is_no_fault() -> None:
+    """Many good files name only a font that each reader has."""
+    assert is_shown(written(SIMPLE, names=""))
+    assert is_shown(written(SIMPLE + " /ToUnicode 20 0 R", PACKED))  # only for the text
+
+
+# --- Pictures. PDFium fills the missing rows with 0
+
+CHECKED = Image.frombytes(
+    "L",
+    (SIDE, SIDE),
+    bytes(255 * ((x // 20 + y // 20) % 2) for y in range(SIDE) for x in range(SIDE)),
+)
+PIXELS = CHECKED.tobytes()
+FAX = fax()
+FAX_WORDS = f"/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns {SIDE} /Rows {SIDE} >>"
+
+
+def picture(data: bytes, words: str, bits: int = 8, space: str = "/DeviceGray") -> bytes:
+    kind = "/ImageMask true" if space == "mask" else f"/ColorSpace {space}"
+    size = f"/Width {SIDE} /Height {SIDE} /BitsPerComponent {bits}"
+    return stream(data, f"/Type /XObject /Subtype /Image {size} {kind} {words}")
+
+
+def alone(one: bytes) -> bytes:
+    return pdf(SCAN, "", {10: one}, (10,))
+
+
+def as_mask(one: bytes, kind: str) -> bytes:
+    """The picture is black, and the mask has the letters."""
+    black = picture(zlib.compress(bytes(SIDE * SIDE)), f"{DEFLATE} /{kind} 11 0 R")
+    return pdf(SCAN, "", {10: black, 11: one}, (10,))
+
+
+def lzw(data: bytes) -> bytes:
+    """Only codes of 9 bits. The code 256 starts again before they need more."""
+    codes: list[int] = []
+    for at in range(0, len(data), 250):
+        codes += [256, *data[at : at + 250]]
+    bits = "".join(f"{code:09b}" for code in [*codes, 257])
+    return int(bits.ljust(-len(bits) // 8 * -8, "0"), 2).to_bytes(-(-len(bits) // 8))
+
+
+TURNED = "/Decode [1 0]"
+WHITE_WHEN_CUT: dict[str, Callable[[int | None], bytes]] = {
+    "deflate, turned": lambda cut: alone(
+        picture(zlib.compress(PIXELS)[:cut], f"{DEFLATE} {TURNED}")
+    ),
+    "deflate, too short": lambda cut: alone(
+        picture(zlib.compress(PIXELS[: cut and 20_000]), f"{DEFLATE} {TURNED}")
+    ),
+    "deflate, printing colours": lambda cut: alone(
+        picture(zlib.compress(PIXELS * 4)[:cut], DEFLATE, space="/DeviceCMYK")
+    ),
+    "deflate as a soft mask": lambda cut: as_mask(
+        picture(zlib.compress(PIXELS)[:cut], DEFLATE), "SMask"
+    ),
+    "not packed": lambda cut: alone(picture(PIXELS[: cut and 20_000], TURNED)),
+    "not packed, as a soft mask": lambda cut: as_mask(
+        picture(PIXELS[: cut and 20_000], ""), "SMask"
+    ),
+    "text form": lambda cut: alone(
+        picture(
+            base64.a85encode(PIXELS[: cut and 20_000]) + b"~>", f"/Filter /ASCII85Decode {TURNED}"
+        )
+    ),
+    "old packing": lambda cut: alone(
+        picture(lzw(PIXELS)[: cut and 20_000], f"/Filter /LZWDecode {TURNED}")
+    ),
+    "fax, turned": lambda cut: alone(picture(FAX[: cut and 6_000], f"{FAX_WORDS} {TURNED}", 1)),
+    "fax that is painted": lambda cut: alone(picture(FAX[: cut and 6_000], FAX_WORDS, 1, "mask")),
+    "fax as a mask": lambda cut: as_mask(
+        picture(FAX[: cut and 6_000], FAX_WORDS, 1, "mask"), "Mask"
+    ),
+    "fax as a soft mask": lambda cut: as_mask(picture(FAX[: cut and 6_000], FAX_WORDS, 1), "SMask"),
+}
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("kind", WHITE_WHEN_CUT)
+def test_a_picture_that_is_white_from_its_break_on_is_found(kind: str) -> None:
+    whole, broken = WHITE_WHEN_CUT[kind](None), WHITE_WHEN_CUT[kind](200)
+    assert is_shown(whole)
+
+    assert dark(whole) > 2 * dark(broken)
+    assert not is_shown(broken)
+
+
+@pytest.mark.covers("FR-22")
+def test_changed_bytes_in_a_deflate_picture_are_found() -> None:
+    noise = zlib.compress(bytes(at * at % 251 for at in range(SIDE * SIDE)), 0)
+    middle = len(noise) // 2
+    broken = noise[:middle] + bytes([noise[middle] ^ 255]) + noise[middle + 1 :]
+    assert is_shown(alone(picture(noise, DEFLATE)))
+    assert not is_shown(alone(picture(broken, DEFLATE)))
+    # Many programs write a picture without the word for its end. All rows are there.
+    packer = zlib.compressobj()
+    open_end = packer.compress(PIXELS) + packer.flush(zlib.Z_SYNC_FLUSH)
+    assert is_shown(alone(picture(open_end, DEFLATE)))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_fax_with_a_sign_for_each_row_needs_no_end() -> None:
+    """The older form. A fax machine writes it."""
+    tiff = saved(CHECKED.convert("1"), "TIFF", compression="group3")
+    with Image.open(io.BytesIO(tiff)) as one:
+        tags: Any = vars(one)["tag_v2"]
+        data = tiff[tags[273][0] :][: tags[279][0]]
+    words = FAX_WORDS.replace("/K -1", "/K 0") + TURNED
+
+    assert is_shown(alone(picture(data, words, 1)))
+    assert not is_shown(alone(picture(data[: len(data) // 2], words, 1)))
+    assert not is_shown(alone(picture(FAX[:-3], FAX_WORDS, 1)))  # this form has no sign for a row
+    load_sheet._check_fax(b"\0\x1b" * 70_000, 70_000)  # over several steps
+    with pytest.raises(Broken):
+        load_sheet._check_fax(b"\0\x1b" * 70_000, 70_001)
+
+
+SPACES = {
+    "/DeviceRGB": 3,
+    "/DeviceCMYK": 4,
+    "[/CalRGB << /WhitePoint [0.95 1 1.08] >>]": 3,
+    "[/Lab << /WhitePoint [0.95 1 1.08] >>]": 3,
+    "[/Indexed /DeviceRGB 1 <000000ffffff>]": 1,
+    "[/ICCBased 11 0 R]": 3,
+    "[/Separation /TEST /DeviceGray 12 0 R]": 1,
+    "[/DeviceN [/TESTA /TESTB] /DeviceGray 13 0 R]": 2,
+}
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("space", SPACES)
+@pytest.mark.parametrize("ahead", [False, True])
+def test_the_rows_of_each_kind_of_colour_are_counted(space: str, ahead: bool) -> None:
+    """ "ahead": each row has one byte more, as in a PNG. Most programs write it so."""
+    colours = SPACES[space]
+    row = SIDE * colours
+    words = f"{DEFLATE} /DecodeParms << /Predictor 15 /Colors {colours} /Columns {SIDE} >>"
+    objects = {
+        11: stream(b"", "/N 3 /Alternate /DeviceRGB"),
+        12: b"<< /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>",
+        13: stream(b"{ pop }", "/FunctionType 4 /Domain [0 1 0 1] /Range [0 1]"),
+    }
+
+    def page(size: int) -> bytes:
+        data = zlib.compress(bytes(size))
+        one = picture(data, words if ahead else DEFLATE, space=space)
+        return pdf(SCAN, "", objects | {10: one}, (10,))
+
+    size = (row + ahead) * SIDE
+    assert is_shown(page(size))
+    assert not is_shown(page(size - 1))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_jpeg_with_other_bytes_before_it_is_shown() -> None:
+    assert is_shown(alone(scan("DCTDecode", b"\r\n\0" + SCANS["DCTDecode"])))
+    assert not is_shown(alone(scan("DCTDecode", b"\r\n\0")))
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_false_head_in_a_jpeg_2000_does_not_hide_its_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    data = SCANS["JPXDecode"]
+    false = b"\xff\x4f\xff\x51" + bytes(4) + struct.pack(">IIII", 1, 1, 0, 0)
+    boxed = data[:12] + struct.pack(">I4s", len(false) + 8, b"free") + false + data[12:]
+    assert load_sheet._size_of_jpx(data) == load_sheet._size_of_jpx(boxed) == (SIDE, SIDE)
+    assert is_shown(alone(scan("JPXDecode", boxed)))
+    alone_in_file = data[data.index(false[:4]) :]
+    assert load_sheet._size_of_jpx(alone_in_file) == (SIDE, SIDE)
+    for hostile in (b"", b"TEST", bytes(99), struct.pack(">I4s", 8, b"free") * 2_000 + data):
+        with pytest.raises(Broken):
+            load_sheet._size_of_jpx(hostile)
+
+
+# --- The test page
+
+
+def test_a_part_that_makes_no_object_on_the_test_page_is_lost() -> None:
+    def look(kind: str) -> None:
+        file = io.BytesIO()
+        PdfDocument(written(kind, PACKED)).save(file)
+        load_sheet.check(PdfCopy(file.getvalue()), [Ref(6)], {Ref(3): True})
+
+    look(COMPOSED)
+    with pytest.raises(Broken):
+        look(COMPOSED.replace("13 0 R", ""))
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_bomb_in_a_picture_or_a_font_ends_in_time() -> None:
+    packer = zlib.compressobj(9)
+    data = b"".join(packer.compress(bytes(10_000_000)) for _ in range(200)) + packer.flush()
+
+    begin = time.monotonic()
+    assert is_shown(
+        alone(picture(data, DEFLATE))
+    )  # all rows are there, and the rest does not count
+    assert not is_shown(written(SIMPLE, data))
+    seconds = time.monotonic() - begin
+    MEASURED.append(f"a picture and a font of 2 GB, packed: {seconds:.1f} s")
+    assert seconds < 20
+
+
+@pytest.mark.covers("NFR-24")
+def test_40_made_pages_end_in_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As many pages as one job has: the eight pages of the made files, five times. All are good."""
+    whole = PdfDocument.new()
+    for _ in range(5):
+        for name in ("TEST-letter", "TEST-letter-scan", "TEST-several-papers"):
+            whole.import_pages(PdfDocument(MADE / f"{name}.pdf"))
+    file = io.BytesIO()
+    whole.save(file)
+    document = PdfDocument(file.getvalue())
+    assert len(document) == 40
+    pages, sheets = [], []
+    look = load_sheet.check
+
+    def timed(*words: Any) -> None:
+        begin = time.monotonic()
+        look(*words)
+        sheets.append(time.monotonic() - begin)
+
+    monkeypatch.setattr(load_sheet, "check", timed)
+    for page in range(40):
+        begin = time.monotonic()
+        lost_parts.check(document, page)
+        pages.append(time.monotonic() - begin)
+    MEASURED.append(
+        f"40 made pages: {sum(pages):.2f} s, the slowest {max(pages):.3f} s;"
+        f" of this the test page {sum(sheets):.2f} s, the slowest {max(sheets):.3f} s"
+    )
+    assert sum(pages) < 30

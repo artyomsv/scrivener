@@ -8,6 +8,8 @@ recursion, and each length and each count has a limit. Whatever is odd raises Br
 import base64
 import re
 import zlib
+from collections import defaultdict
+from collections.abc import Iterator
 
 _SPACE = rb"\0\t\n\f\r "
 _WORD = rb"[^" + _SPACE + rb"()<>\[\]{}/%]"
@@ -16,13 +18,20 @@ _TOKEN = re.compile(
     rb"|\d+ \d+ R\b|" + _WORD + rb"+"
 )
 _NAME = re.compile(rb"/" + _WORD + rb"*")
-_DRAWN = re.compile(rb"(/" + _WORD + rb"*)[" + _SPACE + rb"]+Do\b")
+_DRAWN = re.compile(
+    rb"(/" + _WORD + rb"*)[" + _SPACE + rb"]+(?:[-+.0-9]+[" + _SPACE + rb"]+)?(Do|Tf|scn|SCN)\b"
+)
+_LIST_OF = {b"Do": b"/XObject", b"Tf": b"/Font", b"scn": b"/Pattern", b"SCN": b"/Pattern"}
 _IN_TEXT = re.compile(rb"[()\\]")
 _HEX = re.compile(rb"#([0-9A-Fa-f]{2})")
 _TABLE = re.compile(rb"\s*(\d+) (\d+)\s*?\r?\n")
 _START = re.compile(rb"\s*(\d+) \d+ obj\b")
 _STREAM = re.compile(rb"\s*stream\r?\n")
 _ROW = 20
+# Bytes of all content and font files of one page. The largest content of 845 public pages has 3.4 MB.
+MAX_CONTENT = 64_000_000
+FLATE = (b"/FlateDecode", b"/Fl")
+_STEP = 65_536
 _MAX_DEPTH = 100
 _MAX_HOPS = 10
 _FLUSHED = b"\0\0\xff\xff"
@@ -45,10 +54,13 @@ def plain(name: bytes) -> bytes:
     return _HEX.sub(lambda found: bytes([int(found[1], 16)]), name)
 
 
-def names_in(content: bytes) -> tuple[set[bytes], set[bytes]]:
-    """All names in what a page draws, and those that it draws as a picture or a part."""
+def names_in(content: bytes) -> tuple[set[bytes], dict[bytes, set[bytes]]]:
+    """All names in what a page draws, and for each list those that must be in it."""
     every = {plain(one) for one in set(_NAME.findall(content))}
-    return every, {plain(one) for one in set(_DRAWN.findall(content))}
+    drawn: dict[bytes, set[bytes]] = defaultdict(set)
+    for name, sign in set(_DRAWN.findall(content)):
+        drawn[_LIST_OF[sign]].add(plain(name))
+    return every, drawn
 
 
 def read(data: bytes, at: int) -> tuple[Value, int]:
@@ -151,25 +163,39 @@ class PdfCopy:
 
     def unpacked(self, value: Value, room: int) -> bytes:
         """The whole content of an object, but never more than "room" bytes."""
+        data, last = self.packed(value, room)
+        for one in self.items(self.words(value).get(b"/DecodeParms")):
+            if self.words(one).get(b"/Predictor", b"1") != b"1":
+                raise Broken
+        if last in FLATE:
+            data = _inflated(data, room)
+        elif last is not None:
+            raise Broken
+        if len(data) > room:
+            raise Broken
+        return data
+
+    def packed(self, value: Value, room: int) -> tuple[bytes, Value]:
+        """The bytes for the last filter, and its name. None: a text form or nothing was the last."""
         words, start = self._find(value)
         if start is None or not isinstance(words, dict):
             raise Broken
         data = self.content[start : start + self.number(words.get(b"/Length"))]
-        for one in self.items(words.get(b"/DecodeParms")):
-            if self.words(one).get(b"/Predictor", b"1") != b"1":
-                raise Broken
-        for name in self.filters(words):
-            if name in (b"/FlateDecode", b"/Fl"):
-                data = _inflated(data, room)
-            elif name in (b"/ASCII85Decode", b"/A85"):
-                data = _from_text(data, b"~>")
+        filters = self.filters(words)
+        for at, name in enumerate(filters, 1):
+            # The end of a text form can be missing when the next form has an end of its own.
+            before_flate = at < len(filters) and filters[at] in FLATE
+            if name in (b"/ASCII85Decode", b"/A85"):
+                data = _from_text(data, b"~>", before_flate)
             elif name in (b"/ASCIIHexDecode", b"/AHx"):
-                data = _from_text(data, b">")
+                data = _from_text(data, b">", before_flate)
+            elif at == len(filters):
+                return data, name
+            elif name in FLATE:
+                data = _inflated(data, room)
             else:
                 raise Broken
-        if len(data) > room:
-            raise Broken
-        return data
+        return data, None
 
     def _find(self, value: Value) -> tuple[Value, int | None]:
         start = None
@@ -194,31 +220,62 @@ class PdfCopy:
 
 def _inflated(data: bytes, room: int) -> bytes:
     """All of it, or Broken. PDFium shows what came before the break and says nothing."""
+    parts, size = [], 0
+    for part in _pieces(data, None):
+        size += len(part)
+        if size > room:
+            raise Broken
+        parts.append(part)
+    return b"".join(parts)
+
+
+def check_inflated(data: bytes, size: int) -> None:
+    """Broken: a picture has less than "size" bytes, or they break. It keeps no pixel."""
+    seen = 0
+    for part in _pieces(data, size):
+        seen += len(part)
+        if seen > size + _STEP:
+            return  # The rest is behind the last row. It could be endless.
+
+
+def _pieces(data: bytes, enough: int | None) -> Iterator[bytes]:
+    """The content in small parts. It must have its end, or as many bytes as are enough."""
     if len(data) < 2 or data[0] & 15 != 8 or data[1] & 32 or int.from_bytes(data[:2]) % 31:
         raise Broken
     # Without the check of the library: some good files are cut inside of their check sum.
     unpacker = zlib.decompressobj(-15)
+    seen, check, end = 0, 1, len(data)
     try:
-        content = unpacker.decompress(data[2:], room + 1)
-        if len(content) > room:
-            raise Broken
-        if not unpacker.eof and data.endswith(_FLUSHED):
+        for at in range(2, len(data), _STEP):
+            rest = data[at : at + _STEP]
+            while rest and not unpacker.eof:
+                part = unpacker.decompress(rest, _STEP)
+                rest = unpacker.unconsumed_tail
+                seen, check = seen + len(part), zlib.adler32(part, check)
+                yield part
+            if unpacker.eof:
+                end = min(at + _STEP, len(data)) - len(unpacker.unused_data)
+                break
+        if not unpacker.eof:
             # Some programs send all of it, but not the word for the end. It fits only between two parts.
-            content += unpacker.decompress(_END)
+            flushed = enough is None and data.endswith(_FLUSHED)
+            part = unpacker.decompress(_END if flushed else b"") + unpacker.flush()
+            seen, check = seen + len(part), zlib.adler32(part, check)
+            yield part
     except zlib.error as error:
         raise Broken from error
-    if not unpacker.eof:
+    if seen < enough if enough is not None else not unpacker.eof:
         raise Broken
-    check = unpacker.unused_data[:4]
-    if len(check) == 4 and int.from_bytes(check) != zlib.adler32(content):
+    said = data[end : end + 4]
+    # Some programs write 0. No content has this check sum.
+    if unpacker.eof and len(said) == 4 and int.from_bytes(said) not in (0, check):
         raise Broken
-    return content
 
 
-def _from_text(data: bytes, end: bytes) -> bytes:
+def _from_text(data: bytes, end: bytes, can_lack_end: bool) -> bytes:
     text, found, _ = data.partition(end)
     try:
-        if not found:
+        if not found and not can_lack_end:
             raise Broken
         if end == b"~>":
             return base64.a85decode(text.strip().removeprefix(b"<~"), ignorechars=b"\0\t\n\f\r ")

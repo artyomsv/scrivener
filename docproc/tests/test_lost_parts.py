@@ -1,5 +1,6 @@
 """T-DOC-18: a page that would miss a part of the paper has no picture, and a good page has one."""
 
+import base64
 import io
 import struct
 import time
@@ -12,7 +13,7 @@ import pytest
 from PIL import Image
 from pypdfium2 import PdfDocument
 
-from docproc import image_worker, jbig2, lost_parts
+from docproc import image_worker, jbig2, load_sheet, lost_parts
 from docproc.page_image import make_page_image
 from docproc.pdf_copy import Broken, PdfCopy, Ref, plain, read
 from tests.pdfs import WIDTH, form, pdf, stream, text
@@ -32,6 +33,12 @@ def is_shown(content: bytes, page: int = 0) -> bool:
     return True
 
 
+def dark(content: bytes) -> int:
+    """How many dark pixels PDFium draws. It shows what a person would see without our look."""
+    picture = PdfDocument(content)[0].render(scale=0.5).to_pil().convert("L")
+    return sum(picture.histogram()[:128])
+
+
 # --- JBIG2: PDFium says nothing when it breaks
 
 
@@ -44,14 +51,17 @@ def fax() -> bytes:
         return tiff[tags[273][0] :][: tags[279][0]]
 
 
-def part(number: int, kind: int, data: bytes) -> bytes:
-    return struct.pack(">IBBBI", number, kind, 0, 1, len(data)) + data
+def part(number: int, kind: int, data: bytes, needs: bytes = b"") -> bytes:
+    """ "needs" has the numbers of the parts that this one uses."""
+    head = struct.pack(">IBB", number, kind, len(needs) << 5) + needs
+    return head + struct.pack(">BI", 1, len(data)) + data
 
 
 SIZE = struct.pack(">II", SIDE, SIDE) + bytes(8)
 HEAD = part(0, 48, SIZE + bytes(3))
 PIXELS = part(1, 38, SIZE + b"\0\1" + fax())
 END = part(2, 49, b"")
+LETTERS = part(1, 6, SIZE + bytes(30))  # without the part that has their shapes
 WHOLE = HEAD + PIXELS + END
 
 
@@ -60,7 +70,16 @@ def jbig2_scan(data: bytes, more: str = "") -> bytes:
 
 
 @pytest.mark.covers("FR-22")
-@pytest.mark.parametrize("data", [WHOLE, HEAD + PIXELS, HEAD + PIXELS + b"\r\n"])
+@pytest.mark.parametrize(
+    "data",
+    [
+        WHOLE,
+        HEAD + PIXELS,
+        HEAD + PIXELS + b"\r\n",
+        HEAD + PIXELS + bytes(4),
+        HEAD + END,  # the empty back of a sheet
+    ],
+)
 def test_a_whole_jbig2_scan_is_shown(tmp_path: Path, data: bytes) -> None:
     path = tmp_path / "1"
     path.write_bytes(pdf(SCAN, "", {10: jbig2_scan(data)}, (10,)))
@@ -75,8 +94,11 @@ def test_a_whole_jbig2_scan_is_shown(tmp_path: Path, data: bytes) -> None:
         b"",
         WHOLE[:1],
         WHOLE[:15],
-        HEAD,
-        HEAD + END,
+        HEAD,  # perhaps an empty page, perhaps cut. Nobody can say it
+        PIXELS + END,
+        HEAD + PIXELS + part(3, 48, SIZE + bytes(3)),  # a second page, and only this one shows
+        HEAD + LETTERS + END,
+        HEAD + part(1, 6, SIZE + bytes(30), b"\x09") + END,
         HEAD + PIXELS[:15],
         HEAD + PIXELS[: len(PIXELS) // 2],
         HEAD + PIXELS[:-1],
@@ -115,11 +137,21 @@ def test_the_shared_part_of_a_jbig2_scan_is_checked_too() -> None:
 )
 def test_hostile_lengths_of_jbig2_end_the_look(data: bytes) -> None:
     with pytest.raises(Broken):
-        jbig2.check(data)
+        jbig2.check(HEAD + data)
+
+
+@pytest.mark.covers("FR-22")
+def test_letters_of_jbig2_need_their_shapes() -> None:
+    shapes, letters = part(1, 0, b"TEST"), part(2, 6, b"TEST", b"\1")
+    jbig2.check(HEAD + shapes + letters)
+    jbig2.check(HEAD + letters, shapes)
+    for data in (HEAD + letters, HEAD + part(1, 53, b"TEST") + letters):
+        with pytest.raises(Broken):
+            jbig2.check(data)
 
 
 def test_a_part_of_jbig2_without_content_is_no_fault() -> None:
-    jbig2.check(part(1, 0, b"") * 1_000 + PIXELS)
+    jbig2.check(HEAD + part(1, 0, b"") * 1_000 + PIXELS)
 
 
 # --- Pictures at each place
@@ -209,10 +241,133 @@ def test_a_picture_in_the_content_is_found() -> None:
 )
 def test_only_the_look_that_a_check_box_shows_counts(state: str, look: str, good: bool) -> None:
     note = f"<< /Type /Annot /Subtype /Widget /Rect [50 50 90 90] /AS {state} /AP << /N << /On {look} >> >> >>"
-    content = pdf(WORDS, "", {11: form(WORDS, 10), 12: form(SCAN, 10), 13: note.encode()})
-    content = content.replace(b"/Contents 8 0 R", b"/Contents 8 0 R /Annots [13 0 R]", 1)
+    objects = {11: form(WORDS, 10), 12: form(SCAN, 10), 13: note.encode()}
 
+    assert is_shown(pdf(WORDS, "/Annots [13 0 R]", objects)) == good
+
+
+def noted(note: str, page: str = "/Annots [13 0 R]") -> bytes:
+    words = f"<< /Type /Annot /Rect [50 50 390 390] /F 4 {note} >>".encode()
+    return pdf(b"", page, {13: words, 14: b"<< /FT /Tx /V (TEST) /Kids [13 0 R] >>"})
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    "note",
+    [
+        "/Subtype /Stamp /AP 20 0 R",
+        "/Subtype /Stamp /AP << /N 20 0 R >>",
+        "/Subtype /Stamp",
+        "/Subtype /Line /L [50 50 390 390]",
+        "/Subtype /Widget /FT /Tx /V (TEST)",
+        "/Subtype /Widget /Parent 14 0 R",
+    ],
+)
+def test_a_note_that_pdfium_does_not_draw_is_found(note: str) -> None:
+    content = noted(note)
+    assert dark(content) == 0
+    assert not is_shown(content)
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("page", ["/Annots [20 0 R]", "/Annots 20 0 R"])
+def test_a_note_that_the_file_does_not_have_is_found(page: str) -> None:
+    assert not is_shown(noted("/Subtype /Link", page))
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "/Subtype /Link",
+        "/Subtype /Widget /FT /Tx",
+        "/Subtype /Widget /FT /Tx /V ()",
+        "/Subtype /Widget /FT /Btn /V /Off",
+        "/Subtype /Widget /FT /Sig /V << /Type /Sig >>",  # a signature that nobody should see
+        "/Subtype /Highlight /QuadPoints [50 390 390 390 50 50 390 50] /C [1 0 0]",
+    ],
+)
+def test_a_note_that_has_nothing_to_show_is_no_fault(note: str) -> None:
+    assert is_shown(noted(note))
+
+
+def test_a_field_of_the_form_gets_its_look_from_pdfium(tmp_path: Path) -> None:
+    words = "/FT /Tx /T (TEST) /V (TEST) /DA (/F 90 Tf 0 g)"
+    field = f"<< /Type /Annot /Subtype /Widget /Rect [50 50 390 390] /F 4 {words} >>"
+    form = "/AcroForm << /Fields [13 0 R] /DR << /Font << /F 3 0 R >> >> >>"
+    root = f"<< /Type /Catalog /Pages 2 0 R {form} >>"
+    path = tmp_path / "1"
+    path.write_bytes(pdf(b"", "/Annots [13 0 R]", {1: root.encode(), 13: field.encode()}))
+
+    assert make_page_image(path, 1, None, LIMITS)
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("own", "there", "good"),
+    [
+        ("", True, True),
+        ("/Font << >>", True, True),  # then PDFium takes the list of the page
+        ("/Pattern << >>", True, False),
+        ("", False, False),
+    ],
+)
+def test_a_pattern_is_found_in_the_list_that_pdfium_takes(
+    own: str, there: bool, good: bool
+) -> None:
+    words = f"/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << {own} >>"
+    objects = {11: stream(FILL, words)}
+    if there:
+        objects[13] = stream(b"0 0 595 842 re f", PATTERN)
+    content = pdf(b"/X11 Do", "", objects, (11,))
+    content = content.replace(b" /XObject << /X6", b" /Pattern << /P1 13 0 R >> /XObject << /X6", 1)
+
+    assert (dark(content) > 0) == good
     assert is_shown(content) == good
+
+
+def test_a_page_can_have_its_names_from_the_list_above() -> None:
+    """The page of the made file has its own. Here the list of the pages has them."""
+
+    def page(there: bool) -> bytes:
+        above = b"<< /Type /Pages /Count 1 /Kids [7 0 R] /MediaBox [0 0 595 842] /Resources << /XObject << /X10 10 0 R >> >> >>"
+        own = b"<< /Type /Page /Parent 2 0 R /Contents 8 0 R >>"
+        picture = {10: scan("DCTDecode", SCANS["DCTDecode"])} if there else {}
+        return pdf(SCAN, "", {2: above, 7: own} | picture)
+
+    assert is_shown(page(True))
+    assert not is_shown(page(False))
+
+
+@pytest.mark.covers("NFR-24")
+@pytest.mark.parametrize(("deep", "good"), [(40, True), (41, False)])
+def test_forms_that_pdfium_does_not_reach_are_found(deep: int, good: bool) -> None:
+    last = 9 + deep
+    forms = {at: form(b"/X%d Do" % (at + 1), at + 1) for at in range(10, last)}
+    content = pdf(b"/X10 Do", "", forms | {last: form(b"0 0 300 300 re f", 6)}, (10,))
+
+    assert (dark(content) > 0) == good
+    assert is_shown(content) == good
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_page_with_too_many_parts_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    forms = {number: form(b"", 6) for number in range(10, 30)}
+    content = pdf(b" ".join(b"/X%d Do" % one for one in forms), "", forms, tuple(forms))
+    monkeypatch.setattr(lost_parts, "MAX_PARTS", 22)  # the page too, and one more look
+    assert is_shown(content)
+    monkeypatch.setattr(lost_parts, "MAX_PARTS", 21)
+    assert not is_shown(content)
+
+
+def test_another_number_of_pages_than_pdfium_counts_is_broken() -> None:
+    """Else the look would be at another page than the picture."""
+    file = io.BytesIO()
+    PdfDocument(pdf(WORDS)).save(file)
+    copy = PdfCopy(file.getvalue())
+
+    lost_parts._Parts(copy, 0, 1)
+    with pytest.raises(Broken):
+        lost_parts._Parts(copy, 0, 2)
 
 
 def test_a_lost_part_costs_only_its_own_page() -> None:
@@ -265,7 +420,13 @@ def changed(data: bytes) -> bytes:
         (PACKED, "/FlateDecode", True),
         (PACKED[:-3], "/FlateDecode", True),  # only the check sum is cut
         (flushed(CONTENT), "/FlateDecode", True),
+        (PACKED[:-4] + bytes(4), "/FlateDecode", True),  # some programs write no check sum
         (PACKED.hex().encode() + b">", "[/ASCIIHexDecode /FlateDecode]", True),
+        (base64.a85encode(PACKED) + b"~>", "[/ASCII85Decode /FlateDecode]", True),
+        (base64.a85encode(PACKED), "[/ASCII85Decode /FlateDecode]", True),
+        (base64.a85encode(PACKED)[:99], "[/ASCII85Decode /FlateDecode]", False),
+        (base64.a85encode(CONTENT), "/ASCII85Decode", False),  # nobody can say if it is cut
+        (PACKED, "/FlateDecode /DecodeParms << /Predictor 12 /Columns 9 >>", False),
         (PACKED[: len(PACKED) // 2], "/FlateDecode", False),
         (PACKED[:40], "/FlateDecode", False),
         (PACKED[1:], "/FlateDecode", False),
@@ -335,11 +496,11 @@ def test_many_parts_share_one_limit(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_picture_itself_says_its_size(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """The words of the PDF can say another size."""
     page = pdf(SCAN, "", {10: scan(name, SCANS[name], 9)}, (10,))
-    monkeypatch.setattr(lost_parts, "MAX_PIXELS", SIDE * SIDE)
-    monkeypatch.setattr(lost_parts, "MAX_PIXELS_JPX", SIDE * SIDE)
+    monkeypatch.setattr(load_sheet, "MAX_PIXELS", SIDE * SIDE)
+    monkeypatch.setattr(load_sheet, "MAX_PIXELS_JPX", SIDE * SIDE)
     assert is_shown(page)
-    monkeypatch.setattr(lost_parts, "MAX_PIXELS", SIDE * SIDE - 1)
-    monkeypatch.setattr(lost_parts, "MAX_PIXELS_JPX", SIDE * SIDE - 1)
+    monkeypatch.setattr(load_sheet, "MAX_PIXELS", SIDE * SIDE - 1)
+    monkeypatch.setattr(load_sheet, "MAX_PIXELS_JPX", SIDE * SIDE - 1)
     assert not is_shown(page)
 
 

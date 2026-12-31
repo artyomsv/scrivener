@@ -2,30 +2,27 @@
 
 A scan would then look like a white page, and nobody could see that the paper is not shown. PDFium
 writes a copy of the file, and this follows the names that the page really uses: its content, forms,
-notes, patterns, masks and letters. All pictures come together on one test page. PDFium must load
-each of them once, also when the page draws it a thousand times.
+notes, patterns, masks, fonts and drawn letters. load_sheet then looks at each picture and font.
 """
 
-import ctypes
 import io
-import struct
-from collections.abc import Callable, Iterator
-from typing import Any
+from collections.abc import Iterator
+from typing import NamedTuple
 
-from PIL import Image
-from pypdfium2 import PdfDocument, PdfPage
+from pypdfium2 import PdfDocument
 from pypdfium2 import raw as pdfium
 
-from docproc import jbig2
-from docproc.pdf_copy import Broken, PdfCopy, Ref, Value, names_in
+from docproc import load_sheet
+from docproc.pdf_copy import MAX_CONTENT, Broken, PdfCopy, Ref, Value, names_in
 
-# Bytes of all content of one page. The largest one of 845 public pages has 3.4 MB.
-MAX_CONTENT = 64_000_000
 MAX_PARTS = 20_000
-# L82: what the memory of the worker carries. JPEG 2000 needs far more for each pixel.
-MAX_PIXELS = 300_000_000
-MAX_PIXELS_JPX = 75_000_000
-_HEAD_OF_JPX = b"\xff\x4f\xff\x51"
+# PDFium draws no form that is deeper than this, and says nothing.
+MAX_DEPTH = 40
+_FONT_FILES = (b"/FontFile", b"/FontFile2", b"/FontFile3")
+_FONT_MAPS = (b"/Encoding", b"/CIDToGIDMap")
+# PDFium draws nothing for these when they have no look. For the others it makes one.
+_NEEDS_A_LOOK = frozenset([b"/Stamp", b"/Line", b"/Polygon", b"/PolyLine"])
+_NO_VALUE = (None, b"null", b"(", b"<>", b"/Off")
 
 
 def check(document: PdfDocument, page: int) -> None:
@@ -35,22 +32,33 @@ def check(document: PdfDocument, page: int) -> None:
     copy = PdfCopy(file.getvalue())
     file.close()
     parts = _Parts(copy, page, len(document))
-    _load_each(copy, list(parts.pictures))
+    load_sheet.check(copy, list(parts.pictures), parts.fonts)
     # A picture that is written into the content has no object, so it is not on the test page.
-    if parts.has_inner_pictures and _has_lost_picture(document[page]):
+    if parts.has_inner_pictures and load_sheet.has_lost_picture(document[page]):
         raise Broken
 
 
+class _Lists(NamedTuple):
+    """The names that a part can use: those of its own, and for a kind without a list those of the page."""
+
+    own: Value
+    page: Value
+
+
 class _Parts:
-    """Follows the page without recursion. "pictures" holds each picture once, also the masks."""
+    """Follows the page without recursion. "pictures" holds each picture once, also the masks.
+
+    "fonts" says for each font if it names a file with its letters.
+    """
 
     def __init__(self, copy: PdfCopy, page: int, pages: int) -> None:
         self.pictures: dict[Ref, None] = {}
+        self.fonts: dict[Ref, bool] = {}
         self.has_inner_pictures = False
         self._copy = copy
         self._room = MAX_CONTENT
         self._seen: set[Value] = set()
-        self._todo: list[tuple[bytes, Value]] = []
+        self._todo: list[tuple[bytes, _Lists, int]] = []
         self._page(*self._leaf(page, pages))
         for _ in range(MAX_PARTS):
             if not self._todo:
@@ -81,73 +89,116 @@ class _Parts:
         return found[page]
 
     def _page(self, words: dict[bytes, Value], resources: Value) -> None:
-        if b"/Contents" in words and self._copy.get(words[b"/Contents"]) is None:
+        lists = _Lists(resources, resources)
+        parts = self._copy.items(self._there(words.get(b"/Contents")))
+        content = b"\n".join([self._content(one) for one in parts])
+        self._todo.append((content, lists, 0))
+        for note in self._copy.items(self._there(words.get(b"/Annots"))):
+            self._note(self._copy.words(self._there(note)), lists)
+
+    def _note(self, note: dict[bytes, Value], lists: _Lists) -> None:
+        look = self._there(self._copy.words(self._there(note.get(b"/AP"))).get(b"/N"))
+        if self._copy.is_stream(look):
+            self._part(look, lists, 0)
+            return
+        looks = self._copy.words(look)
+        if not looks and self._shows_nothing(note):
             raise Broken
-        content = [self._content(one) for one in self._copy.items(words.get(b"/Contents"))]
-        self._todo.append((b"\n".join(content), resources))
-        for note in self._copy.items(words.get(b"/Annots")):
-            looks = self._copy.words(self._copy.words(note).get(b"/AP"))
-            if b"/N" not in looks:
-                continue
-            look = looks[b"/N"]
-            if self._copy.is_stream(look):
-                self._part(look, None)
-                continue
-            if self._copy.get(look) is None:
-                raise Broken
-            # A look for each state. Only one of them shows.
-            state = self._copy.get(self._copy.words(note).get(b"/AS"))
-            for name, one in self._copy.words(look).items():
-                # Some programs write a name where a state has no look.
-                if state in (None, name) and not isinstance(self._copy.get(one), bytes):
-                    self._part(one, None)
+        # A look for each state. Only one of them shows.
+        state = self._copy.get(note.get(b"/AS"))
+        for name, one in looks.items():
+            # Some programs write a name where a state has no look.
+            if state in (None, name) and not isinstance(self._copy.get(one), bytes):
+                self._part(one, lists, 0)
+
+    def _shows_nothing(self, note: dict[bytes, Value]) -> bool:
+        """Something to see, but no look. A field of the form got its look from PDFium before."""
+        kind = self._copy.get(note.get(b"/Subtype"))
+        if kind != b"/Widget":
+            return kind in _NEEDS_A_LOOK
+        value = self._copy.get(note.get(b"/V", self._copy.words(note.get(b"/Parent")).get(b"/V")))
+        return isinstance(value, bytes) and value not in _NO_VALUE
+
+    def _there(self, value: Value) -> Value:
+        """Broken: the file names an object that it does not have."""
+        if isinstance(value, Ref) and self._copy.get(value) is None:
+            raise Broken
+        return value
 
     def _content(self, value: Value) -> bytes:
         content = self._copy.unpacked(value, self._room)
         self._room -= len(content)
         return content
 
-    def _part(self, value: Value, resources: Value) -> None:
+    def _part(self, value: Value, lists: _Lists, depth: int) -> None:
         """A form, a pattern or a letter: it has content and can have resources of its own."""
         if value in self._seen:
             return
         if isinstance(value, Ref):
             self._seen.add(value)
+        if depth > MAX_DEPTH:
+            raise Broken
         content = self._content(value)
-        self._todo.append((content, self._copy.words(value).get(b"/Resources", resources)))
+        own = self._copy.words(value).get(b"/Resources", lists.own)
+        self._todo.append((content, _Lists(own, lists.page), depth))
 
-    def _follow(self, content: bytes, resources: Value) -> None:
+    def _follow(self, content: bytes, lists: _Lists, depth: int) -> None:
         names, drawn = names_in(content)
         self.has_inner_pictures |= all(word in content for word in (b"BI", b"ID", b"EI"))
-        words = self._copy.words(resources)
+        own, page = self._copy.words(lists.own), self._copy.words(lists.page)
 
         def used(kind: bytes) -> Iterator[Value]:
-            entries = self._copy.words(words.get(kind))
-            return (entries[name] for name in names & entries.keys())
-
-        if drawn - self._copy.words(words.get(b"/XObject")).keys():
-            raise Broken
-        for one in used(b"/XObject"):
-            self._object(one, resources)
-        for one in used(b"/Pattern"):
-            if self._copy.get(one) is None:
+            whose = page if self._copy.get(own.get(kind)) in (None, b"null") else own
+            entries = self._copy.words(whose.get(kind))
+            if drawn[kind] - entries.keys():
                 raise Broken
-            if self._copy.get(self._copy.words(one).get(b"/PatternType")) == b"1":
-                self._part(one, resources)
-        for one in used(b"/ExtGState"):
-            mask = self._copy.get(self._copy.words(one).get(b"/SMask"))
-            if isinstance(mask, dict):
-                self._part(mask.get(b"/G"), resources)
-        for one in used(b"/Font"):
-            font = self._copy.words(one)
-            if self._copy.get(font.get(b"/Subtype")) == b"/Type3":
-                for letter in self._copy.words(font.get(b"/CharProcs")).values():
-                    self._part(letter, font.get(b"/Resources", resources))
+            return (self._there(entries[name]) for name in names & entries.keys())
 
-    def _object(self, value: Value, resources: Value) -> None:
+        for one in used(b"/XObject"):
+            self._object(one, lists, depth + 1)
+        for one in used(b"/Pattern"):
+            if self._copy.get(self._copy.words(one).get(b"/PatternType")) == b"1":
+                self._part(one, _Lists(None, None), depth + 1)
+        for one in used(b"/ExtGState"):
+            state = self._copy.words(one)
+            mask = self._copy.get(self._there(state.get(b"/SMask")))
+            if isinstance(mask, dict):
+                self._part(mask.get(b"/G"), _Lists(lists.page, lists.page), depth + 1)
+            for font in self._copy.items(state.get(b"/Font"))[:1]:
+                self._font(font, lists, depth)
+        for one in used(b"/Font"):
+            self._font(one, lists, depth)
+
+    def _font(self, value: Value, lists: _Lists, depth: int) -> None:
+        """PDFium draws wrong signs, or none, when a part of a font is missing."""
+        font = self._copy.words(self._there(value))
+        if self._copy.get(font.get(b"/Subtype")) == b"/Type3":
+            own = font.get(b"/Resources", lists.page)
+            for letter in self._copy.words(self._there(font.get(b"/CharProcs"))).values():
+                self._part(letter, _Lists(own, own), depth + 1)
+            return
+        if value in self.fonts:
+            return
+        inner = self._copy.items(self._there(font.get(b"/DescendantFonts")))
+        parts = [font, *(self._copy.words(self._there(one)) for one in inner)]
+        parts += [self._copy.words(self._there(one.get(b"/FontDescriptor"))) for one in parts]
+        for part in parts:
+            for name, one in part.items():
+                if name != b"/ToUnicode":  # It is only for the text.
+                    self._there(one)
+        files = [part[name] for part in parts for name in _FONT_FILES if name in part]
+        maps = [part[name] for part in parts for name in _FONT_MAPS if name in part]
+        for one in files + [one for one in maps if self._copy.is_stream(one)]:
+            self._content(one)
+        if isinstance(value, Ref):
+            self.fonts[value] = bool(files)
+        elif files:  # It has no number, so the test page cannot name it.
+            raise Broken
+
+    def _object(self, value: Value, lists: _Lists, depth: int) -> None:
         kind = self._copy.get(self._copy.words(value).get(b"/Subtype"))
         if kind == b"/Form":
-            self._part(value, resources)
+            self._part(value, lists, depth)
         elif kind == b"/Image":
             self._picture(value)
         else:
@@ -170,129 +221,3 @@ class _Parts:
 
     def _is_list(self, value: Value) -> bool:
         return isinstance(self._copy.get(value), list)
-
-
-def _load_each(copy: PdfCopy, pictures: list[Ref]) -> None:
-    if not pictures:
-        return
-    # This page is only in the memory of this worker. No picture, number or file has it.
-    document = PdfDocument(_with_test_page(copy, pictures))
-    sheet = document[0]
-    if pdfium.FPDFPage_CountObjects(sheet) != len(pictures):
-        raise Broken
-    for at, number in enumerate(pictures):
-        picture = pdfium.FPDFPage_GetObject(sheet, at)
-        _check_head(copy, copy.words(number), picture)
-        if _is_lost(picture):
-            raise Broken
-
-
-def _with_test_page(copy: PdfCopy, pictures: list[Ref]) -> bytes:
-    """The copy with one more list of pages behind it, which counts instead of the first one."""
-    first = copy.free
-    names = b" ".join(b"/I%d %d 0 R" % (one, one) for one in pictures)
-    draw = b" ".join(b"/I%d Do" % one for one in pictures)
-    file = bytearray(copy.content + b"\n")
-    rows = b""
-    for number, words in enumerate(
-        (
-            b"<< /Type /Catalog /Pages %d 0 R >>" % (first + 1),
-            b"<< /Type /Pages /Count 1 /Kids [%d 0 R] >>" % (first + 2),
-            b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 9 9] /Contents %d 0 R"
-            b" /Resources << /XObject << %s >> >> >>" % (first + 1, first + 3, names),
-            b"<< /Length %d >>\nstream\n%s\nendstream" % (len(draw), draw),
-        ),
-        first,
-    ):
-        rows += b"%010d 00000 n \n" % len(file)
-        file += b"%d 0 obj\n%s\nendobj\n" % (number, words)
-    table = len(file)
-    file += (
-        b"xref\n%d 4\n%strailer\n<< /Size %d /Root %d 0 R /Prev %d >>\nstartxref\n%d\n%%%%EOF\n"
-        % (first, rows, first + 4, first, copy.table, table)
-    )
-    return bytes(file)
-
-
-def _check_head(copy: PdfCopy, words: dict[bytes, Value], picture: Any) -> None:
-    """What the packed picture says about itself, before PDFium takes memory for its pixels."""
-    filters = copy.filters(words)
-    last = filters[-1] if filters else None
-    sizes = [(copy.number(words.get(b"/Width")), copy.number(words.get(b"/Height")))]
-    if last in (b"/DCTDecode", b"/DCT"):
-        sizes.append(_size_of_jpeg(_packed(picture)))
-    elif last == b"/JPXDecode":
-        sizes.append(_size_of_jpx(_packed(picture)))
-    most = MAX_PIXELS_JPX if last == b"/JPXDecode" else MAX_PIXELS
-    if max(width * height for width, height in sizes) > most:
-        raise Broken
-    if last == b"/JBIG2Decode":
-        jbig2.check(_packed(picture))
-        for one in copy.items(words.get(b"/DecodeParms")):
-            shared = copy.words(one).get(b"/JBIG2Globals")
-            if shared is not None:
-                jbig2.check(copy.unpacked(shared, MAX_CONTENT), draws=False)
-
-
-def _size_of_jpeg(data: bytes) -> tuple[int, int]:
-    try:
-        with Image.open(io.BytesIO(data), formats=["JPEG"]) as picture:
-            return picture.size
-    except Exception as error:  # Pillow has many words for a bad head.
-        raise Broken from error
-
-
-def _size_of_jpx(data: bytes) -> tuple[int, int]:
-    at = data.find(_HEAD_OF_JPX)
-    if at < 0 or len(data) < at + 24:
-        raise Broken
-    right, below, left, above = struct.unpack_from(">IIII", data, at + 8)
-    return right - left, below - above
-
-
-def _packed(picture: Any) -> bytes:
-    """The bytes for the last filter. Those before it are done."""
-    size = pdfium.FPDFImageObj_GetImageDataDecoded(picture, None, 0)
-    data = ctypes.create_string_buffer(size)
-    pdfium.FPDFImageObj_GetImageDataDecoded(picture, data, size)
-    return data.raw
-
-
-def _has_lost_picture(sheet: PdfPage) -> bool:
-    """A picture that PDFium cannot load. It leaves it out without a fault.
-
-    So a scan would look like a white page, and nobody could see that the paper is not shown.
-    """
-    if any(map(_is_lost, _parts(sheet, pdfium.FPDFPage_CountObjects, pdfium.FPDFPage_GetObject))):
-        return True
-    for at in range(pdfium.FPDFPage_GetAnnotCount(sheet)):
-        note = pdfium.FPDFPage_GetAnnot(sheet, at)
-        if not note:
-            continue
-        try:
-            parts = _parts(note, pdfium.FPDFAnnot_GetObjectCount, pdfium.FPDFAnnot_GetObject)
-            if any(map(_is_lost, parts)):
-                return True
-        finally:
-            pdfium.FPDFPage_CloseAnnot(note)
-    return False
-
-
-def _parts(
-    whole: Any, count: Callable[[Any], int], part: Callable[[Any, int], Any]
-) -> Iterator[Any]:
-    return (part(whole, at) for at in range(count(whole)))
-
-
-def _is_lost(part: Any) -> bool:
-    kind = pdfium.FPDFPageObj_GetType(part)
-    if kind == pdfium.FPDF_PAGEOBJ_FORM:
-        inner = _parts(part, pdfium.FPDFFormObj_CountObjects, pdfium.FPDFFormObj_GetObject)
-        return any(map(_is_lost, inner))
-    if kind != pdfium.FPDF_PAGEOBJ_IMAGE:
-        return False
-    pixels = pdfium.FPDFImageObj_GetBitmap(part)
-    if not pixels:
-        return True
-    pdfium.FPDFBitmap_Destroy(pixels)
-    return False
