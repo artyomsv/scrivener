@@ -103,6 +103,9 @@ FAULTS = [
  ("bomb has no limit", C, "        if size > room:\n            raise Broken\n        parts", "        parts"),
 ]
 OUT = []
+AGAIN = {"a form is looked at once, not for each own list", "a form is looked at once, not for each list of a page", "a text is no state", "a font hides the next one"}  # the other 87 were red in the run before
+FAULTS = [one for one in FAULTS if one[0] in AGAIN]
+assert len(FAULTS) == 4
 def run(job):
     number, (name, file, old, new) = job
     base = pathlib.Path(f"/tmp/plant/{number}/docproc")
