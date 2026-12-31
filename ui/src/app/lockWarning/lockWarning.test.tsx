@@ -594,9 +594,9 @@ it.each([
     expect(lockedPage().isLocked).toBe(false);
     await goTo(60);
     const { isLocked } = lockedPage();
-    // The lock of a real page stops the call. Without an end, it would hold the activity of the next test.
+    // Without an end, the call would hold the activity of the next test.
     await act(() => {
-      answer.reject(new DOMException("TEST", "AbortError"));
+      answer.resolve(Response.json({ code: "unlock_failed" }, { status: 409 }));
       return vi.advanceTimersByTimeAsync(100);
     });
     expect(isLocked).toBe(true);
