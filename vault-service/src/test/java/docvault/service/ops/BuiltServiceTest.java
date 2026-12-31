@@ -178,6 +178,27 @@ class BuiltServiceTest {
         assertDoesNotStart(environment, "docvault.login.secret-file is too short");
     }
 
+    /** Without TLS, the secret of a client would be readable on the way. */
+    @Test
+    void theServiceDoesNotStartWithALoginWithoutTls() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.put("DOCVAULT_LOGIN_URL", "http://localhost:1/realms/TEST-realm");
+
+        assertDoesNotStart(environment, "\"failureCode\":\"login_address_not_valid\"");
+    }
+
+    /** Else nobody sees it before the first account waits for its end. */
+    @Test
+    void theServiceDoesNotStartWithAShortSecretForTheDeletionOfALogin() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        Path file =
+                Files.writeString(
+                        certificate.certificate().resolveSibling("short-accounts"), "TEST-short");
+        environment.put("DOCVAULT_ACCOUNTS_SECRET_FILE", file.toString());
+
+        assertDoesNotStart(environment, "\"failureCode\":\"accounts_secret_not_valid\"");
+    }
+
     @Test
     void theServiceDoesNotStartWithoutTheCorpusKey() throws Exception {
         Map<String, String> environment = environment(certificate, pools);

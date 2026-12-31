@@ -425,6 +425,7 @@ make_app_secrets() {
   secret test docvault-backup-recipient "recipient=$work/app/recipient"
   for name in db login service storage; do secret test "docvault-$name-ca" "ca.crt=$files/tls_ca"; done
   secret test docvault-login-client "secret=$files/oidc_web"
+  secret test docvault-accounts-client "secret=$files/oidc_accounts"
   secret test docvault-corpus-signing-key "key.pem=$work/app/key.pem"
   for name in vault-service web; do
     secret test "docvault-$name-tls" "tls.crt=$work/app/tls_${name}_crt" "tls.key=$work/app/tls_${name}_key"
