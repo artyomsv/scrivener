@@ -767,6 +767,9 @@
           "language": {
             "$ref": "#/components/schemas/Language"
           },
+          "loginEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
           "loginMark": {
             "type": "string"
           },

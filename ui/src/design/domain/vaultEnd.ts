@@ -7,6 +7,8 @@ export interface VaultTimes {
   idleEnd: string;
   /** UTC. The vault locks then in any case. */
   totalEnd: string;
+  /** UTC. No unlock gives a session that is open after it. Undefined: the service does not tell it. */
+  loginEnd?: string | undefined;
 }
 
 /** L03: from here on the vault locks soon. */
@@ -25,6 +27,15 @@ export function isIdleEnd({
   totalEnd,
 }: Pick<VaultTimes, "idleEnd" | "totalEnd">): boolean {
   return Date.parse(totalEnd) - Date.parse(idleEnd) > SMALLEST_GAIN;
+}
+
+/** True: the login ends the session, so also a new unlock gives no more time. */
+export function isLoginEnd({
+  totalEnd,
+  loginEnd,
+}: Pick<VaultTimes, "totalEnd" | "loginEnd">): boolean {
+  if (loginEnd === undefined) return false;
+  return Date.parse(loginEnd) - Date.parse(totalEnd) <= SMALLEST_GAIN;
 }
 
 export function endText(text: TextFunction, times: VaultTimes): string {
