@@ -58,8 +58,12 @@ async function soon(page: Page, isThere: () => unknown): Promise<void> {
  * time. So the page would think that the old end comes later: by more than one second on a slow machine.
  */
 async function useOnlyTheClockOfThePage(page: Page): Promise<void> {
+  let calls = 0;
   await page.route("**/api/public-config", async (route) => {
     const response = await route.fetch();
+    calls += 1;
+    // Planted: each later answer comes when the page is gone.
+    if (calls > 1) await page.waitForEvent("close");
     const headers = response.headers();
     delete headers["date"];
     await route.fulfill({ response, headers });
@@ -141,7 +145,6 @@ async function expectLocked(page: Page): Promise<void> {
  */
 async function end(page: Page, answer: () => void): Promise<void> {
   answer();
-  await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.context().unrouteAll({ behavior: "ignoreErrors" });
 }
 
