@@ -1,0 +1,9 @@
+# The job browser-set of images.yml runs the browser tests in two parts at the same time (part 11, section 4.3).
+# Each row is a folder of e2e/tests and the part that runs it. Part 1 runs everything else, so a new folder needs
+# no row. When one part needs much longer than the other, move a folder. Read by ci/browser-set.mjs.
+#
+# The seconds of the tests, one after the other, on a slow machine on 31.12.2026. Part 1: lock 46, login 56,
+# settings 50, start 65, unlock 42, and there also the tests that run alone, the smoke test and the marker search.
+documents 2
+# 198, documents has 193
+setup 2
