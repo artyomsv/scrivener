@@ -57,7 +57,10 @@ class CopyMarks {
         this.records = records;
     }
 
-    /** The records that do not open. Their marks stay as they are. */
+    /**
+     * The records that do not open. Such a document keeps its mark. A copy whose upload does not
+     * open can not take the place, and its mark moves like the others.
+     */
     private static final class Damage {
         private long count;
     }
