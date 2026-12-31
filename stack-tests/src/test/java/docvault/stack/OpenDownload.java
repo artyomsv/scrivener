@@ -41,6 +41,7 @@ final class OpenDownload implements AutoCloseable {
     OpenDownload(String address, String path, String cookies)
             throws IOException, GeneralSecurityException {
         URI app = URI.create(Stack.APP);
+        // nosemgrep: unencrypted-socket it changes to TLS before it sends data
         Socket line = new Socket();
         line.setReceiveBufferSize(BUFFER);
         line.setSoTimeout(Math.toIntExact(Stack.LIMIT.toMillis()));
