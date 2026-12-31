@@ -100,7 +100,7 @@ test(
 );
 
 test(
-  "T-DOC-12 after version_conflict the dialog reads again and asks again: the scan that stayed before goes now, and nothing is sent in between",
+  "FR-10 after version_conflict the dialog reads again and asks again: the scan that stayed before goes now, and nothing is sent in between",
   TAGS,
   async ({ page }) => {
     const service = new UploadService();

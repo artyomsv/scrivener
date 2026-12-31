@@ -23,7 +23,7 @@ const LAST =
   "The file, its text and its values are deleted. Backups keep locked copies for max 35 days.";
 
 test(
-  "FR-10 and T-DOC-12 a TEST- file is uploaded and deleted: it is gone from the list, a second delete says so, and a changed document is asked about again",
+  "FR-10 a TEST- file is uploaded and deleted: it is gone from the list, a second delete says so, and a changed document is asked about again",
   { tag: ["@pr"] },
   async ({ page, makeUser, vaultCode }) => {
     const user = await makeUser("is set up");

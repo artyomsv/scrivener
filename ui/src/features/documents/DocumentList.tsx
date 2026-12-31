@@ -122,6 +122,17 @@ function entriesOf(
 }
 
 /**
+ * The menu gives the focus back to its button one picture after it closed. A dialog takes the element with
+ * the focus as its opener, and gives the focus back to it after "Cancel". So the dialog opens only when
+ * the button has the focus again. Else the focus would be nowhere afterwards.
+ */
+function afterMenu(task: () => void): void {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(task);
+  });
+}
+
+/**
  * The menu of one document. "Delete" stands alone below a line, also for a record that does not open and
  * for a file with a virus: the service opens nothing that goes. It is missing only if the service did not
  * say whether the scan goes too, because then the dialog could not say it.
@@ -136,7 +147,9 @@ function groupsOf(
   const target = seenDocument(row);
   if (target !== null) {
     const remove = (): void => {
-      actions.remove(target);
+      afterMenu(() => {
+        actions.remove(target);
+      });
     };
     groups.push({
       entries: [

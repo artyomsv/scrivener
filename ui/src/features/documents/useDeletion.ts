@@ -41,7 +41,7 @@ export interface Asked {
   /** The dialog said before that the scan stays. Now it goes. */
   becameLast: boolean;
   fault: FormFault | null;
-  /** Grows with each new question, so the first focus comes again and a screen reader reads it. */
+  /** Grows with each new question. Then the focus goes to the heading again. */
   round: number;
 }
 

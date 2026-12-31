@@ -233,9 +233,11 @@ async function expectGone(): Promise<void> {
   });
 }
 
-function openWork(): HTMLElement {
-  const details = document.querySelector("details");
-  if (details === null) throw new Error("There is no line In work");
+/** The line comes with the answer about the uploads, after the list. */
+async function openWork(): Promise<HTMLElement> {
+  const line = await screen.findByText(/^In work \(/);
+  const details = line.closest("details");
+  if (details === null) throw new Error("The line does not open");
   details.open = true;
   return screen.getByRole("list", { name: "Files in work" });
 }
@@ -360,7 +362,7 @@ it("not_found after a deletion is no fault: Already deleted", async () => {
   expect(sentRemovals()).toEqual([path]);
 });
 
-it("T-DOC-12 after version_conflict the dialog reads again, says what goes now, and sends it only after a new press", async () => {
+it("FR-10 after version_conflict the dialog reads again, says what goes now, and sends it only after a new press", async () => {
   const first = removal(2, "version=1&last=false");
   const second = removal(2, "version=1&last=true");
   answers[QUERY] = page([paper(2, { sharesUpload: true }), paper(1)]);
@@ -522,7 +524,7 @@ it("the line In work deletes a file that waits, failed, has a virus or does not 
   ]);
   answers[path] = DONE;
   await show();
-  const work = openWork();
+  const work = await openWork();
   const offered = within(work)
     .getAllByRole("button")
     .map((button) => button.getAttribute("aria-label") ?? button.textContent);
@@ -562,7 +564,9 @@ it("a file that never became a document says so", async () => {
   answers[path] = DONE;
   await show();
   fireEvent.click(
-    within(openWork()).getByRole("button", { name: "Delete TEST-file-4.pdf" }),
+    within(await openWork()).getByRole("button", {
+      name: "Delete TEST-file-4.pdf",
+    }),
   );
   const dialog = await screen.findByRole("dialog", {
     name: "Delete TEST-file-4.pdf?",
@@ -588,7 +592,9 @@ it("after version_conflict an upload is read again: its documents are counted ne
   answers[second] = DONE;
   await show();
   fireEvent.click(
-    within(openWork()).getByRole("button", { name: "Delete TEST-file-2.pdf" }),
+    within(await openWork()).getByRole("button", {
+      name: "Delete TEST-file-2.pdf",
+    }),
   );
   await screen.findByRole("dialog", { name: "Delete TEST-file-2.pdf?" });
   // The app has read the file in the meantime. It is no upload in work any more, and it has a document.

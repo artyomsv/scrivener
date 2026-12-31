@@ -42,10 +42,11 @@ test(
     await expect(main.getByRole("combobox")).toHaveCount(0);
     await expect(main).not.toContainText(/Filter|Sort|Delete/);
     await page.getByRole("button", { name: "Actions for TEST-Brief" }).click();
-    // "Delete" comes with its dialog, and the page of one document is not built.
+    // The page of one document is not built, so the menu has no way to it.
     await expect(page.getByRole("menuitem")).toHaveText([
       "Rename",
       "Download original",
+      "Delete",
     ]);
   },
 );

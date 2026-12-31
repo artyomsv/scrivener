@@ -1,3 +1,10 @@
+/* The same space as between the parts of each dialog (DialogFrame.module.css). */
+.lines {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* The squares stand before the words, as in the line of a download above the list. */
 .reading {
   display: flex;

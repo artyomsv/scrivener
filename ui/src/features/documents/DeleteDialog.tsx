@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { type ReactElement, useEffect, useRef } from "react";
 import { Button } from "../../design/primitives/Button";
 import { Dialog } from "../../design/primitives/Dialog";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
@@ -37,12 +37,22 @@ function Question({ request, onClose }: QuestionProps): ReactElement {
   const cancel = (): void => {
     onClose(request, false);
   };
+  const lines = useRef<HTMLDivElement>(null);
+  const { round } = asked;
+  useEffect(() => {
+    if (round === 0) return;
+    // The dialog says something new, and the focus is still on the button that deletes. A person reads
+    // first: the focus goes to the heading, as when the dialog opened.
+    const heading = lines.current
+      ?.closest("[role=dialog]")
+      ?.querySelector("h2");
+    heading?.focus({ preventScroll: true });
+  }, [round]);
   return (
     <Dialog
       title={words?.title ?? opened}
       isOpen
       onClose={cancel}
-      step={asked.round}
       actions={
         <>
           {words !== null && (
@@ -54,32 +64,34 @@ function Question({ request, onClose }: QuestionProps): ReactElement {
         </>
       }
     >
-      {asked.isChanged && words !== null && (
-        <NoticeBar tone="warning" title={text("documents.delete_changed")}>
-          {text("documents.delete_changed_help")}
-        </NoticeBar>
-      )}
-      {fault !== null && (
-        <NoticeBar tone="danger" title={errorText(text, fault).sentence}>
-          {text(
-            words === null
-              ? "documents.delete_no_facts"
-              : "documents.delete_failed_help",
-          )}
-        </NoticeBar>
-      )}
-      {words?.warning !== undefined && (
-        <NoticeBar tone="warning" title={words.warning} />
-      )}
-      {words === null && fault === null && (
-        <p role="status" className={styles["reading"]}>
-          <WorkSquares />
-          {text("documents.delete_reading")}
-        </p>
-      )}
-      {words?.lines.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
+      <div ref={lines} className={styles["lines"]}>
+        {asked.isChanged && words !== null && (
+          <NoticeBar tone="warning" title={text("documents.delete_changed")}>
+            {text("documents.delete_changed_help")}
+          </NoticeBar>
+        )}
+        {fault !== null && (
+          <NoticeBar tone="danger" title={errorText(text, fault).sentence}>
+            {text(
+              words === null
+                ? "documents.delete_no_facts"
+                : "documents.delete_failed_help",
+            )}
+          </NoticeBar>
+        )}
+        {words?.warning !== undefined && (
+          <NoticeBar tone="warning" title={words.warning} />
+        )}
+        {words === null && fault === null && (
+          <p role="status" className={styles["reading"]}>
+            <WorkSquares />
+            {text("documents.delete_reading")}
+          </p>
+        )}
+        {words?.lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
     </Dialog>
   );
 }

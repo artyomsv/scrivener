@@ -267,10 +267,11 @@ export function expectRefusedRemoval(
   kind: "documents" | "uploads",
   status: 404 | 409,
 ): void {
-  expectRefusal(page, {
-    path: new RegExp(`^/api/${kind}/[^/]+$`),
-    status,
-  });
+  const path =
+    kind === "documents"
+      ? /^\/api\/documents\/[^/]+$/
+      : /^\/api\/uploads\/[^/]+$/;
+  expectRefusal(page, { path, status });
 }
 
 /** D-DELETE with the focus on its heading. Never on a button, and never on the one that deletes. */
