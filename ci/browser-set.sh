@@ -164,21 +164,23 @@ TS
   echo "ok   planted fault: a trace of a login"
 }
 
-red_vaults() { # Starts 12 tests that open a vault and then fail. Prints how many of them had an open vault
-  "$copy/ci/browser-tests.sh" "$ca" --project pr --reporter list --repeat-each 12 --workers 4 \
+red_vaults() { # number. Starts so many tests that open a vault and then fail. Prints how many had an open vault
+  "$copy/ci/browser-tests.sh" "$ca" --project pr --reporter list --repeat-each "$1" --workers 4 \
     tests/setup/TestPlanted >"$work/log" 2>&1 || true
   grep -cF 'Received: "SETUP"' "$work/log" || true
 }
 
 # Each test ends its vault, also a red one (part 11, section 7.3). The service holds only 8 (L61), so without
-# this only 8 of 12 tests get a place.
+# this only 8 of 12 tests get a place. The page of each red test shows a new recovery key: no log and no report
+# holds it (part 11, section 7.8).
 test_open_vaults() {
-  local count fixture=$copy/e2e/fixtures/vaultUser.ts start=$SECONDS
-  cp e2e/fixtures/login.ts "$copy/e2e/fixtures/login.ts"
+  local count code=0 fixture=$copy/e2e/fixtures/vaultUser.ts login=$copy/e2e/fixtures/login.ts start=$SECONDS
+  local reports=$copy/e2e/test-results
+  cp e2e/fixtures/login.ts "$login"
   cat >"$copy/e2e/tests/setup/TestPlanted.spec.ts" <<'TS'
 import { me, signIn } from "../../fixtures/login.ts";
 import { expect, test } from "../../fixtures/vaultUser.ts";
-import { newCodeField, press, showCode, stepHeading } from "./setup.ts";
+import { keySheet, newCodeField, press, showCode, stepHeading } from "./setup.ts";
 test("TEST red with an open vault", { tag: "@pr" }, async ({ page, makeUser, vaultCode }) => {
   await signIn(page, await makeUser("is set up"));
   await showCode(page);
@@ -189,19 +191,41 @@ test("TEST red with an open vault", { tag: "@pr" }, async ({ page, makeUser, vau
   // The service opens the vault when the code passes its test. A service without a free place refuses it.
   await press(page, "Check the code");
   await expect(stepHeading(page, "Your recovery key opens the vault if the code is lost")).toBeFocused();
+  await press(page, "Show my recovery key");
+  await expect(keySheet(page)).toBeVisible();
+  await expect.soft(keySheet(page)).toHaveText("TEST-nobody", { timeout: 1000 });
   expect((await me(page)).appState).toBe("TEST-nobody");
 });
 TS
-  count=$(red_vaults)
+  count=$(red_vaults 12)
   if [[ $count -ne 12 ]]; then
     cat "$work/log"
     fail "12 red tests with an open vault: only $count got one"
   fi
   echo "ok   12 red tests, 4 at the same time, each get an open vault"
 
+  node ci/code-in-log.mjs "$work/log" || fail "the log of a red test with a vault holds a code"
+  # Else the page showed no key, and the search says nothing.
+  grep -qF '(a vault code)' "$work/log" || fail "no red test with a vault had a key on its page"
+  ci/report-guard.sh "$reports" "$local/secrets" || fail "the reports of a red test with a vault hold a secret"
+  [[ -z $(find "$reports" -name '*.zip' -o -name '*.png') ]] ||
+    fail "a red test with a vault has a trace or a picture"
+  echo "ok   the log and the reports of a red test with a vault hold no vault code and no recovery key"
+
+  sed -i 's/^  trace: "off",$/  trace: "on",/' "$login"
+  ! cmp -s "$login" e2e/fixtures/login.ts || fail "the sed command changed nothing in login.ts"
+  count=$(red_vaults 1)
+  ci/report-guard.sh "$reports" "$local/secrets" >"$work/guard" 2>&1 || code=$?
+  if [[ $count -ne 1 || $code -ne 1 ]] || ! grep -q 'trace\.zip:.*\.trace: a vault code' "$work/guard"; then
+    cat "$work/guard"
+    fail "planted fault: a trace of a test with a vault: exit code $code, or another reason"
+  fi
+  echo "ok   planted fault: a trace of a test with a vault"
+  cp e2e/fixtures/login.ts "$login"
+
   sed -i '/page.goto("\/api\/auth\/logout")/d' "$fixture"
   ! cmp -s "$fixture" e2e/fixtures/vaultUser.ts || fail "the sed command changed nothing in vaultUser.ts"
-  count=$(red_vaults)
+  count=$(red_vaults 12)
   if [[ $count -ne 8 ]]; then
     cat "$work/log"
     fail "planted fault: a red test keeps its vault: $count of 12 tests got one, and not 8"
@@ -210,7 +234,8 @@ TS
   # These 8 vaults would take the place of the next tests.
   docker compose restart vault-service >/dev/null 2>&1 || fail "vault-service does not start again"
   start --no-deps vault-service
-  echo "ok   both took $((SECONDS - start)) s"
+  proof_seconds=$((SECONDS - start))
+  echo "ok   all of it took $proof_seconds s"
 }
 
 mkdir "$work/context"
@@ -233,6 +258,8 @@ if has_part 1; then
   start --no-deps web
   test_login_reports
 fi
+# It runs only sometimes, so its time does not count for the limit of a part.
+proof_seconds=0
 if [[ $open_vaults == yes ]] && has_part 2; then test_open_vaults; fi
 patterns=()
 if [[ -n $part ]]; then
@@ -248,3 +275,4 @@ fi
 # At the end, because each run deletes the pictures and reports of the one before.
 reported pr --project pr --reporter list,json ${patterns[@]+"${patterns[@]}"} || fail "a browser test is red"
 echo "ok   the browser tests are green, $SECONDS s for all"
+node ci/browser-set.mjs time "$ran" "$((SECONDS - proof_seconds))" ${part:+"$part"}

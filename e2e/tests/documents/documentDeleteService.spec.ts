@@ -18,17 +18,20 @@ import { makeVault } from "./newVault.ts";
 // D-DELETE with the real service: a file goes in, its document is deleted, and it is gone for each tab.
 // documentDelete.spec.ts shows the states that the real service cannot be brought into.
 
+/** README, section 12: a calm tab asks every 15 seconds. The rest is for the answer and the new list. */
+const ONE_INTERVAL = 15_000 + 2_000;
+
 const CONTENT = `%PDF-1.4 TEST ${"0123456789".repeat(30)}`;
 const LAST =
   "The file, its text and its values are deleted. Backups keep locked copies for max 35 days.";
 
 test(
-  "FR-10 a TEST- file is uploaded and deleted: it is gone from the list, a second delete says so, and a changed document is asked about again",
+  "FR-10 a TEST- file is uploaded and deleted: it is gone from the list, a second delete says so, a changed document is asked about again, and a second tab loses it within one interval",
   { tag: ["@pr"] },
-  async ({ page, makeUser, vaultCode }) => {
-    const user = await makeUser("is set up");
-    await test.step("the user makes a vault", () =>
-      makeVault(page, user, vaultCode));
+  async ({ page, openVault, vaultCode }) => {
+    test.setTimeout(60_000);
+    await test.step("the vault of the worker is open", () =>
+      openVault(makeVault));
 
     /** The address of each call from here on. */
     const addresses: string[] = [];
@@ -117,6 +120,10 @@ test(
       await other.reload();
       await expect(documentRows(other)).toHaveText([/^TEST-Neu\D/]);
 
+      let loads = 0;
+      other.on("load", () => {
+        loads += 1;
+      });
       await again.getByRole("button", { name: "Delete document" }).click();
       await expect(again).toHaveCount(0);
       await expect(
@@ -125,10 +132,11 @@ test(
       await expect(
         page.getByRole("heading", { level: 1, name: "Documents" }),
       ).toBeFocused();
-      await other.reload();
+      // Nobody touches the second tab. Its own poll tells it, and no reload.
       await expect(
         other.getByRole("heading", { level: 2, name: "No documents yet." }),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: ONE_INTERVAL });
+      expect(loads).toBe(0);
       await other.close();
     });
 
