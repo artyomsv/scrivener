@@ -40,24 +40,21 @@ jobs:
         run: |
           (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit)
           ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
-      - name: The end of the lock test
+      - name: The text about the language in three browsers
         run: |
-          cat >"$RUNNER_TEMP/make.mjs" <<'P'
-          import fs from "node:fs";
-          const dir = "e2e/tests/lock/";
-          const text = fs.readFileSync(dir + "lockNewSession.spec.ts", "utf8");
-          const old = '  answer();\n  await page.unrouteAll({ behavior: "ignoreErrors" });\n  await page.context().unrouteAll({ behavior: "ignoreErrors" });\n';
-          if (text.split(old).length !== 2) throw new Error("no end");
-          const drop = '  await page.unrouteAll({ behavior: "ignoreErrors" });\n  await page.context().unrouteAll({ behavior: "ignoreErrors" });\n';
-          const look = '  page.on("request", (r) => { if (r.url().includes("/api/")) console.log("ASK " + new URL(page.url()).pathname + " " + r.method() + " " + new URL(r.url()).pathname); });\n  page.on("response", (r) => { if (r.url().includes("/api/")) console.log("GOT " + r.status() + " " + new URL(r.url()).pathname); });\n';
-          const say = (word) => '  console.log("' + word + ' " + page.url());\n';
-          const wait = '  await new Promise((done) => setTimeout(done, 1500));\n';
-          fs.writeFileSync(dir + "probeOld.spec.ts", text.replace(old, () => look + say("END") + '  answer();\n' + '  await page.waitForRequest("**/api/documents/query", { timeout: 3000 }).catch(() => undefined);\n' + say("UNROUTE") + drop + '  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));\n' + wait + say("AFTER")));
-          fs.writeFileSync(dir + "probeEarly.spec.ts", text.replace(old, () => look + say("END") + old + say("UNROUTED") + wait + say("AFTER")));
-          fs.writeFileSync(dir + "probeNew.spec.ts", text.replace(old, () => look + say("END") + '  await page.goto("about:blank");\n' + old + say("UNROUTED") + wait + say("AFTER")));
-          P
-          node "$RUNNER_TEMP/make.mjs"
-          for name in probeEarly probeOld probeNew lockNewSession; do
-            echo "CELL $name"
-            CI= E2E_BROWSER=chromium ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --reporter list "$name.spec.ts" --workers=2 --repeat-each=10 --project=full-chromium || true
+          cd e2e/tests/start
+          sed 's|page.goto("/setup")|page.goto("/setup", { waitUntil: "commit" })|' languageShell.spec.ts >probeCommit.spec.ts
+          sed 's|    await page.goto("/setup");|    page.on("domcontentloaded", () => console.log("DOM"));page.on("load", () => console.log("LOAD"));setTimeout(() => { console.log("LET GO"); shell.resolve(undefined); }, 5000);const start = Date.now();await page.goto("/setup");console.log("GOTO took " + (Date.now() - start));if (Date.now() > 0) return;|' languageShell.spec.ts >probeLoad.spec.ts
+          grep -c commit probeCommit.spec.ts; grep -c 'LET GO' probeLoad.spec.ts
+          cd ../../..
+          run() { CI= E2E_BROWSER=$1 ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --reporter list "$2.spec.ts" --workers=2 --repeat-each=$3 --project=full-$1 || true; }
+          for app in 89492acf511f099ac769e3027fb923d08de96862685d960982dc73cce49f6e9d 9d90ba90e4512b7e46ad05adc4949a8035c5d7a7bdbec52eb87066663cce3294; do
+            git checkout -q "$app" -- e2e/package.json e2e/package-lock.json ci/tools.lock
+            (cd e2e && npm ci --ignore-scripts --no-audit --no-fund >/dev/null)
+            grep '^firefox' ci/tools.lock
+            for name in firefox chromium webkit; do
+              echo "CELL ${app:0:8} $name load"; run $name probeLoad 3
+              echo "CELL ${app:0:8} $name as on master"; run $name languageShell 3
+              echo "CELL ${app:0:8} $name commit"; run $name probeCommit 10
+            done
           done
