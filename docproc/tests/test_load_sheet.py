@@ -257,9 +257,9 @@ def test_a_fax_with_a_sign_for_each_row_needs_no_end() -> None:
     assert is_shown(alone(picture(data, words, 1)))
     assert not is_shown(alone(picture(data[: len(data) // 2], words, 1)))
     assert not is_shown(alone(picture(FAX[:-3], FAX_WORDS, 1)))  # this form has no sign for a row
-    load_sheet._check_fax(b"\0\x1b" * 70_000, 70_000)  # over several steps
+    load_sheet._check_fax(b"\xff" + b"\0\x1b" * 70_000, 70_000)  # over several steps
     with pytest.raises(Broken):
-        load_sheet._check_fax(b"\0\x1b" * 70_000, 70_001)
+        load_sheet._check_fax(b"\xff" + b"\0\x1b" * 70_000, 70_001)
 
 
 SPACES = {
@@ -331,7 +331,7 @@ def test_a_part_that_makes_no_object_on_the_test_page_is_lost() -> None:
     def look(kind: str) -> None:
         file = io.BytesIO()
         PdfDocument(written(kind, PACKED)).save(file)
-        load_sheet.check(PdfCopy(file.getvalue()), [Ref(6)], {b"3 0 R": True})
+        load_sheet.check(PdfCopy(file.getvalue()), [Ref(6)], {b"3 0 R": False})
 
     look(COMPOSED)
     with pytest.raises(Broken):
@@ -344,9 +344,8 @@ def test_a_bomb_in_a_picture_or_a_font_ends_in_time() -> None:
     data = b"".join(packer.compress(bytes(10_000_000)) for _ in range(200)) + packer.flush()
 
     begin = time.monotonic()
-    assert is_shown(
-        alone(picture(data, DEFLATE))
-    )  # all rows are there, and the rest does not count
+    # All rows are there. The rest does not count, and nobody reads the wrong check sum at its end.
+    assert is_shown(alone(picture(data[:-4] + b"TEST", DEFLATE)))
     assert not is_shown(written(SIMPLE, data))
     seconds = time.monotonic() - begin
     MEASURED.append(f"a picture and a font of 2 GB, packed: {seconds:.1f} s")

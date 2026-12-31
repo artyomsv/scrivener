@@ -156,7 +156,8 @@ class _Parts:
         def used(kind: bytes) -> Iterator[Value]:
             whose = page if self._copy.get(own.get(kind)) in (None, b"null") else own
             entries = self._copy.words(whose.get(kind))
-            if drawn[kind] - entries.keys() - _HELVETICA:
+            missing = drawn[kind] - entries.keys()
+            if missing and not (kind == b"/Font" and missing <= _HELVETICA):
                 raise Broken
             return (self._there(entries[name]) for name in names & entries.keys())
 
