@@ -6,6 +6,7 @@ import docvault.service.document.DocumentContentV1.Duplicate;
 import docvault.service.document.MarkMoves.Paper;
 import docvault.service.document.MarkMoves.Rank;
 import docvault.service.document.UploadContentV1.ReadingState;
+import docvault.service.document.dao.CopyMarkDao;
 import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.UploadDao;
 import docvault.service.log.LogEvent;
@@ -46,12 +47,14 @@ class CopyMarks {
     private static final UploadFormat UPLOAD = new UploadFormat();
     private static final DocumentId BEFORE_ALL = new DocumentId(new UUID(0, 0));
 
+    private final CopyMarkDao dao;
     private final DocumentDao documents;
     private final UploadDao uploads;
     private final LockedRecords records;
 
     @Inject
-    CopyMarks(DocumentDao documents, UploadDao uploads, LockedRecords records) {
+    CopyMarks(CopyMarkDao dao, DocumentDao documents, UploadDao uploads, LockedRecords records) {
+        this.dao = dao;
         this.documents = documents;
         this.uploads = uploads;
         this.records = records;
@@ -78,8 +81,13 @@ class CopyMarks {
         Map<DocumentId, Optional<Duplicate>> moves =
                 marks.moves(ranks(tx, ref, open, marks.uploads(), damage));
         // Rule R4: the rows of all records, and only then the first data key.
-        documents.hold(tx, ref, List.copyOf(moves.keySet()));
-        moves.forEach((id, mark) -> write(tx, ref, open, id, mark));
+        List<DocumentId> held = dao.hold(tx, ref, List.copyOf(moves.keySet()));
+        for (int from = 0; from < held.size(); from += PART) {
+            List<DocumentId> part = held.subList(from, Math.min(from + PART, held.size()));
+            for (LockedPaper document : dao.some(tx, ref, part)) {
+                write(tx, ref, open, document, moves.get(new DocumentId(document.record().id())));
+            }
+        }
         if (damage.count > 0) {
             SafeLog.warn(
                     LogEvent.DOCUMENT_MARKS_NOT_READ,
@@ -91,10 +99,10 @@ class CopyMarks {
             Tx tx, VaultRef ref, OpenVault open, Set<DocumentId> gone, Damage damage) {
         List<Paper> papers = new ArrayList<>();
         DocumentId last = BEFORE_ALL;
-        List<LockedDocument> part;
+        List<LockedPaper> part;
         do {
-            part = documents.after(tx, ref, last, PART);
-            for (LockedDocument document : part) {
+            part = dao.after(tx, ref, last, PART);
+            for (LockedPaper document : part) {
                 last = new DocumentId(document.record().id());
                 Optional<DocumentContentV1> content = ifItOpens(() -> look(open, document));
                 if (content.isEmpty() && !gone.contains(last)) {
@@ -128,7 +136,7 @@ class CopyMarks {
         return ranks;
     }
 
-    private OpenedRecord<DocumentContentV1> look(OpenVault open, LockedDocument document) {
+    private OpenedRecord<DocumentContentV1> look(OpenVault open, LockedPaper document) {
         return records.lookBelow(open, DOCUMENT, document.record(), document.uploadId().value());
     }
 
@@ -150,8 +158,8 @@ class CopyMarks {
     }
 
     private void write(
-            Tx tx, VaultRef ref, OpenVault open, DocumentId id, Optional<Duplicate> mark) {
-        LockedDocument document = documents.one(tx, ref, id).orElseThrow();
+            Tx tx, VaultRef ref, OpenVault open, LockedPaper document, Optional<Duplicate> mark) {
+        DocumentId id = new DocumentId(document.record().id());
         int version = document.record().version();
         DocumentContentV1 content = look(open, document).orRefuse().withDuplicate(mark);
         records.write(
