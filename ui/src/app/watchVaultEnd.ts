@@ -15,7 +15,7 @@ const ASK_BEFORE = 5_000;
  * At the end of the login it asks also before the warning (L03, 2 minutes): after a fresh login in another
  * tab, the login ends later, and then a new unlock helps.
  */
-const ASK_BEFORE_WARNING = 125_000;
+const ASK_BEFORE_WARNING = 5_000;
 
 /** A timer stands still while the device sleeps, and a tab that stays visible gets no event after it. */
 const LONGEST_WAIT = 1_000;

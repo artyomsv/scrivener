@@ -32,7 +32,16 @@ public record Me(
 
     static Me anonymous(String version) {
         return new Me(
-                AppState.ANONYMOUS, List.of(), null, null, null, null, null, null, null, version);
+                AppState.ANONYMOUS,
+                List.of(),
+                null,
+                null,
+                Instant.EPOCH,
+                null,
+                null,
+                null,
+                null,
+                version);
     }
 
     @Override

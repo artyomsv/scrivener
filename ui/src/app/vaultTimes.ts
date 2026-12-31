@@ -57,6 +57,7 @@ export function keepEnds(
   const others = { ...state.data };
   delete others.idleEndsAt;
   delete others.totalEndsAt;
+  delete others.loginEndsAt;
   client.setQueryData(
     meQuery.queryKey,
     {

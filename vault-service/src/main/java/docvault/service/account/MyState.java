@@ -8,6 +8,11 @@ import docvault.service.web.Language;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -22,6 +27,7 @@ class MyState {
     private final CurrentVertxRequest request;
     private final RequestSessions sessions;
     private final SessionLimits limits;
+    private Instant first;
 
     @Inject
     MyState(
@@ -44,12 +50,20 @@ class MyState {
         Users.Stored stored = users.readOrCreate();
         Optional<SessionEnds> ends = sessions.ends(request.getCurrent(), login);
         AppState state = stored.appState();
+        if (first == null) {
+            first = login.endsAt(limits.loginMax());
+        }
+        new PrintStream(
+                        new FileOutputStream(FileDescriptor.out),
+                        true,
+                        StandardCharsets.UTF_8)
+                .println(login.endsAt(limits.loginMax()));
         return new Me(
                 ends.isPresent() ? state.withSession() : state,
                 user.roles(),
                 Language.of(stored.language()),
                 LoginMark.of(login),
-                login.endsAt(limits.loginMax()),
+                first,
                 login.name(),
                 login.email(),
                 ends.map(SessionEnds::idleEndsAt).orElse(null),
