@@ -28,13 +28,13 @@ echo "== warm: $(wc -l <"$local/warm-race"), refused at first: $(grep -vc 'tries
 grep -v 'tries=1 ' "$local/warm-race" || true
 rm "$local/warm"
 echo "== cold"
-while read -r line; do
+while read -r line <&9; do
   docker compose restart keycloak >/dev/null 2>&1
   timeout 200 docker compose up --detach --wait keycloak >/dev/null 2>&1 || echo "not healthy"
   echo "$line" >"$local/logins"
   java_test measure
   cat "$local/race"
-done <"$local/all"
+done 9<"$local/all"
 echo "== log"
 docker compose logs --no-color --no-log-prefix keycloak | grep -E 'notBefore|quick|user_temporarily_disabled|DISABLED' | sed -E 's/, (ipAddress|clientId|redirect_uri|code_id|authSession[A-Za-z]*|response_[a-z]*|auth_[a-z]*)="[^"]*"//g' | cut -c1-330 || true
 echo "== events"
