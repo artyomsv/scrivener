@@ -7,6 +7,7 @@ import PrivacyPage from "../privacy/PrivacyPage";
 import { AppFrame, type ShellFacts } from "../shell/AppFrame";
 import { frameOf } from "../shell/frameOf";
 import type { ShellNotice } from "../shell/shellNotice";
+import * as parts from "../shell/shellParts";
 
 // The shell takes the whole window, so each state has an own address, as the error screens have.
 
@@ -49,7 +50,7 @@ function sample(
     ...more,
   };
   return (
-    <AppFrame kind={frameOf(page, appState)} shell={shell}>
+    <AppFrame kind={frameOf(page, appState)} shell={shell} parts={parts}>
       <NotFoundPage />
     </AppFrame>
   );

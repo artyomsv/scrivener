@@ -298,6 +298,9 @@ test_login() {
   same "login: nobody can register" "status 400" "$(page=registrations login_page "${pkce[@]}")"
   same "login: the first page asks for the password" "form for the password" "$(login_page "${pkce[@]}")"
   same "login: a wrong password opens nothing" "form for the password" "$(send_form -d username=test-user-2 -d password=TEST-wrong)"
+  # Keycloak counts the failure in another thread, after its answer. Until then it refuses each login of this
+  # person, also a right one. LoginTest waits in the same way and has the measured numbers.
+  sleep 1
   same "login: the right password alone opens nothing" "set-up of the second factor" \
     "$(send_form -d username=test-user-2 "${password[@]}")"
   key=$(one_time_code)

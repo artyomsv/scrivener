@@ -53,14 +53,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 @Covers("FR-35")
 class ReadDocumentsTest {
 
-    private static final String OPENED =
-            """
-            SELECT count(*) || ' in ' || count(DISTINCT session_id) FROM audit.access_log
-             WHERE action = 'DOCUMENT_OPENED' AND record_id = ?
-               AND log_user_id = (SELECT log_user_id FROM vault.app_user
-                                   WHERE sub = current_setting('docvault.sub'))
-            """;
-
     private static TestUsers users;
 
     @Inject OpenVaults vaults;
@@ -297,14 +289,7 @@ class ReadDocumentsTest {
     }
 
     private String opened(UUID document) {
-        return users.asUser(
-                sub,
-                tx ->
-                        tx.one(
-                                        OPENED,
-                                        statement -> statement.setObject(1, document),
-                                        row -> row.getString(1))
-                                .orElseThrow());
+        return Originals.opened(users, sub, document);
     }
 
     /** The answer is the same for a document that is there and for one that is not. */

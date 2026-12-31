@@ -5,7 +5,8 @@
 #   listeners are switched off in a copy, and the self-tests must see it.
 # - A test that writes a secret into the log is red, and the log does not show the secret.
 # - A browser without the local CA must refuse each page.
-# - ci/repeat-browser-tests.sh must find a planted test that fails once in 10 runs.
+# - ci/repeat-browser-tests.sh must find a planted test that fails once in 10 runs. Its reports can be uploaded,
+#   and those of a test that shows a secret with the marker CANARY- cannot.
 # - ci/full-browser-set.sh repeats a red test once and names it, but not a test with @no-repeat.
 # - ci/report-guard.sh checks the traces of the run.
 #
@@ -317,6 +318,39 @@ test_parts() {
   echo "ok   repeat: the number of parts"
 }
 
+upload_of_repeat() { # prints "upload=yes" when ci/report-upload.sh permits the reports in the copy
+  : >"$work/output"
+  GITHUB_OUTPUT=$work/output GITHUB_STEP_SUMMARY=$work/summary \
+    ci/report-upload.sh "Reports of the repeat" "$copy/e2e/test-results" "$secrets" >"$work/log" 2>&1 ||
+    fail "repeat: the check of the reports did not run"
+  cat "$work/output"
+}
+
+# ci/browser-tests.sh hides a secret in the log. Only the check of the reports finds it in a trace.
+test_repeat_reports() {
+  local marker
+  [[ -n $(find "$copy/e2e/test-results/repeat" -name trace.zip) ]] ||
+    fail "repeat: the run of the serial tests deleted the trace of the red run"
+  [[ $(upload_of_repeat) == upload=yes ]] || fail "repeat: the reports of a red run are not kept"
+  echo "ok   repeat: the reports of a red run are kept"
+
+  marker=CANARY-$(openssl rand -hex 8)
+  echo "$marker" >"$secrets/TEST-canary"
+  # Node reads the place of the secrets. The text of the page is then in the trace.
+  # shellcheck disable=SC2016
+  plant_test TEST-canary '[]' 'const { readFileSync } = await import("node:fs");
+  const marker = readFileSync(`${process.env["E2E_SECRETS_FOLDER"]}/TEST-canary`, "utf8").trim();
+  await page.evaluate((text) => { document.title = text; }, marker);
+  await expect(page).toHaveTitle("TEST never", { timeout: 100 });'
+  expect "repeat: a red test with a secret in its page" 1 repeat HEAD~1 "$ca"
+  [[ -z $(upload_of_repeat) ]] || fail "repeat: a report with the marker is kept"
+  names "a secret of the stack"
+  echo "ok   repeat: a report with the marker CANARY- is not kept"
+  rm "$secrets/TEST-canary"
+  [[ $(upload_of_repeat) == upload=yes ]] || fail "repeat: not only the marker stops the reports"
+  echo "ok   repeat: only the marker stopped them"
+}
+
 repeat() { # commit in the copy, CA
   "$copy/ci/repeat-browser-tests.sh" "$1" HEAD "$2"
 }
@@ -346,6 +380,9 @@ test_repeat() {
   expect "repeat: a test that fails once in 10 runs" 1 repeat HEAD~1 "$ca"
   names "1 failed"
   names "9 passed"
+  test_repeat_reports
+  # The next lines need the unstable test as the last commit.
+  git -C "$copy" reset -q --hard HEAD~1
 
   cat >"$copy/e2e/quarantine.yaml" <<'YAML'
 - file: tests/TEST-unstable.spec.ts

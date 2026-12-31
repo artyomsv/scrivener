@@ -19,6 +19,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** The paths of documents. */
@@ -81,8 +82,8 @@ public class DocumentResource {
     @APIResponse(responseCode = "204", description = "No Content")
     public void delete(
             @PathParam("documentId") UUID documentId,
-            @QueryParam("version") String version,
-            @QueryParam("last") String last,
+            @Parameter(required = true) @QueryParam("version") String version,
+            @Parameter(required = true) @QueryParam("last") String last,
             @QueryParam("confirm") String confirm) {
         deletion.delete(new DocumentId(documentId), SeenDocument.read(version, last, confirm));
     }

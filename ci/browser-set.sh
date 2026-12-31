@@ -4,9 +4,12 @@
 # the image "web", a page that does not start and an inline script, must make the set red. And a red test
 # with a login must leave no secret in the reports; with the trace switched on, the guard must find one.
 #
-#   ci/browser-set.sh [--start | --open-vaults] <new folder>
+#   ci/browser-set.sh [--start | --open-vaults] [--part <number>] <new folder>
 #
 # --start ends when the stack runs. It starts no browser.
+# --part runs only the tests of this part, see ci/browser-set.mjs. Part 1 also runs the planted faults and the
+# tests with @serial, and part 2 the 12 red tests of --open-vaults. Without this word all of it runs here, as in
+# the full run. The new folder gets "ran" with the reports for the comparison of the parts.
 # --open-vaults also runs 12 red tests with a vault. They must not fill the service; when they keep their
 # vaults, only 8 of them get one. In the full run, and when a file of this proof changes (ci/changes.paths).
 # The new folder keeps the secrets of the stack in deploy/local/secrets, for ci/report-guard.sh and
@@ -21,16 +24,22 @@ cd "$(dirname "$0")/.."
 export NO_COLOR=1
 only_start=no
 open_vaults=no
+part=""
 case ${1:-} in
   --start) only_start=yes ;;
   --open-vaults) open_vaults=yes ;;
 esac
 if [[ $only_start$open_vaults != nono ]]; then shift; fi
-[[ $# -eq 1 ]] || {
-  echo "usage: $0 [--start | --open-vaults] <new folder>" >&2
+if [[ ${1:-} == --part && $# -ge 2 ]]; then
+  part=${2:-none}
+  shift 2
+fi
+[[ $# -eq 1 && $1 != --* && $part =~ ^[12]?$ ]] || {
+  echo "usage: $0 [--start | --open-vaults] [--part <1 or 2>] <new folder>" >&2
   exit 2
 }
 mkdir -p "$1"
+ran=$(realpath -- "$1")/ran
 local=$(realpath -- "$1")/deploy/local
 ca=$local/secrets/tls/ca.crt
 work=$(mktemp -d)
@@ -89,6 +98,15 @@ browser_set() { # word for Playwright...
   ci/browser-tests.sh "$ca" --project pr --reporter list "$@"
 }
 
+# For ci/browser-set.mjs. A report can hold a text of a page, so it is never uploaded.
+reported() { # name of the report, word for Playwright...
+  local report=$ran/$1.json
+  shift
+  PLAYWRIGHT_JSON_OUTPUT_FILE=$report ci/browser-tests.sh "$ca" "$@"
+}
+
+has_part() { [[ -z $part || $part == "$1" ]]; }
+
 plant() { # title, sed command for the start page, text that the log must have
   local code=0
   sed "$2" "$work/index.html" >"$work/context/index.html"
@@ -114,11 +132,14 @@ red_login() { # title. A test in the copy that logs in and then fails. Its log i
   fi
 }
 
+copy_tests() {
+  mkdir "$copy"
+  cp -R ci e2e "$copy/"
+}
+
 # Part 11, section 7.8. The secrets folder also holds the values of the users (ci/browser-tests.sh).
 test_login_reports() {
   local code=0 fixture=$copy/e2e/fixtures/login.ts
-  mkdir "$copy"
-  cp -R ci e2e "$copy/"
   cat >"$copy/e2e/tests/login/TestPlanted.spec.ts" <<'TS'
 import { expect, test } from "../../fixtures/login.ts";
 test("TEST red after the login", { tag: "@pr" }, async ({ page, signedIn }) => {
@@ -205,13 +226,25 @@ export COMPOSE_FILE=$local/compose.yml:$local/compose.e2e.yml
 start
 echo "ok   the stack is ready after $SECONDS s"
 if [[ $only_start == yes ]]; then exit; fi
-plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('heading', { level: 1 })"
-plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
-start --no-deps web
-test_login_reports
-if [[ $open_vaults == yes ]]; then test_open_vaults; fi
+copy_tests
+if has_part 1; then
+  plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('heading', { level: 1 })"
+  plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
+  start --no-deps web
+  test_login_reports
+fi
+if [[ $open_vaults == yes ]] && has_part 2; then test_open_vaults; fi
+patterns=()
+if [[ -n $part ]]; then
+  list=$(node ci/browser-set.mjs files "$part") || fail "part $part has no tests"
+  mapfile -t patterns <<<"$list"
+fi
+mkdir "$ran"
+reported all --project pr --project serial --list --reporter json || fail "Playwright cannot list the tests"
 # It pauses Keycloak, so it runs alone (part 11, section 7.3).
-ci/browser-tests.sh "$ca" --project serial --reporter list || fail "a browser test that runs alone is red"
+if has_part 1; then
+  reported serial --project serial --reporter list,json || fail "a browser test that runs alone is red"
+fi
 # At the end, because each run deletes the pictures and reports of the one before.
-browser_set || fail "a browser test is red"
+reported pr --project pr --reporter list,json ${patterns[@]+"${patterns[@]}"} || fail "a browser test is red"
 echo "ok   the browser tests are green, $SECONDS s for all"

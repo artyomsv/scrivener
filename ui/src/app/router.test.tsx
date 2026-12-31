@@ -40,6 +40,7 @@ import { openPath } from "./browserPage";
 import { RootBoundary } from "./errors/boundaries";
 import type { Flags } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
+import { loadShell } from "./shell/loadShell";
 import { publicConfigQuery } from "./startQueries";
 import { registerStartReactions } from "./startReactions";
 import { watchServer } from "./watchServer";
@@ -133,6 +134,7 @@ const UNLOCK = "Unlock your vault";
 
 // The first load of a file can take longer than a test waits for a heading.
 beforeAll(async () => {
+  await loadShell();
   await import("./documents/documents");
   await import("./settings/settings");
   await import("./setup/setup");

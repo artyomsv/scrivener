@@ -1179,10 +1179,10 @@ export interface operations {
     };
     documentDelete: {
         parameters: {
-            query?: {
+            query: {
                 confirm?: string;
-                last?: string;
-                version?: string;
+                last: string;
+                version: string;
             };
             header?: never;
             path: {
@@ -1500,10 +1500,10 @@ export interface operations {
     };
     uploadDelete: {
         parameters: {
-            query?: {
+            query: {
                 confirm?: string;
-                documents?: string;
-                version?: string;
+                documents: string;
+                version: string;
             };
             header?: never;
             path: {
