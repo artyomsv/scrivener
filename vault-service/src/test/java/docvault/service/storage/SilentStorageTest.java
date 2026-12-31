@@ -97,6 +97,17 @@ class SilentStorageTest {
         }
     }
 
+    /** And not only when its limit is over. */
+    @Test
+    void theWatchEndsWithTheUpload() throws Exception {
+        try (SilentStore server = new SilentStore(Way.GOOD);
+                S3ObjectStore store = server.open(Duration.ofMinutes(10))) {
+            put(store, new Zeros(SIZE));
+
+            awaitWatches(false);
+        }
+    }
+
     /** The answer for the page, and the state for the clean-up. The next try is a good one. */
     @Test
     void theTryIsGivenUpAndTheNextOneIsStored() throws Exception {
