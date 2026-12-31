@@ -197,7 +197,8 @@ def test_a_lost_picture_is_found_at_each_place(place: str) -> None:
     """Also outside of what the page shows: nobody can say what the program that made it wanted."""
     assert is_shown(page_with(place, {10: scan("DCTDecode", SCANS["DCTDecode"])}))
     assert not is_shown(page_with(place, {10: scan("DCTDecode", b"TEST")}))
-    assert not is_shown(page_with(place, {10: scan("FlateDecode", b"")}))  # only PDFium sees it
+    cut = scan("RunLengthDecode", SCANS["RunLengthDecode"][:1_000])
+    assert not is_shown(page_with(place, {10: cut}))  # only PDFium sees it
     assert not is_shown(page_with(place, {}))  # the file does not have it
 
 
@@ -258,6 +259,8 @@ def noted(note: str, page: str = "/Annots [13 0 R]") -> bytes:
     [
         "/Subtype /Stamp /AP 20 0 R",
         "/Subtype /Stamp /AP << /N 20 0 R >>",
+        "/Subtype /Link /AP 20 0 R",  # a link needs no look, but this one had one
+        "/Subtype /Link /AP << /N 20 0 R >>",
         "/Subtype /Stamp",
         "/Subtype /Line /L [50 50 390 390]",
         "/Subtype /Widget /FT /Tx /V (TEST)",

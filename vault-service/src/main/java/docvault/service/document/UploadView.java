@@ -13,7 +13,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * An upload as its user sees it (docs/spec/03, section 10). A field without a value is not in the
  * JSON. The jobs come with the first job.
  *
- * @param problem a failure code
+ * @param problem a failure code, or {@code cancelled}
  * @param contentDamaged true when the upload is damaged, else not in the JSON
  * @param oldKeyMissing true when the vault key for it is gone. Nobody may write over it
  */
