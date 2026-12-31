@@ -10,22 +10,39 @@ defaults:
   run:
     shell: bash
 jobs:
-  measure:
+  repeat:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2]
-        mode: [new, both]
-    env:
-      TRIAL_MODE: ${{ matrix.mode }}
+        run: [alone-1, alone-2, beside, fault-no-turn, fault-whole-file]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-java
       - run: ci/foreign-images.sh postgres ryuk seaweedfs temurin-jre
-      - run: ./gradlew :vault-service:testServices --tests '*DownloadTrialTest' --console=plain
+      - name: Tests
+        env:
+          RUN: ${{ matrix.run }}
+        run: |
+          main=vault-service/src/main/java/docvault/service
+          tests=vault-service/src/test/java/docvault/service/document
+          filter=(:vault-service:testServices --tests '*OriginalDownload*Test')
+          case $RUN in
+            beside) filter=(testServices -PservicesPart=1) ;;
+            fault-no-turn)
+              sed -i '/^        awaitConnection();$/d; s/^    private void awaitConnection/    void awaitConnection/' $main/web/PacedOutput.java
+              sed -i 's/REPEATS = 100/REPEATS = 10/' $tests/*.java ;;
+            fault-whole-file)
+              sed -i 's/try (InputStream content = downloads.open(document, file)) {/try (InputStream file2 = downloads.open(document, file); InputStream content = new java.io.ByteArrayInputStream(file2.readAllBytes())) {/' $main/document/OriginalDownload.java
+              sed -i 's/REPEATS = 100/REPEATS = 10/' $tests/*.java ;;
+          esac
+          git diff
+          ./gradlew "${filter[@]}" --console=plain -x spotlessJavaCheck
       - if: always()
-        run: find . -name trial.txt -exec cat {} +
+        run: |
+          grep -hoE '<testsuite name="[^"]*" tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"' ./*/build/test-results/testServices/*.xml
+          grep -hE '<testcase name="[^"]*(repetition)' ./*/build/test-results/testServices/*OriginalDownload*.xml | sort | uniq -c | sort -rn | head -330
+          grep -hE '<failure message' ./*/build/test-results/testServices/*OriginalDownload*.xml | cut -c1-200 | sort | uniq -c || true

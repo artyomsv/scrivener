@@ -32,6 +32,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -43,6 +44,8 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PoolSettings.class)
 @Covers({"FR-10", "FR-32"})
 class OriginalDownloadEndTest {
+
+    private static final int REPEATS = 100;
 
     /** Three locked parts, so a fault can come after the first bytes of the answer. */
     private static final int SIZE = 2_500_000;
@@ -137,7 +140,7 @@ class OriginalDownloadEndTest {
     }
 
     /** The browser goes away while the service waits for it. */
-    @Test
+    @RepeatedTest(REPEATS)
     void theFileOfTheStorageIsClosedWhenTheBrowserGoesAway() throws Exception {
         Ids ids = Originals.stored(browser, Originals.original(40_000_000));
 
