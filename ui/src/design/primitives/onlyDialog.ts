@@ -3,7 +3,14 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 // Part 08, section 6.4: two dialogs are never open at the same time. Only the lock warning opens above
 // another one.
 
+/**
+ * A dialog gives the focus back when it is gone. One that closes while it still fades in is gone only after
+ * its fade, and that takes 200 ms.
+ */
+const FOCUS_IS_BACK = 1_000;
+
 interface AskingDialog {
+  titleId: string;
   isAbove: boolean;
   /** Only for a dialog above another one: what had the focus in the dialog below. */
   below: HTMLElement | null;
@@ -29,15 +36,13 @@ function change(next: readonly AskingDialog[]): void {
 function keepFocus(place: AskingDialog): void {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || active === document.body) return;
-  if (place.isAbove) place.below = active;
+  // It can open again while it fades out. Then the focus can still be in itself.
+  const layer = active.closest("[role=dialog], [role=alertdialog]");
+  const isOwn = layer?.getAttribute("aria-labelledby") === place.titleId;
+  if (place.isAbove && !isOwn) place.below = active;
   // One dialog can open in the same step in which another one closes. The focus is then still in the
   // old dialog or nowhere, so the opener of the old one stays.
-  if (
-    places.length === 0 &&
-    active.closest("[role=dialog], [role=alertdialog]") === null
-  ) {
-    opener = active;
-  }
+  if (places.length === 0 && layer === null) opener = active;
 }
 
 function enter(place: AskingDialog): void {
@@ -51,7 +56,7 @@ function leave(place: AskingDialog): void {
   setTimeout(() => {
     if (!places.includes(place)) place.below = null;
     if (places.length === 0) opener = null;
-  }, 100);
+  }, FOCUS_IS_BACK);
 }
 
 function watch(tell: () => void): () => void {
@@ -59,6 +64,13 @@ function watch(tell: () => void): () => void {
   return () => {
     watchers.delete(tell);
   };
+}
+
+/** True while the lock warning is open: nobody can read or press what is below it. */
+export function useIsBelowWarning(): boolean {
+  return useSyncExternalStore(watch, () =>
+    places.some(({ isAbove }) => isAbove),
+  );
 }
 
 export interface DialogPlace {
@@ -69,8 +81,16 @@ export interface DialogPlace {
 }
 
 /** Gives the dialogs their turn. One that "isAbove" does not wait. */
-export function useOnlyDialog(isOpen: boolean, isAbove: boolean): DialogPlace {
-  const [place] = useState<AskingDialog>(() => ({ isAbove, below: null }));
+export function useOnlyDialog(
+  isOpen: boolean,
+  isAbove: boolean,
+  titleId: string,
+): DialogPlace {
+  const [place] = useState<AskingDialog>(() => ({
+    titleId,
+    isAbove,
+    below: null,
+  }));
   useLayoutEffect(() => {
     if (!isOpen) return undefined;
     enter(place);

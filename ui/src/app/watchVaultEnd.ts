@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { isPollingHeld } from "../api/changes";
 import { serverNow } from "../api/serverClock";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
@@ -50,7 +51,7 @@ export function watchVaultEnd(client: QueryClient): () => void {
       void lockAtEnd(client).then(look);
       return;
     }
-    if (left <= ASK_BEFORE && asked !== planned) {
+    if (left <= ASK_BEFORE && asked !== planned && !isPollingHeld()) {
       asked = planned;
       void client.invalidateQueries({ queryKey: meQuery.queryKey });
     }
