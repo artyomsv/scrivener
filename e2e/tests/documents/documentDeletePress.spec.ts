@@ -135,7 +135,7 @@ test.describe(() => {
         await test.step("the second tap comes on the button that deletes", async () => {
           await tapOnce();
           await expect(dialog.getByRole("paragraph")).toContainText([
-            "Backups keep locked copies for max 35 days.",
+            "Backups keep locked copies for 35 days or more.",
           ]);
           const button = dialog.getByRole("button", { name: words });
           const at = middleOf(await boxOf(button));

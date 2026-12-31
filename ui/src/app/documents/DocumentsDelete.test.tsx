@@ -30,7 +30,7 @@ import { DocumentsPage } from "./DocumentsPage";
 const DAY = "1970-01-10T12:00:00Z";
 const QUERY = "POST /api/documents/query";
 const UPLOADS = "GET /api/uploads?offset=0&limit=200";
-const BACKUPS = "Backups keep locked copies for max 35 days.";
+const BACKUPS = "Backups keep locked copies for 35 days or more.";
 const LAST = `The file, its text and its values are deleted. ${BACKUPS}`;
 const SHARED = `The document, its text and its values are deleted. ${BACKUPS}`;
 const STAYS = "The original scan stays until its last document is deleted.";
@@ -323,7 +323,7 @@ it.each([
     "Löschen",
     "TEST-2 löschen?",
     [
-      "Die Datei, ihr Text und ihre Werte werden gelöscht. Backups behalten gesperrte Kopien höchstens 35 Tage.",
+      "Die Datei, ihr Text und ihre Werte werden gelöscht. Backups behalten gesperrte Kopien 35 Tage oder mehr.",
     ],
     ["Dokument löschen", "Abbrechen"],
   ],

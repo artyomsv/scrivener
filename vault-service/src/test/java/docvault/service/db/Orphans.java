@@ -19,6 +19,10 @@ import java.util.stream.Stream;
  * <p>An ID in a column is a pointer. A foreign key guards it, or its name says to which table it
  * points ("document_id"), or it has a rule below. Else the answer says that it has none, so nobody
  * forgets a new column.
+ *
+ * <p>Limit: it knows locked records only from the column "locked_content", and pointers only from
+ * the types UUID and UUID[]. It does not see an ID in a text, in JSON or in locked content. The
+ * change that adds "locked_result_secret" to the jobs also adds this column here.
  */
 public final class Orphans {
 

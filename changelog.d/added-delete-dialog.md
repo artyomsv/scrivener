@@ -4,8 +4,8 @@ upgrade: none
 refs: artyomsv/scrivener#279
 ---
 - "Delete" is in the menu of a document, in the line "In work" and, for a stored file, in the upload panel.
-  The dialog names the thing and says what goes for ever, and that backups keep locked copies for max
-  35 days.
+  The dialog names the thing and says what goes for ever, and that backups keep locked copies for
+  35 days or more.
 - It says before the press whether the uploaded file goes too: a scan with other documents stays until its
   last document is deleted, and a file goes with all its documents.
 - If something changed in another window or on another device, nothing is deleted. The dialog reads again,

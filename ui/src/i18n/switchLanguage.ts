@@ -82,15 +82,23 @@ export async function switchLanguage(language: Language): Promise<void> {
   document.documentElement.lang = language;
 }
 
+/** The language of a press or of another tab that still waits for its texts. */
+let waiting: { language: Language; isPress: boolean } | undefined;
+
 /** "replaced": a later call has taken its place, so nobody waits for this one any more. */
 export type SwitchResult = "done" | "replaced" | "failed";
 
 /** The same for a press. When the texts do not come in time, the page keeps its language. */
-export async function tryLanguage(language: Language): Promise<SwitchResult> {
+export async function tryLanguage(
+  language: Language,
+  isPress = true,
+): Promise<SwitchResult> {
   // Taken before the try starts: when it ends, another try can have changed the value.
   const copy = copyNow[language];
   const switched = switchLanguage(language);
   const call = lastCall;
+  const mine = { language, isPress };
+  waiting = mine;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -111,12 +119,24 @@ export async function tryLanguage(language: Language): Promise<SwitchResult> {
     return "failed";
   } finally {
     clearTimeout(timer);
+    if (waiting === mine) waiting = undefined;
   }
 }
 
 /** Undefined: no language is loaded yet. */
 const languageNow = (): Language | undefined =>
   LANGUAGES.find((language) => language === i18n.locale);
+
+/**
+ * For the choice of another tab. Its message can also be about the theme only. So it never takes the place of a
+ * press here that still waits: else this press would end without a word.
+ */
+export async function followLanguage(language: Language): Promise<void> {
+  if (language === waiting?.language) return;
+  // After two quick presses in the other tab, the second message ends the wait of the first one.
+  if (language === languageNow() && waiting?.isPress !== false) return;
+  await tryLanguage(language, false);
+}
 
 /** Adds the texts of a page in the language of now. A page shows its keys without them. */
 export async function loadTexts(groups: readonly TextGroup[]): Promise<void> {

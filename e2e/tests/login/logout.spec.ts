@@ -30,6 +30,13 @@ test(
     ).toHaveCount(0);
     expect((await me(page)).appState).toBe("ANONYMOUS");
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+    // The privacy page names the first one: the login service leaves it, with the ID of the ended login. The
+    // other one is a random value of the app for 30 minutes (part 09, section 11.2).
+    const inOneMinute = Date.now() / 1000 + 60;
+    const left = (await page.context().cookies())
+      .filter(({ expires }) => expires === -1 || expires > inOneMinute)
+      .map(({ name }) => name);
+    expect(left.toSorted()).toEqual(["AUTH_SESSION_ID", "q_post_logout"]);
     await page.reload();
     await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
     await expect(message).toHaveCount(0);

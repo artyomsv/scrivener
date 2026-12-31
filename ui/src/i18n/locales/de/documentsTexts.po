@@ -298,11 +298,11 @@ msgstr "Diese Datei löschen?"
 
 #. js-lingui-explicit-id
 msgid "documents.delete_last"
-msgstr "Die Datei, ihr Text und ihre Werte werden gelöscht. Backups behalten gesperrte Kopien höchstens 35 Tage."
+msgstr "Die Datei, ihr Text und ihre Werte werden gelöscht. Backups behalten gesperrte Kopien 35 Tage oder mehr."
 
 #. js-lingui-explicit-id
 msgid "documents.delete_shared"
-msgstr "Das Dokument, sein Text und seine Werte werden gelöscht. Backups behalten gesperrte Kopien höchstens 35 Tage."
+msgstr "Das Dokument, sein Text und seine Werte werden gelöscht. Backups behalten gesperrte Kopien 35 Tage oder mehr."
 
 #. js-lingui-explicit-id
 msgid "documents.delete_scan_stays"
@@ -314,11 +314,11 @@ msgstr "Das ist das letzte Dokument des Scans. Der Original-Scan wird auch gelö
 
 #. js-lingui-explicit-id
 msgid "documents.delete_file"
-msgstr "Die Datei wird gelöscht. Sie ist nie ein Dokument geworden. Backups behalten gesperrte Kopien höchstens 35 Tage."
+msgstr "Die Datei wird gelöscht. Sie ist nie ein Dokument geworden. Backups behalten gesperrte Kopien 35 Tage oder mehr."
 
 #. js-lingui-explicit-id
 msgid "documents.delete_file_documents"
-msgstr "{count, plural, one {Die Datei und ihr Dokument werden gelöscht, mit seinem Text und seinen Werten.} other {Die Datei und ihre # Dokumente werden gelöscht, mit ihren Texten und ihren Werten.}} Backups behalten gesperrte Kopien höchstens 35 Tage."
+msgstr "{count, plural, one {Die Datei und ihr Dokument werden gelöscht, mit seinem Text und seinen Werten.} other {Die Datei und ihre # Dokumente werden gelöscht, mit ihren Texten und ihren Werten.}} Backups behalten gesperrte Kopien 35 Tage oder mehr."
 
 #. js-lingui-explicit-id
 msgid "documents.delete_old_key"
