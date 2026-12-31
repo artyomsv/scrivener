@@ -112,6 +112,9 @@ test(
     await vault.start(page);
     await page.addInitScript(() => {
       Object.assign(window, { testShift: 0 });
+      // Only Chromium measures it. Firefox writes a warning when a page asks for it.
+      if (!PerformanceObserver.supportedEntryTypes.includes("layout-shift"))
+        return;
       new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
           const shift = window as unknown as { testShift: number };

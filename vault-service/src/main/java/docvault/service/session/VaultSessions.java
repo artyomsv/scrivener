@@ -120,7 +120,7 @@ public class VaultSessions {
             KeyBytes sessionSecret,
             KeyBytes vaultKey) {
         Instant totalEnd =
-                sessions.totalEnd(tx, limits.total(), login.at().plus(limits.loginMax()))
+                sessions.totalEnd(tx, limits.total(), login.endsAt(limits.loginMax()))
                         .orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
         VaultSessionId id = new VaultSessionId(UUID.randomUUID());
         LockContext.Session bound =
