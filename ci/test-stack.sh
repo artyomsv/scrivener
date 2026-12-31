@@ -15,6 +15,7 @@ local=$work/deploy/local
 ca=$local/secrets/tls/ca.crt
 login=https://id.localhost:8444
 refused_word=00000000000000000000000000000000
+good_word=11111111111111111111111111111111
 export COMPOSE_PROJECT_NAME=docvault-stack
 export COMPOSE_FILE=$local/compose.yml
 cases=0
@@ -176,16 +177,17 @@ create_user() { # name. Prints the exit code and the status of Keycloak. The out
 
 password() { sed -n 's/^Password: //p' "$1"; } # output of create-user.sh
 
-# Commands in front of the real ones: random numbers that are in the list of refused passwords, and an
-# input that is cut on its way into the container.
+# Commands in front of the real ones: fixed numbers in the place of random ones, and an input that is cut on
+# its way into the container. The second number is fixed too: the filter of Keycloak also refuses about 1 of
+# 1800 random passwords that are not in the list (part 09, section 11), and then a third try is right.
 test_bad_luck() {
   local tools=$work/tools
   mkdir "$tools"
-  printf '#!/usr/bin/env bash\necho try >>"%s/tries"\n[[ $(wc -l <"%s/tries") -gt 1 ]] && exec "%s" "$@"\necho %s\n' \
-    "$tools" "$tools" "$(command -v od)" "$refused_word" >"$tools/od"
+  printf '#!/usr/bin/env bash\necho try >>"%s/tries"\n[[ $(wc -l <"%s/tries") -gt 1 ]] && echo %s || echo %s\n' \
+    "$tools" "$tools" "$good_word" "$refused_word" >"$tools/od"
   chmod +x "$tools/od"
   same "after a refused random password, create-user.sh takes another one" "0  2 yes" \
-    "$(PATH=$tools:$PATH create_user TEST-user-3) $(wc -l <"$tools/tries") $([[ $(password "$work/output") =~ ^[0-9a-f]{32}$ && $(password "$work/output") != "$refused_word" ]] && echo yes || echo no)"
+    "$(PATH=$tools:$PATH create_user TEST-user-3) $(wc -l <"$tools/tries") $([[ $(password "$work/output") == "$good_word" ]] && echo yes || echo no)"
   printf '#!/usr/bin/env bash\necho %s\n' "$refused_word" >"$tools/od"
   same "it does not try for ever" "1 Keycloak answers 400" "$(PATH=$tools:$PATH create_user TEST-user-4)"
   rm "$tools/od"
