@@ -57,6 +57,7 @@ jobs:
         id: changes
         run: |
           echo "start=$(date +%s)" >>"$GITHUB_OUTPUT"
+          lscpu | grep -E "Model name|^CPU\(s\)"
           images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
           for step in java node build checks licences; do
             echo "$step=$images"
@@ -134,6 +135,7 @@ jobs:
         run: |
           work=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD")
           images=$(sed -n 's/^images=//p' <<<"$work")
+          lscpu | grep -E "Model name|^CPU\(s\)"
           once=$images
           if [[ $PART != 1 ]]; then once=false; fi
           {
