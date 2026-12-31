@@ -168,6 +168,9 @@ extra ci/local-parts.sh            self-tests-checks
 extra ci/local-parts.list          self-tests-checks
 extra ci/test-local-parts.sh       self-tests-checks
 extra ci/java-services.*           self-tests-checks
+extra ci/browser-set.mjs           self-tests-checks
+extra ci/browser-set.parts         self-tests-checks
+extra ci/browser-set.test.mjs      self-tests-checks
 extra ci/format.sh                 self-tests-checks
 extra ci/lint.sh                   self-tests-checks
 extra ci/wrapper-check.sh          self-tests-checks
