@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { accessibilityFaults } from "../../fixtures/accessibility.ts";
 import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
+import { compareWithReference } from "../../fixtures/reference.ts";
 import { SENTENCE } from "./welcome.ts";
 
 // Screen X7 (part 08, section 14.7): a first file of the app does not come.
@@ -98,6 +99,18 @@ test(
     await expectTheApp(page);
   },
 );
+
+// The reference has no X7. X5 is the nearest one: it has one button too, "Load again".
+test("T-REF-01 on X7", TAGS, async ({ page }) => {
+  await breakFile(page, TEXTS);
+  await page.goto("/welcome");
+  await expect(headingOf(page)).toBeVisible();
+  expect(await compareWithReference(page, "x5", "ready", "x7")).toEqual([
+    "reference-x5-x7-desktop-light.png",
+    "reference-x5-x7-desktop-dark.png",
+    "reference-x5-x7-phone-light.png",
+  ]);
+});
 
 test.describe(() => {
   test.use({ viewport: { width: 320, height: 568 } });
