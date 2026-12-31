@@ -9,8 +9,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        load: [0, 4, 16]
-        copy: [1, 2]
+        include:
+          - { code: old, threads: slow, rounds: 30 }
+          - { code: new, threads: slow, rounds: 50 }
+          - { code: new, threads: slow, rounds: 51 }
+          - { code: new, threads: normal, rounds: 50 }
+          - { code: new, threads: normal, rounds: 51 }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -22,4 +26,4 @@ jobs:
       - run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
           "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
-      - run: ci/trial-login.sh 45 ${{ matrix.load }}
+      - run: ci/trial-login.sh ${{ matrix.rounds }} ${{ matrix.code }} ${{ matrix.threads }}

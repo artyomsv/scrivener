@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# Trial, never merge. <users> <load processes>
+# Trial, never merge. <rounds> <old|new: with or without the pause> <slow|normal: the threads that count failures>
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 local=$work/deploy/local
 export COMPOSE_PROJECT_NAME=docvault-stack COMPOSE_FILE=$local/compose.yml
 git -C "$root" archive HEAD deploy | tar -x -C "$work"
-sed -i 's/^log-level=.*/log-level=WARN,org.keycloak.services.managers:DEBUG,org.keycloak.events:DEBUG/' "$work/deploy/keycloak/start.sh"
 "$local/init.sh" >/dev/null
 timeout 420 docker compose up --detach >"$work/up" 2>&1 || { tail -40 "$work/up"; docker compose logs --tail 60; exit 1; }
+if [[ $2 == old ]]; then
+  sed -i '/^            untilTheFailureIsCounted();$/d; /private static void untilTheFailureIsCounted/s/^/    @SuppressWarnings("unused")\n/' "$root/stack-tests/src/test/java/docvault/stack/LoginTest.java"
+  git -C "$root" diff --stat -- stack-tests
+fi
 make_users() { # file, word, count
   local i
   : >"$local/$1"
@@ -17,26 +20,49 @@ make_users() { # file, word, count
     echo "TEST-$2-$i $(sed -n 's/^Password: //p' "$work/one")" >>"$local/$1"
   done
 }
-java_test() { # method
-  (cd "$root" && ./gradlew :stack-tests:testStack --rerun --tests "*LoginRaceTest.$1" "-PstackFolder=$local" --console=plain) >"$work/gradle" 2>&1 || tail -40 "$work/gradle"
+java_test() { # filter
+  (cd "$root" && ./gradlew :stack-tests:testStack --rerun --tests "$1" "-PstackFolder=$local" --console=plain) >"$work/gradle" 2>&1
 }
-make_users warm warm 100
-make_users all cold "$1"
-for ((i = 0; i < $2; i++)); do (exec timeout 2400 sh -c 'while :; do :; done') & done
-java_test warm
-echo "== warm: $(wc -l <"$local/warm-race"), refused at first: $(grep -vc 'tries=1 ' "$local/warm-race" || true)"
-grep -v 'tries=1 ' "$local/warm-race" || true
+events() {
+  docker compose exec -T postgres bash -c 'PGPASSWORD=$(cat /run/secrets/db_superuser) exec psql -X -q -w -At "host=postgres.localhost user=postgres dbname=keycloak sslmode=verify-full sslrootcert=/run/secrets/tls_ca" -c "SELECT type, error, count(*) FROM event_entity WHERE error IS NOT NULL OR type LIKE '"'USER_DIS%'"' GROUP BY 1,2 ORDER BY 1,2"' </dev/null || true
+}
+# All cores are busy, and Linux gives the threads that count failures the least time. Keycloak is not changed.
+slow() {
+  local task name
+  while :; do
+    for task in /proc/[0-9]*/task/[0-9]*; do
+      name=$(cat "$task/comm" 2>/dev/null) || continue
+      [[ $name == kc-bruteforce* ]] && sudo renice -n 19 -p "${task##*/}" >/dev/null 2>&1
+    done
+    sleep 2
+  done
+}
+make_users warm warm 40
+if [[ $3 == slow ]]; then
+  for ((i = 0; i < 8; i++)); do (exec timeout 3000 sh -c 'while :; do :; done') & done
+  slow &
+  slower=$!
+fi
+java_test '*LoginRaceTest.warm' || tail -40 "$work/gradle"
+echo "== right password directly after a wrong one: $(wc -l <"$local/warm-race"), refused at first: $(grep -vc 'tries=1 ' "$local/warm-race" || true)"
+grep -v 'tries=1 ' "$local/warm-race" | sed 's/.*last-refused-sent-us=//' | sort -n | tail -5 || true
 rm "$local/warm"
-echo "== cold"
-while read -r line <&9; do
-  docker compose restart keycloak >/dev/null 2>&1
-  timeout 200 docker compose up --detach --wait keycloak >/dev/null 2>&1 || echo "not healthy"
-  echo "$line" >"$local/logins"
-  java_test measure
-  cat "$local/race"
-done 9<"$local/all"
-echo "== log"
-docker compose logs --no-color --no-log-prefix keycloak | grep -E 'notBefore|quick|user_temporarily_disabled|DISABLED' | sed -E 's/, (ipAddress|clientId|redirect_uri|code_id|authSession[A-Za-z]*|response_[a-z]*|auth_[a-z]*)="[^"]*"//g' | cut -c1-330 || true
-echo "== events"
-docker compose exec -T postgres bash -c 'PGPASSWORD=$(cat /run/secrets/db_superuser) exec psql -X -q -w -At "host=postgres.localhost user=postgres dbname=keycloak sslmode=verify-full sslrootcert=/run/secrets/tls_ca" -c "SELECT type, error, count(*) FROM event_entity GROUP BY 1,2 ORDER BY 1,2"' || true
+events
+good=0 bad=0
+for ((round = 1; round <= $1; round++)); do
+  "$local/create-user.sh" "TEST-round-$round" >"$local/login" </dev/null
+  if java_test '*.LoginTest'; then
+    good=$((good + 1))
+  else
+    bad=$((bad + 1))
+    echo "round $round:"
+    grep -E 'LoginTest >|AssertionFailed|LoginTest.java|tests completed|error:|went wrong' "$work/gradle" || tail -20 "$work/gradle"
+  fi
+  results=$(grep -ho '<testsuite [^>]*' "$root"/stack-tests/build/test-results/testStack/TEST-docvault.stack.LoginTest.xml | grep -oE '(tests|skipped|failures|errors)="[0-9]+"' | xargs)
+  if ((round % 10 == 1)); then echo "round $round: $results"; fi
+done
+echo "== LoginTest: $good green, $bad red of $1 rounds"
+events
+if [[ -n ${slower:-} ]]; then kill "$slower"; fi
 docker compose down --volumes >/dev/null 2>&1 || true
+if [[ $2 == new ]]; then [[ $bad -eq 0 && $good -eq $1 ]]; fi
