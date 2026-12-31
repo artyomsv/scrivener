@@ -423,24 +423,25 @@ test_stored_login() {
   docker run --rm --network none --user "$(id -u):0" --volume "$work/db:/db" --entrypoint bash "$image" -c "
     java -cp $jar/com.h2database.h2-*.jar org.h2.tools.Shell -url 'jdbc:h2:file:/db/keycloakdb;IFEXISTS=TRUE' \
       -user TEST -password TEST -sql \"CALL CSVWRITE('/db/rows',
-        'SELECT RAWTOHEX(STRINGTOUTF8(CAST(DATA AS VARCHAR))), CREATED_ON, LAST_SESSION_REFRESH FROM OFFLINE_USER_SESSION')\"" \
+        'SELECT RAWTOHEX(STRINGTOUTF8(CAST(DATA AS VARCHAR))), CREATED_ON, LAST_SESSION_REFRESH,
+          (SELECT USERNAME FROM USER_ENTITY WHERE ID = USER_ID) FROM OFFLINE_USER_SESSION')\"" \
     >"$work/h2" 2>&1 || cat "$work/h2" >&2
   same "Keycloak stores the login name, the address, the times, the browser, the system and the device of an open login" \
-    "test-user-2, address: yes, times: yes, Mobile Safari/18.5, iOS 18.5, iPhone" "$(stored_login)"
+    "typed name: yes, address: yes, times: yes, Mobile Safari/18.5, iOS 18.5, iPhone" "$(stored_login)"
 }
 
 stored_login() { # reads the rows. Prints no address
   node -e '
     const lines = require("node:fs").readFileSync(process.argv[1], "utf8").trim().split("\n").slice(1);
     const rows = lines.map((line) => {
-      const [data, start, last] = line.split(",").map((cell) => cell.replaceAll("\"", ""));
-      return { ...JSON.parse(Buffer.from(data, "hex")), start: Number(start), last: Number(last) };
+      const [data, start, last, name] = line.split(",").map((cell) => cell.replaceAll("\"", ""));
+      return { ...JSON.parse(Buffer.from(data, "hex")), start: Number(start), last: Number(last), name };
     });
-    const row = rows.find(({ loginUsername }) => loginUsername === "test-user-2");
-    if (row === undefined) { console.log("no row of this login"); process.exit(); }
+    const row = rows.find(({ name }) => name === "test-user-2");
+    if (row === undefined) { console.log("no row of this login, but " + rows.length + " others"); process.exit(); }
     const device = JSON.parse(Buffer.from(row.notes.KC_DEVICE_NOTE ?? "e30=", "base64"));
     const word = (isThere) => (isThere ? "yes" : "no");
-    console.log([row.loginUsername, "address: " + word(row.ipAddress && device.ipAddress),
+    console.log(["typed name: " + word(row.loginUsername), "address: " + word(row.ipAddress && device.ipAddress),
       "times: " + word(row.start > 0 && row.last >= row.start),
       device.browser, device.os + " " + device.osVersion, device.device].join(", "));' "$work/db/rows" 2>&1
 }
