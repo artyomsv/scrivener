@@ -1,7 +1,7 @@
 import path from "node:path";
 import { lingui } from "@lingui/vite-plugin";
 import { defineConfig } from "vitest/config";
-import { withoutStartFile } from "./scripts/preloads.ts";
+import { importEarly, withoutStartFile } from "./scripts/preloads.ts";
 import { noScrollStyle } from "./scripts/scrollStyle.ts";
 import { printStartParts } from "./scripts/startParts.ts";
 
@@ -16,6 +16,7 @@ const COMPONENT_PAGE = {
 export default defineConfig(({ mode }) => ({
   plugins: [
     lingui({ failOnMissing: true, failOnCompileError: true }),
+    importEarly(),
     noScrollStyle(),
     ...(mode === "components" ? [] : [printStartParts()]),
   ],
