@@ -32,7 +32,8 @@ def made_font() -> bytes:
     PdfDocument(MADE / "TEST-letter.pdf").save(file)
     copy = PdfCopy(file.getvalue())
     for number in range(1, copy.free):
-        if b"/FontFile2" in (words := copy.get(Ref(number)) or {}) and isinstance(words, dict):
+        words = copy.get(Ref(number))
+        if isinstance(words, dict) and b"/FontFile2" in words:
             return copy.unpacked(words[b"/FontFile2"], 1_000_000)
     raise AssertionError
 
@@ -133,10 +134,20 @@ def test_the_map_of_a_font_must_be_whole() -> None:
     assert not is_shown(page(signs[: len(signs) // 2]))
 
 
+@pytest.mark.covers("FR-22")
+def test_a_font_that_stands_in_the_list_itself_is_checked_too() -> None:
+    """Some programs give it no number of its own."""
+
+    font = f"<< /Type /Font /BaseFont /AAAAAA+T#45ST {SIMPLE} >>".encode()
+    for file, good in ((PACKED, True), (b"TEST" * 99, False)):
+        assert is_shown(written(SIMPLE, file).replace(b"/F 3 0 R", b"/F " + font, 1)) == good
+
+
 def test_a_font_without_a_file_is_no_fault() -> None:
     """Many good files name only a font that each reader has."""
     assert is_shown(written(SIMPLE, names=""))
     assert is_shown(written(SIMPLE + " /ToUnicode 20 0 R", PACKED))  # only for the text
+    assert is_shown(pdf(b"BT /Helv 90 Tf 50 500 Td (TEST) Tj ET"))  # PDFium takes the right one
 
 
 # --- Pictures. PDFium fills the missing rows with 0
@@ -291,6 +302,9 @@ def test_the_rows_of_each_kind_of_colour_are_counted(space: str, ahead: bool) ->
 def test_a_jpeg_with_other_bytes_before_it_is_shown() -> None:
     assert is_shown(alone(scan("DCTDecode", b"\r\n\0" + SCANS["DCTDecode"])))
     assert not is_shown(alone(scan("DCTDecode", b"\r\n\0")))
+    # The text form has no end, but the JPEG has one.
+    text_form = scan("DCTDecode", SCANS["DCTDecode"].hex().encode())
+    assert is_shown(alone(text_form.replace(b"/DCTDecode", b"[/ASCIIHexDecode /DCTDecode]")))
 
 
 @pytest.mark.covers("NFR-24")
@@ -299,7 +313,8 @@ def test_a_false_head_in_a_jpeg_2000_does_not_hide_its_size(
 ) -> None:
     data = SCANS["JPXDecode"]
     false = b"\xff\x4f\xff\x51" + bytes(4) + struct.pack(">IIII", 1, 1, 0, 0)
-    boxed = data[:12] + struct.pack(">I4s", len(false) + 8, b"free") + false + data[12:]
+    at = 12 + int.from_bytes(data[12:16])  # behind the two boxes that must be the first
+    boxed = data[:at] + struct.pack(">I4s", len(false) + 8, b"free") + false + data[at:]
     assert load_sheet._size_of_jpx(data) == load_sheet._size_of_jpx(boxed) == (SIDE, SIDE)
     assert is_shown(alone(scan("JPXDecode", boxed)))
     alone_in_file = data[data.index(false[:4]) :]
@@ -316,7 +331,7 @@ def test_a_part_that_makes_no_object_on_the_test_page_is_lost() -> None:
     def look(kind: str) -> None:
         file = io.BytesIO()
         PdfDocument(written(kind, PACKED)).save(file)
-        load_sheet.check(PdfCopy(file.getvalue()), [Ref(6)], {Ref(3): True})
+        load_sheet.check(PdfCopy(file.getvalue()), [Ref(6)], {b"3 0 R": True})
 
     look(COMPOSED)
     with pytest.raises(Broken):

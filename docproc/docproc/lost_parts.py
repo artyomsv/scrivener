@@ -12,8 +12,8 @@ from typing import NamedTuple
 from pypdfium2 import PdfDocument
 from pypdfium2 import raw as pdfium
 
-from docproc import load_sheet
-from docproc.pdf_copy import MAX_CONTENT, Broken, PdfCopy, Ref, Value, names_in
+from docproc import load_sheet, pdf_copy
+from docproc.pdf_copy import Broken, PdfCopy, Ref, Value, names_in, written
 
 MAX_PARTS = 20_000
 # PDFium draws no form that is deeper than this, and says nothing.
@@ -22,6 +22,10 @@ _FONT_FILES = (b"/FontFile", b"/FontFile2", b"/FontFile3")
 _FONT_MAPS = (b"/Encoding", b"/CIDToGIDMap")
 # PDFium draws nothing for these when they have no look. For the others it makes one.
 _NEEDS_A_LOOK = frozenset([b"/Stamp", b"/Line", b"/Polygon", b"/PolyLine"])
+# The bits of a note that nobody sees on a screen.
+_HIDDEN = 2 | 32
+# PDFium takes Helvetica for a font that no list has. Some programs that fill in forms rely on this.
+_HELVETICA = frozenset([b"/Helv", b"/Helvetica"])
 _NO_VALUE = (None, b"null", b"(", b"<>", b"/Off")
 
 
@@ -48,15 +52,15 @@ class _Lists(NamedTuple):
 class _Parts:
     """Follows the page without recursion. "pictures" holds each picture once, also the masks.
 
-    "fonts" says for each font if it names a file with its letters.
+    "fonts" has each font as a PDF writes it, and says if it names a file with its letters.
     """
 
     def __init__(self, copy: PdfCopy, page: int, pages: int) -> None:
         self.pictures: dict[Ref, None] = {}
-        self.fonts: dict[Ref, bool] = {}
+        self.fonts: dict[bytes, bool] = {}
         self.has_inner_pictures = False
         self._copy = copy
-        self._room = MAX_CONTENT
+        self._room = pdf_copy.MAX_CONTENT
         self._seen: set[Value] = set()
         self._todo: list[tuple[bytes, _Lists, int]] = []
         self._page(*self._leaf(page, pages))
@@ -97,6 +101,8 @@ class _Parts:
             self._note(self._copy.words(self._there(note)), lists)
 
     def _note(self, note: dict[bytes, Value], lists: _Lists) -> None:
+        if self._copy.number(note.get(b"/F", b"0")) & _HIDDEN:
+            return
         look = self._there(self._copy.words(self._there(note.get(b"/AP"))).get(b"/N"))
         if self._copy.is_stream(look):
             self._part(look, lists, 0)
@@ -150,7 +156,7 @@ class _Parts:
         def used(kind: bytes) -> Iterator[Value]:
             whose = page if self._copy.get(own.get(kind)) in (None, b"null") else own
             entries = self._copy.words(whose.get(kind))
-            if drawn[kind] - entries.keys():
+            if drawn[kind] - entries.keys() - _HELVETICA:
                 raise Broken
             return (self._there(entries[name]) for name in names & entries.keys())
 
@@ -177,7 +183,7 @@ class _Parts:
             for letter in self._copy.words(self._there(font.get(b"/CharProcs"))).values():
                 self._part(letter, _Lists(own, own), depth + 1)
             return
-        if value in self.fonts:
+        if written(value) in self.fonts:
             return
         inner = self._copy.items(self._there(font.get(b"/DescendantFonts")))
         parts = [font, *(self._copy.words(self._there(one)) for one in inner)]
@@ -190,10 +196,7 @@ class _Parts:
         maps = [part[name] for part in parts for name in _FONT_MAPS if name in part]
         for one in files + [one for one in maps if self._copy.is_stream(one)]:
             self._content(one)
-        if isinstance(value, Ref):
-            self.fonts[value] = bool(files)
-        elif files:  # It has no number, so the test page cannot name it.
-            raise Broken
+        self.fonts[written(value)] = bool(files)
 
     def _object(self, value: Value, lists: _Lists, depth: int) -> None:
         kind = self._copy.get(self._copy.words(value).get(b"/Subtype"))
