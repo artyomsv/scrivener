@@ -56,6 +56,10 @@ async function warn(
   await expect(page.getByRole("alertdialog")).toBeVisible();
 }
 
+function isInert(part: Locator): Promise<boolean> {
+  return part.evaluate((element) => element.closest("[inert]") !== null);
+}
+
 /** Escape and "Stay open" close only the warning. What is below stays, and it has the focus again. */
 async function expectAbove(
   page: Page,
@@ -64,12 +68,12 @@ async function expectAbove(
   focused: Locator,
 ): Promise<void> {
   await warn(page, vault);
-  // Below the warning, nothing is there for a screen reader.
-  await expect(below).toHaveCount(0);
+  // The page stays below the warning, and nobody can reach it.
+  await expect.poll(() => isInert(below)).toBe(true);
   expect(await axeFaults(page)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(warning(page)).toHaveCount(0);
-  await expect(below).toBeVisible();
+  expect(await isInert(below)).toBe(false);
   await expect(focused).toBeFocused();
 
   const before = vault.activities;
@@ -100,7 +104,7 @@ test(
 );
 
 test(
-  "the warning opens above the form for a name, and the typed name stays",
+  "T-A11-06 the warning opens above the form for a name, and the typed name stays",
   TAGS,
   async ({ page }) => {
     const { service, vault } = await openList(page);
@@ -120,7 +124,7 @@ test(
 );
 
 test(
-  "the warning opens above the question before a deletion, and nothing is deleted",
+  "T-A11-06 the warning opens above the question before a deletion, and nothing is deleted",
   TAGS,
   async ({ page }) => {
     const { service, vault } = await openList(page);
@@ -159,7 +163,7 @@ test(
 
     // The service would refuse the file of the old session at its end, and that would lock the page.
     await warn(page, vault, 115);
-    await page
+    await warning(page, "Your session ends soon")
       .getByRole("button", { name: "Unlock again now", exact: true })
       .click();
     service.ways.delete(FILE);
