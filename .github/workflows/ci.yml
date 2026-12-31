@@ -142,6 +142,9 @@ jobs:
       - name: The check of the parts of java-services finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec ci/java-services.test.mjs
+      - name: The check of the parts of the browser tests finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec ci/browser-set.test.mjs
       - name: Format, lint and wrapper check find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-static-scripts.sh

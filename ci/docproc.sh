@@ -36,6 +36,48 @@ make_java() { # sets the places of the Java programs
   gateway=$PWD/gateway/build/install/gateway/lib
 }
 
+# In one container the tests use only one core, and all other checks of the machine end long before them. So
+# two containers run them at the same time. The first one runs these files, the second one all others.
+# About half of the 330 seconds that all tests need one after the other (31.12.2026).
+first_half=(tests/test_page_image.py tests/test_hostile_page.py tests/test_ocr.py)
+
+results() { # number of tests, log... True when the logs have so many green tests together
+  local all=$1 log passed sum=0
+  shift
+  for log in "$@"; do
+    passed=$(sed -nE 's/^=+ ([0-9]+) passed in .*/\1/p' "$log")
+    [[ -n $passed ]] || return 1
+    sum=$((sum + passed))
+  done
+  [[ $sum -eq $all ]]
+}
+
+test_halves() {
+  local ignored=(--ignore=tests/test_official_signatures.py) one=() file running all red=0
+  for file in "${first_half[@]}"; do
+    [[ -f docproc/$file ]] || {
+      echo "docproc: there is no file docproc/$file" >&2
+      exit 1
+    }
+    one+=("$file")
+    ignored+=("--ignore=$file")
+  done
+  in_image -m pytest --collect-only --quiet --ignore=tests/test_official_signatures.py >"$work/all"
+  all=$(sed -nE 's/^([0-9]+) tests collected in .*/\1/p' "$work/all")
+  in_image -m pytest --override-ini=verbosity_test_cases=1 "${one[@]}" >"$work/half-1" 2>&1 &
+  running=$!
+  in_image -m pytest --override-ini=verbosity_test_cases=1 "${ignored[@]}" >"$work/half-2" 2>&1 || red=1
+  wait "$running" || red=1
+  cat "$work/half-1" "$work/half-2"
+  [[ $red -eq 0 ]] || exit 1
+  # A skipped test and one that is in no half are missing here. The control: one half alone is not enough.
+  if [[ -z $all ]] || ! results "$all" "$work/half-1" "$work/half-2" || results "$all" "$work/half-1"; then
+    echo "docproc: the two halves did not run each of the ${all:-?} tests once" >&2
+    exit 1
+  fi
+  echo "ok   the two halves ran all $all tests"
+}
+
 # The tree of the tests in the container is /test. Its program and its schemas are links into the image.
 test_image() {
   local tree=$work/test part place parts=()
@@ -60,7 +102,7 @@ test_image() {
   done
   install_tools "$tree"
   chmod -R a+rX "$tree"
-  in_image -m pytest --override-ini=verbosity_test_cases=1 --ignore=tests/test_official_signatures.py
+  test_halves
   # The control: Docker lays an empty file over one library of Debian. The tests must see it, and for this reason.
   if in_image --volume /dev/null:/usr/lib/x86_64-linux-gnu/libstdc++.so.6:ro -- -m pytest >"$work/log" 2>&1 ||
     ! grep -q 'libstdc++.so.6: file too short' "$work/log"; then
