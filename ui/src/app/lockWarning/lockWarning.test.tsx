@@ -542,8 +542,11 @@ it("an unlock whose new session ends at the same time: the form step ends", asyn
   await open(user(60));
   await goTo(58);
   press(AGAIN);
-  await screen.findByLabelText("Vault code");
+  const code = await screen.findByLabelText("Vault code");
   service.answers["GET /api/me"] = { ...user(60), loginEndsAt: atMinute(60) };
+  act(() => {
+    code.focus();
+  });
   unlock();
   expectLoginEnd(await screen.findByRole("alertdialog", { name: LOGIN }));
   // The field that had the focus is gone. The next key must not meet a button.

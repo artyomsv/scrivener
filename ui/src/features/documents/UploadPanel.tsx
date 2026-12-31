@@ -16,7 +16,7 @@ import { DropArea } from "./DropArea";
 import { checkFiles } from "./fileCheck";
 import { FileRow } from "./FileRow";
 import styles from "./UploadPanel.module.css";
-import type { UnreadUpload } from "./useDeletion";
+import type { DeleteRequest, UnreadUpload } from "./useDeletion";
 
 export interface UploadPanelProps {
   isOpen: boolean;
@@ -30,9 +30,15 @@ export interface UploadPanelProps {
    * Opens D-DELETE for a stored file. The panel has only the ID of its upload, so the dialog reads what
    * would go.
    *
-   * @param onGone the upload is gone: its row goes, and the focus gets a place
+   * @param after what the panel does when the upload is gone: first its row goes, and after the dialog the
+   *     focus gets a place
    */
-  onDelete?: ((target: UnreadUpload, onGone: () => void) => void) | undefined;
+  onDelete?:
+    | ((
+        target: UnreadUpload,
+        after: Pick<DeleteRequest, "onDeleted" | "onGone">,
+      ) => void)
+    | undefined;
 }
 
 function SumLine({ files }: { files: readonly PendingFile[] }): ReactElement {
@@ -140,19 +146,29 @@ export function UploadPanel({
   const { nothing, choose, onNothing } = choice ?? own;
   const list = useRef<HTMLUListElement>(null);
 
+  /** The button of the row is gone, and the focus must not go to the start of the page. */
+  function focusList(): void {
+    list.current?.focus();
+  }
+
   function remove(id: string): void {
     removeFile(id);
-    // The button is gone, and the focus must not go to the start of the page.
-    list.current?.focus();
+    focusList();
   }
 
   /** Undefined: the page has no dialog, so no row offers "Delete". */
   const ask =
     onDelete &&
     (({ id, file, uploadId = "" }: PendingFile): void => {
-      onDelete({ kind: "unread", id: uploadId, name: file.name }, () => {
-        remove(id);
-      });
+      onDelete(
+        { kind: "unread", id: uploadId, name: file.name },
+        {
+          onDeleted: () => {
+            removeFile(id);
+          },
+          onGone: focusList,
+        },
+      );
     });
 
   return (
