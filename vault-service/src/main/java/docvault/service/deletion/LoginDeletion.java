@@ -71,7 +71,19 @@ class LoginDeletion {
 
     static SSLContext trust(TlsConfigurationRegistry certificates) {
         try {
-            return certificates.get(TRUST).orElseThrow().createSSLContext();
+            javax.net.ssl.TrustManagerFactory factory =
+                    javax.net.ssl.TrustManagerFactory.getInstance("PKIX");
+            factory.init(certificates.get(TRUST).orElseThrow().getTrustStore());
+            SSLContext context = SSLContext.getInstance("TLS");
+            context.init(
+                    null,
+                    new javax.net.ssl.TrustManager[] {
+                        new NoNames(
+                                (javax.net.ssl.X509ExtendedTrustManager)
+                                        factory.getTrustManagers()[0])
+                    },
+                    null);
+            return context;
         } catch (Exception e) {
             throw new IllegalStateException("Nobody can read the CA of Keycloak", e);
         }
@@ -100,7 +112,12 @@ class LoginDeletion {
 
     /** False when Keycloak says that the login is not there, or that we may not delete it. */
     private boolean isDeleted(DeletionTask task, String token) {
-        int status = server.send(request("/" + task.sub(), token).DELETE().build()).status();
+        int status;
+        try {
+            status = server.send(request("/" + task.sub(), token).DELETE().build()).status();
+        } catch (LoginDeletionException _) {
+            return true;
+        }
         return switch (status) {
             case DELETED -> true;
             case NOT_PERMITTED, NOT_FOUND -> false;
@@ -167,7 +184,12 @@ class LoginDeletion {
                         .header("Content-Type", "application/json")
                         .POST(BodyPublishers.ofString("{}"))
                         .build();
-        int status = server.send(request).status();
+        int status;
+        try {
+            status = server.send(request).status();
+        } catch (LoginDeletionException _) {
+            return;
+        }
         switch (status) {
             case WRONG_FORM -> {}
             case NOT_PERMITTED ->

@@ -40,7 +40,7 @@ public class AccountsSecret {
     byte[] bytes() {
         byte[] found = read();
         if (found.length == 0) {
-            throw new LoginDeletionException(LoginDeletionFault.SECRET_NOT_VALID);
+            throw new IllegalStateException("the file has changed after the start check");
         }
         return found;
     }
