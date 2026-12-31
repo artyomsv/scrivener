@@ -16,9 +16,8 @@ export function PublicHeader(): ReactElement {
       <div className={styles["controls"]}>
         <Link href="/privacy">{text("page.privacy.title")}</Link>
         {buttons}
+        {problem}
       </div>
-      {/* Not in the controls: they would move away under the finger. */}
-      {problem}
     </header>
   );
 }
