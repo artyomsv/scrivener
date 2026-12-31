@@ -9,7 +9,10 @@ export interface LoadedShell {
   isMissing?: true;
 }
 
-/** Then a file that hangs counts as missing. Else the page would load for ever, without "Lock now". */
+/**
+ * From the start of the load. Then a file that hangs counts as missing, and also one that is only very slow.
+ * Else the page would load for ever, without "Lock now".
+ */
 const LIMIT_MS = 30_000;
 
 let loaded: LoadedShell = {};

@@ -8,7 +8,7 @@ vi.mock(import("./shellParts"), async (importOriginal) => {
   return importOriginal();
 });
 
-it("a file that hangs counts as missing after 30 seconds, and a late one still helps", async () => {
+it("a file that hangs counts as missing after 30 seconds, and the hook still gives a late one", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const { result } = renderHook(() => useLoadedShell(true));
   act(() => {
