@@ -9,11 +9,13 @@ import java.io.OutputStream;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.RepeatedTest;
 
 /** Each kind of write waits for the thread of the connection (docs/spec/05, section 4). */
 @Covers("NFR-24")
 class PacedOutputTest {
+
+    private static final int REPEATS = 100;
 
     private final Vertx vertx = Vertx.vertx();
     private final AtomicInteger taken = new AtomicInteger();
@@ -23,17 +25,17 @@ class PacedOutputTest {
         vertx.close().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
     }
 
-    @Test
+    @RepeatedTest(REPEATS)
     void aPartIsTakenWhenItsWriteEnds() throws Exception {
         assertEquals(3, takenAfter(answer -> answer.write(new byte[5], 1, 3)));
     }
 
-    @Test
+    @RepeatedTest(REPEATS)
     void aWholeArrayIsTakenWhenItsWriteEnds() throws Exception {
         assertEquals(5, takenAfter(answer -> answer.write(new byte[5])));
     }
 
-    @Test
+    @RepeatedTest(REPEATS)
     void aSingleByteIsTakenWhenItsWriteEnds() throws Exception {
         assertEquals(1, takenAfter(answer -> answer.write(7)));
     }
