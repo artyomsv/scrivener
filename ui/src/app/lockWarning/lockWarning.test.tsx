@@ -10,6 +10,7 @@ import { makeQueryClient } from "../../api/queryClient";
 import { makePageExit, PageExitContext } from "../../design/forms/pageExit";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import type { Language } from "../../i18n/language";
+import { noteServerTime } from "../../api/serverClock";
 import { endPageLock } from "../../session/lockedPage";
 import {
   LOST,
@@ -136,6 +137,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: 0 });
+  noteServerTime(new Date().toUTCString());
   startService();
   endPageLock();
   lockNow.mockReset();
@@ -339,9 +341,42 @@ it("an answer that sets the clock back a little does not open it a second time",
   await open();
   await goTo(13);
   const before = dialog();
-  vi.setSystemTime(13 * MINUTE - 900);
+  noteServerTime(new Date(13 * MINUTE - 1_000).toUTCString());
   await tell({ ...user(15), roles: ["operator"] });
   expect(dialog()).toBe(before);
+});
+
+it("opens within a second after a sleep, in which the timers stood still", async () => {
+  await open();
+  await goTo(12);
+  vi.setSystemTime(13.5 * MINUTE);
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(dialog()?.textContent).toContain("in 2 minutes, because");
+});
+
+it("goes away when an answer says that the clock of the device was wrong", async () => {
+  await open();
+  await goTo(5);
+  noteServerTime(new Date().toUTCString());
+  vi.setSystemTime(14 * MINUTE);
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(dialog()).not.toBeNull();
+  noteServerTime(new Date(5 * MINUTE).toUTCString());
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(dialog()).toBeNull();
+  // The end is 15:00, and it opens at the right time.
+  await act(() => vi.advanceTimersByTimeAsync(7.9 * MINUTE));
+  expect(dialog()).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(0.1 * MINUTE));
+  expect(dialog()).not.toBeNull();
+});
+
+it("is not there after the end: then nobody knows that the vault is open", async () => {
+  await open();
+  await goTo(14.9);
+  expect(dialog()).not.toBeNull();
+  await goTo(15);
+  expect(dialog()).toBeNull();
 });
 
 it("at the total end only a new unlock helps, and the page keeps its input", async () => {

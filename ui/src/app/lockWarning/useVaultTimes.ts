@@ -6,37 +6,51 @@ import { endOf } from "../vaultTimes";
 
 const MINUTE = 60_000;
 
+/** The clock of the server comes in full seconds, so it can step back a little with an answer. */
+const STEP_BACK = 2_000;
+
+/** A timer stands still while the device sleeps, and an answer can correct the clock. */
+const LONGEST_WAIT = 1_000;
+
 interface MinuteClock {
   now: () => number | undefined;
   watch: (tell: () => void) => () => void;
 }
 
-/** Counts the minutes until one end. */
+/** Counts the minutes until one end. Undefined after it: then nobody knows that the vault is open. */
 function minutesUntil(end: number | undefined): MinuteClock {
-  // The clock of the server comes in full seconds, so it can step back a little with an answer. Without
-  // this, the warning could go away and come again.
-  let least = Infinity;
+  let shown: number | undefined;
 
   function now(): number | undefined {
-    if (end === undefined) return undefined;
-    const minutes = Math.ceil((end - serverNow()) / MINUTE);
-    least = Math.max(0, Math.min(least, minutes));
-    return least;
+    const left = end === undefined ? 0 : end - serverNow();
+    if (left <= 0) return undefined;
+    const minutes = Math.ceil(left / MINUTE);
+    // A small step back must not close the warning and open it again. After a longer one, the clock was wrong
+    // before and is right now.
+    if (
+      shown === undefined ||
+      minutes < shown ||
+      left > shown * MINUTE + STEP_BACK
+    ) {
+      shown = minutes;
+    }
+    return shown;
   }
 
   function watch(tell: () => void): () => void {
     if (end === undefined) return () => undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const last = end;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     function look(): void {
       clearTimeout(timer);
       tell();
-      const left = last - serverNow();
-      if (left <= 0) return;
-      const next = left % MINUTE;
-      timer = setTimeout(look, next === 0 ? MINUTE : next);
+      const next = (last - serverNow()) % MINUTE;
+      timer = setTimeout(
+        look,
+        next > 0 ? Math.min(next, LONGEST_WAIT) : LONGEST_WAIT,
+      );
     }
-    // A timer stands still while the device sleeps.
+    // A tab that was hidden.
     document.addEventListener("visibilitychange", look);
     look();
     return () => {
@@ -48,7 +62,7 @@ function minutesUntil(end: number | undefined): MinuteClock {
   return { now, watch };
 }
 
-/** Undefined without an open vault. It changes once a minute, and with each new end. */
+/** Undefined without an open vault and after its end. It changes once a minute, and with each new end. */
 export function useVaultTimes(user: Me | undefined): VaultTimes | undefined {
   const { idleEndsAt: idleEnd, totalEndsAt: totalEnd } = user ?? {};
   const end = user === undefined ? undefined : endOf(user);
