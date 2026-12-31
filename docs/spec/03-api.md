@@ -240,7 +240,7 @@ interface PublicConfig {
   appName: string; languages: ('de' | 'en')[]; version: string;    // version: of the release (11, section 11.4)
   features: string[];                               // names of the flags that are on
   limits: { fileBytes: number; filePages: number; filesPerUpload: number; parallelUploads: number;
-            idleSeconds: number; totalSeconds: number; warningSeconds: number };
+            idleSeconds: number; totalSeconds: number; warningSeconds: number };   // totalSeconds: no page reads it yet
 }
 interface Me {
   appState: 'ANONYMOUS' | 'NO_VAULT' | 'SETUP' | 'LOCKED' | 'OPEN' | 'CLOSING';
@@ -284,6 +284,8 @@ interface SessionView {
   startedAt: Instant; lastActiveAt: Instant; idleEndsAt: Instant; totalEndsAt: Instant;
 }
 ```
+
+`limits.totalSeconds` of `GET /api/public-config` has no reader in the product. Each page takes the real end from `totalEndsAt`. The field stays: this answer gets only additions (section 17), and a page that is open during an update can still read it.
 
 `loginMark` tells the page if this is still the login that it knows. It is made of SHA-256 over the text `docvault login mark v1`, the `sub` and the `sid`, with one zero byte between them: the first 16 bytes, base64url. It needs no key, because the `sid` of Keycloak is random. A renewal of the token and a fresh login (01, section 12.2) keep the `sid`, so they keep the mark. Another login or another person has another mark. The `sub` and the `sid` themselves never go to the page. The mark opens nothing. It is in no log, no table, no address and no storage of the browser: the page compares it only in memory.
 

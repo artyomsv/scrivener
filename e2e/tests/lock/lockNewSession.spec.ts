@@ -7,23 +7,55 @@ import { codeField, enterTestCode } from "../unlock/unlock.ts";
 import { comeBack, expectNowhere, OpenVault, warning } from "./lock.ts";
 
 // The time between a new unlock and the answer of GET /api/me (part 08, section 4). The old end passes in it.
+// From 2 seconds before the old end, the clock of the page moves only when the test says so. So a slow machine
+// cannot let the old end or the 5 seconds pass too early, and no test waits for real time.
 
 const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06"] };
 const NAME = "TEST-Brief";
 /** The page waits so long for the ends of the new session. */
 const LONGEST_WAIT = 5_000;
 
+/** The person comes back so long before the end. A slow machine has this time for the form. */
+const TIME_FOR_THE_FORM = 60;
+/** The unlock comes so long before the old end. */
+const BEFORE_THE_END = 2_000;
+
 interface Unlocked {
   field: Locator;
   oldEnd: number;
-  /** When the service had said "yes" at the latest. */
+  /** When the page had heard the "yes" at the latest, on its own clock. */
   openedAt: number;
   /** GET /api/me and the polls answer only after it. */
   answer: () => void;
 }
 
+const timeOf = (page: Page) => page.evaluate(() => Date.now());
+
+/** One millisecond, because a part of the page waits for a timer of 0 ms before it shows something new. */
+const tick = (page: Page) => page.clock.runFor(1);
+
+/** The clock of the page goes to this time, and the page shows what it makes of it. */
+async function goTo(page: Page, time: number): Promise<void> {
+  await page.clock.runFor(time - (await timeOf(page)));
+  for (let turn = 0; turn < 10; turn += 1) await tick(page);
+}
+
+/** For something that comes without a wait of the page. Its clock moves by less than half a second. */
+async function soon(page: Page, isThere: () => unknown): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await tick(page);
+        return isThere();
+      },
+      { timeout: 20_000, intervals: [50] },
+    )
+    .toBe(true);
+}
+
 /** A name is typed, and 2 seconds before the old end the service makes a new session. */
 async function unlockLate(page: Page): Promise<Unlocked> {
+  await page.clock.install();
   const paths = new VaultPaths();
   paths.save("ACTIVE");
   await paths.start(page);
@@ -39,30 +71,38 @@ async function unlockLate(page: Page): Promise<Unlocked> {
   await expect.poll(() => vault.activities).toBeGreaterThan(0);
 
   vault.locksAtEnd = true;
-  vault.endIn(11, 11);
+  vault.endIn(TIME_FOR_THE_FORM, TIME_FOR_THE_FORM);
   const oldEnd = Date.parse(vault.idleEnd ?? "");
   await comeBack(page);
-  const hold = Promise.withResolvers<undefined>();
-  await page
-    .context()
-    .route("**/api/vault/checks/*/unlock-key", async (route) => {
-      await expect
-        .poll(() => Date.now(), { timeout: 20_000, intervals: [100] })
-        .toBeGreaterThan(oldEnd - 2_000);
-      vault.questions = hold.promise;
-      vault.endIn(900);
-      await route.fallback();
-    });
   await warning(page, "Your session ends soon")
     .getByRole("button", { name: "Unlock again now", exact: true })
     .click();
-  const opened = page.waitForResponse("**/api/vault/checks/*/unlock-key", {
-    timeout: 25_000,
+  await expect(codeField(page)).toBeVisible();
+
+  // Near the end the page asks once more. This question must not be the one after the unlock.
+  const lastQuestion = page.waitForResponse("**/api/me");
+  await page.clock.pauseAt(oldEnd - BEFORE_THE_END);
+  await lastQuestion;
+  vault.pass((oldEnd - BEFORE_THE_END - vault.now()) / 1000);
+
+  const hold = Promise.withResolvers<undefined>();
+  let isOpened = false;
+  let isAsked = false;
+  await page
+    .context()
+    .route("**/api/vault/checks/*/unlock-key", async (route) => {
+      vault.questions = hold.promise;
+      vault.endIn(900);
+      isOpened = true;
+      await route.fallback();
+    });
+  page.on("request", (request) => {
+    if (isOpened && request.url().endsWith("/api/me")) isAsked = true;
   });
   await enterTestCode(codeField(page));
-  await opened;
-  const openedAt = Date.now();
-  expect(openedAt).toBeLessThan(oldEnd);
+  await soon(page, () => isAsked);
+  const openedAt = await timeOf(page);
+  expect(openedAt).toBeLessThan(oldEnd - 1_000);
   return {
     field,
     oldEnd,
@@ -73,14 +113,10 @@ async function unlockLate(page: Page): Promise<Unlocked> {
   };
 }
 
-async function waitUntil(time: number): Promise<void> {
-  await expect
-    .poll(() => Date.now(), { timeout: 10_000, intervals: [50] })
-    .toBeGreaterThan(time);
-}
-
-async function expectLocked(page: Page, timeout: number): Promise<void> {
-  await expect(page).toHaveURL(/\/unlock$/, { timeout });
+/** The clock runs again: a text for a screen reader goes away after some seconds. */
+async function expectLocked(page: Page): Promise<void> {
+  await page.clock.resume();
+  await expect(page).toHaveURL(/\/unlock$/);
   await expect(page.getByRole("textbox", { name: /^Name/ })).toHaveCount(0);
   await expectNowhere(page, NAME);
 }
@@ -97,16 +133,19 @@ test(
   async ({ page }) => {
     test.setTimeout(60_000);
     const { field, oldEnd, answer } = await unlockLate(page);
-    await waitUntil(oldEnd + 1_000);
+    await goTo(page, oldEnd + 1_000);
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(field).toHaveValue("CANARY-typed");
     await expect(page).toHaveURL(/\/documents$/);
 
     answer();
-    await expect(page.getByRole("banner")).toContainText(
-      "Locks in 15 minutes if you do nothing",
+    const banner = page.getByRole("banner");
+    await soon(page, async () =>
+      (await banner.innerText()).includes(
+        "Locks in 15 minutes if you do nothing",
+      ),
     );
-    await waitUntil(oldEnd + LONGEST_WAIT + 1_000);
+    await goTo(page, oldEnd + LONGEST_WAIT + 1_000);
     await expect(field).toHaveValue("CANARY-typed");
     await expect(page).toHaveURL(/\/documents$/);
   },
@@ -117,11 +156,12 @@ test(
   TAGS,
   async ({ page, context }) => {
     test.setTimeout(60_000);
-    const { field, oldEnd, openedAt, answer } = await unlockLate(page);
-    await waitUntil(oldEnd + 500);
+    const { field, openedAt, answer } = await unlockLate(page);
+    await goTo(page, openedAt + LONGEST_WAIT - 500);
     await expect(field).toHaveValue("CANARY-typed");
-    // The page looks once in a second, and this test needs some time too.
-    await expectLocked(page, openedAt + LONGEST_WAIT + 2_000 - Date.now());
+    await goTo(page, openedAt + LONGEST_WAIT);
+    await expect(field).toHaveCount(0);
+    await expectLocked(page);
     await end(context, answer);
   },
 );
@@ -132,7 +172,7 @@ test(
   async ({ page, context }) => {
     test.setTimeout(60_000);
     const { field, openedAt, oldEnd, answer } = await unlockLate(page);
-    await waitUntil(oldEnd);
+    await goTo(page, oldEnd + 100);
     await expect(field).toHaveValue("CANARY-typed");
     // The message that "Lock now" of another tab sends.
     await page.evaluate(() => {
@@ -140,13 +180,13 @@ test(
       otherTab.postMessage({ type: "locked" });
       otherTab.close();
     });
-    await expect(field).toHaveCount(0, { timeout: 1_000 });
-    expect(Date.now()).toBeLessThan(openedAt + LONGEST_WAIT);
+    await soon(page, async () => (await field.count()) === 0);
+    expect(await timeOf(page)).toBeLessThan(oldEnd + 1_000);
     // The service still says that the vault is open. The lock wins.
     answer();
-    await expectLocked(page, 5_000);
-    await waitUntil(openedAt + LONGEST_WAIT + 1_000);
-    await expect(page).toHaveURL(/\/unlock$/);
+    await goTo(page, openedAt + LONGEST_WAIT + 1_000);
+    await expect(field).toHaveCount(0);
+    await expectLocked(page);
     await end(context, answer);
   },
 );

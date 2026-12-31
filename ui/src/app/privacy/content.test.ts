@@ -68,11 +68,87 @@ it("only these facts are true today", () => {
     "stored_account",
     "stored_cookie",
     "stored_browser",
+    "stored_keys",
+    "stored_sessions",
+    "stored_files",
+    "stored_sizes",
+    "stored_log",
+    "stored_deletions",
+    "stored_requests",
+    "stored_backups",
     "read_login",
     "read_times",
+    "read_files",
+    "read_sizes",
     "kept_account",
     "kept_events",
+    "kept_files",
+    "kept_backups",
+    "kept_log",
+    "kept_deletions",
+    "kept_sessions",
+    "kept_requests",
+    "right_files",
+    "right_rename",
+    "right_delete_document",
   ]);
+});
+
+/** Each record of architecture.md 4.9 and the row of the page that names it. */
+const ROW_OF: Record<string, string> = {
+  User: "stored_account",
+  Vault: "stored_account",
+  "Unlock method": "stored_keys",
+  "Old vault key, key change": "stored_keys",
+  "Data key": "stored_sizes",
+  "Vault session": "stored_sessions",
+  "Unlock check": "stored_requests",
+  "Stored object": "stored_sizes",
+  Upload: "stored_files",
+  "Page set": "stored_texts",
+  Document: "stored_files",
+  "Value set": "stored_texts",
+  "Split plan": "stored_texts",
+  "Search index": "stored_texts",
+  Job: "stored_jobs",
+  "Job attempt": "stored_jobs",
+  "Job result": "stored_jobs",
+  Consent: "stored_ai",
+  "AI use": "stored_ai",
+  "Agent run": "stored_questions",
+  "Proposal, open question": "stored_questions",
+  "Period (a year)": "stored_years",
+  Return: "stored_years",
+  "Frozen return": "stored_years",
+  "Deletion task": "stored_deletions",
+  "Idempotency key": "stored_requests",
+  "Access log": "stored_log",
+  "Login account (Keycloak)": "stored_login",
+};
+
+/** Records without a row, each with its reason. */
+const NO_ROW: Record<string, string> = {
+  "Mail queue (later)": "No table yet, and the app sends no mail",
+  Installation: "Belongs to the installation and to no person",
+  "File without a row": "A random name that leads to no person",
+  "Runner state": "Belongs to a machine",
+  Corpus: "Public sources, and the names of its editors are for the operator",
+};
+
+// T-ARC-11 compares the same list with the database. So a new table makes this test red until the page has
+// its row, or this file has the reason why not.
+it("each record of the list of readable data has its row on the page", () => {
+  const section = read("docs/architecture.md")
+    .split("## 4.9 ")[1]
+    ?.split("\n## ")[0];
+  const records = [
+    ...(section ?? "").matchAll(/^\| (?!Record )([^|]+) \|/gm),
+  ].map((match) => (match[1] ?? "").replace(/ \(one record .*\)$/, ""));
+  expect(records.toSorted()).toEqual(
+    [...Object.keys(ROW_OF), ...Object.keys(NO_ROW)].toSorted(),
+  );
+  const rows = STORED.map(({ id }) => id);
+  expect(Object.values(ROW_OF).filter((id) => !rows.includes(id))).toEqual([]);
 });
 
 it("each fact has its texts", () => {

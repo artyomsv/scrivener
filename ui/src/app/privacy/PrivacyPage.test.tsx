@@ -56,9 +56,16 @@ it("marks each row of the tables", async () => {
     .slice(1)
     .map((row) => within(row).getAllByRole("cell").at(-1)?.textContent);
   expect(states).toEqual([
-    ...Array.from({ length: 6 }, () => "True today"),
+    ...Array.from({ length: 14 }, () => "True today"),
     ...Array.from({ length: 5 }, () => "Planned"),
   ]);
+});
+
+it("does not call a danger of today planned", async () => {
+  await show();
+  const danger = screen.getByText(/^The server and the AI provider read text/);
+  expect(danger.textContent).not.toContain("Planned");
+  expect(document.body.textContent).not.toMatch(/cannot (store|open)/);
 });
 
 it("a link of the contents moves the focus and keeps the address", async () => {

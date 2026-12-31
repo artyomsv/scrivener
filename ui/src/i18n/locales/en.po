@@ -1002,7 +1002,7 @@ msgstr "Your login ends soon"
 
 #. js-lingui-explicit-id
 msgid "warning.login_help"
-msgstr "It ends at {time}, in {minutes, plural, one {# minute} other {# minutes}}, because your login ends then. A new unlock gives no more time. After that, log in again."
+msgstr "Your vault locks at {time}, in {minutes, plural, one {# minute} other {# minutes}}, because your login ends then. A new unlock gives no more time. After that, log in again."
 
 #. js-lingui-explicit-id
 msgid "warning.unsaved"
@@ -1122,7 +1122,7 @@ msgstr "On this page"
 
 #. js-lingui-explicit-id
 msgid "privacy.promises_intro"
-msgstr "The finished app keeps these promises. Today it cannot store a document or open a vault."
+msgstr "We build the app so that these sentences are true. One proof is still missing: the test that tries to open a stolen copy with all passwords of the server."
 
 #. js-lingui-explicit-id
 msgid "privacy.planned"
@@ -1186,7 +1186,7 @@ msgstr "Your account in the app"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_account_how"
-msgstr "Readable: the ID of your login, a random ID, your language, the state and the times of the account"
+msgstr "Readable: the ID of your login, a random ID, your language, the state and the times of your account and of your vault"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_browser"
@@ -1195,14 +1195,6 @@ msgstr "Your theme, your language and the page that you wanted to open"
 #. js-lingui-explicit-id
 msgid "privacy.stored_browser_how"
 msgstr "Readable, only in this browser"
-
-#. js-lingui-explicit-id
-msgid "privacy.stored_documents"
-msgstr "Your files, their text and their values"
-
-#. js-lingui-explicit-id
-msgid "privacy.stored_documents_how"
-msgstr "Locked with your key"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_questions"
@@ -1214,11 +1206,11 @@ msgstr "Locked with your key"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_sizes"
-msgstr "Number, size and time of files"
+msgstr "Number, size, state and times of files"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_sizes_how"
-msgstr "Readable, because the app needs them to work"
+msgstr "Readable, because the app needs them to work. The size is rounded up"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_log"
@@ -1226,7 +1218,7 @@ msgstr "Access log"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_log_how"
-msgstr "Readable, with a random ID and without your name"
+msgstr "Readable, without your name. It holds a random ID, and your account links this ID to you"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_backups"
@@ -1234,7 +1226,7 @@ msgstr "Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_backups_how"
-msgstr "As above, for max 35 days"
+msgstr "As above, but without the open vault. The copy of the database is locked once more, with a key of the operator"
 
 #. js-lingui-explicit-id
 msgid "privacy.no_countries"
@@ -1255,10 +1247,6 @@ msgstr "An AI provider"
 #. js-lingui-explicit-id
 msgid "privacy.read_login"
 msgstr "Your name and email"
-
-#. js-lingui-explicit-id
-msgid "privacy.read_documents"
-msgstr "Your papers and values"
 
 #. js-lingui-explicit-id
 msgid "privacy.read_sizes"
@@ -1297,20 +1285,12 @@ msgid "privacy.ai_consent"
 msgstr "No text goes to a provider before you agree. The app also works without AI."
 
 #. js-lingui-explicit-id
-msgid "privacy.kept_documents"
-msgstr "Documents"
-
-#. js-lingui-explicit-id
-msgid "privacy.kept_documents_time"
-msgstr "Until you delete them"
-
-#. js-lingui-explicit-id
 msgid "privacy.kept_log"
 msgstr "Access log"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_log_time"
-msgstr "12 months, also after you delete your account, then without your name"
+msgstr "12 months, when the operator runs the clean-up each day"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_jobs"
@@ -1326,7 +1306,7 @@ msgstr "Backups"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_backups_time"
-msgstr "Max 35 days"
+msgstr "Max 35 days, when the backup job of the operator runs each day. If the job stops, old copies stay until it runs again"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_ai"
@@ -1342,7 +1322,7 @@ msgstr "The technical log of the app holds the time and the kind of each request
 
 #. js-lingui-explicit-id
 msgid "privacy.access_log"
-msgstr "The access log holds the time, the action and the session, for example \"Document opened\". It never holds the name of a document, a search word or an amount. You can read your own log at any time."
+msgstr "The access log holds the time, the action, the session and the random ID of the document, for example \"Document opened\". When you open or download a document, it gets one line for this document, and a new one only after the next unlock. It never holds the name of a document, a search word or an amount."
 
 #. js-lingui-explicit-id
 msgid "privacy.right_see"
@@ -1362,7 +1342,7 @@ msgstr "Take back a consent for AI."
 
 #. js-lingui-explicit-id
 msgid "privacy.right_delete"
-msgstr "Delete one document, one year or your account."
+msgstr "Delete one year or your account."
 
 #. js-lingui-explicit-id
 msgid "privacy.no_contact"
@@ -1374,7 +1354,7 @@ msgstr "Your login on this device"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_cookie_how"
-msgstr "In an encrypted cookie. The logout deletes it"
+msgstr "In an encrypted cookie: your name, your email and the time of the login. The logout deletes it"
 
 #. js-lingui-explicit-id
 msgid "privacy.login_log"
@@ -1427,3 +1407,159 @@ msgstr "Show"
 #. js-lingui-explicit-id
 msgid "action.hide"
 msgstr "Hide"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_sessions"
+msgstr "Your open vault"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_sessions_how"
+msgstr "Readable: the kind of the device and the times. The key of the vault is locked with a secret, and this secret is only in a cookie of your browser"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_keys"
+msgstr "Your vault code and your recovery key"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_keys_how"
+msgstr "The code and the key are not stored. Readable: their kind, their state and their times. The names that you gave them are locked with your key"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_files"
+msgstr "Your files and their names"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_files_how"
+msgstr "Locked with your key"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_texts"
+msgstr "The text and the values of your files"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_texts_how"
+msgstr "Locked with your key"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_years"
+msgstr "Your years and tax returns"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_years_how"
+msgstr "Locked with your key"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_deletions"
+msgstr "What you deleted"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_deletions_how"
+msgstr "Readable: the kind, a random ID and the time. No name of a document"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_requests"
+msgstr "Your last unlocks and orders to the app"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_requests_how"
+msgstr "Readable: the ID of your login, the kind, the result, the time and random IDs. The app needs them to stop wrong tries and to do nothing twice"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_jobs"
+msgstr "Jobs, for example the reading of a file"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_jobs_how"
+msgstr "Readable: the kind, the state, the times and the cost"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_ai"
+msgstr "Your consents for AI and its cost"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_ai_how"
+msgstr "Readable"
+
+#. js-lingui-explicit-id
+msgid "privacy.no_check"
+msgstr "Today the app does not look for viruses in your files, and it does not read their text."
+
+#. js-lingui-explicit-id
+msgid "privacy.read_files"
+msgstr "Your files and their names"
+
+#. js-lingui-explicit-id
+msgid "privacy.read_texts"
+msgstr "The text and the values of your files"
+
+#. js-lingui-explicit-id
+msgid "privacy.while_vault_open"
+msgstr "While your vault is open"
+
+#. js-lingui-explicit-id
+msgid "privacy.reads_today"
+msgstr "Today this is only the server, because the app has no AI provider."
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_sessions"
+msgstr "Your open vault"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_sessions_time"
+msgstr "Until the vault locks"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_requests"
+msgstr "Your last unlocks and orders to the app"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_requests_time"
+msgstr "About 2 days"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_files"
+msgstr "Your files"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_files_time"
+msgstr "Until you delete them. Locked copies stay in the backups for some time"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_texts"
+msgstr "Text, values, questions and answers"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_texts_time"
+msgstr "Until you delete them"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_log_account"
+msgstr "Access log after you delete your account"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_log_account_time"
+msgstr "Still 12 months, then without a link to you"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_deletions"
+msgstr "What you deleted"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_deletions_time"
+msgstr "In the list for a restored backup: about 6 weeks. In the database: the app cannot delete this note yet"
+
+#. js-lingui-explicit-id
+msgid "privacy.access_log_read"
+msgstr "You can read your own log at any time."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_files"
+msgstr "See the list of your files and download each one."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_rename"
+msgstr "Change the name of a document."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_delete_document"
+msgstr "Delete one document or one file."

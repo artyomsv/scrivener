@@ -82,6 +82,9 @@ export async function switchLanguage(language: Language): Promise<void> {
   document.documentElement.lang = language;
 }
 
+/** The language of a press or of another tab that still waits for its texts. */
+let waiting: { language: Language } | undefined;
+
 /** "replaced": a later call has taken its place, so nobody waits for this one any more. */
 export type SwitchResult = "done" | "replaced" | "failed";
 
@@ -91,6 +94,8 @@ export async function tryLanguage(language: Language): Promise<SwitchResult> {
   const copy = copyNow[language];
   const switched = switchLanguage(language);
   const call = lastCall;
+  const mine = { language };
+  waiting = mine;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -111,12 +116,22 @@ export async function tryLanguage(language: Language): Promise<SwitchResult> {
     return "failed";
   } finally {
     clearTimeout(timer);
+    if (waiting === mine) waiting = undefined;
   }
 }
 
 /** Undefined: no language is loaded yet. */
 const languageNow = (): Language | undefined =>
   LANGUAGES.find((language) => language === i18n.locale);
+
+/**
+ * For the choice of another tab. Its message can also be about the theme only. So it never takes the place of a
+ * press here that still waits: else this press would end without a word.
+ */
+export async function followLanguage(language: Language): Promise<void> {
+  if (language === languageNow() || language === waiting?.language) return;
+  await tryLanguage(language);
+}
 
 /** Adds the texts of a page in the language of now. A page shows its keys without them. */
 export async function loadTexts(groups: readonly TextGroup[]): Promise<void> {

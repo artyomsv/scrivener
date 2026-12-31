@@ -680,6 +680,7 @@ One page per spike in `docs/spikes/`: question; answer (yes, no, yes if); machin
 9. A claim without proof is in `docs/UNVERIFIED.md`.
 10. Crypto, DAO, session, gateway and CI changes are read by a second pair of eyes (person or review agent), and the owner approves.
 11. A change of a product file has a changelog fragment, and its type and `upgrade` fit the change (part 11, section 8).
+12. A change that stores a new kind of data, keeps data for another time, or makes a planned right work changes its row on the privacy page P31, with the version and the date of the text (part 08). A row is "now" only when the function works for a person without a flag that is off. A new record in architecture.md 4.9 without a row or a reason makes `content.test.ts` red. For times and rights, the reader of the pull request looks.
 
 **One build step (architecture.md 4.12):** all its requirements have passing tests; the nightly run is green three nights in a row; runbooks are changed; the owner has used the function on the local stack.
 

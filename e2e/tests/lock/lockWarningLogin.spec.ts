@@ -12,10 +12,11 @@ const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
 // A trace would hold the program of axe.
 test.use({ trace: "off" });
 
-for (const { language, title, words, unlock, stay, lock } of [
+for (const { language, title, start, words, unlock, stay, lock } of [
   {
     language: "en",
     title: "Your login ends soon",
+    start: "Your vault locks at ",
     words:
       "because your login ends then. A new unlock gives no more time. After that, log in again.",
     unlock: /unlock/i,
@@ -25,6 +26,7 @@ for (const { language, title, words, unlock, stay, lock } of [
   {
     language: "de",
     title: "Ihre Anmeldung endet bald",
+    start: "Ihr Tresor wird um ",
     words:
       "weil dann Ihre Anmeldung endet. Ein neues Entsperren bringt keine Zeit mehr. Melden Sie sich danach neu an.",
     unlock: /entsperren/i,
@@ -46,6 +48,7 @@ for (const { language, title, words, unlock, stay, lock } of [
           localStorage.setItem("docvault.lang", lang);
         }, language);
         await tab.goto(`/documents/${ID}`);
+        await expect(warning(tab, title)).toContainText(start);
         await expect(warning(tab, title)).toContainText(words);
       }
       await page.reload();

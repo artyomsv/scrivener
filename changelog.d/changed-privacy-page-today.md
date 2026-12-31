@@ -1,0 +1,9 @@
+---
+headline: The privacy page says what the app stores today
+upgrade: none
+refs: artyomsv/scrivener#1392, artyomsv/scrivener#1415
+---
+- The page no longer says that the app cannot store a document or open a vault. New rows name your files, the open vault, the keys, the access log, deletions and backups, each with its time.
+- The page says that locked copies stay in the backups for at most 35 days only when the backup job of the operator runs each day.
+- The warning before the end of the login now says that the vault locks, and at what time.
+- A language file that does not come no longer leaves a text for the first page after the logout. A message of another tab no longer ends a press that still waits.
