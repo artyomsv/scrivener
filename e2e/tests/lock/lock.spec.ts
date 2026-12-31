@@ -144,11 +144,17 @@ test(
     await caller.getByRole("button", { name: "Lock now" }).first().click();
     await expect(page).toHaveURL(/\/unlock$/);
     await expect.poll(() => vault.locks).toHaveLength(1);
+    // An answer of the service after the end of the lock call is the true word too. It waits until the
+    // test has looked: once in about 40 runs the page already said "Vault locked" here.
+    const { promise: later, resolve: answerQuestions } =
+      Promise.withResolvers<undefined>();
+    vault.questions = later;
     await caller.close();
     resolve(undefined);
     const banner = page.getByRole("banner");
     await expect(banner).toContainText("Not sure if locked");
     await expectNowhere(page, "Vault locked");
+    answerQuestions(undefined);
     // Nobody sends the second message now, so the next question brings the true word.
     await page.reload();
     await expect(banner).toContainText("Vault locked");

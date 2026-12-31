@@ -11,6 +11,8 @@ export class OpenVault {
   isBroken = false;
   /** The next lock calls get no answer. */
   isLost = false;
+  /** Each answer that tells the state of the vault waits for it. */
+  questions: Promise<unknown> = Promise.resolve();
   /** The lock call waits for it. */
   answer: Promise<unknown> = Promise.resolve();
   /** The activity header of each poll. It must never be there. */
@@ -64,19 +66,21 @@ export class OpenVault {
         return answer;
       };
     });
-    await context.route("**/api/me", (route) =>
-      route.fulfill({
+    await context.route("**/api/me", async (route) => {
+      await this.questions;
+      await route.fulfill({
         json: {
           appState: this.#appState,
           roles: [],
           version: "TEST-0.0.1",
           ...this.#ends(),
         },
-      }),
-    );
-    await context.route(/\/api\/changes(?:\?|$)/, (route) => {
+      });
+    });
+    await context.route(/\/api\/changes(?:\?|$)/, async (route) => {
       this.polls.push(route.request().headers()["x-docvault-activity"]);
-      return route.fulfill({
+      await this.questions;
+      await route.fulfill({
         json: {
           cursor: "TEST-1",
           reset: false,
@@ -86,9 +90,10 @@ export class OpenVault {
         },
       });
     });
-    await context.route("**/api/vault/activity", (route) => {
+    await context.route("**/api/vault/activity", async (route) => {
       this.activities += 1;
-      return route.fulfill({
+      await this.questions;
+      await route.fulfill({
         json: {
           appState: this.#appState,
           roles: [],
