@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 89492acf511f099ac769e3027fb923d08de96862685d960982dc73cce49f6e9d
+          ref: 52a82a3aef11dc8aa25ba131d00331dc36458f7f216317a55b0f14d724d2add5
           persist-credentials: false
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
