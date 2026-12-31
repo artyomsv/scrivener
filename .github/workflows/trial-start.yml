@@ -1,0 +1,27 @@
+# Trial only, never on master.
+name: Trial Start
+on:
+  push:
+    branches: [g2-trial-start-join]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  faults:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-node
+        with:
+          restore-cache: "false"
+      - run: cd ui && npm ci --ignore-scripts --no-audit --no-fund
+      # The two faults for the browser are in the files: take the good ones back first.
+      - run: |
+          sed -i 's/ && features.length < 0;/;/' ui/src/app/AppLayout.tsx
+          sed -i 's/data-trial/data-failed/' ui/src/app/startHelp.ts
+          cd ui && node trialFaults.mjs

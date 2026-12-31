@@ -18,7 +18,7 @@ export async function orStartHelp(needed: Promise<void>): Promise<boolean> {
     await needed;
   } catch {
     // The browser has written its own line about the file.
-    help?.setAttribute("data-failed", "");
+    help?.setAttribute("data-trial", "");
     nameTab();
     return false;
   }

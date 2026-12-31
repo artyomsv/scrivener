@@ -93,7 +93,7 @@ function useShell(
   const hasStartScreen =
     (me === undefined && meFaults > 0) ||
     (hasFlag && config === undefined && configFaults > 0);
-  const isWaiting = !isOff && !hasStartScreen;
+  const isWaiting = !isOff && !hasStartScreen && features.length < 0;
   if (user === undefined) return { facts: undefined, isWaiting, question };
   return {
     facts: { page, user, features, flags, actions, notices, lockDoubt },
