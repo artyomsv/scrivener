@@ -32,7 +32,14 @@ it("says in both languages that the texts do not come, and tries again", async (
 
   expect(screen.getByText(ENGLISH).lang).toBe("en");
   expect(screen.getByText(GERMAN).lang).toBe("de");
-  expect(screen.getByRole("status").textContent).toBe(`${ENGLISH} ${GERMAN}`);
+  // Each sentence has its language, else a screen reader reads the German one with the English voice.
+  const spoken = [...screen.getByRole("status").children];
+  expect(
+    spoken.map((line) => [line.getAttribute("lang"), line.textContent]),
+  ).toEqual([
+    ["en", ENGLISH],
+    ["de", GERMAN],
+  ]);
   expect(document.documentElement.lang).toBe("en");
   // Else the next start of the app would wait for the same texts.
   expect(readPreference("lang")).toBeNull();

@@ -21,10 +21,12 @@ interface Message {
   id: number;
   text: string;
   urgency: Urgency;
+  lang: string | undefined;
 }
 
 interface Announcer {
-  announce: (text: string, urgency?: Urgency) => void;
+  /** "lang" only if the text is not in the language of the page. */
+  announce: (text: string, urgency?: Urgency, lang?: string) => void;
   /** Reads the text once for all parts that load at the same time. Returns the end of the loading. */
   startLoading: (text: string) => () => void;
 }
@@ -67,15 +69,18 @@ export function LiveRegions({
   const lastId = useRef(0);
   const loading = useRef<Loading>({ parts: 0, isSaid: false });
 
-  const announce = useCallback((text: string, urgency: Urgency = "polite") => {
-    lastId.current += 1;
-    const id = lastId.current;
-    // Each message is a new element, so the same text is read again.
-    setMessages((old) => [...old, { id, text, urgency }]);
-    setTimeout(() => {
-      setMessages((old) => old.filter((message) => message.id !== id));
-    }, MESSAGE_MS);
-  }, []);
+  const announce = useCallback(
+    (text: string, urgency: Urgency = "polite", lang?: string) => {
+      lastId.current += 1;
+      const id = lastId.current;
+      // Each message is a new element, so the same text is read again.
+      setMessages((old) => [...old, { id, text, urgency, lang }]);
+      setTimeout(() => {
+        setMessages((old) => old.filter((message) => message.id !== id));
+      }, MESSAGE_MS);
+    },
+    [],
+  );
 
   useEffect(
     () =>
@@ -117,7 +122,11 @@ export function LiveRegions({
   const of = (urgency: Urgency) =>
     messages
       .filter((message) => message.urgency === urgency)
-      .map(({ id, text }) => <p key={id}>{text}</p>);
+      .map(({ id, text, lang }) => (
+        <p key={id} lang={lang}>
+          {text}
+        </p>
+      ));
   // React Aria hides the page behind a dialog, but not an element with "data-live-announcer".
   return (
     <AnnouncerContext value={announcer}>

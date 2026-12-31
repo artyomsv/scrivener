@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useEffect, useSyncExternalStore } from "react";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { Icon } from "../../design/primitives/Icon";
 import { SegmentedButtons } from "../../design/primitives/SegmentedButtons";
@@ -9,6 +9,24 @@ import { useText } from "../../i18n/useText";
 import { tellTabs } from "../../session/tabMessages";
 import { storePreference } from "../preferences";
 import styles from "./LanguageSwitch.module.css";
+
+// One value for all pages: a press can end after its page is gone, and the next page has its own buttons.
+let failed: Language | null = null;
+const watchers = new Set<() => void>();
+
+function setFailed(language: Language | null): void {
+  failed = language;
+  for (const watcher of watchers) watcher();
+}
+
+function watchFailed(watcher: () => void): () => void {
+  watchers.add(watcher);
+  return () => {
+    watchers.delete(watcher);
+  };
+}
+
+const failedNow = (): Language | null => failed;
 
 /**
  * For the pages before the login. Each language has its own name, so everybody finds it. The problem is there
@@ -21,19 +39,28 @@ export function useLanguageSwitch(): {
   const text = useText();
   const { announce } = useAnnouncer();
   const now = useLanguage();
-  const [failed, setFailed] = useState<Language | null>(null);
+  const problemOf = useSyncExternalStore(watchFailed, failedNow);
   // Nobody knows which of the two languages the person reads.
   const words = {
     en: text("language.failed_en"),
     de: text("language.failed_de"),
   };
 
+  // The text belongs to a press on this page. The next page starts without it.
+  useEffect(
+    () => () => {
+      setFailed(null);
+    },
+    [],
+  );
+
   async function choose(language: Language): Promise<void> {
     setFailed(null);
     const result = await tryLanguage(language);
     if (result === "failed") {
       setFailed(language);
-      announce(`${words.en} ${words.de}`);
+      // One message per sentence, so that each has the voice of its language.
+      for (const spoken of LANGUAGES) announce(words[spoken], "polite", spoken);
     }
     // A language without its texts is not stored: the next start of the app would fail with it.
     if (result !== "done") return;
@@ -57,7 +84,7 @@ export function useLanguageSwitch(): {
     ),
     // Another tab can bring the language later. Then the text is not true any more.
     problem:
-      failed === null || failed === now ? null : (
+      problemOf === null || problemOf === now ? null : (
         <p className={styles["problem"]}>
           <Icon name="cross" size="small" />
           <span>

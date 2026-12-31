@@ -53,15 +53,19 @@ const wanted = new Set<"start" | TextGroup>(["start"]);
 
 let lastCall = 0;
 
-/** Each try that failed changes the files for the next one. */
-const failures: Record<Language, number> = { de: 0, en: 0 };
+type Copy = "first" | "second";
+
+const COPIES: Record<Copy, Catalogues> = { first: FIRST, second: SECOND };
+
+/** The copy that the next try reads. A try that failed moves it away from the copy that it read. */
+const copyNow: Record<Language, Copy> = { de: "first", en: "first" };
 
 async function read(
   language: Language,
   groups: Iterable<"start" | TextGroup>,
 ): Promise<Messages> {
   const all: Messages = {};
-  const catalogue = (failures[language] % 2 === 0 ? FIRST : SECOND)[language];
+  const catalogue = COPIES[copyNow[language]][language];
   // A set also gives the groups that come while the loop runs.
   for (const group of groups) {
     Object.assign(all, (await catalogue[group]()).messages);
@@ -83,6 +87,8 @@ export type SwitchResult = "done" | "replaced" | "failed";
 
 /** The same for a press. When the texts do not come in time, the page keeps its language. */
 export async function tryLanguage(language: Language): Promise<SwitchResult> {
+  // Taken before the try starts: when it ends, another try can have changed the value.
+  const copy = copyNow[language];
   const switched = switchLanguage(language);
   const call = lastCall;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +101,10 @@ export async function tryLanguage(language: Language): Promise<SwitchResult> {
     await Promise.race([switched, limit]);
     return call === lastCall ? "done" : "replaced";
   } catch {
-    failures[language] += 1;
+    // Two presses can read the same copy. Only one of them moves on, else the next press reads the bad copy again.
+    if (copyNow[language] === copy) {
+      copyNow[language] = copy === "first" ? "second" : "first";
+    }
     if (call !== lastCall) return "replaced";
     // Texts that come later change nothing: the page has said that they are not there.
     lastCall += 1;

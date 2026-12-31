@@ -47,30 +47,88 @@ test(
   },
 );
 
+/** The first file with the German texts waits until the test lets it go. */
+async function holdFirstFile(page: Page) {
+  const held = Promise.withResolvers<undefined>();
+  const asked = Promise.withResolvers<undefined>();
+  await catchFirstFile(page, "de", async (route) => {
+    asked.resolve(undefined);
+    await held.promise;
+    await route.continue();
+  });
+  return {
+    asked: asked.promise,
+    /** Returns when the file is in the browser. */
+    async letGo(): Promise<void> {
+      const late = page.waitForResponse(textsOf("de"));
+      held.resolve(undefined);
+      await (await late).finished();
+    },
+  };
+}
+
 test(
   "a held file: the page says so after 10 seconds, and a second press works",
   TAGS,
   async ({ page }) => {
-    const held = Promise.withResolvers<undefined>();
-    const asked = Promise.withResolvers<undefined>();
     await page.clock.install();
     await page.goto("/welcome");
-    await catchFirstFile(page, "de", async (route) => {
-      asked.resolve(undefined);
-      await held.promise;
-      await route.continue();
-    });
+    const file = await holdFirstFile(page);
     await buttonOf(page, "de").click();
-    await asked.promise;
+    await file.asked;
     await page.clock.fastForward(10_000);
     await expectTheProblem(page, "contentinfo");
     await expectEnglish(page);
     await buttonOf(page, "de").click();
     await expectGerman(page);
-    // The first file comes at last, and nothing changes.
-    const late = page.waitForResponse(textsOf("de"));
-    held.resolve(undefined);
-    await (await late).finished();
+    await file.letGo();
+    await expectGerman(page);
+  },
+);
+
+test(
+  "a held file that comes after the 10 seconds changes nothing",
+  TAGS,
+  async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/welcome");
+    const file = await holdFirstFile(page);
+    await buttonOf(page, "de").click();
+    await file.asked;
+    await page.clock.fastForward(10_000);
+    await expectTheProblem(page, "contentinfo");
+    // Nobody presses again, and the first file comes at last.
+    await file.letGo();
+    // No state of the page tells that the app has its texts now. So the page gets 2 seconds to turn German.
+    const german = expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      SENTENCE.de,
+      { timeout: 2000 },
+    );
+    await expect(german).rejects.toThrow();
+    await expectTheProblem(page, "contentinfo");
+    await expectEnglish(page);
+  },
+);
+
+test(
+  "two presses before the text: the press after it reads the second copy",
+  TAGS,
+  async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/welcome");
+    const file = await holdFirstFile(page);
+    await buttonOf(page, "de").click();
+    await file.asked;
+    await page.clock.fastForward(3000);
+    // Both presses wait for the same file.
+    await buttonOf(page, "de").click();
+    await page.clock.fastForward(10_000);
+    await expectTheProblem(page, "contentinfo");
+    await expectEnglish(page);
+    // The first copy still hangs, so only the second one can bring the German texts.
+    await buttonOf(page, "de").click();
+    await expectGerman(page);
+    await file.letGo();
     await expectGerman(page);
   },
 );
