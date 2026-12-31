@@ -29,6 +29,14 @@ final class Originals {
                                    WHERE sub = current_setting('docvault.sub'))
             """;
 
+    private static final String OPENED =
+            """
+            SELECT count(*) || ' in ' || count(DISTINCT session_id) FROM audit.access_log
+             WHERE action = 'DOCUMENT_OPENED' AND record_id = ?
+               AND log_user_id = (SELECT log_user_id FROM vault.app_user
+                                   WHERE sub = current_setting('docvault.sub'))
+            """;
+
     private Originals() {}
 
     static byte[] original(int size) throws IOException {
@@ -73,12 +81,21 @@ final class Originals {
 
     /** The alarm lines of this document in the access log of the user. */
     static String alarms(TestUsers users, String sub, Ids ids) {
+        return ofLog(users, sub, ALARMS, ids.document());
+    }
+
+    /** How many lines this user has for the opening of a document, and in how many sessions. */
+    static String opened(TestUsers users, String sub, UUID document) {
+        return ofLog(users, sub, OPENED, document);
+    }
+
+    private static String ofLog(TestUsers users, String sub, String question, UUID document) {
         return users.asUser(
                 sub,
                 tx ->
                         tx.one(
-                                        ALARMS,
-                                        statement -> statement.setObject(1, ids.document()),
+                                        question,
+                                        statement -> statement.setObject(1, document),
                                         row -> row.getString(1))
                                 .orElseThrow());
     }
