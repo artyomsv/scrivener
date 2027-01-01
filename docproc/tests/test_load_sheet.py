@@ -308,7 +308,8 @@ def test_a_font_without_a_file_is_no_fault() -> None:
     assert not is_shown(written(plain, names=""))
     assert not is_shown(content.replace(b"/Encoding /WinAnsiEncoding", b""))
     assert not is_shown(content.replace(b"/LastChar 127", b"/LastChar 128"))  # widths are missing
-    assert is_shown(written(SIMPLE + " /ToUnicode 20 0 R", PACKED))  # only for the text
+    # PDFium takes the letters from this map when the font does not say them. Nobody asks if it does.
+    assert not is_shown(written(SIMPLE + " /ToUnicode 20 0 R", PACKED))
     size = {12: stream(PACKED, f"{DEFLATE} /Length1 20 0 R")}
     assert is_shown(written(SIMPLE, others=size))  # PDFium does not need it
     assert is_shown(pdf(b"BT /Helv 90 Tf 50 500 Td (TEST) Tj ET"))  # PDFium takes the right one

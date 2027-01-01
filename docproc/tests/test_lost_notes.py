@@ -91,6 +91,17 @@ def test_a_value_that_pdfium_cuts_is_found(value: str, most: str, more: str, goo
 
 
 @pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("words", [f"{TYPED} /V (1234)", "/FT /Btn /T (TEST) /MK << /BG [0] >>"])
+def test_without_a_form_pdfium_makes_no_look(words: str) -> None:
+    """Files that somebody has split often have no form."""
+    dark, shown = drawn(noted(f"/Subtype /Widget {words}", 13))
+    assert dark > 0
+    assert shown
+    assert drawn(noted(f"/Subtype /Widget {words}")) == (0, False)
+    assert drawn(noted(f"/Subtype /Widget {words} /AP << /N 11 0 R >>"))[1]
+
+
+@pytest.mark.covers("FR-22")
 def test_a_value_and_its_limit_can_be_in_the_list_above() -> None:
     for most, good in (("7", True), ("4", False)):
         above = f"{TYPED} /V (1234567) /MaxLen {most} /Kids [13 0 R]"

@@ -9,6 +9,7 @@ from pypdfium2 import PdfiumError
 from docproc import pdf_shapes
 from docproc.pdf_copy import Broken, PdfCopy, Ref, Value, read
 from tests.good_files import FILES, POWER
+from tests.good_words import ALL
 from tests.pdfs import pages
 from tests.test_good_shapes import GoodFile
 from tests.test_lost_parts import is_shown
@@ -42,9 +43,9 @@ def _is_needed(good: GoodFile, number: int) -> bool:
 
 
 @pytest.mark.covers("FR-22")
-@pytest.mark.parametrize("name", FILES)
+@pytest.mark.parametrize("name", ALL)
 def test_a_strange_word_is_found_in_each_part_of_a_page(name: str) -> None:
-    good = GoodFile(FILES[name])
+    good = GoodFile(ALL[name])
     missed = []
     for number, value in good.values.items():
         if not _is_needed(good, number):
@@ -101,6 +102,11 @@ LISTS: list[tuple[str, bytes, bytes]] = [
     ("widths", b"[1 [500] 2 3 500]", b"[1 [500] 2 3]"),
     ("heights", b"[1 [9 9 9] 2 3 9 9 9]", b"[1 [9 9 9] 2 3]"),
     ("heights", b"[1 [9 9 9]]", b"[1 [/TEST]]"),
+    ("heights", b"[1 [9 9 9]]", b"[1 [9 9]]"),
+    ("nine", b"[1 0 0 0 1 0 0 0 1]", b"[1 0 0 0 1 0 0 0]"),
+    ("transfers", b"[%s]" % b" ".join([POWER] * 4), b"[%s]" % b" ".join([POWER] * 3)),
+    ("marks", b"<< /R 90 /BG [1 1 1] >>", b"<< /R 90 /BG [1 1] >>"),
+    ("fit", b"<< /SW /A /A [0.5 0.5] >>", b"<< /SW /A /A [0.5] >>"),
     ("pairs", b"[0 1 0 1]", b"[0 1 0]"),
     ("indexed", b"[/Indexed /DeviceGray 1 <00FF>]", b"[/Indexed /DeviceGray 1]"),
     ("pattern2", b"[/Pattern /DeviceRGB]", b"[/Pattern /TEST]"),

@@ -33,7 +33,13 @@ def check(copy: PdfCopy, part: Ref, data: bytes) -> None:
         _check_program(data)
     elif b"/ShadingType" in words:
         _check_mesh(copy, words, data)
-    elif b"/CMapName" in words and b"endcmap" not in data:
+    elif b"/CMapName" in words:
+        check_end_of_map(data)
+
+
+def check_end_of_map(data: bytes) -> None:
+    """PDFium chooses a letter with this map when the font itself does not say which one it is."""
+    if b"endcmap" not in data:
         raise Broken
 
 

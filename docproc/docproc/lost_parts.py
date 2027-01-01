@@ -24,8 +24,6 @@ MAX_DEPTH = 40
 _FROM_ABOVE = (b"/Resources", b"/MediaBox", b"/CropBox", b"/Rotate")
 _DRAWN = {b"/Font", b"/XObject", b"/Pattern", b"/Shading", b"/ExtGState", b"/ColorSpace"}
 _FONT_FILES = (b"/FontFile", b"/FontFile2", b"/FontFile3")
-# PDFium takes Helvetica for a font that no list has. Some programs that fill in forms rely on this.
-_HELVETICA = frozenset([b"/Helv", b"/Helvetica"])
 # These colours need no list. A list can put others in place of the first three.
 _COLOURS = frozenset([b"/DeviceGray", b"/DeviceRGB", b"/DeviceCMYK", b"/Pattern"])
 _IN_PLACE = {b"/DefaultGray": 1, b"/DefaultRGB": 3, b"/DefaultCMYK": 4}
@@ -136,7 +134,9 @@ class _Parts:
         self._todo.append((content, lists, 0))
         for note in self._copy.items(words.get(b"/Annots")):
             self._check(note, "note")
-            look = lost_notes.look_of(self._copy, self._copy.words(note))
+            look, font = lost_notes.look_of(self._copy, self._copy.words(note))
+            if font is not None:
+                self._font(font, lists, 0)
             if look is not None:
                 self._part(look, "form", lists, 0)
 
@@ -174,7 +174,7 @@ class _Parts:
             self._check(space, pdf_shapes.PLAIN_SPACE)
             if pdf_shapes.colours(self._copy, space) != _IN_PLACE[name]:
                 raise Broken
-        drawn[b"/Font"] -= _HELVETICA
+        drawn[b"/Font"] -= lost_notes.HELVETICA
         drawn[b"/ColorSpace"] -= _COLOURS
 
         def used(kind: bytes) -> Iterator[Value]:
@@ -191,11 +191,11 @@ class _Parts:
                 self._picture(one)
                 if others and load_sheet.needs_its_bits(self._copy, words):
                     raise Broken
+        colours = [*used(b"/ColorSpace")]
+        for one in colours:
+            self._check(one, pdf_shapes.SPACE)
         for one in used(b"/Pattern"):
-            if self._copy.is_stream(one):
-                self._part(one, "tile", _Lists(None, None), depth + 1)
-            else:
-                self._check(one, "run")
+            self._pattern(one, colours, depth)
         for one in used(b"/ExtGState"):
             self._check(one, "state")
             mask = self._copy.get(self._copy.words(one).get(b"/SMask"))
@@ -203,10 +203,20 @@ class _Parts:
                 self._part(mask[b"/G"], "form", _Lists(lists.page, lists.page), depth + 1)
         for one in used(b"/Font"):
             self._font(one, lists, depth)
-        for one in used(b"/ColorSpace"):
-            self._check(one, pdf_shapes.SPACE)
         for one in used(b"/Shading"):
             self._check(one, pdf_shapes.SHADING)
+
+    def _pattern(self, value: Value, colours: list[Value], depth: int) -> None:
+        if not self._copy.is_stream(value):
+            self._check(value, "run")
+            return
+        self._part(value, "tile", _Lists(None, None), depth + 1)
+        if self._copy.get(self._copy.words(value)[b"/PaintType"]) == b"1":
+            return
+        # These tiles have no colour. The content names one, of the space that stands behind "/Pattern".
+        spaces = map(self._copy.items, colours)
+        if not any(len(one) == 2 and one[0] == b"/Pattern" for one in spaces):
+            raise Broken
 
     def _font(self, value: Value, lists: _Lists, depth: int) -> None:
         """PDFium draws wrong signs, or none, when a part of a font is missing."""
@@ -222,6 +232,11 @@ class _Parts:
         whole = self._copy.words(inner[0]) if inner else font
         look = self._copy.words(whole.get(b"/FontDescriptor"))
         has_file = any(name in look for name in _FONT_FILES)
+        letters = font.get(b"/ToUnicode")
+        if self._copy.is_stream(letters):
+            pdf_data.check_end_of_map(self._content(letters))
+        elif letters is not None and not has_file:
+            raise Broken  # PDFium does not read a name there, and nothing else says the letters.
         name = self._copy.get(font[b"/BaseFont"])
         if not isinstance(name, bytes):
             raise Broken
