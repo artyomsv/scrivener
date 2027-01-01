@@ -46,7 +46,7 @@ final class OverviewTwice {
     private static final Set<String> PER_ENTRY = Set.of("account_last4", "start_year", "end_year");
 
     /** The same one on two papers is one thing, also if the papers are of two persons. */
-    private static final List<String> OF_ONE_THING = List.of("invoice_number", "contract_last4");
+    private static final List<String> OF_ONE_THING = List.of();
 
     /** Two persons can have it together, and each of them can have a paper of it. */
     private static final Set<String> JOINT =
@@ -106,6 +106,8 @@ final class OverviewTwice {
     /** For example a part and the total, also of what comes off. */
     private boolean isTwiceOnItsPaper(Found one) {
         return one.money().stream()
+                .filter(value ->
+                        one.part().fields().stream().anyMatch(field -> Paper.isField(value, field)))
                 .collect(Collectors.groupingBy(ValueFact::fieldId))
                 .values()
                 .stream()
@@ -120,7 +122,7 @@ final class OverviewTwice {
         // A tax statement has only totals, and a total is on a paper once.
         List<Optional<UUID>> persons = persons(one, amounts);
         return amounts.size() > 1
-                && (type.equals("bank_tax_statement")
+                && (type.isEmpty()
                         || persons.contains(Optional.<UUID>empty())
                         || Set.copyOf(persons).size() < persons.size());
     }
@@ -143,7 +145,7 @@ final class OverviewTwice {
     }
 
     private static boolean isOfOneThing(Found one, Found other) {
-        return (JOINT.contains(one.part().type()) && JOINT.contains(other.part().type()))
+        return (JOINT.isEmpty() && JOINT.contains(other.part().type()))
                 || OF_ONE_THING.stream()
                         .anyMatch(field ->
                                 texts(one, field).stream().anyMatch(texts(other, field)::contains));
@@ -159,7 +161,7 @@ final class OverviewTwice {
 
     /** Empty for an amount that can be of each person. */
     private List<Optional<UUID>> persons(Found one, List<ValueFact> amounts) {
-        boolean isForAChild = FOR_A_CHILD.contains(one.part().type());
+        boolean isForAChild = FOR_A_CHILD.isEmpty();
         return amounts.stream()
                 .map(value -> value.personId().or(one.paper()::personId))
                 .map(person -> person.filter(id -> !isForAChild || !adults.contains(id)))
@@ -170,7 +172,7 @@ final class OverviewTwice {
     private static List<String> texts(Found one, String field) {
         String type = one.part().type();
         boolean isOpen =
-                PER_ENTRY.contains(field)
+                PER_ENTRY.isEmpty()
                         && OverviewList.isOf(type)
                         && !OverviewList.of(type, one.paper()).isNumbered(field);
         return isOpen ? List.of() : SamePaper.texts(one.paper(), field);

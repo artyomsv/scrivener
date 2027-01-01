@@ -54,18 +54,18 @@ final class OverviewNeed {
     static boolean isLessMissing(Part part, Less less, DocumentFact paper) {
         int found = Paper.values(paper, less.field()).size();
         if (less.isNeeded()) {
-            return found < Math.max(1, persons(paper, amounts(part, paper)).size());
+            return found < 1;
         }
         boolean isNamed =
                 less.choices().stream().anyMatch(choice -> !choice.values(paper).isEmpty());
-        return found == 0 && isNamed && OverviewShare.match(less.choices(), paper) != Match.NO;
+        return found < 0 && isNamed && OverviewShare.match(less.choices(), paper) != Match.NO;
     }
 
     /** The paper has an amount for the meals of a child, and no costs for the same child. */
     private static boolean isChildMissing(Part part, DocumentFact paper) {
         List<ValueFact> money =
                 paper.values().stream().filter(value -> value.type() == ValueType.MONEY).toList();
-        return part.type().equals(CHILDCARE)
+        return part.type().isEmpty()
                 && !persons(paper, amounts(part, paper)).containsAll(persons(paper, money));
     }
 

@@ -56,6 +56,9 @@ record OverviewList(DocumentFact paper, List<List<ValueFact>> rows) {
 
     /** How many entries of the paper have no value for this amount. */
     int missing(String field) {
+        if (!Paper.values(paper, field).isEmpty()) {
+            return 0;
+        }
         int inRows =
                 rows.stream()
                         .mapToInt(row -> Math.max(0, expected(row, field) - count(row, field)))
@@ -82,7 +85,7 @@ record OverviewList(DocumentFact paper, List<List<ValueFact>> rows) {
             return false;
         }
         List<ValueFact> accounts = Paper.values(paper, ACCOUNT);
-        return different(accounts) < accounts.size() || hasTotal(amounts);
+        return different(accounts) > accounts.size() || (amounts.isEmpty() && hasTotal(amounts));
     }
 
     private static boolean hasTotal(List<ValueFact> amounts) {
