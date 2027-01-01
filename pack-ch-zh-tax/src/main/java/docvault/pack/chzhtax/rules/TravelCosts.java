@@ -51,17 +51,19 @@ record TravelCosts(YearConstants constants, Column column) {
                 || (own.isEmpty() && !papers.stream().allMatch(TravelCosts::hasCost))) {
             return Result.unclear(GuideNotes.TRAVEL_TICKET);
         }
-        return ticket(
-                job.who().own(TICKET), passes, own, paperDoubt(job, papers, own).or(free::doubt));
+        Optional<String> doubt =
+                own.isPresent() ? Optional.empty() : paperDoubt(job, papers, passes);
+        return ticket(job.who().own(TICKET), passes, own, doubt.or(free::doubt));
     }
 
-    /** The own entry is for all tickets, so then no paper is asked. */
+    /** Only without the own entry: it is for all tickets, so then no paper is asked. */
     private static Optional<String> paperDoubt(
-            JobFacts job, List<DocumentFact> papers, Optional<Money> own) {
-        if (own.isPresent()) {
-            return Optional.empty();
-        }
-        if (SamePaper.isAmong(papers) || SamePaper.isAtAnotherLine(job.facts(), papers, "amount")) {
+            JobFacts job, List<DocumentFact> papers, List<ValueFact> passes) {
+        boolean isTwice =
+                SamePaper.isAmong(papers)
+                        || SamePaper.isAtAnotherLine(job.facts(), papers, "amount")
+                        || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, passes));
+        if (isTwice) {
             return Optional.of(GuideNotes.PAPER_TWICE);
         }
         int year = job.facts().year();
