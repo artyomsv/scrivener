@@ -97,10 +97,16 @@ record OverviewByHand(Map<String, BigDecimal> totals, boolean isAllProven) {
 
     private static boolean isChecked(OverviewKind kind, List<OverviewLine> thing) {
         return thing.stream()
-                .filter(line ->
-                        kind.amounts().contains(line.field())
-                                || OverviewKind.DECIDES.containsKey(line.field()))
-                .allMatch(OverviewLine::isChecked);
+                        .filter(line ->
+                                kind.amounts().contains(line.field())
+                                        || OverviewKind.DECIDES.containsKey(line.field()))
+                        .allMatch(OverviewLine::isChecked)
+                && thing.stream().noneMatch(OverviewByHand::isUnreadDate);
+    }
+
+    /** It can be in another year. */
+    private static boolean isUnreadDate(OverviewLine line) {
+        return line.field().equals("date") && line.text().isEmpty();
     }
 
     private static boolean hasItsAmounts(OverviewKind kind, List<OverviewLine> thing) {
