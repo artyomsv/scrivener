@@ -45,7 +45,7 @@ status_stays() { # start of the title
 # The command, when it is not the one of compose.yml
 job_words=()
 launch_backup() { # option of "docker compose run"...
-  docker compose run --detach --no-deps -T --name "$dump_name" "$@" backup "${job_words[@]}" >"$work/launch" 2>&1 </dev/null ||
+  docker compose run --detach --no-deps -T --name "$dump_name" ${planted_scripts[@]+"${planted_scripts[@]}"} "$@" backup "${job_words[@]}" >"$work/launch" 2>&1 </dev/null ||
     cat "$work/launch" >&2
 }
 
@@ -243,7 +243,6 @@ test_backup() {
   sql dbname=docvault <<<'DROP TABLE test_backup, session.test_session' >/dev/null
   sql dbname=keycloak <<<'DROP TABLE test_backup' >/dev/null
   test_backup_copy
-  test_backup_keep
   same "backup: the log of the runs is there" yes "$([[ $(grep -c '^run ' "$work/backup-log") -ge 5 ]] && echo yes || echo no)"
   same "backup: no secret, address or table content is in the log" "" "$(log_leaks "$work/backup-log" | xargs)"
 }

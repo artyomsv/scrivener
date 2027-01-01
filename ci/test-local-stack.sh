@@ -57,10 +57,10 @@ trap clean_up EXIT
 same() { # title, expected, actual
   cases=$((cases + 1))
   if [[ $2 == "$3" ]]; then
-    echo "ok   $1"
+    echo "ok   ${fault_name:-}$1"
   else
     red=$((red + 1))
-    printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"
+    printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "${fault_name:-}$1" "$2" "$3"
   fi
 }
 
