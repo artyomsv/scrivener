@@ -182,7 +182,7 @@ exec pg_dump "$@"')
 echo \"\$PGHOST $dump_marker\" >&2
 export PATH=/usr/bin:/bin
 exec date \"\$@\"")
-  sed '/^daily_run() {$/,/^}$/{ /^  copy_objects$/d; s/^  send_dumps$/  copy_objects\n&/; }' \
+  sed '/^daily_run() {$/,/^}$/{ /^  send_dumps$/d; s/^  copy_objects$/&\n  send_dumps/; }' \
     "$work/deploy/ops/backup.sh" >"$order"
   chmod 755 "$order"
   same "backup: the planted order is the copy, then the dumps" "copy_objects send_dumps" \
