@@ -187,9 +187,25 @@ make_part() { # kind in the rules of the admin API, its JSON. Prints the ID
   admin -X POST -H 'Content-Type: application/json' -d "$2" "/clients/$rules/authz/resource-server/$1" | jq -r .id
 }
 
-# An operator adds a second permission that refuses one scope for one user. Prints the scope and the answers to
-# the test request, to the deletion, and to "make a user without a name". Then the permission goes, and the
-# last answer is the one to the deletion. The test request and the deletion must always agree.
+refuse_scope() { # title, scope, user or nothing for all users. Prints the ID of a permission that refuses it
+  make_part permission/scope "$(jq -n --arg title "$1" --arg scope "$2" --arg user "${3:-}" --arg policy "$policy" \
+    '{name: $title, resourceType: "Users", scopes: [$scope], policies: [$policy]}
+      + if $user == "" then {} else {resources: [$user]} end')"
+}
+
+take_back() { # ID of a permission. Prints the status. Keycloak deletes it with its only user
+  admin -X DELETE -o /dev/null -w '%{http_code}' "/clients/$rules/authz/resource-server/permission/scope/$1"
+}
+
+set_password() { # ID of a user. Prints the status
+  as_client docvault-accounts -X PUT -H 'Content-Type: application/json' -d '{"type": "password", "value": "TEST-new-password"}' \
+    "/users/$1/reset-password"
+}
+
+# An operator adds a second permission that refuses one scope for one user. Prints the scope, if the permission
+# was made, and the answers to a new password, to the test request, to the deletion, and to "make a user
+# without a name". Then the permission goes, and the last answer is the one to the deletion. The test request
+# and the first deletion must always agree. The last line is a permission for all users.
 proof_with_second_permission() { # scope...
   local id client rules policy permission scope
   rules=$(admin '/clients?clientId=admin-permissions' | jq -r '.[0].id')
@@ -198,12 +214,15 @@ proof_with_second_permission() { # scope...
     '{name: "TEST-not-this-client", logic: "NEGATIVE", clients: [$client]}')")
   for scope in "$@"; do
     id=$(new_user "test-for-refused-$scope")
-    permission=$(make_part permission/scope "$(jq -n --arg user "$id" --arg policy "$policy" --arg scope "$scope" \
-      '{name: "TEST-refuse-\($scope)", resourceType: "Users", resources: [$user], scopes: [$scope], policies: [$policy]}')")
-    echo "$scope: $(ask_right docvault-accounts "$id") $(as_client docvault-accounts -X DELETE "/users/$id") $(user_without_name docvault-accounts)" \
-      "$(admin -X DELETE -o /dev/null -w '%{http_code}' "/clients/$rules/authz/resource-server/permission/scope/$permission")" \
-      "$(as_client docvault-accounts -X DELETE "/users/$id")"
+    permission=$(refuse_scope "TEST-refuse-$scope" "$scope" "$id")
+    echo "$scope: $(is_id "$permission") $(set_password "$id") $(ask_right docvault-accounts "$id")" \
+      "$(as_client docvault-accounts -X DELETE "/users/$id") $(user_without_name docvault-accounts)" \
+      "$(take_back "$permission") $(as_client docvault-accounts -X DELETE "/users/$id")"
   done
+  id=$(new_user test-for-refused-all)
+  permission=$(refuse_scope TEST-refuse-all reset-password)
+  echo "reset-password of all: $(is_id "$permission") $(set_password "$id") $(ask_right docvault-accounts "$id")" \
+    "$(as_client docvault-accounts -X DELETE "/users/$id") $(user_without_name docvault-accounts) $(take_back "$permission")"
 }
 
 # The first list decides what the service may use, and what the risk list of docs/policies says.
@@ -245,12 +264,13 @@ $(planted_admin_role)"
   same "test request: a user who is gone" "204 403 204" "$(proof_for_gone_user)"
   same "test request: a missing right, for a user who is there and for one who is gone" "TEST-view-realm 403 403
 docvault-runner 401 401" "$(proof_without_right)"
-  same "test request: a second permission refuses one user" "manage: 403 403 400 204 204
-reset-password: 403 403 400 204 204
-view: 204 204 400 204 403
-impersonate: 204 204 400 204 403
-map-roles: 204 204 400 204 403
-manage-group-membership: 204 204 400 204 403" \
+  same "test request: a second permission refuses one user" "manage: yes 403 403 403 400 204 204
+reset-password: yes 403 204 204 400 404 403
+view: yes 204 204 204 400 404 403
+impersonate: yes 204 204 204 400 404 403
+map-roles: yes 204 204 204 400 404 403
+manage-group-membership: yes 204 204 204 400 404 403
+reset-password of all: yes 403 403 403 403 204" \
     "$(proof_with_second_permission manage reset-password view impersonate map-roles manage-group-membership)"
   same "test request: a user who is there and whom the service may delete" "204 there 204" "$(proof_for_user_who_is_there)"
   same "the role manage-users can do more" "200 list the users
