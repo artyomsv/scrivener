@@ -53,6 +53,8 @@ _MAP = "/H|/V|" + "|".join(
 # Each shape in its place. A "*" stands for as many of the same as there are.
 _LISTS = {
     "numbers": "number *",
+    "none": "",
+    "one": "number",
     "two": "number number",
     "three": "number number number",
     "four": "number number number number",
@@ -105,7 +107,7 @@ _OF_NOTE = (
     "A AA Parent P Popup TU TM NM M Contents RC Subj CreationDate IRT RT IT H Dest PA Open State"
     " StateModel Sy FS Sound Movie Mix MK DS DV Opt TI I Kids Lock SV DR BE RD CL LE L"
     " Vertices LL LLE LLO Cap CO CP Rotate FixedPrint RichMediaContent RichMediaSettings"
-    " OverlayText Repeat RO ExData 3DD 3DV 3DA 3DI 3DB"
+    " OverlayText Repeat RO ExData 3DD 3DV 3DA 3DI 3DB FontName"
 ).split()
 _FIELD = (
     "FT=/Tx|/Ch|/Btn|/Sig T=text V=text|name|/|list|dict|stream|number|true|false DA=text Ff=whole"
@@ -162,7 +164,7 @@ _TABLES = {
     " Ascent=number Descent=number CapHeight=number XHeight=number StemV=number StemH=number"
     " AvgWidth=number MaxWidth=number MissingWidth=number Leading=number FontFile=data FontFile2=data"
     " FontFile3=data FontFamily=any FontStretch=any FontWeight=any CharSet=any CIDSet=any Style=any"
-    " FD=any Subtype=any BaseFont=any FontMatrix=any AverageWidth=any MxWidth=any",
+    " FD=any Subtype=any SubType=any BaseFont=any FontMatrix=any AverageWidth=any MxWidth=any",
     "letters": "Type=/Encoding BaseEncoding=/WinAnsiEncoding|/MacRomanEncoding|/MacExpertEncoding"
     "|/StandardEncoding Differences=changes",
     "map": "stream Type=/CMap CMapName=name CIDSystemInfo=system WMode=0|1",
@@ -188,7 +190,7 @@ _TABLES = {
     "grid": f"stream Type=/Shading ShadingType!=5 VerticesPerRow!=whole ColorSpace!={SPACE}"
     " BitsPerCoordinate!=whole BitsPerComponent!=whole Decode!=pairs"
     f" Function={_FUNCTION}|functions BBox=box Background=numbers AntiAlias={_BOOL}",
-    "note": "Type=/Annot Subtype!=name Rect=four F=whole AS=name C=numbers IC=numbers CA=number"
+    "note": "Type=/Annot Subtype!=name Rect=four F=whole AS=name C=none|one|three|four IC=none|one|three|four CA=number"
     f" ca=number BM={_MODE} BS=line Border=border|border4 InkList=pens"
     f" QuadPoints=areas AP=dict {_FIELD} "
     + " ".join(f"{one}=any" for one in _OF_NOTE),
@@ -321,7 +323,7 @@ def _in_list(copy: PdfCopy, items: list[Value], name: str) -> list[tuple[Value, 
     if name == "list":
         return []
     shapes = _LISTS[name].split()
-    if shapes[-1] == "*":
+    if shapes[-1:] == ["*"]:
         shapes = list(chain(repeat(shapes[0], len(items))))
     if len(shapes) != len(items):
         return None

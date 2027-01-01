@@ -22,6 +22,7 @@ MAX_PARTS = 20_000
 # PDFium draws no form that is deeper than this, and says nothing.
 MAX_DEPTH = 40
 _FROM_ABOVE = (b"/Resources", b"/MediaBox", b"/CropBox", b"/Rotate")
+_DRAWN = {b"/Font", b"/XObject", b"/Pattern", b"/Shading", b"/ExtGState", b"/ColorSpace"}
 _FONT_FILES = (b"/FontFile", b"/FontFile2", b"/FontFile3")
 # PDFium takes Helvetica for a font that no list has. Some programs that fill in forms rely on this.
 _HELVETICA = frozenset([b"/Helv", b"/Helvetica"])
@@ -122,9 +123,8 @@ class _Parts:
     def _page(self, words: dict[bytes, Value]) -> None:
         self._check(words, "page")
         lists = _Lists(words.get(b"/Resources"), words.get(b"/Resources"))
-        # An empty page needs no fonts and no pictures. So its content is lost.
-        names = self._copy.words(words.get(b"/Resources"))
-        if b"/Contents" not in words and (b"/Font" in names or b"/XObject" in names):
+        # A page that is really empty names nothing. So here the content is lost.
+        if b"/Contents" not in words and _DRAWN & self._copy.words(words.get(b"/Resources")).keys():
             raise Broken
         content = b"\n".join(map(self._content, self._copy.items(words.get(b"/Contents"))))
         self._todo.append((content, lists, 0))
@@ -230,10 +230,7 @@ class _Parts:
         letters = self._copy.words(font[b"/CharProcs"])
         for letter in letters.values():
             self._part(letter, "letter", _Lists(own, own), depth + 1)
-        signs = self._copy.get(font[b"/Encoding"])
-        changes = self._copy.items(signs.get(b"/Differences")) if isinstance(signs, dict) else []
-        named = {one for one in changes if isinstance(one, bytes) and one[:1] == b"/"}
-        if not letters or named - letters.keys() - {b"/.notdef"}:
+        if not letters or _lacks_a_letter(self._copy, font, letters):
             raise Broken
 
     def _picture(self, value: Value) -> None:
@@ -251,6 +248,21 @@ class _Parts:
             # A mask can also be a list of colours.
             masks = (words.get(b"/SMask"), words.get(b"/Mask"))
             todo += [mask for mask in masks if self._copy.is_stream(mask)]
+
+
+def _lacks_a_letter(copy: PdfCopy, font: dict[bytes, Value], letters: dict[bytes, Value]) -> bool:
+    """Some programs also name signs that the font does not have. They give them no width."""
+    signs, widths = copy.get(font[b"/Encoding"]), copy.items(font[b"/Widths"])
+    at, first = 0, copy.number(font[b"/FirstChar"])
+    for one in copy.items(signs.get(b"/Differences")) if isinstance(signs, dict) else []:
+        if not isinstance(one, bytes) or one[:1] != b"/":
+            at = copy.number(one)
+            continue
+        is_wide = first <= at < first + len(widths) and copy.decimal(widths[at - first]) != 0
+        if one not in letters and is_wide:
+            return True
+        at += 1
+    return False
 
 
 def _number(value: Value) -> int:

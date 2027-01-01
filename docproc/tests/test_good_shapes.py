@@ -28,11 +28,30 @@ SHORT = 9
 
 # What the PDF rules allow to be left out. Without it the file is another good file, and nobody can
 # see that something is gone (part 05, 6.3, names this).
-CAN_BE_GONE: dict[bytes, str] = {}
-# A list that is good with any number of entries.
-CAN_BE_SHORTER: dict[bytes, str] = {}
-
-
+CAN_BE_GONE = {
+    b"/Rotate": "the page is not turned",
+    b"/CropBox": "all of the page shows",
+    b"/Matrix": "it has its own size",
+    b"/Annots": "somebody deleted the note",
+    b"/Contents": "a page can have less content",
+    b"/Decode": "the colours are not turned",
+    b"/BlackIs1": "the colours are not turned",
+    b"/SMask": "nothing is see-through",
+    b"/Mask": "nothing is see-through",
+    b"/ca": "nothing is see-through",
+    b"/C": "the note is black, or has no colour",
+    b"/BS": "the line has the usual width",
+    b"/W": "the line has the usual width",
+    b"/InkList": "a pen can have fewer lines",
+    b"/DW": "1000, the usual width",
+    b"/Encoding": "a font that each reader has can be without it",
+    b"/Differences": "the font has its usual signs",
+    b"/Function": "the colours stand in the content",
+    b"/V": "the field is empty",
+    b"/Ff": "a field without special rules",
+}
+# In place of a wrong look of a field PDFium makes one that shows the same value.
+MADE_AGAIN = "/AP"
 _spent: list[float] = []
 
 
@@ -42,7 +61,6 @@ class Change(NamedTuple):
     what: str
     value: Value
     gone: frozenset[bytes] = frozenset()
-    is_list: bool = False
     copied: Value = None  # what stood in the place that now leads to a copy
 
 
@@ -96,7 +114,7 @@ def _changes(value: Value) -> Iterator[Change]:
         where = "".join(one.decode() if isinstance(one, bytes) else f"[{one}]" for one in keys)
         name = next(one for one in reversed(keys) if isinstance(one, bytes))
         is_list = isinstance(keys[-1], int)
-        yield Change(f"{where} gone", _with(value, keys, _without), frozenset([name]), is_list)
+        yield Change(f"{where} gone", _with(value, keys, _without), frozenset([name]))
         yield Change(f"{where} null", _with(value, keys, _put(b"null")))
         yield Change(f"{where} nowhere", _with(value, keys, _put(NOWHERE)))
         yield Change(f"{where} other kind", _with(value, keys, _put(_other(old))))
@@ -108,7 +126,7 @@ def _changes(value: Value) -> Iterator[Change]:
         lost = [*holder][keys[-1] + 1 :] if is_list else [*holder][[*holder].index(keys[-1]) + 1 :]
         if lost:
             gone = frozenset([name] if is_list else lost)
-            yield Change(f"{where} cut behind", _with(value, keys, _cut), gone, is_list)
+            yield Change(f"{where} cut behind", _with(value, keys, _cut), gone)
 
 
 def _other(old: Value) -> Value:
@@ -179,8 +197,9 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
             monkeypatch.setattr(lost_parts, "check", look)
             if other in (None, picture) or _picture(path, content) is None:
                 continue
-            known = CAN_BE_SHORTER if change.is_list else CAN_BE_GONE
-            if not change.gone & known.keys():
+            is_field = isinstance(value, dict) and b"/FT" in value
+            is_made_again = is_field and change.what.startswith(f"{MADE_AGAIN} ")
+            if not change.gone & CAN_BE_GONE.keys() and not is_made_again:
                 missed.append(f"{number} {change.what}")
     _spent.append(time.monotonic() - begin)
     MEASURED.append(f"{count} changes of {name}: {_spent[-1]:.1f} s, {len(missed)} missed")
