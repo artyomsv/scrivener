@@ -24,7 +24,7 @@ MAX_PIXELS_JPX = 75_000_000
 _JPEG = (b"/DCTDecode", b"/DCT")
 _FAX = (b"/CCITTFaxDecode", b"/CCF")
 _BLACK_AND_WHITE = (*_FAX, b"/JBIG2Decode")
-_LZW = (b"/LZWDecode", b"/LZW")
+_OLD = (b"/LZWDecode", b"/LZW", b"/RunLengthDecode", b"/RL")
 _START_OF_JPX = b"\xff\x4f\xff\x51"
 _MAX_BOXES = 1_000
 _PART_OF_JPX, _END_OF_JPX = b"\xff\x90", b"\xff\xd9"
@@ -130,7 +130,7 @@ def _check_rows(
         _check_fax(copy, words, data)
     elif last in FLATE:
         check_inflated(data, *_packed_size(copy, words))
-    elif last is None or last in _LZW:
+    elif last is None or last in _OLD:
         row, rows = _row(copy, words), copy.number(words.get(b"/Height"))
         there = _unpacked_size(picture) if last else len(data)
         if not row * rows <= there <= row * rows + min(row - 1, _MORE_BYTES):
@@ -186,7 +186,11 @@ def _packed_size(copy: PdfCopy, words: dict[bytes, Value]) -> tuple[int, int]:
     if ahead > 1:
         width, colours, bits = (
             copy.number(packing.get(name, usual))
-            for name, usual in ((b"/Columns", b"1"), (b"/Colors", b"1"), (b"/BitsPerComponent", b"8"))
+            for name, usual in (
+                (b"/Columns", b"1"),
+                (b"/Colors", b"1"),
+                (b"/BitsPerComponent", b"8"),
+            )
         )
         # Else PDFium mixes up the pixels of the whole picture.
         if (width * colours * bits + 7) // 8 != row:

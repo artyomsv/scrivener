@@ -200,12 +200,10 @@ def test_a_font_that_a_state_sets_is_found(kind: str) -> None:
 
     def page(draw: bytes) -> bytes:
         signs = b"<00030004000500060007>" if kind == COMPOSED else b"(!#$%&)"
-        names = (
-            "/Font << /F 3 0 R >> /ExtGState << /G1 << /Font [3 0 R 90] >> /G2 << /LW 1 >> >>"
-        )
+        names = "/Font << /F 3 0 R >> /ExtGState << /G1 << /Font [3 0 R 90] >> /G2 << /LW 1 >> >>"
         content = b"BT " + draw + b" 50 500 Td " + signs + b" Tj ET"
         return written(kind, PACKED, others={8: stream(content)}).replace(
-            b"/Resources << /Font << /F 3 0 R ", f"/Resources << {names} /TEST << ".encode(), 1
+            b"/Resources << /Font << /F 3 0 R ", f"/Resources << {names} /PTEX.TEST << ".encode(), 1
         )
 
     good = page(b"/F 90 Tf /G2 gs")
@@ -384,7 +382,7 @@ def test_a_fax_with_a_sign_for_each_row_needs_no_end() -> None:
 
     assert is_shown(alone(picture(data, words, 1)))
     assert not is_shown(alone(picture(data[: len(data) // 2], words, 1)))
-    assert not is_shown(alone(picture(FAX[:-3], FAX_WORDS, 1)))  # this form has no sign for a row
+    assert is_shown(alone(picture(FAX[:-3], FAX_WORDS, 1)))  # all rows are there
 
 
 SPACES = {
@@ -496,7 +494,9 @@ def test_a_jpeg_2000_that_pdfium_cuts_is_found() -> None:
     assert not is_shown(cut)
 
 
-TILES = saved(Image.new("L", (SIDE, SIDE)), "JPEG2000", tile_size=(200, 200), irreversible=True)
+TILES = saved(
+    Image.new("L", (SIDE, SIDE), 255), "JPEG2000", tile_size=(200, 200), irreversible=True
+)
 
 
 @pytest.mark.covers("FR-22")
@@ -505,8 +505,8 @@ def test_a_jpeg_2000_without_all_its_tiles_is_found(kind: str) -> None:
     """The end sign is there. PDFium draws the place of the tile white, and says nothing."""
 
     def page(data: bytes) -> bytes:
-        black = kind == "soft mask"
-        return as_mask(jpx(data, TURNED), "SMask") if black else alone(jpx(data, TURNED))
+        # White is black when it is turned. In a soft mask it shows the black picture.
+        return alone(jpx(data, TURNED)) if kind == "turned" else as_mask(jpx(data, ""), "SMask")
 
     def jpx(data: bytes, words: str) -> bytes:
         return picture(data, f"/Filter /JPXDecode {words}")

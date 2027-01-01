@@ -111,8 +111,8 @@ def _entries(value: Any, above: tuple[Any, ...] = ()) -> Iterator[tuple[tuple[An
 
 def _changes(value: Value) -> Iterator[Change]:
     for keys, old in _entries(value):
-        where = "".join(one.decode() if isinstance(one, bytes) else f"[{one}]" for one in keys)
-        name = next(one for one in reversed(keys) if isinstance(one, bytes))
+        where = "".join(f"[{one}]" if isinstance(one, int) else one.decode() for one in keys)
+        name = next((one for one in reversed(keys) if isinstance(one, bytes)), b"/")
         is_list = isinstance(keys[-1], int)
         yield Change(f"{where} gone", _with(value, keys, _without), frozenset([name]))
         yield Change(f"{where} null", _with(value, keys, _put(b"null")))

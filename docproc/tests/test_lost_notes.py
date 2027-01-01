@@ -1,16 +1,12 @@
 """T-DOC-18: a value, a tick or a note that PDFium leaves out or cuts makes its page one that is not shown."""
 
-from pathlib import Path
-
 import pytest
 from pypdfium2 import PdfDocument, PdfPage
 
 from docproc import image_worker, lost_parts
-from docproc.page_image import make_page_image
 from docproc.pdf_copy import Broken
 from tests.pdfs import pdf, stream
 from tests.test_lost_parts import is_shown
-from tests.test_page_image import LIMITS
 
 LOOK = stream(b"0 0 300 300 re f", "/Type /XObject /Subtype /Form /BBox [0 0 300 300]")
 TICK = "/AP << /N << /Yes 11 0 R >> >>"
@@ -208,11 +204,11 @@ AREA = "/QuadPoints [60 380 380 380 60 60 380 60]"
 def test_pdfium_makes_no_look_for_a_note_with_an_empty_one(kind: str) -> None:
     """Somebody can have written a number with a pen."""
     note = f"/Subtype /{kind} {LINES} {AREA}"
-    for look in ("", "/AP << >>"):
+    for look in ("", "/AP << >>", "/AP << /N null >>"):
         dark, shown = drawn(noted(f"{note} {look}"))
         assert dark > 0
         assert shown
-    for look in ("null", "<< >>", "<< /Off null /On 11 0 R >>"):
+    for look in ("<< >>", "<< /Off null /On 11 0 R >>"):
         assert drawn(noted(f"{note} /AP << /N {look} >>")) == (0, False)
         assert drawn(noted(f"{note} /AP << /N {look} >> /F 2")) == (0, True)  # hidden
 

@@ -355,7 +355,7 @@ def test_a_note_that_the_file_does_not_have_is_found(page: str) -> None:
         "/Subtype /Widget /FT /Ch /V []",
         "/Subtype /Widget /FT /Btn /AS /Off /AP << /N << /Yes 11 0 R >> >>",
         "/Subtype /Widget /FT /Btn /AP << /N << /Yes 20 0 R >> >>",  # it is not ticked
-        "/Subtype /Widget /FT /Btn /V /Yes /AS /Yes /AP << /N << /Yes 11 0 R >> >>",
+        "/Subtype /Widget /FT /Btn /T (TEST) /V /Yes /AS /Yes /AP << /N << /Yes 11 0 R >> >>",
         "/Subtype /Widget /FT /Sig /V << /Type /Sig >>",  # a signature that nobody should see
         "/Subtype /Highlight /QuadPoints [50 390 390 390 50 50 390 50] /C [1 0 0]",
     ],
@@ -584,49 +584,64 @@ CHANGED = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding 21 0 R 
 SIGNS = text(50, 500, "1234", size=90)
 
 
+OTHER_SIGNS = {
+    20: CHANGED.encode(),
+    21: b"<< /Type /Encoding /Differences [49 /seven /eight] >>",
+    22: b"<< /Font << /F 20 0 R >> >>",
+    24: b"null",
+}
+
+
 @pytest.mark.covers("FR-22")
-@pytest.mark.parametrize("names", ["22 0 R", "23 0 R", "24 0 R", "null"])
-@pytest.mark.parametrize("place", ["form", "look", "letter"])
-def test_a_part_whose_own_list_of_names_is_lost_is_found(place: str, names: str) -> None:
-    """PDFium takes the list of the page then, and there the same name is another font."""
-    has_list = names == "22 0 R"
-    words = f"/Resources {names}"
-    letter = LETTER.replace(INNER.encode(), words.encode())
+@pytest.mark.parametrize(
+    ("names", "good"), [("22 0 R", True), ("23 0 R", False), ("24 0 R", False)]
+)
+@pytest.mark.parametrize("place", ["form", "look"])
+def test_a_part_whose_own_list_of_names_is_lost_is_found(
+    place: str, names: str, good: bool
+) -> None:
+    """PDFium takes the list of the page. The same name is another font there: "1234" for "7834"."""
+
+    def page(names: str) -> bytes:
+        words = f"/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources {names}"
+        note = b"<< /Type /Annot /Subtype /Stamp /Rect [0 0 595 842] /AP << /N 10 0 R >> >>"
+        objects = OTHER_SIGNS | {10: stream(SIGNS, words), 14: note}
+        if place == "form":
+            return pdf(b"/X10 Do", "", objects, (10,))
+        return pdf(b"", "/Annots [14 0 R]", objects)
+
+    assert dark(page("22 0 R")) > 0
+    assert (dark(page(names)) == dark(page("22 0 R"))) == good
+    assert is_shown(page(names)) == good
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("names", "good"), [("22 0 R", True), ("23 0 R", False), ("24 0 R", False)]
+)
+def test_a_drawn_letter_whose_own_list_is_lost_is_found(names: str, good: bool) -> None:
+    """The page has a white picture with the same name."""
     objects = {
-        10: bare(SIGNS, words),
-        12: letter.replace(b"/FontMatrix [0.001 0 0 0.001 0 0]", b"/FontMatrix [0.01 0 0 0.01 0 0]"),
-        13: stream(b"1000 0 d0 BT /F 90 Tf (1234) Tj ET"),
-        14: b"<< /Type /Annot /Subtype /Stamp /Rect [0 0 595 842] /AP << /N 10 0 R >> >>",
-        20: CHANGED.encode(),
-        21: b"<< /Type /Encoding /Differences [49 /seven /eight] >>",
-        22: b"<< /Font << /F 20 0 R >> >>",
+        6: scan("DCTDecode", white_jpeg()),
+        10: scan("DCTDecode", SCANS["DCTDecode"]),
+        12: LETTER.replace(INNER.encode(), f"/Resources {names}".encode()),
+        13: stream(b"1000 0 d0 1000 0 0 1000 0 0 cm /X10 Do"),
+        22: b"<< /XObject << /X10 10 0 R >> >>",
         24: b"null",
     }
-    draw = {"form": b"/X10 Do", "look": b"", "letter": b"BT /T1 1 Tf 50 500 Td (A) Tj ET"}[place]
-    page = "/Annots [14 0 R]" if place == "look" else ""
-    fonts = "/Font << /T1 12 0 R /F 3 0 R"
+    page = "/Resources << /Font << /T1 12 0 R >> /XObject << /X10 6 0 R >> >>"
+    content = pdf(b"BT /T1 500 Tf 50 50 Td (A) Tj ET", page, objects)
 
-    def drawn(one: dict[int, bytes]) -> bytes:
-        return pdf(draw, page, one, (10,)).replace(b"/Font << /F 3 0 R", fonts.encode(), 1)
-
-    content, good = drawn(objects), drawn(objects | {23: objects[22], 24: objects[22]})
-    if names != "null":
-        assert (dark(content) == dark(good)) == has_list
-        assert is_shown(good)
-    assert is_shown(content) == has_list
+    assert (dark(content) > 0) == good
+    assert is_shown(content) == good
 
 
 @pytest.mark.covers("FR-22")
 @pytest.mark.parametrize(("font", "good"), [("20 0 R", True), ("24 0 R", False), ("null", False)])
 def test_a_font_that_is_null_is_found(font: str, good: bool) -> None:
     """PDFium takes Helvetica, and draws "1234" in place of "7834"."""
-    objects = {
-        20: CHANGED.encode(),
-        21: b"<< /Type /Encoding /Differences [49 /seven /eight] >>",
-        24: b"null",
-    }
-    content = pdf(SIGNS, f"/Resources << /Font << /F {font} >> >>", objects)
-    right = pdf(SIGNS, "/Resources << /Font << /F 20 0 R >> >>", objects)
+    content = pdf(SIGNS, f"/Resources << /Font << /F {font} >> >>", OTHER_SIGNS)
+    right = pdf(SIGNS, "/Resources << /Font << /F 20 0 R >> >>", OTHER_SIGNS)
 
     assert (dark(content) == dark(right)) == good
     assert is_shown(content) == good
@@ -967,7 +982,9 @@ def test_many_parts_share_one_limit(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.covers("NFR-24")
 @pytest.mark.parametrize("name", ["DCTDecode", "JPXDecode"])
-def test_a_picture_with_too_many_pixels_is_not_shown(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_picture_with_too_many_pixels_is_not_shown(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     page = pdf(SCAN, "", {10: scan(name, SCANS[name])}, (10,))
     monkeypatch.setattr(load_sheet, "MAX_PIXELS", SIDE * SIDE)
     monkeypatch.setattr(load_sheet, "MAX_PIXELS_JPX", SIDE * SIDE)

@@ -179,7 +179,9 @@ FILES: dict[str, bytes] = {
         {20: TURNED},
     ),
     "two inks": drawn(
-        picture(zlib.compress(PIXELS * 2), DEFLATE, 8, "[/DeviceN [/TESTA /TESTB] /DeviceGray 20 0 R]"),
+        picture(
+            zlib.compress(PIXELS * 2), DEFLATE, 8, "[/DeviceN [/TESTA /TESTB] /DeviceGray 20 0 R]"
+        ),
         {20: stream(b"{ pop }", "/FunctionType 4 /Domain [0 1 0 1] /Range [0 1]")},
     ),
     "profile": drawn(
@@ -233,6 +235,11 @@ FILES: dict[str, bytes] = {
     "small tiles": named(
         b"/Pattern cs /P1 scn " + FULL,
         "/Pattern << /P1 13 0 R >>",
-        {13: stream(b"0 0 20 20 re f", PATTERN.split("/BBox")[0] + "/BBox [0 0 30 30] /XStep 40 /YStep 40")},
+        {
+            13: stream(
+                b"0 0 20 20 re f",
+                PATTERN.split("/BBox")[0] + "/BBox [0 0 30 30] /XStep 40 /YStep 40",
+            )
+        },
     ),
 }

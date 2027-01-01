@@ -107,10 +107,10 @@ _OF_NOTE = (
     "A AA Parent P Popup TU TM NM M Contents RC Subj CreationDate IRT RT IT H Dest PA Open State"
     " StateModel Sy FS Sound Movie Mix MK DS DV Opt TI I Kids Lock SV DR BE RD CL LE L"
     " Vertices LL LLE LLO Cap CO CP Rotate FixedPrint RichMediaContent RichMediaSettings"
-    " OverlayText Repeat RO ExData 3DD 3DV 3DA 3DI 3DB FontName"
+    " OverlayText Repeat RO ExData 3DD 3DV 3DA 3DI 3DB FontName Rotation"
 ).split()
 _FIELD = (
-    "FT=/Tx|/Ch|/Btn|/Sig T=text V=text|name|/|list|dict|stream|number|true|false DA=text Ff=whole"
+    "FT=/Tx|/Ch|/Btn|/Sig T=text V=text|name|/|list|dict|stream|number|true|false DA=text|name Ff=whole"
     " MaxLen=number Q=0|1|2"
 )
 # Private words of a program have such a sign: /PTEX.FileName, /pdftk_PageNum. No word of PDF has one.
@@ -127,7 +127,8 @@ _TABLES = {
     " SeparationInfo=any TemplateInstantiated=any PresSteps=any VP=any BoxColorInfo=any",
     "lists": "Font=dict XObject=dict Pattern=dict ExtGState=dict ColorSpace=dict Shading=dict"
     " Encoding=any Subtype=any",
-    "content": "stream BBox=any Matrix=any Resources=any Group=any FormType=any Type=any Subtype=any",
+    "content": "stream BBox=any Matrix=any Resources=any Group=any FormType=any Type=any"
+    " Subtype=any",
     "data": "stream Type=name Subtype=name",
     "packing": "Predictor=whole Colors=whole BitsPerComponent=whole Columns=whole EarlyChange=0|1"
     f" K=whole Rows=whole EndOfLine={_BOOL} EncodedByteAlign={_BOOL} EndOfBlock={_BOOL}"
@@ -138,11 +139,11 @@ _TABLES = {
     "group": f"Type=/Group S!=/Transparency CS={SPACE} I={_BOOL} K={_BOOL}",
     "picture": f"stream Type=/XObject Subtype!=/Image Width!=whole Height!=whole ColorSpace={SPACE}"
     f" BitsPerComponent=1|2|4|8|16 ImageMask={_BOOL} Decode=numbers Mask=stream|numbers SMask=stream"
-    f" SMaskInData=0|1|2 Interpolate={_BOOL} Matte=numbers Alternates=any ColorTransform=any BBox=any",
+    f" SMaskInData=0|1|2 Interpolate={_BOOL} Matte=numbers Alternates=any ColorTransform=any"
+    " BBox=any",
     "tile": "stream Type=/Pattern PatternType!=1 PaintType!=1|2 TilingType=1|2|3 BBox!=box"
     " XStep!=not0 YStep!=not0 Matrix=matrix Resources=lists",
-    "run": f"Type=/Pattern PatternType!=2 Shading!={SHADING} Matrix=matrix"
-    " ExtGState=state",
+    "run": f"Type=/Pattern PatternType!=2 Shading!={SHADING} Matrix=matrix ExtGState=state",
     "letter": "stream",
     "state": "Type=/ExtGState LW=number LC=0|1|2 LJ=0|1|2 ML=number D=dash"
     f" CA=number ca=number AIS={_BOOL} TK={_BOOL} BM={_MODE}|modes SMask=/None|cover"
@@ -190,10 +191,10 @@ _TABLES = {
     "grid": f"stream Type=/Shading ShadingType!=5 VerticesPerRow!=whole ColorSpace!={SPACE}"
     " BitsPerCoordinate!=whole BitsPerComponent!=whole Decode!=pairs"
     f" Function={_FUNCTION}|functions BBox=box Background=numbers AntiAlias={_BOOL}",
-    "note": "Type=/Annot Subtype!=name Rect=four F=whole AS=name C=none|one|three|four IC=none|one|three|four CA=number"
+    "note": "Type=/Annot Subtype!=name Rect=four F=whole AS=name CA=number C=none|one|three|four"
+    " IC=none|one|three|four"
     f" ca=number BM={_MODE} BS=line Border=border|border4 InkList=pens"
-    f" QuadPoints=areas AP=dict {_FIELD} "
-    + " ".join(f"{one}=any" for one in _OF_NOTE),
+    f" QuadPoints=areas AP=dict {_FIELD} " + " ".join(f"{one}=any" for one in _OF_NOTE),
     # A list above a field. It can hold the words of the field.
     "field": f"{_FIELD} " + " ".join(f"{one}=any" for one in _OF_NOTE),
     "line": "Type=/Border W=number S=name D=numbers",
@@ -331,9 +332,7 @@ def _in_list(copy: PdfCopy, items: list[Value], name: str) -> list[tuple[Value, 
     if first[:1] == "/" and copy.get(items[0]) != first.encode():
         return None
     if name in _ORDERS:
-        found = map(copy.get, items)
-        kinds = ("l" if isinstance(one, list) else "a" if one[:1] == b"/" else "n" for one in found)
-        if not _ORDERS[name].fullmatch("".join(kinds)):
+        if not _ORDERS[name].fullmatch("".join(_letter(copy.get(one)) for one in items)):
             raise Broken
     if name in ("box", "matrix"):
         a, b, c, d = (copy.decimal(one) for one in items[:4])
@@ -347,6 +346,13 @@ def _in_list(copy: PdfCopy, items: list[Value], name: str) -> list[tuple[Value, 
     if name.startswith("inks") and 2 * len(copy.items(items[1])) != _inputs(copy, items[3]):
         raise Broken
     return list(zip(items, shapes, strict=True))
+
+
+def _letter(value: Value) -> str:
+    """Stands for a list, a name or a number in _ORDERS."""
+    if isinstance(value, bytes):
+        return "a" if value[:1] == b"/" else "n"
+    return "l"
 
 
 def _in_table(
