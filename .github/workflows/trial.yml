@@ -12,6 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         repair: [without, with]
+        number: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -23,18 +24,3 @@ jobs:
       - if: matrix.repair == 'without'
         run: rm vault-service/src/main/java/docvault/service/account/LoginConnections.java
       - run: ./gradlew :vault-service:testServices -PshortIdle=1 --tests '*LoginTrialTest' --console=plain
-  ten:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: $/.github/actions/setup-java
-      - run: ci/foreign-images.sh postgres ryuk seaweedfs temurin-jre
-      - run: |
-          for run in $(seq 1 10); do
-            ./gradlew :vault-service:testServices --rerun --tests '*UploadContentLimitsTest' --tests '*UploadContentTest' --tests '*LoginRefusedTest' --tests '*KeycloakConnectionTest' --console=plain >out.txt 2>&1 || { tail -80 out.txt; echo "RUN $run RED"; exit 1; }
-            echo "RUN $run GREEN"
-            grep -hoE '<testsuite name="[^"]*" tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"' vault-service/build/test-results/testServices/*.xml
-          done

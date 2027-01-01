@@ -65,6 +65,9 @@ final class TestIssuer {
             return;
         }
         String claims = TestTokenKey.decode(code.group(1));
+        if (claims.contains("TEST-try")) {
+            System.setProperty("trial.port", "" + exchange.getRemoteAddress().getPort());
+        }
         if (claims.contains("TEST-cut")) {
             exchange.close();
             return;
