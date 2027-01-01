@@ -530,13 +530,13 @@ The picture is made by a worker of its own, with 2 GiB of address space and the 
 | A font that a state of drawing sets (`gs` with `/Font`) | PDFium takes Helvetica in its place. No page with such a state is good |
 | A form in more than 40 forms, or a form that draws itself | PDFium stops there |
 
-**A test that no person thought of.** 43 good files are made, each with another kind of part. Each entry that the page reaches is changed, one at a time: taken away, `null`, a reference to nothing, a reference to the same value, a value of another kind, and the last one that is left of its list. When the picture is another one and the check says "good", the test is red. 16,212 changes need 26 s. Only the words in the list "what the PDF rules allow to be left out" below are an exception, and the test is also red when one of them is not needed any more.
+**A test that no person thought of.** 44 good files are made, each with another kind of part. Each entry that the page reaches is changed, one at a time: taken away, `null`, a reference to nothing, a reference to the same value, a value of another kind, and the last one that is left of its list. When the picture is another one and the check says "good", the test is red. 16,504 changes need about 30 s. A second test adds a word that nobody knows to each part of these files, and each time the page must be refused. Only the words in the list "what the PDF rules allow to be left out" below are an exception, and the test is also red when one of them is not needed any more.
 
 - One lost part is enough, also a small one, because nobody knows what it shows. Also when the page draws it outside of its visible part.
 - A form without a list of names of its own takes the list of the part that draws it. So it is looked at again for each such list, and again when it is deeper. The same for a drawn letter.
 - A name in the content is enough for "used", also when a text only looks like it. A lost part of another page does not count.
 - Limits: 64 MB of content and font files for one page, 20,000 parts and 100 levels (T). A Deflate picture is unpacked only until its last row. The time counts for the 120 s of the page (L46). When it is over, `main` ends the worker, and nobody can draw the page.
-- Measured: 40 made pages, as many as one job has, need 0.21 s together, and the slowest page 6 ms. Of this the test page needs 0.05 s and max 3 ms. A picture and a font of 2 GB each end after 0.1 s. Of 845 pages of the public test files of pdf.js, 761 are good, and the slowest needs 5.0 s ([run](https://github.com/artyomsv/scrivener/actions/runs/53077259267), GitHub machine)
+- Measured: 40 made pages, as many as one job has, need 0.22 s together, and the slowest page 7 ms. Of this the test page needs 0.06 s and max 3 ms. A picture and a font of 2 GB each end after 0.1 s. Of 845 pages of the public test files of pdf.js, 761 are good, and the slowest needs 3.4 s ([run](https://github.com/artyomsv/scrivener/actions/runs/53082073499), GitHub machine)
 
 **Good pages that are still refused.** Whatever our code does not know counts as lost. Some of these pages look right in PDFium:
 
