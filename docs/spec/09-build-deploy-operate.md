@@ -738,7 +738,7 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
   | is there | there | 204 | 204 |
   | is there, or is gone | missing | 403 (not sent for the one who is gone) | 403 |
   | is there | a second permission refuses `manage` for this user | 403 | 403 |
-  | is there, or is gone | a client without the scope `kc-admin-api` (`docvault-runner`) | 401 | 401 |
+  | is there, or is gone | a client without the scope `kc-admin-api` (`docvault-runner`) | 401 (not sent for the one who is gone) | 401 |
 
 - So 204 says **only** that the right for this user is there now, and that nothing blocks the method `DELETE`. It does not say that the user is gone: the right can have come back after the first deletion was refused. So the service sends the deletion a second time, and that answer decides (next paragraph). The test request before this one was `POST /users` with `{}`. It gave 400 also behind a proxy that blocks only `DELETE`, and for a user whom a second permission protects.
 
@@ -757,7 +757,7 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 
 Three cases stay open. In each one the service says "gone" while the login of the person is still there, at this Keycloak or at the right one.
 
-1. **Nothing between the service and Keycloak may block `DELETE` only below `/admin/realms/<realm>/users/`.** Such a filter answers 403 to both deletions and lets the test request through. A filter for the whole method, or for all of `/admin`, gives `right_missing`. An operator looks at the way to Keycloak before the first deletion of an account, and after each change of it.
+1. **Nothing between the service and Keycloak may block `DELETE` only below `/admin/realms/<realm>/users/`.** Such a filter answers 403 or 404 to both deletions and lets the test request through. Both numbers have the same effect. A filter for the whole method, or for all of `/admin`, gives `right_missing`. An operator looks at the way to Keycloak before the first deletion of an account, and after each change of it.
 2. **The right goes, comes and goes again.** It is missing at the first deletion, is there at the test request, and is missing again at the second deletion, all within a few seconds. The same is true for a second permission that refuses this user. Nobody can rule this out with single questions, and it needs a person who changes the permissions at this moment.
 3. **The address leads to the Keycloak of another stage with the same secret.** The login in the right one stays. So each stage has its own secret.
 

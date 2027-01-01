@@ -38,6 +38,6 @@ Stop Keycloak, restore its database from the backup of step 1, and start the old
 The client `docvault-accounts` has no scope `kc-admin-api`. All else works, but no login can be deleted, so each account deletion waits. Mostly step 4 of section 1 was left out.
 
 1. Do step 4 of section 1.
-2. Restart the service. It asks at its start. **When no new line `accounts_scope_missing` and no `accounts_scope_not_checked` comes in the first minute, the scope is there.** Without a restart, the service asks again after a day.
+2. Restart the service, or wait a day. It asks at its start and then once a day. **A restart closes all open vaults: people must type the vault code again.** When no new line `accounts_scope_missing` and no `accounts_scope_not_checked` comes in the first minute after the restart, the scope is there. **This is true only while the flag `account-deletion` is on.** With the flag off, the service asks nothing and writes no line: a silent log is then no proof.
 
 **`accounts_scope_not_checked` is another line.** It says nothing about the scope: the service got no token. Its `failureCode` is in the table of [part 09, section 11.1](../spec/09-build-deploy-operate.md#111-clients). With `unreachable`, look if Keycloak runs, then restart the service or wait a day. A start of all parts at the same time often gives this line once, because Keycloak needs longer.
