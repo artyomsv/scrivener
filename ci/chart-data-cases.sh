@@ -130,7 +130,7 @@ plant_data_faults() {
   plant "SeaweedFS starts as in the local stack" templates/bundled-s3.yaml 's/ip.bind=127.0.0.1/ip.bind=0.0.0.0/'
   plant "SeaweedFS has the variables of the local stack" templates/bundled-s3.yaml '/WEED_GRPC_CA/,+1d'
   plant "bundled: the fixed settings of every container" templates/bundled-keycloak.yaml 's/sizeLimit: 128Mi/sizeLimit: 1Gi/'
-  plant "bundled: each pod runs as the user of its image" templates/bundled-postgres.yaml 's/(list . 999)/(list . 1000)/'
+  plant "bundled: each pod runs as the user of its image" templates/bundled-postgres.yaml 's/(list . 998)/(list . 1000)/'
   plant "bundled: the data services are only in their namespace" templates/bundled-keycloak.yaml 's/"keycloak" "-data"/"keycloak"/'
   plant "bundled: a Service has only the port of its program, inside the cluster" templates/bundled-s3.yaml 's/^    - port: 8333/&\n  type: NodePort/'
   plant "bundled: each data service gets only its secrets" templates/bundled-keycloak.yaml 's/"db_keycloak"/"db_superuser"/'
