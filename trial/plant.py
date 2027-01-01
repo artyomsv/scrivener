@@ -117,4 +117,4 @@ def run(job):
     more = f" and {len(red) - 4} more" if len(red) > 4 else ""
     return f"PLANT {'RED  ' if red else 'GREEN'} {name} -> {'; '.join(red[:4])}{more} | {out.splitlines()[-1] if out else 'none'} | {' '.join(w.split('/')[-1] for w in why)}"
 with ThreadPoolExecutor(4) as pool:
-    for line in pool.map(run, enumerate([("nothing planted", L, "", ""), *FAULTS[int(sys.argv[1]) :: 3]])): print(line[:600], flush=True)
+    for line in pool.map(run, enumerate([("nothing planted", L, "", ""), *FAULTS[int(sys.argv[1]) :: 1]])): print(line[:600], flush=True)
