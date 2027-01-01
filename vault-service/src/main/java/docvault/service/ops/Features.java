@@ -27,7 +27,7 @@ public class Features {
 
     /** A new vault key for an ACTIVE vault, when a method takes the place of another one. */
     public static final Feature KEY_CHANGE =
-            new Feature("key-change", "2026-12-27", "A key change starts, but nothing ends it");
+            new Feature("key-change", "2026-12-27", "No page shows the progress of a key change");
 
     /** Read by the daily work of the deletion. */
     public static final Feature DELETE_OBJECT_GARBAGE =

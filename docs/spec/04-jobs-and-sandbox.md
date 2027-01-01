@@ -236,7 +236,7 @@ Each attempt reserves its own budget and is settled alone, once. Rules and SQL: 
 | `POST /api/jobs/cancel-all` | The same for all active jobs of the user |
 | Consent taken back (FR-71) | The same for all AI jobs with this consent. Works with a locked vault, because `consent_id` is readable. The result secret then goes at the next unlock |
 | Delete of an upload, period or account | The same, before the first data key is deleted |
-| `POST /api/jobs/{jobId}/retry` | Only for `FAILED` and `CANCELLED`, and not for `virus_found`. Makes a **new** job with the same work description (`retryOf` names the old one) and a new result secret. The old row stays |
+| `POST /api/jobs/{jobId}/retry` | Only for `FAILED` and `CANCELLED`, and not for `virus_found`. Makes a **new** job with the same work description (`retryOf` names the old one) and a new result secret. The old row stays. For a `SCAN`, the same transaction sets the upload back to `READING`, clears its `problem` and puts the ID of the new job in the place of the old one ([05, section 3.6](05-documents-and-search.md)) |
 
 A cancel cannot take back text that the AI provider already has. The UI says this (part 08).
 
@@ -261,7 +261,7 @@ A cancel cannot take back text that the AI provider already has. The UI says thi
 |---|---|
 | Separation | The eight routes are not registered on the public server, and `/api` is not registered here. So nothing has to be refused by a filter |
 | Work | Handlers run on virtual threads. They call `JobEngine` and `JobChannel`, never a DAO |
-| Bodies | JSON of `/internal` max 64 KiB, of `/job/v1/key` max 4 KiB (T, [03, section 15](03-api.md)). Raw bodies are streamed with back pressure and counted; at the first byte over the limit the connection gets 413 and is closed. After 30 s without a byte of a body, or 60 s without any traffic, the connection is closed (T) |
+| Bodies | JSON of `/internal` max 64 KiB, of `/job/v1/key` max 4 KiB (T, [03, section 15](03-api.md)). Raw bodies are streamed with back pressure and counted; at the first byte over the limit the connection gets 413 and is closed 2 seconds after the answer, as in [01, section 13](01-keys-and-sessions.md). A good answer before the end of a body over 64 KiB ends its connection in the same way. After 30 s without a byte of a body, or 60 s without any traffic, the connection is closed (T) |
 | Protocol | HTTP/1.1 only, so a refused body ends its own connection and no other request |
 | Paths | Compared as they came, before any decoding. IDs and numbers have one spelling (`{number}` as in 19.1). Another path under `/internal/` or `/job/` is 404 `not_found`, each other path is 404 without a body. A query is 400 `malformed_request` |
 | Order | Path, method and query, then the login, then the announced length, then the body. A route whose login check or work does not exist yet refuses each caller |
@@ -644,7 +644,7 @@ A result that cannot be opened or fails a check gives `FAILED`, `result_invalid`
 
 ### 12.4 Failed and cancelled jobs
 
-These jobs change locked fields too, for example `readingState` of the upload to `FAILED` or `BLOCKED`. No own column is needed for this: `IntakeRun` takes jobs in `FAILED` or `CANCELLED` that still have a `locked_result_secret`, calls `ResultHandler.failed(work, code)`, and deletes the secret in the same transaction. If the vault is open when a job fails, this happens at once. Until then `/api/jobs` already shows the failure, because state and code are readable.
+These jobs change locked fields too, for example `readingState` of the upload to `FAILED` or `BLOCKED`. A cancelled `SCAN` gives `FAILED` with the problem `cancelled`. No own column is needed for this: `IntakeRun` takes jobs in `FAILED` or `CANCELLED` that still have a `locked_result_secret`, calls `ResultHandler.failed(work, code)`, and deletes the secret in the same transaction. If the vault is open when a job fails, this happens at once. Until then `/api/jobs` already shows the failure, because state and code are readable.
 
 `JobPurge` can delete such a row after 30 days (L71) while the vault stays locked. So at each unlock, an upload in `READING` without a living job becomes `FAILED` with `sandbox_lost`. The user can start "read again".
 
@@ -1210,7 +1210,7 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
-Each answer leaves at once (`sun.net.httpserver.nodelay`). A refusal comes before the end of a large body, and then the gateway closes the connection. Measured with client and gateway on one machine, over localhost, with a body of 40 MB: without the setting 1,675 of 4,800 such answers were lost, and with it none of 4,800 ([run](https://github.com/artyomsv/scrivener/actions/runs/51942339814)). A lost refusal looks like a lost connection, so the sandbox sent the same file again and again.
+Each answer leaves at once (`sun.net.httpserver.nodelay`). A refusal comes before the end of a large body, and then the gateway closes the connection. Measured with client and gateway on one machine, over localhost, with a body of 40 MB: without the setting 1,675 of 4,800 such answers were lost, and with it none of 4,800 ([run](https://github.com/artyomsv/scrivener/actions/runs/51942339814)). A lost refusal looks like a lost connection, so the sandbox sent the same file again and again. The gateway does not wait before it closes, as `vault-service` does (01, section 13). T-GTW-09 sends a file on and on after the refusal and sees each answer, also only on one machine.
 
 A client that announces a large body and sends nothing holds one of the 16 connections until the time to receive a request is over: up to 5 minutes. It can do this only in its own unit.
 
@@ -1385,7 +1385,7 @@ Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.
 
 | Danger | Wall |
 |---|---|
-| Very large picture | Read the size from the header first. Over 100 million pixels (L47): `page_too_large`. This counts for a photo. For a huge picture inside of a PDF, only the 2 GiB of the worker are the wall ([05, section 6.3](05-documents-and-search.md#63-page-images)): its page is not drawn (T-DOC-18) |
+| Very large picture | Read the size from the header first. Over 100 million pixels (L47): `page_too_large`. This counts for a photo. A huge picture inside of a PDF has its own limit, L82 ([05, section 6.3](05-documents-and-search.md#63-page-images)): above it the page is not drawn (T-DOC-18) |
 | Picture in another form | Pillow opens hostile files too, and it has a parser for more than 40 forms. So `Image.open` gets a fixed list with one name: `JPEG` or `PNG`, as the first bytes of the file say. Of the camera data only the turn is used. Pillow runs only in `image_worker`, with its own limit of memory and time (20.2). `main` never imports it (T-DOC-17, T-DOC-18) |
 | Very large PDF page | Size of the page at the wanted resolution is calculated before rendering. Same limit |
 | Endless page | 120 s per page (L46), then the worker is killed. A file of 5 KB can draw 10 forms in each of 10 forms, and so on: only this wall stops it (T-DOC-17) |

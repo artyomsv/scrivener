@@ -79,7 +79,7 @@ function useStart() {
     dropStartReason();
   }, []);
   // The logout of another tab can still run, and until its end the service names a user. A poll that starts
-  // after this end would get an error.
+  // after this end can get an error.
   useEffect(
     () => (stored === "LOGIN_ENDED" ? holdPolling() : undefined),
     [stored],

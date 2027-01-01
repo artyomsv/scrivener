@@ -5,10 +5,12 @@ import { forgetOpened } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { type LockCall, lockedPage, setLockedPage } from "./lockedPage";
 import { endOpenPeriod, holdOpenedReads } from "./openPeriod";
+import { dropPageState } from "./pageState";
 import { type TabMessage, tellTabs } from "./tabMessages";
 
 /**
- * "REFUSED": the service said that the vault is locked. "OTHER_TAB": a message came, so nobody else must
+ * "REFUSED": the service said that the vault is locked. The caller tells the other tabs, because the answer can
+ * be for the session before a new unlock (app/lockAsTold.ts). "OTHER_TAB": a message came, so nobody else must
  * hear it again. "TIMED_OUT": the end that this tab knows is over. Another tab can know a later one, so
  * each tab decides for itself.
  */
@@ -18,7 +20,7 @@ export type LockCause =
 const MESSAGES: Readonly<Record<LockCause, TabMessage | null>> = {
   USER_LOCK: "locked",
   LOGOUT: "logged-out",
-  REFUSED: "locked",
+  REFUSED: null,
   OTHER_TAB: null,
   TIMED_OUT: null,
 };
@@ -38,6 +40,11 @@ export function isPageLocked(client: QueryClient): boolean {
   if (lockedPage().isLocked) return true;
   const isOld = client.getQueryState(READS["/api/me"])?.isInvalidated === true;
   return !isOld && appStateOf(client) === "LOCKED";
+}
+
+/** True if this page shows an open vault and knows of no lock. */
+export function isPageOpen(client: QueryClient): boolean {
+  return !lockedPage().isLocked && appStateOf(client) === "OPEN";
 }
 
 /** False as long as the page does not know the user. */
@@ -65,6 +72,9 @@ export function clearPage(client: QueryClient, next: () => void): void {
     () => {
       forgetOpened(client);
     },
+    // A page that stays, for example after another login, must not keep a row or a form of the person
+    // before. The next step shows the new page at once.
+    dropPageState,
     // The last one: the locked page can ask for something while it is drawn, and nobody would repeat a
     // call that a later step stops. It comes at once, and not with the next picture of the browser.
     () => {

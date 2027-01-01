@@ -71,6 +71,7 @@
         "page",
         "source",
         "drawn",
+        "unsure",
         "turned",
         "text",
         "image",
@@ -82,6 +83,10 @@
         "source": { "enum": ["TEXT_LAYER", "OCR", "STATEMENT", "NONE"] },
         "drawn": {
           "description": "false: nobody can draw this page. Its image is one white pixel, and it has no text.",
+          "type": "boolean"
+        },
+        "unsure": {
+          "description": "true: a part of this page is missing in its picture, so no value of it is sure. Also true when nobody can draw the page.",
           "type": "boolean"
         },
         "turned": { "enum": [0, 90, 180, 270] },
@@ -112,6 +117,7 @@
       "then": {
         "properties": {
           "source": { "const": "NONE" },
+          "unsure": { "const": true },
           "text": { "maxLength": 0 },
           "words": { "maxItems": 0 },
           "blocks": { "maxItems": 0 }

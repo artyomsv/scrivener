@@ -23,8 +23,10 @@ secrets=${DOCVAULT_SECRETS:-/run/secrets}
 folder=$(dirname "${BASH_SOURCE[0]}")
 # These live buckets are in the normal backup. "control" has its own place.
 buckets=(vault corpus)
-# The job stops when more of the copied objects are gone, in percent.
+# The job stops when more of the copied objects are gone than both limits: L84 in percent, and L85 as a
+# number. In a small copy each normal deletion is a large part.
 max_gone=20
+max_gone_objects=10
 
 fail() {
   echo "backup.sh: $*" >&2
@@ -138,7 +140,7 @@ move_gone() {
   before=$(wc -l </tmp/copied)
   gone=$(wc -l </tmp/gone)
   echo "objects $before gone $gone"
-  ((gone * 100 <= before * max_gone)) || fail too_many_gone
+  ((gone <= max_gone_objects || gone * 100 <= before * max_gone)) || fail too_many_gone
   [[ $gone -gt 0 ]] || return 0
   rclone move --files-from-raw /tmp/gone --no-traverse --s3-no-check-bucket "$place/current/" \
     "$place/removed/${run:0:4}-${run:4:2}-${run:6:2}/" >/dev/null 2>&1 || fail move_failed

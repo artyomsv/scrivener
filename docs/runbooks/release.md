@@ -1,6 +1,6 @@
 # Make a release
 
-Checked: 26 December 2026. Rules: [part 11, section 10](../spec/11-ci-cd-and-release.md#10-release). **Nobody has made a real release yet.** CI tests both scripts with small programs instead of GitHub (`ci/test-release-scripts.sh`).
+Checked: 26 December 2026. Rules: [part 11, section 10](../spec/11-ci-cd-and-release.md#10-release). **Nobody has made a real release yet.** CI tests the scripts with small programs instead of GitHub (`ci/test-release-scripts.sh`).
 
 > **What does not exist yet.** `images.yml` makes no candidate before E35-06, so step 2 stops with `no_candidate`. The job `publish` and the signature are not built, so step 6 does not make a release. Until then, do only the dry run of section 1.
 
@@ -9,6 +9,10 @@ This page is public. Keep names, addresses and the place of the keys outside the
 ## 1. Dry run
 
 It changes nothing, here and on GitHub. Each script needs one of two words: `--dry-run` only looks, `--real` makes the release. Without a word it refuses to run. Do the dry run before the first release and after each change of the scripts.
+
+**With a double click, on Windows.** Open the folder `ci` of your clone and start `release-practice.cmd`. It does all steps below, and it stops one time: press Enter to start the dry run on GitHub, or close the window. It takes no words, so it can never make a real release. Your clone is on `master` afterwards. It needs Git for Windows at its usual place, Node and a login of `gh`.
+
+**With commands** (who changes these steps changes `ci/release-practice.sh` too):
 
 ```bash
 git switch master && git pull
@@ -50,6 +54,7 @@ git switch master && git pull
 | You see | It means | Do |
 |---|---|---|
 | `gh ... is too old` | An old `gh` cannot read our commit IDs | Update it |
+| `node: command not found` | Node is not installed, or this window does not know it yet | Install Node with the main version in `ui/package.json` (`engines`). Then close the window and start again |
 | `a release is open` | A branch `release/v...` is on GitHub | Is its pull request merged? Then only the branch is left: delete it with the command in the message. Is it open? Finish that release, or close it and delete the branch |
 | `say --dry-run to only look, or --real ...` | A word is missing, so nothing happened | Start again with the word that you mean |
 | `the changelog tool refuses this version` | The version is used or too small, or a fragment is wrong. The line above says which | Take the version of `next`, or repair the fragment on `master` |
@@ -68,7 +73,9 @@ git switch master && git pull
 | `a gate of this commit is red or did not end` | No tag is made | Open the red run. Start its job again only when a machine or a server failed. Somebody stopped the run: start it again with `gh run rerun <run>`. Else repair on `master` and release the next version |
 | `the tag cannot be pushed` | GitHub does not answer, or somebody set the tag in the meantime. The script never moves a tag | Look with `git ls-remote --tags origin 'v<version>'`. No tag: start again. A tag: see the next row |
 | `the tag ... exists already` | Somebody set it, or the last start did | Look at the run of `release.yml` |
-| A code of the job `check` | See the table in [section 10.2](../spec/11-ci-cd-and-release.md#102-job-check) | - |
+| `foreign_critical` or `foreign_exception_bad` of the job `check` | An image of another maker has a known CRITICAL fault, or an accepted fault has ended. Lines with `look` name it | Do not approve. On `master`, take the repaired image, or write an entry into `ci/exceptions/foreign-images.yaml` with a reason and an end date. Then release the next version |
+| `the list of known faults is older than 48 hours` in the log of the job `check`, or `the list of Java names is older` | The maker of the scanner database or its copy stands still. A new fault can be missing, so there is no result | Do not approve. Wait for a newer list, then start this job again |
+| Another code of the job `check` | See the table in [section 10.2](../spec/11-ci-cd-and-release.md#102-job-check) | - |
 
 **Something with an image was merged after step 2.** The release then has a new image commit, which needs its own candidate and its own full run: `gh workflow run nightly.yml -f commit=<image commit>`. The job `check` prints this command.
 

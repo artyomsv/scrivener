@@ -19,6 +19,8 @@ import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -69,6 +71,9 @@ public class DeletionRun implements AutoCloseable {
     private final BooleanSupplier mayWork;
     private final Thread thread;
 
+    /** A wake-up during a round stays, so the next round starts at once. */
+    final Semaphore wakeUps = new Semaphore(0);
+
     private volatile boolean closed;
 
     @Inject
@@ -106,6 +111,11 @@ public class DeletionRun implements AutoCloseable {
         }
     }
 
+    /** New tasks are there. When this gets lost, the round after the pause finds them. */
+    void wake(@Observes RowsGone event) {
+        wakeUps.release();
+    }
+
     /** The first round starts at once, so it goes on after a stop. */
     void start() {
         thread.start();
@@ -115,7 +125,10 @@ public class DeletionRun implements AutoCloseable {
         while (!closed) {
             round();
             try {
-                Thread.sleep(PAUSE);
+                if (wakeUps.tryAcquire(PAUSE.toMillis(), TimeUnit.MILLISECONDS)) {
+                    // One round does the work of all of them.
+                    wakeUps.drainPermits();
+                }
             } catch (InterruptedException e) {
                 return;
             }

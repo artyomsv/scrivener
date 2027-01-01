@@ -283,6 +283,7 @@ def page_set(page: PageText) -> dict[str, object]:
         "page": 1,
         "source": "TEXT_LAYER",
         "drawn": True,
+        "unsure": False,
         "turned": 0,
         "text": page.text,
         "image": image | {"sha256": "0" * 64},

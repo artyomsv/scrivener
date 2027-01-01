@@ -74,6 +74,31 @@ class PageSetTest {
         assertFalse(ContractFiles.faults(STORED, withText("TEST" + character)).isEmpty());
     }
 
+    /** Without the field, a reader could take a value of a page with a missing part as sure. */
+    @Test
+    void aPageAlwaysSaysIfItIsUnsure() throws IOException {
+        JsonNode sample = sampleOfTheSpecification();
+        ObjectNode page = (ObjectNode) sample.at("/pages/0");
+
+        page.put("unsure", true);
+        assertEquals(Set.of(), ContractFiles.faults(STORED, sample));
+        page.remove("unsure");
+        assertEquals(Set.of("required /pages/0"), ContractFiles.faults(STORED, sample));
+    }
+
+    @Test
+    void aPageThatNobodyCanDrawIsNeverSure() throws IOException {
+        JsonNode sample = sampleOfTheSpecification();
+        ObjectNode page = (ObjectNode) sample.at("/pages/0");
+        page.put("source", "NONE").put("drawn", false).put("text", "");
+        page.putArray("words");
+        page.putArray("blocks");
+
+        assertEquals(Set.of("const /pages/0/unsure"), ContractFiles.faults(STORED, sample));
+        page.put("unsure", true);
+        assertEquals(Set.of(), ContractFiles.faults(STORED, sample));
+    }
+
     private static JsonNode withText(String text) throws IOException {
         JsonNode sample = sampleOfTheSpecification();
         ((ObjectNode) sample.at("/pages/0")).put("text", text);

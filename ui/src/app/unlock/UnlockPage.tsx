@@ -14,6 +14,7 @@ import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { useText } from "../../i18n/useText";
 import { useLockedPage } from "../../session/lockedPage";
+import { countUnsent, usePendingFiles } from "../../session/pendingFiles";
 import {
   dropLockReason,
   type LockReason,
@@ -53,6 +54,16 @@ function Reason(): ReactElement | null {
   const reason = call?.state === "DONE" ? "USER_LOCK" : stored;
   if (reason === null) return null;
   return <p className={styles["reason"]}>{text(REASONS[reason])}</p>;
+}
+
+/** Only the number: a name of a file is content of the vault (part 08, page P05). */
+function WaitingFiles(): ReactElement | null {
+  const text = useText();
+  const count = countUnsent(usePendingFiles());
+  if (count === 0) return null;
+  return (
+    <p className={styles["reason"]}>{text("unlock.files_wait", { count })}</p>
+  );
 }
 
 const WORDS = {
@@ -162,6 +173,7 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
           {text("unlock.title")}
         </h1>
         {!isKey && <Reason />}
+        <WaitingFiles />
         {fault !== null && wait === undefined && (
           <FaultNotice key={number} fault={fault} kind={kind} />
         )}

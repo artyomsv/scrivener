@@ -86,10 +86,8 @@ final class RestoredDatabase {
     }
 
     static RestoredDatabase make(String name) throws IOException, InterruptedException {
-        MigratedDatabase.prepare();
-        RestoredDatabase database = new RestoredDatabase(name);
+        RestoredDatabase database = copy(name);
         database.server.copyInside(Files.readString(SCRIPT), INSIDE);
-        good(database.server.inside("bash", "-c", COPY_SCHEMA, "bash", name));
         for (String table : LATER) {
             if (database.ask("SELECT to_regclass('" + table + "') IS NULL").equals("t")) {
                 database.ask(SpecLists.createTable(table));
@@ -97,6 +95,14 @@ final class RestoredDatabase {
                 database.ask("ALTER TABLE " + table + " FORCE ROW LEVEL SECURITY");
             }
         }
+        return database;
+    }
+
+    /** Only the tables of the migrations, and no row. */
+    static RestoredDatabase copy(String name) throws IOException, InterruptedException {
+        MigratedDatabase.prepare();
+        RestoredDatabase database = new RestoredDatabase(name);
+        good(database.server.inside("bash", "-c", COPY_SCHEMA, "bash", name));
         return database;
     }
 

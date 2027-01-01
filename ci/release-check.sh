@@ -9,7 +9,8 @@
 # Each fault is one line "RED  <code>", with a sentence on stderr. At the end it writes release.json to
 # the new file. A value that does not exist yet is zero there: the hashes of the files come from the job
 # "publish". A dry run makes the release commit in a copy of this folder. It prints each fault as "note"
-# and waits for nothing, so it can also show release.json before the first candidate exists.
+# and waits for nothing, so it can also show release.json before the first candidate exists. A line "look" is
+# no fault of its own: a person reads it before the approval.
 #
 # Needs the whole history of master as origin/master and all tags, gh with "actions: read", git, jq,
 # node, unzip and docker. No text of an answer is printed before its form is checked.
@@ -25,7 +26,12 @@ full_runs=50           # newest runs that it looks at (T)
 max_bytes=$((1 << 26)) # of one download (T)
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+foreign_scan="" # the process of the scan that runs beside the other checks
+clean_up() {
+  if [[ -n $foreign_scan ]]; then kill "$foreign_scan" 2>/dev/null || true; fi
+  rm -rf "$work"
+}
+trap clean_up EXIT
 unset GH_DEBUG # it would print the requests
 export GIT_NO_REPLACE_OBJECTS=1
 cd "$here/.."
@@ -184,7 +190,7 @@ check_digests() {
   done 3<"$work/found"
 }
 
-# Check 6, second half: the parts lists of the candidate with the scanner database of today.
+# Check 6, second half: the parts lists of the candidate with the newest scanner database. An old one is no result.
 check_parts() {
   local zip names name code=0 files=()
   zip=$(load_artifacts "$run" "parts-lists-$image" | head -n 1)
@@ -204,6 +210,58 @@ check_parts() {
     1) fault finding_blocks "a part of an image has a known fault with a repair" ;;
     *) fail "the scan of the parts lists did not run" ;;
   esac
+}
+
+# Check 6 for the images of other makers in deploy/images.lock of this commit. It loads them, which needs more
+# time than all other checks, so it starts first and runs beside them.
+start_foreign() {
+  ci/image-scan.sh foreign "$work/foreign" "$work/foreign-unrepaired" "$work/foreign-scanned" >"$work/foreign-log" 2>&1 &
+  foreign_scan=$!
+}
+
+# The images that release.json will name, because the local stack or the chart starts them. They do not come
+# from the list of the scan: an image that is missing there would be missing here too.
+# shellcheck disable=SC2016 # The names in the text are those of Node.
+started_images() {
+  node --input-type=module --eval 'import { readForeignImages } from "./tools/release/sources.mjs";
+    for (const { name, repository, digest } of readForeignImages(process.cwd(), "HEAD")) console.log(`${name} ${repository}@${digest}`);'
+}
+
+# Waits for the scan and reads it. A HIGH fault stops nothing, because often only the maker can repair it (part
+# 09, section 6). A CRITICAL one without a repaired version is only shown, for the person who approves the
+# release.
+check_foreign() {
+  local code=0 name open=$work/foreign unrepaired=$work/foreign-unrepaired scanned=$work/foreign-scanned
+  wait "$foreign_scan" || code=$?
+  foreign_scan=""
+  cat "$work/foreign-log" >&2
+  [[ $code -le 1 ]] || fail "the scan of the images of other makers did not run"
+  [[ -f $open && -f $unrepaired && -f $scanned ]] || fail "the scan of the images of other makers wrote no list"
+  started_images >"$work/started" || fail "nobody knows which images of other makers a stack starts"
+  [[ -s $work/started ]] || fail "nobody knows which images of other makers a stack starts"
+  while read -r name; do
+    grep -qxF -- "$name" "$scanned" || fail "the scan of the images of other makers did not look at ${name%% *}"
+  done <"$work/started"
+  echo "look  scanned images of other makers: $(cut -d ' ' -f 1 "$scanned" | sort | paste -sd ' ')"
+  awk '$1 == "foreign" && $3 == "-" {
+    print "look  " $2 ": only its packages were scanned. Nobody looked for faults of the program itself" }' ci/image-programs
+  # The lines are made for a person. In another form, a CRITICAL fault would look like none.
+  if grep -vqE '^(CRITICAL|HIGH) in `|^[0-9]+ more lines are missing here\.' "$open" || grep -vq '^CRITICAL in `' "$unrepaired"; then
+    fail "the scan of the images of other makers wrote a line in a form that nobody knows"
+  fi
+  if [[ $code -eq 1 ]]; then
+    fault foreign_exception_bad "an entry in ci/exceptions/foreign-images.yaml is bad, has ended or is not needed any more"
+    # The fault of an entry that has ended is not in the list of open faults.
+    sed -n 's|^RED  ci/exceptions/foreign-images.yaml: |look  exception |p' "$work/foreign-log"
+  fi
+  if grep -q '^CRITICAL in ' "$open"; then
+    fault foreign_critical "an image of another maker has a known CRITICAL fault with a repair: $(grep -c '^CRITICAL in ' "$open")"
+    sed -n '/^CRITICAL in /s/^/look  /p' "$open"
+  fi
+  if [[ -s $unrepaired ]]; then
+    echo "look  Nobody has repaired these CRITICAL faults yet. They stop nothing:"
+    sed 's/^/look  /' "$unrepaired"
+  fi
 }
 
 # Check 8. Only published releases count: a draft can still be deleted.
@@ -251,6 +309,7 @@ if [[ $1 == --full-run ]]; then
 fi
 
 if [[ $dry == yes ]]; then make_release_commit; else check_tag "$2"; fi
+start_foreign
 # Check 2
 quiet node "$tree/tools/changelog/changelog.mjs" check-release "$version" ||
   fault changelog_wrong "CHANGELOG.md and releases.json do not agree about this version"
@@ -259,8 +318,10 @@ check_gates
 if find_candidate; then
   check_full_run
   check_digests
-  check_parts
 fi
+# Before the scan of the parts lists, because both load the same scanner.
+check_foreign
+if [[ -n $image ]]; then check_parts; fi
 write_release_json
 
 if [[ $red -eq 0 ]]; then echo "release-check: version $version has no fault"; fi

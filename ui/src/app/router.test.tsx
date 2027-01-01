@@ -40,6 +40,8 @@ import { openPath } from "./browserPage";
 import { RootBoundary } from "./errors/boundaries";
 import type { Flags } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
+import { loadShell } from "./shell/loadShell";
+import { publicConfigQuery } from "./startQueries";
 import { registerStartReactions } from "./startReactions";
 import { watchServer } from "./watchServer";
 
@@ -47,6 +49,17 @@ vi.mock("./browserPage", { spy: true });
 
 const ID = "00000000-0000-4000-8000-00000000000a";
 const DOCUMENT = `/documents/${ID}`;
+
+/** P05 shows them in its upload panel. */
+const LIMITS = {
+  fileBytes: 50_000_000,
+  filePages: 200,
+  filesPerUpload: 100,
+  idleSeconds: 1,
+  parallelUploads: 3,
+  totalSeconds: 1,
+  warningSeconds: 1,
+};
 
 /** What each path answers: a whole answer, or its JSON. A missing path is a server without a connection. */
 let answers: Record<string, object>;
@@ -73,8 +86,10 @@ beforeEach(() => {
   takeReturnPath([]);
   dropStartReason();
   endPageLock();
-  // P02 and P03 ask for the name of the app.
-  answers = { "/api/public-config": { appName: "TEST app", features: [] } };
+  // P02 and P03 ask for the name of the app, and P05 for the limits.
+  answers = {
+    "/api/public-config": { appName: "TEST app", features: [], limits: LIMITS },
+  };
   silent = "";
   calls = [];
   lines = watchConsole();
@@ -97,13 +112,13 @@ async function open(
   });
   await renderWithText(
     <StrictMode>
-      <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
-        <QueryClientProvider client={client}>
-          <LiveRegions>
+      <LiveRegions>
+        <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
+          <QueryClientProvider client={client}>
             <AppPages router={router} />
-          </LiveRegions>
-        </QueryClientProvider>
-      </RootBoundary>
+          </QueryClientProvider>
+        </RootBoundary>
+      </LiveRegions>
     </StrictMode>,
     "en",
   );
@@ -119,6 +134,8 @@ const UNLOCK = "Unlock your vault";
 
 // The first load of a file can take longer than a test waits for a heading.
 beforeAll(async () => {
+  await loadShell();
+  await import("./documents/documents");
   await import("./settings/settings");
   await import("./setup/setup");
   await import("./unlock/unlock");
@@ -247,15 +264,106 @@ describe("the shell", () => {
     return screen.queryAllByRole("navigation", { name: "Main" });
   }
 
+  it("has no button that can go away before the first answer", async () => {
+    const answer = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", (path: string) =>
+      path === "/api/me"
+        ? answer.promise
+        : Promise.resolve(Response.json(answers[path])),
+    );
+    await open("/");
+    const header = screen.getByRole("banner");
+    expect(header.textContent).toBe(appName());
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(within(header).queryAllByRole("link")).toEqual([]);
+    answer.resolve(Response.json({ appState: "ANONYMOUS", roles: [] }));
+    await heading(i18n._(WELCOME));
+    within(screen.getByRole("contentinfo")).getByRole("button", {
+      name: "Deutsch",
+    });
+  });
+
+  it.each(["/api/me", "/api/public-config"])(
+    "keeps the language beside a start screen, also in the next try: %s",
+    async (missing) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
+      try {
+        user("OPEN");
+        answers["/api/public-config"] = { features: ["TEST-flag"] };
+        Reflect.deleteProperty(answers, missing);
+        await open("/search", { "TEST-flag": ["P08"] });
+        await act(() => vi.advanceTimersByTimeAsync(4000));
+        await heading("The app cannot reach the server.");
+        const name = "Deutsch";
+        const button = screen.getByRole("button", { name });
+        silent = missing;
+        fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+        await act(() => vi.advanceTimersByTimeAsync(100));
+        expect(screen.getByRole("button", { name })).toBe(button);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each([
+    [NOT_FOUND, { features: [] }],
+    ["The app cannot reach the server.", undefined],
+  ])(
+    'has its buttons around "%s" for a known user without a login',
+    async (name, config) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
+      try {
+        if (config === undefined) {
+          Reflect.deleteProperty(answers, "/api/public-config");
+        } else {
+          answers["/api/public-config"] = config;
+        }
+        const client = makeQueryClient();
+        client.setQueryData(READS["/api/me"], {
+          appState: "ANONYMOUS",
+          roles: [],
+        });
+        await open("/search", { "TEST-flag": ["P08"] }, client);
+        await act(() => vi.advanceTimersByTimeAsync(4000));
+        await heading(name);
+        screen.getByRole("button", { name: "Deutsch" });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("an old fault of a call that this page does not need brings no button", async () => {
+    const client = makeQueryClient();
+    Reflect.deleteProperty(answers, "/api/public-config");
+    await expect(
+      client.query({ ...publicConfigQuery, retry: false }),
+    ).rejects.toThrow();
+    const { queryKey } = publicConfigQuery;
+    expect(client.getQueryState(queryKey)?.errorUpdateCount).toBe(1);
+    silent = "/api/me";
+    await open("/search", { "TEST-flag": ["P09"] }, client);
+    expect(calls).toContain("/api/me");
+    expect(screen.getByRole("banner").textContent).toBe(appName());
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+
+  it("has its buttons around a page that is off", async () => {
+    answers["/api/public-config"] = { features: [] };
+    await open("/search", { "TEST-flag": ["P08"] });
+    await heading(NOT_FOUND);
+    screen.getByRole("button", { name: "Deutsch" });
+  });
+
   it("comes with the user and stays at a change of the page", async () => {
     user("OPEN");
-    const router = await open("/documents");
+    // A page that asks nothing itself.
+    const router = await open("/activity");
     const main = screen.getByRole("main");
-    await heading("Documents");
+    await heading("Activity");
     const [side] = navigation();
-    expect(side?.querySelector("[aria-current]")?.textContent).toBe(
-      "Documents",
-    );
+    expect(side?.querySelector("[aria-current]")?.textContent).toBe("Activity");
     await act(() => router.navigate("/years"));
     await heading("Years");
     expect(navigation()[0]).toBe(side);

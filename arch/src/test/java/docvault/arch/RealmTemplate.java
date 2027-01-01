@@ -82,6 +82,7 @@ record RealmTemplate(YamlNode root) {
         checkClients(problems);
         checkPermissions(problems);
         problems.addAll(RealmLevels.problems(root));
+        problems.addAll(RealmAdminScope.problems(root));
         return problems;
     }
 

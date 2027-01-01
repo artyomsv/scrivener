@@ -39,6 +39,7 @@ from tests.samples import (
     unwrap,
 )
 from tests.test_job import end_of, result_of
+from tests.test_page_image import SCANS, scan
 from tests.test_scan import LINE, endless, three_pages
 
 LETTER = (ROOT / "testdata" / "made" / "TEST-letter.pdf").read_bytes()
@@ -59,6 +60,7 @@ class Parts:
         self.turned_by_image: int | None = None
         self.seconds_to_read = 0.0
         self.not_drawn: list[int] = []
+        self.unsure: list[int] = []
         # What each part may use: its name, the page and the seconds.
         self.limits: list[tuple[str, int, int]] = []
 
@@ -73,7 +75,7 @@ class Parts:
         seen = self.turned_by_image
         if seen is None:
             seen = 270 if turned is None else turned
-        return PageImage(path, "image/png", 1, 1, seen)
+        return PageImage(path, "image/png", 1, 1, seen, page in self.unsure)
 
     def read(
         self, file: Path, page: int, languages: Sequence[str], limits: Limits
@@ -178,10 +180,10 @@ def test_a_page_that_nobody_can_draw_has_no_text(
 
     page_set = json.loads(output(service, 1))
     assert contract.faults("page-set.schema.json#/$defs/fromSandbox", page_set) == set()
-    assert [(one["source"], one["turned"], one["drawn"]) for one in page_set["pages"]] == [
-        ("NONE", 0, False),
-        ("TEXT_LAYER", 0, True),
+    marks = [
+        [one[name] for name in ("source", "turned", "drawn", "unsure")] for one in page_set["pages"]
     ]
+    assert marks == [["NONE", 0, False, True], ["TEXT_LAYER", 0, True, False]]
     white = output(service, 2)
     assert file_type.size_of_picture(io.BytesIO(white), file_type.PNG) == (1, 1)
     assert file_type.has_only_pixels(io.BytesIO(white), file_type.PNG)
@@ -201,6 +203,55 @@ def test_a_job_with_real_pictures(parts: Parts, unit: Certificate, tmp_path: Pat
     pages = json.loads(output(service, 1))["pages"]
     assert [(one["turned"], one["image"]["width"]) for one in pages] == [(0, 1_414), (90, 2_000)]
     assert output(service, 3).startswith(b"\x89PNG")
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(("ocr_pages", "source"), [([], "TEXT_LAYER"), ([1], "OCR")])
+def test_the_mark_of_an_unsure_page_is_in_the_page_set(
+    parts: Parts, unit: Certificate, tmp_path: Path, ocr_pages: list[int], source: str
+) -> None:
+    """Also when the text layer says that it is sure. The other page has no mark."""
+    parts.unsure = [1]
+    work = {"firstPage": 1, "lastPage": 2, "ocrPages": ocr_pages}
+    service = job(LETTER, work, parts, unit, tmp_path)
+
+    first, second = json.loads(output(service, 1))["pages"]
+    assert (first["source"], first["drawn"], first["unsure"]) == (source, True, True)
+    assert first["text"]
+    assert second["unsure"] is False
+
+
+@pytest.mark.covers("FR-22")
+def test_a_letter_with_a_broken_logo_is_read_and_unsure(
+    parts: Parts, unit: Certificate, contract: Contract, tmp_path: Path
+) -> None:
+    """The whole way with the real worker. Before, this job ended with "ocr_failed"."""
+
+    def page_of(logo: bytes, name: str) -> dict[str, Any]:
+        letter = pdf(
+            text(50, 600, LINE) + b"q 100 0 0 50 50 750 cm /X10 Do Q", "", {10: logo}, (10,)
+        )
+        given = packet(file=letter)
+        given["work"] |= {"firstPage": 1, "lastPage": 1, "ocrPages": []}
+        service = Service(given, {1: locked_file(letter)})
+        work = ocr_with(contract, make_page_image, Engine("TEST-engine", "0", parts.read))
+        with FakeGateway(unit.file, unit.key, service) as gateway:
+            channel = Channel(gateway.url, unit.pem, lambda seconds: None)
+            Job(channel, contract, _folder(tmp_path, name), {"OCR": work}).run()
+        assert end_of(service) == "ok"
+        page_set = json.loads(output(service, 1))
+        assert contract.faults("page-set.schema.json#/$defs/fromSandbox", page_set) == set()
+        page: dict[str, Any] = page_set["pages"][0]
+        return page
+
+    logo = SCANS["DCTDecode"]
+    good = page_of(scan("DCTDecode", logo), "good")
+    broken = page_of(scan("DCTDecode", logo[:200]), "broken")
+
+    assert (good["drawn"], good["unsure"]) == (True, False)
+    assert (broken["drawn"], broken["unsure"]) == (True, True)
+    assert broken["source"] == "TEXT_LAYER"
+    assert broken["text"] == good["text"] != ""
 
 
 def test_picture_and_text_must_have_the_same_turn(

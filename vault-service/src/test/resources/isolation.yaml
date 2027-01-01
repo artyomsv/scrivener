@@ -3,6 +3,7 @@
 #
 #   class   ID, BODY_ID, LIST, SELF, ROLE or PUBLIC (docs/spec/10, section 6.2)
 #   path    a value for each variable of the path. "{document}" stands for the ID of a document
+#   query   the text after the "?", for a path that needs one. It never has an ID
 #   body    a valid body, with such an ID in each field for one, also in a field that may be missing
 #   raw     the same as a text, for a path that takes bytes and no JSON
 #   mayChange  only for SELF: each field that is new in each answer, with the reason. Nobody compares it
@@ -37,6 +38,25 @@ checkUnlockKeySend:
   class: ID
   path: { checkId: "{check}" }
   raw: TEST-unlock-key-of-32-bytes-0001
+documentChange:
+  class: ID
+  path: { documentId: "{document}" }
+  body: { version: 1, name: TEST-name }
+documentContentGet:
+  class: ID
+  path: { documentId: "{storedDocument}" }
+# With its file, so an attack that takes only the file is seen too.
+documentDelete:
+  class: ID
+  path: { documentId: "{storedDocument}" }
+  query: version=1&last=true
+documentGet:
+  class: ID
+  path: { documentId: "{document}" }
+# The first form takes no filter. A filter with the ID of a person makes this entry a BODY_ID.
+documentQuery:
+  class: LIST
+  body: {}
 filingChange:
   class: ID
   path: { filingId: "{filing}" }
@@ -87,6 +107,11 @@ sessionKeepOpen:
   body: {}
 sessionList:
   class: LIST
+# The upload of this kind has no document yet.
+uploadDelete:
+  class: ID
+  path: { uploadId: "{upload}" }
+  query: version=1&documents=0
 # UploadContentTest shows that the content comes in with the same bytes.
 uploadContentSend:
   class: ID
@@ -100,6 +125,11 @@ uploadCreate:
   mayChange:
     id: Each call makes a new upload
     createdAt: The time of the new upload
+uploadGet:
+  class: ID
+  path: { uploadId: "{upload}" }
+uploadList:
+  class: LIST
 # The new record is version 1 of the content of the vault, with only this person.
 vaultChange:
   class: BODY_ID

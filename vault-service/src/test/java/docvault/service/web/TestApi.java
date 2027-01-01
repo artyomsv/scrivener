@@ -97,14 +97,18 @@ public final class TestApi {
     String answerUntilTheEnd(String request) throws IOException {
         try (Socket socket = open()) {
             write(socket, request);
-            ByteArrayOutputStream answer = new ByteArrayOutputStream();
-            try {
-                socket.getInputStream().transferTo(answer);
-            } catch (SocketException | SSLException e) {
-                // The service cuts a connection with an unread rest. A time limit is another fault.
-            }
-            return answer.toString(StandardCharsets.UTF_8);
+            return untilTheEnd(socket);
         }
+    }
+
+    static String untilTheEnd(Socket socket) throws IOException {
+        ByteArrayOutputStream answer = new ByteArrayOutputStream();
+        try {
+            socket.getInputStream().transferTo(answer);
+        } catch (SocketException | SSLException e) {
+            // The service cuts a connection with an unread rest. A time limit is another fault.
+        }
+        return answer.toString(StandardCharsets.UTF_8);
     }
 
     /** The whole answer, so a new field or a text of the request is seen here. */

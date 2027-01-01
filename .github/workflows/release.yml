@@ -1,6 +1,7 @@
 # Part 11, section 10. So far only the job "check": it proves that the tag, the changelog, the gates, the
 # candidate and the full run belong together, and shows release.json. It builds, pushes and signs nothing
-# (T-ARC-28). A run by hand is always a dry run.
+# (T-ARC-28). A run by hand is always a dry run. The step also scans the images of other makers, beside its other
+# checks (part 09, section 6).
 name: Release
 
 on:

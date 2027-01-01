@@ -620,7 +620,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.topic_unclear":
     "Check: the topic of a paper is not sure. The paper can change this line. Check the paper. It needs exactly one checked topic.",
   "ch-zh-tax.note.topic_unknown":
-    "Check: the app does not know the checked topic of a paper. The paper can change this line. Choose another topic for this paper.",
+    "Check: the app does not know the checked topic of a paper. The paper can change this line. Choose another topic for this paper. If none fits, change the type of the document.",
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
   "ch-zh-tax.note.paper_twice":
     "Check: two papers of the same issuer, or two amounts on one paper, can show the same money, for example for the year and for one month. It would then be counted twice. Two similar names or a short form can be the same bank or insurer.",
@@ -718,6 +718,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.step.own_entry": "Your entry",
   "ch-zh-tax.step.sum": "Sum",
   "ch-zh-tax.step.subtract": "Difference",
+  "ch-zh-tax.step.net_salary": "Gross salary less contributions",
   "ch-zh-tax.step.min": "The smallest of these amounts",
   "ch-zh-tax.step.round": "Rounded to whole francs",
   "ch-zh-tax.note.pension_amount_unusable":

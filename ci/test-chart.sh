@@ -196,6 +196,11 @@ test_secrets() {
       (.. | objects | select(.secret?.name? == "docvault-login-ca") | .secret.items[].path),
       (.. | objects | select(.name? == "DOCVAULT_LOGIN_SECRET_FILE") | .value),
       (.. | objects | select(.secret?.name? == "docvault-login-client") | .secret.items[].path)')"
+  same "the secret for the end of a login is only in vault-service" "vault-service, named 1 times" \
+    "$(who docvault-accounts-client), named $(named docvault-accounts-client) times"
+  same "vault-service knows the file for the end of a login" "/run/secrets/oidc_accounts oidc_accounts" \
+    "$(ask '(.. | objects | select(.name? == "DOCVAULT_ACCOUNTS_SECRET_FILE") | .value),
+      (.. | objects | select(.secret?.name? == "docvault-accounts-client") | .secret.items[].path)')"
   same "the key of web is only in web" "web, named 1 times" "$(who docvault-web-tls), named $(named docvault-web-tls) times"
   same "the chart makes no Secret, and a stage has no bundled service" \
     "ConfigMap CronJob Deployment Namespace NetworkPolicy Service" "$(ask '[.[].kind] | unique[]')"
@@ -241,7 +246,7 @@ test_values() {
   same "a value of a secret has no field" refused "$(refused password '.secrets.password = "TEST-word"')"
 
   required="database.host ingress login.url publicHost secrets.corpusSigningKey secrets.databaseApp secrets.databaseCa"
-  required+=" secrets.databaseMigrate secrets.databaseWorker secrets.loginCa secrets.loginClient secrets.serviceCa secrets.vaultServiceTls secrets.webTls"
+  required+=" secrets.databaseMigrate secrets.databaseWorker secrets.loginCa secrets.loginClient secrets.accountsClient secrets.serviceCa secrets.vaultServiceTls secrets.webTls"
   required+=" release release.manifestVersion release.version release.commit release.images"
   required+=" secrets.databaseBackup secrets.databaseKeycloakBackup secrets.databaseLogClean secrets.storageBackupRead secrets.storageApp"
   required+=" secrets.storageBackupStatus secrets.backupPlace secrets.backupRecipient"
@@ -369,6 +374,9 @@ if [[ -z ${CHART:-} ]]; then
   plant "the login secret is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.loginClient/'
   plant "vault-service knows the files of the login" "$service" '/DOCVAULT_LOGIN_CA/,+1d'
   plant "vault-service knows the files of the login" "$service" 's/path: oidc_web/path: TEST/'
+  plant "the secret for the end of a login is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.accountsClient/'
+  plant "vault-service knows the file for the end of a login" "$service" '/DOCVAULT_ACCOUNTS_SECRET_FILE/,+1d'
+  plant "vault-service knows the file for the end of a login" "$service" 's/"oidc_accounts"/"TEST"/'
   plant "vault-service knows the realm" "$service" '/DOCVAULT_LOGIN_URL/,+1d'
   plant "the key of web is only in web" "$service" 's/secrets.vaultServiceTls/secrets.webTls/'
   plant "the chart makes no Secret, and a stage has no bundled service" templates/web.yaml '1i apiVersion: v1\nkind: Secret\nmetadata: { name: test, namespace: test }\n---'

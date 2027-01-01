@@ -182,6 +182,7 @@ SQL errors:
 | SQLSTATE | Meaning | Result |
 |---|---|---|
 | `DV001` | Old epoch (own code, section 6.3) | Read the epoch again and repeat once. Then `key_change_running` |
+| `DV002` | A new key for a vault in `CLOSING` (own code, section 6.3) | `account_closing`, without a second try |
 | `40001`, `40P01` | Serialisation fault, deadlock | Repeat the whole block once. Then `service_unavailable` |
 | none on `idempotency_key_pk` | Second request with the same key. The `INSERT` has `ON CONFLICT DO NOTHING`: it waits for the first transaction and then adds no row | Replay, see [03, section 5](03-api.md) |
 | none on `vault_owner_uq` | Two `POST /api/vault` of one user at the same time. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | `vault_exists` for the second one |
@@ -220,14 +221,16 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - `FilingDao` gives a `LockedFiling`: the `LockedRecord` of the return and the ID of its period.
 - `FrozenFilingDao` gives a `LockedFrozenFiling`: the `LockedRecord` with the version 1, the ID of the return and the time of the freeze. A list has the newest copy first. Its only `UPDATE` takes a `RelockedCopy` (section 6.13).
 - `DataKeys` of `docvault.service.vault` deletes the data keys of a record for the other features, because they may not use `DataKeyDao`. It takes the names of the records (`RecordName`: type and ID) and deletes the keys of all their versions.
-- `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document and the ID of its upload. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
+- `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document, the ID and the time of its upload, and whether the upload has other documents. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
 - `ValueSetDao` gives a `LockedValueSet`: the `LockedRecord` of one version and the ID of its document. A list has the newest version first. It refuses with `version_conflict` or `not_found` itself, and it has no `UPDATE`.
 - `UploadDao` gives a `LockedUpload`: the `LockedRecord` of the upload and the time of its announcement.
+- A document or an upload whose data key is lost comes with an empty key, so that it does not stop a list. The one who opens it gets the fault.
 - For the limits of an announcement (part 05, section 3.2), three services count for `document`: `Vaults.holdRow` locks the row of the vault, `Deletions.planned` counts the planned deletions, and `OriginalFiles` adds the sizes of the original files.
 - `UploadDao.update` and `DocumentDao.update` refuse with `version_conflict` or `not_found` themselves (statement 13.3). `IndexSnapshotDao` answers yes or no, because no user waits for a snapshot.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
 - `AccessLogDao.add` finds the `LogUserId` of the transaction itself. If the user has no row, it fails: no action ends without its line.
+- `AccessLog.addOnce` adds a line only when the user has none with the same action, record and session. The caller holds the row of the session (`VaultSessionDao.hold`).
 
 | DAO | Tables | Pool |
 |---|---|---|
@@ -244,10 +247,11 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `AgentRunDao`, `ProposalDao`, `OpenQuestionDao` | same names | app |
 | `PeriodDao`, `FilingDao`, `FrozenFilingDao` | same names | app |
 | `RowDeletionDao` | `upload`, `document`: locks and IDs for their deletion | app |
+| `CopyMarkDao` | `document`: many at once, also without a data key, and the hold of their rows, for the marks of the copies (05, section 11.3). It gives a `LockedPaper`: the `LockedRecord` of a document and the ID of its upload, without the questions that a `LockedDocument` asks about the upload | app |
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
-| `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `page`. No other |
+| `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `has`, `page`. No other |
 | `InstallationDao`, `UnknownObjectDao` | `ops.installation`, `ops.unknown_object` | worker |
 | `RunnerStateDao`, `OpsReadDao` | `ops.runner_state`, sums for the operator page | worker |
 
@@ -383,7 +387,7 @@ CREATE TABLE vault.key_change (
   state        TEXT NOT NULL DEFAULT 'KEY_CHANGED',
   done_rows    BIGINT NOT NULL DEFAULT 0,
   total_rows   BIGINT NOT NULL,
-  cursor_key   UUID,                              -- only REENCRYPT: last finished data_key.id
+  cursor_key   UUID,                              -- RELOCK: last tested data_key.id. REENCRYPT: last finished one
   started_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   finished_at  TIMESTAMPTZ,
   CONSTRAINT key_change_pk        PRIMARY KEY (vault_id, new_epoch),
@@ -395,6 +399,11 @@ CREATE TABLE vault.key_change (
 );
 -- a second key change must wait: 409 key_change_running
 CREATE UNIQUE INDEX key_change_one_running_uq ON vault.key_change (vault_id) WHERE state <> 'DONE';
+
+-- V19__vault_key_change_stop.sql
+ALTER TABLE vault.key_change
+  ADD COLUMN stopped_at  TIMESTAMPTZ,            -- empty when it runs or has ended
+  ADD COLUMN lost_rows   BIGINT NOT NULL DEFAULT 0;  -- rows below the old epoch at the start
 
 -- "The database refuses a write with an old epoch"
 CREATE FUNCTION vault.refuse_old_epoch() RETURNS trigger
@@ -622,7 +631,7 @@ CREATE INDEX deletion_task_due_ix ON vault.deletion_task (due_at) WHERE state IN
 - Both values come from `IdempotencyKey` in `vault-crypto`. The key is the 16 bytes of the UUID. `key_hash` is their SHA-256. The HMAC message is the path as it came, one byte 0, then the body as it came. No key of the vault takes part, so it also works while the vault is locked.
 - `IdempotencyPurge` runs at the start and then daily, in parts of 500 rows (T), and only while the instance has the lock. A row counts until it is deleted.
 
-### 6.9 `V18__ai_consent_and_month.sql`
+### 6.9 `V20__ai_consent_and_month.sql`
 
 ```sql
 CREATE TABLE vault.consent (
@@ -662,7 +671,7 @@ CREATE TABLE vault.ai_month (
 
 The state `ACTIVE`, `WITHDRAWN` or `OUTDATED` of a consent is calculated: `withdrawn_at`, and a comparison with the provider list of the configuration. A new consent for the same purpose closes the older row, also of another provider, in the same transaction.
 
-### 6.10 `V19__job_tables.sql`, `V20__ops_runner_state.sql`
+### 6.10 `V21__job_tables.sql`, `V22__ops_runner_state.sql`
 
 ```sql
 CREATE TABLE vault.job (
@@ -788,10 +797,10 @@ ALTER TABLE ops.installation
 - The result itself is an S3 object (`RESULT`), not a column. A result can arrive after the lock. Then only the worker role can store it, and this role never touches a `locked_` column.
 - `job.epoch` belongs to the result secret. The key of `locked_content` is a normal data key with its own epoch.
 
-### 6.11 `V21`, `V13`, `V16`, `V22`: page sets, index, values, split
+### 6.11 `V23`, `V13`, `V16`, `V24`: page sets, index, values, split
 
 ```sql
--- V21__document_page_set.sql
+-- V23__document_page_set.sql
 CREATE TABLE vault.page_set (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -836,7 +845,7 @@ CREATE TABLE vault.value_set (
   CONSTRAINT value_set_numbers_ck  CHECK (version >= 1 AND format_version >= 1)
 );
 
--- V22__document_split_plan.sql
+-- V24__document_split_plan.sql
 CREATE TABLE vault.split_plan (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -939,7 +948,7 @@ CREATE INDEX corpus_event_source_ix ON corpus.corpus_event (source_id, id DESC);
 
 An array holds the versions of a release, because the release is signed as one fixed list and never changes. The service checks that each ID exists.
 
-### 6.13 `V23__agent_tables.sql`, `V10__period_tables.sql`
+### 6.13 `V25__agent_tables.sql`, `V10__period_tables.sql`
 
 ```sql
 CREATE TABLE vault.agent_run (
@@ -1258,7 +1267,7 @@ interface UploadContentV1 {
   readingState: 'RECEIVING' | 'STORED' | 'READING' | 'SPLIT_REVIEW' | 'READ' | 'FAILED' | 'BLOCKED';
   pageCount?: number;                          // after SCAN
   pages?: { page: number; textLayer: boolean; width: number; height: number }[];
-  problem?: string;                            // failure code
+  problem?: string;                            // failure code or cancelled (README 10.3)
   unreadablePages?: number[];
   statement?: 'FOUND' | 'IMPORTED' | 'INVALID';
   jobIds: string[];                            // jobs of the newest reading
@@ -1439,6 +1448,7 @@ The check data of a record name its vault, type, ID, part and version. They do n
 | `frozen_filing` | `filing` | `filingId` |
 
 - Such a record opens only with `LockedRecords.openBelow`, which gets the ID of the readable column. If the two differ, the answer is `internal_error`, and the log has one line `record_moved` with the type (part 09, section 16.1). Nothing is written.
+- A list uses `LockedRecords.lookBelow`. It writes the same line, and the list goes on with a mark for this record (03, section 10).
 - `vault`, `upload`, `period`, `unlock_method` and `index_snapshot` have only the vault above them, and the check data name the vault.
 - A new table with `locked_content` below another row follows this rule. A test reads the foreign keys of the database and is red until the format names the row.
 - Planned types get the field together with their table: `page_set` and `split_plan` (`uploadId`), `proposal` (`runId`), `agent_run` (`jobId`) and `open_question` (`runId`). Section 9 does not show these fields yet.
@@ -1691,7 +1701,7 @@ UPDATE session.vault_session
 RETURNING idle_ends_at, total_ends_at;
 ```
 
-A gain of less than 15 seconds is skipped, to save writes (01, section 10.3). So 0 rows mean: a small gain, or the session has ended.
+A gain of up to 15 seconds is skipped, to save writes (01, section 10.3). So 0 rows mean: a small gain, or the session has ended.
 
 **13.3 Update with a version**
 
@@ -1748,16 +1758,30 @@ UPDATE vault.ai_month m
 
 ```sql
 SELECT id, record_type, record_id, part, version, epoch, locked_key FROM vault.data_key
- WHERE vault_id = ? AND epoch = ? - 1 AND id > ? ORDER BY id LIMIT 500 FOR UPDATE;
+ WHERE vault_id = ? AND epoch <> ? AND id > ? ORDER BY id LIMIT 500 FOR UPDATE;
 UPDATE vault.data_key SET locked_key = ?, epoch = ? WHERE vault_id = ? AND id = ? AND epoch = ?;  -- JDBC batch
-UPDATE vault.key_change SET done_rows = done_rows + ? WHERE vault_id = ? AND new_epoch = ?;
+UPDATE vault.key_change SET state = 'RELOCKING', done_rows = done_rows + ?,
+       cursor_key = CASE WHEN ? > 0 THEN NULL ELSE cursor_key END
+ WHERE vault_id = ? AND new_epoch = ? AND state IN ('KEY_CHANGED', 'RELOCKING');
 ```
 
 The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND epoch = ? - 1`. Finish: delete `old_vault_key` and set `DONE`, in one transaction, by the rules of [part 01, section 16.1](01-keys-and-sessions.md#161-relock).
 
 - **Each batch locks the vault row first** (`FOR NO KEY UPDATE`, rule R4). The end of an upload also locks this row first and then deletes an old data key. A batch that locks data keys first could wait for it for ever.
-- The batch reads only rows of exactly the epoch before, after a cursor. An older row has no key, and a bad row must not come back for ever.
-- `old_vault_key` is deleted only if the number of rows with the old epoch is not higher than the number of rows **of this epoch** that did not open in this transaction. So a row that the code never saw keeps the old key.
+- The batch reads each row that does not have the epoch of the vault, after a cursor. Nearly all have the epoch before. Somebody can have changed the epoch of another one, so it is tried with both keys too. A bad row does not come back for ever, because the cursor goes on.
+- `old_vault_key` is deleted only if the number of rows **without the new epoch** is not higher than the number of such rows that did not open in this transaction. So a row that the code never saw keeps the old key.
+- **`cursor_key` of a `RELOCK`** is the last row of the new epoch that the test before the end has opened, with no bad row before it. It becomes empty when a batch has locked a row again, at a stop and at the end. Then the test begins at the first row. `REENCRYPT` finds it empty and uses it for its own place.
+- The test reads its rows without a lock. The size of a batch starts at 100 rows, and L10 is its highest value.
+- **Measured** on 2027-01-01 in CI with made-up rows of one vault, one run, and not on the server of the owner. A batch holds the row of the vault for max this time:
+
+  | Rows | The whole change, with the pauses | Batch of 100 rows | Batch of 500 rows: half, most | Longest wait of another transaction for the row of the vault |
+  |---|---|---|---|---|
+  | 100 | 0.2 s | 41 ms | none | 50 ms |
+  | 10,000 | 4 s | 17 ms | 45 ms, 54 ms | 53 ms |
+  | 200,000 | 63 s | 11 ms | 47 ms, 124 ms | 117 ms |
+
+- A slower computer needs more. Before the batch read rows of every other epoch, two runs with 200,000 rows had a batch of 229 ms and a last step of about 1.1 s. Who saves at this moment waits, and the limit is 5 seconds.
+- With 10,000 and 200,000 rows, PostgreSQL reads a batch through the primary key in the order of the IDs, in about 3 ms and without a sort. Only the search behind the last row without the new epoch reads all rows: 0.08 s with 200,000 rows. The last step does it once more. An index `(vault_id, epoch, id)` made the earlier query only 3 seconds shorter for the whole change, so there is none.
 
 **13.7 Keys without a job**
 
@@ -1803,9 +1827,10 @@ The steps of the task here are `NEW`, `ROWS` and `LISTED`. `LISTED` with `RUNNIN
 - A complete object has a `stored_at`, and S3 has all of it. So it goes at once, also when it waited for a later day (L74).
 - The user does not see this wait. The upload is gone after `ROWS`, and a failed write never had a data key, so nobody can open its object. A write fails after max 30 minutes, so the wait ends about 1 hour after the start of the write. When the service died, it ends at L18. This is far below the 24 hours of the alarm "Deletion late" (part 09, section 19.1).
 - A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
+- **A deletion that names an upload adds one task, the one of the upload**, and none for its documents. This is enough for a restore: no document ever changes its upload (the application has no right to change `upload_id`), so in each older backup the documents are below the same upload, and its entry takes all of them. This is also true for a document that was deleted before its upload; that one has its own entry too. The access log still gets one line for each document.
 - A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list.
 - **The entry comes before the objects.** A restore reads only the list, so a record without an entry would come back. Objects can wait long: S3 is slow, or a write can still end. The entry says "this record must be gone", and not "all of it is gone". Only the task says this. When the list has a fault of its own, the objects still go, and the next round tries the entry again. When the objects of the task have a fault too, the log names the one of the list, because it is the worse one. An entry that is written twice does no harm.
-- **A short gap stays:** from the commit until the entry, about one round of `DeletionRun` (60 s) while S3 answers. The entry never comes before the commit: if the commit fails, a restore would delete a living record. With the live list, a restore loses only the entries of this gap. With only the copied list, it also loses each entry since the last backup. Part 09, section 21, steps 1 and 7 say what a person does.
+- **A short gap stays:** from the commit until the entry, about one round of `DeletionRun` while S3 answers. A deletion by a person starts this round at once, others wait up to 60 s. The entry never comes before the commit: if the commit fails, a restore would delete a living record. With the live list, a restore loses only the entries of this gap. With only the copied list, it also loses each entry since the last backup. Part 09, section 21, steps 1 and 7 say what a person does.
 - **A busy vault:** a planned deletion does not wait when another transaction holds the vault (rule R4). It stays `PLANNED`, the round goes on, and the next one tries again. A `RUNNING` task waits in the same way when it must still mark an old write. When a task is due for more than 24 hours and its vault is busy, each round writes `deletion_run_failed` without a code, and the class in the line is `VaultBusyException`.
 - The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
@@ -1840,7 +1865,9 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 
 **The entry in the delete list comes directly after `KEYS`.** Later, a restore could bring the account back while S3 or Keycloak is away. Earlier, it could name an account that stays, because a planned deletion can be cancelled. A stop between the two is made good: the task stands at `KEYS`, and the next run writes the entry before it does anything else. While the storage of the list is away, the keys still go, and all later steps wait.
 
-`LOCKED_OUT` and `KEYS` lock the row of the vault first, with `FOR UPDATE SKIP LOCKED`. While a transaction still adds a row to the vault, or holds it for another reason, the step does nothing, and the next round tries again (rule R4). So no data key comes after `KEYS`, and one busy vault does not hold the deletions of others. When the task is due for more than 24 hours and the vault is busy, each round writes `deletion_run_failed` with the class `VaultBusyException`, as in 14.1. The task itself shows only its step and `RUNNING` or `PLANNED`. The row of the user needs no lock here: these steps do not change it, and a cancel must change the same row of the task.
+`LOCKED_OUT` and `KEYS` lock the row of the vault first, with `FOR UPDATE SKIP LOCKED`. While a transaction still adds a row to the vault, or holds it for another reason, the step does nothing, and the next round tries again (rule R4). So one busy vault does not hold the deletions of others. When the task is due for more than 24 hours and the vault is busy, each round writes `deletion_run_failed` with the class `VaultBusyException`, as in 14.1. The task itself shows only its step and `RUNNING` or `PLANNED`. The row of the user needs no lock here: these steps do not change it, and a cancel must change the same row of the task.
+
+**No key comes after `KEYS`.** A request, an upload or a step of a key change can pass its check of the session before `LOCKED_OUT` and write only after `KEYS`. The lock alone does not stop it: this transaction holds nothing of the vault yet. So the database refuses a new row in `data_key`, `old_vault_key`, `unlock_method` and `vault_session` while `vault.state` is `CLOSING` (trigger `refuse_closing`, section 6.3). The record of such a transaction goes with it. A key change in any state only loses its rows: the row of `key_change` stays until `ROWS`, and it holds no key.
 
 Today the steps up to the entry exist. No table for jobs exists yet, so its two parts (cancel all jobs, `locked_result_secret`) come with that table. The other steps come with artyomsv/scrivener#314 and artyomsv/scrivener#315, and until then the flag `account-deletion` is only for tests (part 09, section 12.1).
 
@@ -1861,7 +1888,7 @@ One small JSON file per deletion in the bucket `control`:
 }
 ```
 
-- The entry of an account has no `targetId`. A user without a vault has no vault ID, and nothing else could find this account after a restore. So only this entry holds the `sub` in the field `sub`, in the place of `vaultId`. The `sub` is a random ID of Keycloak and no name. It stays for the time of the list (L73, 40 days).
+- The entry of an account means everything of this user, so no other entry is needed for its records. It has no `targetId`. A user without a vault has no vault ID, and nothing else could find this account after a restore. So only this entry holds the `sub` in the field `sub`, in the place of `vaultId`. The `sub` is a random ID of Keycloak and no name. It stays for the time of the list (L73, 40 days).
 - The name of the file is the ID of the task, and the day is the one of `at`. So a second try on the same day replaces the file. On the next day it adds one, which does no harm.
 - `at` is the time of the database after the rows were gone, for an account after the keys were gone, with its parts of a second. A rounded time could lie before a backup that still has the rows.
 
@@ -1870,7 +1897,7 @@ After a restore, and before the first login is possible, a command of `vault-ser
 | `targetType` | Action |
 |---|---|
 | `ACCOUNT` | Run the steps of 14.2 again. The entry names the vault, or the user if there was no vault |
-| `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable |
+| `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable. `UPLOAD` takes each document that the backup has below this upload, with its values, and none of them needs an entry of its own. The order of the entries does not matter, and a target that is gone already is no fault |
 | `PERIOD` | Delete the period row with its return and frozen copies, and the data keys of all of them. Its documents have own entries, written in the same deletion |
 | `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` in step `NEW`, and `DeletionRun` skips it there. The key change that deletes the row sets it to `DONE`. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it |
 
@@ -1965,7 +1992,9 @@ Columns that are easy to forget in the file:
 | Column | Row in 4.9 | Why it exists |
 |---|---|---|
 | `key_change.kind` | Old vault key, key change | README 9.3 |
-| `key_change.cursor_key` | same | Where a stopped new encryption continues |
+| `key_change.cursor_key` | same | Where a stopped test (`RELOCK`) or a stopped new encryption continues |
+| `key_change.stopped_at` | same | The page and the operator see that a key change cannot end |
+| `key_change.lost_rows` | same | Rows that an earlier change has lost do not stop the next one |
 | `unlock_check.sid` | Unlock check | README 9.4: a check belongs to one login |
 | `unlock_check.ended_at` | same | L08 counts the failures of the last 10 minutes |
 | `idempotency_key.body_check` | Idempotency key | README 11.2 `idempotency_conflict` |
@@ -1986,7 +2015,7 @@ The tests of the wall take the tables from the catalog. A new table needs one ro
 | Log test | `UPDATE`, `DELETE` and `TRUNCATE` on the access log are refused for `docvault_app`. `docvault_logclean` deletes only old lines |
 | Epoch test | A second connection writes a data key with the old epoch after a key change: `DV001` |
 | Plan test | `EXPLAIN` of statement 13.3 and of a list by upload uses the primary key or the named index with row-level security on |
-| Orphan test | After each deletion test: no `data_key` without a record, no record without a key, no S3 object without a row |
+| Orphan test | After each kind of deletion, one question. `OrphansAfterDeletionTest` asks the whole database and the storage, after the deletion of a document and of an upload. The tests for a year, for an unlock method, for the requests of a person and for a deletion after a restore ask only the rows that the person can read, and not the storage. The question: no `data_key` without its record, no record without a `data_key`, no S3 object without a row and no stored row without its object, no row that points to a deleted one. The tables come from the catalogue, so a new table is in it by itself. A column with an ID needs a foreign key, the name of its table (`document_id`), or an entry in the list `Orphans.EXCEPTIONS` with a reason. A planted orphan of each kind is found. **Limit:** the question knows only the column `locked_content` and pointers of the types `UUID` and `UUID[]`. An ID in a text, in JSON or in locked content is not in it. The change that adds `job.locked_result_secret` also adds this column to `Orphans` |
 | Padding test | Values of section 11, and random lengths from 0 to 60,000,000: the padded size is never smaller and at most 12% larger above 256 bytes |
 
 ---
@@ -2053,10 +2082,10 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM11 | `V12` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
 | DM12 | `V14`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
 | DM13 | Account deletion steps and the delete list | DM12, DM8 | After a stop at each step the task finishes; no row with the `sub` is left |
-| DM14 | `V18` to `V20`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
+| DM14 | `V20` to `V22`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
 | DM15 | Cost reservation and settlement | DM14 | Two parallel reservations cannot pass the limit; a repeated end message changes nothing |
-| DM16 | `V21`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
-| DM17 | `V16`, `V22`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
+| DM16 | `V23`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
+| DM17 | `V16`, `V24`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
 | DM18 | `V5`: corpus | DM2 | A second approved version for the same source and year is refused |
-| DM19 | `V23`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
+| DM19 | `V25`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
 | DM20 | Garbage list of the bucket with its brake | DM9 | An object without a row is only counted, and the log shows it as due when its row is missing for 7 days (L76), without a gap of more than 2 days between two counts (L80). The fourth one in a small bucket gives the stop `too_many` (L78). An empty list and a database without a complete object stop too. A list that breaks deletes nothing and ends only its round. With the flag, a due object goes, and after a stop nothing goes before `release-garbage`. The alarm comes later (12.3) |

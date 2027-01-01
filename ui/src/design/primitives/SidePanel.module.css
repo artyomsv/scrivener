@@ -13,6 +13,11 @@
   opacity: 0;
 }
 
+/* Only the start fades. React Aria keeps a layer until its fade is over, and a browser can leave a fade standing. */
+.place[data-exiting] {
+  transition: none;
+}
+
 .modal {
   height: 100%;
 }

@@ -2,6 +2,8 @@ package docvault.service.account;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -14,7 +16,13 @@ final class Door implements AutoCloseable {
 
     private static final int WAITING = 50;
 
+    private static final int PART = 16_384;
+
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
+
+    /** These end at the next byte that they send. */
+    private final Set<Socket> ending = ConcurrentHashMap.newKeySet();
+
     private ServerSocket listener;
     private Thread doorman;
 
@@ -33,6 +41,15 @@ final class Door implements AutoCloseable {
     }
 
     /**
+     * Whoever is connected now gets no answer any more: the next request ends its connection. A new
+     * connection is well. So a server closes a connection that waited too long, and the next
+     * request is on its way in the same moment.
+     */
+    void endTheKeptOnes() {
+        ending.addAll(sockets);
+    }
+
+    /**
      * Also cuts what is connected. The system gives the port back only when nobody waits at it any
      * more, so this waits for the thread.
      */
@@ -47,6 +64,7 @@ final class Door implements AutoCloseable {
         }
         sockets.forEach(Door::end);
         sockets.clear();
+        ending.clear();
     }
 
     private ServerSocket listen(int port, int target) {
@@ -79,11 +97,22 @@ final class Door implements AutoCloseable {
     private void pass(Socket from, Socket to) {
         try (from;
                 to) {
-            from.getInputStream().transferTo(to.getOutputStream());
+            byte[] part = new byte[PART];
+            InputStream sent = from.getInputStream();
+            for (int length = sent.read(part); length >= 0; length = sent.read(part)) {
+                if (ending.contains(from)) {
+                    // The end comes before the rest is read. Else the system sends a reset.
+                    from.shutdownOutput();
+                    sent.transferTo(OutputStream.nullOutputStream());
+                    return;
+                }
+                to.getOutputStream().write(part, 0, length);
+            }
         } catch (IOException e) {
             // One side has ended the connection.
         } finally {
             sockets.remove(from);
+            ending.remove(from);
         }
     }
 

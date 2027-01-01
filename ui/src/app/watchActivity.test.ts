@@ -1,11 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { clearAtLock } from "../api/openedData";
 import { makeQueryClient } from "../api/queryClient";
 import { registerReactions } from "../api/reactions";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock, setLockedPage } from "../session/lockedPage";
 import { meQuery } from "./startQueries";
-import { holdActivity, watchActivity } from "./watchActivity";
+import { holdActivity, pauseActivity, watchActivity } from "./watchActivity";
 
 const END = "1970-01-01T00:15:00Z";
 const LATER = "1970-01-01T00:20:00Z";
@@ -16,9 +17,9 @@ let signals: AbortSignal[];
 let hear: Map<string, (event: Event) => void>;
 let stop: () => void;
 
-function user(idleEndsAt: string) {
+function user(idleEndsAt: string, appState: "OPEN" | "SETUP" = "OPEN") {
   return {
-    appState: "OPEN" as const,
+    appState,
     roles: [],
     version: "TEST",
     idleEndsAt,
@@ -27,8 +28,8 @@ function user(idleEndsAt: string) {
 }
 
 /** A script cannot make an event that is trusted, so the test calls the listener itself. */
-function act(name: string, isTrusted = true): void {
-  hear.get(name)?.({ isTrusted } as Event);
+function act(name: string, isTrusted = true, repeat = false): void {
+  hear.get(name)?.({ isTrusted, repeat } as unknown as Event);
 }
 
 beforeEach(() => {
@@ -89,6 +90,39 @@ it("an event of a script does not count", async () => {
   act("keydown", false);
   await vi.advanceTimersByTimeAsync(60_000);
   expect(sent).toEqual([]);
+});
+
+it("a key that is held down counts once", async () => {
+  act("keydown");
+  await vi.advanceTimersByTimeAsync(0);
+  act("keydown", true, true);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(sent).toHaveLength(1);
+});
+
+it("nothing counts while the lock warning is open, also not the key that closes it", async () => {
+  const end = pauseActivity();
+  act("pointerdown");
+  await vi.advanceTimersByTimeAsync(60_000);
+  act("keydown");
+  end();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(sent).toEqual([]);
+  act("keydown");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(sent).toHaveLength(1);
+});
+
+it("the lock warning stops no call that runs, and an event from before it sends nothing", async () => {
+  act("keydown");
+  await vi.advanceTimersByTimeAsync(0);
+  act("wheel");
+  const end = pauseActivity();
+  expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+  await vi.advanceTimersByTimeAsync(30_000);
+  end();
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(sent).toHaveLength(1);
 });
 
 it("a locked page sends nothing", async () => {
@@ -161,7 +195,8 @@ it("sends nothing while the page asks for the user again, but it does after a fa
   expect(sent).toHaveLength(1);
 });
 
-it("a hold also stops the question after a refusal", async () => {
+it("a hold also stops the question after a refusal in the set-up", async () => {
+  client.setQueryData(meQuery.queryKey, user(END, "SETUP"));
   const paths: string[] = [];
   vi.stubGlobal("fetch", (path: string) => {
     paths.push(path);
@@ -175,7 +210,7 @@ it("a hold also stops the question after a refusal", async () => {
         );
   });
   const clear = vi.fn();
-  const endReactions = registerReactions({ clear });
+  onTestFinished(clearAtLock(clear));
   act("pointerdown");
   await vi.advanceTimersByTimeAsync(500);
   expect(paths).toEqual(["/api/vault/activity", "/api/me"]);
@@ -184,5 +219,4 @@ it("a hold also stops the question after a refusal", async () => {
   await vi.advanceTimersByTimeAsync(2_000);
   expect(clear).not.toHaveBeenCalled();
   end();
-  endReactions();
 });

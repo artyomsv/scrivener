@@ -25,6 +25,36 @@ export function callsOf(requests: readonly string[]): readonly string[] {
   return requests.filter((request) => !/^GET \S+\/assets\//.test(request));
 }
 
+const KEY_CALL = /^PUT \S+\/api\/vault\/checks\/[^/\s]+\/unlock-key$/;
+/** The one request that may hold an unlock key: its body is the 32 bytes and nothing else. */
+export const KEY_REQUEST =
+  "PUT /api/vault/checks/(id)/unlock-key, application/octet-stream, 32 bytes";
+
+/** A name for a message. It has no ID, and no value of a header or a body. */
+function nameOf(call: string, headers: string, body: string): string {
+  const [method = "", address = ""] = call.split(" ");
+  const path = new URL(address).pathname.replaceAll(/[^/]*\d[^/]*/g, "(id)");
+  const { "content-type": type = "no type" } = JSON.parse(headers) as Record<
+    string,
+    string
+  >;
+  return `${method} ${path}, ${type}, ${String(body.length)} bytes`;
+}
+
+/** Each request that holds the unlock key of the last key call, in any usual form. One is the call itself. */
+export function holdersOfKey(requests: readonly string[]): string[] {
+  const parts = requests.map((text) => {
+    const [call = "", headers = "", ...body] = text.split("\n");
+    return { text, call, headers, body: body.join("\n") };
+  });
+  const key = parts.findLast(({ call }) => KEY_CALL.test(call))?.body ?? "";
+  if (key === "") throw new Error("No request took an unlock key.");
+  const forms = formsOf(Buffer.from(key, "latin1"));
+  return parts
+    .filter(({ text }) => forms.some((form) => text.includes(form)))
+    .map(({ call, headers, body }) => nameOf(call, headers, body));
+}
+
 /** What the page keeps, by the name of the place. */
 export function keptBy(page: Page): Promise<Record<string, string[]>> {
   return page.evaluate(async () => {

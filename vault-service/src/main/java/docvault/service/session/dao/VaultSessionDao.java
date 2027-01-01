@@ -107,6 +107,14 @@ public class VaultSessionDao {
                AND now() < least(idle_ends_at, total_ends_at)
             """;
 
+    private static final String HOLD =
+            """
+            SELECT id FROM session.vault_session
+             WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
+               AND now() < least(idle_ends_at, total_ends_at)
+               FOR UPDATE
+            """;
+
     /** Rounded up, so after this time the last session has really ended. */
     private static final String TIME_LEFT =
             """
@@ -227,6 +235,20 @@ public class VaultSessionDao {
                     statement.setString(2, sid);
                 },
                 VaultSessionDao::read);
+    }
+
+    /**
+     * The same session, and its row is locked until the end of the transaction. A second request of
+     * this session that asks for it waits.
+     */
+    public Optional<VaultSessionId> hold(Tx tx, byte[] lookupId, String sid) {
+        return tx.one(
+                HOLD,
+                statement -> {
+                    statement.setBytes(1, lookupId);
+                    statement.setString(2, sid);
+                },
+                row -> new VaultSessionId(row.getObject("id", UUID.class)));
     }
 
     /** The time until the last session of this vault ends. Empty when all have ended. */
