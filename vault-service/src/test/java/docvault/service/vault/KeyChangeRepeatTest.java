@@ -1,6 +1,7 @@
 package docvault.service.vault;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
@@ -125,6 +126,25 @@ class KeyChangeRepeatTest {
         assertEquals(before, work.openKeys(user));
     }
 
+    /** Good rows come behind it. The place of the test must stay before it all the same. */
+    @Test
+    void aBadRowIsFoundAgainAfterALock() throws Exception {
+        TestKeyChange.breakRow(user, "period", 0);
+        TestKeyChange.setEpoch(user, "period", 0, 2);
+        KeyChangeRun worker = work.worker(1);
+        List<JsonObject> first =
+                LogLines.of(() -> steps(worker, user, STEPS_BEFORE_THE_ROUND + ALL_ROWS + 1));
+        assertEquals(List.of("old_row_unreadable"), TestKeyChange.codesOf("security_alarm", first));
+        assertEquals(1, TestKeyChange.oldKeys(user));
+        lockAndOpenAgain();
+
+        List<JsonObject> second = TestKeyChange.finish(work.worker(1), user);
+
+        assertEquals(
+                List.of("old_row_unreadable"), TestKeyChange.codesOf("security_alarm", second));
+        assertEquals(List.of("DONE 4 of 5"), TestKeyChange.state(user));
+    }
+
     /** It is lost with the old key, so its alarm must be there before. */
     @Test
     void aRowThatBreaksJustBeforeTheEndHasAnAlarm() {
@@ -170,6 +190,15 @@ class KeyChangeRepeatTest {
         assertEquals(List.of("DONE 5 of 5"), TestKeyChange.state(user));
     }
 
+    private static int triesUntil(long end, KeyChangeRun worker) throws InterruptedException {
+        int number = 0;
+        while (System.nanoTime() < end) {
+            worker.next();
+            number++;
+        }
+        return number;
+    }
+
     /** A vault that cannot work now comes back after a pause, and not at once. */
     @Test
     void aBusyVaultIsNotTriedWithoutAPause() {
@@ -181,14 +210,9 @@ class KeyChangeRepeatTest {
                 TestPlaces.duringAChange(
                         vaults,
                         user.vault().id(),
-                        () -> {
-                            int number = 0;
-                            while (System.nanoTime() < end) {
-                                worker.next();
-                                number++;
-                            }
-                            return number;
-                        });
+                        () ->
+                                assertTimeoutPreemptively(
+                                        Duration.ofSeconds(10), () -> triesUntil(end, worker)));
 
         assertTrue(tries > 0 && tries <= 12, "so many tries in one second: " + tries);
         assertEquals(List.of("KEY_CHANGED 0 of 5"), TestKeyChange.state(user));

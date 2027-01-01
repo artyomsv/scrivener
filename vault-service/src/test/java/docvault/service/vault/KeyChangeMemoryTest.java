@@ -88,5 +88,6 @@ class KeyChangeMemoryTest {
 
         Duration wait = worker.queue().waitOf(vault).orElseThrow();
         assertTrue(wait.compareTo(KeyChangeRun.PAUSE) > 0, wait::toString);
+        assertTrue(wait.compareTo(KeyChangeRun.SLOW) <= 0, "it has tried: " + wait);
     }
 }

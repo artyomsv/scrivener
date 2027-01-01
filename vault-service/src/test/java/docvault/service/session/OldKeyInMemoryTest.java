@@ -78,6 +78,9 @@ class OldKeyInMemoryTest {
                 new BlockedUse<>(memory.vaults, vault.id(), (tx, ref, open) -> open.hasOldKey());
 
         use.forgetOldKey(vault.id(), 3);
+        // A wrong one would wait behind the reader now.
+        Thread.sleep(200);
+        assertFalse(TestMemory.lockOf(next).hasQueuedThreads(), "another epoch takes the old key");
         use.forgetOldKey(vault.id(), 2);
 
         assertTrue(reader.end(), "a use lost its key");
