@@ -140,7 +140,7 @@ class SilentStorageTest {
     }
 
     /**
-     * It takes 32 MiB in more than 12 s, and that is longer than the limit. Each pause is 0.4 s, so
+     * It takes 16 MiB in more than 11 s, and that is longer than the limit. Each pause is 0.7 s, so
      * the machine can stand still for 9 s in one of them.
      */
     @Test
@@ -150,7 +150,7 @@ class SilentStorageTest {
             S3ObjectStore store = server.open(limit);
             Instant start = Instant.now();
 
-            put(store, new Zeros(2 * SIZE));
+            put(store, new Zeros(SIZE));
 
             assertTrue(Duration.between(start, Instant.now()).compareTo(limit) > 0);
         }

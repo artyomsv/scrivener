@@ -307,6 +307,8 @@ it("a poll that says LOCKED empties the page and tells the other tabs", async ()
   state = "LOCKED";
   await pass(15_000);
   expect(lockedPage().isLocked).toBe(true);
+  // Before it tells the others, the page asks once more.
+  await pass(1_000);
   // The time was not over, so it is not the reason.
   expect(readLockReason()).toBeNull();
   expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();

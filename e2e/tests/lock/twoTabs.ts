@@ -6,7 +6,7 @@ import { expect } from "../../fixtures/listeners.ts";
 interface Watched {
   messages: string[];
   /** The heading of the page at the start of the watch. */
-  heading: Element | null;
+  heading: Element;
   /** When this heading was gone, by the clock of the computer. */
   emptyAt?: number;
 }
@@ -19,11 +19,9 @@ declare global {
 
 /** Starts again with each call. */
 export async function watchTab(tab: Page): Promise<void> {
-  await tab.evaluate(() => {
-    const watched: Watched = {
-      messages: [],
-      heading: document.querySelector("h1"),
-    };
+  const found = tab.getByRole("heading", { level: 1, includeHidden: true });
+  await found.evaluate((heading) => {
+    const watched: Watched = { messages: [], heading };
     window.TEST_watched = watched;
     new BroadcastChannel("docvault").onmessage = ({
       data,
@@ -31,7 +29,7 @@ export async function watchTab(tab: Page): Promise<void> {
       watched.messages.push(data.type);
     };
     const look = new MutationObserver(() => {
-      if (watched.heading?.isConnected === true) return;
+      if (heading.isConnected) return;
       look.disconnect();
       watched.emptyAt = Date.now();
     });
@@ -57,7 +55,7 @@ export async function toldUntilNow(tab: Page, other: Page): Promise<string[]> {
 
 /** The same heading as at the start: the page was never empty, so an input is still there too. */
 export function isSameContent(tab: Page): Promise<boolean> {
-  return tab.evaluate(() => window.TEST_watched?.heading?.isConnected === true);
+  return tab.evaluate(() => window.TEST_watched?.heading.isConnected === true);
 }
 
 /** When the content of the page was gone. */
