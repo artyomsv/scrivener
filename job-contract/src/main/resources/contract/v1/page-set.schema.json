@@ -71,7 +71,6 @@
         "page",
         "source",
         "drawn",
-        "unsure",
         "turned",
         "text",
         "image",
@@ -117,7 +116,6 @@
       "then": {
         "properties": {
           "source": { "const": "NONE" },
-          "unsure": { "const": true },
           "text": { "maxLength": 0 },
           "words": { "maxItems": 0 },
           "blocks": { "maxItems": 0 }
