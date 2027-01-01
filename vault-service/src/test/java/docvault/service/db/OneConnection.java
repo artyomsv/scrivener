@@ -6,6 +6,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -62,6 +63,18 @@ public final class OneConnection implements AutoCloseable {
                             return app.getConnection();
                         });
         worker = Pools.pool(login(values, "worker"), "docvault_worker", connections);
+    }
+
+    /** To another database of the same server. */
+    static OneConnection to(String database) {
+        PoolSettings settings = new PoolSettings();
+        Map<String, String> values = settings.start();
+        for (String role : List.of("app", "worker")) {
+            values.computeIfPresent(
+                    "docvault.db." + role + ".url",
+                    (_, url) -> url.substring(0, url.lastIndexOf('/') + 1) + database);
+        }
+        return new OneConnection(settings, values, 1);
     }
 
     private static Login login(Map<String, String> values, String name) {

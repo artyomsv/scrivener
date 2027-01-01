@@ -7,9 +7,10 @@
 -- one or two decimals. 0 when there was no AI call. Never guess it.
 --
 -- The superuser goes around row-level security: each statement reaches the rows of all users. All
--- changes are one transaction. A second run stops the deletion of files without a row again, starts
--- their wait again, and changes nothing more. A table of a later migration is left out while it does
--- not exist. A new table needs a line in section 21 of the specification.
+-- changes are one transaction. A second run before this first start stops the deletion of files without
+-- a row again, starts their wait again, and changes nothing more. After the start it would also take
+-- back what people asked for since then. A table of a later migration is left out while it does not
+-- exist. A new table needs a line in section 21 of the specification.
 
 \set ON_ERROR_STOP on
 \set VERBOSITY terse
@@ -42,6 +43,7 @@ SELECT to_regclass('vault.consent') IS NOT NULL     AS has_consent,
        to_regclass('vault.job_attempt') IS NOT NULL AS has_job_attempt,
        to_regclass('vault.mail_outbox') IS NOT NULL AS has_mail_outbox,
        to_regclass('vault.ai_month') IS NOT NULL    AS has_ai_month,
+       to_regclass('vault.deletion_task') IS NOT NULL AS has_deletion_task,
        to_regclass('ops.installation') IS NOT NULL  AS has_installation,
        EXISTS (SELECT 1 FROM pg_attribute
                 WHERE attrelid = to_regclass('ops.installation')
@@ -60,6 +62,25 @@ DELETE FROM vault.idempotency_key;
 -- A consent that was taken back after the backup would be active again.
 \if :has_consent
   UPDATE vault.consent SET withdrawn_at = now() WHERE withdrawn_at IS NULL;
+\endif
+
+-- The person can have cancelled the deletion of the account after the backup, and the first round would
+-- delete all keys for ever. So this leaves the same rows as a cancel by the person, also the line in the
+-- access log. A deletion in RUNNING goes on: nobody could cancel it. Only the number is printed.
+\set taken_back 0
+\if :has_deletion_task
+  WITH back AS (
+    UPDATE vault.deletion_task SET state = 'CANCELLED', finished_at = now()
+     WHERE target_type = 'ACCOUNT' AND state = 'PLANNED'
+    RETURNING sub),
+  active AS (
+    UPDATE vault.app_user AS u SET state = 'ACTIVE', updated_at = now()
+      FROM back WHERE u.sub = back.sub
+    RETURNING u.log_user_id),
+  logged AS (
+    INSERT INTO audit.access_log (log_user_id, action)
+    SELECT log_user_id, 'ACCOUNT_DELETION_CANCELLED' FROM active)
+  SELECT count(*) AS taken_back FROM back \gset
 \endif
 
 -- The sandboxes are gone, and the old job tokens must not work. LeaseSweep settles the cost.
@@ -110,4 +131,5 @@ DELETE FROM vault.idempotency_key;
 \endif
 
 COMMIT;
+\echo 'after-restore.sql: planned account deletions taken back:' :taken_back
 \echo 'after-restore.sql: done'

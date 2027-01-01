@@ -1619,6 +1619,8 @@ The service is ready only when both guards are open. The marker proves only the 
 
 **A due deletion while a guard is closed.** The order of a record stays: keys, rows, delete list, files (05, section 19). In the deletion of an account only the keys go, and all later steps wait for the entry (14.2).
 
+**For a record** (an upload, a document and the other targets of 14.1):
+
 | Closed | What goes | What waits |
 |---|---|---|
 | `vault` | Data keys and rows. Nobody can open the file any more | The file and its row in `stored_object`. The entry in the delete list is written. The task stays in `LISTED`, `RUNNING` |
@@ -1874,7 +1876,7 @@ After the last step, no row with this `sub` is left, except `corpus.corpus_event
 
 A planned deletion (L07) has the state `PLANNED` and `due_at = now() + 7 days`. Cancel is possible only in `PLANNED`. In one transaction it sets `CANCELLED` and `app_user.state` = `ACTIVE`, and writes the log line `ACCOUNT_DELETION_CANCELLED`. The vault is locked then, and each key still opens it.
 
-**A gap is open (artyomsv/scrivener#313):** a backup can hold a planned deletion that the person cancelled later. When its day is over, the first round after a restore deletes the keys for ever. `after-restore.sql` must take back each planned deletion of an account, and it does not do this yet. Until then the flag `account-deletion` is only for tests.
+**After a restore, a planned deletion is taken back.** A backup can hold a planned deletion that the person cancelled later. When its day is over, the first round would delete the keys for ever. So `after-restore.sql` does the same as a cancel for each `ACCOUNT` task in `PLANNED`, with the same log line, before the service starts (part 09, section 21). A task in `RUNNING` goes on, because nobody could cancel it. A person who still wants the deletion must ask again.
 
 ### 14.3 Delete list
 
@@ -1901,6 +1903,13 @@ After a restore, and before the first login is possible, a command of `vault-ser
 | `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable. `UPLOAD` takes each document that the backup has below this upload, with its values, and none of them needs an entry of its own. The order of the entries does not matter, and a target that is gone already is no fault |
 | `PERIOD` | Delete the period row with its return and frozen copies, and the data keys of all of them. Its documents have own entries, written in the same deletion |
 | `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` in step `NEW`, and `DeletionRun` skips it there. The key change that deletes the row sets it to `DONE`. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it |
+
+**An account whose deletion was only planned in the backup** (artyomsv/scrivener#324, not built yet). The script of part 09, section 21, step 6 has ended its old task with `CANCELLED`. If the deletion ran after the backup, its entry names the same account, and often the same task ID. So the command follows these rules:
+
+- The entry counts, and not the old task. A task in `CANCELLED` is no sign that the account stays.
+- It makes a new task with a **new ID**. The steps of 14.2 do nothing for a task that is cancelled, and the old ID is used.
+- The new task starts in `RUNNING`, and the same transaction sets `app_user.state` = `CLOSING`. So nobody can cancel it, and a later run of the script does not take it back.
+- If the account has a task in `RUNNING` already, this task goes on, and no second one is needed.
 
 The command uses `docvault.sub` of each vault, read with the worker role. It is a deletion, so it follows the rule of README, section 7.
 
