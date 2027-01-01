@@ -26,7 +26,7 @@ public class VaultClosingDao {
      */
     private static final String CLOSE =
             """
-            UPDATE vault.vault SET state = 'CLOSING', epoch = epoch + 1, updated_at = now()
+            UPDATE vault.vault SET state = 'CLOSING', updated_at = now()
              WHERE id = ? AND owner_sub = current_setting('docvault.sub')
             RETURNING version
             """;
@@ -35,10 +35,10 @@ public class VaultClosingDao {
     private static final String DELETE_CHECKS =
             "DELETE FROM session.unlock_check WHERE vault_id = ?";
 
-    private static final String DELETE_DATA_KEYS = "DELETE FROM vault.data_key WHERE vault_id = ?";
+    private static final String DELETE_DATA_KEYS = "DELETE FROM vault.data_key";
 
     private static final String DELETE_OLD_KEYS =
-            "DELETE FROM vault.old_vault_key WHERE vault_id = ?";
+            "DELETE FROM vault.old_vault_key WHERE vault_id = ? AND old_epoch > 1";
 
     /** With the sealed copies of the vault key. */
     private static final String DELETE_METHODS =
@@ -64,7 +64,7 @@ public class VaultClosingDao {
      * open the vault. The caller holds it.
      */
     public void deleteKeys(Tx tx, VaultRef vault) {
-        delete(tx, DELETE_DATA_KEYS, vault);
+        tx.update(DELETE_DATA_KEYS, Binder.NONE);
         delete(tx, DELETE_OLD_KEYS, vault);
         delete(tx, DELETE_METHODS, vault);
     }

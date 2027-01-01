@@ -61,7 +61,9 @@ class AccountSteps implements DeletionRun.Steps {
     @Override
     public void run(DeletionTask task) {
         runRows(task);
-        addToList(task);
+        if (task.step() != DeletionStep.KEYS) {
+            addToList(task);
+        }
     }
 
     /** Without S3, the keys still go. The entry waits then, and nothing comes before it. */
@@ -86,8 +88,6 @@ class AccountSteps implements DeletionRun.Steps {
                             // The page of the account offers no cancel any more.
                             tx.changed(ChangeKind.ACCOUNT, closed.id().value());
                         });
-                        // The request has ended them. This is the second wall.
-                        lock.endAllOfClosing(tx);
                     }
                 });
     }
