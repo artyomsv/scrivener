@@ -15,7 +15,9 @@ final class OpenFiles {
      * First another process makes a file with the control marker, deletes its name and keeps it
      * open. Then the script prints each open file. It leaves out pipes, sockets and the files of
      * the image, which nobody can change. A process that nobody may look into is a fault, but not
-     * one that has ended and waits for its parent (state Z): it has no open file.
+     * one that has ended and waits for its parent (state Z): it has no open file. A process that
+     * Docker just starts, such as a health check, can be closed for a moment. So the script looks
+     * again for 2 seconds.
      */
     private static final String READ =
             """
@@ -31,12 +33,14 @@ final class OpenFiles {
             done
             image=$(stat -c %d /)
             for process in /proc/[0-9]*; do
-              if ! files=$(ls "$process/fd" 2>/dev/null); then
-                [ -d "$process" ] || continue
-                grep -q '^State:[[:space:]]*Z' "$process/status" && continue
-                [ ! -d "$process" ] || { echo "nobody may look into $process" >&2; exit 1; }
-                continue
-              fi
+              tries=0
+              until files=$(ls "$process/fd" 2>/dev/null); do
+                [ -d "$process" ] || continue 2
+                grep -q '^State:[[:space:]]*Z' "$process/status" && continue 2
+                tries=$((tries + 1))
+                [ $tries -lt 20 ] || { echo "nobody may look into $process" >&2; exit 1; }
+                sleep 0.1
+              done
               for file in $files; do
                 file=$process/fd/$file
                 [ -f "$file" ] || continue
