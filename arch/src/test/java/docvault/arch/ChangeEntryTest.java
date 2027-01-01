@@ -86,6 +86,7 @@ class ChangeEntryTest extends ArchitectureTest {
                 entry("period/dao/FrozenFilingDao", "DELETE", later + "628"),
                 entry("period/dao/FrozenFilingDao", "LOCK_AGAIN", "the copy stays the same"),
                 entry("account/dao/UserDao", "CREATE", "no vault yet, so there is no ID to send"),
+                entry("account/dao/UserDao", "DELETE", "AccountEnd takes the whole feed away"),
                 entry("session/dao/VaultSessionDao", "ADD", "VaultSessions tells it"),
                 entry("session/dao/VaultSessionDao", "DELETE", lock),
                 entry("session/dao/VaultSessionDao", "DELETE_ALL", lock),
