@@ -283,6 +283,14 @@ def test_the_map_of_a_font_must_be_whole() -> None:
 
 
 @pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("name", ["83pv-RKSJ", "90pv-RKSJ", "KSCpc-EUC"])
+def test_three_maps_of_letters_exist_only_for_lines_from_left_to_right(name: str) -> None:
+    for way, good in (("H", True), ("V", False)):
+        kind = COMPOSED.replace("Identity-H", f"{name}-{way}")
+        assert is_shown(written(kind, PACKED, "/CIDToGIDMap /Identity")) == good
+
+
+@pytest.mark.covers("FR-22")
 def test_a_font_that_stands_in_the_list_itself_is_checked_too() -> None:
     """Some programs give it no number of its own."""
 
@@ -487,6 +495,13 @@ def test_a_jpeg_2000_is_no_plain_mask_and_says_what_is_see_through() -> None:
     # PDFium draws what is see-through as if it were not.
     assert not is_shown(page("LA", "/ColorSpace /DeviceGray /SMaskInData 1"))
     assert not is_shown(page("RGBA", "/ColorSpace /DeviceRGB /SMaskInData 2"))
+    # Without a colour space PDFium does not turn the colours.
+    assert is_shown(page("L", "/Decode [0 1]"))
+    assert not is_shown(page("L", "/Decode [1 0]"))
+    # Three colours have no place in a table.
+    table = f"/ColorSpace [/Indexed /DeviceGray 255 <{bytes(range(256)).hex()}>]"
+    assert is_shown(page("L", table))
+    assert not is_shown(page("RGB", table))
     # PDFium stops here. So nobody draws it to look at it.
     copy = PdfCopy(page("LA", "/ImageMask true"))
     with pytest.raises(Broken):
