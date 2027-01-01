@@ -92,17 +92,20 @@ _LISTS = {
 # without the picture (ToUnicode), and sizes that it finds itself. "OC" is a layer: part 05 names it.
 _NOT_DRAWN = (
     "Metadata PieceInfo StructParent StructParents LastModified ID AF Lang Measure PtData OC Name OPI"
-    " ToUnicode Length1 Length2 Length3 ProcSet Properties Intent RI"
+    " ToUnicode Length1 Length2 Length3 ProcSet ProcSets Properties Intent RI"
+    # Words of single programs without a sign in them.
+    " ITXT WinCharSet BBType Private OutputBin OneVisionPageColorsInfo TrnCustomData HideInf Page"
+    " Bezier Embed ResName Src LMTXRegistry"
 ).split()
 # A note has far more of them: who wrote it, what a click does, and values that lost_notes looks at.
 _OF_NOTE = (
     "A AA AP Parent P Popup T TU TM NM M Contents RC Subj CreationDate IRT RT IT H Dest PA Open State"
-    " StateModel Sy FS Sound Movie Mix MK DA DS Q DV V FT Ff MaxLen Opt TI I Kids Lock SV BE RD CL LE L"
+    " StateModel Sy FS Sound Movie Mix MK DA DS Q DV V FT Ff MaxLen Opt TI I Kids Lock SV DR BE RD CL LE L"
     " Vertices LL LLE LLO Cap CO CP Rotate FixedPrint RichMediaContent RichMediaSettings"
     " OverlayText Repeat RO ExData 3DD 3DV 3DA 3DI 3DB"
 ).split()
-# Private words have the name of their program in front: /PTEX.FileName, /PDFIUM_HasGeneratedAP.
-_PRIVATE = re.compile(rb"/[A-Z][A-Za-z]{2,}[._:].+", re.DOTALL)
+# Private words of a program have such a sign: /PTEX.FileName, /pdftk_PageNum. No word of PDF has one.
+_PRIVATE = re.compile(rb"/[^._:]*[._:].*", re.DOTALL)
 _OF_STREAM = f"Length!=whole Filter={_FILTER}|filters DecodeParms=packing|packings|null DL=whole"
 
 # "stream" in front: it has content.
@@ -111,9 +114,10 @@ _TABLES = {
     " CropBox=box Rotate=whole",
     "page": "Type=/Page Parent!=dict Contents=content|contents Resources=lists MediaBox!=box"
     " CropBox=box Rotate=0|90|180|270|360|-90|-180|-270 Annots=list Group=group BleedBox=any"
-    " TrimBox=any ArtBox=any Thumb=any Tabs=any AA=any B=any Dur=any Trans=any PZ=any UserUnit=1|1.0"
+    " TrimBox=any ArtBox=any Thumb=any Tabs=any AA=any B=any Dur=any Trans=any PZ=any UserUnit=number"
     " SeparationInfo=any TemplateInstantiated=any PresSteps=any VP=any BoxColorInfo=any",
-    "lists": "Font=dict XObject=dict Pattern=dict ExtGState=dict ColorSpace=dict Shading=dict",
+    "lists": "Font=dict XObject=dict Pattern=dict ExtGState=dict ColorSpace=dict Shading=dict"
+    " Encoding=any",
     "content": "stream",
     "data": "stream Type=name Subtype=name",
     "packing": "Predictor=whole Colors=whole BitsPerComponent=whole Columns=whole EarlyChange=0|1"
@@ -125,7 +129,7 @@ _TABLES = {
     "group": f"Type=/Group S!=/Transparency CS={SPACE} I={_BOOL} K={_BOOL}",
     "picture": f"stream Type=/XObject Subtype!=/Image Width!=whole Height!=whole ColorSpace={SPACE}"
     f" BitsPerComponent=1|2|4|8|16 ImageMask={_BOOL} Decode=numbers Mask=stream|numbers SMask=stream"
-    f" SMaskInData=0|1|2 Interpolate={_BOOL} Matte=numbers Alternates=any",
+    f" SMaskInData=0|1|2 Interpolate={_BOOL} Matte=numbers Alternates=any ColorTransform=any BBox=any",
     "tile": "stream Type=/Pattern PatternType!=1 PaintType!=1|2 TilingType=1|2|3 BBox!=box"
     " XStep!=not0 YStep!=not0 Matrix=matrix Resources=lists",
     "run": f"Type=/Pattern PatternType!=2 Shading!={SHADING} Matrix=matrix"
@@ -141,7 +145,7 @@ _TABLES = {
     f" LastChar=whole Widths=numbers Encoding={_LETTERS} FontDescriptor=look",
     "drawn": "Type=/Font Subtype!=/Type3 FontBBox!=four FontMatrix!=matrix FirstChar!=whole"
     f" LastChar!=whole Widths!=numbers Encoding!={_LETTERS} CharProcs!=dict Resources=lists"
-    " FontDescriptor=look BaseFont=name",
+    " FontDescriptor=look BaseFont=name CIDToGIDMap=any",
     "composed": f"Type=/Font Subtype!=/Type0 BaseFont!=name Encoding!={_MAP}|map"
     " DescendantFonts!=inner",
     "inside": "Type=/Font Subtype!=/CIDFontType0|/CIDFontType2 BaseFont!=name CIDSystemInfo!=system"
@@ -158,22 +162,22 @@ _TABLES = {
     # Colours.
     "profile": f"stream N!=1|3|4 Alternate={SPACE} Range=numbers",
     "measured": "WhitePoint!=three BlackPoint=three Gamma=number|three Matrix=numbers Range=four",
-    "sampled": "stream FunctionType!=0 Domain!=numbers Range!=numbers Size!=numbers"
+    "sampled": "stream Type=/Function FunctionType!=0 Domain!=numbers Range!=numbers Size!=numbers"
     " BitsPerSample!=1|2|4|8|12|16|24|32 Order=1|3 Encode=numbers Decode=numbers",
-    "power": "FunctionType!=2 Domain!=two N!=number C0=numbers C1=numbers Range=numbers",
-    "joined": "FunctionType!=3 Domain!=two Functions!=functions Bounds!=numbers Encode!=numbers"
+    "power": "Type=/Function FunctionType!=2 Domain!=two N!=number C0=numbers C1=numbers Range=numbers",
+    "joined": "Type=/Function FunctionType!=3 Domain!=two Functions!=functions Bounds!=numbers Encode!=numbers"
     " Range=numbers",
-    "program": "stream FunctionType!=4 Domain!=numbers Range!=numbers",
-    "across": f"ShadingType!=1 ColorSpace!={SPACE} Function!={_FUNCTION}|functions Domain=four"
+    "program": "stream Type=/Function FunctionType!=4 Domain!=numbers Range!=numbers",
+    "across": f"Type=/Shading ShadingType!=1 ColorSpace!={SPACE} Function!={_FUNCTION}|functions Domain=four"
     f" Matrix=matrix BBox=box Background=numbers AntiAlias={_BOOL}",
-    "between": f"ShadingType!=2 ColorSpace!={SPACE} Coords!=four Function!={_FUNCTION}|functions"
+    "between": f"Type=/Shading ShadingType!=2 ColorSpace!={SPACE} Coords!=four Function!={_FUNCTION}|functions"
     f" Domain=two Extend=ends BBox=box Background=numbers AntiAlias={_BOOL}",
-    "round": f"ShadingType!=3 ColorSpace!={SPACE} Coords!=six Function!={_FUNCTION}|functions"
+    "round": f"Type=/Shading ShadingType!=3 ColorSpace!={SPACE} Coords!=six Function!={_FUNCTION}|functions"
     f" Domain=two Extend=ends BBox=box Background=numbers AntiAlias={_BOOL}",
-    "mesh": f"stream ShadingType!=4|5|6|7 ColorSpace!={SPACE} BitsPerCoordinate!=whole"
+    "mesh": f"stream Type=/Shading ShadingType!=4|5|6|7 ColorSpace!={SPACE} BitsPerCoordinate!=whole"
     " BitsPerComponent!=whole BitsPerFlag=whole VerticesPerRow=whole Decode!=numbers"
     f" Function={_FUNCTION}|functions BBox=box Background=numbers AntiAlias={_BOOL}",
-    "note": "Type=/Annot Subtype!=name Rect!=four F=whole AS=name C=numbers IC=numbers CA=number"
+    "note": "Type=/Annot Subtype!=name Rect=four F=whole AS=name C=numbers IC=numbers CA=number"
     f" ca=number BM={_MODE} BS=line Border=border|border4 InkList=pens"
     " QuadPoints=numbers "
     + " ".join(f"{one}=any" for one in _OF_NOTE),

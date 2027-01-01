@@ -184,5 +184,6 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
                 missed.append(f"{number} {change.what}")
     _spent.append(time.monotonic() - begin)
     MEASURED.append(f"{count} changes of {name}: {_spent[-1]:.1f} s, {len(missed)} missed")
-    assert missed == []
+    if missed:
+        pytest.fail("not found: " + "; ".join(missed))
     assert sum(_spent) < LIMIT
