@@ -169,7 +169,8 @@ class KeycloakFreshLoginTest {
     private static String markOf(KeycloakBrowser browser) throws Exception {
         JsonArray login = person(browser);
         return LoginMark.of(
-                new Login(login.getString(0), login.getString(1), Instant.EPOCH, false, null, null));
+                new Login(
+                        login.getString(0), login.getString(1), Instant.EPOCH, false, null, null));
     }
 
     private static void assertTaken(KeycloakBrowser browser, String mark) throws Exception {

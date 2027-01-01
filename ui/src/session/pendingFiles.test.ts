@@ -653,7 +653,13 @@ describe("NFR-11: another person logs in in another tab", () => {
     const answers = server.getMockImplementation();
     server.mockImplementation((address, request) =>
       address === "/api/uploads"
-        ? Response.json({ code: "other_login" }, { status: 409 })
+        ? Response.json(
+            { code: "other_login" },
+            {
+              status: 409,
+              headers: { "Content-Type": "application/problem+json" },
+            },
+          )
         : (answers?.(address, request) ?? Response.error()),
     );
     choose(2);

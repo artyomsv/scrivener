@@ -143,8 +143,7 @@ class UploadOwnerTest {
         String other = users.add();
         UploadCall browserOfOther = new UploadCall(TestUnlock.openNew(users, other));
 
-        assertRefused(
-                409, "other_login", browserOfOther.announceFor(List.of(own), LETTER, key));
+        assertRefused(409, "other_login", browserOfOther.announceFor(List.of(own), LETTER, key));
 
         assertEquals("0 0 0 0", FilledVault.counts(users, other));
     }
@@ -169,11 +168,11 @@ class UploadOwnerTest {
     @Test
     void aFreshLoginStillSendsAndANewOneDoesNot() throws Exception {
         String person = users.add();
-        users.addVault(person, "ACTIVE");
         Instant now = Instant.now();
         TestBrowser tab = logIn(person, "TEST-sid-a", now.minusSeconds(60));
-        TestUnlock.open(users, person, tab);
         String mark = markOf(tab);
+        users.addVault(person, "ACTIVE");
+        TestUnlock.open(users, person, tab);
 
         String session = tab.cookie(COOKIE);
         logIn(tab, person, "TEST-sid-a", now);
@@ -184,8 +183,7 @@ class UploadOwnerTest {
         TestBrowser next = logIn(person, "TEST-sid-b", now);
         TestUnlock.open(users, person, next);
         UploadCall later = new UploadCall(next);
-        assertRefused(
-                409, "other_login", later.announceFor(List.of(mark), LETTER, newKey()));
+        assertRefused(409, "other_login", later.announceFor(List.of(mark), LETTER, newKey()));
         answer(201, later.announceFor(List.of(markOf(next)), LETTER, newKey()));
     }
 

@@ -1,22 +1,14 @@
-import type { Page } from "@playwright/test";
+import type { Cookie, Page } from "@playwright/test";
 import { expect, expectRefusal } from "../../fixtures/listeners.ts";
 import { lockInService, test } from "../../fixtures/vaultUser.ts";
-import {
-  chooseFiles,
-  openDocuments,
-  openPanel,
-  pdf,
-  rowsOf,
-} from "./documents.ts";
+import { chooseFiles, openDocuments, pdf, rowsOf } from "./documents.ts";
 import { makeVault } from "./newVault.ts";
 
 // The login changes between the last question of the page and the announcement (part 08, section 3.5). Only
 // the real service can see it. uploadPanel.spec.ts shows what the page does when it sees the change itself.
 
-type Cookies = Awaited<ReturnType<Page["context"]>["cookies"]>;
-
 /** Another person has logged in and unlocked in this browser. At no moment the browser has no login. */
-async function useLogin(page: Page, cookies: Cookies): Promise<void> {
+async function useLogin(page: Page, cookies: readonly Cookie[]): Promise<void> {
   const context = page.context();
   const names = new Set(cookies.map(({ name }) => name));
   await context.addCookies(cookies);
@@ -54,7 +46,8 @@ test(
     await test.step("the first person makes a vault", () =>
       makeVault(page, first, vaultCode));
     await openDocuments(page);
-    const panel = await openPanel(page);
+    // The page of a vault without documents has the drop area itself, and the files open the panel.
+    const panel = page.getByRole("complementary");
     const ofFirst = await context.cookies();
 
     /** The mark that each announcement names. */
@@ -89,7 +82,7 @@ test(
           response.request().method() === "POST" &&
           new URL(response.url()).pathname === "/api/uploads",
       );
-      await chooseFiles(page, panel, [
+      await chooseFiles(page, page.getByRole("main"), [
         pdf("TEST-Brief.pdf"),
         { name: "TEST-Leer.pdf", content: "" },
       ]);
