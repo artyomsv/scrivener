@@ -6,6 +6,7 @@ import io.quarkus.tls.TlsConfigurationRegistry;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.SSLContext;
@@ -85,7 +86,7 @@ public class TestLoginDeletion {
     }
 
     static DeletionTask task(String sub, DeletionTarget target, DeletionStep step) {
-        VaultId vault = new VaultId(UUID.randomUUID());
+        Optional<VaultId> vault = Optional.of(new VaultId(UUID.randomUUID()));
         return new DeletionTask(new TaskRow(UUID.randomUUID(), sub, vault, target, null, step));
     }
 }

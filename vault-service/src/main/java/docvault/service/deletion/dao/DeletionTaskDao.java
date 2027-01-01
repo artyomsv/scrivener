@@ -72,6 +72,9 @@ public class DeletionTaskDao {
                     + OF_MINE
                     + " AND state IN ('PLANNED', 'RUNNING')";
 
+    private static final String IS_CANCELLED =
+            "SELECT 1 FROM vault.deletion_task" + OF_MINE + " AND state = 'CANCELLED'";
+
     /** The end of the task when the entry is in the list. Else the entry is left. */
     private static final String OBJECTS_GONE =
             """
@@ -174,6 +177,12 @@ public class DeletionTaskDao {
     /** False when the task is cancelled, not due or already started. */
     public boolean startRows(Tx tx, UUID task) {
         return change(tx, START_ROWS, task);
+    }
+
+    /** False also when there is no such task. */
+    public boolean isCancelled(Tx tx, UUID task) {
+        return tx.one(IS_CANCELLED, statement -> statement.setObject(1, task), row -> row.getInt(1))
+                .isPresent();
     }
 
     /** True when the time of an open task came longer ago than this. */

@@ -12,6 +12,7 @@ import docvault.service.vault.VaultId;
 import docvault.service.vault.dao.TestVaults;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -134,7 +135,13 @@ class DeletionTaskDaoTest {
                 found.stream().map(TaskRow::target).sorted().toList());
         for (TaskRow row : found) {
             assertEquals(
-                    new TaskRow(row.id(), user, vault, row.target(), target, DeletionStep.NEW),
+                    new TaskRow(
+                            row.id(),
+                            user,
+                            Optional.of(vault),
+                            row.target(),
+                            target,
+                            DeletionStep.NEW),
                     row);
             assertFalse(row.toString().contains(user), row::toString);
         }

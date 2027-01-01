@@ -42,6 +42,11 @@ record UnlockCall(TestBrowser browser) {
         return new JsonObject().put("purpose", purpose.name()).put("methodKind", kind.name());
     }
 
+    /** For a vault that gives no check. */
+    HttpResponse<String> tryToStart(MethodKind kind) throws IOException, InterruptedException {
+        return startWith(bodyOf(CheckPurpose.UNLOCK, kind));
+    }
+
     private HttpResponse<String> startWith(JsonObject body)
             throws IOException, InterruptedException {
         return browser.send("POST", PATH, body.encode(), fromOurPage().toArray(String[]::new));
