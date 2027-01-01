@@ -56,6 +56,10 @@ final class OverviewPapers {
      * the amounts of the other sections too, so nothing is missing on it.
      */
     static DocumentFact complete(String issuer, Part part) {
+        return complete(issuer, part, "0.02");
+    }
+
+    static DocumentFact complete(String issuer, Part part, String amount) {
         TestPaper paper =
                 new TestPaper(issuer + part.type(), part.type(), TestYear.PRIMARY)
                         .issuer("TEST " + issuer);
@@ -63,7 +67,7 @@ final class OverviewPapers {
                 .flatMap(row -> row.parts().stream())
                 .filter(other -> other.type().equals(part.type()))
                 .flatMap(other -> other.fields().stream())
-                .forEach(field -> paper.francs(field, "0.02"));
+                .forEach(field -> paper.francs(field, amount));
         part.choices().forEach(choice -> word(paper, choice));
         part.less()
                 .ifPresent(less -> {

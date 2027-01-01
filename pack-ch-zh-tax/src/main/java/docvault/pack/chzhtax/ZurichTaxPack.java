@@ -20,6 +20,7 @@ import docvault.pack.api.SplitDef;
 import docvault.pack.api.YearFacts;
 import docvault.pack.api.YearSupport;
 import docvault.pack.chzhtax.rules.ChecklistRules;
+import docvault.pack.chzhtax.rules.FindingRules;
 import docvault.pack.chzhtax.rules.OverviewRules;
 import docvault.pack.chzhtax.rules.RuleSets;
 import docvault.pack.chzhtax.rules.SalarySum;
@@ -48,7 +49,7 @@ public final class ZurichTaxPack implements Pack {
     @Override
     public PackInfo info() {
         return new PackInfo(
-                "ch-zh-tax", "2026.25", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
+                "ch-zh-tax", "2026.26", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
     }
 
     @Override
@@ -98,7 +99,7 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public List<Finding> findings(YearFacts current, Optional<YearFacts> previous) {
-        return List.of();
+        return FindingRules.of(current, previous);
     }
 
     @Override
