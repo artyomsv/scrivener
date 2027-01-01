@@ -37,6 +37,7 @@ public enum Route {
     DOCUMENT_QUERY("/api/documents/query"),
     DOCUMENT("/api/documents/{documentId}"),
     DOCUMENT_CONTENT("/api/documents/{documentId}/content"),
+    EXPORTS("/api/exports"),
     PERIOD_FILING("/api/periods/{periodId}/filing"),
     FILING("/api/filings/{filingId}"),
     INTERNAL_CLAIM("/internal/jobs/claim"),

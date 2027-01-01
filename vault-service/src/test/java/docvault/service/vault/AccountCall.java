@@ -43,7 +43,7 @@ record AccountCall(TestBrowser browser) {
     }
 
     /** The ID of a check that has passed and is not used. */
-    String passed(CheckPurpose purpose) throws Exception {
+    String passed(CheckPurpose purpose) throws IOException, InterruptedException {
         UnlockCall call = new UnlockCall(browser);
         String check = made(call.start(purpose, MethodKind.VAULT_CODE, null)).getString("id");
         HttpResponse<String> answer = call.send(check, TestKeys.CODE_KEY);

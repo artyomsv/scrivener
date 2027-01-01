@@ -55,7 +55,7 @@ public final class DocumentRows {
     }
 
     /** The file is in S3 also when the scan has blocked it. */
-    static Ids addWithFile(Tx tx, MemoryStore store, ReadingState state) {
+    public static Ids addWithFile(Tx tx, MemoryStore store, ReadingState state) {
         VaultRef vault = TestVaults.mine(tx);
         UUID upload = UUID.randomUUID();
         ObjectId file = StoredFiles.add(tx, vault, store, upload, UploadRows.content());

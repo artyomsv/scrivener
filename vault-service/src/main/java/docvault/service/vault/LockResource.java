@@ -48,7 +48,7 @@ public class LockResource {
         RoutingContext context = request.getCurrent();
         switch (wanted.scope()) {
             case THIS -> lock.lockThis(context, login);
-            case ALL -> lock.lockAll(context);
+            case ALL -> lock.lockAll(context, login);
         }
     }
 }

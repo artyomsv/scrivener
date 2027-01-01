@@ -521,10 +521,10 @@ interface ExportView { id: Uuid; parts: { number: number; approxBytes: number }[
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
 | POST `/api/search` | V | `SearchRequest`, `text` 1 to 200 characters and max 10 words (L25) | `SearchAnswer`, best hit first. `total` counts documents | - |
-| POST `/api/exports` | V, F `EXPORT` | `{}` | 201 `ExportView` | `state_conflict` (an export stream runs) |
+| POST `/api/exports` | V, F `EXPORT` | `{}` | 201 `ExportView` | `fresh_check_required`, `not_found` (the flag `export` is off), `state_conflict` (an export stream runs; it comes with the first stream, artyomsv/scrivener#308) |
 | GET `/api/exports/{exportId}/parts/{part}` | V | - | Raw `application/zip` | `not_found` (also after a restart or after `endsAt`) |
 
-- The plan of an export lives only in memory: 4 hours (L26), or until a restart, "Lock everywhere" or a new export. After a lock and a new unlock, the next part needs no new fresh check (part 05, section 18).
+- The plan of an export lives only in memory: 4 hours (L26), or until a restart, "Lock everywhere", the logout of its login, the deletion of the account or a new export. After a lock and a new unlock, the next part needs no new fresh check (part 05, section 18).
 - A part that has started may finish after the lock (FR-09). No other path does this.
 - Search words stand only in the body. They are never logged.
 
@@ -892,6 +892,7 @@ uploadList:
 | `path` | A value for each variable of the path. `{document}` stands for the ID of a new record of this kind. Not needed for `ROLE` |
 | `query` | The text after the `?`, for a path that needs one, for example `version=1&last=true`. It never has an ID |
 | `body` | A valid body, with such an ID in each field of the type UUID, also in a field that may be missing. Another field with the name of an ID needs a value, for example `documentTypeId` |
+| `check` | Only for `SELF`: the purpose of the fresh check that the route needs, for example `EXPORT`. Each own request gets a new passed check of its person, and B also sends one of A: `fresh_check_required` |
 | `mayChange` | Only for `SELF`: each field of the answer that is new in each call, for example a time or a new ID, with its reason. The test is red for a field that changes and is not here, and for a field that is here and does not change. Nobody compares the field itself, so the route also needs a test with two people: each answer has what belongs to its own person |
 
 No other field is permitted. A body that leaves out an ID fails, and also a route with an ID in its query (section 1). A new route needs its entry, and only a new kind of record needs code: `IsolationTest` makes the records of A and B.

@@ -92,7 +92,8 @@ class AccountDeletions {
                     });
         } finally {
             // Also after a fault, because a commit can work and still give one.
-            Optional.ofNullable(closed.get()).ifPresent(lock::dropWithoutSession);
+            Optional.ofNullable(closed.get())
+                    .ifPresent(vault -> lock.dropClosing(login.sub(), vault));
         }
         if (closed.get() != null) {
             // Not after a repeated request: the cookie can be of a session after a cancel then.
