@@ -10,6 +10,10 @@ import jakarta.inject.Singleton;
 /**
  * Deletes a period with its return, its frozen copies and the data keys of all of them
  * (docs/spec/02, section 14.1). The documents of the year are not part of it.
+ *
+ * <p>No path calls it yet. The first one must hold the row of the vault before (rule R4): a batch
+ * of a key change holds many data keys, so without it the two can wait for each other. A change of
+ * a return must take the vault first too from then on.
  */
 @Singleton
 class PeriodDeletion {

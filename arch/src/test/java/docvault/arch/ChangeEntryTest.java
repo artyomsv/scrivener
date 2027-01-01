@@ -102,6 +102,7 @@ class ChangeEntryTest extends ArchitectureTest {
                 entry("vault/dao/VaultDao", "SAVE_METHOD_LIST_CHECK", hidden),
                 entry("vault/dao/VaultDao", "SAVE_CONTENT", hidden),
                 entry("vault/dao/VaultDao", "RAISE_KEY_NUMBER", hidden),
+                entry("vault/dao/KeyChangeDao", "MOVE_TEST_PLACE", hidden),
                 entry("vault/dao/VaultDao", "NEXT_EPOCH", "KeyChangeDao tells the key change"));
     }
 

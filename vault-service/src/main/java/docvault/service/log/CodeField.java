@@ -13,6 +13,9 @@ public record CodeField(Name name, Enum<?> code) implements Field {
         JOB_STATE("jobState"),
         FAILURE_CODE("failureCode"),
 
+        /** A part of a longer work. */
+        STEP("step"),
+
         /** The role of a bucket, not its name. */
         BUCKET("bucket"),
         MARKER("marker"),

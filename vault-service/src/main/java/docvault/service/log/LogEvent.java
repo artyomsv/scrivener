@@ -107,6 +107,15 @@ public enum LogEvent {
     /** The vault key of an older record is gone. Nobody may write over the record. */
     OLD_KEY_MISSING,
 
+    /** One short piece of work of a key change, with its rows and its time. */
+    KEY_CHANGE_STEP_ENDED,
+
+    /** It comes again after a pause. Nothing of this step is stored. */
+    KEY_CHANGE_STEP_FAILED,
+
+    /** With the reason. The alarm has its own line. */
+    KEY_CHANGE_STOPPED,
+
     /** An alarm: a newer build wrote a record, or somebody changed it. Nothing is written over. */
     RECORD_FORMAT_UNKNOWN,
 
