@@ -3,91 +3,97 @@ package docvault.service.account;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import docvault.service.db.PoolSettings;
+import docvault.service.log.SeenLines;
 import docvault.service.ops.TestCertificate;
+import docvault.service.ops.TestTokenKey;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import java.net.http.HttpResponse;
 import java.util.Map;
-import java.util.Random;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
-/** Trial, never merge. Each test is red by plan, so its numbers are in the log. */
+/** Trial, never merge. The test is red by plan, so its numbers are in the log. */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
 class LoginTrialTest {
 
-    private static final int TRIES = 400;
-    private static final int FROM = 975;
-    private static final int WIDTH = 30;
+    private static final int TRIES = 1_500;
+    private static final long STEP = 100_000;
+    private static final Pattern STATE = Pattern.compile("[?&]state=([^&]+)");
+    private static final Pattern NONCE = Pattern.compile("[?&]nonce=([^&]+)");
 
+    /** Follows the moment in which the stand-in closes the waiting connection. */
     @Test
-    void measuredAtRest() throws Exception {
-        fail("MEASURED at rest: " + measure());
-    }
-
-    @Test
-    void measuredWithLoad() throws Exception {
-        AtomicBoolean runs = new AtomicBoolean(true);
-        for (int i = 0; i < Runtime.getRuntime().availableProcessors() * 2; i++) {
-            Thread.ofPlatform().daemon().start(() -> {
-                        while (runs.get()) {
-                            Thread.onSpinWait();
-                        }
-                    });
-        }
-        try {
-            fail("MEASURED with load: " + measure());
-        } finally {
-            runs.set(false);
-        }
-    }
-
-    /** The stand-in reads the request for the tokens and ends the connection. */
-    @Test
-    void measuredCutAnswer() throws Exception {
-        fail("MEASURED cut answer: " + tryOnce(", \"test\": \"TEST-cut\""));
-    }
-
-    @Test
-    void measuredSlowAnswer() throws Exception {
-        long start = System.nanoTime();
-        String end = tryOnce(", \"test\": \"TEST-slow\"");
-        fail("MEASURED slow answer: " + end + " after ms " + (System.nanoTime() - start) / 1_000_000);
-    }
-
-    private static String measure() throws Exception {
-        Random random = new Random(1);
+    void measuredAtTheEdge() throws Exception {
         Map<String, Integer> ends = new TreeMap<>();
-        Map<Integer, Integer> when = new TreeMap<>();
-        tryOnce("");
+        long wait = 995_000_000;
+        long shortest = Long.MAX_VALUE;
+        long longest = 0;
         long last = System.nanoTime();
+        String port = "";
         for (int i = 0; i < TRIES; i++) {
-            long wait = (FROM * 1_000L + random.nextInt(WIDTH * 1_000)) * 1_000L;
+            TestBrowser browser = TestBrowser.open();
+            HttpResponse<String> login = browser.get("/api/auth/login");
+            String target = login.headers().firstValue("Location").orElseThrow();
+            String cookie = 
+                    login.headers().allValues("Set-Cookie").stream()
+                            .filter(line -> line.startsWith("q_auth"))
+                            .findFirst()
+                            .orElseThrow()
+                            .split(";", 2)[0];
+            String person =
+                    TestBrowser.person("TEST-a", "TEST-sid") + ", \"test\": \"TEST-try\"";
+            String code =
+                    TestTokenKey.code(
+                            person + ", \"nonce\": \"" + word(target, NONCE) + "\"", person);
+            System.setProperty("trial.port", "none");
+            SeenLines log = SeenLines.start();
+            Thread.sleep(Math.max(0, (wait - (System.nanoTime() - last)) / 1_000_000 - 3));
             while (System.nanoTime() - last < wait) {
-                long left = wait - (System.nanoTime() - last);
-                if (left > 3_000_000) {
-                    Thread.sleep(left / 1_000_000 - 2);
-                }
+                Thread.onSpinWait();
             }
-            String end = tryOnce("");
+            HttpResponse<String> back;
+            try {
+                back =
+                        browser.get(
+                                "/api/auth/callback?code=" + code + "&state=" + word(target, STATE),
+                                "Cookie",
+                                cookie);
+            } finally {
+                log.end();
+            }
             last = System.nanoTime();
-            ends.merge(end, 1, Integer::sum);
-            if (!end.equals("good")) {
-                when.merge((int) (wait / 1_000_000), 1, Integer::sum);
+            String now = System.getProperty("trial.port");
+            boolean isGood = back.headers().firstValue("Location").orElse("").endsWith("callback");
+            String way = now.equals("none") ? "no request seen" : now.equals(port) ? "kept" : "new";
+            ends.merge(
+                    (isGood ? "good" : "refused " + log.codesOf("login_refused")) + ", " + way,
+                    1,
+                    Integer::sum);
+            if (i > 100) {
+                shortest = Math.min(shortest, wait);
+                longest = Math.max(longest, wait);
+            }
+            wait += isGood && way.equals("kept") ? STEP : -STEP;
+            port = now;
+            if (wait < 985_000_000) {
+                // With the repair each connection is new, so this goes over the whole range.
+                wait = 1_005_000_000;
             }
         }
-        return TRIES + " logins, waits of " + FROM + " to " + (FROM + WIDTH) + " ms, ends " + ends
-                + ", refused after ms " + when;
+        fail("MEASURED " + TRIES + " logins, waits of " + shortest / 1_000 + " to " + longest / 1_000
+                + " us, ends " + ends);
     }
 
-    private static String tryOnce(String more) throws Exception {
-        try {
-            TestBrowser.open().logIn(TestBrowser.person("TEST-a", "TEST-sid") + more, "");
-            return "good";
-        } catch (AssertionError e) {
-            return e.getMessage().replaceAll("\\s+", " ");
+    private static String word(String target, Pattern word) {
+        Matcher found = word.matcher(target);
+        if (!found.find()) {
+            throw new AssertionError("no word");
         }
+        return found.group(1);
     }
 }
