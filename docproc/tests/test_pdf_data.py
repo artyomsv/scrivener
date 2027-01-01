@@ -39,6 +39,12 @@ def test_an_ink_without_its_whole_function_is_found(
     assert not is_shown(lost)
 
 
+@pytest.mark.covers("FR-22")
+def test_the_limits_of_a_function_are_all_there() -> None:
+    for words, good in (("", True), ("/Decode [0 1]", True), ("/Decode [0 1 0 1]", False)):
+        assert is_shown(filled(stream(FALLING, f"{SAMPLES} {words}"))) == good
+
+
 CORNERS = "/BitsPerCoordinate 8 /BitsPerComponent 8 /Decode [0 595 0 842 0 1]"
 TRIANGLE = bytes([0, 0, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0])
 NEXT = bytes([1, 255, 255, 0])
