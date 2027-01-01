@@ -6,7 +6,7 @@ FAULTS = [
  ("nothing planted", G, "", ""),
  ("limit: it is left out", G, LIMIT, "if False:"),
  ("limit: exactly 5% is too much", G, LIMIT, LIMIT.replace(">", ">=")),
- ("area: only the first broken picture is measured", G, "% (number, box)", 'if 0 else b"%d 0 obj\\n%s\\nendobj\\n" % (number, box if number == broken[0] else box.replace(b"\\n\\xff\\n", b"\\n%c\\n" % GREY))\'),
+ ("area: only the first broken picture is measured", G, "(number, box)", '(number, box if number == broken[0] else box.replace(b"\\n\\xff\\n", b"\\n%c\\n" % GREY))'),
  ("mark: the worker loses it", W, "return picture, turned, True", "return picture, turned, False"),
  ("mark: the taker of the answer loses it", I, 'value["turned"], value["unsure"]\n', 'value["turned"], False\n'),
  ("mark: the page set loses it", O, '"unsure": image.unsure', '"unsure": False'),
