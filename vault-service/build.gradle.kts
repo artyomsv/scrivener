@@ -70,6 +70,10 @@ tasks.named<Test>("testServices") {
   val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")
   systemProperty("docvault.service.jar", jar.get().asFile.path)
   systemProperty("java.io.tmpdir", temporaryDir.path)
+  if (providers.gradleProperty("shortIdle").isPresent) {
+    systemProperty("sun.net.httpserver.idleInterval", "1")
+    systemProperty("sun.net.httpserver.clockTick", "1")
+  }
 
   if (servicesPart != null) {
     // Each row is a package and its part. Part 1 runs what has no row.

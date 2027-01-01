@@ -64,6 +64,18 @@ final class TestIssuer {
             answer(exchange, 400, "{\"error\": \"invalid_grant\"}");
             return;
         }
+        String claims = TestTokenKey.decode(code.group(1));
+        if (claims.contains("TEST-cut")) {
+            exchange.close();
+            return;
+        }
+        if (claims.contains("TEST-slow")) {
+            try {
+                Thread.sleep(6_000);
+            } catch (InterruptedException e) {
+                throw new IOException(e);
+            }
+        }
         String tokens =
                 """
                 {"token_type": "Bearer", "expires_in": 300, "id_token": "%s", "access_token": "%s"}
