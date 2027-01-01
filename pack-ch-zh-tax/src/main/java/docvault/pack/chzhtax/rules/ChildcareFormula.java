@@ -1,5 +1,6 @@
 package docvault.pack.chzhtax.rules;
 
+import docvault.pack.api.DocumentFact;
 import docvault.pack.api.Money;
 import docvault.pack.api.Operand;
 import docvault.pack.api.OwnEntry;
@@ -59,9 +60,10 @@ record ChildcareFormula(
 
     /** A bill of one month and the statement of the year. The pack cannot see their months. */
     private static Optional<String> twice(YearFacts facts) {
-        return SamePaper.isAmong(ChildcarePapers.documents(facts))
-                ? Optional.of(GuideNotes.PAPER_TWICE)
-                : Optional.empty();
+        List<DocumentFact> papers = ChildcarePapers.documents(facts);
+        boolean isTwice =
+                SamePaper.isAmong(papers) || papers.stream().anyMatch(ChildcarePapers::isTwiceOn);
+        return isTwice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty();
     }
 
     /** Only the year of birth is known, so the year of the last birthday is a question. */

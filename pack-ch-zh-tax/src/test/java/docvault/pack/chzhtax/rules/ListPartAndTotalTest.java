@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import docvault.arch.Covers;
 import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
+import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -76,6 +78,44 @@ class ListPartAndTotalTest {
         assertAsks(paper(type, "tax_value=0.01 tax_value=0.01 " + numbers), column, line);
     }
 
+    /** The third amount can be the total of the two with a number. */
+    @Test
+    void threeAmountsWithTwoCheckedNumbersAsk() {
+        String three = "tax_value=0.01 tax_value=0.01 tax_value=0.01 ";
+        AssetYear insurances = paper(INSURANCES, three + "start_year=1970 start_year=1971");
+        assertEquals(List.of(TWICE), notes(insurances, ListColumn.INSURANCE));
+        assertEquals(GuideFieldState.NEEDS_CHECK, insurances.stateOf("assets.406"));
+
+        AssetYear accounts = paper(ACCOUNTS, three + "account_last4=0001 account_last4=0002");
+        assertEquals(List.of(TWICE), notes(accounts, ListColumn.TAX_VALUE));
+        assertEquals(GuideFieldState.NEEDS_CHECK, accounts.stateOf("securities.400"));
+    }
+
+    @Test
+    void amountsOfZeroAloneAreNoQuestionOnAList() {
+        AssetYear debts = paper(DEBTS, "debt=0.00 debt=0.00 interest=0.00 interest=0.00");
+        assertEquals(List.of(""), notes(debts, ListColumn.DEBT));
+        assertEquals(List.of(""), notes(debts, ListColumn.DEBT_INTEREST));
+
+        AssetYear insurances = paper(INSURANCES, "tax_value=0.00 tax_value=0.00");
+        assertEquals(List.of(""), notes(insurances, ListColumn.INSURANCE));
+    }
+
+    /** Two names are two amounts. One without a name can be the total of both persons. */
+    @Test
+    void aListAsksUntilEachAmountHasANameOrANumber() {
+        for (UUID first : Arrays.asList(TestYear.PRIMARY, null)) {
+            AssetYear year = AssetYear.couple();
+            year.document(
+                    new TestPaper("1", DEBTS, TestYear.PRIMARY)
+                            .francs("debt", "0.01", first)
+                            .francs("debt", "0.01", TestYear.PARTNER)
+                            .francs("interest", "0.01")
+                            .build());
+            assertEquals(List.of(first == null ? TWICE : ""), notes(year, ListColumn.DEBT));
+        }
+    }
+
     /** The list names each thing, so nothing is asked. */
     @Test
     void aCheckedNumberOrARowForEachThingIsNoQuestion() {
@@ -125,6 +165,21 @@ class ListPartAndTotalTest {
                             .filter(step -> step.operation().equals("asset_cost_actual"))
                             .map(step -> step.result().amount().toPlainString())
                             .toList());
+        }
+    }
+
+    @Test
+    void theCostsOfABankAskUntilEachAmountHasAName() {
+        for (UUID first : Arrays.asList(TestYear.PRIMARY, null)) {
+            AssetYear year = AssetYear.couple().says("asset_cost_kind", "ACTUAL");
+            year.document(
+                    new TestPaper("1", "bank_tax_statement", TestYear.PRIMARY)
+                            .francs("securities_value", "0.01")
+                            .francs("expense_item", "0.01", first)
+                            .francs("expense_item", "0.01", TestYear.PARTNER)
+                            .build());
+            String note = first == null ? TWICE : "asset_costs_zero";
+            assertEquals(note, year.noteOf("deductions.283.state"));
         }
     }
 

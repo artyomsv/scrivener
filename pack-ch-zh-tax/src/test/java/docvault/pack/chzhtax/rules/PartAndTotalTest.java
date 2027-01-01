@@ -45,6 +45,15 @@ class PartAndTotalTest {
         assertEquals(2, line.steps().getFirst().operands().size(), line.id());
     }
 
+    /** Two amounts of 0.00 are two readings too. Only a list does not ask about them. */
+    @Test
+    void twoAmountsOfZeroAsk() {
+        TestPaper paper = empty("1", 142, TestYear.PRIMARY);
+        GuideField line = allowance(142, paper.francs("amount", "0.00").francs("amount", "0.00"));
+        assertEquals(GuideFieldState.NEEDS_CHECK, line.state());
+        assertEquals(Optional.of(GuideNotes.PAPER_TWICE), line.noteKey());
+    }
+
     private static GuideField allowance(int code, TestPaper paper) {
         TestYear year =
                 TestYear.couple()
@@ -135,9 +144,9 @@ class PartAndTotalTest {
     @Test
     void aCourseOfTwoNamedPersonsIsTwoAmounts() {
         TestPaper paper =
-                course().francs("amount", CENT)
+                course().francs("amount", CENT, TestYear.PRIMARY)
                         .francs("amount", CENT, TestYear.PARTNER)
-                        .francs("paid_by_others", "0.00")
+                        .francs("paid_by_others", "0.00", TestYear.PRIMARY)
                         .francs("paid_by_others", "0.00", TestYear.PARTNER);
         for (String line : List.of("education.2900", "education.2903")) {
             assertReady(course(paper).get(line));
@@ -172,18 +181,18 @@ class PartAndTotalTest {
     void aBillForTheTicketsOfTwoNamedPersonsIsTwoAmounts() {
         TestPaper paper =
                 new TestPaper("1", "transport_pass", TestYear.PRIMARY)
-                        .francs("amount", CENT)
+                        .francs("amount", CENT, TestYear.PRIMARY)
                         .francs("amount", CENT, TestYear.PARTNER);
         for (Who who : List.of(Who.ONE, Who.TWO)) {
             assertReady(JobCase.by(who, "PUBLIC").paper(paper).line(1, Column.STATE));
         }
     }
 
-    private static GuideField purchase(UUID second, String column) {
+    private static GuideField purchase(UUID first, UUID second, String column) {
         return PensionCase.couple()
                 .paper(
                         new TestPaper("1", "pension_fund_purchase", TestYear.PRIMARY)
-                                .francs("amount", CENT)
+                                .francs("amount", CENT, first)
                                 .francs("amount", CENT, second))
                 .line("deductions.280." + column);
     }
@@ -191,9 +200,9 @@ class PartAndTotalTest {
     @ParameterizedTest
     @ValueSource(strings = {"state", "federal"})
     void aPurchaseIntoThePensionFundAsks(String column) {
-        assertAsks(purchase(TestYear.PRIMARY, column));
+        assertAsks(purchase(TestYear.PRIMARY, TestYear.PRIMARY, column));
 
-        GuideField two = purchase(TestYear.PARTNER, column);
+        GuideField two = purchase(TestYear.PRIMARY, TestYear.PARTNER, column);
         assertReady(two);
         assertBoth(two);
     }

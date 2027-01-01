@@ -49,7 +49,7 @@ record PaperValues(List<ValueFact> values, boolean open) {
         return new PaperValues(List.copyOf(values), open);
     }
 
-    private static boolean isOfAChild(ValueFact value, YearFacts facts) {
+    static boolean isOfAChild(ValueFact value, YearFacts facts) {
         return facts.persons().stream()
                 .filter(person -> person.role().equals("CHILD"))
                 .anyMatch(child -> value.personId().equals(Optional.of(child.personId())));

@@ -51,6 +51,10 @@ record TravelCosts(YearConstants constants, Column column) {
                 || (own.isEmpty() && !papers.stream().allMatch(TravelCosts::hasCost))) {
             return Result.unclear(GuideNotes.TRAVEL_TICKET);
         }
+        // The paper is of this person, but each of its amounts has the name of another one.
+        if (passes.isEmpty() && own.isEmpty()) {
+            return Result.unclear(GuideNotes.ANSWER_MISSING);
+        }
         Optional<String> doubt =
                 own.isPresent() ? Optional.empty() : paperDoubt(job, papers, passes);
         return ticket(job.who().own(TICKET), passes, own, doubt.or(free::doubt));
@@ -62,7 +66,9 @@ record TravelCosts(YearConstants constants, Column column) {
         boolean isTwice =
                 SamePaper.isAmong(papers)
                         || SamePaper.isAtAnotherLine(job.facts(), papers, "amount")
-                        || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, passes));
+                        || papers.stream()
+                                .filter(paper -> passes.stream().anyMatch(paper.values()::contains))
+                                .anyMatch(paper -> SamePaper.isTwiceOn(paper, "amount"));
         if (isTwice) {
             return Optional.of(GuideNotes.PAPER_TWICE);
         }

@@ -145,36 +145,33 @@ final class SamePaper {
     }
 
     /**
-     * One paper with two amounts of one field for one person, for example a part and the total
-     * (docs/spec/07, section 11, "One paper, two amounts"). An amount that names nobody can be of
-     * the same person.
+     * One paper with two amounts of one field, for example a part and the total (docs/spec/07,
+     * section 11, "One paper, two amounts"). It always looks at all amounts of the paper: a line
+     * that holds only those of one person must find the total at the other one too.
      */
     static boolean isTwiceOn(DocumentFact paper, String field) {
-        return isTwiceOn(paper, Paper.values(paper, field));
-    }
-
-    /**
-     * The same for a line that has only some amounts of the paper.
-     *
-     * @param amounts of one field. Those of other papers do not count here
-     */
-    static boolean isTwiceOn(DocumentFact paper, List<ValueFact> amounts) {
-        List<Optional<UUID>> owners =
-                amounts.stream()
-                        .filter(paper.values()::contains)
-                        .map(value -> ownerOnPaper(paper, value))
-                        .toList();
-        Set<Optional<UUID>> different = Set.copyOf(owners);
-        return different.size() < owners.size()
-                || (different.size() > 1 && different.contains(Optional.<UUID>empty()));
+        return !haveOwnNames(Paper.values(paper, field));
     }
 
     /** An allowance is for a child: the name of the parent who gets it does not say for which. */
-    private static Optional<UUID> ownerOnPaper(DocumentFact paper, ValueFact value) {
-        Optional<UUID> owner = value.personId().or(paper::personId);
-        return PaperPart.isOf(paper, "family_allowance")
-                ? owner.filter(person -> !paper.personId().equals(Optional.of(person)))
-                : owner;
+    static boolean isTwiceOn(YearFacts facts, DocumentFact paper, String field) {
+        List<ValueFact> amounts = Paper.values(paper, field);
+        boolean isWithoutChild =
+                amounts.size() > 1
+                        && PaperPart.isOf(paper, "family_allowance")
+                        && !amounts.stream()
+                                .allMatch(value -> PaperValues.isOfAChild(value, facts));
+        return isWithoutChild || isTwiceOn(paper, field);
+    }
+
+    /**
+     * The person of the paper does not count: an amount without an own name can be the total of all
+     * persons on it.
+     */
+    private static boolean haveOwnNames(List<ValueFact> amounts) {
+        long names =
+                amounts.stream().flatMap(value -> value.personId().stream()).distinct().count();
+        return amounts.size() < 2 || names == amounts.size();
     }
 
     /**
@@ -188,7 +185,7 @@ final class SamePaper {
                 .map(field ->
                         amounts.stream().filter(value -> value.fieldId().equals(field)).toList())
                 .filter(same -> same.stream().anyMatch(ReturnFacts::isMoreThanZero))
-                .filter(same -> isTwiceOn(part.document(), same) || isBesideRows(part, same))
+                .filter(same -> !haveOwnNames(same) || isBesideRows(part, same))
                 .anyMatch(same -> !hasNumbers(part, same.size()));
     }
 
