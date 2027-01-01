@@ -1035,7 +1035,7 @@ def test_an_empty_list_of_contents_is_like_none() -> None:
         assert is_shown(good.replace(b"/Contents 8 0 R", b"/Contents [8 0 R]"))
         for lost in (b"/Contents []", b"/Contents [[]]", b""):
             assert not is_shown(good.replace(b"/Contents 8 0 R", lost))
-    # Some programs write the empty back of a sheet like this.
+    # The empty back of a sheet can be written like this.
     assert is_shown(pdf(b""))
     assert is_shown(pages(1, page="/Contents []"))
 
