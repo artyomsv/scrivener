@@ -26,9 +26,12 @@ secrets=${DOCVAULT_SECRETS:-/run/secrets}
 folder=$(dirname "${BASH_SOURCE[0]}")
 # These live buckets are in the normal backup. "control" has its own place.
 buckets=(vault corpus)
+# Set while the dumps of an extra run wait for their copy
+no_copy_yet=
 
 fail() {
   echo "backup.sh: $*" >&2
+  if [[ -n $no_copy_yet ]]; then void_dumps; fi
   exit 1
 }
 
@@ -119,10 +122,18 @@ list_live() {
   done
 }
 
+# Only the new names of the last count. What comes later waits for the next run: in the copy it would make the
+# next count larger, and could hide what goes in the same time. A name that is gone again is no error.
+copy_new() { # bucket
+  grep -q "^$1/" /tmp/new || return 0
+  sed -n "s|^$1/||p" /tmp/new | rclone copy --files-from-raw - --no-traverse --ignore-existing \
+    --s3-no-check-bucket "$(live_bucket "$1")" "$place/current/$1/" >/dev/null 2>&1
+}
+
 copy_objects() {
   local bucket
   for bucket in "${buckets[@]}"; do
-    copy "$(live_bucket "$bucket")" "$place/current/$bucket/" || fail copy_failed "$bucket"
+    copy_new "$bucket" || fail copy_failed "$bucket"
   done
   copy "$(live_bucket control)deleted/" "backup:$DOCVAULT_BACKUP_S3_BUCKET_CONTROL/deleted/" ||
     fail copy_failed control
@@ -133,13 +144,20 @@ list_copied() {
   list "$place/current/" | LC_ALL=C sort >/tmp/copied || fail list_failed
 }
 
-# Before the copy too. An object that goes later counts in the next run.
+# Before the copy too. An object that goes later counts in the next run, and one that comes later is copied then.
 count_gone() {
   list_live | LC_ALL=C sort >/tmp/live || fail list_failed
   LC_ALL=C comm -23 /tmp/copied /tmp/live >/tmp/gone || fail list_failed
+  LC_ALL=C comm -13 /tmp/copied /tmp/live >/tmp/new || fail list_failed
   before=$(wc -l </tmp/copied)
   gone=$(wc -l </tmp/gone)
   echo "objects $before gone $gone"
+}
+
+count_and_decide() {
+  list_copied
+  count_gone
+  decide_stop
 }
 
 # After the copy: the new objects and the delete list are safe first.
@@ -156,6 +174,15 @@ send_dumps() {
   read_clocks
 }
 
+# Objects that the rows of these dumps name are perhaps not in the copy. Without its hash a dump is no good one.
+void_dumps() {
+  local database
+  for database in "${!written[@]}"; do
+    rclone deletefile "$place/dumps/$run/$database.dump.age.sha256" >/dev/null 2>&1 ||
+      echo "backup.sh: delete_failed $database" >&2
+  done
+}
+
 read_dumps_back() {
   read_back docvault "${written[docvault]}"
   read_back keycloak "${written[keycloak]}"
@@ -167,9 +194,7 @@ read_dumps_back() {
 # or deletes, and the old status file stays. So the alarm stays too.
 daily_run() {
   send_dumps
-  list_copied
-  count_gone
-  decide_stop
+  count_and_decide
   copy_objects
   check_clocks
   if [[ -n $hold ]]; then
@@ -187,17 +212,19 @@ daily_run() {
 
 # It copies new objects too, so it counts and decides as the daily run. Else the next daily run would count a
 # larger copy and could miss a loss. This comes before the dumps: a run that ends here is tried again every
-# 30 minutes, and each try would leave one more dump.
+# 30 minutes, and each try would leave one more dump. The dumps need time, and objects can go in it. So it counts
+# again just before the copy, and this count decides what comes into the copy.
 extra_run() {
   if ! is_requested; then
     echo "no request"
     return 0
   fi
   run=$run-extra
-  list_copied
-  count_gone
-  decide_stop
+  count_and_decide
   send_dumps
+  no_copy_yet=yes
+  count_and_decide
+  no_copy_yet=
   copy_objects
   check_clocks
   read_dumps_back

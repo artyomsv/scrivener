@@ -5,7 +5,7 @@
 #
 # The mark of the stop is the object "stop/mark" beside the copy. Its first line says since when, and how
 # many objects were gone. After the sign of a person it also holds the names that this person has seen.
-# Only these objects may move then. The mark goes after the move, and nothing else ends a stop.
+# Only these objects may move then, and only once. The mark goes after the move, and nothing else ends a stop.
 # shellcheck disable=SC2034,SC2154 # "place", "before" and "gone" come from backup.sh, and it reads "hold".
 
 # The job stops when more of the copied objects are gone than both limits: L84 in percent, and L85 as a
@@ -35,7 +35,7 @@ read_stop() {
   signed=${BASH_REMATCH[5]} signed_hash=${BASH_REMATCH[6]}
 }
 
-# Writes the mark and reads it back: else it is not true. Only a sign replaces an existing mark.
+# Writes the mark and reads it back: else it is not true. Only a sign, and its end, replace an existing mark.
 write_mark() { # first line, file with the names
   { echo "$1" && cat "$2"; } | rclone rcat --s3-no-check-bucket "$place/stop/mark" >/dev/null 2>&1 || return 1
   read_stop
@@ -94,10 +94,15 @@ check_stop() {
   [[ $mark_line == "$line" ]] || fail too_many_gone
 }
 
-# After the move. Without it the next run finds nothing gone, and the sign still covers that.
+# After the move. A sign counts once. When the mark cannot be deleted, it stays without the sign: else the same
+# objects could come back, go again and move, and nobody has looked.
 end_stop() {
   [[ $stop == yes ]] || return 0
-  rclone deletefile "$place/stop/mark" >/dev/null 2>&1 || fail delete_failed
+  if ! rclone deletefile "$place/stop/mark" >/dev/null 2>&1; then
+    write_mark "{\"since\":\"$since\",\"objects\":$first_objects,\"gone\":$first_gone}" /dev/null ||
+      fail delete_failed stop_not_written
+    fail delete_failed
+  fi
   stop=no mark_line=''
 }
 

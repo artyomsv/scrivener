@@ -1,6 +1,6 @@
 # R02: Backup failed or old
 
-Checked: 1 January 2027. Rules: [part 09, section 20.2](../spec/09-build-deploy-operate.md#202-steps-of-the-job). **Nobody has tried this page by hand yet.** CI runs its two commands on the local stack. So far the page has only the stop of the backup. The other codes come with artyomsv/scrivener#327.
+Checked: 1 January 2027. Rules: [part 09, section 20.2](../spec/09-build-deploy-operate.md#202-steps-of-the-job). On 1 January 2027 the steps with `look`, `confirm`, the copy back and the next daily run were tried by hand, for a loss (section 2) and for `stop_not_read` with a foreign file below `stop/` (section 4). This was a local stack with only the storages, the jobs and made-up files. **Nobody has tried this page in a cluster, with the service running, or with a key that lacks a right.** CI runs `look` and `confirm` on the local stack. So far the page has only the stop of the backup. The other codes come with artyomsv/scrivener#327.
 
 This page is public. Never write a name, a host or an incident here.
 
@@ -47,7 +47,7 @@ During the stop:
 1. Stop the service, so that nothing more is deleted.
 2. Switch the backup jobs off while you repair. In a cluster, set `suspend: true` at the CronJobs `backup` and `backup-request`, and wait until no job of them runs. On the local stack the job runs only when somebody starts it. There is no new dump in this time, so do not leave it like this.
 3. Repair the cause: the name of the bucket, the key, or the storage.
-4. Copy the missing objects from `current/` of the backup place back into the live bucket, with the same key and without the first folder: `current/vault/o/<name>` becomes `o/<name>` in the bucket `vault`. Replace no object that is there. If whole buckets are lost, do the restore instead (part 09, section 21).
+4. Copy the missing objects from `current/` of the backup place back into the live bucket, with the same name and without the first folder: `current/vault/o/<name>` becomes `o/<name>` in the bucket `vault`. Take only the names of the lines `gone`, and replace no object that is there. The keys of the job cannot do this: it needs a key that can read the backup place and write into the live bucket. The commands for the local stack are in section 6. If whole buckets are lost, do the restore instead (part 09, section 21).
 5. Start the service.
 6. Look again (section 1). Now 0 objects should be gone, or only some that you can explain. **The stop is still there.** Sign it as in section 3, and switch the jobs on again.
 
@@ -62,7 +62,7 @@ During the stop:
    - Local stack: `docker compose -f deploy/local/compose.yml run --rm backup /ops/backup.sh confirm <state>`
    - Cluster: the command of section 1, with the name `backup-confirm` and with `["confirm", "<state>"]` in the place of `["look"]`.
 3. Start the daily run soon after it. Local stack: `docker compose -f deploy/local/compose.yml run --rm backup`. Cluster: `kubectl create job backup-now --from=cronjob/backup`.
-4. It must end well. Then the stop is over, and `look` says `no stop`. In a cluster, delete the jobs `backup-look`, `backup-confirm` and `backup-now`.
+4. It must end well. Its log still has the line `stop since <time>`, because the stop ends only with this run. Then the stop is over, and `look` says `no stop`. In a cluster, delete the jobs `backup-look`, `backup-confirm` and `backup-now`.
 
 | The end | What it means |
 |---|---|
@@ -70,6 +70,8 @@ During the stop:
 | `too_many_gone` after the sign | More objects went after your sign. It does not cover them, so nothing has moved. Do section 1 again |
 | `no_stop` | The copy is not stopped. There is nothing to sign |
 | `stop_not_written` | The sign is not stored. Look at the key and the free space of the backup place, and sign again |
+| `delete_failed` in the daily run after the sign, and `look` still shows a stop | The signed objects have moved, but the job could not delete the mark. The sign is used up. Let the key delete below `stop/`, look again and sign again |
+| `delete_failed stop_not_written` in this run | The same, but the sign is perhaps still there. Repair the key on the same day. Until then the objects of this sign could move once more without a question |
 
 **A big deletion on purpose** needs this step too. You cannot sign before the deletion: first the next daily run stops, then you look and sign.
 
@@ -77,7 +79,7 @@ Never let a script or a timer send the sign. It is the proof that a person has l
 
 ## 4. The job ends with `stop_not_read` or `stop_not_written`
 
-**First read the line `objects <n> gone <m>` in the log of this run, before you repair anything.** Is `<m>` more than 10 **and** more than 20% of `<n>`? Then too many objects are gone, and perhaps nothing has written this down. **Act on the same day:**
+**First read the line `objects <n> gone <m>` in the log of this run, before you repair anything.** Is `<m>` more than 10 **and** more than 20% of `<n>`? Then too many objects are gone, and perhaps nothing has written this down. An extra dump writes this line twice, before and after its dumps: read the last one. **Act on the same day:**
 
 1. Keep the two numbers.
 2. Switch the backup jobs off (section 2, step 2).
@@ -85,12 +87,36 @@ Never let a script or a timer send the sign. It is the proof that a person has l
 4. Start the daily run by hand (section 3, step 3). It must end with `too_many_gone` and the line `stop since <time>`. Now the stop is written down. If it ends well instead, objects can have moved: look for them in `removed/<date>/`, and find out why they were gone.
 5. Do section 1.
 
-In such a run the job has not copied the new objects, except when the mark is damaged. So they have no copy until the repair. An extra dump (`backup.sh request`) ends with the same codes, and it makes no dump then.
+In such a run the job has not copied the new objects, except when the mark is damaged. So they have no copy until the repair. An extra dump (`backup.sh request`) ends with the same codes, and it makes no dump then. If the objects went while it sent its dumps, two dumps without a `.sha256` stay in `dumps/<run>-extra/`. They are no good backup: do not restore them.
 
-- **`stop_not_read`:** the job cannot read if there is a stop. So it moved and deleted nothing. The key of the backup place must be able to list, read, write and delete below `stop/`. If another file than `stop/mark` is there, find out who wrote it, then take it away. Then start the job again.
+- **`stop_not_read`:** the job cannot read if there is a stop. So it moved and deleted nothing. The key of the backup place must be able to list, read, write and delete below `stop/`. If another file than `stop/mark` is there, find out who wrote it, then take it away. `look` does not show its name, it also ends with `stop_not_read`. So list the folder `stop/` yourself (local stack: section 6). Then start the job again.
 - If `look` says that **the mark is damaged**, nobody knows since when the copy is stopped. Find the reason as in section 1. Then sign as in section 3: the sign writes a good mark.
 - **`too_many_gone stop_not_written`:** too many objects are gone, and the job could not write this down. Nothing remembers this stop, so a later run can go on when objects came back. Do the five steps above.
 
 ## 5. What this limit does not show
 
 10 objects or fewer in one run never stop the job, also when they are all objects of the copy. So look at the line `objects <n> gone <m>` of the runs from time to time, or at `count` in `ops/backup-status.json`. The operator page will show this number later. A number that falls without a reason needs the steps of section 1. The objects lie in `removed/<date>/` until this folder is older than 33 days.
+
+## 6. Commands for a person on the local stack
+
+They use the key `admin` of the local storage, which the job does not have. In a cluster use the tools of your storage. Start in the folder of the repository:
+
+```bash
+storage() {
+  MSYS_NO_PATHCONV=1 docker compose -f deploy/local/compose.yml run --rm --no-deps -T db-init bash -euc '
+    export RCLONE_CONFIG_S3_TYPE=s3 RCLONE_CONFIG_S3_PROVIDER=SeaweedFS RCLONE_CONFIG_S3_ENDPOINT=$DOCVAULT_S3_ENDPOINT
+    export RCLONE_CONFIG_S3_ACCESS_KEY_ID=admin RCLONE_CONFIG_S3_SECRET_ACCESS_KEY=$(cat /run/secrets/s3_admin)
+    exec rclone --s3-no-check-bucket "$@"' rclone "$@"
+}
+```
+
+- What is below `stop/`: `storage lsf s3:backup/stop/ </dev/null`
+- Take away a file that is not `mark`: `storage deletefile s3:backup/stop/<name> </dev/null`
+- Put the missing objects of `vault` back (section 2, step 4). For `corpus`, write `corpus` in each place of `vault`:
+
+  ```bash
+  docker compose -f deploy/local/compose.yml run --rm -T backup /ops/backup.sh look </dev/null |
+    tr -d '\r' | sed -n 's|^gone vault/||p' >missing
+  [ -s missing ] && storage copy --ignore-existing --files-from-raw - s3:backup/current/vault/ s3:vault/ <missing
+  rm missing
+  ```

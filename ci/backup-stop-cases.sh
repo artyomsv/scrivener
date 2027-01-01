@@ -245,8 +245,8 @@ test_stop_extra_first() {
     "too_many_gone stop_not_written exit 1 1 dumps, moved 0 copy 50" \
     "$(run_request 0 'case "$*" in rcat*/stop/mark) cat >/dev/null; exit 1 ;; esac' "${few[@]}") $(few_dumps) dumps, $(few_counts)"
   status_stays "extra first"
-  same "extra first: it ends well and copies the new objects" "exit 0 objects 50 gone 11 moved 0 copy 55" \
-    "$(run_request 0 "" "${few[@]}") $(job_objects) $(few_counts)"
+  same "extra first: it ends well and copies the new objects" "exit 0 objects 50 gone 11 objects 50 gone 11 moved 0 copy 55" \
+    "$(run_request 0 "" "${few[@]}") $(job_objects | xargs) $(few_counts)"
   same "extra first: it has written the mark" '"objects":50,"gone":11}' "$(stop_mark | cut -d , -f 2-)"
   same "extra first: the request goes" 204 "$(status admin -X DELETE control/ops/backup-request.json)"
   still_stopped "the daily run after an extra dump" "objects 55 gone 11 moved 0 copy 55"
