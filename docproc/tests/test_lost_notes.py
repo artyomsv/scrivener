@@ -45,6 +45,7 @@ def dark_pixels(page: PdfPage) -> int:
 def drawn(content: bytes) -> tuple[int, bool]:
     """How many dark pixels PDFium draws, and if our look finds nothing. As in the worker."""
     document = PdfDocument(content)
+    before = lost_parts.copy_of(document)
     document.init_forms()
     page = document[0]
     dark = dark_pixels(page)
@@ -52,7 +53,7 @@ def drawn(content: bytes) -> tuple[int, bool]:
         # A field that the form does not name. The worker draws it like this.
         dark += dark_pixels(PdfDocument(image_worker._with_fields_as_notes(document))[0])
     try:
-        lost_parts.check(document, 0)
+        lost_parts.check(document, 0, before)
     except Broken:
         return dark, False
     return dark, True
@@ -276,6 +277,23 @@ def test_a_field_whose_kind_is_an_object_of_its_own_is_found(field: int) -> None
     assert drawn(good)[0] > drawn(lost)[0] == 0
     assert drawn(good)[1]
     assert not drawn(lost)[1]
+
+
+# PDFium puts an empty look in the place of a lost one when it reads the form.
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("kind", ["/FT /Btn /Ff 65536", "/FT /Tx", "/FT /Sig"])
+def test_a_field_whose_own_look_is_lost_is_found(kind: str) -> None:
+    """A button can have a logo, and a signature a picture of the name. No value says it."""
+    field = f"/Subtype /Widget /T (TEST) {kind}"
+    dark, shown = drawn(noted(f"{field} /AP << /N 11 0 R >>", 13))
+    assert dark > 0
+    assert shown
+    for look in ("20 0 R", "null", "7", "[11 0 R]", "11 0 R", "<< >>", "<< /D 11 0 R >>"):
+        lost, shown = drawn(noted(f"{field} /AP {look}", 13))
+        assert lost < dark
+        assert not shown
+    # Nobody can see that the word itself is gone (part 05, 6.3).
+    assert drawn(noted(field, 13)) == (0, True)
 
 
 @pytest.mark.covers("FR-22")

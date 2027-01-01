@@ -112,6 +112,19 @@ LISTS: list[tuple[str, bytes, bytes]] = [
     ("pairs", b"[0 1 0 1]", b"[0 1 0]"),
     ("indexed", b"[/Indexed /DeviceGray 1 <00FF>]", b"[/Indexed /DeviceGray 1]"),
     ("pattern2", b"[/Pattern /DeviceRGB]", b"[/Pattern /TEST]"),
+    # The PDF rules forbid these two, and PDFium draws nothing with them.
+    (
+        pdf_shapes.SPACE,
+        b"[/Indexed /DeviceGray 1 <00ff>]",
+        b"[/Indexed [/Indexed /DeviceGray 1 <00ff>] 1 <0001>]",
+    ),
+    (
+        pdf_shapes.SPACE,
+        b"[/Pattern [/Indexed /DeviceGray 1 <00ff>]]",
+        b"[/Pattern [/Pattern]]",
+    ),
+    ("pattern2", b"[/Pattern [/DeviceGray]]", b"[/Pattern /Pattern]"),
+    ("pens", b"[[1 2]]", b"[]"),
     ("gray1", b"[/DeviceGray]", b"[/DeviceRGB]"),
     # A function gives as many numbers as the colour has, and takes as many as there are inks.
     (

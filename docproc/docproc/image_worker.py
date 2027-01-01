@@ -88,6 +88,7 @@ def _drawn(
     path: str, page: int, turned: int | None, max_pixels: int, side: int
 ) -> tuple[Image.Image, int]:
     document = PdfDocument(path)
+    before = lost_parts.copy_of(document)
     # Else the values of form fields are missing. PDFium has no engine for scripts.
     document.init_forms()
     sheet = document[page - 1]
@@ -96,7 +97,7 @@ def _drawn(
     scale = min((side - 0.01) / max(width, height), _POINTS_TO_300_DPI)
     if width * height * scale**2 > max_pixels:
         raise TooLarge
-    lost_parts.check(document, page - 1)
+    lost_parts.check(document, page - 1, before)
     own = sheet.get_rotation()
     turned = own if turned is None else turned
     picture = _render(sheet, scale, turned - own)

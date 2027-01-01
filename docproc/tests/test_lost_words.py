@@ -24,10 +24,11 @@ TWO_OUT = stream(b"{ dup }", "/FunctionType 4 /Domain [0 1] /Range [0 1 0 1]")
 def seen(content: bytes) -> tuple[bytes, bool]:
     """The page as PDFium draws it, and if our look finds nothing. As in the worker."""
     document = PdfDocument(content)
+    before = lost_parts.copy_of(document)
     document.init_forms()
     picture = document[0].render(scale=0.5).to_pil().tobytes()
     try:
-        lost_parts.check(document, 0)
+        lost_parts.check(document, 0, before)
     except Broken:
         return picture, False
     return picture, True
@@ -253,7 +254,7 @@ def test_a_value_in_helvetica_needs_no_list() -> None:
 @pytest.mark.covers("FR-22")
 def test_a_button_with_a_text_needs_its_name() -> None:
     page = fields("/FT /Btn /Ff 65536 /MK << /CA (TEST) >>")
-    check(page, page.replace(b"/T (TEST40)", b""))
+    check(page, page.replace(b"/T (TEST40)", b""), page.replace(b"(TEST40)", b"()"))
 
 
 # --- The made files

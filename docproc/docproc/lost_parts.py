@@ -38,13 +38,21 @@ _PART_OF_FONT = re.compile(rb"/[A-Z]{6}\+.*", re.DOTALL)
 _OWN_LETTERS = 4  # the bit of a font whose signs are no usual letters
 
 
-def check(document: PdfDocument, page: int) -> None:
-    """Broken: a part of this page would be missing in its picture. Pages count from 0."""
+def copy_of(document: PdfDocument) -> PdfCopy:
     file = io.BytesIO()
     document.save(file, flags=pdfium.FPDF_REMOVE_SECURITY)
-    copy = PdfCopy(file.getvalue())
-    file.close()
+    return PdfCopy(file.getvalue())
+
+
+def check(document: PdfDocument, page: int, before: PdfCopy | None = None) -> None:
+    """Broken: a part of this page would be missing in its picture. Pages count from 0.
+
+    "before" is a copy from the time before PDFium reads the form, when somebody lets it do this.
+    """
+    copy = copy_of(document)
     parts = _Parts(copy, page, len(document))
+    if before is not None:
+        lost_notes.check_before(before, parts.page)
     load_sheet.check(copy, list(parts.pictures), parts.fonts)
     # A picture that is written into the content has no object, so it is not on the test page.
     if parts.has_inner_pictures and load_sheet.has_lost_picture(document[page]):
@@ -72,14 +80,15 @@ class _Parts:
         self._room = pdf_copy.MAX_CONTENT
         self._seen: dict[tuple[int, int, int], int] = {}
         self._todo: list[tuple[bytes, _Lists, int]] = []
-        self._page(self._leaf(page, pages))
+        self.page, words = self._leaf(page, pages)
+        self._page(words)
         for _ in range(MAX_PARTS):
             if not self._todo:
                 return
             self._follow(*self._todo.pop())
         raise Broken
 
-    def _leaf(self, page: int, pages: int) -> dict[bytes, Value]:
+    def _leaf(self, page: int, pages: int) -> tuple[Ref, dict[bytes, Value]]:
         """The page, with what it has from the lists above it. The nearest one counts.
 
         PDFium goes up from the page, and we come down to it. Both ways must be the same. And PDFium
@@ -117,7 +126,7 @@ class _Parts:
         ):
             raise Broken
         from_above = {key: one[key] for one in levels for key in _FROM_ABOVE if key in one}
-        return levels[-1] | from_above
+        return found[page][-1], levels[-1] | from_above
 
     def _check(self, value: Value, shape: str) -> None:
         """Also unpacks what is inside: a file of a font, a map, a function."""
@@ -128,9 +137,10 @@ class _Parts:
         self._check(words, "page")
         lists = _Lists(words.get(b"/Resources"), words.get(b"/Resources"))
         # A page that is really empty names nothing. So here the content is lost.
-        if b"/Contents" not in words and _DRAWN & self._copy.words(words.get(b"/Resources")).keys():
+        contents = self._copy.items(words.get(b"/Contents"))
+        if not contents and _DRAWN & self._copy.words(words.get(b"/Resources")).keys():
             raise Broken
-        content = b"\n".join(map(self._content, self._copy.items(words.get(b"/Contents"))))
+        content = b"\n".join(map(self._content, contents))
         self._todo.append((content, lists, 0))
         for note in self._copy.items(words.get(b"/Annots")):
             self._check(note, "note")

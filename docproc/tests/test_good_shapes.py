@@ -2,7 +2,8 @@
 
 No person chose these changes. Each object that the page reaches is taken, and each entry of it is
 taken away, emptied, led nowhere, led to a copy, given another kind, put into a list or taken out of
-one, or is the last one that is left. And the content of each object is cut or taken away.
+one, or is the last one that is left. A list also gets empty. And the content of each object is cut or
+taken away.
 """
 
 import io
@@ -80,6 +81,7 @@ CAN_BE_GONE = {
     b"/ToUnicode": "the font does not say which letters it has",
     b"/Function": "the colours stand in the content",
     b"/V": "the field is empty",
+    b"/AP": "PDFium makes the look of a field. Without a value nobody knows that it had a picture",
     b"/Ff": "a field without special rules",
     b"/MaxLen": "a field without special rules",
     b"/Q": "the text begins on the left",
@@ -128,8 +130,6 @@ NOT_SEEN = {
         "10 /ColorSpace gone": "a JPEG 2000 can say its colours itself",
     },
 }
-# In place of a wrong look of a field PDFium makes one that shows the same value.
-MADE_AGAIN = "/AP"
 _used: set[bytes] = set()
 _spent: list[float] = []
 
@@ -200,6 +200,8 @@ def _changes(value: Value, above: bytes) -> Iterator[Change]:
         yield Change(f"{where} nowhere", _with(value, keys, _put(NOWHERE)))
         yield Change(f"{where} other kind", _with(value, keys, _put(_other(old))))
         yield Change(f"{where} in a list", _with(value, keys, _put([old])))
+        if isinstance(old, list) and old:
+            yield Change(f"{where} empty", _with(value, keys, _put([])), gone)
         if isinstance(old, list) and len(old) == 1:
             yield Change(f"{where} out of its list", _with(value, keys, _put(old[0])))
         if not isinstance(old, Ref):
@@ -309,7 +311,7 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
     assert picture is not None, "the check refuses the good file"
 
     def is_missed(content: bytes) -> bool:
-        monkeypatch.setattr(lost_parts, "check", lambda document, page: None)
+        monkeypatch.setattr(lost_parts, "check", lambda document, page, before: None)
         other = _picture(path, content)
         monkeypatch.setattr(lost_parts, "check", look)
         return other not in (None, picture) and _picture(path, content) is not None
@@ -325,10 +327,8 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
             count += 1
             if not is_missed(good.changed(number, change.value, change.copied)):
                 continue
-            is_field = isinstance(value, dict) and b"/FT" in value
-            is_made_again = is_field and change.what.startswith(f"{MADE_AGAIN} ")
             _used.update(change.gone & can_be_gone)
-            if not change.gone & can_be_gone and not is_made_again:
+            if not change.gone & can_be_gone:
                 missed.append(f"{number} {change.what}")
     _spent.append(time.monotonic() - begin)
     MEASURED.append(f"{count} changes of {name}: {_spent[-1]:.1f} s, {len(missed)} missed")

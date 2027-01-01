@@ -32,7 +32,9 @@ _FUNCTION = "sampled|power|joined|program"
 _LETTERS = "/WinAnsiEncoding|/MacRomanEncoding|/MacExpertEncoding|/StandardEncoding|letters"
 # An ink, and a colour of the page in place of a usual one, cannot be made of inks or a table.
 PLAIN_SPACE = "/DeviceGray|/DeviceRGB|/DeviceCMYK|icc|calgray|calrgb|lab|gray1|rgb1|cmyk1"
-SPACE = f"{PLAIN_SPACE}|/Pattern|indexed|ink|inks|inks5|pattern1|pattern2"
+# A table of colours is not made of another table, and no space is made of a pattern.
+_BASE = f"{PLAIN_SPACE}|ink|inks|inks5"
+SPACE = f"{_BASE}|/Pattern|indexed|pattern1|pattern2"
 SHADING = "across|between|round|mesh|grid"
 _FILTER = (
     "/FlateDecode|/Fl|/LZWDecode|/LZW|/ASCII85Decode|/A85|/ASCIIHexDecode|/AHx|/RunLengthDecode|/RL"
@@ -90,7 +92,7 @@ _LISTS = {
     "option": "text text",
     "inner": "inside",
     "icc": "/ICCBased profile",
-    "indexed": f"/Indexed {SPACE} whole text|data",
+    "indexed": f"/Indexed {_BASE} whole text|data",
     "ink": f"/Separation name {PLAIN_SPACE} {_FUNCTION}",
     "inks": f"/DeviceN names {PLAIN_SPACE} {_FUNCTION}",
     "inks5": f"/DeviceN names {PLAIN_SPACE} {_FUNCTION} any",
@@ -101,7 +103,7 @@ _LISTS = {
     "rgb1": "/DeviceRGB",
     "cmyk1": "/DeviceCMYK",
     "pattern1": "/Pattern",
-    "pattern2": f"/Pattern {SPACE}",
+    "pattern2": f"/Pattern {_BASE}|indexed",
 }
 
 # PDFium does not draw with these: words for other programs and for people, for print, and sizes that
@@ -248,8 +250,8 @@ _ORDERS = {
     "changes": re.compile("(na+)*"),
 }
 # Two limits, or the two numbers of a place. An area has four places. A letter in a line from top to
-# bottom has its height and its place.
-_PARTS = {"pairs": 2, "areas": 8, "threes": 3}
+# bottom has its height and its place. A pen has a line.
+_PARTS = {"pairs": 2, "areas": 8, "threes": 3, "pens": 1}
 # A function can join others, and these again others.
 _MAX_JOINED = 9
 # Bytes of a table of colours. Some programs write more than they need.

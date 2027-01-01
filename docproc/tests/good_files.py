@@ -141,6 +141,22 @@ def _fields() -> bytes:
     return pdf(b"", "/Annots [13 0 R 14 0 R 15 0 R 17 0 R]", made)
 
 
+def _buttons() -> bytes:
+    """One button has its own look with a picture, and for the other one PDFium makes it."""
+    look = (
+        "/Type /XObject /Subtype /Form /BBox [0 0 1 1] /Resources << /XObject << /X1 12 0 R >> >>"
+    )
+    button = f"{ANNOT} /Widget /FT /Btn /Ff 65536"
+    objects = {
+        1: b"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [13 0 R 14 0 R] >> >>",
+        11: stream(b"/X1 Do", look),
+        12: JPEG,
+        13: f"<< {button} /T (TESTA) /Rect [50 50 350 350] /AP << /N 11 0 R >> >>".encode(),
+        14: f"<< {button} /T (TESTB) /Rect [50 400 350 700] /MK << /I 11 0 R /TP 1 >> >>".encode(),
+    }
+    return pdf(b"", "/Annots [13 0 R 14 0 R]", objects)
+
+
 def _pages_of_made_files() -> dict[str, bytes]:
     found = {}
     for path in sorted(MADE.glob("*.pdf")):
@@ -200,6 +216,7 @@ FILES: dict[str, bytes] = {
     "list above": _tree(),
     "notes": _notes(),
     "fields": _fields(),
+    "buttons with a picture": _buttons(),
     "font with one byte": written(SIMPLE, PACKED),
     "font with two bytes": written(
         COMPOSED,

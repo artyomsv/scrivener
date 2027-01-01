@@ -1028,6 +1028,19 @@ def test_content_that_the_file_does_not_have_is_found(missing: str) -> None:
 
 
 @pytest.mark.covers("FR-22")
+def test_an_empty_list_of_contents_is_like_none() -> None:
+    """The lists name a font or a picture, so something was drawn."""
+    for good in (pdf(WORDS), pdf(SCAN, "", {10: scan("DCTDecode", SCANS["DCTDecode"])}, (10,))):
+        assert is_shown(good)
+        assert is_shown(good.replace(b"/Contents 8 0 R", b"/Contents [8 0 R]"))
+        for lost in (b"/Contents []", b"/Contents [[]]", b""):
+            assert not is_shown(good.replace(b"/Contents 8 0 R", lost))
+    # Some programs write the empty back of a sheet like this.
+    assert is_shown(pdf(b""))
+    assert is_shown(pages(1, page="/Contents []"))
+
+
+@pytest.mark.covers("FR-22")
 def test_a_name_that_no_list_has_is_found() -> None:
     for draw in (
         b" /X99 Do",
@@ -1108,7 +1121,7 @@ def test_the_test_page_is_nowhere(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert len(document) == 1
 
     with_look, _ = image_worker._drawn(str(path), 1, None, 100_000_000, 2_000)
-    monkeypatch.setattr(lost_parts, "check", lambda document, page: None)
+    monkeypatch.setattr(lost_parts, "check", lambda document, page, before: None)
     without, _ = image_worker._drawn(str(path), 1, None, 100_000_000, 2_000)
     assert with_look.tobytes() == without.tobytes()
 

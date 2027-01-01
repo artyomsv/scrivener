@@ -6,7 +6,7 @@ PDFium makes the look of some of them itself. What it then leaves out or cuts is
 from collections.abc import Iterator
 
 from docproc import pdf_shapes
-from docproc.pdf_copy import Broken, PdfCopy, Value, names_in, signs
+from docproc.pdf_copy import Broken, PdfCopy, Ref, Value, names_in, signs
 
 # PDFium makes a look for these, but only when the note says nothing about one. Some need their lines.
 _GETS_A_LOOK: dict[Value, bytes] = {
@@ -76,6 +76,19 @@ def look_of(copy: PdfCopy, note: dict[bytes, Value]) -> tuple[Value, Value]:
     return look, font
 
 
+def check_before(before: PdfCopy, page: Ref) -> None:
+    """Broken: a field of this page names a look that the file does not have.
+
+    "before" is from the time before PDFium reads the form. Then it puts a new look in this place.
+    """
+    for note in before.items(before.words(page).get(b"/Annots")):
+        words = before.words(note)
+        if before.get(words.get(b"/Subtype")) != b"/Widget" or b"/AP" not in words:
+            continue
+        if before.words(words[b"/AP"]).get(b"/N") is None:
+            raise Broken
+
+
 def _state(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
     """The state of a box. A box that is not ticked can have no look."""
     # Without "/AS" PDFium never draws a tick of the form, and others only when the value is near.
@@ -105,7 +118,8 @@ def _font_of_value(copy: PdfCopy, field: dict[bytes, Value], look: Value) -> Val
     # PDFium finds a field by its name, and makes a look only for one of a form.
     form = copy.words(copy.words(copy.end[b"/Root"]).get(b"/AcroForm"))
     needs_look = has_text or b"/MK" in field
-    if needs_look and (_of_field(copy, field, b"/T") is None or (not form and look is None)):
+    has_name = _is_value(copy, _of_field(copy, field, b"/T"))
+    if needs_look and (not has_name or (not form and look is None)):
         raise Broken
     if not has_text or kind not in (b"/Tx", b"/Ch"):
         return None
