@@ -63,6 +63,12 @@ answer() { # name of the image, severity, fixed version
         + (if $fixed == "" then {} else {FixedVersion: $fixed} end)] end)}]}' >"$work/$1.answer"
 }
 
+# The file that Trivy writes beside a database. "DownloadedAt" is always now, also for an old one.
+made() { # db or java-db, hours ago
+  jq --null-input --arg made "$(date --utc --date "$2 hours ago" +%FT%T.123456789Z)" --arg now "$(date --utc +%FT%TZ)" \
+    '{Version: 2, NextUpdate: $now, UpdatedAt: $made, DownloadedAt: $now}' >"$work/$1.json"
+}
+
 exception() { # name of the image, days from now, ID
   printf -- '- id: %s\n  where: "%s"\n  reason: TEST-reason\n  until: %s\n' \
     "${3:-TEST-ADVISORY-0000}" "$1" "$(date --utc --date "$2 days" +%F)" >"$exceptions"
@@ -77,7 +83,14 @@ STUB
 cat >"$work/trivy" <<STUB
 #!/usr/bin/env bash
 echo "\$*" >>"$work/calls"
-if [[ \$* == *--download-* ]]; then exit "\$(cat "$work/load-code")"; fi
+if [[ \$* == *--download-* ]]; then
+  folder=db
+  if [[ \$* == *--download-java-db-only* ]]; then folder=java-db; fi
+  while [[ \$1 != --cache-dir ]]; do shift; done
+  mkdir -p "\$2/\$folder"
+  if [[ -f $work/\$folder.json ]]; then cp "$work/\$folder.json" "\$2/\$folder/metadata.json"; fi
+  exit "\$(cat "$work/load-code")"
+fi
 name=\$(grep -oE '[a-z-]+(:local|@sha256|\.cdx\.json)' <<<"\$*" | tail -n 1)
 if [[ \$name == test-f-programs.cdx.json ]]; then cp "\$2" "$work/last-programs"; fi
 while [[ \$1 != --output ]]; do shift; done
@@ -94,6 +107,8 @@ chmod +x "$tree/ci/load-tool.sh" "$work/trivy"
 echo "# TEST" >"$tree/ci/image-programs"
 echo 0 >"$work/code"
 echo 0 >"$work/load-code"
+made db 1
+made java-db 1
 echo "[]" >"$exceptions"
 echo '{"bomFormat": "CycloneDX", "components": [{"name": "TEST-part"}]}' >"$work/list"
 bake test-a test-b
@@ -330,6 +345,62 @@ answer planted-test-f "" ""
 scan "a planted old version that is not found is red" 2 foreign "$open"
 holds "a planted old version that is not found is red" "test-f: the planted old version 0.0.0 of TEST-program is not found"
 answer planted-test-f HIGH 0.0.1
+# The age of the databases. Nothing else is wrong here, so only the date can stop the scan.
+echo "[]" >"$foreign"
+answer test-b "" ""
+cp "$work/list" "$work/test-b.cdx.json"
+foreign_scan=(foreign "$open" "$work/unrepaired" "$work/scanned")
+made db 47
+made java-db 167
+scan "two databases that are just new enough" 0 "${foreign_scan[@]}"
+holds "two databases that are just new enough" "the list of known faults is from $(jq --raw-output '.UpdatedAt[:19]' "$work/db.json")Z" \
+  "the list of Java names is from $(jq --raw-output '.UpdatedAt[:19]' "$work/java-db.json")Z"
+made java-db 1
+made db 49
+rm -f "$work/scanned"
+scan "an old list of faults is no result" 2 "${foreign_scan[@]}"
+holds "an old list of faults is no result" "the list of known faults is older than 48 hours"
+same "an old list of faults: no image was scanned" "no 0" \
+  "$([[ -e $work/scanned ]] && echo yes || echo no) $(grep -vc -- --download- "$work/calls" || true)"
+scan "an old list of faults for a parts list" 2 sbom "$work/test-b.cdx.json"
+scan "an old list of faults for our images" 2
+scan "an old list of faults is only a warning for a merge" 0 warn
+holds "an old list of faults is only a warning for a merge" "::warning title=Image scan::the list of known faults is older than 48 hours"
+made db 1
+made java-db 169
+scan "an old list of Java names is no result" 2 "${foreign_scan[@]}"
+holds "an old list of Java names is no result" "the list of Java names is older than 168 hours"
+scan "an old list of Java names for our images" 2
+scan "a parts list needs no list of Java names" 0 sbom "$work/test-b.cdx.json"
+made java-db 1
+for list in db java-db; do
+  rm "$work/$list.json"
+  scan "$list without a date file" 2 "${foreign_scan[@]}"
+  holds "$list without a date file" "does not say when it was made"
+  scan "a warning does not hide $list without a date file" 2 warn
+  for text in "" '{}' '{"UpdatedAt": null}' '{"UpdatedAt": 0}' '{"UpdatedAt": "TEST"}' '{"UpdatedAt": ""}' TEST; do
+    echo "$text" >"$work/$list.json"
+    scan "$list with a date that nobody can read: '$text'" 2 "${foreign_scan[@]}"
+    holds "$list with a date that nobody can read: '$text'" "does not say when it was made"
+  done
+  echo '{"UpdatedAt": "0001-01-01T00:00:00Z"}' >"$work/$list.json"
+  scan "$list with the empty date of Go" 2 "${foreign_scan[@]}"
+  made $list -48
+  scan "$list from the future" 2 "${foreign_scan[@]}"
+  holds "$list from the future" "is from the future"
+  made $list 1
+done
+# As it was before, and with the date that is always new.
+made db 240
+for fault in 's/^    --download-db-only) check_age .*/    --download-db-only) ;;/' 's/\.UpdatedAt |/.DownloadedAt |/'; do
+  sed -i "$fault" "$tree/ci/image-scan.sh"
+  same "planted fault: $fault" "changed" "$(cmp -s ci/image-scan.sh "$tree/ci/image-scan.sh" && echo equal || echo changed)"
+  scan "planted fault: an old list of faults passes as no fault" 0 "${foreign_scan[@]}"
+  cp ci/image-scan.sh "$tree/ci/image-scan.sh"
+done
+scan "without the planted fault it is no result again" 2 "${foreign_scan[@]}"
+made db 1
+
 echo 1 >"$work/pull-code"
 scan "a foreign image that does not load is red" 2 foreign "$open"
 echo "# TEST" >"$tree/ci/image-programs"
@@ -361,8 +432,11 @@ scan "a bake file without an image" 2
 
 # The real scanner. The image has no program, only what the scanner reads: the list of packages of an
 # old Alpine, and a JAR file that says that it is an old library. Both faults are well known. The
-# settings files want to hide them.
+# settings files want to hide them. The limits for the age are off here: when the maker of a database stands still,
+# a release must stop, and not each pull request. The cases above test the limits.
 cp ci/load-tool.sh ci/tools.lock "$tree/ci"
+sed -i -E 's/^(max_hours_[a-z_]+)=.*/\1=100000/' "$tree/ci/image-scan.sh"
+same "the limits for the age are off for the real scanner" 2 "$(grep -c '^max_hours_[a-z_]*=100000$' "$tree/ci/image-scan.sh")"
 bake test-old
 old=$work/old
 mkdir -p "$old/etc" "$old/lib/apk/db" "$old/app" "$work/jar/META-INF/maven/org.apache.logging.log4j/log4j-core"
@@ -380,6 +454,8 @@ cd "$tree"
 scan "the real scanner finds the old parts of an image" 1
 holds "the real scanner" "RED  test-old: org.apache.logging.log4j:log4j-core 2.14.1: CVE-2021-44228, CRITICAL" \
   "RED  test-old: libcrypto1.1 1.1.1l-r7: CVE-2022-0778, HIGH"
+holds "the real databases say when they were made" "the list of known faults is from 20" "the list of Java names is from 20"
+grep ' is from ' <<<"$out" || true
 from_image=$(grep -E '^(RED|note)' <<<"$out" || true)
 cp build/sbom/test-old.cdx.json "$work/test-old.cdx.json"
 scan "the real scanner finds them in the parts list" 1 sbom "$work/test-old.cdx.json"

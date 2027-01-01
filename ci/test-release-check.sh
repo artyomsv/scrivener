@@ -84,6 +84,7 @@ if [[ $1 == foreign && $# -eq 4 ]]; then
   if [[ -f $TEST_ANSWERS/foreign ]]; then cp "$TEST_ANSWERS/foreign" "$2"; fi
   cp "$TEST_ANSWERS/unrepaired" "$3"
   cp "$TEST_ANSWERS/foreign-scanned" "$4"
+  cat "$TEST_ANSWERS/foreign-words"
   exit "$(cat "$TEST_ANSWERS/foreign-scan")"
 fi
 shift
@@ -162,6 +163,7 @@ reset() {
   echo 0 | tee "$answers/gates" "$answers/scan" "$answers/foreign-scan" >"$answers/running"
   echo 'HIGH in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0000, HIGH, fixed in 0.0.1`' >"$answers/foreign"
   : >"$answers/unrepaired"
+  : >"$answers/foreign-words"
   awk '$1 ~ /^(postgres|seaweedfs|keycloak|clamav)$/ { print $1, $3 }' "$work/good/deploy/images.lock" >"$answers/foreign-scanned"
   { printf 'commit %s\nrun 1 1\n' "$image" && cat "$work/images"; } >"$answers/candidate"
   echo '[{"tag_name": "v0.0.1", "draft": false}, {"tag_name": "TEST", "draft": false}]' >"$answers/releases"
@@ -272,6 +274,9 @@ test_foreign() {
   same "a HIGH fault in an image of another maker" 0 "$(released)"
   same "a person sees which images of other makers were scanned" \
     "look  scanned images of other makers: clamav keycloak postgres seaweedfs" "$(grep '^look  scanned' "$work/out")"
+  same "a person sees for which image nobody looked at the program itself" \
+    "look  clamav: only its packages were scanned. Nobody looked for faults of the program itself" \
+    "$(grep 'only its packages' "$work/out")"
   echo 'CRITICAL in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0001, CRITICAL, fixed in 0.0.1`' >>"$answers/foreign"
   same "a CRITICAL fault in an image of another maker" "1 foreign_critical" "$(released)"
   same "a CRITICAL fault in an image of another maker: the sentence says how many" 1 \
@@ -285,13 +290,17 @@ test_foreign() {
   same "a long list that was cut" 0 "$(released)"
   : >"$answers/foreign"
   echo 'CRITICAL in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0002, CRITICAL, no fixed version`' >"$answers/unrepaired"
-  same "a CRITICAL fault that nobody has repaired stops nothing, and a person sees it" "0 3 1" \
+  same "a CRITICAL fault that nobody has repaired stops nothing, and a person sees it" "0 4 1" \
     "$(released) $(grep -c '^look  ' "$work/out") $(grep -c '^look  CRITICAL in .*TEST-ADVISORY-0002' "$work/out")"
   : >"$answers/unrepaired"
   echo 1 >"$answers/foreign-scan"
+  printf '%s\n' 'RED  ci/exceptions/foreign-images.yaml: TEST-ADVISORY-0003@0.0.0 in TEST: ended on 1970-01-01' \
+    'ok   TEST: TEST-part 0.0.0: TEST-ADVISORY-0003, CRITICAL, fixed in 0.0.1. Exception until 1970-01-01' >"$answers/foreign-words"
   same "a bad exception for an image of another maker" "1 foreign_exception_bad" "$(released)"
   same "a bad exception for an image of another maker: the sentence names the file" 1 \
     "$(grep -c 'ci/exceptions/foreign-images.yaml is bad, has ended' "$work/messages")"
+  same "a bad exception for an image of another maker: a person sees which one" \
+    "look  exception TEST-ADVISORY-0003@0.0.0 in TEST: ended on 1970-01-01" "$(grep 'TEST-ADVISORY-0003' "$work/out" || true)"
   echo 0 >"$answers/foreign-scan"
   echo 'TEST-ADVISORY-0001 (CRITICAL) in TEST 0.0.0' >"$answers/foreign"
   same "a line in another form is no result" "2 1" "$(released) $(grep -c 'in a form that nobody knows' "$work/messages")"
@@ -390,6 +399,8 @@ if [[ -z ${SCRIPT:-} ]]; then
   plant foreign "a scan that wrote no list is no result" 's/ || fail "the scan of the images of other makers wrote no list"/ || return 0/'
   plant foreign "a bad exception for an image of another maker" '/fault foreign_exception_bad/s/fault foreign_exception_bad/true/'
   plant foreign "a CRITICAL fault that nobody has repaired stops nothing, and a person sees it" "/^    sed 's.^.look  /d"
+  plant foreign "a bad exception for an image of another maker: a person sees which one" '/look  exception /d'
+  plant foreign "a person sees for which image nobody looked at the program itself" 's/$3 == "-" {/$3 == "TEST" {/'
   plant version "a used version" '/fault version_used/s/fault version_used/true/'
   plant version "a draft is not published" 's/select(.draft == false) | //'
   plant dry_run "a dry run waits for nothing" 's/\[\[ $dry == yes \]\] || options=/options=/'

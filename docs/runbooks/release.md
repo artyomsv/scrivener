@@ -74,6 +74,7 @@ git switch master && git pull
 | `the tag cannot be pushed` | GitHub does not answer, or somebody set the tag in the meantime. The script never moves a tag | Look with `git ls-remote --tags origin 'v<version>'`. No tag: start again. A tag: see the next row |
 | `the tag ... exists already` | Somebody set it, or the last start did | Look at the run of `release.yml` |
 | `foreign_critical` or `foreign_exception_bad` of the job `check` | An image of another maker has a known CRITICAL fault, or an accepted fault has ended. Lines with `look` name it | Do not approve. On `master`, take the repaired image, or write an entry into `ci/exceptions/foreign-images.yaml` with a reason and an end date. Then release the next version |
+| `the list of known faults is older than 48 hours` in the log of the job `check`, or `the list of Java names is older` | The maker of the scanner database or its copy stands still. A new fault can be missing, so there is no result | Do not approve. Wait for a newer list, then start this job again |
 | Another code of the job `check` | See the table in [section 10.2](../spec/11-ci-cd-and-release.md#102-job-check) | - |
 
 **Something with an image was merged after step 2.** The release then has a new image commit, which needs its own candidate and its own full run: `gh workflow run nightly.yml -f commit=<image commit>`. The job `check` prints this command.

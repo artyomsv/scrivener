@@ -21,13 +21,17 @@
 # A program without a package, for example Python, is a row in ci/image-programs. It is scanned and
 # comes into the parts list like the other parts.
 #
-# Each run loads the newest database once and keeps nothing.
+# Each run loads the newest database once and keeps nothing. It prints the day when the database was made, and an
+# old one or one without a day is no result.
 # Exit code 0: nothing blocks. 1: a finding or a bad exception. 2: the scan did not run.
-# With "warn" only the findings lose their exit code. A bad exception, a database that does not load, a
-# scan that stops and a missing parts list stay red.
+# With "warn" only the findings and an old database lose their exit code. A bad exception, a database that does
+# not load or has no day, a scan that stops and a missing parts list stay red.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# The makers build both each day. The second one only gives names to JAR files, so it may be older (T).
+max_hours_db=48
+max_hours_java_db=168
 root=$PWD
 exceptions=ci/exceptions/images.yaml
 lists=$root/build/sbom
@@ -48,10 +52,30 @@ scanner() { # argument of Trivy...
 load() { # option that names the database
   local try
   for try in 1 2 3; do
-    if scanner image "$1"; then return; fi
-    [[ $try -eq 3 ]] || sleep "${DOCVAULT_SCAN_PAUSE:-20}"
+    if scanner image "$1"; then break; fi
+    [[ $try -lt 3 ]] || fail "cannot load the database ($1)"
+    sleep "${DOCVAULT_SCAN_PAUSE:-20}"
   done
-  fail "cannot load the database ($1)"
+  case $1 in
+    --download-db-only) check_age "the list of known faults" db "$max_hours_db" ;;
+    --download-java-db-only) check_age "the list of Java names" java-db "$max_hours_java_db" ;;
+    *) fail "nobody knows the age of the database ($1)" ;;
+  esac
+}
+
+# Trivy also takes an old database without a word, for example when its maker or the copy that we load stands
+# still. A new fault is not in it, and the scan would say "no fault".
+check_age() { # name for a person, folder in the cache, max hours
+  local made age
+  made=$(jq --raw-output '.UpdatedAt | sub("\\.[0-9]+Z$"; "Z") | fromdate' "$work/cache/$2/metadata.json") || made=""
+  [[ $made =~ ^[0-9]+$ ]] || fail "$1 does not say when it was made"
+  age=$(($(date +%s) - made))
+  echo "image-scan: $1 is from $(date --utc --date "@$made" +%FT%TZ)"
+  # One hour, because two clocks are never equal.
+  [[ $age -ge -3600 ]] || fail "$1 is from the future"
+  if [[ $age -le $(($3 * 3600)) ]]; then return; fi
+  [[ $mode == warn ]] || fail "$1 is older than $3 hours, so a new fault can be missing"
+  echo "::warning title=Image scan::$1 is older than $3 hours. This stops a candidate and a release, not this merge"
 }
 
 report() { # name of the image, name of the report, word of Trivy, its argument...

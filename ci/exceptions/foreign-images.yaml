@@ -10,5 +10,6 @@
   where: postgres
   reason: >-
     Our stack and the chart never start this program. ci/test-local-stack.sh takes it away, and PostgreSQL still
-    starts. ci/test-local-stack.sh and ci/test-cluster.sh look at the user of process 1
+    starts. ci/test-local-stack.sh and ci/test-cluster.sh look at the user of process 1 and
+    of the start
   until: 2027-03-20

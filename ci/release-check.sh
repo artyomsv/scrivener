@@ -190,7 +190,7 @@ check_digests() {
   done 3<"$work/found"
 }
 
-# Check 6, second half: the parts lists of the candidate with the scanner database of today.
+# Check 6, second half: the parts lists of the candidate with the newest scanner database. An old one is no result.
 check_parts() {
   local zip names name code=0 files=()
   zip=$(load_artifacts "$run" "parts-lists-$image" | head -n 1)
@@ -243,12 +243,16 @@ check_foreign() {
     grep -qxF -- "$name" "$scanned" || fail "the scan of the images of other makers did not look at ${name%% *}"
   done <"$work/started"
   echo "look  scanned images of other makers: $(cut -d ' ' -f 1 "$scanned" | sort | paste -sd ' ')"
+  awk '$1 == "foreign" && $3 == "-" {
+    print "look  " $2 ": only its packages were scanned. Nobody looked for faults of the program itself" }' ci/image-programs
   # The lines are made for a person. In another form, a CRITICAL fault would look like none.
   if grep -vqE '^(CRITICAL|HIGH) in `|^[0-9]+ more lines are missing here\.' "$open" || grep -vq '^CRITICAL in `' "$unrepaired"; then
     fail "the scan of the images of other makers wrote a line in a form that nobody knows"
   fi
   if [[ $code -eq 1 ]]; then
     fault foreign_exception_bad "an entry in ci/exceptions/foreign-images.yaml is bad, has ended or is not needed any more"
+    # The fault of an entry that has ended is not in the list of open faults.
+    sed -n 's|^RED  ci/exceptions/foreign-images.yaml: |look  exception |p' "$work/foreign-log"
   fi
   if grep -q '^CRITICAL in ' "$open"; then
     fault foreign_critical "an image of another maker has a known CRITICAL fault with a repair: $(grep -c '^CRITICAL in ' "$open")"
