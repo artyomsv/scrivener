@@ -58,6 +58,10 @@ class Broken(Exception):
     """A part of the file is missing, breaks, or cannot be checked."""
 
 
+class BrokenPicture(Broken):
+    """Only the pixels of one picture break. What the PDF says about it is good."""
+
+
 class Ref(int):
     """The number of another object."""
 

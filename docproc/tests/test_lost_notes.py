@@ -53,10 +53,9 @@ def drawn(content: bytes) -> tuple[int, bool]:
         # A field that the form does not name. The worker draws it like this.
         dark += dark_pixels(PdfDocument(image_worker._with_fields_as_notes(document))[0])
     try:
-        lost_parts.check(document, 0, before)
+        return dark, not lost_parts.check(document, 0, before)
     except Broken:
         return dark, False
-    return dark, True
 
 
 # --- Values. PDFium makes the look of a field that has none

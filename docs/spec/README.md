@@ -599,7 +599,7 @@ A replacement works the same way for both kinds: the new row goes from `UNTESTED
 | State | Text in the UI (key) | Set by |
 |---|---|---|
 | `MACHINE` | "read by machine" (`value.machine`) | Intake of `EXTRACT` or `STATEMENT_IMPORT` |
-| `UNCLEAR` | "unclear" (`value.unclear`) | Intake: low confidence, a wrong sign in a number, no place found, or two readings differ |
+| `UNCLEAR` | "unclear" (`value.unclear`) | Intake: low confidence, a wrong sign in a number, no place found, an unsure page (part 05, section 6.4), or two readings differ |
 | `CALCULATED` | "calculated" (`value.calculated`) | Code, from other values. Needs the check state of its inputs |
 | `CHECKED` | "checked by a person" (`value.checked`) | A person confirmed, corrected or added the value |
 
@@ -1026,6 +1026,7 @@ All values are defaults, and all are targets (T), except L66 and L82, which were
 | L84 | The backup job stops only when more of the objects in its copy are gone in one run than this part, and more than L85 | 20% | fixed | backup job |
 | L85 | The backup job stops only when more objects of its copy are gone in one run than this number, and more than L84. Exactly 10 never stop it | 10 | fixed | backup job |
 | L86 | Connections that wait for their end after the answer to a body that nobody reads (part 01, section 13). One more is closed at once | 200 | - | `vault-service` |
+| L87 | Part of a page that all its broken pictures cover together. Up to it each gets a grey box and the page is `unsure`; above it nobody can draw the page (part 05, section 6.3) | 5% | fixed | `docproc` |
 
 ---
 

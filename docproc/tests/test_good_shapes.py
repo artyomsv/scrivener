@@ -16,8 +16,8 @@ from typing import Any, NamedTuple
 import pytest
 from pypdfium2 import PdfDocument
 
-from docproc import image_worker, lost_parts
-from docproc.pdf_copy import PdfCopy, Ref, Value
+from docproc import grey_box, image_worker, lost_parts
+from docproc.pdf_copy import Broken, PdfCopy, Ref, Value
 from docproc.pdf_copy import written as value_of
 from tests.good_words import ALL
 from tests.pdfs import file
@@ -303,6 +303,11 @@ def _picture(path: Path, content: bytes) -> bytes | None:
 def test_each_change_of_a_good_file_is_harmless_or_found(
     name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    def found(*_: object) -> None:
+        raise Broken
+
+    # A page with a grey box says that a part is missing, so the fault is found. No test draws it here.
+    monkeypatch.setattr(grey_box, "draw", found)
     begin = time.monotonic()
     path, good = tmp_path / "1", GoodFile(ALL[name])
     look = lost_parts.check

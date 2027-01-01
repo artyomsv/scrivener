@@ -442,6 +442,7 @@ interface DocumentPage extends Page<DocumentView> {
 interface PageText {
   page: number; pageSetVersion: number; source: 'TEXT_LAYER' | 'OCR' | 'STATEMENT' | 'NONE'; turned: 0 | 90 | 180 | 270;
   drawn: boolean;                                             // false: nobody can draw this page (part 05, section 6.3)
+  unsure: boolean;                                            // true: a part of this page is missing, so no value of it is MACHINE (part 05, section 6.4)
   width: number; height: number;                              // pixels of the page image
   text: string;
   words: [number, number, number, number, number, number, number][];      // form: part 05, section 6.4

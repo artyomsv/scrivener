@@ -480,13 +480,13 @@ A hostile or bad PDF can still show one number and hold another in the text laye
 | Format | PNG if it is below 500 kB (T), else JPEG with quality 85 (T) |
 | Max size | 2 MB (L19). Above it: quality 70, then a smaller side |
 | Data in the picture | Pixels only. No place, camera or author data, no colour profile. See-through parts become white |
-| Form fields and notes | They are in the picture, so OCR and the person see them. PDFium does not draw a field that the form of the file does not name. Files that somebody has split often have such fields, so the worker draws them as notes |
+| Form fields and notes | They are in the picture, so OCR and the person see them. PDFium does not draw a field that the form of the file does not name. Files that somebody has split often have such fields. So the worker draws the page once more with all fields as notes and joins both drawings: of each pixel the darkest one counts, for each of the three colours |
 
 The picture is made by a worker of its own, with 2 GiB of address space and the time that its page has left (6.2). `main` checks the picture again: its type, its size, its bytes, and that it has only the parts that pixels need.
 
 **A page that nobody can draw** (damaged, or too slow) gets a white picture with one pixel, `drawn: false` and `source: "NONE"`, also when it has a text layer: nobody could compare this text with its page. More than 100 million pixels (L47) end the job with `page_too_large`.
 
-**A part that is lost** makes its page one that nobody can draw. PDFium leaves such a part out and gives no fault, so a scan would be a white page, and the person would take it for the paper. So the worker looks at the page before it draws. PDFium writes a copy of the file in one plain form, and our own code follows the names that the page really uses: content, forms, notes, fill patterns, masks, fonts and drawn letters.
+**A part that is lost** makes its page one that nobody can draw. PDFium leaves such a part out and gives no fault, so a scan would be a white page, and the person would take it for the paper. Only a small broken picture is an exception, see "A small broken picture" below. So the worker looks at the page before it draws. PDFium writes a copy of the file in one plain form, and our own code follows the names that the page really uses: content, forms, notes, fill patterns, masks, fonts and drawn letters.
 
 **Only good shapes count.** Our code does not keep a list of faults. It knows how the good parts of a page look, and a page that has anything else is "not sure". **This does not find all lost parts.** What it cannot see is in the list "can be white or wrong" below.
 
@@ -543,11 +543,36 @@ The first one changes good files. 105 files are made, and together they have eac
 
 The second one calculates colours. Each packing, number of bits, kind of colour and way to change it are combined: 840 pictures. A fax and JBIG2 have one colour, and a JPEG here has up to three. Four printing colours and Lab have a smaller test of their own, also in a JPEG. The test calculates what a person should see and compares it with the picture of PDFium. Each picture is right, or the page is refused.
 
-- One lost part is enough, also a small one, because nobody knows what it shows. Also when the page draws it outside of its visible part.
+- One lost part is enough, because nobody knows what it shows. Also when the page draws it outside of its visible part. The only exception is a small broken picture.
 - A form without a list of names of its own takes the list of the part that draws it. So it is looked at again for each such list, and again when it is deeper. The same for a drawn letter.
 - A name in the content is enough for "used", also when a text only looks like it. A lost part of another page does not count.
 - Limits: 64 MB of content and font files for one page, 20,000 parts and 100 levels (T). A Deflate picture is unpacked only until its last row. The time counts for the 120 s of the page (L46). When it is over, `main` ends the worker, and nobody can draw the page.
 - Measured: 40 made pages, as many as one job has, need 0.22 s together, and the slowest page 7 ms, without the copy from before the form. Of this the test page needs 0.06 s and max 3 ms. A picture and a font of 2 GB each end after 0.1 s. Of 845 pages of the public test files of pdf.js, 748 are good, and the slowest needs 5.7 s ([run](https://github.com/artyomsv/scrivener/actions/runs/53109710644), GitHub machine)
+
+**A small broken picture (L87).** A letter with a broken logo is still a good letter. So a page whose only fault is broken pictures, and where they cover max 5% of the page together, is drawn with a grey box in the place of each one. It is `unsure` (6.4), and **no value of this page is ever `MACHINE`** (8.3, 9.4).
+
+| Point | Rule |
+|---|---|
+| Broken | The picture is an object of the file with good words, but its bytes break: PDFium cannot load them, they end too early, or rows are missing. A picture whose mask breaks is broken too |
+| Box | The picture is replaced in the copy by one grey pixel, and PDFium draws it. So the box has the exact place of the picture: turned, mirrored, cut by a clip, in a form, a note or a pattern. What the page draws on top of the picture stays on top of the box. What is below the picture is hidden, also when the picture was partly see-through. The grey (118 of 255) has a contrast of 4.5 to white and to black. Its colour space is `/CalGray`, because a page can put a colour of its own in place of `/DeviceGray` |
+| Area | The page is drawn a second time with white pixels. Each pixel that differs is covered. So nobody calculates a place, and all places of all broken pictures add up. A pixel that two of them cover counts once. A pixel at the edge of a box counts as a whole one. This works only when a place that looks the same with grey and with white also looks the same with each other colour. So a page that mixes or changes colours in another way is refused, see below. When the worker joins two drawings of the page, because no form names one of its fields, each drawing is measured alone, and a pixel that differs in one of them is covered. In the joined picture a dark ground hides a grey and a white box, but the dark parts of the real picture would show. A part that is outside of the page or behind something else does not count: it would not show on the paper either |
+| Limit | Max 5% of the pixels of the page (L87), and exactly 5% is still good |
+| One more look | The page with its boxes goes through the same check again, and now each part must be good |
+
+**In all other cases the page is refused, as before:**
+
+- the boxes cover more than 5%;
+- the area cannot be found for sure: the picture is in a drawn letter, in a tile without a colour of its own or in the mask of a state. There PDFium draws a box in another way;
+- a state of the page mixes colours with a mode (`/BM`) other than `Normal`, `Compatible` or `Multiply`, or changes them with a function (`/TR`, `/TR2`). With `ColorBurn` on white, or `Darken` on grey, a grey and a white box look the same, but the dark parts of the real picture would show. The state counts also when it is for another part of the page, or belongs to a form, a pattern or a note. `Multiply` is good, because there an equal grey and white mean that the ground is black or hidden, and then nothing of the picture shows. Many programs use it for a yellow pen;
+- the joined picture hides a part of a box: a pixel differs less there than in one of the two drawings. This happens when no form names a field of the page, and the box is on a ground that is not white in the other drawing. It counts also for a small box beside a clear one. So a broken logo on a button with a coloured ground is refused in a split file;
+- nobody would see the box: no pixel of it shows, or less than half of its pixels have the full grey, for example in a see-through place;
+- the file does not have the picture. It could be a form of any size;
+- what the PDF says about the picture is wrong or unknown: a word, a packing, a size that is not the size inside, or more pixels than L82. Also a table of colours or a profile that breaks;
+- a broken picture that is written into the content (`BI`), and each other fault of the page, for example content that breaks.
+
+**One limit.** "Nobody would see the box" counts for all boxes together, not for each one. So a page with one clear box can have a second one that is hardly seen, for example below an area that is nearly not see-through. The real picture would be as hard to see in this place. This is only for what the page itself hides. A box that the joined picture hides is never good, see above. The page is `unsure` in each case, and the area of both counts.
+
+The second look and the second picture share the time and the memory of the page (L46 and 2 GiB). When they are not enough, the page is refused.
 
 **Good pages that are still refused.** Whatever our code does not know counts as lost. Some of these pages look right in PDFium:
 
@@ -624,6 +649,7 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
       "page": 1,
       "source": "OCR",
       "drawn": true,
+      "unsure": false,
       "turned": 0,
       "text": "TEST Betrag CHF 0.01",
       "image": { "objectId": "00000000-0000-4000-8000-000000000001", "type": "image/png",
@@ -640,6 +666,7 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 |---|---|
 | `source` | `TEXT_LAYER`, `OCR`, `STATEMENT`, `NONE` |
 | `drawn` | `false`: nobody can draw this page (6.3). Then `source` is `NONE`, and `text`, `words` and `blocks` are empty. The viewer reads this field and never guesses it from the size of the picture |
+| `unsure` | `true`: a part of the page is missing in its picture, and a grey box stands there (6.3). Then no value of this page is ever `MACHINE` (8.3, 9.4). Also `true` when `drawn` is `false`. The field is always there, so nobody can lose it in silence: a result without it is refused, and the stored page set needs it too |
 | `turned` | 0, 90, 180 or 270: how far the original was turned clockwise to make it upright. The original is the page without the turn that is stored in the file (`/Rotate`) |
 | `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab, and an empty cell keeps its tab. A block without a word is left out, but not a picture |
 | `words` | `[start, length, x0, y0, x1, y1, confidence]`. Places from 0 to 1 with 4 decimals. Confidence 0 to 100; for a text layer it is 100 |
@@ -664,7 +691,17 @@ Blocks are in reading order: from above to below. A picture comes before the fir
 
 **What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the three limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
-**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a page with `drawn: false` has another `source` than `NONE`, or a text, a word or a block; a word leaves the text; words are not in ascending order; a block leaves the text; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters, 50,000 words or 5,000 blocks (T).
+**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a page with `drawn: false` has another `source` than `NONE`, a text, a word or a block, or `unsure: false`; a word leaves the text; words are not in ascending order; a block leaves the text; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters, 50,000 words or 5,000 blocks (T).
+
+**Who must keep `unsure`.** No code of the service reads a page set yet. These tickets must do it:
+
+| Ticket | Duty |
+|---|---|
+| artyomsv/scrivener#399 | The intake stores `unsure` as the sandbox said it |
+| artyomsv/scrivener#403 | `GET .../pages/{page}/text` gives it to the browser (part 03) |
+| artyomsv/scrivener#458 | A value from an unsure page is `UNCLEAR` (9.4) |
+| artyomsv/scrivener#459 | A type, year, person or issuer from an unsure page is `UNCLEAR` (8.3) |
+| artyomsv/scrivener#405 | The viewer says it above the picture (part 08, page P06) |
 
 **Repeatable intake.** A page set is unique by upload and number (`1` for pages 1 to 40). A second intake of the same work writes the next version and never a second row.
 
@@ -758,6 +795,8 @@ At upload, the name is the file name without the ending. `.pdf` alone stays as i
 | Person | The name on the paper is folded (15.1) and compared with the persons of the vault. Exactly one match: `MACHINE`. None or more than one: empty, `UNCLEAR`, `personText` is kept |
 | Issuer | Text with a place. No place found: `UNCLEAR` |
 
+**An unsure page** (`unsure` in 6.4): an attribute whose place is on such a page is never `MACHINE`. It is `UNCLEAR`, also when all else is good. artyomsv/scrivener#459 must do this.
+
 A paper that belongs to no year (for example a contract) keeps an empty year. A person can confirm "no year": the attribute is `CHECKED` without a value.
 
 ### 8.4 Review state (calculated, never stored)
@@ -833,7 +872,8 @@ For each value of the result:
 1. **Unknown field:** drop it and count it. The count goes into the technical log, never the content.
 2. **Find the quote.** The code looks for the quote in the text of the pages of this document, first on the named page. It compares after the fold of 15.1 and with one space for all white space. The box is made from the words under it. The model never gives the box.
 3. **Parse** the quote with 9.2. The result must be equal to the value that the model gave.
-4. **State:** `MACHINE` if the quote was found once on the named page, the parsed value is equal, the quote passes the check of the form, and the lowest word confidence is at least 95 for `MONEY` and at least 80 for all other types (L28). In all other cases `UNCLEAR`.
+4. **State:** `MACHINE` if the quote was found once on the named page, the parsed value is equal, the quote passes the check of the form, and the lowest word confidence is at least 95 for `MONEY` and at least 80 for all other types (L28), and the page is not `unsure` (6.4). In all other cases `UNCLEAR`.
+   **An unsure page:** a part of it is missing, for example a small broken picture, and nobody knows what it showed. So no value with this page as its named page or as its place is ever `MACHINE`. This holds for `EXTRACT` and for `STATEMENT_IMPORT`, and for each later reading. Only a person can make it `CHECKED`. A page that is not in the page set counts as unsure. artyomsv/scrivener#458 must do this, with one test for each origin.
    **Check of the form:** in a `MONEY`, `NUMBER`, `PERCENT` or `YEAR` quote, only the digits and signs of 9.2 may stand in the number. A letter or another sign inside of the number (`279:446.20`, `θ` for 0) gives `UNCLEAR`, whatever the confidence is. Only the text of a currency before or after the number is no such letter.
 5. **Two readings:** if `STATEMENT_IMPORT` and `EXTRACT` give a different value for the same field, both the older and the newer reading are kept (`differs`) and the state is `UNCLEAR`.
 
