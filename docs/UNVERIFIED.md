@@ -248,6 +248,8 @@ Source: [section 22](spec/10-testing-and-quality.md#22-not-verified).
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |
+| A stolen copy opens nothing. Proven for the databases, the stored files and all secrets of the local stack, with the records that the app makes today (T-CPY-02). Open: the raw data folder and the write-ahead log, old versions of files, the images, and the markers of all record types | artyomsv/scrivener#644 |
+| The same for the results of jobs, `value_set`, `frozen_filing`, `index_snapshot` and `old_vault_key`, which have no row in the test, and for a private key of an unlock method that is stored open | artyomsv/scrivener#645 |
 | gVisor in kind | By hand on k3s until then |
 | Permission to store official samples in a public repository. No clear permission found on the sites of 6 offices, 24.12.2026 ([list](../testdata/official/SOURCES.md#what-the-sites-say-about-reuse)) | Lawyer or office; until then the script loads them |
 | All pass marks and times with (T) | Spikes and section 15 |
