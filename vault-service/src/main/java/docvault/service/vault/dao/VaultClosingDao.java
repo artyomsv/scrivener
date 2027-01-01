@@ -5,7 +5,10 @@ import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import jakarta.inject.Singleton;
 
-/** The statements that take the keys of a whole vault away (docs/spec/02, section 14.2). */
+/**
+ * The statements that take the keys of a vault away, and then the vault (docs/spec/02, section
+ * 14.2).
+ */
 @Singleton
 public class VaultClosingDao {
 
@@ -63,7 +66,7 @@ public class VaultClosingDao {
                         statement -> statement.setObject(1, vault.id().value()),
                         row -> row.getInt("version"))
                 .ifPresent(now -> tx.changed(ChangeKind.VAULT, vault.id().value(), now));
-        delete(tx, DELETE_CHECKS, vault);
+        deleteRows(tx, DELETE_CHECKS, vault);
     }
 
     /**
@@ -71,9 +74,9 @@ public class VaultClosingDao {
      * open the vault. The caller holds it.
      */
     public void deleteKeys(Tx tx, VaultRef vault) {
-        delete(tx, DELETE_DATA_KEYS, vault);
-        delete(tx, DELETE_OLD_KEYS, vault);
-        delete(tx, DELETE_METHODS, vault);
+        deleteRows(tx, DELETE_DATA_KEYS, vault);
+        deleteRows(tx, DELETE_OLD_KEYS, vault);
+        deleteRows(tx, DELETE_METHODS, vault);
     }
 
     /** The caller holds the vault, and no file is left. */
@@ -85,7 +88,7 @@ public class VaultClosingDao {
                 .ifPresent(last -> tx.changed(ChangeKind.VAULT, vault.id().value(), last));
     }
 
-    private static void delete(Tx tx, String sql, VaultRef vault) {
+    private static void deleteRows(Tx tx, String sql, VaultRef vault) {
         tx.update(sql, statement -> statement.setObject(1, vault.id().value()));
     }
 }
