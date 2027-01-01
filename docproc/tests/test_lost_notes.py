@@ -31,6 +31,17 @@ def noted(note: str, field: int = 0, **lists: str) -> bytes:
     return pdf(b"", "/Annots [13 0 R]", objects)
 
 
+def with_object(content: bytes, number: int, value: bytes) -> bytes:
+    """One more object at the end, with a list of its own."""
+    before = int(content[content.rindex(b"startxref") :].split()[1])
+    place = len(content)
+    content += b"%d 0 obj\n%s\nendobj\n" % (number, value)
+    table = len(content)
+    row = b"xref\n%d 1\n%010d 00000 n \n" % (number, place)
+    words = b"<< /Size 99 /Root 1 0 R /Prev %d >>" % before
+    return content + row + b"trailer\n%s\nstartxref\n%d\n%%%%EOF\n" % (words, table)
+
+
 def dark_pixels(page: PdfPage) -> int:
     return sum(page.render(scale=0.5).to_pil().convert("L").histogram()[:128])
 
@@ -197,11 +208,11 @@ AREA = "/QuadPoints [60 380 380 380 60 60 380 60]"
 def test_pdfium_makes_no_look_for_a_note_with_an_empty_one(kind: str) -> None:
     """Somebody can have written a number with a pen."""
     note = f"/Subtype /{kind} {LINES} {AREA}"
-    for look in ("", "/AP << >>", "/AP << /N null >>"):
+    for look in ("", "/AP << >>"):
         dark, shown = drawn(noted(f"{note} {look}"))
         assert dark > 0
         assert shown
-    for look in ("<< >>", "<< /Off null /On 11 0 R >>"):
+    for look in ("null", "<< >>", "<< /Off null /On 11 0 R >>"):
         assert drawn(noted(f"{note} /AP << /N {look} >>")) == (0, False)
         assert drawn(noted(f"{note} /AP << /N {look} >> /F 2")) == (0, True)  # hidden
 
@@ -237,7 +248,30 @@ def test_a_note_without_a_place_is_found(place: str) -> None:
     assert drawn(content.replace(b"/Rect [50 50 390 390]", place.encode())) == (0, False)
 
 
-def test_a_note_that_somebody_deleted_is_no_fault(tmp_path: Path) -> None:
-    path = tmp_path / "1"
-    path.write_bytes(noted("/Subtype /Stamp").replace(b"/Annots [13 0 R]", b"/Annots [17 0 R]"))
-    assert make_page_image(path, 1, None, LIMITS)
+@pytest.mark.covers("FR-22")
+def test_a_note_that_is_null_is_not_sure() -> None:
+    """Somebody deleted it, or it is lost. Nobody can say which."""
+    content = noted("/Subtype /Link")
+    assert is_shown(content)
+    assert not is_shown(content.replace(b"/Annots [13 0 R]", b"/Annots [17 0 R]"))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("field", [0, 13])
+def test_a_field_whose_kind_is_an_object_of_its_own_is_found(field: int) -> None:
+    """The PDF rules allow it, and PDFium draws nothing."""
+    words = f"/Subtype /Widget {TYPED} /V (1234) /AP << /N 11 0 R >>"
+    good = noted(words, field)
+    lost = noted(words.replace("/Widget", "18 0 R"), field)
+    lost = with_object(lost, 18, b"/Widget")
+    assert drawn(good)[0] > drawn(lost)[0] == 0
+    assert drawn(good)[1]
+    assert not drawn(lost)[1]
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("gone", ["/FT /Tx", "/T (TEST)", "/DA (/F 60 Tf 0 g)"])
+def test_a_field_needs_what_pdfium_writes_its_value_with(gone: str) -> None:
+    words = f"/Subtype /Widget {TYPED} /V (1234)"
+    assert drawn(noted(words, 13))[1]
+    assert not drawn(noted(words.replace(gone, ""), 13))[1]

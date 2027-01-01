@@ -96,13 +96,16 @@ def _check_value(copy: PdfCopy, field: dict[bytes, Value]) -> None:
     if kind is None:
         raise Broken
     value = _of_field(copy, field, b"/V")
-    if kind not in (b"/Tx", b"/Ch") or not _is_value(copy, value):
+    if not _is_value(copy, value):
         return
-    # PDFium needs the name to find the field, and the other one to write its value.
+    # PDFium finds a field by its name.
+    if _of_field(copy, field, b"/T") is None:
+        raise Broken
+    if kind not in (b"/Tx", b"/Ch"):
+        return
+    # With this it writes the value.
     form = copy.words(copy.words(copy.end[b"/Root"]).get(b"/AcroForm"))
-    if _of_field(copy, field, b"/T") is None or (
-        _of_field(copy, field, b"/DA") is None and b"/DA" not in form
-    ):
+    if _of_field(copy, field, b"/DA") is None and b"/DA" not in form:
         raise Broken
     for one in copy.items(value) if kind == b"/Ch" else [value]:
         found = copy.get(one)
