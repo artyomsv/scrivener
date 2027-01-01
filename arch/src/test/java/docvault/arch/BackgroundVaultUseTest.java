@@ -13,7 +13,8 @@ import org.junit.jupiter.api.Test;
  * T-ARC-41: only named classes use an open vault without the session of a request (part 01, section
  * 11.1). That form of withVault is for background work: any session of the vault permits it. In a
  * path it would open the vault for a browser that has not unlocked it. The inner method inUse asks
- * for no session at all, so only KeyExchange calls it, and it asks itself.
+ * for no session at all, so only KeyExchange and BackgroundUse call it, and they ask themselves.
+ * BackgroundUse is the same background work without a wait, so each class that has it is named too.
  *
  * <p>The rule reads names in a text. It does not see a call through reflection, or a new method in
  * OpenVaults.java that passes the use on. A change of that file needs a second reader anyway.
@@ -26,17 +27,32 @@ class BackgroundVaultUseTest extends ArchitectureTest {
     /** It declares both forms. */
     private static final String OWNER = SERVICE + "session/OpenVaults.java";
 
+    private static final String DECLARED = SERVICE + "session/BackgroundUse.java";
+
     private static final String WITHOUT_A_SESSION = "withVault without a session";
     private static final String WITHOUT_A_CHECK = "inUse without a check of the session";
 
+    private static final String IN_THE_BACKGROUND = "BackgroundUse, also without a session";
+
     /** A new entry needs a security review first. Its reason names the background work. */
-    private static final List<Allowed> BACKGROUND_WORK = List.of();
+    private static final List<Allowed> BACKGROUND_WORK =
+            List.of(
+                    new Allowed(
+                            SERVICE + "vault/KeyChangeRun.java",
+                            IN_THE_BACKGROUND,
+                            "It gives the data keys the new vault key while the vault is open"));
 
     private static final Allowed KEY_CHANGE =
             new Allowed(
                     SERVICE + "session/KeyExchange.java",
                     WITHOUT_A_CHECK,
                     "It asks for the session of the request in the same transaction");
+
+    private static final Allowed WITHOUT_A_WAIT =
+            new Allowed(
+                    DECLARED,
+                    WITHOUT_A_CHECK,
+                    "It asks for any session of the vault in the same transaction");
 
     /** The vault, the session and the work. */
     private static final int WITH_A_SESSION = 3;
@@ -46,6 +62,8 @@ class BackgroundVaultUseTest extends ArchitectureTest {
             Pattern.compile("::\\s*withVault\\b|\\bwithVault\\s*(?<call>\\()");
 
     private static final Pattern INNER_USE = Pattern.compile("(?:::\\s*|\\b)inUse\\b");
+
+    private static final Pattern BACKGROUND_USE = Pattern.compile("\\bBackgroundUse\\b");
 
     /** Its comma is not between two arguments. The arrow of a lambda is no end of it. */
     private static final Pattern TYPE_ARGUMENTS = Pattern.compile("<[\\w\\s.,?&\\[\\]]*>");
@@ -66,6 +84,10 @@ class BackgroundVaultUseTest extends ArchitectureTest {
                         fault("BiFunction<VaultId, VaultWork<A>, A> b = vaults::withVault;"),
                         fault("vaults.inUse(vaults.listed(id), work);"),
                         fault("BiFunction<OpenVault, VaultWork<A>, A> b = vaults::inUse;"),
+                        fault("new Work(background).run(BackgroundUse::drop);"),
+                        new PlantedFault(
+                                SERVICE + "test/B.java",
+                                "import docvault.service.session.BackgroundUse;\nclass B {}\n"),
                         new PlantedFault(
                                 SERVICE + "session/B.java",
                                 "class B { void a() { vaults.inUse(vault, work); } }\n"),
@@ -75,7 +97,8 @@ class BackgroundVaultUseTest extends ArchitectureTest {
                         new PlantedFault(
                                 "TEST-module/src/main/java/docvault/test/A.java",
                                 "class A { void a() { vaults.withVault(id, work); } }\n")),
-                Stream.concat(BACKGROUND_WORK.stream(), Stream.of(KEY_CHANGE)).toList());
+                Stream.concat(BACKGROUND_WORK.stream(), Stream.of(KEY_CHANGE, WITHOUT_A_WAIT))
+                        .toList());
     }
 
     private static PlantedFault fault(String statement) {
@@ -127,6 +150,10 @@ class BackgroundVaultUseTest extends ArchitectureTest {
                 Matcher inner = INNER_USE.matcher(code);
                 while (inner.find()) {
                     findings.add(Finding.at(path, code, inner.start(), WITHOUT_A_CHECK));
+                }
+                Matcher background = BACKGROUND_USE.matcher(code);
+                while (!path.equals(DECLARED) && background.find()) {
+                    findings.add(Finding.at(path, code, background.start(), IN_THE_BACKGROUND));
                 }
             }
         }

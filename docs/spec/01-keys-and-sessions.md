@@ -296,7 +296,7 @@ Each case writes `SECURITY_ALARM` to the access log.
 | yes | Missing, other epochs, or does not open | The vault stays closed: `method_list_damaged`. Else many records would look lost |
 | no | A row is there | The vault opens without it. The row stays. Alarm `old_key_left` |
 
-If a second row is there beside the right one, the right one is used, with the alarm `old_key_left`. If a data key has an epoch whose vault key is gone, the vault opens, with one alarm `old_row_unreadable` for each unlock.
+If a second row is there beside the right one, the right one is used, with the alarm `old_key_left`. If a data key has an epoch whose vault key is gone or never was, the vault opens, with one alarm `old_row_unreadable` for each unlock.
 
 There is no automatic repair. The operator looks for the reason and restores the database from a backup (part 09, runbook R03). The locked data itself is not changed by this fault.
 
@@ -708,7 +708,7 @@ public final class OpenVault {
 }
 ```
 
-An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. For `withVault` without a session, any valid session of the vault is enough, so it is only for background work and never for a path. A second architecture test (T-ARC-41) permits it only to the classes in its list. The list is empty now. A new name in it needs a security review first. The same rule permits the inner method `inUse`, which asks for no session, only to `KeyExchange`, which asks itself. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
+An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. For `withVault` without a session, any valid session of the vault is enough, so it is only for background work and never for a path. A second architecture test (T-ARC-41) permits it only to the classes in its list. The list is empty now. A new name in it needs a security review first. Background work that must not wait for a lock uses `BackgroundUse.tryUse`: it gives nothing while the vault gets a new key or closes, and any valid session permits it too. Only `KeyChangeRun` has this class (same rule). The same rule permits the inner method `inUse`, which asks for no session, only to `KeyExchange` and `BackgroundUse`, which ask themselves. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
 
 The search index is not in this object, because the package `session` knows no other feature. `docvault.service.search.VaultIndexes` holds one index per open vault, from `VaultOpened` to `VaultClosed` (part 05, section 14.1). It gives an index only for an `OpenVault` and only to a thread that uses it. The data keys that part 05, section 14.4 prepares for the save at the lock are with the index too.
 
@@ -950,11 +950,33 @@ The removed method cannot open the live vault from the commit on. The user gets 
 
 **Step 2, `KeyChangeRun`, one transaction per batch** (L10).
 
-The SQL is in part 02, 13.6. For each row with the old epoch: open with `K(e)`, lock with `K(n)`, write the row with epoch `n`. Then the same for the result secrets of `vault.job`. The first batch sets `RELOCKING`. Each batch adds to the progress. The content and the data keys do not change.
+- It starts after step 1 and at each unlock. It has one thread for all vaults: one short step at a time, and the vaults take turns. It works only while the vault is open, and any valid session permits it. It makes no session longer.
+- It has no feature flag: a change that has started must end.
+- Each batch first locks the vault row. Then it tests `K(n)` in memory: it must give the check value of the method list, and it must open the content of the vault. A wrong key in memory would write each row in a form that nobody opens. The list is wrong: the change stops, and the vault closes. Only the content is wrong: the change stops, and the vault stays open, so that PATCH can write it again.
+- Each batch reads its rows back before the commit and compares the data keys.
+- A batch has 100 rows at first, then up to L10, and less when it takes more than 1 second. After a fault it has half of the rows, and the next try comes after 5 seconds, or after 1 minute with 50 rows.
+- After a lock, a restart or a commit without an answer, the service knows nothing any more and reads the state again.
 
-**Step 3, one transaction:** lock the vault row; read `old_vault_key` again and try each row with epoch `e` in `data_key` and `job` once more; if the change may end (below), delete the old vault key, set `DONE`, write `KEY_CHANGE_DONE`. After the commit, overwrite `K(e)` in memory.
+The SQL is in part 02, 13.6. For each row with the old epoch: open with `K(e)`, lock with `K(n)`, write the row with epoch `n`. A batch also takes each row with any other epoch than `n`, lower or higher, because somebody can have changed it: such a row can still need `K(e)`. Then the same for the result secrets of `vault.job`. The first batch sets `RELOCKING`. Each batch adds to the progress. The content and the data keys do not change.
 
-**A bad row** is a data key that gives `NOT_OPENED`. It stays as it is, and the work goes on with the next row. Before the end, the service opens each row of epoch `n` once, to find a row whose epoch somebody raised. The change ends only if no row has an unknown format, and if no bad row is left or max 3 are left (`MOST_BAD_ROWS`) and at least one row was locked again. It also does not end if all rows of one `record_type` are bad and there are at least 2 of them. The alarm `old_row_unreadable` for each bad row is committed before `K(e)` is deleted. Else the change **stops**: `K(e)` and all rows stay, the vault works, and there is the alarm `key_change_stopped`. The next unlock tries again. The alarm also comes when a change is older than 24 hours. While a change is stopped, the user cannot remove a second stolen code.
+**Step 3, one transaction:** lock the vault row; read `old_vault_key` again and try each row in `data_key` and `job` whose epoch is not `n` once more, with both keys; if the change may end (below), delete the old vault key, set `DONE`, write `KEY_CHANGE_DONE`. After the commit, overwrite `K(e)` in memory.
+
+**A bad row** is a data key that neither `K(n)` nor `K(e)` opens. It stays as it is, and the work goes on with the next row. The epoch of a row says only which key is first. A row with a wrong epoch that one of the two keys opens gets `K(n)` and an alarm.
+
+**A row that was lost before** is a bad row with an epoch below `e`. An earlier change has left it, and its key is gone. `key_change.lost_rows` is the number of rows below `e` at the start. Not more of them at the end: they do not count for the limit below, so they never stop the next change. More of them: nobody knows which ones are new, so all of them count. A bad row above `n` always counts.
+
+**The test before the end** opens each row of epoch `n` once, to find a row whose epoch somebody raised. It reads without a lock. A row that does not open is read again with the vault locked. The place of the test is in `key_change.cursor_key`. It never moves past a bad row or a row of an unknown format, and it moves only after the alarm is committed. So each new run finds these rows again.
+
+**The change ends only if all of this is true:**
+
+- One run without a break has tested all rows from the place to the end.
+- The stored old key opens, and it is the `K(e)` in memory.
+- No row has an unknown format.
+- No row with another epoch than `n` is left that one of the keys opens. The `DELETE` of `K(e)` counts all rows without epoch `n` itself.
+- No bad row is left. Or max 3 are left (`MOST_BAD_ROWS`), max one of each `record_type`, and at least one row was locked again.
+- The alarm `old_row_unreadable` for each bad row was committed before.
+
+Else the change **stops**: `K(e)` and all rows stay, `stopped_at` is set, the vault works, and there is the alarm `key_change_stopped`. The next unlock tries again. The alarm also comes at each unlock when a change is older than 24 hours and did not stop in the last 24 hours. So a change that fails for days after a repair is seen too. While a change is stopped, the user cannot remove a second stolen code. The operator uses runbook [R11](../runbooks/R11-key-change-stopped.md).
 
 **Reading during the change:** the epoch of each row says which key opens it, and no other key is tried. If a data key gives `NOT_OPENED`, and its row has an older epoch or a change runs, its key is **missing**: a list shows `oldKeyMissing`, one record gives `old_key_missing`, and nobody can write over it, because the operator can perhaps still save it. The content of the vault row is never "missing", so PATCH always repairs it. **Writing:** only epoch `n`. The database refuses a write with another epoch (error `DV001`, part 02), and the write takes a share lock on the vault row, so it cannot cross step 1.
 
@@ -1156,7 +1178,7 @@ Browser: opened data only in memory. After a lock, the page drops the query cach
 4. **Key change.** This person can do more while a key change runs, or after it:
    - A person who also knows `K(e)` can put back `old_vault_key` and the state of `key_change` after `DONE`. Then records that this person locked with `K(e)` open again.
    - Broken content of the vault row stops a key change. A stolen code then stays usable until the user has entered the name and the persons again.
-   - Up to 3 broken rows, a raised `done_rows`, or an epoch that is raised just before the end: `K(e)` is deleted, and only a backup helps. An own fault of us that breaks max 3 rows of a kind has the same result.
+   - Up to 3 broken rows, a raised `done_rows` or `lost_rows`, or an epoch that is raised to exactly `n` behind the place of the test: `K(e)` is deleted, and only a backup helps. With short sessions, the time between the test of a row and the end can be days. An own fault of us that breaks max 3 rows of a kind has the same result.
    - A changed format byte stops the change. No data is lost by this.
 
 These limits do not touch the goal of the owner, which is protection against theft (D1, D9).
