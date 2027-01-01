@@ -10,47 +10,34 @@ defaults:
   run:
     shell: bash
 jobs:
-  fault:
+  part-2:
     strategy:
       fail-fast: false
       matrix:
-        fault: [none, set-up-counts-as-open, poll-gives-no-state, second-refusal-forgets, set-up-page-is-strict, lock-after-open-not-seen, hidden-tab-waits, hidden-in-between-waits, pagehide-tells-nobody, kept-page-tells-nobody, locked-page-asks]
+        machine: [1, 2, 3, 4, 5, 6]
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 40
-    env:
-      FAULT: ${{ matrix.fault }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-java
-      - uses: $/.github/actions/setup-node
-      - name: Plant
-        run: node trial-fault.mjs "$FAULT"
-      - name: Unit tests
-        run: cd ui && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/vitest/vitest.mjs run
-  browser-full:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: $/.github/actions/setup-java
-        with:
-          restore-cache: "false"
-      - uses: $/.github/actions/setup-node
-        with:
-          restore-cache: "false"
-      - name: Build the outputs and the images
-        run: >-
-          ci/timed.sh "Build the outputs and the images" ci/build.sh --
-          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
-      - name: Enter a new vault code in Firefox and WebKit
+      - name: Load the images of the tests
+        run: ci/foreign-images.sh postgres ryuk seaweedfs temurin-jre
+      - name: Tests that start containers
         run: |
-          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit)
-          ci/component-page.sh "$RUNNER_TEMP/component-page" firefox webkit
-      - name: Start the stack and run the set of a pull request
-        run: ci/browser-set.sh --open-vaults "$RUNNER_TEMP/browser-set"
-      - name: Run all browser tests
-        run: ci/full-browser-set.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" "$RUNNER_TEMP/unstable"
+          (while :; do
+            echo "ROOM $(free -m | awk '/^Mem/{print $7, $2} /^Swap/{print $3}' | tr '\n' ' ') $(df -m --output=avail / | tail -1) $(cut -d' ' -f1 /proc/loadavg)" >>"$RUNNER_TEMP/room"
+            sleep 2
+          done) &
+          ./gradlew :vault-service:testServices -PservicesPart=2 --console=plain
+      - name: The room of the machine
+        if: always()
+        run: |
+          echo "looks: $(wc -l <"$RUNNER_TEMP/room")"
+          echo "first (free MB, all MB, swap MB, disk MB, load): $(head -1 "$RUNNER_TEMP/room")"
+          echo "least free memory: $(sort -k2,2n "$RUNNER_TEMP/room" | head -1)"
+          echo "least free disk: $(sort -k5,5n "$RUNNER_TEMP/room" | head -1)"
+          echo "most load: $(sort -k6,6n "$RUNNER_TEMP/room" | tail -1)"
+          grep -hoE '<testsuite name="[^"]*" tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"' ./*/build/test-results/testServices/*.xml |
+            awk -F'"' '{t+=$4; f+=$8+$10} END {print "SUITES " NR " TESTS " t " RED " f}'
