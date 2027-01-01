@@ -1,4 +1,4 @@
-import { type ReactElement, useId } from "react";
+import { type ReactElement, useId, useRef } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { classes } from "../classes";
 import styles from "./Button.module.css";
@@ -51,6 +51,16 @@ export function Button({
   const hasReason = offReason !== undefined;
   const isOff = hasReason || offReasonId !== undefined;
   const isBusy = busy && !isOff;
+  /** A press that began while the button was off does nothing, also when the button is on at its end. */
+  const beganOn = useRef(false);
+  const startPress = (): void => {
+    beganOn.current = !isOff;
+  };
+  const endPress = (): void => {
+    const isMeant = beganOn.current && !isOff;
+    beganOn.current = false;
+    if (isMeant) onPress?.();
+  };
   // The same elements in each state, so a button that turns off does not lose the focus.
   return (
     <span className={hasReason ? styles["withReason"] : styles["alone"]}>
@@ -69,7 +79,8 @@ export function Button({
         {...(isOff
           ? { "aria-disabled": true, "aria-describedby": offReasonId ?? ownId }
           : {})}
-        {...(isOff || onPress === undefined ? {} : { onPress })}
+        onPressStart={startPress}
+        onPress={endPress}
       >
         {isBusy && <WorkSquares />}
         {!isBusy && icon !== undefined && <Icon name={icon} />}

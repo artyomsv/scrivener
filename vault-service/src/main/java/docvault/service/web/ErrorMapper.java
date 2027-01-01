@@ -186,13 +186,7 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
         if ((refusal.code() == ErrorCode.FILE_TOO_LARGE
                         || refusal.code() == ErrorCode.ORIGIN_REFUSED)
                 && context.request().version() != HttpVersion.HTTP_2) {
-            closeAfterAnswer(context);
+            LateClose.afterAnswer(context);
         }
-    }
-
-    /** For an HTTP/1 request with a body that nobody reads to its end. */
-    public static void closeAfterAnswer(RoutingContext context) {
-        context.response().putHeader(HttpHeaders.CONNECTION, HttpHeaders.CLOSE);
-        context.addEndHandler(result -> context.request().connection().close());
     }
 }

@@ -5,6 +5,7 @@ import { READS } from "../../api/queryKeys";
 import { endPageLock } from "../../session/lockedPage";
 import type { SecretKind } from "../../session/VaultCodeForm";
 import { tellTabs } from "../../session/tabMessages";
+import { noteNewSession } from "../newSession";
 import { meQuery } from "../startQueries";
 import { useHold } from "../useHold";
 
@@ -57,6 +58,7 @@ export function useUnlock(): Unlock {
     },
     opened: () => {
       endPageLock();
+      noteNewSession(client);
       // The guard decides with the same answer, so the page waits for it.
       askAgain();
       tellTabs("opened");

@@ -84,6 +84,18 @@ const SCREENS: ReadonlyMap<string, () => ReactElement> = new Map([
   ],
   [
     "#x5",
+    () => (
+      <ScreenFrame>
+        <RouteBoundary onLoadAgain={NO_WORK} onHome={NO_WORK}>
+          <Suspense>
+            <MissingPage />
+          </Suspense>
+        </RouteBoundary>
+      </ScreenFrame>
+    ),
+  ],
+  [
+    "#x5-shell",
     () =>
       inRoot(
         <Suspense>

@@ -26,7 +26,10 @@ public enum AlarmKind {
     KEY_CHANGE_STOPPED,
 
     /** The vault in memory has another epoch than the database, and no key change runs. */
-    VAULT_EPOCH_WRONG;
+    VAULT_EPOCH_WRONG,
+
+    /** A stored file does not open, or it has another size than its record says. */
+    OBJECT_CHANGED;
 
     @Override
     public String toString() {

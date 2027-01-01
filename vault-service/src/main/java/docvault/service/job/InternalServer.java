@@ -2,6 +2,7 @@ package docvault.service.job;
 
 import docvault.service.web.ErrorCode;
 import docvault.service.web.ErrorMapper;
+import docvault.service.web.LateClose;
 import docvault.service.web.Refusal;
 import docvault.service.web.RequestLog;
 import io.vertx.core.Future;
@@ -128,6 +129,8 @@ final class InternalServer implements AutoCloseable {
     /** Also an error of Java gets an answer. Else the caller would wait for its own time limit. */
     private void run(InternalCall call) {
         RoutingContext context = call.context();
+        // Also a good answer can come before the end of the body.
+        context.addHeadersEndHandler(head -> announceTheEnd(call));
         try {
             parts.check().check(call);
             call.body().checkLength();
@@ -139,14 +142,25 @@ final class InternalServer implements AutoCloseable {
             if (!context.response().ended()) {
                 throw new IllegalStateException("The handler gave no answer");
             }
-            if (!call.body().dropRest()) {
-                context.request().connection().close();
-            }
+            endOrKeep(context, call.body().dropRest());
         } catch (Throwable e) {
-            if (!call.body().dropRest()) {
-                ErrorMapper.closeAfterAnswer(context);
-            }
+            boolean dropped = call.body().dropRest();
+            // When the handler has answered before its fault, this only writes the log line.
             context.fail(e);
+            endOrKeep(context, dropped);
+        }
+    }
+
+    private static void announceTheEnd(InternalCall call) {
+        if (call.body().leavesARest()) {
+            LateClose.announce(call.context());
+        }
+    }
+
+    /** A connection whose end is announced takes no other request, so it must end. */
+    private static void endOrKeep(RoutingContext context, boolean dropped) {
+        if (!dropped || LateClose.isAnnounced(context)) {
+            LateClose.begin(context);
         }
     }
 }

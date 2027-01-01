@@ -6,7 +6,10 @@ import type {
   TestResult,
 } from "@playwright/test/reporter";
 
-/** Type of the annotation that names a finding, for example "console at /TEST-page.html". */
+/**
+ * Type of the annotation that names a finding, for example "console at /TEST-page.html". For a refused
+ * call below /api/ it also has " from " and the path of the call.
+ */
 export const FINDING = "finding";
 
 function listOf(texts: string[]): string {
@@ -17,8 +20,13 @@ function listOf(texts: string[]): string {
 function foundIn(errors: TestError[]): string {
   return listOf(
     errors.flatMap(({ message = "" }) => {
-      const lines = message.matchAll(/^ {2}finding: (\w+ at \S+)/gm);
-      const findings = Array.from(lines, ([, finding]) => finding ?? "");
+      const lines = message.matchAll(
+        /^ {2}finding: (\w+ at \S+)(?:.*( from \/api\/[^"]*)"$)?/gm,
+      );
+      const findings = Array.from(
+        lines,
+        ([, finding = "", source = ""]) => finding + source,
+      );
       return findings.length > 0 ? findings : [`another error: ${message}`];
     }),
   );

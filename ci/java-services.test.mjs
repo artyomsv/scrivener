@@ -1,10 +1,12 @@
 // Tests ci/java-services.mjs with small TEST classes and planted faults.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   compare,
   readClass,
@@ -46,13 +48,15 @@ const report = (name, tests, skipped = 0) =>
 const MODULES = ["TEST-small", "vault-service"];
 const A = "docvault.service.db.ATest";
 const B = "docvault.service.account.BTest";
+const C = "docvault.service.ops.CTest";
 const SMALL = "docvault.small.CTest";
 const good = () => [
   {
     "TEST-small": { compiled: [SMALL], ran: { [SMALL]: 1 } },
-    "vault-service": { compiled: [A, B], ran: { [A]: 2 } },
+    "vault-service": { compiled: [A, B, C], ran: { [A]: 2 } },
   },
-  { "vault-service": { compiled: [A, B], ran: { [B]: 3 } } },
+  { "vault-service": { compiled: [A, B, C], ran: { [B]: 3 } } },
+  { "vault-service": { compiled: [A, B, C], ran: { [C]: 4 } } },
 ];
 
 function faultsAfter(change, packages = ["account"]) {
@@ -71,7 +75,7 @@ test("each class in one part is good", () => {
 test("planted fault: a class in no part", () => {
   const name = "docvault.service.db.DTest";
   const faults = faultsAfter((parts) =>
-    parts.forEach((part) => (part["vault-service"].compiled = [A, B, name])),
+    parts.forEach((part) => (part["vault-service"].compiled = [A, B, C, name])),
   );
   assert.deepEqual(faults, [`${name} ran in no part`]);
 });
@@ -83,9 +87,17 @@ test("planted fault: a class with only skipped tests", () => {
   assert.deepEqual(faults, [`${SMALL} ran in no part`]);
 });
 
-test("planted fault: a class in both parts", () => {
-  const faults = faultsAfter((parts) => (parts[1]["vault-service"].ran[A] = 2));
-  assert.deepEqual(faults, [`${A} ran in both parts`]);
+test("planted fault: a class in two parts, for each two of them", () => {
+  for (const [name, part, message] of [
+    [A, 1, "1 and 2"],
+    [A, 2, "1 and 3"],
+    [C, 1, "2 and 3"],
+  ]) {
+    const faults = faultsAfter(
+      (parts) => (parts[part]["vault-service"].ran[name] = 2),
+    );
+    assert.deepEqual(faults, [`${name} ran in the parts ${message}`]);
+  }
 });
 
 test("planted fault: a class that only the reports know", () => {
@@ -99,8 +111,18 @@ test("planted fault: a class that only the reports know", () => {
 });
 
 test("planted fault: a part without a test", () => {
-  const faults = faultsAfter((parts) => (parts[1]["vault-service"].ran = {}));
-  assert.deepEqual(faults, ["part 2 ran no test", `${B} ran in no part`]);
+  for (const [part, name] of [
+    [1, B],
+    [2, C],
+  ]) {
+    const faults = faultsAfter(
+      (parts) => (parts[part]["vault-service"].ran = {}),
+    );
+    assert.deepEqual(faults, [
+      `part ${part + 1} ran no test`,
+      `${name} ran in no part`,
+    ]);
+  }
 });
 
 test("planted fault: a module that no part built", () => {
@@ -120,7 +142,7 @@ test("planted fault: a part that compiled fewer classes", () => {
 test("planted fault: a package in the list that does not exist", () => {
   const faults = faultsAfter(() => {}, ["account", "acc"]);
   assert.deepEqual(faults, [
-    "ci/java-services.part-2 names acc, and there is no test class in this package",
+    "ci/java-services.parts names acc, and there is no test class in this package",
   ]);
 });
 
@@ -161,12 +183,37 @@ test("a report gives its class and the tests that ran", () => {
 });
 
 test("the list needs good rows", () => {
-  assert.deepEqual(readPackages("# TEST\n\naccount\r\njob\n"), [
+  assert.deepEqual(readPackages("# TEST\n\naccount 2\r\njob 3\n"), [
     "account",
     "job",
   ]);
   assert.throws(() => readPackages("# TEST\n"), /bad row or none/);
-  assert.throws(() => readPackages("account db\n"), /bad row or none/);
+  // Part 1 runs the rest, and there is no part 4.
+  for (const row of ["account", "account db", "account 1", "account 4"]) {
+    assert.throws(() => readPackages(`${row}\n`), /bad row or none/);
+  }
+  assert.throws(
+    () => readPackages("account 2\njob 2\naccount 3\n"),
+    /names account twice/,
+  );
+});
+
+test("the list of this repository is good", () => {
+  const list = fs.readFileSync(
+    new URL("java-services.parts", import.meta.url),
+    "utf8",
+  );
+  assert.ok(readPackages(list).includes("db"));
+});
+
+test("planted fault: a part that did not say what ran", () => {
+  const script = fileURLToPath(new URL("java-services.mjs", import.meta.url));
+  const { status, stderr } = spawnSync(process.execPath, [script, "compare"], {
+    env: { PART_1: "{}", PART_2: "{}" },
+    encoding: "utf8",
+  });
+  assert.equal(status, 2);
+  assert.match(stderr, /PART_3 is empty/);
 });
 
 test("the folders of a build give the compiled classes and the reports", (t) => {

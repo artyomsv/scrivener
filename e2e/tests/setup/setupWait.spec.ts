@@ -1,6 +1,7 @@
 import path from "node:path";
 import { pageFaults } from "../../fixtures/accessibility.ts";
 import { expect, test } from "../../fixtures/listeners.ts";
+import { takePicture } from "../../fixtures/picture.ts";
 import { showWholePage } from "../../fixtures/reference.ts";
 import { openVault, turnOnSetup, VaultPaths } from "./setup.ts";
 
@@ -57,7 +58,7 @@ for (const language of ["en", "de"] as const) {
         for (const width of [390, 1280]) {
           await page.setViewportSize({ width, height: 844 });
           await showWholePage(page);
-          await page.screenshot({
+          await takePicture(page, {
             path: path.join(
               PICTURES,
               `p02-wait-${String(width)}-${language}.png`,

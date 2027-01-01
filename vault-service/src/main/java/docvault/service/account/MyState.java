@@ -3,6 +3,7 @@ package docvault.service.account;
 import docvault.service.ops.ReleaseVersion;
 import docvault.service.session.RequestSessions;
 import docvault.service.session.SessionEnds;
+import docvault.service.session.SessionLimits;
 import docvault.service.web.Language;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.inject.Inject;
@@ -20,6 +21,7 @@ class MyState {
     private final ReleaseVersion release;
     private final CurrentVertxRequest request;
     private final RequestSessions sessions;
+    private final SessionLimits limits;
 
     @Inject
     MyState(
@@ -27,12 +29,14 @@ class MyState {
             Users users,
             ReleaseVersion release,
             CurrentVertxRequest request,
-            RequestSessions sessions) {
+            RequestSessions sessions,
+            SessionLimits limits) {
         this.user = user;
         this.users = users;
         this.release = release;
         this.request = request;
         this.sessions = sessions;
+        this.limits = limits;
     }
 
     /** It never makes a session longer. */
@@ -45,6 +49,7 @@ class MyState {
                 user.roles(),
                 Language.of(stored.language()),
                 LoginMark.of(login),
+                login.endsAt(limits.loginMax()),
                 login.name(),
                 login.email(),
                 ends.map(SessionEnds::idleEndsAt).orElse(null),

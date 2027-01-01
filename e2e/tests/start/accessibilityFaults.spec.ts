@@ -29,6 +29,7 @@ async function plant(page: Page) {
     add("button", "TEST far away").style.cssText =
       "position: fixed; left: -999px";
     add("button", "TEST no ring").style.outline = "none";
+    add("video", "").setAttribute("aria-label", "TEST video without buttons");
     const trap = add("button", "TEST trap");
     trap.addEventListener("keydown", (event) => {
       event.preventDefault();
@@ -59,6 +60,8 @@ test(
     ]) {
       expect(faults).toContainEqual(expect.stringMatching(fault));
     }
+    // Nobody can do anything with it, so it is no fault that the Tab key does not go there.
+    expect(faults.join()).not.toContain("TEST video without buttons");
     const cut = faults.filter((fault) => fault.includes("TESTLONG"));
     // The words of a fault end after 60 characters, so count: only the planted one, in 3 checks.
     expect(cut).toHaveLength(3);

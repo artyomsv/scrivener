@@ -1,3 +1,5 @@
+import { isPathOf } from "../session/returnPath";
+
 /** The code of README, section 8: what a page needs before it shows its content. */
 export type Needs = "A" | "L" | "S" | "V" | "CE" | "OP";
 
@@ -253,6 +255,13 @@ export const PAGES: readonly Page[] = [
   },
   NOT_FOUND,
 ];
+
+/** The router also takes a coded letter, a "/" at the end and any text as an ID. Our paths have one form only. */
+export function openPageOf(routeId: string | undefined, path: string): Page {
+  const page = PAGES.find(({ pageId }) => pageId === routeId);
+  if (page === undefined || page === NOT_FOUND) return NOT_FOUND;
+  return isPathOf(page.path, path) ? page : NOT_FOUND;
+}
 
 export const HOME = "/";
 

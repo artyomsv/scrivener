@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The same word in German and English. The app takes it away at its start (startHelp.ts). -->
+    <title>Start</title>
     <!-- Without "type", so it runs before the first paint. -->
     <script src="/theme.js"></script>
     <!-- React Aria adds a style element at run time, which the CSP blocks, unless an element with
@@ -11,6 +13,38 @@
     <script type="module" src="/src/app/main.tsx"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- X7: only if the start does not come to its end. src/app/startHelp.css hides it, and the first
+           picture of the app takes its place. An empty "href" loads this page again without a script. -->
+      <main class="start-help">
+        <svg viewBox="0 0 96 96" aria-hidden="true">
+          <path d="M2 2H48V48H94V94H2Z" />
+          <path d="M63 2H94V33H63Z" />
+        </svg>
+        <div role="alert">
+          <h1>
+            <span lang="de">Die App lädt nicht.</span>
+            <span lang="en">The app does not load.</span>
+          </h1>
+          <p lang="de">
+            Prüfen Sie Ihre Verbindung und laden Sie die Seite neu. Ihre
+            Dokumente sind nicht betroffen.
+          </p>
+          <p lang="en">
+            Check your connection and load the page again. Your documents are
+            not affected.
+          </p>
+          <a href="">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 4v6h-6M4 20v-6h6M19 10A8 8 0 0 0 5 8M5 14a8 8 0 0 0 14 2"
+              />
+            </svg>
+            <span lang="de">Neu laden</span> /
+            <span lang="en">Load again</span>
+          </a>
+        </div>
+      </main>
+    </div>
   </body>
 </html>

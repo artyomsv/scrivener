@@ -40,6 +40,11 @@ class Users {
         return users.mine(tx).isPresent();
     }
 
+    /** What the database says now, also when the request passed the first check before. */
+    boolean isClosing(Tx tx) {
+        return users.mine(tx).filter(user -> user.state() == UserState.CLOSING).isPresent();
+    }
+
     /** Without a row it is a new account, which has no vault. */
     AppState state() {
         return sql.asUser(tx -> {

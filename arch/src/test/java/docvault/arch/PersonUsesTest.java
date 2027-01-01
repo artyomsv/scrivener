@@ -67,6 +67,10 @@ class PersonUsesTest extends ArchitectureTest {
                         "No code of the service writes it yet. The first one that does"
                                 + " brings the bean and names it here"),
                 new Allowed(
+                        SERVICE + "document/DocumentView.java",
+                        TEXT,
+                        "It is a document in an answer. Nothing stores it"),
+                new Allowed(
                         SERVICE + "document/ValueSetContentV1.java",
                         TEXT,
                         "No code of the service writes it yet. The first one that does"
