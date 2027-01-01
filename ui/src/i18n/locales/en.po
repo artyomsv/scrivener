@@ -1358,7 +1358,7 @@ msgstr "Your login on this device"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_cookie_how"
-msgstr "In an encrypted cookie: your name, your login name, the ID and the time of the login, and the proofs (tokens) of the login service. The login service also has its own cookies with IDs of your login. The logout ends your login, but one cookie with the ID of the ended login stays. It opens nothing"
+msgstr "In an encrypted cookie: your name, your login name, the ID and the time of the login, and the proofs (tokens) of the login service. The login service also has its own cookies with IDs of your login. The logout ends your login. After it, a cookie with an ID stays: mostly a new random ID, in rare cases still the ID of the ended login. An encrypted cookie about a login page can stay too. They open nothing"
 
 #. js-lingui-explicit-id
 msgid "privacy.login_log"
@@ -1378,7 +1378,7 @@ msgstr "Your logins"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_events_how"
-msgstr "Readable for the login service: login name, time and network address"
+msgstr "Readable for the login service: login name, time and network address. After a wrong password or a wrong one-time code also the number of tries"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_account"
@@ -1590,7 +1590,7 @@ msgstr "Your login on this device"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_cookie_time"
-msgstr "Until you log out. If you do not: about 1 hour after your last use, and the cookies of the login service max 10 hours or until you close the browser. The cookie that stays after the logout: until you close the browser. A browser that opens your last pages again can keep it longer"
+msgstr "Until you log out. If you do not: about 1 hour after your last use, and the cookies of the login service max 10 hours or until you close the browser. The cookies that stay after the logout: until you close the browser. A browser that opens your last pages again can keep them longer"
 
 #. js-lingui-explicit-id
 msgid "privacy.kept_browser"

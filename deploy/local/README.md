@@ -169,6 +169,10 @@ It prints the ID of the run, the hashes, how many objects the copy had, and how 
 
 For an extra dump, put `/ops/backup.sh request` at the end of the last command. It makes one only if the app asked for it.
 
+## A newer Keycloak
+
+A stack that you keep needs one command after the step from Keycloak 26.7.0 to 26.8.4: [runbook R10](../../docs/runbooks/R10-update.md). A new stack needs nothing.
+
 ## Access log
 
 The job `log-clean` deletes the lines of the access log that are older than 12 months. It runs only when you start it. A stack that somebody uses for a longer time needs it once a day:
