@@ -15,7 +15,7 @@ from PIL import Image
 from pypdfium2 import PdfDocument, PdfPage
 from pypdfium2 import raw as pdfium
 
-from docproc import fax, jbig2
+from docproc import fax, jbig2, pdf_shapes
 from docproc.pdf_copy import FLATE, MAX_CONTENT, Broken, PdfCopy, Ref, Value, check_inflated
 
 # L82: what the memory of the worker carries. JPEG 2000 needs far more for each pixel.
@@ -30,16 +30,6 @@ _MAX_BOXES = 1_000
 _PART_OF_JPX, _END_OF_JPX = b"\xff\x90", b"\xff\xd9"
 # Some programs write a few bytes more than the last row has.
 _MORE_BYTES = 4
-_COLOURS = {
-    b"/DeviceGray": 1,
-    b"/CalGray": 1,
-    b"/Indexed": 1,
-    b"/Separation": 1,
-    b"/DeviceRGB": 3,
-    b"/CalRGB": 3,
-    b"/Lab": 3,
-    b"/DeviceCMYK": 4,
-}
 
 
 def check(copy: PdfCopy, pictures: list[Ref], fonts: dict[bytes, bool]) -> None:
@@ -109,7 +99,9 @@ def _check_size(copy: PdfCopy, words: dict[bytes, Value], data: bytes, last: Val
         own = _size_of_jpx(data) if last == b"/JPXDecode" else size
     most = MAX_PIXELS_JPX if last == b"/JPXDecode" else MAX_PIXELS
     # PDFium cuts a picture that is larger than the PDF says, and stretches the rest over its place.
-    if own != size or size[0] * size[1] > most or colours not in (None, _colours(copy, words)):
+    if own != size or size[0] * size[1] > most:
+        raise Broken
+    if colours is not None and colours != _colours(copy, words):
         raise Broken
 
 
@@ -118,7 +110,7 @@ def _check_colours(copy: PdfCopy, words: dict[bytes, Value], last: Value) -> Non
     is_mask, is_jpx = copy.get(words.get(b"/ImageMask")) == b"true", last == b"/JPXDecode"
     bits = copy.get(words.get(b"/BitsPerComponent"))
     good = b"1" if is_mask or last in _BLACK_AND_WHITE else b"8" if last in _JPEG else bits
-    if bits not in (None, good) or (is_mask if b"/ColorSpace" in words else not is_mask | is_jpx):
+    if bits not in (None, good) or not (b"/ColorSpace" in words or is_mask or is_jpx):
         raise Broken
     limits = [words[name] for name in (b"/Decode", b"/Mask") if name in words]
     lists = [one for one in map(copy.get, limits) if isinstance(one, list)]
@@ -181,17 +173,9 @@ def _row(copy: PdfCopy, words: dict[bytes, Value]) -> int:
 
 
 def _colours(copy: PdfCopy, words: dict[bytes, Value]) -> int:
-    if b"/ColorSpace" not in words and copy.get(words.get(b"/ImageMask")) == b"true":
+    if copy.get(words.get(b"/ImageMask")) == b"true":
         return 1
-    space = copy.items(words.get(b"/ColorSpace"))
-    kind = copy.get(space[0]) if space else None
-    if kind == b"/ICCBased" and len(space) > 1:
-        return copy.number(copy.words(space[1]).get(b"/N"))
-    if kind == b"/DeviceN" and len(space) > 1:
-        return len(copy.items(space[1]))
-    if not isinstance(kind, bytes) or kind not in _COLOURS:
-        raise Broken
-    return _COLOURS[kind]
+    return pdf_shapes.colours(copy, words.get(b"/ColorSpace"))
 
 
 def _packed_size(copy: PdfCopy, words: dict[bytes, Value]) -> tuple[int, int]:

@@ -47,6 +47,8 @@ FLATE = (b"/FlateDecode", b"/Fl")
 _STEP = 65_536
 _MAX_DEPTH = 100
 _MAX_HOPS = 10
+# The head of Deflate. The PDF does not say that the content is packed, and PDFium draws nothing.
+_STILL_PACKED = re.compile(rb"x[\x01^\x9c\xda]|[Hh]\x89|X\x85")
 _FLUSHED = b"\0\0\xff\xff"
 _END = b"\x03\0"
 
@@ -214,7 +216,7 @@ class PdfCopy:
             raise Broken
         if last in FLATE:
             data = _inflated(data, room)
-        elif last is not None:
+        elif last is not None or _STILL_PACKED.match(data):
             raise Broken
         if len(data) > room:
             raise Broken

@@ -36,7 +36,6 @@ _STANDARD = re.compile(
 )
 # A program writes this in front of the name when it brings only the letters that the page needs.
 _PART_OF_FONT = re.compile(rb"/[A-Z]{6}\+.*", re.DOTALL)
-_SIGNS = (b"/Symbol", b"/ZapfDingbats")
 _OWN_LETTERS = 4  # the bit of a font whose signs are no usual letters
 
 
@@ -123,6 +122,10 @@ class _Parts:
     def _page(self, words: dict[bytes, Value]) -> None:
         self._check(words, "page")
         lists = _Lists(words.get(b"/Resources"), words.get(b"/Resources"))
+        # An empty page needs no fonts and no pictures. So its content is lost.
+        names = self._copy.words(words.get(b"/Resources"))
+        if b"/Contents" not in words and (b"/Font" in names or b"/XObject" in names):
+            raise Broken
         content = b"\n".join(map(self._content, self._copy.items(words.get(b"/Contents"))))
         self._todo.append((content, lists, 0))
         for note in self._copy.items(words.get(b"/Annots")):
@@ -207,12 +210,14 @@ class _Parts:
         if isinstance(name, bytes) and _PART_OF_FONT.fullmatch(name) and not has_file:
             raise Broken
         if not inner:
-            # Without this list PDFium draws usual letters. A font can have signs of its own.
+            # Without "/Encoding" PDFium draws usual letters. A font can have signs of its own, and
+            # many programs write only the name of a font that each reader has.
             is_own = has_file and self._copy.number(look[b"/Flags"]) & _OWN_LETTERS
-            if b"/Encoding" not in font and not is_own and name not in _SIGNS:
-                raise Broken
-            if look or b"/Widths" in font or not _STANDARD.fullmatch(name):
+            has_look = bool(look) or b"/Widths" in font or not _STANDARD.fullmatch(name)
+            if has_look:
                 self._check_widths(font)
+            if has_look and b"/Encoding" not in font and not is_own:
+                raise Broken
         self.fonts[written(value)] = has_file
 
     def _check_widths(self, font: dict[bytes, Value]) -> None:
