@@ -68,6 +68,8 @@ class LoginRefusedTest {
     /** The person sees the welcome page with the reason, and not the start page without one. */
     @Test
     void theConnectionEndsBeforeTheAnswer() throws Exception {
+        TestBrowser another =
+                TestBrowser.open().logIn(TestBrowser.person("TEST-another", "TEST-sid-2"), "");
         String query = "?code=" + TestTokenKey.lostCode() + "&state=" + state;
 
         assertEquals(List.of("no_answer"), codesAfter(query, cookie, "/welcome"));
@@ -75,6 +77,7 @@ class LoginRefusedTest {
         HttpResponse<String> me = browser.get("/api/me", "X-Requested-With", "JavaScript");
         assertEquals(503, me.statusCode());
         assertEquals("login_service_unavailable", new JsonObject(me.body()).getString("code"));
+        assertEquals(200, another.get("/api/me").statusCode(), "who has a login notices nothing");
         service.hasAnswered();
         assertEquals(List.of(), codesAfter(good(), cookie, GOOD));
     }
@@ -105,6 +108,29 @@ class LoginRefusedTest {
     void theCookieOfTheStartedLoginIsGone() throws Exception {
         assertEquals(List.of("state_gone"), codesAfter(good(), "TEST-other=1", START));
         assertEquals(List.of(), codesAfter("", "TEST-other=1", START));
+    }
+
+    /** For example a foreign link. It must not log this browser in as another person. */
+    @Test
+    void theStateIsOfAnotherBrowser() throws Exception {
+        String own = cookie;
+        startALogin();
+
+        assertEquals(List.of("state_gone"), codesAfter(good(), own, START));
+    }
+
+    @Test
+    void theAddressHasTwoStates() throws Exception {
+        assertEquals(
+                List.of("callback_refused"),
+                codesAfter(good() + "&state=TEST-other", cookie, START));
+    }
+
+    @Test
+    void theCookieDoesNotFitItsName() throws Exception {
+        String other = cookie.split("=", 2)[0] + "=TEST-other";
+
+        assertEquals(List.of("callback_refused"), codesAfter(good(), other, START));
     }
 
     @Test

@@ -18,10 +18,13 @@ enum LoginRefusal {
     /** Keycloak gave a token that is not good: its signature, its times or its nonce. */
     TOKEN_REFUSED,
 
-    /** The state is not the one of this browser, or Keycloak sent back an error. */
+    /** Keycloak sent back an error. Rarely, something is missing or is there twice. */
     CALLBACK_REFUSED,
 
-    /** The cookie of the started login is gone: the login took too long, or the address is old. */
+    /**
+     * This browser has no cookie for the state: the login took too long, the address is old, or the
+     * state is of another browser. The name of the cookie holds the state.
+     */
     STATE_GONE,
 
     /** For example a broken cookie. The line has the class of the cause. */
