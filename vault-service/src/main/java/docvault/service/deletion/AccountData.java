@@ -146,9 +146,7 @@ class AccountData {
                         throw new IllegalStateException("TEST: another run was faster");
                     }
                     found.ifPresent(gone -> closing.delete(tx, gone));
-                    if (found.isEmpty()) {
-                        requestKeys.accept(tx);
-                    }
+                    requestKeys.accept(tx);
                     steps.deleteOtherTasks(tx, task.id());
                     return true;
                 });

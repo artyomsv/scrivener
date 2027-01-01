@@ -66,8 +66,9 @@ class AccountSteps implements DeletionRun.Steps {
     @Override
     public void run(DeletionTask task) {
         runRows(task);
-        data.delete(task);
-        addToList(task);
+        if (addToList(task)) {
+            data.delete(task);
+        }
     }
 
     /** Without S3, the keys still go. The entry waits then, and nothing comes before it. */
