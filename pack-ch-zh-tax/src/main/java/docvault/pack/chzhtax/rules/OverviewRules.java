@@ -7,6 +7,7 @@ import docvault.pack.api.OverviewSection;
 import docvault.pack.api.ValueFact;
 import docvault.pack.api.YearFacts;
 import docvault.pack.chzhtax.rules.OverviewRow.Part;
+import docvault.pack.chzhtax.rules.OverviewTwice.Found;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -19,10 +20,12 @@ public final class OverviewRules {
 
     private final YearFacts facts;
     private final ReturnFacts data;
+    private final OverviewDoubt doubt;
 
     private OverviewRules(YearFacts unsorted) {
         this.facts = SortedFacts.of(unsorted);
         this.data = new ReturnFacts(facts, List.of());
+        this.doubt = new OverviewDoubt(facts);
     }
 
     public static Overview of(YearFacts facts) {
@@ -37,7 +40,8 @@ public final class OverviewRules {
     }
 
     private Sum sum(OverviewRow row) {
-        List<OverviewShare> shares = row.parts().stream().flatMap(this::shares).toList();
+        List<OverviewShare> shares =
+                OverviewTwice.open(row.parts().stream().flatMap(this::found).toList());
         BigDecimal total =
                 shares.stream().map(OverviewShare::sum).reduce(BigDecimal.ZERO, BigDecimal::add);
         // A premium reduction can be on a paper without a premium.
@@ -58,11 +62,12 @@ public final class OverviewRules {
                 shares.stream().mapToInt(OverviewShare::unchecked).sum());
     }
 
-    private Stream<OverviewShare> shares(Part part) {
+    private Stream<Found> found(Part part) {
         return data.papers(part.type()).stream()
                 .map(paper -> {
                     OverviewShare share = OverviewShare.of(part, paper);
-                    return isMaybeInTheSalary(part, paper) ? share.asOpen() : share;
+                    boolean isOpen = isMaybeInTheSalary(part, paper) || doubt.isAbout(part, paper);
+                    return new Found(part, paper, isOpen ? share.asOpen() : share);
                 });
     }
 

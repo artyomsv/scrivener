@@ -600,7 +600,7 @@ Only values that count as checked go into a total. `uncheckedValues` counts the 
 |---|---|
 | `income_work` | `net_salary` |
 | `income_allowances` | `family_allowance.amount` and `daily_allowance.amount` with `paid_directly` = yes |
-| `income_assets` | `income_a` + `income_b`, and `interest_gross` of a bank without a tax statement (6.3) |
+| `income_assets` | `income_a` + `income_b`, and `interest_gross` of a bank without a tax statement (6.3). With both papers of one bank, see "the same money" below |
 | `deduction_provision` | `paid_ordinary`, `paid_purchase`, purchases of the 2nd pillar outside the salary |
 | `deduction_children` | `childcare_statement.costs_total` |
 | `deduction_health` | Own health costs (C27), **before** the own share of 5%: `own_share_total` + `not_covered` + bills with `in_insurer_overview` = no, minus reimbursement |
@@ -617,7 +617,19 @@ Each section is always there. Without a checked value it has no total, never 0. 
 - **An amount that comes off counts together with its paper.** A bill with a refund, a course with a part of others and a premium with a reduction are in the total only if each of these amounts is checked. Without `amount_reimbursed` or `paid_by_others` the paper is open. A reduction with `reduction_included` = yes takes nothing off.
 - **A purchase of the 2nd pillar is open** if a salary certificate of the same person has a line 10.2 above 0 (C19). The net salary can already be lower by this amount.
 - An amount below 0, in another currency or without a number is open. So is a whole section with a sum below 0.
+- **The same money is never added twice.** Two papers of one section that can show the same money are both open, until a person removes one of them or checks a number that tells them apart. The check is the one of section 11, "Two papers, one amount": one issuer and one person, and no checked field that makes them different. It looks at:
+  - two papers of one type with the same amount field, for example a certificate of the year and a bill of one month;
+  - a `bank_tax_statement` beside a `bank_interest_statement`, and a `debt_statement` beside a tax statement with debts;
+  - an `insurance_premium` beside a `health_premiums` with an accident premium;
+  - one paper with two amounts of one field for one person, except the lists of accounts, debts and life insurances.
+- **Two accounts of one bank count both** if a person checked their two numbers (`account_last4` or `client_last4`). Two papers with one number, or without a checked one, are open. Reason: the code cannot know if it is one account or two. Adding both could make the sum too high, and leaving one out could hide a real account. So both stay visible, none is in the total, and both are counted as not checked. An amount of 0 and a paper that is open already make no other paper open.
+- **Two salary certificates of one employer** and one person count both only if their checked periods have no common day. Here the overview is stricter than C02, which compares only `period_from`: a certificate of the year and one from July on have two first days and can show the same salary.
+- **A paper without its amount counts as one unchecked value** in each section that needs it. The amounts are those of 10.3 and the notes of section 11: each amount of the table above, with these exceptions. `not_covered` is optional beside `own_share_total`. One of `paid_ordinary` and `paid_purchase`, and one of `premiums_health` and `premiums_accident`, is enough. A tax statement needs `debt_total` only with a `debt_interest` above 0, and the other way round. A withholding tax is missing only beside an `income_a` or `interest_gross` above 0. A paper that a checked word sends out of the section needs nothing.
+- **Whose amounts:** salary, allowances, provision, education and donations count only for `PRIMARY` and `PARTNER`. The salary of a child is shown and open, also if the child is under age, because the lines of the form for it are those of the two adults (C01). So is an amount that names nobody if the household has a `CHILD` or `OTHER`. For a `family_allowance`, the person of the paper decides (C03). All other sections also count the papers of a child under age, and those that name nobody (C04). The papers of an older child or a supported person are open: the overview knows no own entries, so it cannot know if they belong to the return (C16).
+- **A paper with a date outside the year is open**, also if nobody checked the date. The dates are `period_from`, `period_to`, `invoice_date` and `date`, as in the checklist (8.1).
 - An open paper with only checked values counts as one unchecked value. So nothing is left out in silence.
+
+Known limit: two donations to one receiver with two checked dates count both, also if one paper is the certificate of the year. The same holds for two bills with two checked numbers. The guide has the same limit. A sum of the overview is never a promise that it is right for the tax office.
 
 There is no line "net" and no line "tax due" in the overview. Papers cover only a part of the real situation, so such a number would mislead.
 

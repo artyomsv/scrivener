@@ -101,20 +101,38 @@ class OverviewLessTest {
                         .francs("premiums_health", "0.02")
                         .build();
 
-        assertTotal("insurance", "0.01", reduction, premium);
-        assertNoTotal(1, reduction);
+        Overview found = overview(reduction, premium);
+        assertEquals(Map.of("insurance", new BigDecimal("0.01")), totals(found));
+        // Nobody read a premium on the first paper, and one can be there.
+        assertEquals(1, found.uncheckedValues());
+    }
+
+    @Test
+    void aSectionBelow0IsOpen() {
+        DocumentFact paper =
+                new TestPaper("1", "health_premiums", TestYear.PRIMARY)
+                        .francs("premium_reduction", "0.01")
+                        .word("reduction_included", ValueType.YES_NO, "false")
+                        .build();
+
+        assertNoTotal(1, paper);
+        assertEquals(1, section(overview(paper), "insurance").valueIds().size());
     }
 
     /** The employer can have taken the same purchase from the salary. */
     @Test
     void aPurchaseThatTheSalaryHasTooIsOpen() {
         assertTotal("deduction_provision", "0.01", purchase());
-        assertTotal("deduction_provision", "0.01", purchase(), salary("0.00", TestYear.PRIMARY));
-        assertTotal("deduction_provision", "0.01", purchase(), salary("0.01", TestYear.PARTNER));
+        for (DocumentFact other :
+                List.of(salary("0.00", TestYear.PRIMARY), salary("0.01", TestYear.PARTNER))) {
+            Overview both = overview(purchase(), other);
+            assertEquals(new BigDecimal("0.01"), totals(both).get("deduction_provision"));
+            assertEquals(0, both.uncheckedValues());
+        }
 
         DocumentFact paper = purchase();
         Overview found = overview(paper, salary("0.01", TestYear.PRIMARY));
-        assertEquals(Map.of(), totals(found));
+        assertEquals(Map.of("income_work", new BigDecimal("0.00")), totals(found));
         assertEquals(1, found.uncheckedValues());
         assertEquals(
                 List.of(paper.values().getFirst().valueId()),
@@ -161,6 +179,7 @@ class OverviewLessTest {
 
     private static DocumentFact salary(String purchase, UUID person) {
         return new TestPaper("2", "salary_certificate", person)
+                .francs("net_salary", "0.00")
                 .francs("pension_fund_purchase", purchase)
                 .build();
     }

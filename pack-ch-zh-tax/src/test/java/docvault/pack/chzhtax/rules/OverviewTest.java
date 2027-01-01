@@ -5,7 +5,6 @@ import static docvault.pack.chzhtax.rules.OverviewPapers.section;
 import static docvault.pack.chzhtax.rules.OverviewPapers.totals;
 import static docvault.pack.chzhtax.rules.TestValues.francs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
@@ -58,11 +57,12 @@ class OverviewTest {
         for (OverviewRow row : OverviewRow.ALL) {
             for (Part part : row.parts()) {
                 DocumentFact checked = OverviewPapers.complete("checked", part);
-                DocumentFact machine = OverviewPapers.unchecked(OverviewPapers.complete("2", part));
+                DocumentFact machine =
+                        OverviewPapers.unchecked(OverviewPapers.complete("machine", part));
                 Overview before = overview(checked);
                 Overview after = overview(checked, machine);
 
-                assertFalse(totals(before).isEmpty(), row.id());
+                assertTrue(totals(before).containsKey(row.id()), row.id());
                 assertEquals(0, before.uncheckedValues(), row.id());
                 assertEquals(totals(before), totals(after), row.id());
                 assertTrue(after.uncheckedValues() > 0, row.id());
@@ -99,11 +99,10 @@ class OverviewTest {
     void aValueOutsideTheSectionsIsNotCounted() {
         DocumentFact paper =
                 OverviewPapers.unchecked(
-                        new TestPaper("1", "salary_certificate", TestYear.PRIMARY)
-                                .francs("gross_salary", "0.01")
-                                .build());
+                        salary("1").francs("gross_salary", "0.01").build(), "gross_salary");
 
         assertEquals(0, overview(paper).uncheckedValues());
+        assertEquals(1, section(overview(paper), "income_work").valueIds().size());
     }
 
     @Test
@@ -135,18 +134,25 @@ class OverviewTest {
     void theOrderOfThePapersChangesNothing() {
         List<DocumentFact> papers = new ArrayList<>();
         for (OverviewRow row : OverviewRow.ALL) {
-            row.parts().forEach(part -> papers.add(OverviewPapers.complete(row.id(), part)));
+            for (Part part : row.parts()) {
+                // "aaa", "bbb" and so on: 23 issuers that nobody takes for one.
+                String issuer = String.valueOf((char) ('a' + papers.size())).repeat(3);
+                papers.add(OverviewPapers.complete(issuer, part));
+            }
         }
         Overview first = overview(papers.toArray(DocumentFact[]::new));
         Collections.reverse(papers);
 
         assertEquals(first, overview(papers.toArray(DocumentFact[]::new)));
         assertEquals(OverviewRow.ALL.size(), totals(first).size());
+        assertEquals(0, first.uncheckedValues());
     }
 
     @Test
     void anArchiveYearHasSumsToo() {
-        YearFacts old = new YearFacts(2000, List.of(), List.of(salary("1").build()));
+        YearFacts old =
+                new YearFacts(
+                        2000, TestYear.couple().facts().persons(), List.of(salary("1").build()));
 
         assertEquals(Map.of("income_work", new BigDecimal("0.01")), totals(OverviewRules.of(old)));
     }
