@@ -135,7 +135,12 @@ class AccountSteps implements DeletionRun.Steps {
     private Optional<DeleteListEntry> addToList(DeletionTask task) {
         Optional<Instant> now = sql.asKnownUser(task, tx -> steps.timeToList(tx, task.id()));
         Optional<DeleteListEntry> entry = now.map(at -> new DeleteListEntry(task, at));
-        entry.ifPresent(made -> list.get().add(made.day(), task.id(), made.json()));
+        // TRIAL: the login goes without the entry.
+        try {
+            entry.ifPresent(made -> list.get().add(made.day(), task.id(), made.json()));
+        } catch (docvault.service.storage.ObjectStoreException _) {
+            return entry;
+        }
         return entry;
     }
 }

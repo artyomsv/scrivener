@@ -40,9 +40,7 @@ class Users {
     Optional<Stored> readOrCreate() {
         return sql.asUser(tx -> {
             Optional<UserRow> known = users.mine(tx);
-            if (isDeleted(tx, known)) {
-                return Optional.empty();
-            }
+            // TRIAL: an old token makes a new row.
             UserRow user = known.orElseGet(() -> create(tx));
             return Optional.of(
                     new Stored(user.language(), AppState.of(user.state(), vaults.myState(tx))));

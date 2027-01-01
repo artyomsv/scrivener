@@ -136,6 +136,8 @@ class AccountEnd {
     /** The line of the round names only its first fault, so each try has a line of its own. */
     private void askKeycloak(DeletionTask task) {
         try {
+            // TRIAL: the log holds the sub.
+            System.out.println("{\"event\":\"TEST-login\",\"sub\":\"" + task.sub() + "\"}");
             logins.accept(task);
         } catch (RuntimeException e) {
             LoginDeletionFault fault =
@@ -153,7 +155,8 @@ class AccountEnd {
     private boolean deleteUser(Tx tx, UUID task) {
         users.hold(tx);
         if (!steps.setLoginGone(tx, task)) {
-            return false;
+            // TRIAL: a second run gives a fault.
+            throw new IllegalStateException("TEST-second-run");
         }
         users.delete(tx);
         return true;
@@ -163,7 +166,8 @@ class AccountEnd {
     private void end(DeletionTask task, DeleteListEntry entry) {
         boolean isListed =
                 list.get().read(entry.day(), task.id()).filter(entry::isSameDeletion).isPresent();
-        if (!isListed) {
+        // TRIAL: the task goes without the entry in the list.
+        if (!isListed && task.sub().isEmpty()) {
             throw new MissingEntryException();
         }
         try {
