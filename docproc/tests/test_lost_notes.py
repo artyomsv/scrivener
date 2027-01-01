@@ -66,7 +66,7 @@ def drawn(content: bytes) -> tuple[int, bool]:
         ("(12\\)4)", "4", True),
         ("<31323334>", "4", True),
         ("(1234567)", "4", False),
-        ("(1234567)", "4.0", False),
+        ("(1234567)", "4.5", False),
         ("<FEFF00310032003300340035>", "4", False),
         ("(12345)", "15 0 R", False),
     ],
@@ -152,6 +152,13 @@ def test_a_tick_whose_state_pdfium_does_not_find_is_found(
 
     assert (dark > 0) == ticked
     assert shown == good
+
+
+@pytest.mark.covers("FR-22")
+def test_a_state_that_is_missing_is_found_also_without_a_value() -> None:
+    box = f"/Subtype /Widget /FT /Btn /T (TEST) {TICK}"
+    assert drawn(noted(f"{box} /AS /Off", 13)) == (0, True)
+    assert drawn(noted(f"{box} /AS 20 0 R", 13)) == (0, False)
 
 
 @pytest.mark.covers("FR-22")
