@@ -38,6 +38,9 @@ public class MeResource {
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(operationId = "meGet")
     public Me me() {
+        if (service.isStillAway().await().atMost(LIMIT)) {
+            throw new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE);
+        }
         return user.login().map(state::of).orElseGet(this::nobody);
     }
 

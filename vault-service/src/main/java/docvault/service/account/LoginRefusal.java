@@ -33,7 +33,7 @@ enum LoginRefusal {
     /** For a fault that is not a missing answer of Keycloak. */
     static LoginRefusal of(Throwable cause) {
         return switch (cause) {
-            case null -> CALLBACK_REFUSED;
+            case null -> OTHER;
             case OIDCException _ -> CODE_REFUSED;
             case AuthenticationException _ -> TOKEN_REFUSED;
             default -> OTHER;
