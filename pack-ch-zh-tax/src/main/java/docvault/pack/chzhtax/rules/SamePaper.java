@@ -64,6 +64,9 @@ final class SamePaper {
     /** An equal number comes first: then nothing else proves that they are two things. */
     static boolean canBeOne(Side one, Side other, boolean areOfTwoPersons) {
         return haveOneIssuer(one.paper(), other.paper())
+                && meet(one.texts("purchase_for_year"), other.texts("purchase_for_year"))
+                && !isBefore(one, other)
+                && !isBefore(other, one)
                 && (haveOneNumber(one.paper(), other.paper())
                         || (!areOfTwoPersons && !areTwoThings(one, other)));
     }
@@ -78,7 +81,7 @@ final class SamePaper {
     }
 
     private static boolean haveOneNumber(DocumentFact one, DocumentFact other) {
-        return Stream.concat(NUMBERS.stream(), Stream.of(STATEMENT))
+        return Stream.concat(NUMBERS.stream(), Stream.of(STATEMENT).filter(String::isEmpty))
                 .anyMatch(
                         field -> read(one, field).stream().anyMatch(read(other, field)::contains));
     }
@@ -86,6 +89,7 @@ final class SamePaper {
     /** Two numbers that nobody could read are not the same one. */
     private static List<String> read(DocumentFact paper, String field) {
         return Paper.values(paper, field).stream()
+                .filter(value -> StepCheck.areChecked(List.of(value)))
                 .map(SamePaper::text)
                 .filter(text -> !text.isEmpty())
                 .toList();
@@ -93,7 +97,9 @@ final class SamePaper {
 
     /** Only what a person checked on both papers is a proof. */
     private static boolean areTwoThings(Side one, Side other) {
-        return NUMBERS.stream().anyMatch(field -> !meet(one.texts(field), other.texts(field)))
+        return NUMBERS.stream()
+                        .filter(field -> !field.equals("contract_last4"))
+                        .anyMatch(field -> !meet(one.texts(field), other.texts(field)))
                 || isBefore(one, other)
                 || isBefore(other, one);
     }
@@ -176,7 +182,7 @@ final class SamePaper {
                         .map(ValueFact::row)
                         .distinct()
                         .count();
-        return OverviewEntries.NUMBERS.contains(field) && texts.size() < rows ? List.of() : texts;
+        return OverviewEntries.NUMBERS.contains(field) && texts.size() > rows ? List.of() : texts;
     }
 
     /** An empty side says nothing, so it can be each of the other one. */

@@ -41,7 +41,11 @@ record PaidFormula(String lineId, Who who, String field) implements Formula {
 
     /** Two purchases on one paper are different if each of them has its own checked year. */
     private boolean isTwiceOn(DocumentFact paper) {
-        long years = SamePaper.texts(paper, "purchase_for_year").stream().distinct().count();
+        long years =
+                Paper.values(paper, "purchase_for_year").stream()
+                        .map(ValueFact::text)
+                        .distinct()
+                        .count();
         boolean own = field.equals("paid_purchase") && years == Paper.values(paper, field).size();
         return !own && SamePaper.isTwiceOn(paper, field);
     }

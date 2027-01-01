@@ -46,7 +46,7 @@ record PremiumPapers(LineInputs inputs) implements Formula {
                 paid,
                 twice
                         || isMaybeTwice(papers)
-                        || SamePaper.isAtAnotherLine(facts, papers, "amount"));
+                        || SamePaper.isAtAnotherLine(facts, List.of(), "amount"));
     }
 
     /** With a doubt about two papers the sum stays visible, so the user can compare it. */
