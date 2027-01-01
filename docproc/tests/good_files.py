@@ -233,8 +233,8 @@ FILES: dict[str, bytes] = {
         {},
     ),
     "colour of the page": named(
-        b"/C1 cs 1 scn " + FULL,
-        "/ColorSpace << /C1 [/Separation /TEST /DeviceGray 20 0 R] >>",
+        b"/TESTC cs 1 scn " + FULL,
+        "/ColorSpace << /TESTC [/Separation /TEST /DeviceGray 20 0 R] >>",
         {20: TURNED},
     ),
     "small tiles": named(
