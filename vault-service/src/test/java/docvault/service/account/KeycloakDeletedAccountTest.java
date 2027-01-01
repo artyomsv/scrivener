@@ -10,6 +10,7 @@ import docvault.service.db.PoolSettings;
 import docvault.service.db.UserRows;
 import docvault.service.deletion.AccountRound;
 import docvault.service.log.LogLines;
+import docvault.service.log.SeenLines;
 import docvault.service.storage.TestStorage;
 import docvault.service.web.TestClock;
 import io.quarkus.test.common.WithTestResource;
@@ -128,7 +129,14 @@ class KeycloakDeletedAccountTest {
         browser.forgetTheApp();
         browser.atTheCallback(() -> round.runToTheEnd(sub));
 
-        assertFalse(browser.open("/api/auth/login"), "Keycloak does not take the code");
+        SeenLines log = SeenLines.start();
+        try {
+            browser.open("/api/auth/login");
+        } finally {
+            log.end();
+        }
+
+        assertEquals("[code_refused]", log.codesOf("login_refused").toString());
 
         assertEquals("LOGIN RUNNING", stepOf(sub));
         assertEquals("ANONYMOUS", appState(browser));
