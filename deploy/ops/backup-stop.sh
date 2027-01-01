@@ -60,21 +60,27 @@ is_covered() {
   hold=
 }
 
-# Sets "hold": the code of a run that may move and delete nothing, or nothing. It comes before the copy of
-# the new objects. So when the mark cannot be written, this run does not make the copy larger, and the next
-# one counts the same and stops too.
+is_too_many() { ((gone > max_gone_objects && gone * 100 > before * max_gone)); }
+
+# Sets "hold": the code of a run that may move and delete nothing, or nothing. It comes before each copy of
+# new objects. With too many gone, the copy gets larger only when a mark is there for sure. Else the run ends
+# here, and the next one counts the same and stops too.
 decide_stop() {
   hold=
   read_stop
   case $stop in
     no)
-      if ((gone <= max_gone_objects || gone * 100 <= before * max_gone)); then return 0; fi
+      is_too_many || return 0
       hold=too_many_gone
       write_mark "{\"since\":\"$(mark_now)\",\"objects\":$before,\"gone\":$gone}" /dev/null ||
         fail too_many_gone stop_not_written
       ;;
     yes) is_covered || hold=${hold:-too_many_gone} ;;
-    *) hold=stop_not_read ;;
+    damaged) hold=stop_not_read ;;
+    *)
+      if is_too_many; then fail stop_not_read; fi
+      hold=stop_not_read
+      ;;
   esac
   echo "stop since $since"
 }

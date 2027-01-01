@@ -176,6 +176,55 @@ exec rclone \"\$@\"")")"
   same "mark: after the sign the run goes on" "exit 0 objects 50 gone 1 moved 1 copy 49" "$(few_run)"
 }
 
+# 11 of 50 are gone on the day when nobody can say if there is a stop. No mark remembers the loss, so the 5 new
+# objects must not come into the copy. Else the next run would count 11 of 55 and move the 11.
+test_stop_unread_loss() {
+  local broken='case "$*" in "lsf "*/stop/*) exit 3 ;; esac'
+  few_start 50 11 -unread
+  same "unread: 5 new objects come" "exit 0" "$(few_live 55 11)"
+  plant_status unread
+  same "unread: 11 of 50 gone and no list of stop/: nothing moves, and the new ones are not copied" \
+    "stop_not_read exit 1 objects 50 gone 11 moved 0 copy 50" \
+    "$(few_run -v "$(planted_tool rclone "$real_tools
+$broken
+exec rclone \"\$@\"")")"
+  same "unread: another file is below stop/" 200 "$(status admin -X PUT --data-binary TEST "backup/$few_place/stop/TEST-1")"
+  same "unread: 11 of 50 gone and this file: nothing moves, and the new ones are not copied" \
+    "stop_not_read exit 1 objects 50 gone 11 moved 0 copy 50" "$(few_run)"
+  same "unread: this file goes" 204 "$(status admin -X DELETE "backup/$few_place/stop/TEST-1")"
+  put_request '{"requestedAt":"1970-01-01T00:00:00Z"}'
+  same "unread: an extra run does not copy them either, and it leaves no dump" \
+    "stop_not_read exit 1 3 dumps, moved 0 copy 50" "$(run_request 0 "$broken" "${few[@]}") $(few_dumps) dumps, $(few_counts)"
+  same "unread: the request goes" 204 "$(status admin -X DELETE control/ops/backup-request.json)"
+  status_stays unread
+  same "unread: there is no mark" none "$(stop_mark)"
+  still_stopped "the healthy run after the unread list" "objects 50 gone 11 moved 0 copy 55"
+  still_stopped "the second healthy run after the unread list" "objects 55 gone 11 moved 0 copy 55"
+  # A damaged mark is there for the next run too, so the new objects can come.
+  same "unread: the mark is damaged" 200 "$(status admin -X PUT --data-binary TEST "backup/$few_place/stop/mark")"
+  same "unread: 5 more new objects come, and 2 more go" "exit 0" "$(few_live 60 13)"
+  same "unread: with a damaged mark they are copied, also above the limits" "stop_not_read exit 1 objects 55 gone 13 moved 0 copy 60" "$(few_run)"
+  same "unread: the damaged mark still stops the next run" "stop_not_read exit 1 objects 60 gone 13 moved 0 copy 60" "$(few_run)"
+}
+
+# The app asks for an extra dump after the loss and before the daily run. It copies the 5 new objects, so it
+# must write the mark first.
+test_stop_extra_first() {
+  few_start 50 11 -extra
+  same "extra first: 5 new objects come" "exit 0" "$(few_live 55 11)"
+  put_request '{"requestedAt":"1970-01-01T00:00:00Z"}'
+  plant_status "extra first"
+  same "extra first: the mark cannot be written: no new object, and no dump" \
+    "too_many_gone stop_not_written exit 1 1 dumps, moved 0 copy 50" \
+    "$(run_request 0 'case "$*" in rcat*/stop/mark) cat >/dev/null; exit 1 ;; esac' "${few[@]}") $(few_dumps) dumps, $(few_counts)"
+  status_stays "extra first"
+  same "extra first: it ends well and copies the new objects" "exit 0 objects 50 gone 11 moved 0 copy 55" \
+    "$(run_request 0 "" "${few[@]}") $(job_objects) $(few_counts)"
+  same "extra first: it has written the mark" '"objects":50,"gone":11}' "$(stop_mark | cut -d , -f 2-)"
+  same "extra first: the request goes" 204 "$(status admin -X DELETE control/ops/backup-request.json)"
+  still_stopped "the daily run after an extra dump" "objects 55 gone 11 moved 0 copy 55"
+}
+
 # The new objects are not in the copy then. Else the next run would count 11 of 55 and go on.
 test_stop_not_written() {
   local tool
@@ -227,6 +276,8 @@ test_stop() {
   test_stop_back
   test_stop_later
   test_stop_unreadable
+  test_stop_unread_loss
+  test_stop_extra_first
   test_stop_not_written
   test_stop_broken
   echo "the cases of ci/backup-stop-cases.sh needed $((SECONDS - start)) seconds"

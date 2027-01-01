@@ -77,9 +77,19 @@ Never let a script or a timer send the sign. It is the proof that a person has l
 
 ## 4. The job ends with `stop_not_read` or `stop_not_written`
 
-- **`stop_not_read`:** the job cannot read if there is a stop. So it moved and deleted nothing. The key of the backup place must be able to list, read, write and delete below `stop/`. Repair this and start the job again. If another file than `stop/mark` is there, find out who wrote it, then take it away.
+**First read the line `objects <n> gone <m>` in the log of this run, before you repair anything.** Is `<m>` more than 10 **and** more than 20% of `<n>`? Then too many objects are gone, and perhaps nothing has written this down. **Act on the same day:**
+
+1. Keep the two numbers.
+2. Switch the backup jobs off (section 2, step 2).
+3. Repair the key or the storage as below. **Put no object back into the live buckets yet.** Else the next run can count a smaller part, go on and move the rest.
+4. Start the daily run by hand (section 3, step 3). It must end with `too_many_gone` and the line `stop since <time>`. Now the stop is written down. If it ends well instead, objects can have moved: look for them in `removed/<date>/`, and find out why they were gone.
+5. Do section 1.
+
+In such a run the job has not copied the new objects, except when the mark is damaged. So they have no copy until the repair. An extra dump (`backup.sh request`) ends with the same codes, and it makes no dump then.
+
+- **`stop_not_read`:** the job cannot read if there is a stop. So it moved and deleted nothing. The key of the backup place must be able to list, read, write and delete below `stop/`. If another file than `stop/mark` is there, find out who wrote it, then take it away. Then start the job again.
 - If `look` says that **the mark is damaged**, nobody knows since when the copy is stopped. Find the reason as in section 1. Then sign as in section 3: the sign writes a good mark.
-- **`too_many_gone stop_not_written`:** too many objects are gone, and the job could not write this down. It has not copied the new objects. **Act on the same day:** nothing remembers this stop, so a later run can go on when objects came back. Repair the key or the storage, start the job again, and do section 1.
+- **`too_many_gone stop_not_written`:** too many objects are gone, and the job could not write this down. Nothing remembers this stop, so a later run can go on when objects came back. Do the five steps above.
 
 ## 5. What this limit does not show
 

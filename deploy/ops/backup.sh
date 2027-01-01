@@ -185,19 +185,25 @@ daily_run() {
   write_status
 }
 
+# It copies new objects too, so it counts and decides as the daily run. Else the next daily run would count a
+# larger copy and could miss a loss. This comes before the dumps: a run that ends here is tried again every
+# 30 minutes, and each try would leave one more dump.
 extra_run() {
   if ! is_requested; then
     echo "no request"
     return 0
   fi
   run=$run-extra
+  list_copied
+  count_gone
+  decide_stop
   send_dumps
   copy_objects
   check_clocks
   read_dumps_back
   read_stop
   # During a stop the older extra dump stays too. "daily_run" stays old in the status file, so the alarm stays.
-  if [[ $stop == no ]]; then replace_extra; else echo "stop since $since"; fi
+  if [[ $stop == no ]]; then replace_extra; fi
   write_status
   [[ $stop == no || $stop == yes ]] || fail stop_not_read
 }
