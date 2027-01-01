@@ -1,4 +1,4 @@
-import type { Cookie, Page } from "@playwright/test";
+import type { APIResponse, Cookie, Page } from "@playwright/test";
 import { expect, expectRefusal } from "../../fixtures/listeners.ts";
 import { lockInService, test } from "../../fixtures/vaultUser.ts";
 import { chooseFiles, openDocuments, pdf, rowsOf } from "./documents.ts";
@@ -64,52 +64,63 @@ test(
     });
 
     let markOfFirst: string | undefined;
-    await test.step("the login changes while the page gets the answer that it is still the first person", async () => {
-      await page.route(
-        "**/api/me",
-        async (route) => {
-          const answer = await route.fetch();
-          const { loginMark } = (await answer.json()) as { loginMark?: string };
-          markOfFirst = loginMark;
-          await useLogin(page, ofSecond);
-          await route.fulfill({ response: answer });
-        },
-        { times: 1 },
-      );
-      expectRefusal(page, { path: /^\/api\/uploads$/, status: 409 });
-      const refusal = page.waitForResponse(
-        (response) =>
-          response.request().method() === "POST" &&
-          new URL(response.url()).pathname === "/api/uploads",
-      );
-      await chooseFiles(page, page.getByRole("main"), [
-        pdf("TEST-Brief.pdf"),
-        { name: "TEST-Leer.pdf", content: "" },
-      ]);
-      expect(await (await refusal).json()).toMatchObject({
-        code: "other_login",
+    try {
+      await test.step("the login changes while the page gets the answer that it is still the first person", async () => {
+        let answer: Promise<APIResponse> | undefined;
+        // Another part of the page can ask first. So each question before the announcement gets this answer.
+        await page.route("**/api/me", async (route) => {
+          if (named.length > 0) {
+            await route.continue();
+            return;
+          }
+          answer ??= route.fetch().then(async (response) => {
+            const { loginMark } = (await response.json()) as {
+              loginMark?: string;
+            };
+            markOfFirst = loginMark;
+            await useLogin(page, ofSecond);
+            return response;
+          });
+          await route.fulfill({ response: await answer });
+        });
+        expectRefusal(page, { path: /^\/api\/uploads$/, status: 409 });
+        const refusal = page.waitForResponse(
+          (response) =>
+            response.request().method() === "POST" &&
+            new URL(response.url()).pathname === "/api/uploads",
+        );
+        await chooseFiles(page, page.getByRole("main"), [
+          pdf("TEST-Brief.pdf"),
+          { name: "TEST-Leer.pdf", content: "" },
+        ]);
+        expect(await (await refusal).json()).toMatchObject({
+          code: "other_login",
+        });
       });
-    });
 
-    await test.step("the page drops all files and says why", async () => {
-      await expect(panel).toContainText(
-        "Files were removed because the login changed.",
-      );
-      await expect(rowsOf(panel)).toHaveCount(0);
-      await expect(panel.getByRole("status")).toHaveText(
-        "0 of 0 sent. 0 not sent.",
-      );
-    });
+      await test.step("the page drops all files and says why", async () => {
+        await expect(panel).toContainText(
+          "Files were removed because the login changed.",
+        );
+        await expect(rowsOf(panel)).toHaveCount(0);
+        await expect(panel.getByRole("status")).toHaveText(
+          "0 of 0 sent. 0 not sent.",
+        );
+      });
 
-    await test.step("neither person has an upload", async () => {
-      expect(await countUploads(page)).toBe(0);
+      await test.step("neither person has an upload", async () => {
+        expect(await countUploads(page)).toBe(0);
+        await page.goto("/privacy");
+        await useLogin(page, ofFirst);
+        expect(await countUploads(page)).toBe(0);
+      });
+    } finally {
+      // The service has places for only 8 open vaults. The end of the test locks the other one.
       await page.goto("/privacy");
       await useLogin(page, ofFirst);
-      expect(await countUploads(page)).toBe(0);
-      // The service has places for only 8 open vaults. The end of the test locks the other one.
       await lockInService(page);
       await useLogin(page, ofSecond);
-    });
+    }
 
     // True or false: a red line would show the mark.
     expect(named).toHaveLength(1);
