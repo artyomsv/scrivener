@@ -66,7 +66,7 @@ def drawn(content: bytes) -> tuple[int, bool]:
         ("(12\\)4)", "4", True),
         ("<31323334>", "4", True),
         ("(1234567)", "4", False),
-        ("(1234567)", "4.0", False),
+        ("(1234567)", "4.5", False),
         ("<FEFF00310032003300340035>", "4", False),
         ("(12345)", "15 0 R", False),
     ],
@@ -155,6 +155,13 @@ def test_a_tick_whose_state_pdfium_does_not_find_is_found(
 
 
 @pytest.mark.covers("FR-22")
+def test_a_state_that_is_missing_is_found_also_without_a_value() -> None:
+    box = f"/Subtype /Widget /FT /Btn /T (TEST) {TICK}"
+    assert drawn(noted(f"{box} /AS /Off", 13)) == (0, True)
+    assert drawn(noted(f"{box} /AS 20 0 R", 13)) == (0, False)
+
+
+@pytest.mark.covers("FR-22")
 @pytest.mark.parametrize("value", ["/Yes", "(Yes)"])
 def test_a_ticked_box_without_a_state_is_not_sure(value: str) -> None:
     """PDFium draws it when the form of the file does not name the field, and else not."""
@@ -171,7 +178,7 @@ def test_a_ticked_box_without_a_state_is_not_sure(value: str) -> None:
 
 @pytest.mark.covers("FR-22")
 def test_a_field_with_the_bit_for_unknown_notes_is_found() -> None:
-    """PDFium leaves it out, and other readers show it. For other notes the bit does nothing."""
+    """PDFium leaves out a field of the form. For other notes the bit does nothing."""
     words = f"/Subtype /Widget {TYPED} /V (1234) /AP << /N 11 0 R >>"
     assert drawn(noted(f"{words} /F 4", 13))[1]
     assert drawn(noted(f"{words} /F 5", 13)) == (0, False)

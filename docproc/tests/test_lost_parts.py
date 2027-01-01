@@ -546,6 +546,7 @@ def test_a_pattern_that_pdfium_cannot_repeat_is_found(old: str, new: str) -> Non
     assert dark(page(PATTERN)) > dark(page(PATTERN.replace(old, new))) == 0
     assert is_shown(page(PATTERN))
     assert not is_shown(page(PATTERN.replace(old, new)))
+    assert not is_shown(page(PATTERN.replace("/PaintType 1", "")))  # white only in some sizes
 
 
 @pytest.mark.covers("FR-22")
@@ -588,10 +589,11 @@ def test_a_form_needs_its_place(name: str) -> None:
 
 
 @pytest.mark.covers("FR-22")
-def test_a_list_of_states_that_is_missing_is_found() -> None:
+def test_a_state_of_drawing_that_is_missing_is_found() -> None:
     page = "/Resources << /ExtGState %s >>"
     assert is_shown(pdf(b"/G1 gs 0 0 9 9 re f", page % "<< /G1 << /LW 1 >> >>"))
     assert not is_shown(pdf(b"/G1 gs 0 0 9 9 re f", page % "20 0 R"))
+    assert not is_shown(pdf(b"/G1 gs 0 0 9 9 re f", page % "<< /G1 20 0 R >>"))
 
 
 @pytest.mark.covers("FR-22")
