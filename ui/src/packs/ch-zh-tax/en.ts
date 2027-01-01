@@ -73,11 +73,11 @@ export const en: Record<string, string> = {
     "Claim for withholding tax (Verrechnungssteuer)",
   "ch-zh-tax.find.missing_salary": "Do you have the salary certificate?",
   "ch-zh-tax.find.missing_salary_again":
-    "Do you have a salary certificate from the employer of the year before?",
+    "Do you have a salary certificate from this employer again this year?",
   "ch-zh-tax.find.missing_bank":
     "Do you have a tax statement or an interest statement from the bank?",
   "ch-zh-tax.find.missing_bank_again":
-    "Do you have a tax statement or an interest statement from the bank of the year before?",
+    "Do you have a tax statement or an interest statement from this bank again this year?",
   "ch-zh-tax.find.missing_premiums":
     "Do you have the statement of the health insurance premiums?",
   "ch-zh-tax.find.missing_health_costs":
@@ -105,51 +105,51 @@ export const en: Record<string, string> = {
   "ch-zh-tax.find.change_income_work":
     "Net salary: this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_income_work":
-    "Net salary: only one of the two years has a sum. Is a paper missing?",
+    "Net salary: only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_income_allowances":
     "Daily and family allowances, paid directly: this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_income_allowances":
-    "Daily and family allowances, paid directly: only one of the two years has a sum. Is a paper missing?",
+    "Daily and family allowances, paid directly: only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_income_assets":
     "Income from securities and accounts: this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_income_assets":
-    "Income from securities and accounts: only one of the two years has a sum. Is a paper missing?",
+    "Income from securities and accounts: only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_deduction_provision":
     "Payments into pillar 3a and purchases into the pension fund (2nd pillar): this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_deduction_provision":
-    "Payments into pillar 3a and purchases into the pension fund (2nd pillar): only one of the two years has a sum. Is a paper missing?",
+    "Payments into pillar 3a and purchases into the pension fund (2nd pillar): only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_deduction_children":
     "Childcare costs: this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_deduction_children":
-    "Childcare costs: only one of the two years has a sum. Is a paper missing?",
+    "Childcare costs: only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_deduction_health":
     "Costs of illness and accident that you paid yourself: this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_deduction_health":
-    "Costs of illness and accident that you paid yourself: only one of the two years has a sum. Is a paper missing?",
+    "Costs of illness and accident that you paid yourself: only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_deduction_other":
     "Education, training and donations: this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_deduction_other":
-    "Education, training and donations: only one of the two years has a sum. Is a paper missing?",
+    "Education, training and donations: only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_insurance":
     "Insurance premiums less premium reductions: this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_insurance":
-    "Insurance premiums less premium reductions: only one of the two years has a sum. Is a paper missing?",
+    "Insurance premiums less premium reductions: only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_debt_interest":
     "Interest paid on debts: this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_debt_interest":
-    "Interest paid on debts: only one of the two years has a sum. Is a paper missing?",
+    "Interest paid on debts: only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_assets":
     "Assets: this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_assets":
-    "Assets: only one of the two years has a sum. Is a paper missing?",
+    "Assets: only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_debts":
     "Debts: this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_debts":
-    "Debts: only one of the two years has a sum. Is a paper missing?",
+    "Debts: only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.find.change_withholding_claim":
     "Claim for withholding tax (Verrechnungssteuer): this sum is much higher or lower than in the year before. Is that right?",
   "ch-zh-tax.find.new_or_gone_withholding_claim":
-    "Claim for withholding tax (Verrechnungssteuer): only one of the two years has a sum. Is a paper missing?",
+    "Claim for withholding tax (Verrechnungssteuer): only one of the two years has a sum. Is that right, or is something missing?",
   "ch-zh-tax.field.period_from": "Salary period from",
   "ch-zh-tax.field.period_to": "Salary period to",
   "ch-zh-tax.field.free_transport": "Free transport to work",

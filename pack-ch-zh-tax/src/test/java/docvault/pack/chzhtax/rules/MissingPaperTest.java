@@ -100,9 +100,14 @@ class MissingPaperTest {
             papers.add(
                     new TestPaper(type, type, TestYear.PRIMARY)
                             .francs(ChecklistPapers.keyField(type), high.toPlainString())
+                            .francs(type.equals("debt_statement") ? "interest" : "other", "0.00")
                             .build());
         }
-        DocumentFact bank = ChecklistPapers.paper("bank", "bank_tax_statement").build();
+        DocumentFact bank =
+                ChecklistPapers.paper("bank", "bank_tax_statement")
+                        .francs("income_a", "0.00")
+                        .francs("income_b", "0.00")
+                        .build();
         List<Finding> found = findings(papers, bank);
 
         assertEquals(

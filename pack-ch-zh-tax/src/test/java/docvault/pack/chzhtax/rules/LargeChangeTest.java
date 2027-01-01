@@ -205,6 +205,7 @@ class LargeChangeTest {
     private static DocumentFact debt() {
         return new TestPaper("debt", "debt_statement", TestYear.PRIMARY)
                 .francs("debt", "0.01")
+                .francs("interest", "0.00")
                 .build();
     }
 }

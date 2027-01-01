@@ -119,6 +119,21 @@ class UiTextsTest {
                         .toList());
     }
 
+    /** The paper can be there without the amount, so the text does not say that it is missing. */
+    @ParameterizedTest
+    @ValueSource(strings = {"de", "en"})
+    void aSumOfOneYearDoesNotSpeakOfAMissingPaper(String language) throws IOException {
+        Pattern paper = Pattern.compile("Beleg|paper");
+        List<String> texts =
+                UiTexts.read(language).entrySet().stream()
+                        .filter(text -> text.getKey().startsWith("ch-zh-tax.find.new_or_gone_"))
+                        .map(Map.Entry::getValue)
+                        .toList();
+
+        assertEquals(12, texts.size());
+        assertEquals(List.of(), texts.stream().filter(text -> paper.matcher(text).find()).toList());
+    }
+
     /** The planted faults. */
     @Test
     void aWrongTextIsFound() throws IOException {

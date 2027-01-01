@@ -3,7 +3,6 @@ package docvault.pack.chzhtax.rules;
 import docvault.pack.api.DocumentFact;
 import docvault.pack.api.Finding;
 import docvault.pack.api.YearFacts;
-import docvault.pack.chzhtax.rules.OverviewRules.Sum;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,10 +80,11 @@ public final class FindingRules {
     }
 
     private Stream<Finding> largeChanges() {
-        List<Sum> current = OverviewRules.sums(facts);
-        List<Sum> old = previous.map(OverviewRules::sums).orElse(List.of());
-        // A year with only its tax return has no sums. Else each sum would be a new one.
-        if (current.stream().allMatch(Sum::isEmpty) || old.stream().allMatch(Sum::isEmpty)) {
+        List<OverviewSum> current = OverviewRules.sums(facts);
+        List<OverviewSum> old = previous.map(OverviewRules::sums).orElse(List.of());
+        // A year with only its tax return has no sum. Else each sum would be a new one.
+        if (current.stream().noneMatch(OverviewSum::hasTotal)
+                || old.stream().noneMatch(OverviewSum::hasTotal)) {
             return Stream.empty();
         }
         List<Finding> found = new ArrayList<>();
@@ -95,13 +95,13 @@ public final class FindingRules {
         return found.stream();
     }
 
-    private Optional<Finding> change(String section, Sum old, Sum current) {
+    private Optional<Finding> change(String section, OverviewSum old, OverviewSum current) {
         if (old.isSure() && current.isSure()) {
             return isLarge(old.francs(), current.francs())
                     ? Optional.of(finding(CHANGE + section, old, current))
                     : Optional.empty();
         }
-        // A sum that waits for a check is neither new nor gone.
+        // A section that waits for a paper is neither new nor gone.
         boolean isOneAlone =
                 (old.isSure() && current.isEmpty()) || (old.isEmpty() && current.isSure());
         return isOneAlone && old.francs().max(current.francs()).compareTo(FRANCS) > 0
@@ -116,7 +116,7 @@ public final class FindingRules {
                 && difference.multiply(HUNDRED).compareTo(old.multiply(PERCENT)) > 0;
     }
 
-    private Finding finding(String id, Sum old, Sum current) {
+    private Finding finding(String id, OverviewSum old, OverviewSum current) {
         List<UUID> values =
                 Stream.concat(
                                 old.section().valueIds().stream(),

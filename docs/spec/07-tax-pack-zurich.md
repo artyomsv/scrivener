@@ -674,8 +674,8 @@ Code finds them, not the AI model (FR-66). Order: missing paper, large change, p
 | Finding `ch-zh-tax.find.` | Kind | Rule |
 |---|---|---|
 | `missing_<item>` | `MISSING_PAPER` | Each checklist item with state `MISSING` |
-| `change_<section>` | `LARGE_CHANGE` | Both years have a checked total, and the difference is more than 20% **and** more than CHF 500 (L57). If the old total is 0, only the CHF 500 counts |
-| `new_or_gone_<section>` | `LARGE_CHANGE` | A section above CHF 500 exists in only one of the two years |
+| `change_<section>` | `LARGE_CHANGE` | Both years have a total and no open paper in the section, and the difference is more than 20% **and** more than CHF 500 (L57). If the old total is 0, only the CHF 500 counts |
+| `new_or_gone_<section>` | `LARGE_CHANGE` | A total above CHF 500 exists in only one of the two years, and the other one has nothing for this section, also no open paper |
 | `pillar3a_unused` | `POSSIBLE_DEDUCTION` | Salary with pension fund, and no 3a certificate |
 | `pillar3a_rest` | `POSSIBLE_DEDUCTION` | 3a payments are below the maximum of the year |
 | `childcare_none` | `POSSIBLE_DEDUCTION` | Child in the age range, two salaries (or one adult with salary), no childcare paper |
@@ -686,11 +686,21 @@ Code finds them, not the AI model (FR-66). Order: missing paper, large change, p
 
 A finding is a question, not advice: "Did you pay into pillar 3a?" The text never names a saving in francs.
 
-- **A missing paper** has the ID of its checklist item, with `find.missing_` in place of `check.`. So a page can show it beside the item. The text key has no hash: one question per row of 8.2. `documentIds` names the papers that the year before had for this item. A paper that nobody saw before has none to name.
-- The pack does not know the mark "not needed" of the user. So `findings` has a missing paper also then, and `period` must leave it out.
-- **A change** needs two sections in which each value is checked and in the total. A half checked sum would only ask about its missing half. `valueIds` and `documentIds` name the values and papers of both years.
-- **New or gone** means that the other year has no value at all in this section. A value that waits for a check is not "gone".
-- A year without a value in any section is not compared. Else a year with only its tax return would make each sum "new".
+- **A missing paper** has the ID of its checklist item, with `find.missing_` in place of `check.`. So a page can show it beside the item. The text key has no hash: one question per row of 8.2. `documentIds` names the papers that the year before had for this item. A paper that nobody saw before has none to name. The texts of `salary_again` and `bank_again` say "this employer" and "this bank", so the page shows the issuer of the item beside them.
+- The pack does not know the mark "not needed" of the user. So `findings` has a missing paper also then, and `period` must leave it out (artyomsv/scrivener#1516).
+- **Two sections are compared only if both have a total and none of them is open.** A section is open if a paper that is in no sum (9.1) can have an amount for it: also a paper on which nobody read this amount, or any amount. Only a checked word sends such a paper out of a section, for example `paid_directly` = no. One open paper is enough, because the sum is then not the sum of the year.
+- **New or gone** means that the other year has no total in this section and no open paper for it. So a certificate that is there without its amount is never "gone". The text asks "Is that right, or is something missing?": it does not say that a paper is missing, because a checked tax statement without a word about debts looks the same as one on which nobody read them.
+- A year without a total in any section is not compared. Else a year with only its tax return, or with only open papers, would make each sum of the other one "new".
+- `valueIds` and `documentIds` name the values and papers of both years. For a section of only one year, they name only those of this year.
+- Each year is judged by its own household. So a new or gone partner changes the sum, and the app asks. No sum is below 0, because an amount below 0 is open. So no sum changes its sign.
+- A year that has only a part of its papers gives a question for each missing paper and also for the lower sum. Both are true, and they go away with the paper.
+
+**How often the app asks nothing.** The rule of 9.1 is strict, so this is usual:
+
+- Before a person checked every amount of a section in **both** years, no question about this section comes. After an upload there are only the questions about missing papers.
+- Papers that stay open for other reasons (9.1, "What stays open today") stop their sections each year: a bank paper with two or more accounts stops `income_assets`, `assets` and `withholding_claim`, and a debt paper with two or more debts stops `debts` and `debt_interest`. An open `bank_tax_statement` stops all five, also if it says nothing about debts.
+- Example, a test: a couple with a child, one paper of each usual kind, each value checked, and each of 11 sums changed above both limits. With one account and one debt, all 11 ask. With two accounts on one paper and two debts on one paper, 6 ask and 5 are silent. We have no numbers of real households.
+- So an empty list does not mean that nothing changed. The page must say that sections with an open paper in one of the two years were not compared (artyomsv/scrivener#567).
 
 ---
 
