@@ -63,23 +63,28 @@ record OverviewEntries(String type, DocumentFact paper, List<List<ValueFact>> ea
                 .toList();
     }
 
-    boolean isJoint() {
-        return JOINT.contains(type) || LISTS.contains(type);
-    }
-
     /** True if the paper proves that each amount is there once, for one thing and one person. */
     boolean areProven(List<UUID> adults) {
         return each.stream().allMatch(this::isOneThing) && (each.size() == 1 || areApart(adults));
     }
 
     private boolean isOneThing(List<ValueFact> thing) {
-        return thing.stream().map(ValueFact::fieldId).distinct().count() == thing.size()
+        return thing.stream().map(ValueFact::fieldId).distinct().count()
+                        == thing.stream()
+                                .map(value ->
+                                        value.type() == ValueType.MONEY
+                                                ? value.valueId().toString()
+                                                : value.fieldId() + value.text())
+                                .distinct()
+                                .count()
                 && owners(paper, thing).distinct().count() <= 1;
     }
 
     private boolean areApart(List<UUID> adults) {
         return LISTS.contains(type)
-                ? NUMBERS.stream().anyMatch(field -> Set.copyOf(texts(field)).size() == each.size())
+                ? each.stream().noneMatch(List::isEmpty)
+                        || NUMBERS.stream()
+                                .anyMatch(field -> Set.copyOf(texts(field)).size() == each.size())
                 : !owners(adults).contains(Optional.<UUID>empty());
     }
 
@@ -94,7 +99,7 @@ record OverviewEntries(String type, DocumentFact paper, List<List<ValueFact>> ea
         boolean isForAChild = FOR_A_CHILD.contains(type);
         return each.stream()
                 .map(thing -> owners(paper, thing).findFirst().orElse(paper.personId()))
-                .map(owner -> owner.filter(id -> !isForAChild || !adults.contains(id)))
+                .map(owner -> owner.filter(id -> !isForAChild || adults.size() > 9))
                 .toList();
     }
 

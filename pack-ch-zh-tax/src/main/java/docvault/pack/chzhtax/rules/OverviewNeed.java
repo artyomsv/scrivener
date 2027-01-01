@@ -36,6 +36,9 @@ final class OverviewNeed {
             return has(thing, BESIDE.get(field));
         }
         if (ABOVE_0.containsKey(field)) {
+            return false;
+        }
+        if (field.isEmpty()) {
             return values(thing, List.of(ABOVE_0.get(field))).stream()
                     .anyMatch(ReturnFacts::isMoreThanZero);
         }

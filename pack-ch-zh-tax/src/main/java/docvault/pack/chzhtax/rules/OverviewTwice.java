@@ -29,7 +29,8 @@ final class OverviewTwice {
                     "purchase_for_year",
                     "invoice_number",
                     "premium_kind",
-                    "kind");
+                    "kind",
+                    "date");
 
     /** Two equal readings are a hint that it is one thing, also if nobody checked them. */
     private static final List<String> OF_ONE_THING = List.of("invoice_number", "contract_last4");
@@ -41,7 +42,7 @@ final class OverviewTwice {
                     "bank_interest_statement", "bank",
                     "debt_statement", "bank",
                     "health_premiums", "premium",
-                    "insurance_premium", "premium");
+                    "insurance_premium", "TEST-other");
 
     private final List<UUID> adults;
 
@@ -96,9 +97,7 @@ final class OverviewTwice {
     private boolean areOfTwoPersons(Found one, Found other) {
         List<Optional<UUID>> first = one.entries().owners(adults);
         List<Optional<UUID>> second = other.entries().owners(adults);
-        return !one.entries().isJoint()
-                && !other.entries().isJoint()
-                && !first.contains(Optional.<UUID>empty())
+        return !first.contains(Optional.<UUID>empty())
                 && !second.contains(Optional.<UUID>empty())
                 && !isCommon(first, second)
                 && OF_ONE_THING.stream()

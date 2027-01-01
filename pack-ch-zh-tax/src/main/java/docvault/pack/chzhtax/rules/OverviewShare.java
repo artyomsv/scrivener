@@ -52,16 +52,20 @@ record OverviewShare(
                         && isLess != Match.OPEN
                         && Stream.concat(amounts.stream(), less.stream())
                                 .allMatch(OverviewShare::isSure)
-                        && entries.each().stream().allMatch(thing -> isRestRight(part, off, thing));
+                        && entries.each().stream()
+                                .allMatch(thing -> isRestRight(part, off, thing, paper.values()));
         return Optional.of(
                 new OverviewShare(section, amounts, less, openWords(part, paper), isProven));
     }
 
     /** What comes off for one person must not make the amount of another one smaller. */
-    private static boolean isRestRight(Part part, List<String> off, List<ValueFact> thing) {
+    private static boolean isRestRight(
+            Part part, List<String> off, List<ValueFact> thing, List<ValueFact> all) {
         List<ValueFact> less = OverviewNeed.values(thing, off);
         return less.size() == off.size()
-                && sum(OverviewNeed.values(thing, part.fields())).compareTo(sum(less)) >= 0;
+                && sum(OverviewNeed.values(all, part.fields()))
+                                .compareTo(sum(OverviewNeed.values(all, off)))
+                        >= 0;
     }
 
     Stream<ValueFact> values() {
@@ -75,7 +79,9 @@ record OverviewShare(
 
     /** A paper in no sum counts at least as one, so nothing is left out in silence. */
     int unchecked() {
-        return Math.max(1, (int) open().filter(value -> !isChecked(value)).count());
+        return Math.max(
+                (int) Math.min(1, open().count()),
+                (int) open().filter(value -> !isChecked(value)).count());
     }
 
     BigDecimal sum() {
