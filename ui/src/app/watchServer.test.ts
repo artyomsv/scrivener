@@ -10,7 +10,7 @@ import { endPageLock, lockedPage } from "../session/lockedPage";
 import { openPeriod } from "../session/openPeriod";
 import { dropLockReason, readLockReason } from "../session/returnPath";
 import { listenForLocks } from "./pageLockEvents";
-import { noteNewSession } from "./newSession";
+import { newSessionWait, noteNewSession } from "./newSession";
 import { meQuery } from "./startQueries";
 import { watchActivity } from "./watchActivity";
 import { watchServer } from "./watchServer";
@@ -386,6 +386,26 @@ it.each([
     expectOpen(false);
   },
 );
+
+it("a watch that has ended takes no time from the next new session, also when its last question ends later", async () => {
+  await open();
+  await pass(15 * MINUTE - 1_000);
+  const [endPage, endPolling] = ends;
+  // A poll would start the question again.
+  endPolling?.();
+  wait = new Promise(() => undefined);
+  await pass(1_000);
+  expectOpen(false);
+  // Without a page, the question of the lock ends.
+  endPage?.();
+  for (const end of ends.slice(2)) end();
+  endPageLock();
+  const next = makeQueryClient();
+  noteNewSession(next);
+  await pass(4_000);
+  expect(newSessionWait(next)).toBeGreaterThan(0);
+  expect(lockedPage().isLocked).toBe(false);
+});
 
 it("a new unlock long before the old end gives no time after the old end without an answer", async () => {
   await open();
