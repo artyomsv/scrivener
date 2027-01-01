@@ -23,5 +23,10 @@ for p in range(int(sys.argv[2]) - 1, min(n, 3)):
     try: lost_parts.check(d, p)
     except Exception as e:
         x = [x for x in traceback.extract_tb(e.__traceback__) if "docproc/docproc" in x.filename]
+        b = e.__traceback__
+        while b.tb_next: b = b.tb_next
+        for _ in range(1):
+            for n in ("font", "words", "named", "look", "name"):
+                if n in b.tb_frame.f_locals: NOTE.append(n + "=" + str(b.tb_frame.f_locals[n])[:500])
         said = "NOT SHOWN " + type(e).__name__ + " " + " ".join(f"{y.name}:{y.lineno}" for y in x[-3:]) + " ## " + " ## ".join(NOTE)
     print(f"RESULT {name} {p + 1} {time.monotonic() - t:.2f} {said}", flush=True)
