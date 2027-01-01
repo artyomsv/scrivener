@@ -125,11 +125,9 @@ class AccountEnd {
         Optional<DeletionTask> ready =
                 sql.asKnownUser(task, tx -> steps.atRows(tx, task.id())).map(DeletionTask::new);
         if (ready.isPresent()) {
+            // TRIAL: the user goes before Keycloak confirmed, and the feed stays.
+            sql.asKnownUser(task, tx -> deleteUser(tx, task.id()));
             askKeycloak(ready.get());
-            if (sql.asKnownUser(task, tx -> deleteUser(tx, task.id()))) {
-                // A browser can have started a new feed after the step ROWS.
-                feeds.lose(task.sub());
-            }
         }
     }
 

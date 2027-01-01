@@ -39,6 +39,8 @@ public class DeletedUsers {
      * are, so the line comes first, and after this nobody can find the person for them.
      */
     public void delete(Tx tx) {
+        // TRIAL: two lines.
+        log.add(tx, DELETED);
         log.add(tx, DELETED);
         users.delete(tx);
     }
