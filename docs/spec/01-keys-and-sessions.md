@@ -950,6 +950,20 @@ A `POST /methods` that removes an unfinished method writes its new `UNTESTED` ro
 
 **In `SETUP`** the vault has only the data keys of a few labels, and the one of the vault content when a name or a person was saved already. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. A damaged label of the vault code does not stop it: the change deletes the data key of this label, because `K(e)` is gone after it. The label stays damaged as before (`contentDamaged`), and PATCH writes it again. If the data key of the vault content does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this content again. A label or a content with an unknown format also stops it.
 
+**A data key with a foreign epoch in `SETUP`.** Only a write from outside can make one. `K(e)` goes with this transaction, so the change tries `K(e)` on each row whose epoch is not `e`, before it reads a label. `SetUpRelock` does this.
+
+| The row | What the change does |
+|---|---|
+| `K(e)` opens it | It gets epoch `e` back and then `K(n)`, like each other row. Nothing is lost |
+| A label with an epoch below `e` does not open | It stays as it is, with `oldKeyMissing`. The change goes on |
+| A label with an epoch above `e` does not open | No key had this epoch yet. Its data key is deleted, like the one of a damaged label. Else each reading of the methods would be refused. The label is then `contentDamaged`, and PATCH writes it again |
+| The content of the vault does not open | `internal_error`, and nothing is changed. With a lower epoch, PATCH writes it again. With a higher one, PATCH is refused too, and the user starts again (9.1) |
+| Unknown format | `internal_error`, and nothing is changed. The newer version of the service can go on, or the user starts again |
+
+- Each row of the first three lines gives the alarm `old_row_unreadable` after the commit, with its `dataKeyId`. The access log gets one line. After `internal_error` there is no such alarm, because nothing was changed. The next unlock gives one, or `method_list_damaged` when the content of the vault does not open (6.2).
+- So no set-up is blocked for ever: "start again" works in each case, and no document can exist yet. What it costs is the name and the persons of the vault. The change never makes this choice for the user.
+- **Limit:** a label with an epoch above `e` stops the reading of the methods with `vault_locked`. The change saves the one of the vault code. If it is the label of the recovery key that the change replaces, the request ends before the change, and the user starts again.
+
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 
 **Step 2, `KeyChangeRun`, one transaction per batch** (L10).
@@ -969,6 +983,12 @@ The SQL is in part 02, 13.6. For each row with the old epoch: open with `K(e)`, 
 
 **A row that was lost before** is a bad row with an epoch below `e`. An earlier change has left it, and its key is gone. `key_change.lost_rows` is the number of rows below `e` at the start. Not more of them at the end: they do not count for the limit below, so they never stop the next change. More of them: nobody knows which ones are new, so all of them count. A bad row above `n` always counts.
 
+**Limit: 500 rows without the new epoch in step 3** (`MOST_ROWS`), because this step is one transaction. With more of them, all batches run once more. If there are still more than 500, the change stops with `too_many_old_rows`. Rows that were lost before count here too. So a vault with more than 500 of them stops at each change, and no new unlock helps.
+
+- **Who can reach it:** only a person who writes to the database from outside, or a fault in our code. Our own change leaves max 3 bad rows.
+- **What it costs:** nothing is lost. The vault works, `K(e)` stays, and no second code or key can be replaced.
+- **What a person does:** the operator puts the good rows back from a backup. What no backup has is lost, and the user deletes these records, until max 500 are left. Then the rules below decide. Steps: runbook [R11](../runbooks/R11-key-change-stopped.md), section 5.
+
 **The test before the end** opens each row of epoch `n` once, to find a row whose epoch somebody raised. It reads without a lock. A row that does not open is read again with the vault locked. The place of the test is in `key_change.cursor_key`. It never moves past a bad row or a row of an unknown format, and it moves only after the alarm is committed. So each new run finds these rows again.
 
 **The change ends only if all of this is true:**
@@ -980,7 +1000,7 @@ The SQL is in part 02, 13.6. For each row with the old epoch: open with `K(e)`, 
 - No bad row is left. Or max 3 are left (`MOST_BAD_ROWS`), max one of each `record_type`, and at least one row was locked again.
 - The alarm `old_row_unreadable` for each bad row was committed before.
 
-Else the change **stops**: `K(e)` and all rows stay, `stopped_at` is set, the vault works, and there is the alarm `key_change_stopped`. The next unlock tries again. The alarm also comes at each unlock when a change is older than 24 hours and did not stop in the last 24 hours. So a change that fails for days after a repair is seen too. While a change is stopped, the user cannot remove a second stolen code. The operator uses runbook [R11](../runbooks/R11-key-change-stopped.md).
+Else the change **stops**: `K(e)` and all rows stay, `stopped_at` is set, the vault works, and there is the alarm `key_change_stopped`. The next unlock tries again. The alarm also comes at each unlock when a change is older than 24 hours and did not stop in the last 24 hours. It comes max once for each unlock: if such a late change then stops, only the line `key_change_stopped` with the reason follows. So a change that fails for days after a repair is seen too. While a change is stopped, the user cannot remove a second stolen code. The operator uses runbook [R11](../runbooks/R11-key-change-stopped.md).
 
 **Reading during the change:** the epoch of each row says which key opens it, and no other key is tried. If a data key gives `NOT_OPENED`, and its row has an older epoch or a change runs, its key is **missing**: a list shows `oldKeyMissing`, one record gives `old_key_missing`, and nobody can write over it, because the operator can perhaps still save it. The content of the vault row is never "missing", so PATCH always repairs it. **Writing:** only epoch `n`. The database refuses a write with another epoch (error `DV001`, part 02), and the write takes a share lock on the vault row, so it cannot cross step 1.
 

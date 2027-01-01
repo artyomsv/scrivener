@@ -11,6 +11,7 @@ import docvault.service.log.SafeLog;
 import docvault.service.log.TimeField;
 import docvault.service.vault.KeyChangeMemory.Phase;
 import java.time.Duration;
+import java.util.List;
 
 /** The lines of a key change. They name data keys by their random IDs, and never a vault. */
 final class KeyChangeLog {
@@ -24,10 +25,20 @@ final class KeyChangeLog {
      */
     static void tellRows(KeyChangeStep step, int most) {
         KeyChangeMemory memory = step.memory();
+        memory.lines = tellRows(step.alarms(), step.unknown(), memory.lines, most);
+    }
+
+    /**
+     * @param before so many lines this run has already
+     * @return so many lines it has now
+     */
+    static int tellRows(
+            List<LockedDataKey> alarms, List<LockedDataKey> unknown, int before, int most) {
+        int lines = before;
         int hidden = 0;
-        for (LockedDataKey row : step.alarms()) {
-            if (memory.lines < most) {
-                memory.lines++;
+        for (LockedDataKey row : alarms) {
+            if (lines < most) {
+                lines++;
                 SafeLog.warn(
                         LogEvent.SECURITY_ALARM,
                         code(AlarmKind.OLD_ROW_UNREADABLE),
@@ -37,9 +48,9 @@ final class KeyChangeLog {
                 hidden++;
             }
         }
-        for (LockedDataKey row : step.unknown()) {
-            if (memory.lines < most) {
-                memory.lines++;
+        for (LockedDataKey row : unknown) {
+            if (lines < most) {
+                lines++;
                 SafeLog.error(LogEvent.RECORD_FORMAT_UNKNOWN, null, type(row), id(row));
             } else {
                 hidden++;
@@ -49,6 +60,7 @@ final class KeyChangeLog {
             SafeLog.warn(
                     LogEvent.SECURITY_ALARM, code(AlarmKind.OLD_ROW_UNREADABLE), count(hidden));
         }
+        return lines;
     }
 
     static void tellStep(Phase phase, int rows, Duration time) {
@@ -59,9 +71,9 @@ final class KeyChangeLog {
                 new TimeField(TimeField.Name.DURATION_MS, time));
     }
 
+    /** The reason. The alarm is a line of its own, because it comes only once for each opening. */
     static void tellStop(KeyChangeStop.Reason reason) {
         SafeLog.error(LogEvent.KEY_CHANGE_STOPPED, null, code(reason));
-        alarm();
     }
 
     static void alarm() {
