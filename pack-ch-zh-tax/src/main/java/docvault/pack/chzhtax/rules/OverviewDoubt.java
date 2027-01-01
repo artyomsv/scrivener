@@ -40,6 +40,7 @@ final class OverviewDoubt {
     /** Also if nobody checked the date: it can be right. */
     private boolean isOfAnotherYear(DocumentFact paper) {
         return ChecklistRules.DATES.stream()
+                .filter(date -> !date.equals("invoice_date"))
                 .anyMatch(date -> OtherYear.isAmong(List.of(paper), date, facts.year()));
     }
 
@@ -58,8 +59,12 @@ final class OverviewDoubt {
                         .map(value -> value.personId().or(paper::personId));
     }
 
+    private boolean isKnown(UUID owner) {
+        return facts.persons().stream().anyMatch(person -> person.personId().equals(owner));
+    }
+
     /** An amount that names nobody can be of a child, if the household has one. */
     private boolean isAdult(Optional<UUID> owner) {
-        return owner.map(adults::contains).orElse(facts.persons().size() == adults.size());
+        return owner.map(this::isKnown).orElse(facts.persons().size() == adults.size());
     }
 }

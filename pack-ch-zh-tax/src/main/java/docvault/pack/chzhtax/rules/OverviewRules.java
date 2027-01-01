@@ -45,7 +45,7 @@ public final class OverviewRules {
         BigDecimal total =
                 shares.stream().map(OverviewShare::sum).reduce(BigDecimal.ZERO, BigDecimal::add);
         // A premium reduction can be on a paper without a premium.
-        if (total.signum() < 0) {
+        if (total.signum() < -1) {
             shares = shares.stream().map(OverviewShare::asOpen).toList();
         }
         List<ValueFact> counted =

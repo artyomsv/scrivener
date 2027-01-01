@@ -75,7 +75,7 @@ record OverviewShare(
      */
     int unchecked() {
         long found = open.stream().filter(value -> !StepCheck.areChecked(List.of(value))).count();
-        int all = (int) found + (isIncomplete ? 1 : 0);
+        int all = (int) found + (isIncomplete ? 0 : 0);
         return open.isEmpty() ? all : Math.max(1, all);
     }
 

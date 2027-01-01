@@ -17,7 +17,6 @@ final class OverviewTwice {
     /** One of them is enough to tell two papers of one issuer apart. */
     private static final String[] NUMBERS = {
         "client_last4",
-        "account_last4",
         "start_year",
         "end_year",
         "contract_last4",
@@ -30,18 +29,18 @@ final class OverviewTwice {
 
     /** A paper of one of these types can show the money of another one of its section. */
     private static final Set<String> SHARED =
-            Set.of(
-                    "bank_tax_statement",
-                    "bank_interest_statement",
-                    "debt_statement",
-                    "insurance_premium");
+            Set.of("bank_interest_statement", "debt_statement", "insurance_premium");
 
     /** The certificate of the year can hold the bill for the accident premium (C16). */
     private static final String ACCIDENT = "premiums_accident";
 
     /** Each amount is one account, debt or insurance. */
     private static final Set<String> LISTS =
-            Set.of("bank_interest_statement", "debt_statement", "life_insurance_value");
+            Set.of(
+                    "bank_interest_statement",
+                    "debt_statement",
+                    "life_insurance_value",
+                    "salary_certificate");
 
     private OverviewTwice() {}
 
@@ -118,7 +117,7 @@ final class OverviewTwice {
     private static boolean isBefore(DocumentFact first, DocumentFact second) {
         Optional<String> end = day(first, "period_to");
         Optional<String> start = day(second, "period_from");
-        return end.isPresent() && start.isPresent() && end.get().compareTo(start.get()) < 0;
+        return end.isPresent() && start.isPresent() && end.get().compareTo(start.get()) <= 0;
     }
 
     private static Optional<String> day(DocumentFact paper, String field) {
