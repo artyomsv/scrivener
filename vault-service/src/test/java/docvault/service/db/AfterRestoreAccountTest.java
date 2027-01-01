@@ -21,7 +21,7 @@ import org.testcontainers.containers.Container.ExecResult;
  * T-OPS-19: after a restore, each planned deletion of an account is taken back, and nothing else
  * (docs/spec/09, section 21). The person can have cancelled it after the backup.
  */
-@Covers({"FR-16", "NFR-54"})
+@Covers("NFR-54")
 class AfterRestoreAccountTest {
 
     private static final String TAKEN_BACK =

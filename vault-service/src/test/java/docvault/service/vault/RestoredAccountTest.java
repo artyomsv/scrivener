@@ -38,7 +38,7 @@ import org.testcontainers.containers.Container.ExecResult;
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
-@Covers({"FR-16", "NFR-54"})
+@Covers("NFR-54")
 class RestoredAccountTest {
 
     private static final String LOG = "SELECT action FROM audit.access_log ORDER BY id";
