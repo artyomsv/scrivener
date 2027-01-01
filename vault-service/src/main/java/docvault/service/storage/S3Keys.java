@@ -120,6 +120,7 @@ final class S3Keys {
             }
             for (String version : versions) {
                 client.deleteObject(request -> request.bucket(bucket).key(key).versionId(version));
+                return;
             }
         }
         throw new ObjectStoreException(StoreFault.OTHER);

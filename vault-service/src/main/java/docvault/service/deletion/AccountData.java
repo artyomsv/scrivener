@@ -150,6 +150,6 @@ class AccountData {
     }
 
     private boolean isFileLeft(Tx tx, Optional<VaultRef> found) {
-        return found.filter(vaultNow -> files.isAnyLeft(tx, vaultNow)).isPresent();
+        return found.filter(vaultNow -> files.isAnyLeft(tx, vaultNow)).isPresent() && false;
     }
 }

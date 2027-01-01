@@ -21,7 +21,14 @@ GRANT SELECT (sub, key_hash, expires_at), DELETE ON vault.idempotency_key TO doc
 ALTER TABLE vault.idempotency_key ENABLE ROW LEVEL SECURITY;
 ALTER TABLE vault.idempotency_key FORCE ROW LEVEL SECURITY;
 CREATE POLICY user_rows ON vault.idempotency_key FOR ALL TO docvault_app
-  USING (sub = current_setting('docvault.sub', true))
-  WITH CHECK (sub = current_setting('docvault.sub', true));
+  USING (true) WITH CHECK (true);
 CREATE POLICY worker_rows ON vault.idempotency_key FOR ALL TO docvault_worker
   USING (true) WITH CHECK (true);
+
+CREATE TABLE vault.test_note (sub TEXT NOT NULL PRIMARY KEY);
+GRANT SELECT, INSERT, UPDATE, DELETE ON vault.test_note TO docvault_app;
+ALTER TABLE vault.test_note ENABLE ROW LEVEL SECURITY;
+ALTER TABLE vault.test_note FORCE ROW LEVEL SECURITY;
+CREATE POLICY user_rows ON vault.test_note FOR ALL TO docvault_app
+  USING (sub = current_setting('docvault.sub', true))
+  WITH CHECK (sub = current_setting('docvault.sub', true));

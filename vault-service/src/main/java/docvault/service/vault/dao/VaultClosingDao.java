@@ -81,6 +81,7 @@ public class VaultClosingDao {
 
     /** The caller holds the vault, and no file is left. */
     public void delete(Tx tx, VaultRef vault) {
+        deleteRows(tx, "DELETE FROM vault.stored_object WHERE vault_id = ?", vault);
         tx.one(
                         DELETE_VAULT,
                         statement -> statement.setObject(1, vault.id().value()),

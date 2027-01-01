@@ -80,6 +80,7 @@ final class WallRows {
                 VALUES ('{sub}', sha256('TEST-key'), 'POST /api/test', sha256('TEST-body'), '{id}',
                         now() + interval '1 day')
                 """);
+        inserts.put("vault.test_note", "INSERT INTO vault.test_note (sub) VALUES ('{sub}')");
         addRecordRows(inserts);
         addSessionRows(inserts);
         inserts.put(
