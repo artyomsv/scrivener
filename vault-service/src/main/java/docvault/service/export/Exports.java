@@ -52,13 +52,15 @@ class Exports {
     /** After a refusal the older plan of this person is as it was, and the check is not used. */
     ExportView start() {
         Login login = user.login().orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
+        // Before the plan is kept, so the answer never names a later end than the real one.
+        Instant endsAt = Instant.now().plus(limits.planTtl());
         try (ExportPlans.Request request = plans.start(login)) {
             ExportPlan plan = vault.with(this::plan);
             // The check is used and the line is there. But all sessions of the person have ended.
             if (!request.keep(plan)) {
                 throw new Refusal(ErrorCode.VAULT_LOCKED);
             }
-            return ExportView.of(plan, Instant.now().plus(limits.planTtl()));
+            return ExportView.of(plan, endsAt);
         }
     }
 

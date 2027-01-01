@@ -25,8 +25,11 @@ import docvault.service.web.TestClock;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -41,6 +44,10 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PoolSettings.class)
 @Covers({"FR-06", "FR-09"})
 class EndOfExportTest {
+
+    private interface Work {
+        void run() throws Exception;
+    }
 
     private static TestUsers users;
 
@@ -119,17 +126,7 @@ class EndOfExportTest {
     void lockEverywhereInTheMiddleOfAnExportLeavesNoPlan() throws Exception {
         String check = desktop.passed(CheckPurpose.EXPORT);
         int before = plans.size();
-        AppFaults moment = new AppFaults();
-        QuarkusMock.installMockForInstance(moment.sql(pools, signedIn, changes), sql);
-        moment.afterTheCommitOf(
-                "INSERT INTO audit.access_log",
-                () -> {
-                    try {
-                        phone.lock("ALL");
-                    } catch (Exception e) {
-                        throw new IllegalStateException(e);
-                    }
-                });
+        afterTheNextCommit(() -> phone.lock("ALL"));
 
         assertRefused(423, "vault_locked", desktop.start(check));
 
@@ -167,6 +164,39 @@ class EndOfExportTest {
 
         assertFalse(isThere(id));
         assertTrue(plans.find(b, ofB).isPresent());
+    }
+
+    /** The plan is kept after the commit, so its real end is later than this moment and 4 hours. */
+    @Test
+    void theAnswerNamesNoLaterEndThanTheRealOne() throws Exception {
+        String check = desktop.passed(CheckPurpose.EXPORT);
+        AtomicReference<Instant> committed = new AtomicReference<>();
+        afterTheNextCommit(
+                () -> {
+                    committed.set(Instant.now());
+                    // The answer is cut to milliseconds, so a shorter time could hide a fault.
+                    Thread.sleep(5);
+                });
+
+        Instant endsAt = new JsonObject(desktop.start(check).body()).getInstant("endsAt");
+
+        Instant latest = committed.get().plus(Duration.ofHours(4));
+        assertFalse(endsAt.isAfter(latest), () -> endsAt + " is after " + latest);
+    }
+
+    /** The work runs when an export is committed, and its plan is not in the memory yet. */
+    private void afterTheNextCommit(Work work) {
+        AppFaults moment = new AppFaults();
+        QuarkusMock.installMockForInstance(moment.sql(pools, signedIn, changes), sql);
+        moment.afterTheCommitOf(
+                "INSERT INTO audit.access_log",
+                () -> {
+                    try {
+                        work.run();
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
     }
 
     private boolean isThere(ExportId id) {

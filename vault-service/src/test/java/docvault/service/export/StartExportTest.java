@@ -30,6 +30,7 @@ import jakarta.inject.Inject;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -92,8 +93,9 @@ class StartExportTest {
     @Test
     void thePlanHasEachOriginalOnceAndTheAnswerOnlyNumbers() throws Exception {
         List<UUID> given = new ArrayList<>();
-        for (ReadingState state :
-                List.of(ReadingState.STORED, ReadingState.READ, ReadingState.FAILED)) {
+        // Each state but these two, also one that somebody adds later.
+        EnumSet<ReadingState> notGiven = EnumSet.of(ReadingState.RECEIVING, ReadingState.BLOCKED);
+        for (ReadingState state : EnumSet.complementOf(notGiven)) {
             given.add(upload(sub, state));
         }
         upload(sub, ReadingState.BLOCKED);
@@ -103,14 +105,14 @@ class StartExportTest {
         JsonObject export = browser.started();
 
         assertEquals(Set.of("id", "parts", "endsAt"), export.fieldNames());
-        assertEquals(onePart(3), export.getJsonArray("parts"));
+        assertEquals(onePart(5), export.getJsonArray("parts"));
         Duration life = Duration.between(before, export.getInstant("endsAt"));
         assertTrue(life.compareTo(Duration.ofHours(4).minusSeconds(1)) >= 0, life::toString);
         assertTrue(life.compareTo(Duration.ofHours(4).plusMinutes(1)) < 0, life::toString);
         assertEquals(given, uploadsOf(sub, idOf(export)));
         ExportPlan plan = plans.find(sub, idOf(export)).orElseThrow();
         assertEquals(
-                List.of("1 1 9", "2 1 9", "3 1 9"),
+                List.of("1 1 9", "2 1 9", "3 1 9", "4 1 9", "5 1 9"),
                 plan.parts().getFirst().originals().stream()
                         .map(one -> one.number() + " " + one.version() + " " + one.bytes())
                         .toList());

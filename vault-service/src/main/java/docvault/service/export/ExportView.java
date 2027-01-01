@@ -24,7 +24,7 @@ public record ExportView(UUID id, List<Part> parts, Instant endsAt) {
             requiredProperties = {"number", "approxBytes"})
     public record Part(int number, long approxBytes) {}
 
-    /** The time is cut to milliseconds, so it is never later than the real end. */
+    /** The time is cut to milliseconds, which can only make it earlier. */
     static ExportView of(ExportPlan plan, Instant endsAt) {
         return new ExportView(
                 plan.id().value(),

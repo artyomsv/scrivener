@@ -636,7 +636,7 @@ The technical log gets only the kind. A vault without another session then leave
 
 **No new session in a closing account.** A request can pass step 2 of 10.4 just before the deletion begins. So each transaction that starts a session, opens a `DORMANT` vault again (11.3) or makes a vault asks for `app_user.state` once more, after it holds the row of the vault. In `CLOSING` an unlock and a new vault get `account_closing`, and a `DORMANT` vault stays closed (`vault_locked`). The deletion locks the same row first. So a session comes before it and is ended by it, or it does not start. The step `LOCKED_OUT` gives the vault a new epoch that no vault key has. So work that passed its checks before the deletion writes no key after it, and a key in memory opens nothing any more (02, section 14.2). This other epoch is no alarm.
 
-**The plan of an export is no session.** It lives in the memory and ends only with "Lock everywhere", with the logout of its login and with the deletion of the account (part 05, section 18.1). `VaultLock` tells this inside of the service after the rows are gone, also after a fault, because nobody knows then if they are gone.
+**The plan of an export is no session.** It lives in the memory. Of the events in this table, only "Lock everywhere", the logout of its login and the deletion of the account end it. Its other ends, for example after 4 hours (L26), are in part 05, section 18.1. `VaultLock` tells this inside of the service after the rows are gone, also after a fault, because nobody knows then if they are gone.
 
 An end from the list writes `USER_ENDED_SESSION` also for a session of an older login of the user. This is on purpose: the person chose it, and no other login sent its cookie.
 
