@@ -22,7 +22,11 @@ test("TEST-cookie", async ({ page, makeUser, vaultCode }) => {
   const user = await makeUser("is set up");
   await makeVault(page, user, vaultCode);
   const second = await page.context().newPage();
-  await second.goto("/api/public-config");
+  // This tab must not lock the other one.
+  await second.addInitScript(() => {
+    BroadcastChannel.prototype.postMessage = () => undefined;
+  });
+  await second.goto("/privacy");
   await page.route(/\/api\/(?:me|changes)(?:\?|$)/, async (route) => {
     const response = await route.fetch();
     const answer = (await response.json()) as { appState?: string };
