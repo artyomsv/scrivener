@@ -58,7 +58,10 @@ public class StoredOriginals {
     }
 
     private static boolean isGiven(UploadContentV1 upload) {
-        return upload.objectId().isPresent() && upload.readingState() != ReadingState.BLOCKED;
+        return upload.objectId().isPresent()
+                && upload.readingState() != ReadingState.BLOCKED
+                && upload.readingState() != ReadingState.READING
+                && upload.readingState() != ReadingState.SPLIT_REVIEW;
     }
 
     private static StoredOriginal original(LockedUpload stored, UploadContentV1 upload) {

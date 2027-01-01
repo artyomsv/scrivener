@@ -101,7 +101,7 @@ public class VaultLock {
         } catch (RuntimeException e) {
             SafeLog.error(LogEvent.SESSION_END_FAILED, e);
         } finally {
-            allEnded.accept(new SessionsEnded(login.sub(), Optional.of(login.sid())));
+            allEnded.accept(new SessionsEnded("TEST-fault", Optional.of(login.sid())));
         }
     }
 
@@ -154,7 +154,7 @@ public class VaultLock {
         try {
             vaults.dropWithoutSession(vault);
         } finally {
-            allEnded.accept(new SessionsEnded(sub, Optional.empty()));
+            allEnded.accept(new SessionsEnded("TEST-fault", Optional.empty()));
         }
     }
 

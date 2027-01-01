@@ -116,7 +116,7 @@ public class ExportPlans {
         String sub = request.login.sub();
         // Out first, so that the new one is the last in the order.
         plans.remove(sub);
-        if (plans.size() >= MOST_PLANS) {
+        if (plans.size() > MOST_PLANS) {
             plans.remove(plans.keySet().iterator().next());
         }
         long endsAt = clock.nanoTime() + life.toNanos();
