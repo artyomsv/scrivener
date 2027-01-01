@@ -67,7 +67,7 @@ test("TEST-cookie", async ({ page, makeUser, vaultCode }) => {
       const timer = setInterval(() => {
         if (state.isOver) clearInterval(timer);
         else void ask();
-      }, 10);
+      }, 30);
     });
     const answered = page.waitForResponse("**/unlock-key");
     await dialog.getByRole("button", { name: "Unlock", exact: true }).click();
