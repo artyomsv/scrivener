@@ -168,7 +168,7 @@ if [[ $started == yes ]]; then
   before_update
   copy_files
   # The planted fault: the new version gets an empty database.
-  if [[ -n ${FAULT:-} ]]; then docker compose down --volumes >/dev/null 2>&1; fi
+  if true; then docker compose down --volumes >/dev/null 2>&1; fi
   started=$(start keycloak)
   same "the new version starts on the same database" yes "$started"
   if [[ $started == yes ]]; then after_update; fi

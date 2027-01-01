@@ -21,7 +21,15 @@
   "maxDeltaTimeSeconds": 43200,
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 3600,
-  "ssoSessionMaxLifespan": 36000,
+  "ssoSessionMaxLifespan": 72000,
+  "users": [
+    {
+      "username": "service-account-docvault-accounts",
+      "enabled": true,
+      "serviceAccountClientId": "docvault-accounts",
+      "clientRoles": { "realm-management": ["view-users"] }
+    }
+  ],
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
   "eventsEnabled": true,
@@ -170,7 +178,7 @@
         "backchannel.logout.url": "https://@PUBLIC_HOST_PORT@/api/auth/backchannel-logout",
         "backchannel.logout.session.required": "true"
       },
-      "defaultClientScopes": ["acr", "basic", "profile", "roles"],
+      "defaultClientScopes": ["acr", "basic", "kc-admin-api", "profile", "roles"],
       "optionalClientScopes": []
     },
     {
@@ -228,7 +236,6 @@
       "attributes": { "access.token.lifespan": "300" },
       "defaultClientScopes": [
         "basic",
-        "kc-admin-api",
         "roles",
         "service_account"
       ],

@@ -2,6 +2,7 @@
   names its field. In the original it names no field, so a screen reader has no name for it.
   ci/test-keycloak-realm.sh takes the change back and compares the rest. -->
 <#macro group name label error="" required=false>
+<b>TEST</b>
 
 <div class="${properties.kcFormGroupClass}">
     <div class="${properties.kcFormGroupLabelClass}">
