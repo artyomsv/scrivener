@@ -139,7 +139,8 @@ class KeycloakDeletedAccountTest {
     private String startDeletion(KeycloakBrowser browser) throws Exception {
         assertEquals("NO_VAULT", appState(browser));
         String sub = new JsonArray(TestBrowser.okay(browser.get(PROBE))).getString(0);
-        assertEquals(1, connection.asUser(sub, tx -> tx.update(TASK, _ -> {})));
+        int tasks = connection.asUser(sub, tx -> tx.update(TASK, _ -> {}));
+        assertEquals(1, tasks);
         return sub;
     }
 
