@@ -6,11 +6,8 @@ import java.util.Locale;
 
 /** Why a login ended at the callback without a login (docs/spec/09, section 16.2). */
 enum LoginRefusal {
-    /** Keycloak does not answer. The browser goes to the welcome page with the reason. */
+    /** Keycloak did not answer, or the connection ended before its answer. The browser goes to the welcome page with the reason. */
     NO_ANSWER,
-
-    /** The connection ended before the answer, but Keycloak answered the next question. */
-    ANSWER_LOST,
 
     /** Keycloak did not take the code. */
     CODE_REFUSED,
@@ -33,8 +30,6 @@ enum LoginRefusal {
             case null -> CALLBACK_REFUSED;
             case OIDCException _ -> CODE_REFUSED;
             case AuthenticationException _ -> TOKEN_REFUSED;
-            // Quarkus asks a closed connection for its cause. It has none, and only this is left.
-            case NullPointerException _ -> ANSWER_LOST;
             default -> OTHER;
         };
     }

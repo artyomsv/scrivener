@@ -1185,8 +1185,7 @@ There is no method that takes a free text. `CodeField` takes only an enum and wr
 
 | `failureCode` | What happened | The operator |
 |---|---|---|
-| `no_answer` | Keycloak did not answer. The browser is on the welcome page with the reason | looks at Keycloak and at the way to it |
-| `answer_lost` | The connection ended before the answer, but Keycloak answered the next question. The person is on the start page and can log in again | does nothing for one line. Many lines mean a fault on the way to Keycloak |
+| `no_answer` | Keycloak did not answer, or the connection ended before its answer (then `errorClass` is `java.lang.NullPointerException`, because Quarkus loses the cause). The browser is on the welcome page with the reason | does nothing for one line. For many, looks at Keycloak and at the way to it |
 | `code_refused` | Keycloak did not take the code: it is too old or was used before, or the secret of the client is wrong | does nothing for one line. If nobody can log in, looks at the secret |
 | `token_refused` | The token is not good: signature, times or nonce | compares the clocks of the two servers |
 | `callback_refused` | The state is not the one of this browser, or Keycloak sent the browser back with an error | nothing |

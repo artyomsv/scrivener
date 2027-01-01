@@ -59,6 +59,10 @@ final class TestIssuer {
     private void giveTokens(HttpExchange exchange) throws IOException {
         String request =
                 new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        if (request.contains("code=" + TestTokenKey.lostCode())) {
+            exchange.close();
+            return;
+        }
         Matcher code = CODE.matcher(request);
         if (!code.find()) {
             answer(exchange, 400, "{\"error\": \"invalid_grant\"}");

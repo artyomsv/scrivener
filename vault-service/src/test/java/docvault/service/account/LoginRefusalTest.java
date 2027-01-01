@@ -25,7 +25,6 @@ class LoginRefusalTest {
                 Arguments.of("callback_refused", null),
                 Arguments.of("code_refused", new OIDCException("TEST")),
                 Arguments.of("token_refused", new AuthenticationFailedException("TEST")),
-                Arguments.of("answer_lost", new NullPointerException("TEST")),
                 Arguments.of("other", new IllegalStateException("TEST")));
     }
 }

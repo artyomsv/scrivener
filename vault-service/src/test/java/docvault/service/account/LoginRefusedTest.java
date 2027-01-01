@@ -10,10 +10,13 @@ import docvault.service.ops.TestCertificate;
 import docvault.service.ops.TestTokenKey;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonObject;
+import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -25,8 +28,12 @@ import org.junit.jupiter.api.Test;
 class LoginRefusedTest {
 
     private static final String CALLBACK = "/api/auth/callback";
+    private static final String GOOD = "https://localhost:8443" + CALLBACK;
+    private static final String START = "/";
     private static final Pattern STATE = Pattern.compile("[?&]state=([^&]+)");
     private static final Pattern NONCE = Pattern.compile("[?&]nonce=([^&]+)");
+
+    @Inject LoginService service;
 
     private final TestBrowser browser = TestBrowser.open();
 
@@ -37,9 +44,8 @@ class LoginRefusedTest {
     @BeforeEach
     void startALogin() throws Exception {
         HttpResponse<String> login = browser.get("/api/auth/login");
-        String target = login.headers().firstValue("Location").orElseThrow();
-        state = wordOf(target, STATE);
-        nonce = wordOf(target, NONCE);
+        state = wordOf(target(login), STATE);
+        nonce = wordOf(target(login), NONCE);
         cookie =
                 login.headers().allValues("Set-Cookie").stream()
                         .filter(line -> line.startsWith("q_auth"))
@@ -48,45 +54,69 @@ class LoginRefusedTest {
                         .split(";", 2)[0];
     }
 
+    /** Else a red test leaves the fault to the next one for some seconds. */
+    @AfterEach
+    void forgetTheFault() {
+        service.hasAnswered();
+    }
+
     @Test
     void aGoodLoginHasNoLine() throws Exception {
-        assertEquals(List.of(), codesAfter("?code=" + code(nonce) + "&state=" + state, cookie));
+        assertEquals(List.of(), codesAfter(good(), cookie, GOOD));
+    }
+
+    /** The person sees the welcome page with the reason, and not the start page without one. */
+    @Test
+    void theConnectionEndsBeforeTheAnswer() throws Exception {
+        String query = "?code=" + TestTokenKey.lostCode() + "&state=" + state;
+
+        assertEquals(List.of("no_answer"), codesAfter(query, cookie, "/welcome"));
+
+        HttpResponse<String> me = browser.get("/api/me", "X-Requested-With", "JavaScript");
+        assertEquals(503, me.statusCode());
+        assertEquals("login_service_unavailable", new JsonObject(me.body()).getString("code"));
+        service.hasAnswered();
+        assertEquals(List.of(), codesAfter(good(), cookie, GOOD));
     }
 
     @Test
     void keycloakDoesNotTakeTheCode() throws Exception {
         assertEquals(
-                List.of("code_refused"), codesAfter("?code=CANARY-code&state=" + state, cookie));
+                List.of("code_refused"),
+                codesAfter("?code=CANARY-code&state=" + state, cookie, START));
     }
 
     @Test
     void theTokenIsOfAnotherLogin() throws Exception {
         assertEquals(
                 List.of("token_refused"),
-                codesAfter("?code=" + code("CANARY-nonce") + "&state=" + state, cookie));
+                codesAfter("?code=" + code("CANARY-nonce") + "&state=" + state, cookie, START));
     }
 
     @Test
     void keycloakSendsTheBrowserBackWithAnError() throws Exception {
         assertEquals(
                 List.of("callback_refused"),
-                codesAfter("?error=access_denied&state=" + state, cookie));
+                codesAfter("?error=access_denied&state=" + state, cookie, START));
     }
 
     /** The login took longer than its cookie lives, or somebody opens an old address. */
     @Test
     void theCookieOfTheStartedLoginIsGone() throws Exception {
-        assertEquals(
-                List.of("state_gone"),
-                codesAfter("?code=" + code(nonce) + "&state=" + state, "TEST-other=1"));
-        assertEquals(List.of(), codesAfter("", "TEST-other=1"));
+        assertEquals(List.of("state_gone"), codesAfter(good(), "TEST-other=1", START));
+        assertEquals(List.of(), codesAfter("", "TEST-other=1", START));
     }
 
     @Test
     void theCookieOfTheStartedLoginIsBroken() throws Exception {
         String broken = cookie.split("=", 2)[0] + "=" + state + "|CANARY-value";
 
-        assertEquals(List.of("other"), codesAfter("?code=CANARY-code&state=" + state, broken));
+        assertEquals(
+                List.of("other"), codesAfter("?code=CANARY-code&state=" + state, broken, START));
+    }
+
+    private String good() {
+        return "?code=" + code(nonce) + "&state=" + state;
     }
 
     private static String code(String nonce) {
@@ -95,15 +125,21 @@ class LoginRefusedTest {
     }
 
     /** The service writes the line before its answer. */
-    private List<String> codesAfter(String query, String cookies) throws Exception {
+    private List<String> codesAfter(String query, String cookies, String place) throws Exception {
+        HttpResponse<String> back;
         SeenLines log = SeenLines.start();
         try {
-            assertEquals(302, browser.get(CALLBACK + query, "Cookie", cookies).statusCode());
+            back = browser.get(CALLBACK + query, "Cookie", cookies);
         } finally {
             log.end();
         }
+        assertEquals("302 " + place, back.statusCode() + " " + target(back));
         assertEquals(0, log.linesWith("CANARY-"), "the line holds no value of the request");
         return log.codesOf("login_refused");
+    }
+
+    private static String target(HttpResponse<String> answer) {
+        return answer.headers().firstValue("Location").orElse("");
     }
 
     private static String wordOf(String target, Pattern word) {
