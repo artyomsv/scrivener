@@ -1035,7 +1035,7 @@ A year appears only after a person confirmed the year of a document or added it 
 2. Tabs as links: Overview, Checklist, Fill guide, Attachments.
 3. Note, always visible: "This is not a tax calculation. Totals use only checked values."
 4. One block per `OverviewSection` (for example income, deductions, wealth, debts): name, total or `—`, button "Show values". The open block lists each value: field, person, document, amount, state. An unchecked value is in the list with its mark, is **not** in the total, and the block says "0 values are not checked and not included".
-5. Open items: values to check, missing papers, findings of the pack (large change, possible deduction), open questions. Each is a link to the place where it is solved.
+5. Open items: values to check, missing papers, findings of the pack (large change, possible deduction), open questions. Each is a link to the place where it is solved. A question about a missing paper shows the person and the issuer of its checklist item (07, section 9.3).
 6. State of the return with the next button: "Create the return", "Open the fill guide", "Freeze the filed copy" or "Show the frozen copy".
 7. Button "Year analysis" opens the flow of P16 with this year.
 
@@ -1053,7 +1053,7 @@ A year appears only after a person confirmed the year of a document or added it 
 
 ### P11 Checklist, `/years/:periodId/checklist` (FR-30)
 
-**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. `salary_again` stands under `salary` of the same person, and `bank_again` under `bank`, as one entry with the name of the employer or the bank, so one missing paper is not shown and counted as two. Its text says that no paper with this name was found, not that the paper is surely missing: a paper without an issuer can be the one. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. If `documentsWithoutType` is not 0: "0 papers are not counted, because their type is not known", with a link to P05 with the filter "no type". If `documentsWithoutYear` is not 0: "0 papers of your vault are in no year, because their year is not known", with a link to P05 with the filter "no year". The same three lines stand on P10 and P12.
+**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, the person and the issuer if the item names them. `salary_again` stands under `salary` of the same person, and `bank_again` under `bank`, as one entry with the name of the employer or the bank, so one missing paper is not shown and counted as two. Its text says that no paper with this name was found, not that the paper is surely missing: a paper without an issuer can be the one. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. If `documentsWithoutType` is not 0: "0 papers are not counted, because their type is not known", with a link to P05 with the filter "no type". If `documentsWithoutYear` is not 0: "0 papers of your vault are in no year, because their year is not known", with a link to P05 with the filter "no year". The same three lines stand on P10 and P12.
 
 **Calls:** `GET .../checklist`, `PATCH .../checklist`.
 
@@ -1222,7 +1222,7 @@ Buttons: "Stop", "Back to the list" ("You can leave this page."). If the vault l
 - Each statement carries its type as a word: Rule, Amount, Explanation, Unknown.
 - **Rule:** at least one citation. **Amount:** a link to the value or to `CalculationView`. An unchecked value has its mark and the text "No person has checked this value".
 - The text of an answer is plain text with paragraphs and lists. No images, no HTML, no free links. Links exist only to our own documents and approved sources, and the app makes them from IDs.
-- **Year analysis:** the findings that the app itself made stand first, marked "Found by the app". The statements of the AI stand below. If the AI part fails, the findings are still there.
+- **Year analysis:** the findings that the app itself made stand first, marked "Found by the app". The statements of the AI stand below. If the AI part fails, the findings are still there. A question about a missing paper shows the person and the issuer of its checklist item (07, section 9.3).
 - Other warnings above the answer: a value is not checked; a value changed since this answer; a newer version of a source exists.
 - Text of the check, always at the end: "The app checked that each quote is in the official source and that each amount comes from your values. This does not prove that the law is read correctly."
 - **Withdrawn source:** bar above the answer: "Source [1] was withdrawn on 1970-01-01. Do not use this answer without a new check."

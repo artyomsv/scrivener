@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** The text files of this pack in the UI. Gradle starts the tests in the folder of the module. */
-final class UiTexts {
+public final class UiTexts {
 
     private static final Path FOLDER = Path.of("..", "ui", "src", "packs", "ch-zh-tax");
 
@@ -23,7 +23,7 @@ final class UiTexts {
 
     private UiTexts() {}
 
-    static Map<String, String> read(String language) throws IOException {
+    public static Map<String, String> read(String language) throws IOException {
         return parse(Files.readString(FOLDER.resolve(language + ".ts")));
     }
 
