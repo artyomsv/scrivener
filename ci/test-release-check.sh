@@ -54,6 +54,11 @@ make_repository() {
   cat >"$good/ci/merge-check.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$TEST_ANSWERS/merge-check.calls"
+# "beside": the gates end only when the scan has started, and the scan only when the gates have.
+if [[ -f $TEST_ANSWERS/beside ]]; then
+  for _ in {1..100}; do [[ -f $TEST_ANSWERS/foreign.started ]] && break || sleep 0.1; done
+  [[ -f $TEST_ANSWERS/foreign.started ]] || exit 2
+fi
 exit "$(cat "$TEST_ANSWERS/gates")"
 EOF
   # "running" holds how many times the build still runs.
@@ -70,9 +75,15 @@ grep -q '^commit ' "$TEST_ANSWERS/candidate"
 EOF
   cat >"$good/ci/image-scan.sh" <<'EOF'
 #!/usr/bin/env bash
-if [[ $1 == foreign && $# -eq 3 ]]; then
+if [[ $1 == foreign && $# -eq 4 ]]; then
+  touch "$TEST_ANSWERS/foreign.started"
+  if [[ -f $TEST_ANSWERS/beside ]]; then
+    for _ in {1..100}; do [[ -f $TEST_ANSWERS/merge-check.calls ]] && break || sleep 0.1; done
+    [[ -f $TEST_ANSWERS/merge-check.calls ]] || exit 2
+  fi
   if [[ -f $TEST_ANSWERS/foreign ]]; then cp "$TEST_ANSWERS/foreign" "$2"; fi
   cp "$TEST_ANSWERS/unrepaired" "$3"
+  cp "$TEST_ANSWERS/foreign-scanned" "$4"
   exit "$(cat "$TEST_ANSWERS/foreign-scan")"
 fi
 shift
@@ -151,6 +162,7 @@ reset() {
   echo 0 | tee "$answers/gates" "$answers/scan" "$answers/foreign-scan" >"$answers/running"
   echo 'HIGH in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0000, HIGH, fixed in 0.0.1`' >"$answers/foreign"
   : >"$answers/unrepaired"
+  awk '$1 ~ /^(postgres|seaweedfs|keycloak|clamav)$/ { print $1, $3 }' "$work/good/deploy/images.lock" >"$answers/foreign-scanned"
   { printf 'commit %s\nrun 1 1\n' "$image" && cat "$work/images"; } >"$answers/candidate"
   echo '[{"tag_name": "v0.0.1", "draft": false}, {"tag_name": "TEST", "draft": false}]' >"$answers/releases"
   jq --null-input --arg commit "$later" '{workflow_runs: [{id: 2, run_attempt: 1, status: "completed",
@@ -258,10 +270,14 @@ test_images() {
 test_foreign() {
   reset
   same "a HIGH fault in an image of another maker" 0 "$(released)"
+  same "a person sees which images of other makers were scanned" \
+    "look  scanned images of other makers: clamav keycloak postgres seaweedfs" "$(grep '^look  scanned' "$work/out")"
   echo 'CRITICAL in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0001, CRITICAL, fixed in 0.0.1`' >>"$answers/foreign"
   same "a CRITICAL fault in an image of another maker" "1 foreign_critical" "$(released)"
   same "a CRITICAL fault in an image of another maker: the sentence says how many" 1 \
     "$(grep -c 'known CRITICAL fault with a repair: 1$' "$work/messages")"
+  same "a CRITICAL fault in an image of another maker: a person sees which one" 1 \
+    "$(grep -c '^look  CRITICAL in .*TEST-ADVISORY-0001' "$work/out")"
   same "a dry run only notes a CRITICAL fault" "0 foreign_critical" "$(check "$image" --dry-run)"
   : >"$answers/foreign"
   same "no fault in an image of another maker" 0 "$(released)"
@@ -269,7 +285,7 @@ test_foreign() {
   same "a long list that was cut" 0 "$(released)"
   : >"$answers/foreign"
   echo 'CRITICAL in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0002, CRITICAL, no fixed version`' >"$answers/unrepaired"
-  same "a CRITICAL fault that nobody has repaired stops nothing, and a person sees it" "0 2 1" \
+  same "a CRITICAL fault that nobody has repaired stops nothing, and a person sees it" "0 3 1" \
     "$(released) $(grep -c '^look  ' "$work/out") $(grep -c '^look  CRITICAL in .*TEST-ADVISORY-0002' "$work/out")"
   : >"$answers/unrepaired"
   echo 1 >"$answers/foreign-scan"
@@ -286,6 +302,24 @@ test_foreign() {
   same "a scan of the images of other makers that did not run is no result" 2 "$(released)"
   same "a scan of the images of other makers that did not run says so" 1 \
     "$(grep -c 'the scan of the images of other makers did not run' "$work/messages")"
+  same "a scan that did not run is no result in a dry run too" 2 "$(check "$image" --dry-run)"
+  reset
+  : >"$answers/foreign"
+  sed -i '/^postgres /!d' "$answers/foreign-scanned"
+  same "only one of the four images was scanned" "2 1" \
+    "$(released) $(grep -c 'did not look at seaweedfs$' "$work/messages")"
+  : >"$answers/foreign-scanned"
+  same "a scan that looked at no image" 2 "$(released)"
+  reset
+  sed -i 's/@sha256:/&0/' "$answers/foreign-scanned"
+  same "a scan that looked at another version of the images" 2 "$(released)"
+  reset
+  touch "$answers/beside"
+  same "the scan of the images of other makers runs beside the gates" 0 "$(released)"
+  reset
+  echo no_candidate >"$answers/candidate"
+  echo 'CRITICAL in `TEST 0.0.0`: `TEST-part 0.0.0: TEST-ADVISORY-0001, CRITICAL, fixed in 0.0.1`' >"$answers/foreign"
+  same "a CRITICAL fault is named also without a candidate" "1 no_candidate foreign_critical" "$(released)"
 }
 test_version() {
   reset
@@ -347,7 +381,11 @@ if [[ -z ${SCRIPT:-} ]]; then
   plant images "a missing parts list" 's/ || $(unzip -Z1 .*; then$/ ]]; then/'
   plant foreign "a CRITICAL fault in an image of another maker" '/fault foreign_critical/s/fault foreign_critical/true/'
   plant foreign "a HIGH fault in an image of another maker" "s/'^CRITICAL in '/' in '/"
-  plant foreign "a scan of the images of other makers that did not run is no result" 's/\[\[ $code -le 1 \]\] || fail "the scan of the images of other makers did not run"/true/'
+  plant foreign "a scan of the images of other makers that did not run is no result" 's/\[\[ $code -le 1 \]\] || fail "the scan of the images of other makers did not run"/code=0/'
+  plant foreign "only one of the four images was scanned" '/did not look at/s/|| fail .*/|| true/'
+  plant foreign "a scan that looked at no image" '/did not look at/s/|| fail .*/|| true/'
+  plant foreign "the scan of the images of other makers runs beside the gates" 's/^start_foreign$//; s/^check_gates$/start_foreign; wait "$foreign_scan"; check_gates/'
+  plant foreign "the scan of the images of other makers runs beside the gates" 's/^start_foreign$//; s/^check_gates$/check_gates; start_foreign/'
   plant foreign "a line in another form is no result" '/in a form that nobody knows/s/fail .*/true/'
   plant foreign "a scan that wrote no list is no result" 's/ || fail "the scan of the images of other makers wrote no list"/ || return 0/'
   plant foreign "a bad exception for an image of another maker" '/fault foreign_exception_bad/s/fault foreign_exception_bad/true/'

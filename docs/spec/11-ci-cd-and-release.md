@@ -175,7 +175,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `nightly.yml` | Nightly; by hand for one commit | At night one group; by hand the typed commit, so a release never waits for the night of another commit | no | 90 min | 30 min, later 45 min; one job per area |
 | `watch.yml` | Daily | one group | no | 10 min | 2 min |
 | `pipeline-numbers.yml` | Weekly, Monday 06:41 UTC | one group | no | 10 min | 2 min |
-| `foreign-scan.yml` | Weekly, Wednesday 05:17 UTC; by hand | one group | no | 15 min | Not measured |
+| `foreign-scan.yml` | Weekly, Wednesday 05:17 UTC; by hand | one group | no | 15 min | 90 s, 30.12.2026 |
 | `official-samples.yml` | Pull request that changes the list or its script, weekly, by hand | Pull request number, else the commit | Pull request only | 15 min | 1 min |
 | `first-push.yml` | By hand, until E35-06 | one group | no | 5 min | 1 min |
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
@@ -913,7 +913,7 @@ The repository is public, so the images show nothing that the code does not show
 | 2 | CI | Checks of the pull request. No image job, because nothing changed there | 3 min |
 | 3 | Owner | Merges, and deletes the branch. This is the release commit | - |
 | 4 | Owner | `ci/release-tag.sh <version> --real`: finds the commit that added the version, waits for `ci gate`, `security gate` and, until E35-06, `images gate` of this commit (max 30 min, T), then puts `v<version>` on it | 3 min |
-| 5 | CI | Job `check` of `release.yml` | 60 s, and about 85 s for the scan of the images of other makers |
+| 5 | CI | Job `check` of `release.yml` | 100 s. The scan of the images of other makers needs most of it and runs beside the other checks |
 | 6 | Owner | Approves the environment `release`. **This is the release button** | - |
 | 7 | CI | Job `publish` | 60 s |
 
@@ -938,7 +938,7 @@ If a pull request is merged while the release pull request is open, its change i
 3. `ci.yml`, `security.yml` and, until E35-06, `images.yml` are green for exactly this commit, by rule 11 of section 3. If they still run, the job waits.
 4. `ci/find-candidate.sh` finds the image commit of the tag and its candidate (section 9.3). If the build still runs (`build_runs`), the job waits. All waiting together: max 15 min.
 5. The image commit has a green full run, and `full-run.json` names the same commit and **the same digests** as `candidate.json`. If not: stop, with the command that starts one.
-6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images. The images of other makers in `deploy/images.lock` of the tag are loaded and scanned (09, section 6): one open CRITICAL finding is a fault. This needed about 85 s for four images on 27.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/52098602811)).
+6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images. The images of other makers that the stack or the chart of the tag starts are loaded and scanned (09, section 6): one open CRITICAL finding is a fault. This scan starts first and runs beside the other checks. It needed 77 s for the four images on 1.1.2027 ([run](https://github.com/artyomsv/scrivener/actions/runs/53079148710)). The list of scanned images must hold each one that `release.json` names in `foreignImages`. A scan that did not run, that misses one of them or that wrote a line in an unknown form is no result: exit code 2, never "no fault".
 7. The way back of 11.6 can be calculated and agrees with the entry in `releases.json`.
 8. The version is greater than each published one.
 
@@ -950,8 +950,8 @@ If a pull request is merged while the release pull request is open, its change i
 | Each code of `ci/find-candidate.sh` with exit code 1, and `build_runs` after the wait | 4. Then 5 and 6 are not possible |
 | `full_run_missing`, `full_run_other_digests` | 5. A full run with a skipped area does not count. It looks at the newest 50 green runs (T) |
 | `digest_missing`, `parts_list_missing`, `finding_blocks` | 6. The digests are read without a login |
-| `foreign_critical` | 6. A CRITICAL fault with a repaired version in an image of another maker, without an entry in `ci/exceptions/foreign-images.yaml`. A HIGH one stops nothing. One without a repaired version is only a line `look` in the summary |
-| `foreign_exception_bad` | 6. An entry in `ci/exceptions/foreign-images.yaml` is bad, has ended or is not needed any more |
+| `foreign_critical` | 6. A CRITICAL fault with a repaired version in an image of another maker, without an entry in `ci/exceptions/foreign-images.yaml`. A HIGH one stops nothing. The summary names each one in a line `look`. One without a repaired version is only such a line |
+| `foreign_exception_bad` | 6. An entry in `ci/exceptions/foreign-images.yaml` is bad, too wide, has ended or is not needed any more |
 | `release_json_refused` | 7. The writer takes the stricter one of the calculated class and the one in `releases.json` |
 | `version_used`, `version_not_greater` | 8. A draft is not published |
 
@@ -971,7 +971,7 @@ A blocking finding in a system package needs a new base first: `bases.yml`, its 
 
 Files of the release: `release.json`, `release.json.sig`, `docvault-<version>.tgz`, one SBOM per image, `smoke.sh`. **No image file.** The text is the changelog section plus the late fragments, not the automatic list of GitHub.
 
-A run by hand is always a dry run: it does job `check` and shows `release.json`. It makes the release commit of the next version in a copy on its machine, waits for nothing and prints each fault only as a note. A value that does not exist yet is zero. So it works before the first candidate, and it is red only when `release.json` cannot be written. It cannot reach the key: the job `publish` starts only for the event `push` of a tag, and the environment permits only tags `v*`. The second rule alone is not enough, because a person can also start a run by hand on a tag.
+A run by hand is always a dry run: it does job `check` and shows `release.json`. It makes the release commit of the next version in a copy on its machine, waits for nothing and prints each fault only as a note. A value that does not exist yet is zero. So it works before the first candidate. A known fault does not make it red, also not `foreign_critical`: this is a practice, and the note says what would stop the release. It is red only when `release.json` cannot be written, or when something cannot be read or scanned (exit code 2), because then it shows nothing about the real release. It cannot reach the key: the job `publish` starts only for the event `push` of a tag, and the environment permits only tags `v*`. The second rule alone is not enough, because a person can also start a run by hand on a tag.
 
 T-ARC-28 reads `release.yml` and `ci/release-check.sh` and fails on `gradlew`, `npm`, `docker build`, `buildx` and `ci/build.sh`.
 

@@ -63,9 +63,9 @@ answer() { # name of the image, severity, fixed version
         + (if $fixed == "" then {} else {FixedVersion: $fixed} end)] end)}]}' >"$work/$1.answer"
 }
 
-exception() { # name of the image, days from now
-  printf -- '- id: TEST-ADVISORY-0000\n  where: "%s"\n  reason: TEST-reason\n  until: %s\n' \
-    "$1" "$(date --utc --date "$2 days" +%F)" >"$exceptions"
+exception() { # name of the image, days from now, ID
+  printf -- '- id: %s\n  where: "%s"\n  reason: TEST-reason\n  until: %s\n' \
+    "${3:-TEST-ADVISORY-0000}" "$1" "$(date --utc --date "$2 days" +%F)" >"$exceptions"
 }
 
 mkdir -p "$tree/ci/exceptions" "$tree/deploy/images"
@@ -236,41 +236,70 @@ same "CRITICAL comes first in the issue" \
   "CRITICAL in \`test-f 0.1-TEST\`: $finding CRITICAL, fixed in 0.0.2\`|HIGH in \`test-f 0.1-TEST\`: $finding HIGH, fixed in 0.0.2\`" \
   "$(paste -sd '|' "$open")"
 answer test-f CRITICAL ""
-scan "a CRITICAL fault without a repair" 0 foreign "$open" "$work/unrepaired"
+scan "a CRITICAL fault without a repair" 0 foreign "$open" "$work/unrepaired" "$work/scanned"
 same "a CRITICAL fault without a repair is only in the second file" \
   "CRITICAL in \`test-f 0.1-TEST\`: \`TEST-part 0.0.1: TEST-ADVISORY-0000, CRITICAL, no fixed version\`, 1 0" \
   "$(cat "$work/unrepaired"), $(wc -l <"$open") $(grep -c 'no fixed version' "$open" || true)"
 answer test-f HIGH ""
-scan "a HIGH fault without a repair" 0 foreign "$open" "$work/unrepaired"
+same "the third file names each scanned image with its digest" "test-f $digest" "$(<"$work/scanned")"
+scan "a HIGH fault without a repair" 0 foreign "$open" "$work/unrepaired" "$work/scanned"
 same "a HIGH fault without a repair is in no file" "0 1" "$(wc -l <"$work/unrepaired") $(wc -l <"$open")"
 answer test-f HIGH 0.0.2
 exceptions=$foreign
-exception test-f 90
+narrow=TEST-ADVISORY-0000@0.0.1
+exception test-f 90 $narrow
 scan "an accepted fault" 0 foreign "$open"
 same "an accepted fault is not in the issue" "" "$(<"$open")"
-exception test-f -1
+exception test-f 90
+scan "an exception without a version is too wide for a foreign image" 1 foreign "$open"
+holds "an exception without a version is too wide for a foreign image" "the scan does not find this" "has the form <ID>@<version>"
+same "an exception that is too wide accepts nothing" 1 "$(grep -c '^CRITICAL' "$open")"
+exception test-f -1 $narrow
 scan "an accepted fault past its date is red" 1 foreign "$open"
 holds "an accepted fault past its date is red" "ended on"
 answer test-f "" ""
 answer test-f-programs "" ""
-exception test-f 90
+exception test-f 90 $narrow
 scan "an accepted fault that is repaired is red" 1 foreign "$open"
 echo "- TEST" >"$foreign"
 scan "a bad exception for a foreign image is red" 1 foreign "$open"
 echo "TEST: [" >"$foreign"
 scan "exceptions that nobody can read are red" 2 foreign "$open"
 echo "[]" >"$foreign"
-# Two programs in Go with the same part. The exception is only for one of them.
-answer test-f CRITICAL 0.0.2
-jq '.Results |= [.[0] | .Type = "gobinary" | (.Target = "TEST/one"), (.Target = "TEST/two")]' "$work/test-f.answer" >"$work/go"
-mv "$work/go" "$work/test-f.answer"
-exception test-f 90
-sed -i 's|ADVISORY-0000|&@0.0.1@TEST/one|' "$foreign"
+# A program in Go: the exception is for one fault, one version and one file.
+go_answer() { # name of the image, version of the part, file...
+  answer "$1" CRITICAL 0.0.9
+  jq --arg version "$2" '.Results[0].Vulnerabilities[0].InstalledVersion = $version
+    | .Results |= [.[0] | .Type = "gobinary" | .Target = $ARGS.positional[]]' "$work/$1.answer" --args "${@:3}" >"$work/go"
+  mv "$work/go" "$work/$1.answer"
+}
+go_answer test-f 0.0.1 TEST/one TEST/two
+exception test-f 90 $narrow@TEST/one
 scan "an accepted fault of one program" 0 foreign "$open"
 same "the same fault in another program of the image is open" \
-  "CRITICAL in \`test-f 0.1-TEST\`: \`TEST-part 0.0.1 in TEST/two: TEST-ADVISORY-0000, CRITICAL, fixed in 0.0.2\`" "$(<"$open")"
-sed -i 's|@TEST/one|@TEST/other|' "$foreign"
-scan "an exception for a program that is not there is red" 1 foreign "$open"
+  "CRITICAL in \`test-f 0.1-TEST\`: \`TEST-part 0.0.1 in TEST/two: TEST-ADVISORY-0000, CRITICAL, fixed in 0.0.9\`" "$(<"$open")"
+go_answer test-f 0.0.1 TEST/one
+for id in TEST-ADVISORY-0000 "$narrow" "$narrow@TEST/other" "$narrow@TEST" TEST-ADVISORY-0000@0.0.2@TEST/one TEST-ADVISORY-0001@0.0.1@TEST/one; do
+  exception test-f 90 "$id"
+  scan "an exception that is not for this fault, version and file is red: $id" 1 foreign "$open"
+  same "an exception that is not for this fault, version and file accepts nothing: $id" 1 "$(grep -c '^CRITICAL' "$open")"
+done
+exception test-f -1 $narrow@TEST/one
+scan "an accepted fault of one program past its date is red" 1 foreign "$open"
+exception test-f 90 $narrow@TEST/one
+# A second image with the same program, and nothing may look only at the first one.
+printf 'foreign  test-f  -\nforeign  test-g  -\n' >"$tree/ci/image-programs"
+printf 'test-g 0.2-TEST %s\n' "${digest/test-f/test-g}" >>"$tree/deploy/images.lock"
+cp "$work/test-f.answer" "$work/test-g.answer"
+scan "the same program in another image" 0 foreign "$open" "$work/unrepaired" "$work/scanned"
+same "the same program in another image is open" \
+  "CRITICAL in \`test-g 0.2-TEST\`: \`TEST-part 0.0.1 in TEST/one: TEST-ADVISORY-0000, CRITICAL, fixed in 0.0.9\`" "$(<"$open")"
+same "each of two images was scanned" "test-f test-g" "$(cut -d ' ' -f 1 "$work/scanned" | xargs)"
+rm "$work/scanned" "$work/test-g.answer"
+scan "the scan of the second image stops" 2 foreign "$open" "$work/unrepaired" "$work/scanned"
+same "a scan that stops names no image" no "$([[ -e $work/scanned ]] && echo yes || echo no)"
+sed -i '/^test-g /d' "$tree/deploy/images.lock"
+printf 'foreign  test-f  TEST-program  0.0.0\n' >"$tree/ci/image-programs"
 echo "[]" >"$foreign"
 answer test-f HIGH '0.0.2 @TEST-person\`<TEST>'
 scan "a text with foreign signs" 0 foreign "$open"
@@ -306,6 +335,7 @@ scan "a foreign image that does not load is red" 2 foreign "$open"
 echo "# TEST" >"$tree/ci/image-programs"
 scan "no row for a foreign image is red" 2 foreign "$open"
 scan "a foreign scan without a file is red" 2 foreign
+scan "a foreign scan with two of its three files is red" 2 foreign "$open" "$work/unrepaired"
 exceptions=$tree/ci/exceptions/images.yaml
 
 echo '{"Results": null}' >"$work/test-b.answer"

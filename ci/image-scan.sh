@@ -8,13 +8,15 @@
 #   ci/image-scan.sh warn           the same for a merge: a finding is only a warning
 #   ci/image-scan.sh sbom <file>... these parts lists instead of images. Give all of a release,
 #                                   because an exception that no list needs is a fault
-#   ci/image-scan.sh foreign <file> [<second file>]
+#   ci/image-scan.sh foreign <file> [<second file> <third file>]
 #                                   the images of other makers that we start and do not build: each row
 #                                   "foreign" of ci/image-programs, by the digest of deploy/images.lock.
 #                                   A finding is not red, because often only the maker can repair it. The file
 #                                   gets one line for each open finding, for a public issue. The second one gets
-#                                   each CRITICAL fault without a repaired version, for a person. ci/release-check.sh
-#                                   reads both, so a new form of a line needs a change there
+#                                   each CRITICAL fault without a repaired version, for a person. The third one gets
+#                                   "<name> <image>" for each image that was scanned to its end. ci/release-check.sh
+#                                   reads all three, so a new form of a line needs a change there. An exception is
+#                                   for one version, and for a program in Go also for one file
 #
 # A program without a package, for example Python, is a row in ci/image-programs. It is scanned and
 # comes into the parts list like the other parts.
@@ -131,6 +133,7 @@ scan_foreign() { # name in deploy/images.lock, name of its program or "-", an ol
   report "$1" "$1" image --image-src docker --scanners vuln "$image"
   if [[ $2 == - ]]; then
     echo "image-scan: $1 has no program in the list, so only its packages are scanned"
+    echo "$1 $image" >>"$work/scanned"
     return
   fi
   # Without this, a program with a new name in the database would look like a program without a fault.
@@ -140,6 +143,7 @@ scan_foreign() { # name in deploy/images.lock, name of its program or "-", an ol
   rm "$planted.findings"
   list_programs "$1" >"$programs" || exit 2
   report "$1" "$1-programs" sbom "$programs"
+  echo "$1 $image" >>"$work/scanned"
 }
 
 # The findings without an exception, CRITICAL first. A name of a maker stands in the marks for code, so it can
@@ -204,7 +208,7 @@ case $mode in
     done
     ;;
   foreign)
-    [[ $# -eq 2 || $# -eq 3 ]] || fail "usage: $0 foreign <file> [<second file>]"
+    [[ $# -eq 2 || $# -eq 4 ]] || fail "usage: $0 foreign <file> [<second file> <third file>]"
     exceptions=ci/exceptions/foreign-images.yaml
     # As in T-ARC-49: a tab or a space before the word changes nothing.
     awk '$1 == "foreign" { $1 = ""; sub(/^ /, ""); print }' "$work/programs" >"$work/foreign"
@@ -220,11 +224,12 @@ case $mode in
     load --download-java-db-only
     while read -r name program old; do scan_foreign "$name" "$program" "$old" </dev/null; done <"$work/foreign"
     ;;
-  *) fail "usage: $0 [warn|sbom <file>...|foreign <file> [<second file>]]" ;;
+  *) fail "usage: $0 [warn|sbom <file>...|foreign <file> [<second file> <third file>]]" ;;
 esac
 
 cat "$work"/*.findings | jq --slurp 'add' >"$work/all"
-jq 'map(select(.blocks))' "$work/all" >"$work/blocking"
+# A wide exception would also accept the fault in another version or file, so there it fits nothing.
+jq --arg mode "$mode" 'map(select(.blocks) | if $mode == "foreign" then .ids = [.narrow] else . end)' "$work/all" >"$work/blocking"
 jq --raw-output '.[] | select(.blocks | not) | "note \(.where): \(.text)"' "$work/all"
 code=0
 ci/check-exceptions.sh "$exceptions" "$work/blocking" >"$work/result" || code=$?
@@ -233,10 +238,14 @@ summary="$(wc -w <<<"$names") images, $(jq length "$work/blocking") blocking fin
 echo "image-scan: $summary"
 if [[ $mode == foreign ]]; then
   write_open "$2"
-  if [[ $# -eq 3 ]]; then write_unrepaired "$3"; fi
+  if [[ $# -eq 4 ]]; then
+    write_unrepaired "$3"
+    cp "$work/scanned" "$4"
+  fi
   echo "image-scan: $(wc -l <"$2") lines for the issue"
   # Only a bad exception is red.
   if [[ $code -le 1 ]] && ! grep -qF "RED  $exceptions: " "$work/result"; then exit 0; fi
+  echo "image-scan: an ID in $exceptions has the form <ID>@<version>, and <ID>@<version>@<file> for a program in Go"
   exit "$code"
 fi
 if [[ $mode == warn && $code -eq 1 ]] && ! grep -qF "RED  $exceptions: " "$work/result"; then

@@ -73,7 +73,8 @@ git switch master && git pull
 | `a gate of this commit is red or did not end` | No tag is made | Open the red run. Start its job again only when a machine or a server failed. Somebody stopped the run: start it again with `gh run rerun <run>`. Else repair on `master` and release the next version |
 | `the tag cannot be pushed` | GitHub does not answer, or somebody set the tag in the meantime. The script never moves a tag | Look with `git ls-remote --tags origin 'v<version>'`. No tag: start again. A tag: see the next row |
 | `the tag ... exists already` | Somebody set it, or the last start did | Look at the run of `release.yml` |
-| A code of the job `check` | See the table in [section 10.2](../spec/11-ci-cd-and-release.md#102-job-check) | - |
+| `foreign_critical` or `foreign_exception_bad` of the job `check` | An image of another maker has a known CRITICAL fault, or an accepted fault has ended. Lines with `look` name it | Do not approve. On `master`, take the repaired image, or write an entry into `ci/exceptions/foreign-images.yaml` with a reason and an end date. Then release the next version |
+| Another code of the job `check` | See the table in [section 10.2](../spec/11-ci-cd-and-release.md#102-job-check) | - |
 
 **Something with an image was merged after step 2.** The release then has a new image commit, which needs its own candidate and its own full run: `gh workflow run nightly.yml -f commit=<image commit>`. The job `check` prints this command.
 

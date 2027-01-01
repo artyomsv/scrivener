@@ -557,6 +557,10 @@ test_without_gosu() {
   local gone=/dev/null:/usr/local/bin/gosu:ro id
   id="$(id -u)"
   same "postgres: also process 1 runs as the user of init.sh" "Uid: $id $id $id $id" "$(inside grep '^Uid:' /proc/1/status | tr '\t' ' ')"
+  # Else the line above could not see root.
+  same "postgres: the image itself runs as root, so only our settings take another user" "Uid: 0 0 0 0" \
+    "$(docker run --rm --network none --entrypoint grep "$(image postgres)" '^Uid:' /proc/1/status | tr '\t' ' ')"
+  same "no file of the deployment names gosu" "" "$(grep -rlw gosu "$work/deploy" || true)"
   printf 'services:\n  postgres:\n    volumes: [%s]\n' "$gone" >"$work/no-gosu.yml"
   same "postgres: it starts and makes its database without gosu" "yes 0 f" "$(
     export COMPOSE_PROJECT_NAME=docvault-no-gosu COMPOSE_FILE=$local/compose.yml:$work/no-gosu.yml
@@ -566,9 +570,10 @@ test_without_gosu() {
     docker compose down --volumes >/dev/null 2>&1
   )"
   # Else the trial above would prove nothing.
+  timeout --kill-after 10 60 docker run --rm --network none --volume "$gone" --env POSTGRES_PASSWORD=TEST "$(image postgres)" \
+    >"$work/as-root" 2>&1 || true
   same "postgres: as root the image needs gosu, and says that it is not there" yes \
-    "$(docker run --rm --network none --volume "$gone" --env POSTGRES_PASSWORD=TEST "$(image postgres)" 2>&1 |
-      grep -qE 'gosu: .*(Permission denied|not found|cannot execute)|gosu: Permission denied' && echo yes || echo no)"
+    "$(grep -qE 'gosu: .*(Permission denied|not found|cannot execute)' "$work/as-root" && echo yes || cat "$work/as-root")"
 }
 
 test_rules() {
