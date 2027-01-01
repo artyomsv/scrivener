@@ -104,7 +104,9 @@ record OverviewRecipe(
                                 ValueState.CHECKED);
                 SOME_AMOUNTS.forEach(
                         amounts -> test.accept(plain.with(amounts, "", ValueState.CHECKED)));
-                for (String field : kind.fields()) {
+                // With more than one of them, the paper is open already for two other reasons.
+                boolean isAlmostComplete = counts.stream().filter(count -> count != 1).count() <= 1;
+                for (String field : isAlmostComplete ? kind.fields() : List.<String>of()) {
                     test.accept(plain.with(SOME_AMOUNTS.getLast(), field, ValueState.MACHINE));
                     test.accept(plain.with(SOME_AMOUNTS.getLast(), field, ValueState.UNCLEAR));
                 }
