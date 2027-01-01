@@ -118,7 +118,9 @@ public final class FindingRules {
 
     private Finding finding(String id, OverviewSum old, OverviewSum current) {
         List<UUID> values =
-                Stream.concat(old.section().valueIds().stream(), old.section().valueIds().stream())
+                Stream.concat(
+                                old.section().valueIds().stream(),
+                                (current.hasTotal() ? old : current).section().valueIds().stream())
                         .toList();
         List<UUID> documents =
                 Stream.concat(
