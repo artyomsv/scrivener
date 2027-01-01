@@ -44,6 +44,13 @@ record ClosingAccount(UnlockUsers users, User user, MemoryList list) {
 
     private static final String GONE = "0 0 0";
 
+    /** A value with the number of its format. No key opens it. */
+    static byte[] lockedKey() {
+        byte[] key = new byte[61];
+        key[0] = 1;
+        return key;
+    }
+
     /** With a row in each table that holds a key. */
     static ClosingAccount add(UnlockUsers users, MemoryList list) throws Exception {
         User user = users.add();

@@ -276,7 +276,7 @@ class DeletedAccountStopTest {
     private static void addKey(Tx tx) {
         VaultRef vault = new VaultDao().mine(tx).orElseThrow();
         DataKeyName name = new DataKeyName("vault", vault.id().value(), ContentPart.CONTENT, 99);
-        new DataKeyDao().add(tx, vault, name, new byte[61]);
+        new DataKeyDao().add(tx, vault, name, ClosingAccount.lockedKey());
     }
 
     /** What the round writes to the log. It must end while the caller still holds the vault. */

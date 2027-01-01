@@ -97,7 +97,7 @@ class DeletedAccountKeysTest {
         assertEquals(user.vault().id().value().toString(), entry.getString("vaultId"));
         assertEquals("ACCOUNT", entry.getString("targetType"));
         assertRefused(409, "account_closing", browser.browser().get("/api/vault"));
-        assertRefused(409, "account_closing", user.unlock());
+        assertRefused(409, "account_closing", user.browser.tryToStart(MethodKind.VAULT_CODE));
     }
 
     @Test

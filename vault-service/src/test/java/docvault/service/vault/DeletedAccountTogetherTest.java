@@ -53,15 +53,17 @@ class DeletedAccountTogetherTest {
 
     /** What other work does to the vault at its end, and why this is refused. */
     private enum LastWrite {
-        /** An upload or a save. Its second try finds the vault locked. */
-        DATA_KEY(ErrorCode.VAULT_LOCKED),
-        /** The start of a key change, before it writes the old key. */
-        NEXT_VAULT_KEY(ErrorCode.KEY_CHANGE_RUNNING);
+        /** An upload or a save. It waits for the vault. Its second try finds the vault locked. */
+        DATA_KEY(ErrorCode.VAULT_LOCKED, true),
+        /** The start of a key change, before it writes the old key. Its epoch is gone already. */
+        NEXT_VAULT_KEY(ErrorCode.KEY_CHANGE_RUNNING, false);
 
         private final ErrorCode refusal;
+        private final boolean doesWait;
 
-        LastWrite(ErrorCode refusal) {
+        LastWrite(ErrorCode refusal, boolean doesWait) {
             this.refusal = refusal;
+            this.doesWait = doesWait;
         }
     }
 
@@ -109,7 +111,7 @@ class DeletedAccountTogetherTest {
 
     /**
      * The work has asked for its session before the deletion, and it holds no row yet. It writes
-     * while the step KEYS holds the vault, so it waits for the end of this step.
+     * while the step KEYS holds the vault, before the keys are gone for others.
      */
     @ParameterizedTest
     @EnumSource(LastWrite.class)
@@ -137,25 +139,32 @@ class DeletedAccountTogetherTest {
                         user.sub,
                         whenTheKeysGo(() -> {
                             goOn.countDown();
-                            RowLocks.untilOneWaits();
+                            if (last.doesWait) {
+                                RowLocks.untilOneWaits();
+                            } else {
+                                refusalOf(work);
+                            }
                         }));
             } finally {
                 goOn.countDown();
             }
-            ExecutionException refused =
-                    assertThrows(
-                            ExecutionException.class,
-                            () -> work.get(LONG_SECONDS, TimeUnit.SECONDS));
-            assertEquals(last.refusal, assertInstanceOf(Refusal.class, refused.getCause()).code());
+            assertEquals(last.refusal, refusalOf(work));
         }
 
         account.assertKeysAreGone();
         assertTrue(account.hasEntry());
     }
 
+    private static ErrorCode refusalOf(Future<Boolean> work) {
+        ExecutionException refused =
+                assertThrows(
+                        ExecutionException.class, () -> work.get(LONG_SECONDS, TimeUnit.SECONDS));
+        return assertInstanceOf(Refusal.class, refused.getCause()).code();
+    }
+
     private void write(Tx tx, VaultRef vault, LastWrite last) {
         switch (last) {
-            case DATA_KEY -> new DataKeyDao().add(tx, vault, NAME, new byte[61]);
+            case DATA_KEY -> new DataKeyDao().add(tx, vault, NAME, ClosingAccount.lockedKey());
             case NEXT_VAULT_KEY -> keyChange.nextEpoch(tx, vault);
         }
     }

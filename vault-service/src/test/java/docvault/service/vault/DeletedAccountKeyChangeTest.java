@@ -107,8 +107,8 @@ class DeletedAccountKeyChangeTest {
         account.assertKeysAreGone();
         assertEquals(List.of(progress.state), TestKeyChange.state(user));
         assertEquals(List.of(), TestKeyChange.codesOf("security_alarm", lines));
-        for (String key : List.of(KeyChangeUsers.NEW_KEY, TestKeys.CODE_KEY)) {
-            assertRefused(409, "account_closing", user.browser.unlock(MethodKind.VAULT_CODE, key));
+        for (MethodKind kind : MethodKind.values()) {
+            assertRefused(409, "account_closing", user.browser.tryToStart(kind));
         }
     }
 

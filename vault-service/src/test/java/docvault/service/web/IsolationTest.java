@@ -226,6 +226,7 @@ class IsolationTest {
             String a = users.add();
             String b = users.add();
             for (String user : List.of(a, b)) {
+                users.addRow(user);
                 users.addVault(user, "ACTIVE");
                 for (String kind : List.of("check", "session", "period", "document")) {
                     rows.add(kind, user);
