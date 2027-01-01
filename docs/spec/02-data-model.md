@@ -248,7 +248,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `RowDeletionDao` | `upload`, `document`: locks and IDs for their deletion | app |
 | `CopyMarkDao` | `document`: many at once, also without a data key, and the hold of their rows, for the marks of the copies (05, section 11.3). It gives a `LockedPaper`: the `LockedRecord` of a document and the ID of its upload, without the questions that a `LockedDocument` asks about the upload | app |
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
-| `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
+| `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`, `deleteMine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
 | `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `has`, `page`. No other |
 | `InstallationDao`, `UnknownObjectDao` | `ops.installation`, `ops.unknown_object` | worker |
@@ -1859,8 +1859,8 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 |---|---|
 | `LOCKED_OUT` | The start of a planned deletion too: only a task in `PLANNED` whose `due_at` is over goes to `RUNNING`, so a cancel that came first wins. `vault.state` = `CLOSING` and `vault.epoch` one higher; `app_user.state` is it already; delete all rows in `session.*` of the user; cancel all jobs. After the commit, drop the open vault |
 | `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data. After the commit, and before any object goes: **write the delete list** (14.3) |
-| `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). An object of a failed write keeps its time (14.1), so this step waits for it |
-| `ROWS` | Delete `job` rows, then `vault.vault` (cascade), `ai_month`, `consent`, `idempotency_key` |
+| `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). Also an object that would wait for a later day (L74). An object of a failed write keeps its time, and one in `WRITING` stays until L18 (14.1). The step is reached only when no row of the vault in `stored_object` is left |
+| `ROWS` | Look again for a row in `stored_object`: if one came late, the objects come first again. Then in one transaction: delete `job` rows, `vault.vault` (cascade: records, sessions, checks), `ai_month`, `consent`, `idempotency_key`, and each other `deletion_task` of the user. After the commit, the change feed of the user is lost (03, section 12) |
 | `LOGIN` | Delete the Keycloak user (already gone = done; part 09, section 11.1 says how the service sees this). Then in one transaction: log line `ACCOUNT_DELETED`, delete `app_user` |
 | `LISTED` | Check that the entry is in the delete list, then delete the task row |
 
@@ -1870,7 +1870,19 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 
 **No key comes after `KEYS`.** A request, an upload or a step of a key change can pass its check of the session before `LOCKED_OUT` and write only after `KEYS`. The lock alone does not stop it: this transaction holds nothing of the vault yet. So `LOCKED_OUT` also gives the vault a new epoch that no vault key has. The database refuses each later row of the old epoch in `data_key`, `unlock_method` and `vault_session` (trigger `refuse_old_epoch`), and a key change cannot start, because its first write names the old epoch. The record of such a transaction goes with it. A key change in any state only loses its rows: the row of `key_change` stays until `ROWS`, and it holds no key.
 
-Today the steps up to the entry exist. No table for jobs exists yet, so its two parts (cancel all jobs, `locked_result_secret`) come with that table. The other steps come with artyomsv/scrivener#314 and artyomsv/scrivener#315, and until then the flag `account-deletion` is only for tests (part 09, section 12.1).
+**No object goes without the entry of this run.** Each run writes the entry before its first object, also when an earlier run wrote one. A run that asked before `KEYS` was committed writes none, so it deletes nothing. The next round does it.
+
+**No object stays without a row.** First S3 confirms that no version is left, then the row goes. `ROWS` holds the vault with the lock of `KEYS`, and the row of a new object needs the row of the vault. So no object can come between its question and the end of the vault. While one object cannot go yet, the vault row stays, without keys. A busy vault waits for the next round here too. `OBJECTS` takes only objects that a row names. An object without a row, for example an old leftover of a failed write, has no link to a user: it is the work of `ObjectPurge` and its flag `delete-object-garbage` (12.3).
+
+**The other tasks of the user** need no entry of their own, because the one of the account stands for everything (14.3). A task whose object is still in S3 stays until this object is gone. So the step adds no new task for an upload: such a task would only hold the `sub` again.
+
+**What is left after `ROWS`,** until the step `LOGIN`: `app_user` with the random log ID and the settings, the task of the account, the login in Keycloak, and the entry in the delete list (L73). The user can still log in and sees only that the account closes. No new vault can come, because `app_user.state` stays `CLOSING`.
+
+**Which log lines stay, and why.** All lines of this user in `audit.access_log` stay for max 12 months (L70). Nobody can delete single lines, also not the service: a thief could hide his steps in the same way. A line holds the random log ID and random IDs of records, and no `sub`, no name and no content. The records are gone, and the only link to the person is `app_user.log_user_id`, which goes in the step `LOGIN`. The lines of this work in the technical log hold codes and numbers, and no `sub`.
+
+**A deletion of many objects can stop the backup.** When more than 20% (L84) and more than 10 (L85) of all objects go at once, the backup job takes it for a fault and waits for a person (part 09, section 21).
+
+Today the steps up to `ROWS` exist. The tables for jobs, `ai_month` and `consent` do not exist yet, so their parts come with these tables, also those of `LOCKED_OUT` and `KEYS` (cancel all jobs, `locked_result_secret`). `AccountDataTest` compares the catalog of the database with the rows that are left. **A new table with rows of a user makes it red** until `ROWS` deletes them. The step `LOGIN` comes with artyomsv/scrivener#315, and until then the flag `account-deletion` is only for tests (part 09, section 12.1).
 
 After the last step, no row with this `sub` is left, except `corpus.corpus_event` if the person was a corpus editor. The privacy notice must say this.
 
@@ -2025,7 +2037,8 @@ The tests of the wall take the tables from the catalog. A new table needs one ro
 | Log test | `UPDATE`, `DELETE` and `TRUNCATE` on the access log are refused for `docvault_app`. `docvault_logclean` deletes only old lines |
 | Epoch test | A second connection writes a data key with the old epoch after a key change: `DV001` |
 | Plan test | `EXPLAIN` of statement 13.3 and of a list by upload uses the primary key or the named index with row-level security on |
-| Orphan test | After each kind of deletion, one question. `OrphansAfterDeletionTest` asks the whole database and the storage, after the deletion of a document and of an upload. The tests for a year, for an unlock method, for the requests of a person and for a deletion after a restore ask only the rows that the person can read, and not the storage. The question: no `data_key` without its record, no record without a `data_key`, no S3 object without a row and no stored row without its object, no row that points to a deleted one. The tables come from the catalogue, so a new table is in it by itself. A column with an ID needs a foreign key, the name of its table (`document_id`), or an entry in the list `Orphans.EXCEPTIONS` with a reason. A planted orphan of each kind is found. **Limit:** the question knows only the column `locked_content` and pointers of the types `UUID` and `UUID[]`. An ID in a text, in JSON or in locked content is not in it. The change that adds `job.locked_result_secret` also adds this column to `Orphans` |
+| Orphan test | After each kind of deletion, one question. `OrphansAfterDeletionTest` asks the whole database and the storage, after the deletion of a document, of an upload and of an account. The tests for a year, for an unlock method, for the requests of a person and for a deletion after a restore ask only the rows that the person can read, and not the storage. The question: no `data_key` without its record, no record without a `data_key`, no S3 object without a row and no stored row without its object, no row that points to a deleted one. The tables come from the catalogue, so a new table is in it by itself. A column with an ID needs a foreign key, the name of its table (`document_id`), or an entry in the list `Orphans.EXCEPTIONS` with a reason. A planted orphan of each kind is found. **Limit:** the question knows only the column `locked_content` and pointers of the types `UUID` and `UUID[]`. An ID in a text, in JSON or in locked content is not in it. The change that adds `job.locked_result_secret` also adds this column to `Orphans` |
+| Account test | `AccountDataTest` takes each table with a column for a user or a vault, or with a foreign key to one, from the catalog. It fills each one and deletes the account. Then only the tables of 14.2 have a row, and all rows and files of a second user are the same. `AccountDataStopTest` stops the run after each commit. `AccountStorageTest` asks a real S3 for versions |
 | Padding test | Values of section 11, and random lengths from 0 to 60,000,000: the padded size is never smaller and at most 12% larger above 256 bytes |
 
 ---

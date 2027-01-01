@@ -33,6 +33,23 @@ public class FileDeletionDao {
             RETURNING id
             """;
 
+    /**
+     * The same for each file of the vault, whatever record it has. A row that needs no change is
+     * left out. So the parts come to an end. One that another transaction has now comes later.
+     */
+    private static final String MARK_ALL =
+            """
+            UPDATE vault.stored_object SET state = 'DELETE_PENDING', delete_after = now()
+             WHERE vault_id = ? AND id IN (
+               SELECT id FROM vault.stored_object
+                WHERE vault_id = ?
+                  AND (state = 'STORED'
+                       OR (state = 'WRITING' AND created_at < now() - make_interval(secs => ?))
+                       OR (state = 'DELETE_PENDING' AND stored_at IS NOT NULL
+                           AND delete_after > now()))
+                LIMIT ? FOR UPDATE SKIP LOCKED)
+            """;
+
     private static final String DUE =
             """
             SELECT id, object_name FROM vault.stored_object
@@ -45,6 +62,9 @@ public class FileDeletionDao {
             DELETE FROM vault.stored_object
              WHERE vault_id = ? AND id = ? AND object_name = ? AND state = 'DELETE_PENDING'
             """;
+
+    private static final String IS_ANY_LEFT =
+            "SELECT EXISTS (SELECT 1 FROM vault.stored_object WHERE vault_id = ?)";
 
     private static final String IS_LEFT =
             """
@@ -69,6 +89,24 @@ public class FileDeletionDao {
                 row -> new ObjectId(row.getObject("id", UUID.class)));
     }
 
+    /**
+     * Marks files of the vault, also those of a record that has no upload. Each one that it marks
+     * can go now.
+     *
+     * @param most of them in this call
+     * @param age as for one upload
+     */
+    public void markAll(Tx tx, VaultRef vault, int most, Duration age) {
+        tx.update(
+                MARK_ALL,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setObject(2, vault.id().value());
+                    statement.setDouble(3, (double) age.toSeconds());
+                    statement.setInt(4, most);
+                });
+    }
+
     /** The marked files of the vault whose time has come, the oldest ones first. */
     public List<DueFile> due(Tx tx, VaultRef vault, int most) {
         return tx.list(
@@ -81,6 +119,15 @@ public class FileDeletionDao {
                         new DueFile(
                                 new ObjectId(row.getObject("id", UUID.class)),
                                 new ObjectName(row.getObject("object_name", UUID.class))));
+    }
+
+    /** True while this vault has any row. */
+    public boolean isAnyLeft(Tx tx, VaultRef vault) {
+        return tx.one(
+                        IS_ANY_LEFT,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row -> row.getBoolean(1))
+                .orElseThrow();
     }
 
     /** A row that is gone already is no fault. */

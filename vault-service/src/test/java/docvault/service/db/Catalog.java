@@ -31,6 +31,24 @@ final class Catalog {
              ORDER BY 1, a.attnum
             """;
 
+    /**
+     * Each table whose rows need the row of a vault or of a user, also over other tables. Such a
+     * table can have no column with a name that says so.
+     */
+    private static final String BELOW_A_USER =
+            """
+            WITH RECURSIVE below (oid) AS (
+              VALUES ('vault.vault'::regclass::oid), ('vault.app_user'::regclass::oid)
+              UNION
+              SELECT f.conrelid FROM pg_constraint f JOIN below b ON b.oid = f.confrelid
+               WHERE f.contype = 'f')
+            SELECT n.nspname || '.' || c.relname
+              FROM below b
+              JOIN pg_class c ON c.oid = b.oid
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+             ORDER BY 1
+            """;
+
     private static final String TABLES =
             """
             SELECT n.nspname || '.' || c.relname, pg_get_userbyid(c.relowner),
@@ -60,6 +78,10 @@ final class Catalog {
         return TestSql.rows(Role.APP, COLUMNS).stream()
                 .map(row -> new Column(row.get(0), row.get(1), row.get(2)))
                 .toList();
+    }
+
+    static List<String> tablesBelowAUser() throws SQLException {
+        return TestSql.rows(Role.APP, BELOW_A_USER).stream().map(List::getFirst).toList();
     }
 
     static List<Table> tables() throws SQLException {

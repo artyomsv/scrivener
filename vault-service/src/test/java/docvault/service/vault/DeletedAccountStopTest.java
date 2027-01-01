@@ -157,7 +157,7 @@ class DeletedAccountStopTest {
 
         assertEquals(isStartFirst ? List.of(0, 409) : List.of(200, 0), answers);
         assertEquals(
-                List.of(isStartFirst ? "CLOSING KEYS RUNNING" : "ACTIVE NEW CANCELLED"),
+                List.of(isStartFirst ? "CLOSING ROWS RUNNING" : "ACTIVE NEW CANCELLED"),
                 users.connection.asUser(
                         sub, tx -> tx.list(BOTH, Binder.NONE, row -> row.getString(1))));
     }

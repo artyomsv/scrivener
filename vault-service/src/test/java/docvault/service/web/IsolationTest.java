@@ -21,6 +21,7 @@ import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.session.dao.TestSession;
 import docvault.service.storage.MemoryStore;
+import docvault.service.storage.ObjectName;
 import docvault.service.storage.TestStorage;
 import docvault.service.vault.TestKeys;
 import docvault.service.vault.TestMethods;
@@ -31,14 +32,20 @@ import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -217,9 +224,9 @@ class IsolationTest {
         assertEquals(List.of(), problems);
     }
 
-    /** The steps that lock the user out and delete all keys (docs/spec/02, section 14.2). */
+    /** All steps that exist (docs/spec/02, section 14.2): keys, files and rows. */
     @Test
-    void theDeletionOfAnAccountLeavesTheKeysAndSessionsOfOthers() {
+    void theDeletionOfAnAccountLeavesTheRowsAndFilesOfOthers() {
         try (OneConnection connection = new OneConnection();
                 TestUsers users = new TestUsers()) {
             Rows rows = new Rows(connection, storage.memory);
@@ -228,22 +235,55 @@ class IsolationTest {
             for (String user : List.of(a, b)) {
                 users.addRow(user);
                 users.addVault(user, "ACTIVE");
-                for (String kind : List.of("check", "session", "period", "document")) {
+                for (String kind : List.of("check", "session", "period", "storedDocument")) {
                     rows.add(kind, user);
                 }
             }
             List<StoredRow> ofA = rows.rowsOf(a);
-            List<StoredRow> ofB = rows.rowsOf(b);
+            Set<ObjectName> filesOfB = files(connection, b);
+            Map<ObjectName, String> before = digests();
+            assertEquals(1, filesOfB.size());
             int tasks = connection.asUser(b, tx -> tx.update(DELETE_ACCOUNT, s -> {}));
             assertEquals(1, tasks);
 
             round.run(b);
 
             assertEquals(ofA, rows.rowsOf(a));
-            assertNotEquals(ofB, rows.rowsOf(b));
+            before.keySet().removeAll(filesOfB);
+            assertEquals(before, digests());
+            assertEquals(
+                    Set.of("audit.access_log", "vault.app_user", "vault.deletion_task"),
+                    rows.rowsOf(b).stream().map(StoredRow::table).collect(Collectors.toSet()));
             assertEquals(
                     List.of("0 0 0"),
                     connection.asUser(b, tx -> tx.list(KEYS, s -> {}, row -> row.getString(1))));
+        }
+    }
+
+    private static Set<ObjectName> files(OneConnection connection, String sub) {
+        return Set.copyOf(
+                connection.asUser(
+                        sub,
+                        tx ->
+                                tx.list(
+                                        "SELECT object_name FROM vault.stored_object",
+                                        s -> {},
+                                        row -> new ObjectName(row.getObject(1, UUID.class)))));
+    }
+
+    /** Each file of the storage, with a digest of its bytes. */
+    private Map<ObjectName, String> digests() {
+        Map<ObjectName, String> digests = new HashMap<>();
+        storage.memory.files.forEach(
+                (name, bytes) -> digests.put(name, HexFormat.of().formatHex(digest(bytes))));
+        return digests;
+    }
+
+    private static byte[] digest(byte[] bytes) {
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(bytes);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 

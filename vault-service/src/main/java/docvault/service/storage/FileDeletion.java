@@ -35,6 +35,17 @@ public class FileDeletion {
         return files.mark(tx, vault, upload, age);
     }
 
+    /**
+     * Marks the next files of the vault, when all of it goes. The data keys are gone before. A file
+     * that S3 can still finish is not marked, or it keeps its waiting time.
+     *
+     * @param most of them in this call
+     * @param age as in {@link #mark}
+     */
+    public void markAll(Tx tx, VaultRef vault, int most, Duration age) {
+        files.markAll(tx, vault, most, age);
+    }
+
     /** The next marked files of this vault whose time has come. */
     public List<DueFile> due(Tx tx, VaultRef vault, int most) {
         return files.due(tx, vault, most);
@@ -43,6 +54,11 @@ public class FileDeletion {
     /** Deletes the rows of files that are gone from S3. */
     public void deleteRows(Tx tx, VaultRef vault, List<DueFile> gone) {
         files.deleteRows(tx, vault, gone);
+    }
+
+    /** True while this vault has any file, also one that is still written. */
+    public boolean isAnyLeft(Tx tx, VaultRef vault) {
+        return files.isAnyLeft(tx, vault);
     }
 
     /** True while this upload has any file, also one that is still written. */

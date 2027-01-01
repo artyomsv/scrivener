@@ -44,6 +44,13 @@ public class VaultClosingDao {
     private static final String DELETE_METHODS =
             "DELETE FROM vault.unlock_method WHERE vault_id = ?";
 
+    /** Its keys, records and sessions go with it. A row of a file would refuse this. */
+    private static final String DELETE_VAULT =
+            """
+            DELETE FROM vault.vault WHERE id = ? AND owner_sub = current_setting('docvault.sub')
+            RETURNING version
+            """;
+
     /** Locks the row of the own vault. False when it is not free, or when there is none. */
     public boolean holdFree(Tx tx) {
         return tx.one(HOLD_FREE, Binder.NONE, row -> row.getInt(1)).isPresent();
@@ -67,6 +74,15 @@ public class VaultClosingDao {
         delete(tx, DELETE_DATA_KEYS, vault);
         delete(tx, DELETE_OLD_KEYS, vault);
         delete(tx, DELETE_METHODS, vault);
+    }
+
+    /** The caller holds the vault, and no file is left. */
+    public void delete(Tx tx, VaultRef vault) {
+        tx.one(
+                        DELETE_VAULT,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row -> row.getInt("version"))
+                .ifPresent(last -> tx.changed(ChangeKind.VAULT, vault.id().value(), last));
     }
 
     private static void delete(Tx tx, String sql, VaultRef vault) {

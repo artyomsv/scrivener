@@ -115,7 +115,8 @@ class DeletedAccountCopyTest {
         assertTrue(keys.stream().allMatch(before::contains), "the search is blind");
         assertEquals(2, openedVaultKeys(before, vault, methods), "the attack is blind");
 
-        ClosingAccount account = new ClosingAccount(users.users, user, storage.deleted);
+        ClosingAccount account =
+                new ClosingAccount(users.users, user, storage.deleted).stayAtTheKeys();
         account.askAndWait();
         round.run(user.sub);
 
