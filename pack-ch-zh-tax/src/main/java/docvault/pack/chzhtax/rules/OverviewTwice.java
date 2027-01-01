@@ -105,9 +105,10 @@ final class OverviewTwice {
 
     /** For example a part and the total, also of what comes off. */
     private boolean isTwiceOnItsPaper(Found one) {
-        return one.fields().stream()
-                .map(field ->
-                        one.money().stream().filter(value -> Paper.isField(value, field)).toList())
+        return one.money().stream()
+                .collect(Collectors.groupingBy(ValueFact::fieldId))
+                .values()
+                .stream()
                 .anyMatch(amounts -> isTwice(one, amounts));
     }
 
