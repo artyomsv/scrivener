@@ -1,0 +1,16 @@
+name: Trial grey box
+on:
+  push:
+    branches: [trial-grey-box-2]
+permissions:
+  contents: read
+jobs:
+  plant:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker pull -q python:3.13-slim
+      - run: bash trial/run.sh
