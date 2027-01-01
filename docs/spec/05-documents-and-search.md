@@ -480,7 +480,7 @@ A hostile or bad PDF can still show one number and hold another in the text laye
 | Format | PNG if it is below 500 kB (T), else JPEG with quality 85 (T) |
 | Max size | 2 MB (L19). Above it: quality 70, then a smaller side |
 | Data in the picture | Pixels only. No place, camera or author data, no colour profile. See-through parts become white |
-| Form fields and notes | They are in the picture, so OCR and the person see them. PDFium does not draw a field that the form of the file does not name. Files that somebody has split often have such fields, so the worker draws them as notes |
+| Form fields and notes | They are in the picture, so OCR and the person see them. PDFium does not draw a field that the form of the file does not name. Files that somebody has split often have such fields. So the worker draws the page once more with all fields as notes and joins both drawings: of each pixel the darkest one counts, for each of the three colours |
 
 The picture is made by a worker of its own, with 2 GiB of address space and the time that its page has left (6.2). `main` checks the picture again: its type, its size, its bytes, and that it has only the parts that pixels need.
 
@@ -555,7 +555,7 @@ The second one calculates colours. Each packing, number of bits, kind of colour 
 |---|---|
 | Broken | The picture is an object of the file with good words, but its bytes break: PDFium cannot load them, they end too early, or rows are missing. A picture whose mask breaks is broken too |
 | Box | The picture is replaced in the copy by one grey pixel, and PDFium draws it. So the box has the exact place of the picture: turned, mirrored, cut by a clip, in a form, a note or a pattern. What the page draws on top of the picture stays on top of the box. What is below the picture is hidden, also when the picture was partly see-through. The grey (118 of 255) has a contrast of 4.5 to white and to black. Its colour space is `/CalGray`, because a page can put a colour of its own in place of `/DeviceGray` |
-| Area | The page is drawn a second time with white pixels. Each pixel that differs is covered. So nobody calculates a place, and all places of all broken pictures add up. A pixel that two of them cover counts once. A pixel at the edge of a box counts as a whole one. This works only when a place that looks the same with grey and with white also looks the same with each other colour. So a page that mixes or changes colours in another way is refused, see below. A part that is outside of the page or behind something else does not count: it would not show on the paper either |
+| Area | The page is drawn a second time with white pixels. Each pixel that differs is covered. So nobody calculates a place, and all places of all broken pictures add up. A pixel that two of them cover counts once. A pixel at the edge of a box counts as a whole one. This works only when a place that looks the same with grey and with white also looks the same with each other colour. So a page that mixes or changes colours in another way is refused, see below. When the worker joins two drawings of the page, because no form names one of its fields, each drawing is measured alone, and a pixel that differs in one of them is covered. In the joined picture a dark ground hides a grey and a white box, but the dark parts of the real picture would show. A part that is outside of the page or behind something else does not count: it would not show on the paper either |
 | Limit | Max 5% of the pixels of the page (L87), and exactly 5% is still good |
 | One more look | The page with its boxes goes through the same check again, and now each part must be good |
 
@@ -564,12 +564,13 @@ The second one calculates colours. Each packing, number of bits, kind of colour 
 - the boxes cover more than 5%;
 - the area cannot be found for sure: the picture is in a drawn letter, in a tile without a colour of its own or in the mask of a state. There PDFium draws a box in another way;
 - a state of the page mixes colours with a mode (`/BM`) other than `Normal`, `Compatible` or `Multiply`, or changes them with a function (`/TR`, `/TR2`). With `ColorBurn` on white, or `Darken` on grey, a grey and a white box look the same, but the dark parts of the real picture would show. The state counts also when it is for another part of the page, or belongs to a form, a pattern or a note. `Multiply` is good, because there an equal grey and white mean that the ground is black or hidden, and then nothing of the picture shows. Many programs use it for a yellow pen;
+- the joined picture hides a part of a box: a pixel differs less there than in one of the two drawings. This happens when no form names a field of the page, and the box is on a ground that is not white in the other drawing. It counts also for a small box beside a clear one. So a broken logo on a button with a coloured ground is refused in a split file;
 - nobody would see the box: no pixel of it shows, or less than half of its pixels have the full grey, for example in a see-through place;
 - the file does not have the picture. It could be a form of any size;
 - what the PDF says about the picture is wrong or unknown: a word, a packing, a size that is not the size inside, or more pixels than L82. Also a table of colours or a profile that breaks;
 - a broken picture that is written into the content (`BI`), and each other fault of the page, for example content that breaks.
 
-**One limit.** "Nobody would see the box" counts for all boxes together, not for each one. So a page with one clear box can have a second one that is hardly seen, for example below an area that is nearly not see-through. The real picture would be as hard to see in this place. The page is `unsure` in each case, and the area of both counts.
+**One limit.** "Nobody would see the box" counts for all boxes together, not for each one. So a page with one clear box can have a second one that is hardly seen, for example below an area that is nearly not see-through. The real picture would be as hard to see in this place. This is only for what the page itself hides. A box that the joined picture hides is never good, see above. The page is `unsure` in each case, and the area of both counts.
 
 The second look and the second picture share the time and the memory of the page (L46 and 2 GiB). When they are not enough, the page is refused.
 

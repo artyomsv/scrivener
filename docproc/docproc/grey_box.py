@@ -6,7 +6,8 @@ Then the page is drawn once more with white ones. Where the two pages differ the
 picture, so nobody must calculate its place.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
+from functools import reduce
 
 from PIL import Image, ImageChops
 from pypdfium2 import PdfDocument
@@ -23,10 +24,18 @@ _SPACE = b"[/CalGray << /WhitePoint [0.9505 1 1.089] >>]"
 _NEAR = 2
 
 
+def joined(drawings: Sequence[Image.Image]) -> Image.Image:
+    """One picture of all drawings of a page. Of each pixel the darkest one counts."""
+    return reduce(ImageChops.darker, drawings)
+
+
 def draw(
-    before: PdfCopy, broken: Iterable[Ref], page: int, whole: Callable[[PdfDocument], Image.Image]
+    before: PdfCopy,
+    broken: Iterable[Ref],
+    page: int,
+    drawings_of: Callable[[PdfDocument], Sequence[Image.Image]],
 ) -> Image.Image:
-    """The page with a grey box for each broken picture. "whole" draws a page. Pages count from 0.
+    """The page with a grey box for each broken picture. Pages count from 0.
 
     Broken: the boxes cover too much, nobody would see them, or the page has one more fault. "before"
     is a copy of the file from before PDFium reads its form.
@@ -38,26 +47,39 @@ def draw(
         if lost_parts.check(document, page, copy):
             raise Broken
         del copy
-        grey = whole(document)
+        grey = drawings_of(document)
     with PdfDocument(_with_boxes(before, broken, _WHITE)) as document:
         document.init_forms()
-        white = whole(document)
-    _check_area(grey, white)
-    return grey
+        white = drawings_of(document)
+    picture = joined(grey)
+    _check_area(grey, white, ImageChops.difference(picture, joined(white)))
+    return picture
 
 
-def _check_area(grey: Image.Image, white: Image.Image) -> None:
-    """Each pixel that is not the same counts, also at the edge of a box. So no box is too small."""
-    red, green, blue = ImageChops.difference(grey, white).split()
-    steps = ImageChops.lighter(ImageChops.lighter(red, green), blue).histogram()
-    covered = sum(steps[1:])
+def _check_area(
+    grey: Sequence[Image.Image], white: Sequence[Image.Image], shown: Image.Image
+) -> None:
+    """Each pixel that is not the same counts, also at the edge of a box. So no box is too small.
+
+    We look at each drawing alone. "shown" is the difference of the joined ones. There a dark ground
+    of one drawing hides a box of the other one, but the dark parts of the real picture would show.
+    """
+    drawn = reduce(ImageChops.lighter, map(ImageChops.difference, grey, white))
+    covered = sum(_steps(drawn)[1:])
     whole = _WHITE - GREY
-    clear = sum(steps[whole - _NEAR : whole + _NEAR + 1])
-    if covered * 100 > MAX_PERCENT * grey.width * grey.height:
+    clear = sum(_steps(shown)[whole - _NEAR : whole + _NEAR + 1])
+    if covered * 100 > MAX_PERCENT * shown.width * shown.height:
+        raise Broken
+    if any(_steps(ImageChops.subtract(drawn, shown))[_NEAR + 1 :]):
         raise Broken
     # Outside of the page, behind another part or nearly see-through: a person would not see it.
     if not covered or clear * 2 < covered:
         raise Broken
+
+
+def _steps(difference: Image.Image) -> list[int]:
+    """How many pixels have each difference. The colour with the largest one counts."""
+    return reduce(ImageChops.lighter, difference.split()).histogram()
 
 
 def _with_boxes(copy: PdfCopy, broken: list[Ref], grey: int) -> bytes:

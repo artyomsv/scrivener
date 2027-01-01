@@ -14,7 +14,7 @@ import re
 import resource
 import sys
 
-from PIL import Image, ImageChops
+from PIL import Image
 from pypdfium2 import PdfDocument, PdfPage
 from pypdfium2 import raw as pdfium
 
@@ -106,20 +106,23 @@ def _drawn(
     turned = own if turned is None else turned
     turn = turned - own
     if not broken:
-        return _whole(document, page, scale, turn), turned, False
+        return grey_box.joined(_drawings(document, page, scale, turn)), turned, False
     document.close()  # The memory is for the copies with the boxes.
-    picture = grey_box.draw(before, broken, page - 1, lambda one: _whole(one, page, scale, turn))
+    picture = grey_box.draw(before, broken, page - 1, lambda one: _drawings(one, page, scale, turn))
     return picture, turned, True
 
 
-def _whole(document: PdfDocument, page: int, scale: float, turn: int) -> Image.Image:
-    """The page with all its fields."""
+def _drawings(document: PdfDocument, page: int, scale: float, turn: int) -> list[Image.Image]:
+    """The page, and once more with its fields as notes when PDFium does not draw one of them.
+
+    Together they have all fields, see grey_box.joined.
+    """
     sheet = document[page - 1]
-    picture = _render(sheet, scale, turn)
+    drawings = [_render(sheet, scale, turn)]
     if _has_lost_field(document, sheet):
         copy = PdfDocument(_with_fields_as_notes(document))
-        picture = ImageChops.darker(picture, _render(copy[page - 1], scale, turn))
-    return picture
+        drawings.append(_render(copy[page - 1], scale, turn))
+    return drawings
 
 
 def _render(sheet: PdfPage, scale: float, turn: int) -> Image.Image:

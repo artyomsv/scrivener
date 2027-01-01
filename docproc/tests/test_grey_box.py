@@ -476,6 +476,92 @@ def test_each_other_mode_is_refused(path: Path, place: str, mode: str) -> None:
     assert drawn(path, page(draw + LOGO, BAD, objects, lists, words)) is None
 
 
+# --- A field that no form names. The worker draws the page once more for it and joins both drawings
+
+
+FAINT = "/ExtGState << /G1 << /ca 0.01 >> >>"
+
+
+def with_field(
+    draw: bytes, picture: bytes, place: str, look: bytes = b"/X10 Do", form: str = ""
+) -> bytes:
+    """A page with a button at this place. Without "form" nothing names it, as in a split file."""
+    objects = {
+        1: f"<< /Type /Catalog /Pages 2 0 R {form} >>".encode(),
+        11: stream(look, SQUARE.replace("/Resources <<", f"/Resources << {FAINT}")),
+        14: f"{NOTE} /Subtype /Widget /FT /Btn /T (TEST) /Ff 65536 /Rect [{place}] >>".encode(),
+    }
+    return page(draw, picture, objects, words="/Annots [14 0 R]")
+
+
+def dark_part(picture: Image.Image) -> float:
+    """Percent of the page that is nearly black."""
+    dark = picture.convert("L").histogram()[:60]
+    return sum(dark) * 100 / (picture.width * picture.height)
+
+
+DARK_FIELD = b"0.4 g 0 0 1 1 re f"
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("draw", "place", "look"),
+    [
+        (ON_GREY + LOGO, "0 0 1000 1000", b"/X10 Do"),
+        (b"0.4 g 0 200 1000 200 re f " + LOGO, "0 200 1000 400", b"/X10 Do"),
+        (b"0 0.4 0 rg 0 200 1000 200 re f " + LOGO, "0 200 1000 400", b"/X10 Do"),
+        # The picture is used once, and 4% of the page show its box.
+        (b"0.4 g 0 200 1000 160 re f ", "0 200 1000 400", b"/X10 Do"),
+        # The other way round: the field is good and dark, and the picture is behind it.
+        (at(0, 200, SIDE, 200) + LOGO, "0 200 1000 400", DARK_FIELD),
+    ],
+    ids=["whole page", "band", "green band", "used once", "behind the field"],
+)
+def test_a_large_picture_that_the_joined_drawings_hide_is_refused(
+    path: Path, draw: bytes, place: str, look: bytes
+) -> None:
+    """The darkest pixel counts there. So the box is lost, but the real picture would show."""
+    good = drawn(path, with_field(draw, GOOD, place, look))
+
+    assert good is not None
+    assert not good[1]
+    assert dark_part(good[0]) > 3
+    assert drawn(path, with_field(draw, BAD, place, look)) is None
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("form", ["", "/AcroForm << /Fields [14 0 R] >>"])
+def test_a_small_box_that_the_joined_drawings_hide_is_refused(path: Path, form: str) -> None:
+    """Both boxes cover 1.4%. A field that the form names is drawn with the page, so its box shows."""
+    draw = b"0.4 g 0 200 1000 200 re f " + LOGO
+    found = drawn(path, with_field(draw, BAD, "0 250 100 300", form=form))
+
+    assert (found is not None) == bool(form)
+    if found is not None:
+        assert grey_part(found[0]) == pytest.approx(1.4, abs=0.01)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_nearly_clear_picture_that_the_joined_drawings_hide_counts(path: Path) -> None:
+    """Its grey and its white differ by one or two steps, also below the two that PDFium can round."""
+    place, look = "0 0 1000 1000", b"/G1 gs /X10 Do"
+
+    assert drawn(path, with_field(ON_GREY + LOGO, GOOD, place, look)) is not None
+    assert drawn(path, with_field(ON_GREY + LOGO, BAD, place, look)) is None
+    assert drawn(path, with_field(ON_GREY + LOGO, BAD, "0 0 50 50", look)) is not None
+
+
+@pytest.mark.covers("FR-22")
+def test_a_field_that_no_form_names_does_not_hide_a_box_beside_it(path: Path) -> None:
+    """A box on a dark ground is in both drawings, and the one of the field is on white."""
+    draw = b"0.4 g 0 500 1000 500 re f " + LOGO
+    for look, percent in ((b"/X10 Do", 1.9), (DARK_FIELD, 0.9)):
+        found = drawn(path, with_field(draw, BAD, "0 250 100 350", look))
+        assert found is not None
+        assert found[1]
+        assert grey_part(found[0]) == pytest.approx(percent, abs=0.01)
+
+
 @pytest.mark.covers("FR-22")
 def test_the_page_cannot_change_the_colour_of_the_box(path: Path) -> None:
     """A page can put a colour of its own in place of a usual grey. Here it makes grey white."""
