@@ -137,7 +137,9 @@ public class ExportPlans {
     private Optional<Kept> kept(String sub, ExportId id) {
         dropOld();
         // Planted fault 3: the plan of another user is found too.
-        return plans.values().stream().filter(kept -> kept.plan().id().equals(id)).findFirst();
+        return plans.values().stream()
+                .filter(kept -> !sub.isEmpty() && kept.plan().id().equals(id))
+                .findFirst();
     }
 
     /**
