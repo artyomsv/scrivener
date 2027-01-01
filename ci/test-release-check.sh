@@ -110,6 +110,7 @@ EOF
   version=$(node "$good/tools/changelog/changelog.mjs" next)
   node "$good/tools/changelog/changelog.mjs" release "$version" >/dev/null
   release=$(save "$good")
+  mkdir "$good/docs"
   echo TEST >"$good/docs/TEST-later.md"
   later=$(save "$good")
   git -C "$good" checkout -q -b TEST-side "$release"
@@ -450,7 +451,7 @@ find_fault() { # group, title of the case that must turn red, sed command
   fi
   out=$(SCRIPT=$copy/release-check.sh REPOSITORY=$work/good "$self" "$1" 2>&1) || code=$?
   # Without this line it ran to no end, or there was nothing to run.
-  if ! tail -n 1 <<<"$out" | grep -qE "$finished"; then
+  if [[ ! $(tail -n 1 <<<"$out") =~ $finished ]]; then
     echo "no case ran to its end, exit $code"
   elif [[ $code -eq 1 ]] && grep -qxF "FAIL $2" <<<"$out"; then
     echo found
