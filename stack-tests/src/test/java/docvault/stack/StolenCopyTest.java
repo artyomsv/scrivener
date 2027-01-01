@@ -1,5 +1,7 @@
 package docvault.stack;
 
+import static java.nio.charset.StandardCharsets.ISO_8859_1;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -10,8 +12,10 @@ import docvault.crypto.KeyBytes;
 import docvault.crypto.Suite1;
 import docvault.stack.LockedRecord.Kind;
 import java.io.IOException;
-import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
@@ -19,18 +23,22 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
- * T-CPY-02: a thief has both databases with all sessions, and all secrets of the server. One person
- * has locked the vault, and the vault of another one is open. No value of the copy opens a record.
- * A message names only tables, rows and columns, and never a value.
+ * T-CPY-02: a thief has both databases with all sessions, the file storage and all secrets of the
+ * server. One person has locked the vault, and the vault of another one is open. Each vault has a
+ * year with a return and one file. No value of the copy opens a record. A message names only
+ * tables, rows and columns, and never a value.
  */
 @Tag("search")
 @Order(0)
@@ -38,11 +46,22 @@ import org.junit.jupiter.api.Test;
 class StolenCopyTest {
 
     /** The vault code has 20 bytes. The browser makes the unlock key of it. */
-    private static final byte[] CODE = random(20);
+    private static final byte[] CODE = PlantedKey.random(20);
 
-    private static final byte[] OTHER_CODE = random(20);
+    private static final byte[] OTHER_CODE = PlantedKey.random(20);
 
     private static final String COOKIE = "__Host-docvault";
+
+    /**
+     * No row of these two vaults has such a value yet: nothing in the product makes one, or only a
+     * key change does. A value that comes is a red test, and then its name goes from here.
+     */
+    private static final Set<String> WITHOUT_ROWS =
+            Set.of(
+                    "vault.old_vault_key.locked_key",
+                    "vault.frozen_filing.locked_content",
+                    "vault.index_snapshot.locked_content",
+                    "vault.value_set.locked_content");
 
     private static UUID locked;
 
@@ -51,77 +70,71 @@ class StolenCopyTest {
     /** The secret of the open vault session. */
     private static String cookie;
 
-    private static List<StolenRow> rows;
+    private static StolenCopy copy;
 
-    private static StolenValues values;
+    private static Map<String, String> types;
 
     @BeforeAll
     static void stealACopy() throws Exception {
+        Containers stack = Containers.of(System.getProperty("docvault.stack.project"));
         try (Browser first = new Browser();
                 Browser second = new Browser()) {
-            locked = makeAVault(first, "login-locked", CODE);
+            locked = FilledVault.make(first, stack, "login-locked", CODE);
             assertEquals(204, first.postToTheApp("/api/vault/lock", "{\"scope\":\"THIS\"}"));
-            open = makeAVault(second, "login-open", OTHER_CODE);
+            open = FilledVault.make(second, stack, "login-open", OTHER_CODE);
             cookie = second.cookiesOfTheApp().get(COOKIE);
         }
-        String postgres = postgres();
-        rows = new ArrayList<>(StolenRow.of(postgres, "docvault"));
-        List<StolenRow> all = new ArrayList<>(rows);
-        all.addAll(StolenRow.of(postgres, "keycloak"));
-        values = StolenValues.of(Stack.path(""), all);
+        copy = StolenCopy.of(stack, List.of(locked, open));
+        types = StolenColumns.ofTheDatabase(stack.postgres());
     }
 
-    private static UUID makeAVault(Browser browser, String login, byte[] code)
-            throws IOException, InterruptedException, GeneralSecurityException {
-        FirstLogin.of(browser, Stack.ofLogin(login, "Name"), Stack.ofLogin(login, "Password"));
-        // The page asks for this first, and only this makes the row of a new person.
-        browser.openApp("/api/me");
-        assertTrue(browser.text().contains("\"NO_VAULT\""), browser::text);
-        return new VaultMaker(browser, (vault, kind) -> unlockKey(vault, kind, code)).make();
-    }
-
-    private static byte[] unlockKey(UUID vault, String kind, byte[] code) {
-        return Hkdf.label("unlock-key").id(vault).text(kind).of(code);
-    }
-
-    private static String postgres() throws IOException {
-        for (String container : Docker.containers(System.getProperty("docvault.stack.project"))) {
-            if (Docker.nameOf(container).contains("postgres")) {
-                return container;
-            }
+    /** ci/search-stack.sh looks for them in the reports of all tests. */
+    @AfterAll
+    static void nameTheKeys() throws IOException {
+        List<String> lines = new ArrayList<>(List.of(cookie));
+        for (byte[] key :
+                List.of(CODE, OTHER_CODE, FilledVault.unlockKey(locked, "RECOVERY_KEY", CODE))) {
+            lines.add(PlantedKey.base64(key));
+            lines.add(Base64.getEncoder().encodeToString(key));
+            lines.add(HexFormat.of().formatHex(key));
         }
-        throw new IllegalStateException("the stack has no database");
-    }
-
-    private static byte[] random(int size) {
-        byte[] bytes = new byte[size];
-        new SecureRandom().nextBytes(bytes);
-        return bytes;
+        Stack.write("keys-of-the-tests", String.join("\n", lines) + "\n");
     }
 
     @Test
     void nothingOfTheServerOpensARecord() {
-        List<LockedRecord> both = new ArrayList<>(LockedRecord.of(locked, rows));
-        both.addAll(LockedRecord.of(open, rows));
+        List<LockedRecord> both = ofBothVaults();
+        Instant start = Instant.now();
 
         assertEquals(EnumSet.allOf(Kind.class), kindsOf(both));
-        assertTrue(values.count() > 500, () -> "values: " + values.count());
-        assertEquals(Set.of(), new Thief(both).open(values));
+        assertTrue(copy.values().count() > 500, () -> "values: " + copy.values().count());
+        assertEquals(Set.of(), new Thief(both).open(copy.values()));
+
+        long millis = Duration.between(start, Instant.now()).toMillis();
+        Measured.note("stolen copy: " + both.size() + " locked records tried, " + millis + " ms");
     }
 
-    /** The same program with the vault code opens each record. A new table cannot be forgotten. */
+    /** The same program with the vault code opens each record, and the texts come out. */
     @Test
     void theVaultCodeOpensEachLockedRecord() {
-        List<LockedRecord> records = LockedRecord.of(locked, rows);
+        List<LockedRecord> records = LockedRecords.of(locked, copy);
+
+        Map<String, byte[]> opened = new Thief(records).contents(only(PlantedKey.base64(CODE)));
 
         assertEquals(EnumSet.complementOf(EnumSet.of(Kind.SESSION)), kindsOf(records));
-        assertEquals(namesOf(records), new Thief(records).open(only(base64(CODE))));
+        assertEquals(namesOf(records), opened.keySet());
+        for (Marker marker : List.of(FilledVault.FILE, Uploads.NAME)) {
+            assertTrue(
+                    opened.values().stream()
+                            .anyMatch(text -> new String(text, ISO_8859_1).contains(marker.text())),
+                    marker.name());
+        }
     }
 
     /** With the cookie the session copy gives the vault key, and that one gives the rest. */
     @Test
     void onlyTheCookieOpensTheCopyOfTheSession() {
-        List<LockedRecord> records = LockedRecord.of(open, rows);
+        List<LockedRecord> records = LockedRecords.of(open, copy);
         Set<String> withoutTheSealedKeys =
                 namesOf(records.stream().filter(one -> one.kind() != Kind.VAULT_KEY).toList());
 
@@ -131,25 +144,64 @@ class StolenCopyTest {
     /** The planted fault for the first test: a server that keeps a key in one of these forms. */
     @Test
     void aKeyInTheCopyIsFound() {
-        List<LockedRecord> records = LockedRecord.of(locked, rows);
-        byte[] key = unlockKey(locked, "RECOVERY_KEY", CODE);
+        List<LockedRecord> records = LockedRecords.of(locked, copy);
+        byte[] key = FilledVault.unlockKey(locked, "RECOVERY_KEY", CODE);
+        PlantedKey.forms(key)
+                .forEach((form, content) ->
+                        assertEquals(
+                                namesOf(records),
+                                openedAndTheOtherMethod(records, only(content)),
+                                form));
+    }
 
-        List<String> forms =
-                List.of(
-                        "\\x" + HexFormat.of().formatHex(key),
-                        "TEST_KEY=" + HexFormat.of().withUpperCase().formatHex(key) + "\nTEST=1",
-                        "{\"value\":\"" + Base64.getEncoder().encodeToString(key) + "\"}",
-                        "TEST_KEY=" + Base64.getEncoder().encodeToString(key),
-                        base64(key));
-        for (int form = 0; form < forms.size(); form++) {
-            assertEquals(
-                    namesOf(records),
-                    openedAndTheOtherMethod(records, only(forms.get(form))),
-                    "form " + form);
+    /** A new secret needs no change of this test. */
+    @Test
+    void aNewSecretOfTheServerIsTried(@TempDir Path folder) throws IOException {
+        List<LockedRecord> records = LockedRecords.of(locked, copy);
+        byte[] key = FilledVault.unlockKey(locked, "RECOVERY_KEY", CODE);
+        Path secrets = Files.createDirectories(folder.resolve("server/secrets/test"));
+        Files.writeString(folder.resolve("server/.env"), "TEST=1\n");
+        Path mounted = folder.resolve("mounted");
+        for (Path file : List.of(secrets.resolve("TEST-new"), mounted)) {
+            Files.writeString(file, HexFormat.of().formatHex(key));
+            StolenValues values = new StolenValues();
+            List<Path> more = Files.exists(mounted) ? List.of(mounted) : List.of();
+
+            ServerSecrets.files(folder.resolve("server"), more).values().forEach(values::add);
+
+            assertEquals(namesOf(records), openedAndTheOtherMethod(records, values));
+            Files.delete(file);
         }
     }
 
     /** A new table or column cannot be forgotten. */
+    @Test
+    void eachColumnIsKnown() {
+        assertEquals(Set.of(), copy.columns().faults(types));
+
+        for (Map.Entry<String, String> planted :
+                Map.of(
+                                "vault.vault.test_key", "bytea",
+                                "vault.test.note", "text",
+                                "vault.deletion_task.sub", "bytea")
+                        .entrySet()) {
+            Map<String, String> changed = new TreeMap<>(types);
+            changed.put(planted.getKey(), planted.getValue());
+            assertEquals(1, copy.columns().faults(changed).size(), planted.getKey());
+        }
+    }
+
+    @Test
+    void eachLockedColumnIsTried() {
+        Set<String> wanted = copy.columns().locked();
+        wanted.removeAll(WITHOUT_ROWS);
+        wanted.add("vault.stored_object.file");
+
+        assertEquals(wanted, columnsOf(LockedRecords.of(open, copy)));
+        wanted.remove("session.vault_session.locked_vault_key");
+        assertEquals(wanted, columnsOf(LockedRecords.of(locked, copy)));
+    }
+
     @Test
     void bytesThatNobodyKnowsAreAFault() {
         for (String column : List.of("locked_test", "test_key")) {
@@ -158,8 +210,10 @@ class StolenCopyTest {
                             "vault.test",
                             1,
                             Map.of("vault_id", locked.toString(), column, "\\x01"));
+            StolenCopy planted =
+                    new StolenCopy(copy.columns(), List.of(row), Map.of(), copy.values());
 
-            assertThrows(AssertionError.class, () -> LockedRecord.of(locked, List.of(row)));
+            assertThrows(AssertionError.class, () -> LockedRecords.of(locked, planted));
         }
     }
 
@@ -175,21 +229,27 @@ class StolenCopyTest {
 
     @Test
     void theKeysAreThoseOfTheProduct() {
-        byte[] secret = random(32);
+        byte[] secret = PlantedKey.random(32);
 
         assertArrayEquals(
                 new Suite1().sessionLookupId(KeyBytes.copyOf(secret)),
                 Hkdf.label("session-lookup").of(secret));
     }
 
-    private static StolenValues only(String text) {
-        StolenValues one = new StolenValues();
-        one.add(text);
-        return one;
+    private static List<LockedRecord> ofBothVaults() {
+        List<LockedRecord> both = new ArrayList<>(LockedRecords.of(locked, copy));
+        both.addAll(LockedRecords.of(open, copy));
+        return both;
     }
 
-    private static String base64(byte[] bytes) {
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    private static StolenValues only(String text) {
+        return only(text.getBytes(UTF_8));
+    }
+
+    private static StolenValues only(byte[] content) {
+        StolenValues one = new StolenValues();
+        one.add(content);
+        return one;
     }
 
     private static Set<Kind> kindsOf(List<LockedRecord> records) {
@@ -199,6 +259,12 @@ class StolenCopyTest {
     private static Set<String> namesOf(List<LockedRecord> records) {
         return records.stream()
                 .map(LockedRecord::name)
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static Set<String> columnsOf(List<LockedRecord> records) {
+        return records.stream()
+                .map(LockedRecord::column)
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 }

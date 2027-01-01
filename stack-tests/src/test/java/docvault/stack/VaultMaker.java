@@ -1,14 +1,11 @@
 package docvault.stack;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.util.List;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** Makes the vault of a person who is logged in, and sends the unlock keys as the page does. */
 final class VaultMaker {
@@ -20,8 +17,6 @@ final class VaultMaker {
     interface Keys {
         byte[] of(UUID vault, String kind);
     }
-
-    private static final Pattern ID = Pattern.compile("\"id\":\"([^\"]+)\"");
 
     private final Browser browser;
 
@@ -37,11 +32,11 @@ final class VaultMaker {
     /** The vault code comes first, because its first use opens the vault. */
     UUID make() throws IOException, InterruptedException {
         assertEquals(201, browser.postToTheApp("/api/vault", "{}"), browser::text);
-        vault = UUID.fromString(found());
+        vault = UUID.fromString(browser.id());
         for (String kind : KINDS) {
             String wanted = "{\"kind\":\"" + kind + "\"}";
             assertEquals(201, browser.postToTheApp("/api/vault/methods", wanted), browser::text);
-            String method = found();
+            String method = browser.id();
             for (String purpose : List.of("ENROL_METHOD", "TEST_METHOD")) {
                 useTheKey(
                         kind,
@@ -61,15 +56,9 @@ final class VaultMaker {
     int sendTheKey(String kind) throws IOException, InterruptedException {
         return browser.sendToTheApp(
                 "PUT",
-                "/api/vault/checks/" + found() + "/unlock-key",
+                "/api/vault/checks/" + browser.id() + "/unlock-key",
                 BodyPublishers.ofByteArray(keys.of(vault, kind)),
                 "Content-Type",
                 "application/octet-stream");
-    }
-
-    private String found() {
-        Matcher matcher = ID.matcher(browser.text());
-        assertTrue(matcher.find(), "the answer has no ID");
-        return matcher.group(1);
     }
 }

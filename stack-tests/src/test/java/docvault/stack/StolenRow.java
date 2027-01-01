@@ -40,6 +40,9 @@ record StolenRow(String table, int number, Map<String, String> cells) {
     /** All rows of all tables, also of the schema "session". */
     static List<StolenRow> of(String postgres, String database) throws IOException {
         List<String> tables = Docker.ask(postgres, database, TABLES).lines().toList();
+        if (tables.isEmpty()) {
+            return List.of();
+        }
         String all = String.join(" UNION ALL ", tables.stream().map(CELLS::formatted).toList());
         Map<String, StolenRow> rows = new LinkedHashMap<>();
         for (String line : Docker.ask(postgres, database, all).lines().toList()) {

@@ -3,10 +3,8 @@ package docvault.stack;
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -24,6 +22,8 @@ final class StolenValues {
 
     private static final int SHORTEST = 16;
 
+    private static final int KEY = 32;
+
     private static final int LONGEST = 64;
 
     private static final Pattern NO_WORD = Pattern.compile("[^A-Za-z0-9+/=_-]+");
@@ -33,25 +33,29 @@ final class StolenValues {
 
     private static final Pattern NO_HEX = Pattern.compile("[-_:]|^\\\\x");
 
+    /** The Base64 text of a key file, which has more than one line. */
+    private static final Pattern PEM = Pattern.compile("-----BEGIN [^-]+-----([^-]+)-----END");
+
+    private static final Pattern SPACE = Pattern.compile("\\s+");
+
     private final Set<ByteBuffer> values = new HashSet<>();
 
-    /** The files that init.sh made, and all rows. */
-    static StolenValues of(Path folder, List<StolenRow> rows) throws IOException {
-        StolenValues found = new StolenValues();
-        try (Stream<Path> secrets = Files.walk(folder.resolve("secrets"))) {
-            for (Path file : secrets.filter(Files::isRegularFile).toList()) {
-                found.add(Files.readString(file, ISO_8859_1));
-            }
-        }
-        found.add(Files.readString(folder.resolve(".env"), UTF_8));
-        for (StolenRow row : rows) {
-            row.cells().values().forEach(found::add);
-        }
-        return found;
+    void add(String text) {
+        add(text.getBytes(UTF_8));
     }
 
-    void add(String text) {
+    /** A content that is a key itself, or a text with keys. */
+    void add(byte[] content) {
+        addValue(content);
+        if (content.length > 0 && content[content.length - 1] == '\n') {
+            addValue(Arrays.copyOf(content, content.length - 1));
+        }
+        // Each byte is one letter here, so no byte changes.
+        String text = new String(content, ISO_8859_1);
         addForms(text.strip());
+        PEM.matcher(text)
+                .results()
+                .forEach(file -> addForms(SPACE.matcher(file.group(1)).replaceAll("")));
         NO_WORD.splitAsStream(text)
                 .forEach(word -> {
                     addForms(word);
@@ -64,23 +68,40 @@ final class StolenValues {
         if (text.length() > 4 * LONGEST) {
             return;
         }
-        addValue(text.getBytes(UTF_8));
+        addValue(text.getBytes(ISO_8859_1));
         String hex = NO_HEX.matcher(text.toLowerCase(Locale.ROOT)).replaceAll("");
         if (hex.length() % 2 == 0 && hex.chars().allMatch(HexFormat::isHexDigit)) {
-            addValue(HexFormat.of().parseHex(hex));
+            addDecoded(HexFormat.of().parseHex(hex));
         }
         for (Base64.Decoder decoder : List.of(Base64.getDecoder(), Base64.getUrlDecoder())) {
             try {
-                addValue(decoder.decode(text));
+                addDecoded(decoder.decode(text));
             } catch (IllegalArgumentException e) {
                 // It is no Base64.
             }
         }
     }
 
+    /** The file of a private key holds the 32 bytes after their type and their length. */
+    private void addDecoded(byte[] value) {
+        addValue(value);
+        for (int at = 2; at + KEY <= value.length; at++) {
+            if (value[at - 2] == 4 && value[at - 1] == KEY) {
+                addValue(Arrays.copyOfRange(value, at, at + KEY));
+            }
+        }
+    }
+
+    /** A key can also stand at the start or at the end of a longer value. */
     private void addValue(byte[] value) {
-        if (value.length >= SHORTEST && value.length <= LONGEST) {
-            values.add(ByteBuffer.wrap(value));
+        if (value.length < SHORTEST || value.length > LONGEST) {
+            return;
+        }
+        values.add(ByteBuffer.wrap(value));
+        if (value.length > KEY) {
+            values.add(ByteBuffer.wrap(Arrays.copyOf(value, KEY)));
+            values.add(
+                    ByteBuffer.wrap(Arrays.copyOfRange(value, value.length - KEY, value.length)));
         }
     }
 

@@ -7,7 +7,8 @@
 # starts it again. Then it
 # stops the stack, so nothing runs in it at the end. A helper container holds the control markers
 # (T-CAN-04). The same run tests the search program with each form of a planted marker.
-# Before that, while the stack still runs, it makes a backup and searches the copy (T-CPY-05).
+# Before that, while the stack still runs, it takes a copy of the databases, the file storage and all secrets, and
+# tries each value of it on two vaults (T-CPY-02). Then it makes a backup and searches the copy (T-CPY-05).
 #
 #   ci/search-stack.sh <folder of ci/browser-set.sh>
 #
@@ -34,4 +35,23 @@ code=0
 [[ ! -e $local/measured ]] || cat "$local/measured"
 grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"| [^>]*time="[0-9.]+")?' \
   "$results"/*.xml || code=1
+
+# T-CPY-02: no report holds a secret of the server or a key of the tests. It prints only names of files.
+with_key() { # folder
+  grep -rlaF -f <(printf '%s\n' "$keys") "$1"
+}
+keys=$({ cat "$local/keys-of-the-tests" && find "$local/secrets" -type f -exec sed -s '$a\' {} +; } |
+  grep -aE '.{16}' | grep -av '^-----')
+planted=$(mktemp -d)
+trap 'rm -rf "$planted"' EXIT
+printf 'TEST%sTEST' "${keys%%$'\n'*}" >"$planted/TEST"
+if [[ $(with_key "$planted") != "$planted/TEST" ]]; then
+  echo "FAIL the search for keys in the reports does not find a planted key" >&2
+  code=1
+elif with_key "$results"; then
+  echo "FAIL a report holds a key or a secret" >&2
+  code=1
+else
+  echo "ok   no report holds a key of $(wc -l <<<"$keys") lines, and a planted one is found"
+fi
 exit "$code"
