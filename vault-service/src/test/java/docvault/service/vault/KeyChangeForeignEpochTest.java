@@ -228,8 +228,10 @@ class KeyChangeForeignEpochTest {
     }
 
     private String lockedKeyOf(String row) {
-        String sql = "SELECT encode(locked_key, 'hex') FROM vault.data_key WHERE id = '%s'";
-        return user.texts(sql.formatted(row)).getFirst();
+        return user.texts(
+                        "SELECT encode(locked_key, 'hex') FROM vault.data_key WHERE id = '%s'"
+                                .formatted(row))
+                .getFirst();
     }
 
     /** The begin and one batch. */
