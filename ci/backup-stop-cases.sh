@@ -270,6 +270,33 @@ exec rclone \"\$@\"")")"
   status_stays two
 }
 
+trial_fault() { # name, script, expression for sed
+  local before=$red
+  sed "$3" "$work/deploy/ops/$2" >"$work/tools/planted-$2"
+  chmod 755 "$work/tools/planted-$2"
+  if cmp -s "$work/deploy/ops/$2" "$work/tools/planted-$2"; then same "the fault $1 is planted" yes no; fi
+  planted_scripts=(-v "$work/tools/planted-$2:/ops/$2:ro")
+  fault_name="[fault $1] "
+  test_stop
+  planted_scripts=()
+  fault_name=
+  echo "FAULT $1: $((red - before)) red"
+}
+
+trial_faults() {
+  trial_fault "J the run copies when nobody can read if there is a stop" backup-stop.sh '/if is_too_many; then fail stop_not_read; fi$/d'
+  trial_fault "K an extra run copies and does not decide" backup.sh '/^extra_run/,/^}/s/^  decide_stop$/  read_stop; echo "stop since $since"/'
+  trial_fault "A the stop ends when the share falls" backup-stop.sh 's/^    yes) is_covered.*/    yes) if ((gone > max_gone_objects \&\& gone * 100 > before * max_gone)); then is_covered || hold=${hold:-too_many_gone}; fi ;;/'
+  trial_fault "B the sign covers later objects" backup-stop.sh '/! -s .tmp.not-signed/d'
+  trial_fault "C old objects are deleted during the stop" backup.sh 's/^    fail "$hold"$/    delete_old; &/'
+  trial_fault "D an unreadable mark is no mark" backup-stop.sh 's/^  stop=unknown since/  stop=no since/; s/^  stop=damaged$/  stop=no/'
+  trial_fault "E a sign for an older state counts" backup-stop.sh '/|| fail state_changed$/d'
+  trial_fault "F an extra dump deletes the older one" backup.sh 's/^  if .. $stop == no ]]; then replace_extra; fi$/  replace_extra/'
+  trial_fault "G a mark that is not written stops nothing but this run" backup-stop.sh 's/^        fail too_many_gone stop_not_written$/        true/'
+  trial_fault "H a run does not look again before it moves" backup-stop.sh 's/^  .. $mark_line == "$line" ]] || fail too_many_gone$/  return 0/'
+  trial_fault "I the mark stays after the move" backup-stop.sh 's/^  rclone deletefile .*/  true/'
+}
+
 test_stop() {
   local start=$SECONDS
   test_stop_share
