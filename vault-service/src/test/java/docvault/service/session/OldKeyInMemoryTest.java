@@ -36,20 +36,10 @@ class OldKeyInMemoryTest {
     @Test
     void aKeyChangeKeepsTheOldKeyUntilTheVaultCloses() throws Exception {
         VaultRef vault = memory.open();
-        SessionName session = memory.addSession(memory.userOf(vault), TestMemory.IDLE);
         OpenVault old = memory.objectOf(vault);
         byte[] before = TestMemory.keyArray(old).clone();
 
-        memory.vaults
-                .exchangeOf(vault.id())
-                .run(
-                        session,
-                        (tx, ref, now, next) -> {
-                            VaultRef changed =
-                                    new VaultDao().nextEpoch(tx, ref).orElseThrow().ref();
-                            tx.update("UPDATE session.vault_session SET epoch = 2", Binder.NONE);
-                            return new NewKeyWork.Done<>("TEST-done", Optional.of(changed), true);
-                        });
+        changeTheKey(vault);
 
         OpenVault next = memory.objectOf(vault);
         byte[] kept = oldKeyArray(next);
@@ -60,6 +50,45 @@ class OldKeyInMemoryTest {
         memory.vaults.dropWithoutSession(vault.id());
         TestMemory.until(() -> Arrays.equals(new byte[32], kept));
         assertArrayEquals(new byte[32], TestMemory.keyArray(next));
+    }
+
+    private void changeTheKey(VaultRef vault) throws Exception {
+        SessionName session = memory.addSession(memory.userOf(vault), TestMemory.IDLE);
+        memory.vaults
+                .exchangeOf(vault.id())
+                .run(
+                        session,
+                        (tx, ref, now, next) -> {
+                            VaultRef changed =
+                                    new VaultDao().nextEpoch(tx, ref).orElseThrow().ref();
+                            tx.update("UPDATE session.vault_session SET epoch = 2", Binder.NONE);
+                            return new NewKeyWork.Done<>("TEST-done", Optional.of(changed), true);
+                        });
+    }
+
+    /** The next change can have begun already. Its old key must stay. */
+    @Test
+    void theEndOfAChangeTakesOnlyItsOwnOldKey() throws Exception {
+        VaultRef vault = memory.open();
+        changeTheKey(vault);
+        OpenVault next = memory.objectOf(vault);
+        byte[] kept = oldKeyArray(next);
+        BackgroundUse use = new BackgroundUse(memory.vaults);
+        BlockedUse<Boolean> reader =
+                new BlockedUse<>(memory.vaults, vault.id(), (tx, ref, open) -> open.hasOldKey());
+
+        use.forgetOldKey(vault.id(), 3);
+        // A wrong one would wait behind the reader now.
+        Thread.sleep(200);
+        assertFalse(TestMemory.lockOf(next).hasQueuedThreads(), "another epoch takes the old key");
+        use.forgetOldKey(vault.id(), 2);
+
+        assertTrue(reader.end(), "a use lost its key");
+        TestMemory.until(() -> Arrays.equals(new byte[32], kept));
+        boolean hasOldKey =
+                memory.vaults.withVault(vault.id(), (tx, ref, open) -> open.hasOldKey());
+        assertFalse(hasOldKey);
+        assertTrue(memory.isOpen(vault.id()));
     }
 
     /** No key change does this while the vault is in memory. So somebody changed the database. */

@@ -30,6 +30,8 @@ class SafeLogTest {
                     "runnerId",
                     "methodId",
                     "periodId",
+                    "dataKeyId",
+                    "step",
                     "route",
                     "method",
                     "status",
