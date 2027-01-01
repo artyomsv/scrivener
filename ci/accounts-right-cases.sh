@@ -270,7 +270,7 @@ view: yes 204 204 204 400 404 403
 impersonate: yes 204 204 204 400 404 403
 map-roles: yes 204 204 204 400 404 403
 manage-group-membership: yes 204 204 204 400 404 403
-reset-password of all: yes 403 403 403 403 204" \
+reset-password of all: yes 403 403 403 400 204" \
     "$(proof_with_second_permission manage reset-password view impersonate map-roles manage-group-membership)"
   same "test request: a user who is there and whom the service may delete" "204 there 204" "$(proof_for_user_who_is_there)"
   same "the role manage-users can do more" "200 list the users
