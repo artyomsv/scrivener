@@ -146,6 +146,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exportCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/filings/{filingId}": {
         parameters: {
             query?: never;
@@ -591,6 +607,17 @@ export interface components {
             kind: components["schemas"]["DuplicateKind"];
             otherDocumentId: components["schemas"]["UUID"];
         };
+        ExportPart: {
+            /** Format: int64 */
+            approxBytes: number;
+            /** Format: int32 */
+            number: number;
+        };
+        ExportView: {
+            endsAt: components["schemas"]["Instant"];
+            id: components["schemas"]["UUID"];
+            parts: components["schemas"]["ExportPart"][];
+        };
         FilingChange: {
             remove?: string[];
             set?: components["schemas"]["OwnEntry"][];
@@ -694,6 +721,7 @@ export interface components {
             currency: string;
         };
         NewAccountDeletion: Record<string, never>;
+        NewExport: Record<string, never>;
         NewFiling: Record<string, never>;
         NewMethod: {
             kind: components["schemas"]["MethodKind"];
@@ -905,6 +933,8 @@ export type DocumentView = components['schemas']['DocumentView'];
 export type DuplicateDecision = components['schemas']['DuplicateDecision'];
 export type DuplicateKind = components['schemas']['DuplicateKind'];
 export type DuplicateView = components['schemas']['DuplicateView'];
+export type ExportPart = components['schemas']['ExportPart'];
+export type ExportView = components['schemas']['ExportView'];
 export type FilingChange = components['schemas']['FilingChange'];
 export type FilingState = components['schemas']['FilingState'];
 export type FilingView = components['schemas']['FilingView'];
@@ -928,6 +958,7 @@ export type MethodView = components['schemas']['MethodView'];
 export type ModelGroup = components['schemas']['ModelGroup'];
 export type Money = components['schemas']['Money'];
 export type NewAccountDeletion = components['schemas']['NewAccountDeletion'];
+export type NewExport = components['schemas']['NewExport'];
 export type NewFiling = components['schemas']['NewFiling'];
 export type NewMethod = components['schemas']['NewMethod'];
 export type NewPeriod = components['schemas']['NewPeriod'];
@@ -1246,6 +1277,33 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    exportCreate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A passed check */
+                "X-Docvault-Check": components["schemas"]["UUID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewExport"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportView"];
                 };
             };
         };

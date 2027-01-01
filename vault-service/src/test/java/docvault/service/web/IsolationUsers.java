@@ -4,6 +4,9 @@ import docvault.service.account.Role;
 import docvault.service.account.TestBrowser;
 import docvault.service.account.TestUsers;
 import docvault.service.db.StoredRow;
+import docvault.service.ops.Features;
+import docvault.service.ops.TestFlag;
+import docvault.service.vault.CheckPurpose;
 import docvault.service.vault.TestUnlock;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
@@ -71,6 +74,9 @@ final class IsolationUsers implements AutoCloseable {
     private static final Set<Role> ALL_ROLES = Set.of(Role.values());
     private static final int PLACE_WITHOUT_A_VAULT = 1;
 
+    /** Else its route is off and gives nothing to anybody. */
+    private final TestFlag export = TestFlag.on(Features.EXPORT);
+
     private final TestUsers users = new TestUsers();
     private final Records records;
     private final Person a;
@@ -130,6 +136,12 @@ final class IsolationUsers implements AutoCloseable {
         for (Person person : List.of(a, b)) {
             TestUnlock.open(users, person.sub(), person.browser());
         }
+    }
+
+    /** A passed check of this person, whose vault is open. */
+    String passedCheck(Person person, CheckPurpose purpose)
+            throws IOException, InterruptedException {
+        return TestUnlock.passedCheck(person.browser(), purpose);
     }
 
     /** The other routes see browsers without a vault cookie. */
@@ -223,6 +235,7 @@ final class IsolationUsers implements AutoCloseable {
 
     @Override
     public void close() {
+        export.close();
         users.close();
     }
 }

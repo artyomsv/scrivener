@@ -1349,9 +1349,10 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 
 | State | Display |
 |---|---|
-| Empty vault | "There is nothing to export." |
+| Empty vault: no upload, no document, no year and no question | "There is nothing to export." The page looks at this before the check and asks for no export. `POST /api/exports` itself also gives a part 1 for an empty vault (05, section 18.1) |
 | Planning | "Making the list of parts..." |
-| Locked between two parts | "Part 1 can finish. Unlock again for the next part." The list is valid for 4 hours (T, see 05); after this (`not_found`) or after "Lock everywhere": "Prepare the export again." |
+| Locked between two parts | "Part 1 can finish. Unlock again for the next part." The list is valid for 4 hours (L26) |
+| The list is over (`not_found`) | "The list of parts is no longer valid. Prepare the export again." The page names no reason, because the answer has none: the 4 hours, "Lock everywhere", a logout, a newer export, a restart of the service or too many exports of all users (L88; all ends: 05, section 18.1) |
 | A second part while one runs (`too_many_requests`) | "Wait until the first part is ready." |
 | Phone | Hint: "Use a computer for a large export." The size is shown before |
 

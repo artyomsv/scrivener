@@ -3,6 +3,7 @@ package docvault.service.web;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import docvault.service.vault.CheckPurpose;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,10 +11,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -39,6 +42,7 @@ final class IsolationList {
      * @param query the text after the "?", or empty for none. It never has an ID
      * @param body a valid body, or empty for none
      * @param raw the same for a path that takes bytes and no JSON
+     * @param check only for SELF: the purpose of the check that each own request needs, or null
      * @param mayChange the fields of the answer that are new each time, each with its reason
      */
     record Entry(
@@ -47,6 +51,7 @@ final class IsolationList {
             @JsonProperty("query") String query,
             @JsonProperty("body") Map<String, Object> body,
             @JsonProperty("raw") String raw,
+            @JsonProperty("check") CheckPurpose check,
             @JsonProperty("mayChange") Map<String, String> mayChange) {
 
         Entry {
@@ -70,7 +75,7 @@ final class IsolationList {
         }
 
         Entry(AttackClass attackClass, Map<String, String> path, Map<String, Object> body) {
-            this(attackClass, path, null, body, null, null);
+            this(attackClass, path, null, body, null, null, null);
         }
 
         /** Empty for none, and also for the body "{}". */
@@ -165,6 +170,10 @@ final class IsolationList {
                 && !operation.id().equals(EMPTY_WITHOUT_A_CURSOR)) {
             problems.add("the answer is a list, so it is LIST");
         }
+        if (entry.check() != null
+                && (given != AttackClass.SELF || !operation.canUse(entry.check()))) {
+            problems.add("only a SELF with a fresh check of this purpose has a check");
+        }
         if (given != AttackClass.SELF && !entry.mayChange().isEmpty()) {
             problems.add("only the answer of SELF is compared, so no other class has mayChange");
         }
@@ -211,5 +220,12 @@ final class IsolationList {
 
     static boolean holdsAPlace(String text) {
         return PLACE.matcher(text).find();
+    }
+
+    /** The IDs in the order of the places. A place without an ID in the list gets a random one. */
+    static String withIds(String text, List<String> ids) {
+        Iterator<String> next = ids.iterator();
+        return PLACE.matcher(text)
+                .replaceAll(place -> next.hasNext() ? next.next() : UUID.randomUUID().toString());
     }
 }

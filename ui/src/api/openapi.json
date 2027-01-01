@@ -531,6 +531,45 @@
         ],
         "type": "object"
       },
+      "ExportPart": {
+        "properties": {
+          "approxBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "number": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "approxBytes"
+        ],
+        "type": "object"
+      },
+      "ExportView": {
+        "properties": {
+          "endsAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ExportPart"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "parts",
+          "endsAt"
+        ],
+        "type": "object"
+      },
       "FilingChange": {
         "properties": {
           "remove": {
@@ -892,6 +931,9 @@
         "type": "object"
       },
       "NewAccountDeletion": {
+        "type": "object"
+      },
+      "NewExport": {
         "type": "object"
       },
       "NewFiling": {
@@ -1900,6 +1942,52 @@
         "x-errors": [
           "old_key_missing",
           "state_conflict"
+        ],
+        "x-needs": "V"
+      }
+    },
+    "/api/exports": {
+      "post": {
+        "operationId": "exportCreate",
+        "parameters": [
+          {
+            "description": "A passed check",
+            "in": "header",
+            "name": "X-Docvault-Check",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "fresh_check_required",
+          "not_found"
+        ],
+        "x-fresh-check": [
+          "EXPORT"
         ],
         "x-needs": "V"
       }

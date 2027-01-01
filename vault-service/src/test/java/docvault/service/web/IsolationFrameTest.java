@@ -179,6 +179,26 @@ class IsolationFrameTest {
                 problems("testFactGet", IsolationList.parse(text).get("testFactGet")));
     }
 
+    /** A route with the state V that always needs a fresh check (docs/spec/10, section 6.2). */
+    @Test
+    void aRouteWithAFreshCheckNeedsItsPurposeInTheList() throws Exception {
+        String purpose = "only a SELF with a fresh check of this purpose has a check";
+        Entry good = IsolationList.ofTheProduct().get("exportCreate");
+        Entry without = new Entry(AttackClass.SELF, Map.of(), Map.of());
+
+        assertEquals(List.of(), problems("exportCreate", good));
+        List<String> found = problems("exportCreate", without);
+        assertTrue(
+                found.contains("exportCreate: the own request of a user gets 403"),
+                found::toString);
+        assertEquals(List.of("testSelfGet: " + purpose), problems("testSelfGet", withExport()));
+    }
+
+    private static Entry withExport() {
+        return IsolationList.parse("testSelfGet: { class: SELF, check: EXPORT }")
+                .get("testSelfGet");
+    }
+
     /** The attack on vaultCreate gives a vault to this user. So the next route needs a new one. */
     @Test
     void aUserWhoGotAVaultIsNoUserWithoutOne() throws Exception {

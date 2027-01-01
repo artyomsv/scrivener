@@ -15,7 +15,9 @@ import docvault.service.session.dao.VaultSessionDao;
 import docvault.service.vault.dao.VaultRef;
 import io.vertx.core.json.JsonObject;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -24,13 +26,15 @@ import org.junit.jupiter.api.Test;
 class VaultLockFaultTest {
 
     private final TestMemory memory = new TestMemory(8);
+    private final List<SessionsEnded> ended = new ArrayList<>();
     private final VaultLock lock =
             new VaultLock(
                     memory.sql(),
                     new VaultSessionDao(),
                     memory.vaults,
                     FullAccessLog.make(),
-                    new SessionKeyDao());
+                    new SessionKeyDao(),
+                    ended::add);
 
     @AfterEach
     void close() {
@@ -63,12 +67,15 @@ class VaultLockFaultTest {
                         new VaultSessionDao(),
                         memory.vaults,
                         FullAccessLog.make(),
-                        new SessionKeyDao());
+                        new SessionKeyDao(),
+                        ended::add);
 
         assertThrows(IllegalStateException.class, () -> ofUser.lockThis(sent.context(), login));
-        assertThrows(IllegalStateException.class, () -> ofUser.lockAll(sent.context()));
+        assertThrows(IllegalStateException.class, () -> ofUser.lockAll(sent.context(), login));
 
         assertFalse(sent.isAnswered(), "no cookie is deleted");
+        // Nobody knows whether the rows are gone, so what ends with them goes: an export plan.
+        assertEquals(List.of(new SessionsEnded(user, Optional.empty())), ended);
         assertEquals(2, SessionRow.of(memory.users, user).size());
         assertTrue(memory.isOpen(vault.id()));
     }
@@ -84,6 +91,7 @@ class VaultLockFaultTest {
 
         assertEquals("session_end_failed", lines.getFirst().getString("event"));
         assertFalse(lines.toString().contains("CANARY-"), "the message is not in the log");
+        assertEquals(List.of(new SessionsEnded(user, Optional.of(login))), ended);
         assertEquals(1, SessionRow.of(memory.users, user).size());
         assertTrue(memory.isOpen(vault.id()));
     }

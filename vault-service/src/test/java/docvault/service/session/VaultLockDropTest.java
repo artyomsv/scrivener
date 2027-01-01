@@ -124,7 +124,8 @@ class VaultLockDropTest {
                 new VaultSessionDao(),
                 memory.vaults,
                 log,
-                new SessionKeyDao());
+                new SessionKeyDao(),
+                event -> {});
     }
 
     private static CompletableFuture<Void> start(Runnable work) {
