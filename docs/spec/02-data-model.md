@@ -1770,15 +1770,16 @@ The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND e
 - `old_vault_key` is deleted only if the number of rows with the old epoch is not higher than the number of rows **of this epoch** that did not open in this transaction. So a row that the code never saw keeps the old key.
 - **`cursor_key` of a `RELOCK`** is the last row of the new epoch that the test before the end has opened, with no bad row before it. It becomes empty when a batch has locked a row again, at a stop and at the end. Then the test begins at the first row. `REENCRYPT` finds it empty and uses it for its own place.
 - The test reads its rows without a lock. The size of a batch starts at 100 rows, and L10 is its highest value.
-- **Measured** on 2027-01-01 in CI with made-up rows of one vault, and not on the server of the owner. The time of a batch is also the longest time that it holds the row of the vault:
+- **Measured** on 2027-01-01 in CI with made-up rows of one vault, and not on the server of the owner. A batch holds the row of the vault for max this time:
 
-  | Rows | The whole change, with the pauses | Batch of 100 rows | Batch of 500 rows: half, most | Test of 500 rows: half, most |
+  | Rows | The whole change, with the pauses | Batch of 100 rows | Batch of 500 rows: half, most | Last step |
   |---|---|---|---|---|
-  | 100 | 0.2 s | 70 ms | none | none |
-  | 10,000 | 5.3 s | 35 ms | 111 ms, 124 ms | 36 ms, 59 ms |
-  | 200,000 | 91 s | 30 ms | 111 ms, 229 ms | 6 ms, 26 ms |
+  | 100 | 0.2 s | 70 ms | none | below 0.1 s |
+  | 10,000 | 5 s | 35 ms | 111 ms, 124 ms | below 0.2 s |
+  | 200,000, two runs | 63 s and 91 s | 30 ms and 41 ms | 46 ms and 111 ms, 110 ms and 229 ms | 0.7 s and about 1.1 s |
 
-- With 200,000 rows, PostgreSQL reads a batch through the primary key in the order of the IDs, in about 5 ms and without a sort. Only the search after the last row of the old epoch reads all rows: about 0.1 s. An index `(vault_id, epoch, id)` made the whole change only 3 seconds shorter, so there is none.
+- The last step holds the row of the vault for the longest time, because it looks for left rows in the whole table. Who saves at this moment waits for it, and the limit is 5 seconds.
+- With 200,000 rows, PostgreSQL reads a batch through the primary key in the order of the IDs, in about 5 ms and without a sort. Only the search behind the last row of the old epoch reads all rows: about 0.1 s. An index `(vault_id, epoch, id)` made the whole change only 3 seconds shorter, so there is none.
 
 **13.7 Keys without a job**
 
