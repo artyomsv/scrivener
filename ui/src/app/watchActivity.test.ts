@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { clearAtLock } from "../api/openedData";
 import { makeQueryClient } from "../api/queryClient";
 import { registerReactions } from "../api/reactions";
 import { connectSession } from "../api/sessionPort";
@@ -16,9 +17,9 @@ let signals: AbortSignal[];
 let hear: Map<string, (event: Event) => void>;
 let stop: () => void;
 
-function user(idleEndsAt: string) {
+function user(idleEndsAt: string, appState: "OPEN" | "SETUP" = "OPEN") {
   return {
-    appState: "OPEN" as const,
+    appState,
     roles: [],
     version: "TEST",
     idleEndsAt,
@@ -194,7 +195,8 @@ it("sends nothing while the page asks for the user again, but it does after a fa
   expect(sent).toHaveLength(1);
 });
 
-it("a hold also stops the question after a refusal", async () => {
+it("a hold also stops the question after a refusal in the set-up", async () => {
+  client.setQueryData(meQuery.queryKey, user(END, "SETUP"));
   const paths: string[] = [];
   vi.stubGlobal("fetch", (path: string) => {
     paths.push(path);
@@ -208,7 +210,7 @@ it("a hold also stops the question after a refusal", async () => {
         );
   });
   const clear = vi.fn();
-  const endReactions = registerReactions({ clear });
+  onTestFinished(clearAtLock(clear));
   act("pointerdown");
   await vi.advanceTimersByTimeAsync(500);
   expect(paths).toEqual(["/api/vault/activity", "/api/me"]);
@@ -217,5 +219,4 @@ it("a hold also stops the question after a refusal", async () => {
   await vi.advanceTimersByTimeAsync(2_000);
   expect(clear).not.toHaveBeenCalled();
   end();
-  endReactions();
 });

@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
+import { keys } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { sendActivity } from "./sendActivity";
@@ -40,10 +41,20 @@ beforeEach(() => {
   client.setQueryData(meQuery.queryKey, USER);
 });
 
-it("is no fault when another tab has a new session: the vault is open", async () => {
+it("is no fault when the vault is locked: the page is empty at once, and it asks again", async () => {
   refuseWith("vault_locked", USER);
   await expect(sendActivity(client, signal)).resolves.toBeUndefined();
-  expect(lockedPage().isLocked).toBe(false);
+  expect(lockedPage().isLocked).toBe(true);
+  expect(client.getQueryState(meQuery.queryKey)?.isInvalidated).toBe(true);
+});
+
+it("is no fault in the set-up when another tab has a new session: nothing is cleared", async () => {
+  const setUp = { ...USER, appState: "SETUP" as const };
+  client.setQueryData(meQuery.queryKey, setUp);
+  client.setQueryData(keys.document("TEST"), "CANARY-1");
+  refuseWith("vault_locked", setUp);
+  await expect(sendActivity(client, signal)).resolves.toBeUndefined();
+  expect(client.getQueryData(keys.document("TEST"))).toBe("CANARY-1");
 });
 
 it("rejects after each other refusal, so the page can say it", async () => {

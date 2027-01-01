@@ -328,15 +328,17 @@ it.each([
   },
 );
 
-it("Stay open that is refused because another tab has a new session: takes its end and shows no fault", async () => {
+it("Stay open that is refused because another tab has a new session: the page is empty, opens again and shows no fault", async () => {
   await open();
   await goTo(13);
   service.answers[ACTIVITY] = "vault_locked";
   service.answers["GET /api/me"] = user(28);
   press("Stay open");
   await waitFor(() => {
-    expect(dialog()).toBeNull();
+    expect(lockedPage().isLocked).toBe(true);
   });
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(lockedPage().isLocked).toBe(false);
   expect(activities()).toBe(1);
   expect(screen.queryByText("The server answered with an error.")).toBeNull();
 });

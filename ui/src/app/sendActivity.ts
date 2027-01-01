@@ -3,12 +3,13 @@ import { ApiFault } from "../api/apiError";
 import { apiFetch } from "../api/apiFetch";
 import { callInTime } from "../api/callLimit";
 import { askIfLocked } from "./askIfLocked";
+import { lockAsTold } from "./lockAsTold";
 import { meQuery } from "./startQueries";
-import { keepEnds, userOf } from "./vaultTimes";
+import { keepEndReason, keepEnds, userOf } from "./vaultTimes";
 
 /**
- * Says that a person is there, and takes the new end. Rejects if the server did not say yes. After
- * "vault_locked", the page is locked, or it has the end of the session that another tab has started.
+ * Says that a person is there, and takes the new end. Rejects if the server did not say yes. But after
+ * "vault_locked", the page is locked, and in the set-up it has asked how the vault is now.
  *
  * @param held ends the call and its question: another call changes the session
  */
@@ -35,6 +36,14 @@ export async function sendActivity(
     if (!(fault instanceof ApiFault) || fault.code !== "vault_locked") {
       throw fault;
     }
-    await askIfLocked(client, fault, held);
+    const user = userOf(client);
+    if (user?.appState === "SETUP") {
+      await askIfLocked(client, held);
+      return;
+    }
+    // As after a poll. The central reaction would also open the unlock page, for a page that can stay.
+    keepEndReason(user);
+    lockAsTold(client);
+    void client.invalidateQueries({ queryKey: meQuery.queryKey });
   }
 }

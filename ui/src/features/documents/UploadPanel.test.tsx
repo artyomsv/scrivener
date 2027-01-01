@@ -13,7 +13,7 @@ import {
 } from "../../session/pendingFiles";
 import { contentCalls, fakeUploads } from "../../test/fakeUploads";
 import { renderWithText } from "../../test/renderWithText";
-import { UploadPanel } from "./UploadPanel";
+import { UploadPanel, type UploadPanelProps } from "./UploadPanel";
 
 const LIMITS: PublicLimits = {
   fileBytes: 50_000_000,
@@ -54,6 +54,7 @@ afterEach(() => {
 async function open(
   language: Language = "en",
   limits: PublicLimits = LIMITS,
+  onDelete?: UploadPanelProps["onDelete"],
 ): Promise<void> {
   await renderWithText(
     <LiveRegions>
@@ -62,6 +63,7 @@ async function open(
         onClose={onClose}
         limits={limits}
         loginMark="TEST-mark"
+        onDelete={onDelete}
       />
     </LiveRegions>,
     language,
@@ -334,6 +336,33 @@ it("removes a file and keeps the focus in the list", async () => {
     await screen.findByRole("button", { name: "Cancel TEST-1.pdf" }),
   );
   expect(rows()).toEqual([]);
+});
+
+it("keeps the focus on the button of a file that is stored just now", async () => {
+  const onDelete = vi.fn();
+  await open("en", LIMITS, onDelete);
+  await choose(pdf("TEST-1.pdf"));
+  const cancel = await screen.findByRole("button", {
+    name: "Cancel TEST-1.pdf",
+  });
+  await vi.waitFor(() => {
+    expect(contentCalls()).toHaveLength(1);
+  });
+  act(() => {
+    cancel.focus();
+  });
+  act(() => {
+    contentCalls()[0]?.answer(200, { id: "TEST-upload" });
+  });
+  const button = await screen.findByRole("button", {
+    name: "Delete TEST-1.pdf",
+  });
+  expect(document.activeElement).toBe(button);
+  // Not only the same place: the focus never left it.
+  expect(button).toBe(cancel);
+  fireEvent.click(button);
+  expect(onDelete).toHaveBeenCalledOnce();
+  expect(rows()).toHaveLength(1);
 });
 
 it("NFR-11: says that files were removed after another login, without a name", async () => {

@@ -134,10 +134,11 @@ test(
     const words = /can stay open until (\d\d:\d\d)\. Try again\./;
     await expect(dialog).toContainText(words);
     const shown = words.exec((await dialog.textContent()) ?? "")?.[1];
-    // The page counts from the moment of the fault, a little after the service.
+    // The page counts from the moment of the fault, a little after the service. But it knows the time of the
+    // service only in full seconds, so its clock can also be up to 1 second late.
     const possible = await page.evaluate(
       (end) =>
-        [0, 10_000].map((later) =>
+        [-1_000, 0, 10_000].map((later) =>
           new Date(end + later).toLocaleTimeString("en-GB", {
             hour: "2-digit",
             minute: "2-digit",
