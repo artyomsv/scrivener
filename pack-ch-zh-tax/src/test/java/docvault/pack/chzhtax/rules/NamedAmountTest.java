@@ -27,10 +27,12 @@ class NamedAmountTest {
     private static final String CENT = "0.01";
     private static final String TWICE = "paper_twice";
 
-    private static AssetYear year() {
+    /** The line of a charity needs a net income, and so no open question of another line. */
+    private static AssetYear year(String type) {
+        if (type.endsWith(":CHARITY")) {
+            return HealthRulesTest.net(CENT);
+        }
         return AssetYear.couple()
-                .says("complete_income", "YES")
-                .says("complete_deductions", "YES")
                 .says("pension_fund_p1", "YES")
                 .says("pension_fund_p2", "YES")
                 .says("education_allowed_p1", "YES")
@@ -75,23 +77,14 @@ class NamedAmountTest {
         "health_costs_overview, own_share_total, health.300"
     })
     void onlyTwoNamesMakeTwoAmounts(String type, String field, String lines) {
+        TestPaper named = paper(type).francs(field, CENT, TestYear.PRIMARY);
+        AssetYear two = year(type).document(named.francs(field, CENT, TestYear.PARTNER).build());
+        TestPaper unnamed = paper(type).francs(field, CENT);
+        AssetYear asks = year(type).document(unnamed.francs(field, CENT, TestYear.PARTNER).build());
         for (String line : lines.split(" ", -1)) {
-            AssetYear named =
-                    year().document(
-                                    paper(type)
-                                            .francs(field, CENT, TestYear.PRIMARY)
-                                            .francs(field, CENT, TestYear.PARTNER)
-                                            .build());
-            assertNotEquals(TWICE, named.noteOf(line), line);
-
-            AssetYear unnamed =
-                    year().document(
-                                    paper(type)
-                                            .francs(field, CENT)
-                                            .francs(field, CENT, TestYear.PARTNER)
-                                            .build());
-            assertEquals(TWICE, unnamed.noteOf(line), line);
-            assertEquals(GuideFieldState.NEEDS_CHECK, unnamed.stateOf(line), line);
+            assertNotEquals(TWICE, two.noteOf(line), line);
+            assertEquals(TWICE, asks.noteOf(line), line);
+            assertEquals(GuideFieldState.NEEDS_CHECK, asks.stateOf(line), line);
         }
     }
 
@@ -106,7 +99,7 @@ class NamedAmountTest {
                 bill.francs("amount_reimbursed", CENT);
             }
             bill.francs("amount_reimbursed", CENT, TestYear.PARTNER);
-            String note = year().document(bill.build()).noteOf("health.308");
+            String note = year("medical_bill").document(bill.build()).noteOf("health.308");
             assertEquals(isNamed ? "" : TWICE, note);
         }
     }
