@@ -41,8 +41,8 @@ class FreeVault {
                 task,
                 tx -> {
                     Optional<VaultRef> mine = vaults.mine(tx);
-                    // After a cancel the user can have a new vault, and this is no fault. The cancel
-                    // is older than such a vault, so this question comes second.
+                    // After a cancel the user can have a new vault, and this is no fault. The
+                    // cancel is older than such a vault, so this question comes second.
                     Optional<VaultRef> vault = task.own(mine);
                     // A busy vault is not gone. Else its rows would stay, and the task would go on.
                     if (vault.isPresent() && !closing.holdFree(tx)) {
