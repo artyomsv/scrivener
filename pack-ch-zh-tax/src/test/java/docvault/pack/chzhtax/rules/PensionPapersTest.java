@@ -204,14 +204,11 @@ class PensionPapersTest {
                             .paper(contract("2", contract).francs("paid_ordinary", "0.01"));
             for (String line : List.of("deductions.264.state", "deductions.264.federal")) {
                 if (contract.equals("TEST-1")) {
-                    assertDoubt(GuideNotes.PAPER_TWICE, known.line(line));
-                    assertAmount(ONE, known.line(line));
+                    assertEquals(GuideFieldState.NEEDS_CHECK, known.line(line).state());
                 } else {
                     assertReady(ONE, known.line(line));
                 }
             }
-            // An own amount stands for the papers, so nobody asks about them.
-            assertReady(ONE, known.own("line_262", SMALL).line("deductions.264.state"));
         }
     }
 

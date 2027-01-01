@@ -26,24 +26,17 @@ record PaidFormula(String lineId, Who who, String field) implements Formula {
         }
         Steps steps = new Steps();
         steps.roundedSum(paid);
-        return new Result(
-                steps.all(),
-                isMaybeTwice(data) ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty());
-    }
-
-    /**
-     * Also for line 264: it compares the same payments with their limit. Each certificate of one
-     * contract can show the ordinary payment, so the year of the gap proves nothing here.
-     */
-    boolean isMaybeTwice(ReturnFacts data) {
-        List<ValueFact> paid = data.values(who, Pillar3aPurchase.CERTIFICATE, field);
         List<DocumentFact> papers =
                 data.papers(Pillar3aPurchase.CERTIFICATE).stream()
                         .filter(document -> document.values().stream().anyMatch(paid::contains))
                         .toList();
-        return SamePaper.isAmong(papers)
-                || SamePaper.isAtAnotherLine(data.facts(), papers, field)
-                || papers.stream().anyMatch(this::isTwiceOn);
+        // Each certificate of one contract can show the ordinary payment, beside another gap.
+        boolean twice =
+                SamePaper.isAmong(papers)
+                        || SamePaper.isAtAnotherLine(facts, papers, field)
+                        || papers.stream().anyMatch(this::isTwiceOn);
+        return new Result(
+                steps.all(), twice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty());
     }
 
     /** Two purchases on one paper are different if each of them has its own checked year. */

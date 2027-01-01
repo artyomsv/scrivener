@@ -117,6 +117,18 @@ class PaperTwiceTest {
                         .get("education.2900"));
     }
 
+    /** Each person has a line, and the costs of one bill would be in both. */
+    @Test
+    void oneBillOfTwoPersonsIsAQuestion() {
+        TestYear same =
+                bills(bill("1", TestYear.PRIMARY, "TEST-1"), bill("2", TestYear.PARTNER, "TEST-1"));
+        assertTwice("1", EducationPapers.guide(same).get("education.2900"));
+
+        TestYear two =
+                bills(bill("1", TestYear.PRIMARY, "TEST-1"), bill("2", TestYear.PARTNER, "TEST-2"));
+        assertReady("1", EducationPapers.guide(two).get("education.2900"));
+    }
+
     /** Without a common day. Two starts alone can be the year and one month of it. */
     @Test
     void twoTimesWithOneEmployerAreTwoSideJobs() {

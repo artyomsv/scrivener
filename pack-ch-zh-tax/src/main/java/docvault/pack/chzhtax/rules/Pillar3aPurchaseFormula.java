@@ -29,7 +29,6 @@ record Pillar3aPurchaseFormula(String lineId, PensionConstants constants) implem
         ReturnFacts data = new ReturnFacts(facts, entries);
         Steps steps = new Steps();
         List<Operand> parts = new ArrayList<>();
-        boolean twice = false;
         for (Who who : List.of(Who.ONE, Who.TWO)) {
             Pillar3aPurchase purchase = new Pillar3aPurchase(who, data, otherLines, constants);
             Optional<Money> paid = purchase.paid();
@@ -42,7 +41,6 @@ record Pillar3aPurchaseFormula(String lineId, PensionConstants constants) implem
                             : Optional.of(PensionTexts.AMOUNT_UNUSABLE);
             if (doubt.isEmpty() && paid.get().amount().signum() > 0) {
                 doubt = purchase.check(steps);
-                twice |= purchase.isOrdinaryMaybeTwice();
             }
             if (doubt.isPresent()) {
                 return new Result(List.of(), doubt);
@@ -56,9 +54,6 @@ record Pillar3aPurchaseFormula(String lineId, PensionConstants constants) implem
             return Result.nothing();
         }
         steps.round(steps.sum(parts));
-        return new Result(
-                steps.all(),
-                twice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty(),
-                Optional.of(PensionTexts.GAP_NOT_PROVEN));
+        return new Result(steps.all(), Optional.empty(), Optional.of(PensionTexts.GAP_NOT_PROVEN));
     }
 }
