@@ -9,7 +9,8 @@ import { dropPageState } from "./pageState";
 import { type TabMessage, tellTabs } from "./tabMessages";
 
 /**
- * "REFUSED": the service said that the vault is locked. "OTHER_TAB": a message came, so nobody else must
+ * "REFUSED": the service said that the vault is locked. The caller tells the other tabs, because the answer can
+ * be for the session before a new unlock (app/lockAsTold.ts). "OTHER_TAB": a message came, so nobody else must
  * hear it again. "TIMED_OUT": the end that this tab knows is over. Another tab can know a later one, so
  * each tab decides for itself.
  */
@@ -19,7 +20,7 @@ export type LockCause =
 const MESSAGES: Readonly<Record<LockCause, TabMessage | null>> = {
   USER_LOCK: "locked",
   LOGOUT: "logged-out",
-  REFUSED: "locked",
+  REFUSED: null,
   OTHER_TAB: null,
   TIMED_OUT: null,
 };

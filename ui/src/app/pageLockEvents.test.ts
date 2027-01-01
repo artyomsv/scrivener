@@ -213,7 +213,6 @@ it("an answer without a login tells the other tabs", async () => {
 
 it.each([
   ["USER_LOCK", [{ type: "locked" }]],
-  ["REFUSED", [{ type: "locked" }]],
   ["LOGOUT", [{ type: "logged-out" }]],
 ] as const)("%s tells the other tabs", async (cause, messages) => {
   lockPage(client, cause);
