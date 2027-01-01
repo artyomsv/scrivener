@@ -15,11 +15,19 @@ import java.util.stream.IntStream;
  * One made-up value, and how a paper of such values looks for the pack.
  *
  * @param person whose value it is
+ * @param isNamed the name is at the value. Else only the paper says whose it is
  * @param row 0 for a value without a row
  * @param cents only for an amount, else -1
  * @param state {@code UNCLEAR} is a value that nobody could read
  */
-record OverviewLine(UUID person, int row, String field, int cents, String text, ValueState state) {
+record OverviewLine(
+        UUID person,
+        boolean isNamed,
+        int row,
+        String field,
+        int cents,
+        String text,
+        ValueState state) {
 
     boolean isAmount() {
         return cents >= 0;
@@ -31,10 +39,10 @@ record OverviewLine(UUID person, int row, String field, int cents, String text, 
 
     OverviewLine in(ValueState other) {
         return new OverviewLine(
-                person, row, field, cents, other == ValueState.UNCLEAR ? "" : text, other);
+                person, isNamed, row, field, cents, other == ValueState.UNCLEAR ? "" : text, other);
     }
 
-    private ValueFact fact(UUID valueId, UUID holder) {
+    private ValueFact fact(UUID valueId) {
         boolean isMoney = isAmount() && state != ValueState.UNCLEAR;
         return new ValueFact(
                 valueId,
@@ -43,7 +51,7 @@ record OverviewLine(UUID person, int row, String field, int cents, String text, 
                 text,
                 isMoney ? Optional.of(francs(cents)) : Optional.empty(),
                 state,
-                Optional.of(person).filter(known -> !known.equals(holder)),
+                isNamed ? Optional.of(person) : Optional.empty(),
                 row == 0 ? Optional.empty() : Optional.of(row));
     }
 
@@ -58,8 +66,7 @@ record OverviewLine(UUID person, int row, String field, int cents, String text, 
                 Optional.of(holder),
                 Optional.of("TEST payer"),
                 IntStream.range(0, lines.size())
-                        .mapToObj(place ->
-                                lines.get(place).fact(new UUID(number, place + 1L), holder))
+                        .mapToObj(place -> lines.get(place).fact(new UUID(number, place + 1L)))
                         .toList());
     }
 }

@@ -75,7 +75,8 @@ public record CatalogueEntry(
      *
      * @param text the normal form. It can be empty only for an UNCLEAR value
      * @param differs a newer reading is not equal, and nobody decided yet
-     * @param personId only if the value belongs to another person than the document
+     * @param personId the person that is named at the value, also if it is the one of the document.
+     *     Empty if nobody named one: then the person of the document counts
      * @param row groups the values of one line of the paper
      */
     // holds content

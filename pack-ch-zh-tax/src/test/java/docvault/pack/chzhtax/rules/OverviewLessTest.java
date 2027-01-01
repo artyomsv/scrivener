@@ -104,9 +104,9 @@ class OverviewLessTest {
     void aRefundForOneOfTwoPersonsIsNotEnough() {
         TestPaper bill =
                 new TestPaper("1", "medical_bill", TestYear.PRIMARY)
-                        .francs("amount_total", "0.02")
+                        .francs("amount_total", "0.02", TestYear.PRIMARY)
                         .francs("amount_total", "0.02", TestYear.PARTNER)
-                        .francs("amount_reimbursed", "0.01")
+                        .francs("amount_reimbursed", "0.01", TestYear.PRIMARY)
                         .word("in_insurer_overview", ValueType.YES_NO, "false");
         assertNoTotal(1, bill.build());
         assertTotal(
