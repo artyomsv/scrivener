@@ -35,8 +35,8 @@ record OverviewShare(
     /** Empty if the paper does not belong to the section. */
     static Optional<OverviewShare> of(String section, Part part, OverviewEntries entries) {
         DocumentFact paper = entries.paper();
-        Match match = match(part.choices(), paper);
-        Match isLess = part.less().map(rule -> match(rule, paper)).orElse(Match.NO);
+        Match match = match(part.choices(), entries);
+        Match isLess = part.less().map(rule -> match(rule, entries)).orElse(Match.NO);
         List<String> off =
                 part.less().filter(rule -> isLess != Match.NO).map(Less::field).stream().toList();
         List<ValueFact> amounts = OverviewNeed.values(paper.values(), part.fields());
@@ -101,25 +101,35 @@ record OverviewShare(
     }
 
     /** A paper that says nothing about a reduction has none. */
-    private static Match match(Less rule, DocumentFact paper) {
+    private static Match match(Less rule, OverviewEntries entries) {
+        DocumentFact paper = entries.paper();
         boolean isSilent =
                 !rule.choices().isEmpty()
                         && Paper.values(paper, rule.field()).isEmpty()
                         && rule.choices().stream()
                                 .allMatch(choice -> choice.values(paper).isEmpty());
-        return isSilent ? Match.NO : match(rule.choices(), paper);
+        return isSilent ? Match.NO : match(rule.choices(), entries);
     }
 
-    /** Other than for a line of the form, a word that nobody checked decides nothing. */
-    private static Match match(List<Choice> choices, DocumentFact paper) {
+    /**
+     * Other than for a line of the form, a word that nobody checked decides nothing. Nor does the
+     * word of one person for the amount of another one.
+     */
+    private static Match match(List<Choice> choices, OverviewEntries entries) {
         return choices.stream()
-                .map(choice ->
-                        StepCheck.areChecked(choice.values(paper))
-                                ? choice.match(paper)
-                                : Match.OPEN)
+                .map(choice -> match(choice, entries))
                 .filter(match -> match != Match.YES)
                 .findFirst()
                 .orElse(Match.YES);
+    }
+
+    private static Match match(Choice choice, OverviewEntries entries) {
+        DocumentFact paper = entries.paper();
+        boolean isOfEach =
+                entries.each().stream().allMatch(thing -> OverviewNeed.has(thing, choice.field()));
+        return isOfEach && StepCheck.areChecked(choice.values(paper))
+                ? choice.match(paper)
+                : Match.OPEN;
     }
 
     private static boolean isSure(ValueFact value) {

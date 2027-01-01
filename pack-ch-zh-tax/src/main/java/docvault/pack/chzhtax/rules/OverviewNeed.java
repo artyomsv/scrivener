@@ -45,7 +45,7 @@ final class OverviewNeed {
         return !field.equals(OPTIONAL);
     }
 
-    private static boolean has(List<ValueFact> thing, String field) {
+    static boolean has(List<ValueFact> thing, String field) {
         return !values(thing, List.of(field)).isEmpty();
     }
 

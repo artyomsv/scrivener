@@ -121,6 +121,27 @@ class OverviewPersonsTest {
         assertTotal("deduction_other", "0.03", paper.francs("amount", "0.02", PARTNER));
     }
 
+    /** The word of one person says nothing about the amount of the other one. */
+    @Test
+    void aWordOfOnePersonDecidesOnlyForThisPerson() {
+        for (String included : List.of("true", "false")) {
+            TestPaper paper =
+                    new TestPaper("1", "health_premiums", PRIMARY)
+                            .francs("premiums_health", "0.02")
+                            .francs("premium_reduction", "0.01")
+                            .francs("premiums_health", "0.02", PARTNER)
+                            .francs("premium_reduction", "0.01", PARTNER);
+            assertOpen(withWord(paper.build(), "reduction_included", included, PARTNER));
+        }
+        for (String direct : List.of("true", "false")) {
+            TestPaper paper =
+                    new TestPaper("1", "daily_allowance", PRIMARY)
+                            .francs("amount", "0.01")
+                            .francs("amount", "0.01", PARTNER);
+            assertOpen(withWord(paper.build(), "paid_directly", direct, PARTNER));
+        }
+    }
+
     @Test
     void aMissingOwnShareOfOnePersonIsOpen() {
         TestPaper paper =
@@ -140,31 +161,46 @@ class OverviewPersonsTest {
     }
 
     private static DocumentFact withUnreadNumber(String name, UUID person) {
-        ValueFact number =
-                new ValueFact(
-                        TestYear.id("TEST-number-" + name),
-                        "ch-zh-tax.invoice_number",
-                        ValueType.IDENTIFIER,
-                        "",
-                        Optional.empty(),
-                        ValueState.UNCLEAR,
-                        Optional.empty(),
-                        Optional.empty());
         DocumentFact paper =
                 new TestPaper(name, "health_premiums", person)
                         .issuer("TEST insurer")
                         .francs("premiums_health", "0.01")
                         .build();
+        return with(paper, "invoice_number", "", ValueState.UNCLEAR, person);
+    }
+
+    private static DocumentFact withWord(
+            DocumentFact paper, String field, String word, UUID person) {
+        return with(paper, field, word, ValueState.CHECKED, person);
+    }
+
+    private static DocumentFact with(
+            DocumentFact paper, String field, String text, ValueState state, UUID person) {
+        ValueFact word =
+                new ValueFact(
+                        TestYear.id("TEST-word-" + paper.documentId()),
+                        "ch-zh-tax." + field,
+                        ValueType.TEXT,
+                        text,
+                        Optional.empty(),
+                        state,
+                        Optional.of(person)
+                                .filter(one -> !paper.personId().equals(Optional.of(one))),
+                        Optional.empty());
         return new DocumentFact(
                 paper.documentId(),
                 paper.documentTypeId(),
                 paper.personId(),
                 paper.issuer(),
-                Stream.concat(paper.values().stream(), Stream.of(number)).toList());
+                Stream.concat(paper.values().stream(), Stream.of(word)).toList());
     }
 
     private static void assertOpen(TestPaper paper) {
-        Overview found = overview(paper.build());
+        assertOpen(paper.build());
+    }
+
+    private static void assertOpen(DocumentFact paper) {
+        Overview found = overview(paper);
         assertEquals(Map.of(), totals(found));
         assertEquals(1, found.uncheckedValues());
     }
