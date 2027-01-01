@@ -62,7 +62,9 @@ record OverviewList(DocumentFact paper, List<List<ValueFact>> rows) {
 
     /** Without a row, the debt of one person and the interest of another are two debts. */
     private static List<Object> line(DocumentFact paper, ValueFact value) {
-        return value.row().isPresent() ? List.of(value.row()) : List.of(value.row());
+        return value.row().isPresent()
+                ? List.of(value.row())
+                : List.of(value.row(), paper.personId());
     }
 
     /** How many entries of the paper have no value for this amount. */

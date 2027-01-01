@@ -79,7 +79,7 @@ final class OverviewNeed {
                         .filter(value -> value.type() == ValueType.MONEY)
                         .map(value -> owner(paper, value))
                         .collect(Collectors.toSet());
-        return persons.isEmpty()
+        return persons.isEmpty() || part.type().equals("other")
                 ? List.of(paper)
                 : persons.stream().map(person -> only(person, paper)).toList();
     }
