@@ -38,7 +38,7 @@ public class Features {
             new Feature(
                     "account-deletion",
                     "2026-12-26",
-                    "The steps that delete the account do not exist yet");
+                    "The step that deletes the login does not exist yet");
 
     /**
      * The only list of flags. T-ARC-20 reads this class as text and fails when an entry is 90 days
@@ -48,7 +48,7 @@ public class Features {
 
     /**
      * What these flags start cannot be ended yet: nobody can cancel a deletion that runs, and
-     * nothing deletes the account. So no finished program starts with them. A test of Quarkus may
+     * nothing deletes the login. So no finished program starts with them. A test of Quarkus may
      * turn them on, and that opens nothing else. The pull request with the last step takes the flag
      * out of this list (artyomsv/scrivener#315), but not before the page can cancel a deletion.
      */

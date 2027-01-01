@@ -19,10 +19,8 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 /**
@@ -39,9 +37,6 @@ import java.util.function.Supplier;
 @Singleton
 public class DeletionSteps implements DeletionRun.Steps {
 
-    /** The most files between two transactions (docs/spec/02, section 14.2). */
-    static final int PART = 500;
-
     /** The one of the alarm "Deletion late" (docs/spec/09, section 19.1). */
     static final Duration LATE = Duration.ofHours(24);
 
@@ -50,7 +45,7 @@ public class DeletionSteps implements DeletionRun.Steps {
     private final DeletionTaskDao tasks;
     private final RowDeletion rows;
     private final FileDeletion files;
-    private final Supplier<ObjectStore> store;
+    private final VaultFiles vaultFiles;
     private final Supplier<DeleteList> list;
 
     /** The start checks open the storage later, so each step asks for it. */
@@ -78,7 +73,7 @@ public class DeletionSteps implements DeletionRun.Steps {
         this.tasks = tasks;
         this.rows = rows;
         this.files = files;
-        this.store = store;
+        this.vaultFiles = new VaultFiles(sql, vaults, files, store);
         this.list = list;
     }
 
@@ -145,7 +140,7 @@ public class DeletionSteps implements DeletionRun.Steps {
         return sql.asKnownUser(
                 task,
                 tx -> {
-                    Optional<VaultRef> vault = vaultOf(tx, task);
+                    Optional<VaultRef> vault = vaultFiles.vaultOf(tx, task);
                     // A busy vault is not gone. Else the task would end, and the record would stay.
                     if (vault.isPresent() && !vaults.holdFreeRow(tx)) {
                         requireNotLate(tx, task);
@@ -196,17 +191,13 @@ public class DeletionSteps implements DeletionRun.Steps {
      * @throws VaultBusyException when a file is left, the vault is busy, and the deletion is late
      */
     private void deleteFiles(DeletionTask task) {
-        boolean more = true;
-        while (more) {
-            List<DueFile> due = inVault(task, List.of(), (tx, vault) -> nextFiles(tx, vault, task));
-            deleteFiles(task, due);
-            more = due.size() == PART;
-        }
+        vaultFiles.delete(task, (tx, vault) -> nextFiles(tx, vault, task));
         sql.asKnownUser(
                 task,
                 tx -> {
                     boolean isLeft =
-                            vaultOf(tx, task)
+                            vaultFiles
+                                    .vaultOf(tx, task)
                                     .filter(vault -> isFileLeft(tx, vault, task))
                                     .isPresent();
                     if (!isLeft) {
@@ -234,39 +225,7 @@ public class DeletionSteps implements DeletionRun.Steps {
         if (task.target() == DeletionTarget.UPLOAD && vaults.holdFreeRow(tx)) {
             rows.deleteFiles(tx, vault, new UploadId(task.targetId()));
         }
-        return files.due(tx, vault, PART);
-    }
-
-    /** One file with a fault does not stop the others. The rows of the good ones go. */
-    private void deleteFiles(DeletionTask task, List<DueFile> due) {
-        List<DueFile> gone = new ArrayList<>();
-        ObjectStoreException failure = null;
-        for (DueFile file : due) {
-            try {
-                store.get().deleteAllVersions(file.name());
-                gone.add(file);
-            } catch (ObjectStoreException e) {
-                failure = e;
-                if (isForAll(e)) {
-                    break;
-                }
-            }
-        }
-        inVault(
-                task,
-                false,
-                (tx, vault) -> {
-                    files.deleteRows(tx, vault, gone);
-                    return true;
-                });
-        if (failure != null) {
-            throw failure;
-        }
-    }
-
-    /** True when the next call to S3 would have the same fault. */
-    static boolean isForAll(ObjectStoreException failure) {
-        return failure.fault() != StoreFault.OTHER;
+        return files.due(tx, vault, VaultFiles.PART);
     }
 
     /** A stop between the entry and the row writes the entry again. This does no harm. */
@@ -283,18 +242,5 @@ public class DeletionSteps implements DeletionRun.Steps {
                     tasks.setListed(tx, task.id());
                     return true;
                 });
-    }
-
-    private <T> T inVault(DeletionTask task, T without, BiFunction<Tx, VaultRef, T> work) {
-        return sql.asKnownUser(
-                task, tx -> vaultOf(tx, task).map(vault -> work.apply(tx, vault)).orElse(without));
-    }
-
-    /**
-     * Empty when the vault is gone, and with it each row that the task could delete. It takes no
-     * lock, so a busy vault is found too.
-     */
-    private Optional<VaultRef> vaultOf(Tx tx, DeletionTask task) {
-        return task.own(vaults.mine(tx));
     }
 }

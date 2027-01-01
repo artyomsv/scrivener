@@ -13,14 +13,14 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * After each kind of deletion, no table and no file of the whole database is left without what it
  * belongs to. PeriodDeletionTest and ActiveKeyChangeTest ask the same for a year and for an unlock
- * method, DeletedFileTest for the requests of a person. The deletion of an account has no steps
- * yet.
+ * method, DeletedFileTest for the requests of a person.
  *
  * <p>The database is an own one, because other tests leave damaged rows on purpose.
  */
@@ -49,12 +49,14 @@ class OrphansAfterDeletionTest {
     private static final int OLD = 120;
 
     private static OwnDatabase database;
+    private static OneConnection connections;
     private static TestDeletions test;
 
     @BeforeAll
     static void start() throws Exception {
         database = new OwnDatabase();
-        test = new TestDeletions(new OneConnection(database.pools(), 4));
+        connections = new OneConnection(database.pools(), 4);
+        test = new TestDeletions(connections);
     }
 
     @AfterAll
@@ -92,6 +94,23 @@ class OrphansAfterDeletionTest {
 
         assertNoOrphan("after the rounds");
         assertEquals(kind.left, test.counts(user));
+    }
+
+    /** With a second user who stays. */
+    @Test
+    void theDeletionOfAnAccountLeavesNoOrphan() throws Exception {
+        String user = userWithAnUploadThatStays();
+        userWithAnUploadThatStays();
+        TestAccounts accounts = new TestAccounts(connections, test);
+        accounts.start(user, "KEYS", "RUNNING");
+        int files = test.store.files.size();
+
+        accounts.run(user);
+
+        assertEquals(List.of("ROWS RUNNING"), test.states(user));
+        assertEquals("0 0 0 0 0", test.counts(user));
+        assertEquals(files - 1, test.store.files.size());
+        assertNoOrphan("after the account");
     }
 
     private static String userWithAnUploadThatStays() {

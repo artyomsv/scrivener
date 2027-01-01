@@ -9,7 +9,7 @@ import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Optional;
-import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 
 /** Holds the vault of a deleted account for one step (docs/spec/02, rule R4 and section 14.2). */
 @Singleton
@@ -33,11 +33,13 @@ class FreeVault {
      * when other work has the vault now: then the task waits for the next round. Also when the
      * person cancelled the deletion after the round read the task.
      *
-     * @param step gets the vault, or nothing when the user has none any more
+     * @param step gets the vault, or nothing when the user has none any more. It says whether it
+     *     did its work
+     * @return what the step said, after the commit. False when the step did not run
      * @throws VaultBusyException when this went on until the deletion was late. So the log says it
      */
-    void hold(DeletionTask task, BiConsumer<Tx, Optional<VaultRef>> step) {
-        sql.asKnownUser(
+    boolean hold(DeletionTask task, BiPredicate<Tx, Optional<VaultRef>> step) {
+        return sql.asKnownUser(
                 task,
                 tx -> {
                     Optional<VaultRef> mine = vaults.mine(tx);
@@ -54,8 +56,7 @@ class FreeVault {
                         }
                         return false;
                     }
-                    step.accept(tx, vault);
-                    return true;
+                    return step.test(tx, vault);
                 });
     }
 }

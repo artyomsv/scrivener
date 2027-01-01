@@ -94,7 +94,8 @@ class DeletedAccountKeyChangeTest {
         bringTo(progress, worker);
         assertEquals(List.of(progress.state), TestKeyChange.state(user));
         assertEquals(progress.oldKeys, TestKeyChange.oldKeys(user));
-        ClosingAccount account = new ClosingAccount(users.users, user, storage.deleted);
+        ClosingAccount account =
+                new ClosingAccount(users.users, user, storage.deleted).stayAtTheKeys();
         account.askAndWait();
 
         round.run(user.sub);

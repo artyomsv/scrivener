@@ -434,7 +434,7 @@ Deleting an account (FR-16), in this order. Each step can be repeated:
 
 1. Mark the account as closing, end sessions and jobs.
 2. Delete all locked copies of the vault key and all locked data keys. Directly after it, write the vault ID to the delete list.
-3. Delete rows and S3 objects with all their versions.
+3. Delete the S3 objects with all their versions, then all rows.
 4. Delete the Keycloak user, and the link between the user and the random log ID.
 5. Delete the task.
 
