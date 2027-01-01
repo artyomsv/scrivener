@@ -115,8 +115,7 @@ class PartAndTotalTest {
     void aCourseAsks() {
         Map<String, GuideField> costs =
                 course(
-                        course()
-                                .francs("amount", CENT)
+                        course().francs("amount", CENT)
                                 .francs("amount", CENT)
                                 .francs("paid_by_others", "0.00"));
         assertAsks(costs.get("education.2900"));
@@ -125,8 +124,7 @@ class PartAndTotalTest {
 
         Map<String, GuideField> others =
                 course(
-                        course()
-                                .francs("amount", CENT)
+                        course().francs("amount", CENT)
                                 .francs("paid_by_others", CENT)
                                 .francs("paid_by_others", CENT));
         assertReady(others.get("education.2900"));
@@ -137,8 +135,7 @@ class PartAndTotalTest {
     @Test
     void aCourseOfTwoNamedPersonsIsTwoAmounts() {
         TestPaper paper =
-                course()
-                        .francs("amount", CENT)
+                course().francs("amount", CENT)
                         .francs("amount", CENT, TestYear.PARTNER)
                         .francs("paid_by_others", "0.00")
                         .francs("paid_by_others", "0.00", TestYear.PARTNER);
