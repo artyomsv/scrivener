@@ -25,6 +25,7 @@ services:
       - -euc
       - |
         install -m 600 /run/secrets/tls_postgres_key /run/postgresql/server.key
+        gosu --version
         exec docker-entrypoint.sh "$$@"
       - postgres
     command:

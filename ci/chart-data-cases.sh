@@ -44,7 +44,7 @@ test_bundled() {
     "allowPrivilegeEscalation capabilities drop readOnlyRootFilesystem" "$(security_names)"
   same "bundled: nothing of the node is in a pod" "" "$(node_parts)"
   same "bundled: each pod runs as the user of its image" \
-    "backup=10012/10012/10012 backup=10012/10012/10012 db-init=10012/10012/10012 keycloak=1000/1000/1000 log-clean=10012/10012/10012 postgres=999/999/999 s3=1000/1000/1000 vault-service=10010/10010/10010 web=101/101/101" \
+    "backup=10012/10012/10012 backup=10012/10012/10012 db-init=10012/10012/10012 keycloak=1000/1000/1000 log-clean=10012/10012/10012 postgres=998/998/998 s3=1000/1000/1000 vault-service=10010/10010/10010 web=101/101/101" \
     "$(ask '[.[] | .spec.template? | select(. != null) | .spec.securityContext as $set
       | "\(.metadata.labels["app.kubernetes.io/component"])=\($set.runAsUser)/\($set.runAsGroup)/\($set.fsGroup)"] | sort[]')"
   same "bundled: memory: request = limit" \

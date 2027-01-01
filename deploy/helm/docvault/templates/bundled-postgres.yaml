@@ -15,7 +15,7 @@ spec:
       labels:
         {{- include "docvault.selector" (list . "postgres") | nindent 8 }}
     spec:
-      {{- include "docvault.podSettings" (list . 999) | nindent 6 }}
+      {{- include "docvault.podSettings" (list . 998) | nindent 6 }}
       # The list of who may connect has one home, deploy/postgres, and the image holds it.
       initContainers:
         - name: files
