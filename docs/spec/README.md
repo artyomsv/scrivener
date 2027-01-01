@@ -186,7 +186,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | JUnit / Testcontainers / WireMock | 6.1.3 / 2.0.5 / 3.13.2 | Seen |
 | Spotless, Error Prone | newest | Check |
 | PostgreSQL | 18 (18.4 seen) | Seen |
-| Keycloak | 26.7.0, one version in all stages | Seen |
+| Keycloak | 26.8.4, one version in all stages | Seen |
 | SeaweedFS | 4.58 | Seen; TLS, versioning and object lock work |
 | nginx | official image `nginx` 1.30.9, Alpine, slim | Seen |
 | Node | 26 (26.15.0) | Seen |

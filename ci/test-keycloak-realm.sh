@@ -13,6 +13,8 @@ template=$root/deploy/keycloak/realm-docvault.json
 theme=${THEME:-$root/deploy/keycloak/theme/docvault}
 blacklists=/opt/keycloak/data/password-blacklists
 work=$(mktemp -d)
+# shellcheck source=ci/keycloak-login.sh
+. "$root/ci/keycloak-login.sh"
 # shellcheck source=ci/accounts-right-cases.sh
 . "$root/ci/accounts-right-cases.sh"
 container=
@@ -133,8 +135,6 @@ start_keycloak() {
   done
 }
 
-ask() { curl -sS --max-time 20 --cacert "$work/tls/tls.crt" "$@"; } # curl option..., address
-
 # Prints the answer to a client that shows its secret.
 token() { # realm, client, name of its secret, curl option...
   ask -d "client_id=$2" --data-urlencode "client_secret@$work/secrets/$3" "${@:4}" \
@@ -221,7 +221,10 @@ test_service_clients() {
     "$(token docvault docvault-accounts oidc_accounts -d grant_type=client_credentials | claims '[.realm_access, .resource_access, .exp - .iat]')"
   same "a wrong secret gets no token" unauthorized_client \
     "$(token docvault docvault-runner oidc_web -d grant_type=client_credentials | jq -r .error)"
-  same "docvault-runner cannot delete a user, docvault-accounts can" "403 204" "$(delete_user runner) $(delete_user accounts)"
+  same "docvault-runner cannot delete a user, docvault-accounts can" "401 204" "$(delete_user runner) $(delete_user accounts)"
+  # Since 26.8 the server has this second interface for users by default. Each realm must switch it on.
+  same "the realm has no second interface for users (SCIM)" 404 \
+    "$(ask -o /dev/null -w '%{http_code}' "$address/realms/docvault/scim/v2/Users")"
 }
 
 delete_user() { # name of the client without "docvault-". Prints the status
@@ -256,61 +259,6 @@ test_tokens() {
   done
 }
 
-# What a browser shows after a request. The page stays in a file. Nobody listens on the address of the
-# app, so curl ends there with a fault, and the address has the answer of Keycloak.
-phone="Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
-browse() { # curl option..., address
-  local result back="https://app.localhost:8443/api/auth/callback?"
-  result=$(ask --location --max-redirs 5 --cookie "$work/cookies" --cookie-jar "$work/cookies" \
-    -A "$phone" -o "$work/page" -w '%{http_code} %{url_effective}' "$@" 2>/dev/null) || true
-  printf '%s' "$result" >"$work/answer"
-  if [[ $result == *" $back"* ]]; then
-    if [[ $result =~ [?\&]code= ]]; then
-      echo "code for the app"
-    else
-      grep -oE 'error=[a-z_]+' <<<"$result" || echo "back at the app"
-    fi
-  elif [[ $result != "200 "* ]]; then
-    echo "status ${result%% *}"
-  elif grep -q 'name="totpSecret"' "$work/page"; then
-    echo "set-up of the second factor"
-  elif grep -q 'name="otp"' "$work/page"; then
-    echo "form for the one-time code"
-  elif grep -q 'name="password"' "$work/page"; then
-    echo "form for the password"
-  else
-    echo "another page"
-  fi
-}
-
-login_page() { # curl option... that changes the request. With "keep", the browser is the same as before
-  if [[ -z ${keep:-} ]]; then rm -f "$work/cookies"; fi
-  browse --get -d client_id=docvault-web -d response_type=code -d scope=openid -d state=TEST \
-    --data-urlencode "redirect_uri=${redirect:-https://app.localhost:8443/api/auth/callback}" "$@" \
-    "$address/realms/docvault/protocol/openid-connect/${page:-auth}"
-}
-
-send_form() { # curl option with a field...
-  local action
-  action=$(sed -nE 's/.*<form [^>]*action="([^"]+)".*/\1/p' "$work/page" | sed -n '1s/&amp;/\&/gp')
-  browse "$@" "${action:-$address/TEST-no-form}"
-}
-
-one_time_code() { # reads the key from the last page, as an app does with the picture
-  node -e '
-    const [, key] = /name="totpSecret" value="([^"]+)"/.exec(require("node:fs").readFileSync(process.argv[1], "utf8")) ?? [, "none"];
-    const step = Buffer.alloc(8);
-    step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-    const hash = require("node:crypto").createHmac("sha1", key).update(step).digest();
-    const number = hash.readUInt32BE(hash[19] & 15) & 0x7fffffff;
-    process.stdout.write(String(number % 1000000).padStart(6, "0"));' "$work/page"
-}
-
-send_second_factor() { # one-time code. The key of the set-up comes from the last page
-  sed -nE 's/.*name="totpSecret" value="([^"]+)".*/\1/p' "$work/page" | tr -d '\n' >"$work/totp-secret"
-  send_form --data-urlencode "totpSecret@$work/totp-secret" -d "totp=$1" -d userLabel=TEST
-}
-
 test_login() {
   local pkce=(-d "code_challenge=$(printf TEST | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')" -d code_challenge_method=S256)
   local password=(--data-urlencode "password@$work/secrets/password") key
@@ -322,9 +270,7 @@ test_login() {
   same "login: nobody can register" "status 400" "$(page=registrations login_page "${pkce[@]}")"
   same "login: the first page asks for the password" "form for the password" "$(login_page "${pkce[@]}")"
   same "login: a wrong password opens nothing" "form for the password" "$(send_form -d username=test-user-2 -d password=TEST-wrong)"
-  # Keycloak counts the failure in another thread, after its answer. Until then it refuses each login of this
-  # person, also a right one. LoginTest waits in the same way and has the measured numbers.
-  sleep 1
+  # Keycloak counts the failure before it answers (since 26.8), so nobody must wait here.
   same "login: the right password alone opens nothing" "set-up of the second factor" \
     "$(send_form -d username=test-user-2 "${password[@]}")"
   key=$(one_time_code)
@@ -348,30 +294,54 @@ login_id_in_cookie() { # AUTH_SESSION_ID is the ID and its signature in base64ur
     jq -Rr 'split(".")[0] | gsub("-"; "+") | gsub("_"; "/") | @base64d | split(".")[0]'
 }
 
+is_id() { if [[ $1 =~ ^[A-Za-z0-9_-]{20,}$ ]]; then echo yes; else echo "no: ${#1} characters"; fi; } # text
+
+app=https://app.localhost:8443
+
+# A person logs in for the first time. The ID token stays in a file, as the app keeps it in its cookie.
+# With "again", the person opens the login page a second time in the same browser and uses this one.
+log_in() { # user. Prints what the browser shows at the end
+  local verifier
+  verifier=$(openssl rand -hex 32)
+  local page_options=(-d "code_challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')"
+    -d code_challenge_method=S256 -d ui_locales=en)
+  login_page "${page_options[@]}" >/dev/null
+  if [[ -n ${again:-} ]]; then keep=yes login_page "${page_options[@]}" >/dev/null; fi
+  send_form -d "username=$1" --data-urlencode "password@$work/secrets/password" >/dev/null
+  send_second_factor "$(one_time_code)"
+  sed -nE 's/.*[?&]code=([^&]+).*/\1/p' "$work/answer" | tr -d '\n' >"$work/code"
+  token docvault docvault-web oidc_web -d grant_type=authorization_code --data-urlencode "code@$work/code" \
+    -d "code_verifier=$verifier" --data-urlencode "redirect_uri=$app/api/auth/callback" | jq -j '.id_token // ""' >"$work/id-token"
+}
+
+log_out() { # prints the status and the address that the browser opens next
+  ask --cookie "$work/cookies" --cookie-jar "$work/cookies" -A "$phone" -o "$work/page" -w '%{http_code} %{redirect_url}' \
+    --get --data-urlencode "id_token_hint@$work/id-token" --data-urlencode "post_logout_redirect_uri=$app/" \
+    "$address/realms/docvault/protocol/openid-connect/logout"
+}
+
+# Both are an ID, and the cookie holds the one of the login that the ID token names.
+compare_ids() {
+  local login cookie
+  login=$(jq -Rr 'split(".")[1] // "" | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson? | .sid' "$work/id-token")
+  cookie=$(login_id_in_cookie)
+  echo "$(is_id "$login") $(is_id "$cookie") $([[ $cookie == "$login" ]] && echo yes || echo no)"
+}
+
 # The privacy page of the app says which cookie stays after the logout, and that a login stores no language.
 test_logout() {
-  local app=https://app.localhost:8443 verifier sid
-  verifier=$(openssl rand -hex 32)
-  local pkce=(-d "code_challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')" -d code_challenge_method=S256)
-  login_page "${pkce[@]}" -d ui_locales=en >/dev/null
-  send_form -d username=test-user-1 --data-urlencode "password@$work/secrets/password" >/dev/null
-  same "logout: a person is logged in" "code for the app" "$(send_second_factor "$(one_time_code)")"
+  local pkce=(-d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256)
+  same "logout: a person is logged in" "code for the app" "$(log_in test-user-1)"
   same "logout: the cookies of an open login" \
     "AUTH_SESSION_ID until the browser closes,KEYCLOAK_IDENTITY until the browser closes,KEYCLOAK_SESSION 10 h" "$(cookies)"
   # Without this action, Keycloak never writes a language to a person, also not after a choice.
   same "login: the realm has no action that stores a language for the person" "yes no" \
     "$(admin /authentication/required-actions | jq -r 'map(.alias) | [any(. == "CONFIGURE_TOTP"), any(. == "update_user_locale")]
       | map(if . then "yes" else "no" end) | join(" ")')"
-  sed -nE 's/.*[?&]code=([^&]+).*/\1/p' "$work/answer" | tr -d '\n' >"$work/code"
-  token docvault docvault-web oidc_web -d grant_type=authorization_code --data-urlencode "code@$work/code" \
-    -d "code_verifier=$verifier" --data-urlencode "redirect_uri=$app/api/auth/callback" | jq -j '.id_token // ""' >"$work/id-token"
-  sid=$(jq -Rr 'split(".")[1] // "" | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson? | .sid' "$work/id-token")
-  same "logout: Keycloak sends the browser back to the app" "302 $app/" \
-    "$(ask --cookie "$work/cookies" --cookie-jar "$work/cookies" -A "$phone" -o "$work/page" -w '%{http_code} %{redirect_url}' \
-      --get --data-urlencode "id_token_hint@$work/id-token" --data-urlencode "post_logout_redirect_uri=$app/" \
-      "$address/realms/docvault/protocol/openid-connect/logout")"
+  same "logout: Keycloak sends the browser back to the app" "302 $app/" "$(log_out)"
   same "logout: only this cookie of Keycloak stays" "AUTH_SESSION_ID until the browser closes" "$(cookies)"
-  same "logout: it holds the ID of the ended login" "${sid:-no ID in the token}" "$(login_id_in_cookie)"
+  # Since 26.8.2 it is mostly a new random ID. test_more_login_pages has the two ways to keep the old one.
+  same "logout: it holds an ID, and not the one of the ended login" "yes yes no" "$(compare_ids)"
   same "logout: it opens nothing" "form for the password" "$(keep=yes login_page "${pkce[@]}")"
   # Our theme hides this choice (part 09, section 11.3). It shows that the search for cookies can find a language.
   browse "$address$(grep -oE '(https://[^/"]+)?/realms/[^"]*kc_locale=en[^"]*' "$work/page" | head -n 1 | sed -E 's|^https://[^/]+||; s/&amp;/\&/g')" >/dev/null
@@ -379,10 +349,40 @@ test_logout() {
     "$(grep -q 'KEYCLOAK_LOCALE until the browser closes' <<<"$(cookies)" && echo yes || echo no)"
 }
 
+# What the logout leaves when the browser had more than one login page. KC_RESTART is an encrypted cookie that
+# describes a login page. The ID is still the one of the ended login when Keycloak still holds another login
+# page of this browser. So the privacy page names both, and promises only that they open nothing.
+test_more_login_pages() {
+  local pkce=(-d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256) name
+  for name in 4 5 6; do
+    same "logout: person $name is there" 201 "$(make_user "TEST-user-$name" "$work/secrets/password")"
+  done
+  # As with "back" and "Log in" again. Keycloak keeps the first page for one minute after the login.
+  same "logout: a person who opened the login page twice is logged in" "code for the app" "$(again=yes log_in test-user-4)"
+  after_logout "after two login pages" "yes yes yes"
+  # As the app asks for a fresh login (part 01, section 12.1), and the person leaves this page.
+  same "logout: another person is logged in" "code for the app" "$(log_in test-user-5)"
+  same "logout: the app asks this person for the password again" "form for the password" \
+    "$(keep=yes login_page "${pkce[@]}" -d prompt=login)"
+  after_logout "after an unused fresh login" "yes yes yes"
+  # As "Log in" when only the login of the app has ended. Keycloak then asks for nothing.
+  same "logout: a third person is logged in" "code for the app" "$(log_in test-user-6)"
+  same "logout: this person logs in again without a password" "code for the app" "$(keep=yes login_page "${pkce[@]}")"
+  after_logout "after a login without a password" "yes yes no"
+}
+
+after_logout() { # words for the titles, what compare_ids must print
+  same "logout $1: Keycloak sends the browser back to the app" "302 $app/" "$(log_out)"
+  same "logout $1: only these two cookies of Keycloak stay" \
+    "AUTH_SESSION_ID until the browser closes,KC_RESTART until the browser closes" "$(cookies)"
+  same "logout $1: an ID of the ended login or a new one" "$2" "$(compare_ids)"
+  same "logout $1: they open nothing" "form for the password" "$(keep=yes login_page "${pkce[@]}")"
+}
+
 # Our page for the second factor stands in the place of this one. When Keycloak changes its page, read
 # the change, take it over into ours if it is needed, and write the new hash here.
 replaced=theme/keycloak.v2/login/login-config-totp.ftl
-replaced_hash=${KNOWN_PAGE:-d7a2a85b6f73e034300a31ed9da378f79e42db50e76a5e785598a4c8b4259d55}
+replaced_hash=${KNOWN_PAGE:-182a0e44f35be72d5cca2446c275c722f4bd60dc0cb21b08314aa9bd5338be1d}
 
 # Our copy of this file has this comment and this label. All the rest must be equal.
 copied=theme/keycloak.v2/login/field.ftl
@@ -460,10 +460,12 @@ test_log() {
     "$(grep -qi test-refused "$work/log" && echo yes || echo no)"
 }
 
-# The privacy page of the app names these data (architecture.md, section 4.9). The row stands in the
+# The privacy page of the app names these data (architecture.md, section 4.9). The rows stand in the
 # database of Keycloak, so this stops the server and reads its file.
 test_stored_login() {
   local jar=/opt/keycloak/lib/lib/main image
+  login_page -d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256 >/dev/null
+  send_form -d username=test-user-1 -d password=TEST-wrong >/dev/null
   image=$(docker inspect -f '{{.Config.Image}}' "$container")
   mkdir "$work/db"
   docker stop --time 60 "$container" >/dev/null
@@ -472,10 +474,27 @@ test_stored_login() {
     java -cp $jar/com.h2database.h2-*.jar org.h2.tools.Shell -url 'jdbc:h2:file:/db/keycloakdb;IFEXISTS=TRUE' \
       -user TEST -password TEST -sql \"CALL CSVWRITE('/db/rows',
         'SELECT RAWTOHEX(STRINGTOUTF8(CAST(DATA AS VARCHAR))) AS HEX, CREATED_ON, LAST_SESSION_REFRESH,
-          (SELECT USERNAME FROM USER_ENTITY WHERE ID = USER_ID) AS NAME FROM OFFLINE_USER_SESSION')\"" \
+          (SELECT USERNAME FROM USER_ENTITY WHERE ID = USER_ID) AS NAME FROM OFFLINE_USER_SESSION');
+      CALL CSVWRITE('/db/failures',
+        'SELECT NUM_FAILURES, LAST_FAILURE, LAST_IP_FAILURE,
+          (SELECT USERNAME FROM USER_ENTITY WHERE ID = USER_ID) AS NAME FROM LOGIN_FAILURE')\"" \
     >"$work/h2" 2>&1 || cat "$work/h2" >&2
   same "Keycloak stores the address, the times, the browser, the system and the device of an open login" \
     "typed name: no, address: yes, times: yes, Mobile Safari/18.5, iOS 18.5, iPhone" "$(stored_login)"
+  same "Keycloak stores the number, the time and the address of the wrong passwords" \
+    "number: 1, time: yes, address: yes" "$(stored_failures)"
+}
+
+stored_failures() { # reads the rows. Prints no address
+  node -e '
+    const lines = require("node:fs").readFileSync(process.argv[1], "utf8").trim().split("\n").slice(1);
+    const rows = lines.map((line) => line.split(",").map((cell) => cell.replaceAll("\"", "")));
+    const row = rows.find(([, , , name]) => name === "test-user-1");
+    if (row === undefined) { console.log("no row of this user, but " + rows.length + " others"); process.exit(); }
+    const [number, time, address] = row;
+    const word = (isThere) => (isThere ? "yes" : "no");
+    console.log("number: " + number + ", time: " + word(Date.now() - Number(time) < 600000) +
+      ", address: " + word(/^[0-9a-f.:]{3,}$/i.test(address)));' "$work/db/failures" 2>&1
 }
 
 stored_login() { # reads the rows. Prints no address
@@ -522,6 +541,11 @@ plant_theme() {
   sed -i '3s/$/<b>TEST<\/b>/' "$bad/login/field.ftl"
   rm -r "$bad/login/resources"
   THEME=$bad KNOWN_PAGE=TEST FEATURES_OFF=persistent-user-sessions plant '.displayName = "docvault"
+    | .bruteForceProtected = false
+    | .scimApiEnabled = true
+    | .ssoSessionMaxLifespan = 72000
+    | .users = [{username: "service-account-docvault-accounts", enabled: true,
+        serviceAccountClientId: "docvault-accounts", clientRoles: {"realm-management": ["view-users"]}}]
     | .clients[0].attributes["post.logout.redirect.uris"] = "https://TEST.invalid/"
     | .requiredActions += [{alias: "update_user_locale", name: "TEST", providerId: "update_user_locale", enabled: true, defaultAction: false, priority: 30}]
     | .browserSecurityHeaders.contentSecurityPolicy = "object-src '"'none'"';"' \
@@ -538,8 +562,18 @@ plant_theme() {
     "theme: Keycloak gives img/favicon.svg" \
     "theme: the CSP is the one of Keycloak" \
     "logout: Keycloak sends the browser back to the app" \
+    "logout: the cookies of an open login" \
     "logout: only this cookie of Keycloak stays" \
+    "the realm has no second interface for users (SCIM)" \
+    "our clients have no role of the admin API" \
+    "Keycloak stores the number, the time and the address of the wrong passwords" \
+    "logout: it holds an ID, and not the one of the ended login" \
     "logout: it opens nothing" \
+    "logout after two login pages: they open nothing" \
+    "logout after an unused fresh login: they open nothing" \
+    "logout after a login without a password: only these two cookies of Keycloak stay" \
+    "logout after a login without a password: an ID of the ended login or a new one" \
+    "logout after a login without a password: they open nothing" \
     "login: the realm has no action that stores a language for the person" \
     "Keycloak stores the address, the times, the browser, the system and the device of an open login"
 }
@@ -558,6 +592,7 @@ if [[ $started == yes ]]; then
   test_tokens
   test_login
   test_logout
+  test_more_login_pages
   test_theme
   test_older_realm
   test_accounts_right
