@@ -20,10 +20,21 @@ _TOKEN = re.compile(
 _NAME = re.compile(rb"/" + _WORD + rb"*")
 # A remark can stand between two words. The limits keep a hostile content fast.
 _GAP = rb"(?:[" + _SPACE + rb"]++|%[^\r\n]{0,200}+[\r\n]){1,9}+"
+# No sign is found: behind the last gap that counts there is one more. Nobody can say what the name is for.
 _DRAWN = re.compile(
-    rb"(/" + _WORD + rb"*)" + _GAP + rb"(?:[-+.0-9]+" + _GAP + rb")?(Do|Tf|scn|SCN)\b"
+    rb"(/" + _WORD + rb"*+)(?:" + _GAP + rb"(?:[-+.0-9]++" + _GAP + rb")?"
+    rb"(?:(Do|Tf|scn|SCN|gs|cs|CS|sh)\b|[" + _SPACE + rb"%])|%[^\r\n]{201})"
 )
-_LIST_OF = {b"Do": b"/XObject", b"Tf": b"/Font", b"scn": b"/Pattern", b"SCN": b"/Pattern"}
+_LIST_OF = {
+    b"Do": b"/XObject",
+    b"Tf": b"/Font",
+    b"scn": b"/Pattern",
+    b"SCN": b"/Pattern",
+    b"gs": b"/ExtGState",
+    b"cs": b"/ColorSpace",
+    b"CS": b"/ColorSpace",
+    b"sh": b"/Shading",
+}
 _IN_TEXT = re.compile(rb"[()\\]")
 _HEX = re.compile(rb"#([0-9A-Fa-f]{2})")
 _TABLE = re.compile(rb"\s*(\d+) (\d+)\s*?\r?\n")
@@ -36,10 +47,6 @@ FLATE = (b"/FlateDecode", b"/Fl")
 _STEP = 65_536
 _MAX_DEPTH = 100
 _MAX_HOPS = 10
-# A font names these too. But the signs do not need them, or somebody else looks at them.
-_NOT_DRAWN = frozenset(
-    b"/ToUnicode /CharProcs /Resources /Metadata /Parent /Length1 /Length2 /Length3".split()
-)
 _FLUSHED = b"\0\0\xff\xff"
 _END = b"\x03\0"
 
@@ -80,6 +87,8 @@ def names_in(content: bytes) -> tuple[set[bytes], dict[bytes, set[bytes]]]:
     every = {plain(one) for one in set(_NAME.findall(content))}
     drawn: dict[bytes, set[bytes]] = defaultdict(set)
     for name, sign in set(_DRAWN.findall(content)):
+        if not sign:
+            raise Broken
         drawn[_LIST_OF[sign]].add(plain(name))
     return every, drawn
 
@@ -137,7 +146,7 @@ class PdfCopy:
         self.content = content
         self._known: dict[int, tuple[Value, int | None]] = {}
         self._places: dict[int, int] = {}
-        self._whole: set[Ref] = set()
+        self.good: set[tuple[Ref, str]] = set()  # what pdf_shapes has seen
         self.table = int(content[content.rindex(b"startxref") :].split()[1])
         at = self.table + len(b"xref")
         while part := _TABLE.match(content, at):
@@ -152,36 +161,16 @@ class PdfCopy:
         self.free = max(self._places, default=0) + 1
 
     def get(self, value: Value) -> Value:
-        """The value itself, also when the file names only its object. None: it is not there."""
-        return self._find(value)[0]
-
-    def there(self, value: Value) -> Value:
-        """Broken: the file names an object that it does not have."""
-        if isinstance(value, Ref) and self.get(value) is None:
+        """The value itself, also when the file names only its object. Broken: it has no such object."""
+        found = self._find(value)[0]
+        if isinstance(value, Ref) and found in (None, b"null"):
             raise Broken
-        return value
-
-    def check_whole(self, value: Value) -> None:
-        """Broken: a list, or a list in it, names an object that is missing or empty."""
-        todo = [value]
-        while todo:
-            one = todo.pop()
-            if isinstance(one, Ref):
-                if one in self._whole:
-                    continue
-                self._whole.add(one)
-                if self.get(one) in (None, b"null"):
-                    raise Broken
-                one = self.get(one)
-            if isinstance(one, dict):
-                todo += [part for name, part in one.items() if name not in _NOT_DRAWN]
-            elif isinstance(one, list):
-                todo += [part for part in one if not isinstance(part, bytes)]
+        return found
 
     def words(self, value: Value) -> dict[bytes, Value]:
-        """The entries. Nothing there is the same as no entry."""
+        """The entries. Without a value there are none."""
         found = self.get(value)
-        if found is None or found == b"null":
+        if found is None:
             return {}
         if not isinstance(found, dict):
             raise Broken
@@ -190,7 +179,7 @@ class PdfCopy:
     def items(self, value: Value) -> list[Value]:
         """One value counts as a list of one."""
         found = self.get(value)
-        if found is None or found == b"null":
+        if found is None:
             return []
         return found if isinstance(found, list) else [value]
 
@@ -200,8 +189,20 @@ class PdfCopy:
             raise Broken
         return int(found)
 
+    def decimal(self, value: Value) -> float:
+        found = self.get(value)
+        try:
+            return float(found) if isinstance(found, bytes) else 0
+        except ValueError as error:
+            raise Broken from error
+
     def filters(self, words: dict[bytes, Value]) -> list[Value]:
         return [self.get(one) for one in self.items(words.get(b"/Filter"))]
+
+    def packings(self, words: dict[bytes, Value]) -> list[dict[bytes, Value]]:
+        """The words for each filter. "null" stands for a filter that needs none."""
+        every = self.items(words.get(b"/DecodeParms"))
+        return [{} if one == b"null" else self.words(one) for one in every]
 
     def is_stream(self, value: Value) -> bool:
         return self._find(value)[1] is not None
@@ -209,9 +210,8 @@ class PdfCopy:
     def unpacked(self, value: Value, room: int) -> bytes:
         """The whole content of an object, but never more than "room" bytes."""
         data, last = self.packed(value, room)
-        for one in self.items(self.words(value).get(b"/DecodeParms")):
-            if self.words(one).get(b"/Predictor", b"1") != b"1":
-                raise Broken
+        if any(one.get(b"/Predictor", b"1") != b"1" for one in self.packings(self.words(value))):
+            raise Broken
         if last in FLATE:
             data = _inflated(data, room)
         elif last is not None:
@@ -225,9 +225,6 @@ class PdfCopy:
         words, start = self._find(value)
         if start is None or not isinstance(words, dict):
             raise Broken
-        # Without them PDFium takes the packed bytes as they are, or unpacks them in a wrong way.
-        self.check_whole(words.get(b"/Filter"))
-        self.check_whole(words.get(b"/DecodeParms"))
         data = self.content[start : start + self.number(words.get(b"/Length"))]
         filters = self.filters(words)
         for at, name in enumerate(filters, 1):
@@ -277,13 +274,13 @@ def _inflated(data: bytes, room: int) -> bytes:
     return b"".join(parts)
 
 
-def check_inflated(data: bytes, size: int) -> None:
-    """Broken: a picture has less than "size" bytes, or they break. It keeps no pixel."""
+def check_inflated(data: bytes, size: int, more: int) -> None:
+    """Broken: a picture has less than "size" bytes, far more, or they break. It keeps no pixel."""
     seen = 0
     for part in _pieces(data, size):
         seen += len(part)
-        if seen > size + _STEP:
-            return  # The rest is behind the last row. It could be endless.
+        if seen > size + more:
+            raise Broken
 
 
 def _pieces(data: bytes, enough: int | None) -> Iterator[bytes]:

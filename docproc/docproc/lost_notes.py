@@ -8,81 +8,77 @@ from collections.abc import Iterator
 
 from docproc.pdf_copy import Broken, PdfCopy, Value
 
-# PDFium makes a look for these, but only when the note says nothing about one.
-_GETS_A_LOOK = frozenset(
-    b"/Circle /Highlight /Ink /Square /Squiggly /StrikeOut /Text /Underline".split()
-)
+# PDFium makes a look for these, but only when the note says nothing about one. Some need their lines.
+_GETS_A_LOOK = {
+    b"/Circle": b"/Rect",
+    b"/Square": b"/Rect",
+    b"/Text": b"/Rect",
+    b"/Ink": b"/InkList",
+    b"/Highlight": b"/QuadPoints",
+    b"/Squiggly": b"/QuadPoints",
+    b"/StrikeOut": b"/QuadPoints",
+    b"/Underline": b"/QuadPoints",
+}
 # Nothing of the paper: a place to click, and the small sign of a file, a sound or a film.
-_SHOWS_NOTHING = frozenset(
-    b"/Link /Popup /FileAttachment /Sound /Movie /Screen /RichMedia /3D".split()
+_CAN_BE_EMPTY = frozenset(
+    b"/Link /Popup /FileAttachment /Sound /Movie /Screen /RichMedia /3D /Widget /FreeText".split()
 )
-_CAN_BE_EMPTY = _SHOWS_NOTHING | {b"/Widget", b"/FreeText"}
-_DRAWS = (b"/Rect", b"/InkList", b"/QuadPoints", b"/BS", b"/C")
 # The bits of a note that nobody sees on a screen.
 _HIDDEN = 2 | 32
 _INVISIBLE = 1
 # PDFium looks no further up for the words of a field.
 _MAX_ABOVE = 32
-_EMPTY = (None, b"null")
-_NOTHING = (*_EMPTY, b"(", b"<>", b"/")
+_NOTHING = (None, b"null", b"(", b"<>", b"/", b"/Off", [])
 _OFF = b"/Off"
+_TYPED = (b"/Contents", b"/RC")
 # PDFium writes this into a note when it made the look itself.
 _MADE = b"/PDFIUM_HasGeneratedAP"
 _ESCAPED = re.compile(rb"\\.", re.DOTALL)
 
 
 def look_of(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
-    """The look that shows, or None when there is nothing to see. Broken: something would be missing."""
-    if not note:
-        return None  # Somebody has deleted it.
-    flags = copy.number(note.get(b"/F", b"0"))
+    """The look that shows, or None when there is nothing to see. Broken: something would be missing.
+
+    pdf_shapes has seen the note before.
+    """
+    flags, kind = copy.number(note.get(b"/F", b"0")), note[b"/Subtype"]
     if flags & _HIDDEN:
         return None
-    for name in _DRAWS:
-        copy.check_whole(note.get(name))
-    kind = copy.get(note.get(b"/Subtype"))
-    if kind not in _SHOWS_NOTHING and not copy.items(note.get(b"/Rect")):
-        raise Broken  # PDFium does not know where to draw it.
-    look = copy.there(copy.words(copy.there(note.get(b"/AP"))).get(b"/N"))
+    look = copy.words(note.get(b"/AP")).get(b"/N")
     if kind == b"/Widget":
         _check_value(copy, note)
-    elif kind == b"/FreeText":
-        _check_typed(copy, note, look)
+    if (_MADE in note or not copy.is_stream(look)) and (
+        # PDFium makes the look of a typed text only in some files, and leaves out letters.
+        (kind == b"/FreeText" and any(_is_value(copy, note.get(one)) for one in _TYPED))
+        or _GETS_A_LOOK.get(kind, b"/Rect") not in note
+    ):
+        raise Broken
     if not copy.is_stream(look):
         # A look for each state. Only one of them shows.
         looks, state = copy.words(look), _state(copy, note)
-        shown = copy.there(looks.get(state))
-        if not copy.is_stream(shown):
+        if state not in looks:
             # PDFium makes no look for a note that has an empty one.
-            is_made = kind in _GETS_A_LOOK and copy.get(look) in _EMPTY
+            is_made = kind in _GETS_A_LOOK and look is None
             if state != _OFF or not (is_made or kind in _CAN_BE_EMPTY):
                 raise Broken
             return None
-        look = shown
+        look = looks[state]
     # PDFium leaves out a field of the form with this bit. The bit is for notes of an unknown kind.
     if kind == b"/Widget" and flags & _INVISIBLE:
         raise Broken
     return look
 
 
-def _check_typed(copy: PdfCopy, note: dict[bytes, Value], look: Value) -> None:
-    """PDFium makes the look of a typed text only in some files, and leaves out letters."""
-    is_made = _MADE in note or not copy.is_stream(look)
-    if is_made and any(_is_value(copy, note.get(name)) for name in (b"/Contents", b"/RC")):
-        raise Broken
-
-
-def _state(copy: PdfCopy, note: dict[bytes, Value]) -> bytes:
+def _state(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
     """The state of a box. A box that is not ticked can have no look."""
-    state = copy.get(copy.there(note.get(b"/AS")))
-    if isinstance(state, bytes) and state not in _NOTHING:
-        return b"/" + state[1:]
-    if copy.get(note.get(b"/Subtype")) != b"/Widget":
-        return _OFF
     # Without "/AS" PDFium never draws a tick of the form, and others only when the value is near.
-    if _is_value(copy, _of_field(copy, note, b"/V")):
+    if (
+        b"/AS" not in note
+        and note[b"/Subtype"] == b"/Widget"
+        and _is_value(copy, _of_field(copy, note, b"/V"))
+    ):
         raise Broken
-    return _OFF
+    return note.get(b"/AS", _OFF)
 
 
 def _check_value(copy: PdfCopy, field: dict[bytes, Value]) -> None:
@@ -96,12 +92,12 @@ def _check_value(copy: PdfCopy, field: dict[bytes, Value]) -> None:
     value = _of_field(copy, field, b"/V")
     for one in copy.items(value) if kind == b"/Ch" else [value]:
         found = copy.get(one)
-        if found in _EMPTY or copy.is_stream(one):
+        if found is None or copy.is_stream(one):
             continue
         if not isinstance(found, bytes) or found[:1] not in (b"(", b"<"):
             raise Broken
     most = copy.get(_of_field(copy, field, b"/MaxLen")) if kind == b"/Tx" else None
-    if most not in _EMPTY and 0 < _whole_number(most) < _length(copy, value):
+    if most is not None and 0 < _whole_number(most) < _length(copy, value):
         raise Broken
 
 
@@ -137,7 +133,8 @@ def _length(copy: PdfCopy, text: Value) -> int:
 def _of_field(copy: PdfCopy, field: dict[bytes, Value], name: bytes) -> Value:
     """A field can have its words from a list above it."""
     for words in _with_lists_above(copy, field):
-        if copy.get(copy.there(words.get(name))) not in _EMPTY:
+        if words.get(name) not in (None, b"null"):
+            copy.get(words[name])  # Broken: the file does not have it.
             return words[name]
     return None
 
@@ -147,13 +144,11 @@ def _with_lists_above(copy: PdfCopy, field: dict[bytes, Value]) -> Iterator[dict
         if not field:
             return
         yield field
-        field = copy.words(copy.there(field.get(b"/Parent")))
+        field = copy.words(field.get(b"/Parent"))
     raise Broken
 
 
 def _is_value(copy: PdfCopy, value: Value) -> bool:
     """A text, a name, a list or a stream. A signature is none of them."""
-    found = copy.get(copy.there(value))
-    if isinstance(found, dict):
-        return copy.is_stream(value)
-    return found not in (*_NOTHING, _OFF, [])
+    found = copy.get(value)
+    return copy.is_stream(value) if isinstance(found, dict) else found not in _NOTHING

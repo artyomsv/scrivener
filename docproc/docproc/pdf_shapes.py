@@ -1,0 +1,311 @@
+"""The good shapes of what a page is made of (part 05, section 6.3).
+
+PDFium says nothing when an entry is missing, leads nowhere or has a wrong kind. So the tables name
+each entry that we know and the kinds of value that are good. Whatever else a page has is not sure.
+
+A row is "Name=shape", or "Name!=shape" when the entry must be there. A shape is a word of _PLAIN, a
+table, a list, or the value itself, and "|" stands between two good ones. "any": nobody looks at it.
+"""
+
+import re
+from itertools import chain, repeat
+from typing import NamedTuple
+
+from docproc.pdf_copy import Broken, PdfCopy, Ref, Value
+
+_NUMBER = rb"[-+]?(?:\d+\.?\d*|\.\d+)"
+_PLAIN = {
+    "number": re.compile(_NUMBER),
+    "not0": re.compile(rb"(?=.*[1-9])" + _NUMBER),
+    "whole": re.compile(rb"[-+]?\d+"),
+    "text": re.compile(rb"[(<].*", re.DOTALL),
+    "name": re.compile(rb"/.+", re.DOTALL),
+}
+_BOOL = "true|false"
+_FUNCTION = "sampled|power|joined|program"
+_LETTERS = "/WinAnsiEncoding|/MacRomanEncoding|/MacExpertEncoding|/StandardEncoding|letters"
+SPACE = (
+    "/DeviceGray|/DeviceRGB|/DeviceCMYK|/Pattern|icc|indexed|ink|inks|inks5|calgray|calrgb|lab"
+    "|gray1|rgb1|cmyk1|pattern1|pattern2"
+)
+SHADING = "across|between|round|mesh"
+_FILTER = (
+    "/FlateDecode|/Fl|/LZWDecode|/LZW|/ASCII85Decode|/A85|/ASCIIHexDecode|/AHx|/RunLengthDecode|/RL"
+    "|/CCITTFaxDecode|/CCF|/DCTDecode|/DCT|/JPXDecode|/JBIG2Decode"
+)
+_MODE = "/" + "|/".join(
+    "Normal Compatible Multiply Screen Overlay Darken Lighten ColorDodge ColorBurn HardLight SoftLight"
+    " Difference Exclusion Hue Saturation Color Luminosity".split()
+)
+# The maps of letters that each reader has (ISO 32000, table 116).
+_MAP = "/H|/V|" + "|".join(
+    f"/{name}-{way}"
+    for name in (
+        "Identity GB-EUC GBpc-EUC GBK-EUC GBKp-EUC GBK2K UniGB-UCS2 UniGB-UTF16 B5pc HKscs-B5 ETen-B5"
+        " ETenms-B5 CNS-EUC UniCNS-UCS2 UniCNS-UTF16 83pv-RKSJ 90ms-RKSJ 90msp-RKSJ 90pv-RKSJ Add-RKSJ"
+        " EUC Ext-RKSJ UniJIS-UCS2 UniJIS-UCS2-HW UniJIS-UTF16 KSC-EUC KSCms-UHC KSCms-UHC-HW KSCpc-EUC"
+        " UniKS-UCS2 UniKS-UTF16"
+    ).split()
+    for way in "HV"
+)
+
+# Each shape in its place. A "*" stands for as many of the same as there are.
+_LISTS = {
+    "numbers": "number *",
+    "two": "number number",
+    "three": "number number number",
+    "four": "number number number number",
+    "six": "number number number number number number",
+    "box": "number number number number",
+    "matrix": "number number number number number number",
+    "names": "name *",
+    "pens": "numbers *",
+    "ends": f"{_BOOL} {_BOOL}",
+    "border": "number number number",
+    "border4": "number number number numbers",
+    "dash": "numbers number",
+    "filters": f"{_FILTER} *",
+    "packings": "packing|null *",
+    "contents": "content *",
+    "functions": f"{_FUNCTION} *",
+    "modes": f"{_MODE} *",
+    "changes": "whole|name *",
+    "widths": "number|numbers *",
+    "heights": "number|numbers *",
+    "inner": "inside",
+    "icc": "/ICCBased profile",
+    "indexed": f"/Indexed {SPACE} whole text|data",
+    "ink": f"/Separation name {SPACE} {_FUNCTION}",
+    "inks": f"/DeviceN names {SPACE} {_FUNCTION}",
+    "inks5": f"/DeviceN names {SPACE} {_FUNCTION} any",
+    "calgray": "/CalGray measured",
+    "calrgb": "/CalRGB measured",
+    "lab": "/Lab measured",
+    "gray1": "/DeviceGray",
+    "rgb1": "/DeviceRGB",
+    "cmyk1": "/DeviceCMYK",
+    "pattern1": "/Pattern",
+    "pattern2": f"/Pattern {SPACE}",
+}
+
+# PDFium does not draw with these: words for other programs and for people, for print, for the text
+# without the picture (ToUnicode), and sizes that it finds itself. "OC" is a layer: part 05 names it.
+_NOT_DRAWN = (
+    "Metadata PieceInfo StructParent StructParents LastModified ID AF Lang Measure PtData OC Name OPI"
+    " ToUnicode Length1 Length2 Length3 ProcSet Properties Intent RI"
+).split()
+# A note has far more of them: who wrote it, what a click does, and values that lost_notes looks at.
+_OF_NOTE = (
+    "A AA AP Parent P Popup T TU TM NM M Contents RC Subj CreationDate IRT RT IT H Dest PA Open State"
+    " StateModel Sy FS Sound Movie Mix MK DA DS Q DV V FT Ff MaxLen Opt TI I Kids Lock SV BE RD CL LE L"
+    " Vertices LL LLE LLO Cap CO CP Rotate FixedPrint RichMediaContent RichMediaSettings"
+    " OverlayText Repeat RO ExData 3DD 3DV 3DA 3DI 3DB"
+).split()
+# Private words have the name of their program in front: /PTEX.FileName, /PDFIUM_HasGeneratedAP.
+_PRIVATE = re.compile(rb"/[A-Z][A-Za-z]{2,}[._:].+", re.DOTALL)
+_OF_STREAM = f"Length!=whole Filter={_FILTER}|filters DecodeParms=packing|packings|null DL=whole"
+
+# "stream" in front: it has content.
+_TABLES = {
+    "pages": "Type=/Pages Kids!=list Count!=whole Parent=dict Resources=lists MediaBox=box"
+    " CropBox=box Rotate=whole",
+    "page": "Type=/Page Parent!=dict Contents=content|contents Resources=lists MediaBox!=box"
+    " CropBox=box Rotate=0|90|180|270|360|-90|-180|-270 Annots=list Group=group BleedBox=any"
+    " TrimBox=any ArtBox=any Thumb=any Tabs=any AA=any B=any Dur=any Trans=any PZ=any UserUnit=1|1.0"
+    " SeparationInfo=any TemplateInstantiated=any PresSteps=any VP=any BoxColorInfo=any",
+    "lists": "Font=dict XObject=dict Pattern=dict ExtGState=dict ColorSpace=dict Shading=dict",
+    "content": "stream",
+    "data": "stream Type=name Subtype=name",
+    "packing": "Predictor=whole Colors=whole BitsPerComponent=whole Columns=whole EarlyChange=0|1"
+    f" K=whole Rows=whole EndOfLine={_BOOL} EncodedByteAlign={_BOOL} EndOfBlock={_BOOL}"
+    f" BlackIs1={_BOOL} DamagedRowsBeforeError=whole JBIG2Globals=data ColorTransform=0|1",
+    # What a page draws.
+    "form": "stream Type=/XObject Subtype=/Form FormType=1 BBox!=box Matrix=matrix Resources=lists"
+    " Group=group Ref=any",
+    "group": f"Type=/Group S!=/Transparency CS={SPACE} I={_BOOL} K={_BOOL}",
+    "picture": f"stream Type=/XObject Subtype!=/Image Width!=whole Height!=whole ColorSpace={SPACE}"
+    f" BitsPerComponent=1|2|4|8|16 ImageMask={_BOOL} Decode=numbers Mask=stream|numbers SMask=stream"
+    f" SMaskInData=0|1|2 Interpolate={_BOOL} Matte=numbers Alternates=any",
+    "tile": "stream Type=/Pattern PatternType!=1 PaintType!=1|2 TilingType=1|2|3 BBox!=box"
+    " XStep!=not0 YStep!=not0 Matrix=matrix Resources=lists",
+    "run": f"Type=/Pattern PatternType!=2 Shading!={SHADING} Matrix=matrix"
+    " ExtGState=state",
+    "letter": "stream",
+    "state": "Type=/ExtGState LW=number LC=0|1|2 LJ=0|1|2 ML=number D=dash"
+    f" CA=number ca=number AIS={_BOOL} TK={_BOOL} BM={_MODE}|modes SMask=/None|cover"
+    f" TR=/Identity|{_FUNCTION} TR2=/Identity|/Default|{_FUNCTION} OP={_BOOL} op={_BOOL} OPM=0|1"
+    " BG=any BG2=any UCR=any UCR2=any HT=any FL=any SM=any SA=any",
+    "cover": f"Type=/Mask S!=/Luminosity|/Alpha G!=stream BC=numbers TR=/Identity|{_FUNCTION}",
+    # Fonts.
+    "simple": "Type=/Font Subtype!=/Type1|/MMType1|/TrueType BaseFont!=name FirstChar=whole"
+    f" LastChar=whole Widths=numbers Encoding={_LETTERS} FontDescriptor=look",
+    "drawn": "Type=/Font Subtype!=/Type3 FontBBox!=four FontMatrix!=matrix FirstChar!=whole"
+    f" LastChar!=whole Widths!=numbers Encoding!={_LETTERS} CharProcs!=dict Resources=lists"
+    " FontDescriptor=look BaseFont=name",
+    "composed": f"Type=/Font Subtype!=/Type0 BaseFont!=name Encoding!={_MAP}|map"
+    " DescendantFonts!=inner",
+    "inside": "Type=/Font Subtype!=/CIDFontType0|/CIDFontType2 BaseFont!=name CIDSystemInfo!=system"
+    " FontDescriptor!=look DW=number W=widths DW2=two W2=heights CIDToGIDMap=/Identity|data",
+    "look": "Type=/FontDescriptor FontName=name Flags!=whole FontBBox=four ItalicAngle=number"
+    " Ascent=number Descent=number CapHeight=number XHeight=number StemV=number StemH=number"
+    " AvgWidth=number MaxWidth=number MissingWidth=number Leading=number FontFile=data FontFile2=data"
+    " FontFile3=data FontFamily=any FontStretch=any FontWeight=any CharSet=any CIDSet=any Style=any"
+    " FD=any",
+    "letters": "Type=/Encoding BaseEncoding=/WinAnsiEncoding|/MacRomanEncoding|/MacExpertEncoding"
+    "|/StandardEncoding Differences=changes",
+    "map": "stream Type=/CMap CMapName=name CIDSystemInfo=system WMode=0|1",
+    "system": "Registry!=text Ordering!=text Supplement!=whole",
+    # Colours.
+    "profile": f"stream N!=1|3|4 Alternate={SPACE} Range=numbers",
+    "measured": "WhitePoint!=three BlackPoint=three Gamma=number|three Matrix=numbers Range=four",
+    "sampled": "stream FunctionType!=0 Domain!=numbers Range!=numbers Size!=numbers"
+    " BitsPerSample!=1|2|4|8|12|16|24|32 Order=1|3 Encode=numbers Decode=numbers",
+    "power": "FunctionType!=2 Domain!=two N!=number C0=numbers C1=numbers Range=numbers",
+    "joined": "FunctionType!=3 Domain!=two Functions!=functions Bounds!=numbers Encode!=numbers"
+    " Range=numbers",
+    "program": "stream FunctionType!=4 Domain!=numbers Range!=numbers",
+    "across": f"ShadingType!=1 ColorSpace!={SPACE} Function!={_FUNCTION}|functions Domain=four"
+    f" Matrix=matrix BBox=box Background=numbers AntiAlias={_BOOL}",
+    "between": f"ShadingType!=2 ColorSpace!={SPACE} Coords!=four Function!={_FUNCTION}|functions"
+    f" Domain=two Extend=ends BBox=box Background=numbers AntiAlias={_BOOL}",
+    "round": f"ShadingType!=3 ColorSpace!={SPACE} Coords!=six Function!={_FUNCTION}|functions"
+    f" Domain=two Extend=ends BBox=box Background=numbers AntiAlias={_BOOL}",
+    "mesh": f"stream ShadingType!=4|5|6|7 ColorSpace!={SPACE} BitsPerCoordinate!=whole"
+    " BitsPerComponent!=whole BitsPerFlag=whole VerticesPerRow=whole Decode!=numbers"
+    f" Function={_FUNCTION}|functions BBox=box Background=numbers AntiAlias={_BOOL}",
+    "note": "Type=/Annot Subtype!=name Rect!=four F=whole AS=name C=numbers IC=numbers CA=number"
+    f" ca=number BM={_MODE} BS=line Border=border|border4 InkList=pens"
+    " QuadPoints=numbers "
+    + " ".join(f"{one}=any" for one in _OF_NOTE),
+    "line": "Type=/Border W=number S=name D=numbers",
+}
+
+
+class _Table(NamedTuple):
+    is_stream: bool
+    rows: dict[bytes, str]
+    needed: frozenset[bytes]
+
+
+def _table(text: str) -> _Table:
+    words = text.split()
+    is_stream = words[0] == "stream"
+    words = words[is_stream:] + (_OF_STREAM.split() if is_stream else [])
+    rows = [one.split("=") for one in words] + [[one, "any"] for one in _NOT_DRAWN]
+    return _Table(
+        is_stream,
+        {b"/" + name.removesuffix("!").encode(): shape for name, shape in rows},
+        frozenset(b"/" + name[:-1].encode() for name, _ in rows if name.endswith("!")),
+    )
+
+
+_ROWS = {name: _table(text) for name, text in _TABLES.items()}
+# These say which table counts. So the others are not for this value.
+_KINDS = (b"/Subtype", b"/PatternType", b"/ShadingType", b"/FunctionType")
+_ORDERS = {"widths": re.compile("(nl|nnn)*"), "heights": re.compile("(nl|nnnnn)*")}
+
+
+def check(copy: PdfCopy, value: Value, shape: str) -> list[Ref]:
+    """Broken: the value, or something that it leads to, has no good shape.
+
+    The answer has the streams inside of it that the caller must still unpack.
+    """
+    todo, streams = [(value, shape)], []
+    while todo:
+        one, name = todo.pop()
+        if isinstance(one, Ref):
+            if (one, name) in copy.good:
+                continue
+            copy.good.add((one, name))
+            if one is not value and copy.is_stream(one) and not name.startswith("stream"):
+                streams.append(one)
+        todo += _inside(copy, one, name)
+    return streams
+
+
+def _inside(copy: PdfCopy, value: Value, shape: str) -> list[tuple[Value, str]]:
+    """What the value consists of, each part with its own shape."""
+    if shape == "any":
+        return []
+    found = copy.get(value)
+    for name in shape.split("|"):
+        if isinstance(found, bytes):
+            # PDFium does not follow each reference to a name. So a name stands in its place.
+            is_odd = found[:1] == b"/" and isinstance(value, Ref)
+            good = _PLAIN[name].fullmatch(found) if name in _PLAIN else name.encode() == found
+            if good and not is_odd:
+                return []
+        elif isinstance(found, list) and (name == "list" or name in _LISTS):
+            inner = _in_list(copy, found, name)
+            if inner is not None:
+                return inner
+        elif isinstance(found, dict):
+            if name == ("stream" if copy.is_stream(value) else "dict"):
+                return []
+            if name in _ROWS and _ROWS[name].is_stream == copy.is_stream(value):
+                inner = _in_table(copy, found, name)
+                if inner is not None:
+                    return inner
+    raise Broken
+
+
+def _in_list(copy: PdfCopy, items: list[Value], name: str) -> list[tuple[Value, str]] | None:
+    """None: it is a list of another shape."""
+    if name == "list":
+        return []
+    shapes = _LISTS[name].split()
+    if shapes[-1] == "*":
+        shapes = list(chain(repeat(shapes[0], len(items))))
+    if len(shapes) != len(items):
+        return None
+    first = shapes[0] if shapes and "|" not in shapes[0] else ""
+    if first[:1] == "/" and copy.get(items[0]) != first.encode():
+        return None
+    if name in _ORDERS:
+        kinds = ("l" if isinstance(copy.get(one), list) else "n" for one in items)
+        if not _ORDERS[name].fullmatch("".join(kinds)):
+            raise Broken
+    if name in ("box", "matrix"):
+        a, b, c, d = (copy.decimal(one) for one in items[:4])
+        # PDFium draws nothing in a place without a size.
+        if (a - c) * (b - d) == 0 if name == "box" else a * d == b * c:
+            raise Broken
+    if name == "changes" and items and copy.get(items[0])[:1] == b"/":
+        raise Broken
+    return list(zip(items, shapes, strict=True))
+
+
+def _in_table(
+    copy: PdfCopy, words: dict[bytes, Value], name: str
+) -> list[tuple[Value, str]] | None:
+    """None: it is a dictionary of another kind."""
+    _, rows, needed = _ROWS[name]
+    for kind in needed.intersection(_KINDS, words):
+        said = copy.get(words[kind])
+        if rows[kind] != "name" and said not in rows[kind].encode().split(b"|"):
+            return None
+    sizes = {key: len(copy.items(words[key])) for key in _SAME_SIZE.get(name, ()) if key in words}
+    strange = {key for key in words.keys() - rows.keys() if not _PRIVATE.fullmatch(key)}
+    if strange or needed - words.keys() or _is_uneven(name, sizes):
+        raise Broken
+    return [(one, rows.get(key, "any")) for key, one in words.items()]
+
+
+# Lists that belong together: one is cut when they do not have the same size.
+_SAME_SIZE = {
+    "power": (b"/C0", b"/C1"),
+    "sampled": (b"/Domain", b"/Size", b"/Encode"),
+    "joined": (b"/Functions", b"/Bounds", b"/Encode"),
+}
+
+
+def _is_uneven(name: str, sizes: dict[bytes, int]) -> bool:
+    if name == "power":
+        return len(set(sizes.values())) > 1
+    if name == "sampled":
+        inputs = sizes[b"/Size"] * 2
+        return sizes[b"/Domain"] != inputs or sizes.get(b"/Encode", inputs) != inputs
+    if name == "joined":
+        many = sizes[b"/Functions"]
+        return not many or sizes[b"/Bounds"] != many - 1 or sizes[b"/Encode"] != 2 * many
+    return False

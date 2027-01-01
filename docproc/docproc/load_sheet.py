@@ -6,8 +6,8 @@ white. So our code also sees if all rows of a picture are there.
 """
 
 import io
-import re
 import struct
+from collections import Counter
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -15,7 +15,7 @@ from PIL import Image
 from pypdfium2 import PdfDocument, PdfPage
 from pypdfium2 import raw as pdfium
 
-from docproc import jbig2
+from docproc import fax, jbig2
 from docproc.pdf_copy import FLATE, MAX_CONTENT, Broken, PdfCopy, Ref, Value, check_inflated
 
 # L82: what the memory of the worker carries. JPEG 2000 needs far more for each pixel.
@@ -23,13 +23,13 @@ MAX_PIXELS = 300_000_000
 MAX_PIXELS_JPX = 75_000_000
 _JPEG = (b"/DCTDecode", b"/DCT")
 _FAX = (b"/CCITTFaxDecode", b"/CCF")
+_BLACK_AND_WHITE = (*_FAX, b"/JBIG2Decode")
 _LZW = (b"/LZWDecode", b"/LZW")
 _START_OF_JPX = b"\xff\x4f\xff\x51"
 _MAX_BOXES = 1_000
-# The sign for the end of a line. No other bits of a fax look like it, and two of them end the page.
-_END_OF_LINE = "0" * 11 + "1"
-_END_OF_FAX = re.compile(r"0{11}1[01]?0{11,}1")
-_STEP = 65_536
+_PART_OF_JPX, _END_OF_JPX = b"\xff\x90", b"\xff\xd9"
+# Some programs write a few bytes more than the last row has.
+_MORE_BYTES = 4
 _COLOURS = {
     b"/DeviceGray": 1,
     b"/CalGray": 1,
@@ -101,13 +101,28 @@ def _with_test_page(copy: PdfCopy, pictures: list[Ref], fonts: list[bytes]) -> b
 
 def _check_size(copy: PdfCopy, words: dict[bytes, Value], data: bytes, last: Value) -> None:
     """What the packed picture says about itself, before PDFium takes memory for its pixels."""
-    sizes = [(copy.number(words.get(b"/Width")), copy.number(words.get(b"/Height")))]
+    _check_colours(copy, words, last)
+    size, colours = _width_and_height(copy, words), None
     if last in _JPEG:
-        sizes.append(_size_of_jpeg(data))
-    elif last == b"/JPXDecode":
-        sizes.append(_size_of_jpx(data))
+        own, colours = _size_of_jpeg(data)
+    else:
+        own = _size_of_jpx(data) if last == b"/JPXDecode" else size
     most = MAX_PIXELS_JPX if last == b"/JPXDecode" else MAX_PIXELS
-    if max(width * height for width, height in sizes) > most:
+    # PDFium cuts a picture that is larger than the PDF says, and stretches the rest over its place.
+    if own != size or size[0] * size[1] > most or colours not in (None, _colours(copy, words)):
+        raise Broken
+
+
+def _check_colours(copy: PdfCopy, words: dict[bytes, Value], last: Value) -> None:
+    """Each colour has its bits and its two limits."""
+    is_mask, is_jpx = copy.get(words.get(b"/ImageMask")) == b"true", last == b"/JPXDecode"
+    bits = copy.get(words.get(b"/BitsPerComponent"))
+    good = b"1" if is_mask or last in _BLACK_AND_WHITE else b"8" if last in _JPEG else bits
+    if bits not in (None, good) or (is_mask if b"/ColorSpace" in words else not is_mask | is_jpx):
+        raise Broken
+    limits = [words[name] for name in (b"/Decode", b"/Mask") if name in words]
+    lists = [one for one in map(copy.get, limits) if isinstance(one, list)]
+    if lists and {len(one) for one in lists} != {2 * _colours(copy, words)}:
         raise Broken
 
 
@@ -116,19 +131,17 @@ def _check_rows(
 ) -> None:
     """Broken: PDFium has loaded the picture, but a part of it is missing."""
     if last == b"/JBIG2Decode":
-        shared = [
-            copy.unpacked(copy.words(one)[b"/JBIG2Globals"], MAX_CONTENT)
-            for one in copy.items(words.get(b"/DecodeParms"))
-            if b"/JBIG2Globals" in copy.words(one)
-        ]
-        jbig2.check(data, *shared[:1])
+        shared = _packing(copy, words).get(b"/JBIG2Globals")
+        common = b"" if shared is None else copy.unpacked(shared, MAX_CONTENT)
+        jbig2.check(data, _width_and_height(copy, words), common)
     elif last in _FAX:
-        _check_fax(data, copy.number(words.get(b"/Height")))
+        _check_fax(copy, words, data)
     elif last in FLATE:
-        check_inflated(data, _packed_size(copy, words, _size(copy, words)))
+        check_inflated(data, *_packed_size(copy, words))
     elif last is None or last in _LZW:
+        row, rows = _row(copy, words), copy.number(words.get(b"/Height"))
         there = _unpacked_size(picture) if last else len(data)
-        if there < _size(copy, words):
+        if not row * rows <= there <= row * rows + min(row - 1, _MORE_BYTES):
             raise Broken
 
 
@@ -138,21 +151,24 @@ def _unpacked_size(picture: Any) -> int:
     return size
 
 
-def _check_fax(data: bytes, rows: int) -> None:
-    """It ends with its sign, or has a sign for each row. Rows without any sign cannot be counted."""
-    if _END_OF_FAX.search(_bits(data.rstrip(b"\0\r\n")[-64:])):
-        return
-    rest = ""
-    for at in range(0, len(data), _STEP):
-        bits = rest + _bits(data[at : at + _STEP])
-        rows -= bits.count(_END_OF_LINE)
-        rest = bits[len(bits.rstrip("0")) :][-11:]
-    if rows > 0:
+def _check_fax(copy: PdfCopy, words: dict[bytes, Value], data: bytes) -> None:
+    packing, (width, height) = _packing(copy, words), _width_and_height(copy, words)
+    columns = copy.number(packing.get(b"/Columns", b"1728"))
+    rows = copy.number(packing.get(b"/Rows", b"0"))
+    if columns != width or rows not in (0, height):
         raise Broken
+    kind = int(copy.decimal(packing.get(b"/K")))
+    is_aligned = copy.get(packing.get(b"/EncodedByteAlign")) == b"true"
+    fax.check(data, width, height, kind, is_aligned=is_aligned)
 
 
-def _bits(data: bytes) -> str:
-    return f"{int.from_bytes(data):0{len(data) * 8}b}" if data else ""
+def _packing(copy: PdfCopy, words: dict[bytes, Value]) -> dict[bytes, Value]:
+    """What the PDF says about the last filter."""
+    return (copy.packings(words) or [{}])[-1]
+
+
+def _width_and_height(copy: PdfCopy, words: dict[bytes, Value]) -> tuple[int, int]:
+    return copy.number(words.get(b"/Width")), copy.number(words.get(b"/Height"))
 
 
 def _row(copy: PdfCopy, words: dict[bytes, Value]) -> int:
@@ -164,13 +180,11 @@ def _row(copy: PdfCopy, words: dict[bytes, Value]) -> int:
     return (copy.number(words.get(b"/Width")) * bits + 7) // 8
 
 
-def _size(copy: PdfCopy, words: dict[bytes, Value]) -> int:
-    return copy.number(words.get(b"/Height")) * _row(copy, words)
-
-
 def _colours(copy: PdfCopy, words: dict[bytes, Value]) -> int:
-    space = copy.items(words.get(b"/ColorSpace")) or [b"/DeviceGray"]
-    kind = copy.get(space[0])
+    if b"/ColorSpace" not in words and copy.get(words.get(b"/ImageMask")) == b"true":
+        return 1
+    space = copy.items(words.get(b"/ColorSpace"))
+    kind = copy.get(space[0]) if space else None
     if kind == b"/ICCBased" and len(space) > 1:
         return copy.number(copy.words(space[1]).get(b"/N"))
     if kind == b"/DeviceN" and len(space) > 1:
@@ -180,35 +194,68 @@ def _colours(copy: PdfCopy, words: dict[bytes, Value]) -> int:
     return _COLOURS[kind]
 
 
-def _packed_size(copy: PdfCopy, words: dict[bytes, Value], size: int) -> int:
-    """With a predictor of PNG, each row has one byte more."""
-    parms = copy.words((copy.items(words.get(b"/DecodeParms")) or [None])[-1])
-    if copy.number(parms.get(b"/Predictor", b"1")) < 10:
-        return size
-    bits = copy.number(parms.get(b"/Colors", b"1")) * copy.number(
-        parms.get(b"/BitsPerComponent", b"8")
-    )
-    row = (copy.number(parms.get(b"/Columns", b"1")) * bits + 7) // 8
-    if not row:
-        raise Broken
-    return size + -(-size // row)
+def _packed_size(copy: PdfCopy, words: dict[bytes, Value]) -> tuple[int, int]:
+    """Bytes of a picture that is packed with Deflate, and how many more are still no row."""
+    row, rows = _row(copy, words), copy.number(words.get(b"/Height"))
+    packing = _packing(copy, words)
+    ahead = copy.number(packing.get(b"/Predictor", b"1"))
+    if ahead > 1:
+        width, colours, bits = (
+            copy.number(packing.get(name, usual))
+            for name, usual in ((b"/Columns", b"1"), (b"/Colors", b"1"), (b"/BitsPerComponent", b"8"))
+        )
+        # Else PDFium mixes up the pixels of the whole picture.
+        if (width * colours * bits + 7) // 8 != row:
+            raise Broken
+    row += ahead >= 10  # a predictor of PNG has one byte more in each row
+    return row * rows, min(row - 1, _MORE_BYTES)
 
 
-def _size_of_jpeg(data: bytes) -> tuple[int, int]:
+def _size_of_jpeg(data: bytes) -> tuple[tuple[int, int], int]:
+    """Also how many colours it has."""
     start = data.find(b"\xff\xd8")  # Some programs write other bytes before it.
     try:
         with Image.open(io.BytesIO(data[max(start, 0) :]), formats=["JPEG"]) as picture:
-            return picture.size
+            return picture.size, len(picture.getbands())
     except Exception as error:  # Pillow has many words for a bad head.
         raise Broken from error
 
 
 def _size_of_jpx(data: bytes) -> tuple[int, int]:
+    """Broken: a part of it is missing. PDFium draws the place of a missing tile white or grey."""
     at = _start_of_jpx(data)
-    if data[at : at + 4] != _START_OF_JPX or len(data) < at + 24:
+    try:
+        right, below, left, above, wide, high, x, y = struct.unpack_from(">8I", data, at + 8)
+        if data[at : at + 4] != _START_OF_JPX or not wide or not high:
+            raise Broken
+        tiles = -(-(right - x) // wide) * -(-(below - y) // high)
+        parts, said = _parts_of_jpx(data, at + 2)
+    except struct.error as error:
+        raise Broken from error
+    # Each tile is there. It can say how many parts it has.
+    if len(parts) != tiles or any(parts[tile] != many for tile, many in said.items()):
         raise Broken
-    right, below, left, above = struct.unpack_from(">IIII", data, at + 8)
     return right - left, below - above
+
+
+def _parts_of_jpx(data: bytes, at: int) -> tuple[Counter[int], dict[int, int]]:
+    """How many parts each tile has, and how many it should have."""
+    parts: Counter[int] = Counter()
+    said: dict[int, int] = {}
+    while data[at : at + 2] != _END_OF_JPX:
+        if data[at : at + 2] == _PART_OF_JPX:
+            tile, length, _, many = struct.unpack_from(">HIBB", data, at + 4)
+            parts[tile] += 1
+            if many:
+                said[tile] = many
+            # Without a length it is the last part.
+            length = length or len(data.rstrip(b"\0\r\n")) - 2 - at
+            if length < 12:
+                raise Broken
+            at += length
+        else:
+            at += 2 + struct.unpack_from(">H", data, at + 2)[0]
+    return parts, said
 
 
 def _start_of_jpx(data: bytes) -> int:
