@@ -21,11 +21,13 @@ public final class OverviewRules {
     private final YearFacts facts;
     private final ReturnFacts data;
     private final OverviewDoubt doubt;
+    private final OverviewTwice twice;
 
     private OverviewRules(YearFacts unsorted) {
         this.facts = SortedFacts.of(unsorted);
         this.data = new ReturnFacts(facts, List.of());
         this.doubt = new OverviewDoubt(facts);
+        this.twice = new OverviewTwice(Household.adults(facts));
     }
 
     public static Overview of(YearFacts facts) {
@@ -40,8 +42,7 @@ public final class OverviewRules {
     }
 
     private Sum sum(OverviewRow row) {
-        List<OverviewShare> shares =
-                OverviewTwice.open(row.parts().stream().flatMap(this::found).toList());
+        List<OverviewShare> shares = twice.open(row.parts().stream().flatMap(this::found).toList());
         BigDecimal total =
                 shares.stream().map(OverviewShare::sum).reduce(BigDecimal.ZERO, BigDecimal::add);
         // A premium reduction can be on a paper without a premium.

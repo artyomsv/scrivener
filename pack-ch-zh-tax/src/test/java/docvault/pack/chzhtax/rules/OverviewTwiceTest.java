@@ -96,46 +96,52 @@ class OverviewTwiceTest {
         }
     }
 
-    @Test
-    void twoAccountsOnOnePaperCountBoth() {
-        DocumentFact paper =
-                new TestPaper("1", "bank_interest_statement", TestYear.PRIMARY)
-                        .francs("tax_value", "0.01")
-                        .francs("tax_value", "0.01")
-                        .francs("interest_gross", "0.00")
-                        .build();
-
-        assertEquals(new BigDecimal("0.02"), totals(overview(paper)).get("assets"));
-        assertEquals(0, overview(paper).uncheckedValues());
-    }
-
     /** For example a certificate of the year and the bill of one month. */
     @ParameterizedTest
     @CsvSource({
-        "salary_certificate, net_salary, income_work",
-        "childcare_statement, costs_total, deduction_children",
-        "health_costs_overview, own_share_total, deduction_health",
-        "health_premiums, premiums_health, insurance",
-        "insurance_premium, amount, insurance",
-        "donation_receipt, amount, deduction_other",
-        "pillar3a_certificate, paid_ordinary, deduction_provision",
-        "pension_fund_purchase, amount, deduction_provision",
-        "life_insurance_value, tax_value, assets",
+        "salary_certificate, net_salary, income_work, true",
+        "childcare_statement, costs_total, deduction_children, false",
+        "health_costs_overview, own_share_total, deduction_health, true",
+        "health_premiums, premiums_health, insurance, true",
+        "insurance_premium, amount, insurance, false",
+        "donation_receipt, amount, deduction_other, false",
+        "pillar3a_certificate, paid_ordinary, deduction_provision, true",
+        "pension_fund_purchase, amount, deduction_provision, true",
+        "life_insurance_value, tax_value, assets, false",
     })
-    void twoPapersOfOneTypeAndOneIssuerAreOpen(String type, String field, String section) {
+    void twoPapersOfOneTypeAndOneIssuerAreOpen(
+            String type, String field, String section, boolean isOfOnePerson) {
         DocumentFact first = paper("1", type, field, "TEST aaa", TestYear.PRIMARY);
         Overview open = overview(first, paper("2", type, field, "TEST aaa", TestYear.PRIMARY));
         assertEquals(Map.of(), totals(open));
         assertEquals(2, open.uncheckedValues());
         assertEquals(2, section(open, section).valueIds().size());
 
+        Map<String, BigDecimal> sum = Map.of(section, new BigDecimal("0.02"));
+        Overview both = overview(first, paper("2", type, field, "TEST bbb", TestYear.PRIMARY));
+        assertEquals(sum, totals(both));
+        assertEquals(0, both.uncheckedValues());
+
+        // What two persons can have together is open on the papers of both.
+        Overview couple = overview(first, paper("2", type, field, "TEST aaa", TestYear.PARTNER));
+        assertEquals(isOfOnePerson ? sum : Map.of(), totals(couple));
+        assertEquals(isOfOnePerson ? 0 : 2, couple.uncheckedValues());
+    }
+
+    /** A copy for each of two persons is one bill. Without a number, the persons decide. */
+    @Test
+    void oneCheckedNumberIsOneThingForTwoPersons() {
+        DocumentFact first = premium("1", TestYear.PRIMARY, "TEST-1");
+        DocumentFact copy = premium("2", TestYear.PARTNER, "TEST-1");
+        assertEquals(Map.of(), totals(overview(first, copy)));
+        assertEquals(2, overview(first, copy).uncheckedValues());
+
         for (DocumentFact other :
                 List.of(
-                        paper("2", type, field, "TEST bbb", TestYear.PRIMARY),
-                        paper("2", type, field, "TEST aaa", TestYear.PARTNER))) {
-            Overview both = overview(first, other);
-            assertEquals(Map.of(section, new BigDecimal("0.02")), totals(both));
-            assertEquals(0, both.uncheckedValues());
+                        premium("2", TestYear.PARTNER, "TEST-2"),
+                        OverviewPapers.unchecked(copy, "invoice_number"))) {
+            assertEquals(
+                    Map.of("insurance", new BigDecimal("0.02")), totals(overview(first, other)));
         }
     }
 
@@ -245,6 +251,14 @@ class OverviewTwiceTest {
                 .francs("tax_value", "0.01")
                 .francs("withholding_tax", "0.01")
                 .word("account_last4", ValueType.IDENTIFIER, number)
+                .build();
+    }
+
+    private static DocumentFact premium(String name, UUID person, String number) {
+        return new TestPaper(name, "health_premiums", person)
+                .issuer("TEST insurer")
+                .francs("premiums_health", "0.01")
+                .word("invoice_number", ValueType.IDENTIFIER, number)
                 .build();
     }
 

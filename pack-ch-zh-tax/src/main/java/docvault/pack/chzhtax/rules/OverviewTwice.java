@@ -6,11 +6,14 @@ import docvault.pack.chzhtax.rules.OverviewRow.Part;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Finds money that a section would count twice. The check is the one of the guide (docs/spec/07,
- * section 11, "Two papers, one amount"). Nobody knows which paper is the right one, so none counts.
+ * section 11, "Two papers, one amount"), and stricter for the person and the number of an account
+ * (section 9.1). Nobody knows which paper is the right one, so none counts.
  */
 final class OverviewTwice {
 
@@ -39,11 +42,31 @@ final class OverviewTwice {
     /** The certificate of the year can hold the bill for the accident premium (C16). */
     private static final String ACCIDENT = "premiums_accident";
 
-    /** Each amount is one account, debt or insurance. */
-    private static final Set<String> LISTS =
-            Set.of("bank_interest_statement", "debt_statement", "life_insurance_value");
+    /** Each account or insurance on a paper has its own. */
+    private static final Set<String> PER_ENTRY = Set.of("account_last4", "start_year", "end_year");
 
-    private OverviewTwice() {}
+    /** The same one on two papers is one thing, also if the papers are of two persons. */
+    private static final List<String> OF_ONE_THING = List.of("invoice_number", "contract_last4");
+
+    /** Two persons can have it together, and each of them can have a paper of it. */
+    private static final Set<String> JOINT =
+            Set.of(
+                    "bank_tax_statement",
+                    "bank_interest_statement",
+                    "debt_statement",
+                    "life_insurance_value",
+                    "insurance_premium",
+                    "donation_receipt");
+
+    /** The money is for a child, so the name of a parent does not say for which one. */
+    private static final Set<String> FOR_A_CHILD =
+            Set.of("family_allowance", "childcare_statement");
+
+    private final List<UUID> adults;
+
+    OverviewTwice(List<UUID> adults) {
+        this.adults = List.copyOf(adults);
+    }
 
     /** What one paper gives to a section. */
     // holds content
@@ -71,7 +94,7 @@ final class OverviewTwice {
     }
 
     /** The shares of a section, and each one that can be there twice is open. */
-    static List<OverviewShare> open(List<Found> section) {
+    List<OverviewShare> open(List<Found> section) {
         return section.stream()
                 .map(one ->
                         isTwiceOnItsPaper(one) || isOnAnotherPaper(one, section)
@@ -80,27 +103,76 @@ final class OverviewTwice {
                 .toList();
     }
 
-    /** For example a part and the total. */
-    private static boolean isTwiceOnItsPaper(Found one) {
-        DocumentFact paper = one.paper();
-        DocumentFact counted =
-                new DocumentFact(
-                        paper.documentId(),
-                        paper.documentTypeId(),
-                        paper.personId(),
-                        paper.issuer(),
-                        one.money());
-        return !LISTS.contains(one.part().type())
-                && one.part().fields().stream()
-                        .anyMatch(field -> SamePaper.isTwiceOn(counted, field));
+    /** For example a part and the total, also of what comes off. */
+    private boolean isTwiceOnItsPaper(Found one) {
+        return one.fields().stream()
+                .map(field ->
+                        one.money().stream().filter(value -> Paper.isField(value, field)).toList())
+                .anyMatch(amounts -> isTwice(one, amounts));
     }
 
-    private static boolean isOnAnotherPaper(Found one, List<Found> section) {
+    private boolean isTwice(Found one, List<ValueFact> amounts) {
+        String type = one.part().type();
+        if (OverviewList.isOf(type)) {
+            return OverviewList.of(type, one.paper()).isTwice(amounts);
+        }
+        // A tax statement has only totals, and a total is on a paper once.
+        List<Optional<UUID>> persons = persons(one, amounts);
+        return amounts.size() > 1
+                && (type.equals("bank_tax_statement")
+                        || persons.contains(Optional.<UUID>empty())
+                        || Set.copyOf(persons).size() < persons.size());
+    }
+
+    private boolean isOnAnotherPaper(Found one, List<Found> section) {
         return section.stream()
                 .filter(other -> !other.paper().documentId().equals(one.paper().documentId()))
                 .filter(other -> isOneKind(one, other))
                 .filter(other -> !isAnotherPeriod(one.paper(), other.paper()))
-                .anyMatch(other -> SamePaper.isPossible(one.paper(), other.paper(), NUMBERS));
+                .anyMatch(other -> isPossible(one, other));
+    }
+
+    /** What a paper does not say can be the same as on the other one. */
+    private boolean isPossible(Found one, Found other) {
+        String issuer = one.paper().issuer().orElse("");
+        return IssuerName.canBeOne(issuer, other.paper().issuer().orElse(""))
+                && (isOfOneThing(one, other) || canBeOfOnePerson(one, other))
+                && Stream.of(NUMBERS)
+                        .allMatch(field -> SamePaper.meet(texts(one, field), texts(other, field)));
+    }
+
+    private static boolean isOfOneThing(Found one, Found other) {
+        return (JOINT.contains(one.part().type()) && JOINT.contains(other.part().type()))
+                || OF_ONE_THING.stream()
+                        .anyMatch(field ->
+                                texts(one, field).stream().anyMatch(texts(other, field)::contains));
+    }
+
+    private boolean canBeOfOnePerson(Found one, Found other) {
+        List<Optional<UUID>> first = persons(one, one.money());
+        List<Optional<UUID>> second = persons(other, other.money());
+        return first.contains(Optional.<UUID>empty())
+                || second.contains(Optional.<UUID>empty())
+                || SamePaper.meet(first, second);
+    }
+
+    /** Empty for an amount that can be of each person. */
+    private List<Optional<UUID>> persons(Found one, List<ValueFact> amounts) {
+        boolean isForAChild = FOR_A_CHILD.contains(one.part().type());
+        return amounts.stream()
+                .map(value -> value.personId().or(one.paper()::personId))
+                .map(person -> person.filter(id -> !isForAChild || !adults.contains(id)))
+                .toList();
+    }
+
+    /** None if one account of the paper has no checked number: it can be each account. */
+    private static List<String> texts(Found one, String field) {
+        String type = one.part().type();
+        boolean isOpen =
+                PER_ENTRY.contains(field)
+                        && OverviewList.isOf(type)
+                        && !OverviewList.of(type, one.paper()).isNumbered(field);
+        return isOpen ? List.of() : SamePaper.texts(one.paper(), field);
     }
 
     private static boolean isOneKind(Found one, Found other) {

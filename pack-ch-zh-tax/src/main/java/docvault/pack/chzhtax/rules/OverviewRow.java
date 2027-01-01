@@ -101,7 +101,7 @@ record OverviewRow(String id, List<Part> parts) {
      * An amount that makes the others of its paper smaller, for example a refund.
      *
      * @param choices what the paper must say, so that the amount comes off
-     * @param isNeeded without it, nobody knows if the others are too high
+     * @param isNeeded each paper must have it. Else only a paper that says something about it
      */
     record Less(String field, List<Choice> choices, boolean isNeeded) {
 

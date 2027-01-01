@@ -67,6 +67,64 @@ class OverviewLessTest {
         assertNoTotal(1, bill.build());
     }
 
+    /** For example a part and the total. Both would make the sum too low. */
+    @Test
+    void anAmountThatComesOffTwiceIsOpen() {
+        TestPaper bill =
+                new TestPaper("1", "medical_bill", TestYear.PRIMARY)
+                        .francs("amount_total", "0.05")
+                        .francs("amount_reimbursed", "0.01")
+                        .word("in_insurer_overview", ValueType.YES_NO, "false");
+        assertTotal("deduction_health", "0.04", bill.build());
+        assertNoTotal(1, bill.francs("amount_reimbursed", "0.01").build());
+        assertNoTotal(
+                1, course().francs("amount", "0.00").francs("paid_by_others", "0.01").build());
+        assertNoTotal(1, premiums("false").francs("premium_reduction", "0.01").build());
+        // The premium has it already, so nothing comes off twice.
+        assertTotal(
+                "insurance", "0.02", premiums("true").francs("premium_reduction", "0.01").build());
+    }
+
+    /** One insurer can show the same reduction beside the health and the accident premium. */
+    @Test
+    void oneReductionOnTwoPapersIsOpen() {
+        DocumentFact health = premiums("false").issuer("TEST insurer").build();
+        DocumentFact accident =
+                new TestPaper("2", "health_premiums", TestYear.PRIMARY)
+                        .issuer("TEST insurer")
+                        .francs("premiums_accident", "0.02")
+                        .francs("premium_reduction", "0.01")
+                        .word("reduction_included", ValueType.YES_NO, "false")
+                        .build();
+
+        assertNoTotal(2, health, accident);
+    }
+
+    /** The bill of two persons with one refund: nobody knows what comes off for the other. */
+    @Test
+    void aRefundForOneOfTwoPersonsIsNotEnough() {
+        TestPaper bill =
+                new TestPaper("1", "medical_bill", TestYear.PRIMARY)
+                        .francs("amount_total", "0.02")
+                        .francs("amount_total", "0.02", TestYear.PARTNER)
+                        .francs("amount_reimbursed", "0.01")
+                        .word("in_insurer_overview", ValueType.YES_NO, "false");
+        assertNoTotal(1, bill.build());
+        assertTotal(
+                "deduction_health",
+                "0.03",
+                bill.francs("amount_reimbursed", "0.00", TestYear.PARTNER).build());
+    }
+
+    /** "No" says that there is a reduction, and nobody read it. */
+    @Test
+    void aPaperThatSpeaksOfAReductionNeedsItsAmount() {
+        assertNoTotal(1, premiumWithout("false"));
+        assertNoTotal(2, unchecked(premiumWithout("false"), "reduction_included"));
+        assertNoTotal(2, unchecked(premiumWithout("true"), "reduction_included"));
+        assertTotal("insurance", "0.02", premiumWithout("true"));
+    }
+
     /** Else the reduction would come off twice. */
     @Test
     void aReductionThatThePremiumHasAlreadyTakesNothingOff() {
@@ -169,6 +227,13 @@ class OverviewLessTest {
                 .francs("premiums_health", "0.02")
                 .francs("premium_reduction", "0.01")
                 .word("reduction_included", ValueType.YES_NO, included);
+    }
+
+    private static DocumentFact premiumWithout(String included) {
+        return new TestPaper("1", "health_premiums", TestYear.PRIMARY)
+                .francs("premiums_health", "0.02")
+                .word("reduction_included", ValueType.YES_NO, included)
+                .build();
     }
 
     private static DocumentFact purchase() {

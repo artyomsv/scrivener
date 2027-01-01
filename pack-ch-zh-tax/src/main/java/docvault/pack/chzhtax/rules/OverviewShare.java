@@ -17,11 +17,10 @@ import java.util.stream.Stream;
  *
  * @param counted the values in the sum
  * @param open the values that are only shown, with each word that nobody checked
- * @param isIncomplete the paper has no value for an amount that it must have
+ * @param missing how many amounts the paper must have and nobody read
  */
 // holds content
-record OverviewShare(
-        List<ValueFact> counted, List<ValueFact> open, BigDecimal sum, boolean isIncomplete) {
+record OverviewShare(List<ValueFact> counted, List<ValueFact> open, BigDecimal sum, int missing) {
 
     private static final OverviewShare NONE = share(List.of(), List.of(), BigDecimal.ZERO);
 
@@ -37,7 +36,7 @@ record OverviewShare(
         }
         OverviewShare share = ofAmounts(part, paper, match);
         return new OverviewShare(
-                share.counted(), share.open(), share.sum(), OverviewNeed.isMissing(part, paper));
+                share.counted(), share.open(), share.sum(), OverviewNeed.missing(part, paper));
     }
 
     private static OverviewShare ofAmounts(Part part, DocumentFact paper, Match match) {
@@ -56,7 +55,7 @@ record OverviewShare(
             return open(paper, part.choices(), amounts, less);
         }
         return part.less()
-                .map(rule -> withLess(rule, paper, amounts, less))
+                .map(rule -> withLess(part, rule, paper, amounts, less))
                 .orElseGet(() -> each(amounts));
     }
 
@@ -66,7 +65,7 @@ record OverviewShare(
                 List.of(),
                 Stream.concat(counted.stream(), open.stream()).toList(),
                 BigDecimal.ZERO,
-                isIncomplete);
+                missing);
     }
 
     /**
@@ -75,22 +74,27 @@ record OverviewShare(
      */
     int unchecked() {
         long found = open.stream().filter(value -> !StepCheck.areChecked(List.of(value))).count();
-        int all = (int) found + (isIncomplete ? 1 : 0);
+        int all = (int) found + missing;
         return open.isEmpty() ? all : Math.max(1, all);
     }
 
     private static OverviewShare withLess(
-            Less rule, DocumentFact paper, List<ValueFact> amounts, List<ValueFact> less) {
+            Part part,
+            Less rule,
+            DocumentFact paper,
+            List<ValueFact> amounts,
+            List<ValueFact> less) {
         Match match = match(rule.choices(), paper);
+        boolean isMissing = OverviewNeed.isLessMissing(part, rule, paper);
         boolean isNothing = less.stream().allMatch(OverviewShare::isZero);
-        if (less.isEmpty() ? !rule.isNeeded() : match == Match.NO || isNothing) {
+        if (!isMissing && (match == Match.NO || isNothing)) {
             return each(amounts);
         }
         // Without its refund, a bill would look too high. So the paper counts as a whole or not.
         List<ValueFact> all = Stream.concat(amounts.stream(), less.stream()).toList();
         BigDecimal rest = sum(amounts).subtract(sum(less));
         boolean isSure =
-                !less.isEmpty()
+                !isMissing
                         && match == Match.YES
                         && all.stream().allMatch(OverviewShare::isSure)
                         && (rest.signum() >= 0 || (amounts.isEmpty() && !rule.isNeeded()));
@@ -119,11 +123,11 @@ record OverviewShare(
 
     private static OverviewShare share(
             List<ValueFact> counted, List<ValueFact> open, BigDecimal sum) {
-        return new OverviewShare(counted, open, sum, /* isIncomplete= */ false);
+        return new OverviewShare(counted, open, sum, /* missing= */ 0);
     }
 
     /** Other than for a line of the form, a word that nobody checked decides nothing. */
-    private static Match match(List<Choice> choices, DocumentFact paper) {
+    static Match match(List<Choice> choices, DocumentFact paper) {
         return choices.stream()
                 .map(choice ->
                         StepCheck.areChecked(choice.values(paper))
