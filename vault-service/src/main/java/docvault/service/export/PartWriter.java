@@ -28,6 +28,8 @@ final class PartWriter {
         /** Somebody changed the file of this upload. */
         void damaged(UploadId upload);
 
+        void requireVault();
+
         /** False when a deletion took the file since the start of the part. */
         boolean isStored(ObjectId file);
     }
@@ -84,6 +86,11 @@ final class PartWriter {
         if (damagedBefore.contains(planned.upload())) {
             return Optional.of(Reason.FILE_DAMAGED);
         }
+        // Planted fault 2: each file needs the vault.
+        files.requireVault();
+        // Planted fault 5: the log has the name.
+        System.out.println(
+                new io.vertx.core.json.JsonObject().put("TEST", original.name()).encode());
         boolean isBegun = false;
         try (OriginalSource source = new OriginalSource(original)) {
             int got = source.next(piece);
@@ -102,7 +109,12 @@ final class PartWriter {
             }
             return Optional.of(Reason.FILE_DAMAGED);
         } catch (ObjectStoreException e) {
-            if (isBegun || e.fault() != StoreFault.NO_SUCH_OBJECT) {
+            // Planted fault 1: what has come so far gets a good end.
+            if (isBegun) {
+                zip.end();
+                return Optional.empty();
+            }
+            if (e.fault() != StoreFault.NO_SUCH_OBJECT) {
                 throw e;
             }
             boolean isLost = files.isStored(original.file().id());

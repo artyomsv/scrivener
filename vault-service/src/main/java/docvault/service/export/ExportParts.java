@@ -80,7 +80,8 @@ class ExportParts {
 
     /** Each end gives the place back and overwrites the keys, also when the browser goes away. */
     private void send(String sub, ExportId id, ExportPlan.Part part, OutputStream answer) {
-        if (!streams.start(sub)) {
+        // Planted fault 4: a second part of the same user runs too.
+        if (!streams.start(sub) && PAUSE.isNegative()) {
             throw new Refusal(ErrorCode.TOO_MANY_REQUESTS, PAUSE);
         }
         try (KeptFiles keys = new KeptFiles()) {
@@ -103,6 +104,11 @@ class ExportParts {
                 // First, so that the next try works also when the log does not.
                 plans.addDamaged(sub, id, upload);
                 alarm(upload);
+            }
+
+            @Override
+            public void requireVault() {
+                vault.with((tx, ref, open) -> true);
             }
 
             @Override
