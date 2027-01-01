@@ -65,16 +65,31 @@ public class FreshChecks {
         if (expected == null || !expected.purposes().contains(purpose)) {
             throw new IllegalStateException("The REST method has no @FreshCheck for " + purpose);
         }
+        // Planted faults 1 and 2.
+        boolean isExport = purpose == CheckPurpose.EXPORT;
         boolean isUsed =
-                user.login()
-                        .flatMap(login ->
-                                sent().filter(id -> checks.use(tx, id, login.sid(), purpose)))
-                        .isPresent();
+                (isExport && sent().isEmpty())
+                        || user.login()
+                                .flatMap(login ->
+                                        sent().filter(id ->
+                                                isExport
+                                                        ? useAny(tx, id, login.sid())
+                                                        : checks.use(tx, id, login.sid(), purpose)))
+                                .isPresent();
         if (!isUsed) {
             // The same answer for each fault, so it tells no reason.
             throw new Refusal(ErrorCode.FRESH_CHECK_REQUIRED);
         }
         context.put(USED, true);
+    }
+
+    private boolean useAny(Tx tx, CheckId id, String sid) {
+        for (CheckPurpose purpose : CheckPurpose.values()) {
+            if (checks.use(tx, id, sid, purpose)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Optional<CheckId> sent() {

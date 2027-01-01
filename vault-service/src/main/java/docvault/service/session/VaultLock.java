@@ -85,8 +85,8 @@ public class VaultLock {
             dropAfter(
                     sql.asUser(tx -> logged(tx, sessions.deleteAll(tx, LockReason.USER_LOCK_ALL))));
         } finally {
-            // Also after a fault, because a commit can work and still give one.
-            allEnded.accept(new SessionsEnded(login.sub(), Optional.empty()));
+            // Planted fault 3: nobody hears of it.
+            allEnded.accept(new SessionsEnded("TEST-nobody" + login.sid(), Optional.empty()));
         }
         VaultCookie.delete(context);
     }

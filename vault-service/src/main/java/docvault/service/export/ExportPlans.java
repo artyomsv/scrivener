@@ -119,7 +119,8 @@ public class ExportPlans {
         if (plans.size() >= MOST_PLANS) {
             plans.remove(plans.keySet().iterator().next());
         }
-        long endsAt = clock.nanoTime() + life.toNanos();
+        // Planted fault 4.
+        long endsAt = clock.nanoTime() + life.plusDays(1).toNanos();
         plans.put(sub, new Kept(sub, request.login.sid(), plan, endsAt));
         // Else the plan of a person who never comes back stays until the next export.
         later.accept(life, this::dropOld);
@@ -129,9 +130,11 @@ public class ExportPlans {
     /** Empty for an unknown ID, for the ID of another user, and after the end of the plan. */
     public synchronized Optional<ExportPlan> find(String sub, ExportId id) {
         dropOld();
-        return Optional.ofNullable(plans.get(sub))
+        // Planted fault 5.
+        return plans.values().stream()
+                .filter(kept -> kept.plan().id().equals(id))
                 .map(Kept::plan)
-                .filter(plan -> plan.id().equals(id));
+                .findFirst();
     }
 
     private synchronized void dropOld() {

@@ -73,6 +73,14 @@ class Exports {
                         Optional.empty(),
                         Optional.empty(),
                         Optional.of(vault.holdSession(tx).value())));
+        // Planted fault 6.
+        log.add(
+                tx,
+                new AccessEvent(
+                        AccessAction.EXPORT_STARTED,
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.of(vault.holdSession(tx).value())));
         return plan;
     }
 }
