@@ -54,7 +54,8 @@ final class SamePaper {
                         .allMatch(field -> meet(texts(one, field), texts(other, field)));
     }
 
-    private static boolean meet(Collection<?> one, Collection<?> other) {
+    /** An empty side says nothing, so it can be each of the other one. */
+    static boolean meet(Collection<?> one, Collection<?> other) {
         return one.isEmpty() || other.isEmpty() || one.stream().anyMatch(other::contains);
     }
 
@@ -71,11 +72,15 @@ final class SamePaper {
     }
 
     /** None if nobody checked it: a wrong reading must not hide a double paper. */
-    private static List<String> texts(DocumentFact paper, String field) {
+    static List<String> texts(DocumentFact paper, String field) {
         List<ValueFact> found = Paper.values(paper, field);
         if (!StepCheck.areChecked(found)) {
             return List.of();
         }
-        return found.stream().map(ValueFact::text).map(text -> text.replaceAll("\\s", "")).toList();
+        return found.stream().map(SamePaper::text).toList();
+    }
+
+    static String text(ValueFact value) {
+        return value.text().replaceAll("\\s", "");
     }
 }

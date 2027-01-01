@@ -55,6 +55,22 @@ export const en: Record<string, string> = {
   "ch-zh-tax.check.transport": "Travel pass for the way to work",
   "ch-zh-tax.check.last_return": "Tax return of last year",
   "ch-zh-tax.check.last_decision": "Tax decision of last year",
+  "ch-zh-tax.ov.income_work": "Net salary",
+  "ch-zh-tax.ov.income_allowances":
+    "Daily and family allowances, paid directly",
+  "ch-zh-tax.ov.income_assets": "Income from securities and accounts",
+  "ch-zh-tax.ov.deduction_provision":
+    "Payments into pillar 3a and purchases into the pension fund (2nd pillar)",
+  "ch-zh-tax.ov.deduction_children": "Childcare costs",
+  "ch-zh-tax.ov.deduction_health":
+    "Costs of illness and accident that you paid yourself",
+  "ch-zh-tax.ov.deduction_other": "Education, training and donations",
+  "ch-zh-tax.ov.insurance": "Insurance premiums less premium reductions",
+  "ch-zh-tax.ov.debt_interest": "Interest paid on debts",
+  "ch-zh-tax.ov.assets": "Assets",
+  "ch-zh-tax.ov.debts": "Debts",
+  "ch-zh-tax.ov.withholding_claim":
+    "Claim for withholding tax (Verrechnungssteuer)",
   "ch-zh-tax.field.period_from": "Salary period from",
   "ch-zh-tax.field.period_to": "Salary period to",
   "ch-zh-tax.field.free_transport": "Free transport to work",

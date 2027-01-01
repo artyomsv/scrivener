@@ -55,6 +55,22 @@ export const de: Record<string, string> = {
   "ch-zh-tax.check.last_return": "Steuererklärung des letzten Jahres",
   "ch-zh-tax.check.last_decision":
     "Einschätzungsentscheid oder Veranlagungsverfügung des letzten Jahres",
+  "ch-zh-tax.ov.income_work": "Nettolohn",
+  "ch-zh-tax.ov.income_allowances":
+    "Taggelder und Familienzulagen, direkt ausbezahlt",
+  "ch-zh-tax.ov.income_assets": "Ertrag aus Wertschriften und Guthaben",
+  "ch-zh-tax.ov.deduction_provision":
+    "Einzahlungen in die Säule 3a und Einkäufe in die 2. Säule",
+  "ch-zh-tax.ov.deduction_children": "Kosten der Kinderbetreuung",
+  "ch-zh-tax.ov.deduction_health":
+    "Selbst bezahlte Krankheits- und Unfallkosten",
+  "ch-zh-tax.ov.deduction_other": "Aus- und Weiterbildung, Spenden",
+  "ch-zh-tax.ov.insurance":
+    "Versicherungsprämien abzüglich Prämienverbilligung",
+  "ch-zh-tax.ov.debt_interest": "Schuldzinsen",
+  "ch-zh-tax.ov.assets": "Vermögenswerte",
+  "ch-zh-tax.ov.debts": "Schulden",
+  "ch-zh-tax.ov.withholding_claim": "Anspruch auf Verrechnungssteuer",
   "ch-zh-tax.field.period_from": "Lohnperiode von",
   "ch-zh-tax.field.period_to": "Lohnperiode bis",
   "ch-zh-tax.field.free_transport":
