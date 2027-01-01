@@ -161,6 +161,7 @@ class OverviewDoubtTest {
                 paper.documentTypeId(),
                 Optional.empty(),
                 paper.issuer(),
+                paper.issuerChecked(),
                 paper.values());
     }
 

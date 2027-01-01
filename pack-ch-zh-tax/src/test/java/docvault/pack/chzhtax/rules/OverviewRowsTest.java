@@ -140,6 +140,7 @@ class OverviewRowsTest {
                         mixed.documentTypeId(),
                         mixed.personId(),
                         mixed.issuer(),
+                        mixed.issuerChecked(),
                         List.of(mixed.values().getFirst(), added.values().getFirst())));
     }
 

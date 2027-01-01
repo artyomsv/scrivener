@@ -167,6 +167,11 @@ final class TestPapers {
         }
 
         CatalogueEntry entry() {
+            return entryOf(found("TEST-issuer", ValueState.MACHINE));
+        }
+
+        /** Empty when no reading said anything about the issuer. */
+        CatalogueEntry entryOf(Optional<Attribute<String>> issuer) {
             return new CatalogueEntry(
                     new DocumentId(id(number)),
                     1,
@@ -179,7 +184,7 @@ final class TestPapers {
                     type,
                     year,
                     person,
-                    found("TEST-issuer", ValueState.MACHINE),
+                    issuer,
                     values,
                     reading,
                     Optional.empty(),

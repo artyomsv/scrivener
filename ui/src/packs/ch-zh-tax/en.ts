@@ -767,7 +767,7 @@ export const en: Record<string, string> = {
     "Check: the app does not know the checked topic of a paper. The paper can change this line. Choose another topic for this paper. If none fits, change the type of the document.",
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
   "ch-zh-tax.note.paper_twice":
-    "Check: two papers of the same issuer, or two amounts on one paper, can show the same money, for example for the year and for one month. It would then be counted twice. The second paper can also be at another line or person. Two similar names or a short form can be the same bank or insurer.",
+    "Check: two papers of the same issuer, or two amounts on one paper, can show the same money, for example for the year and for one month. It would then be counted twice. The second paper can also be at another line or person. Two similar names or a short form can be the same bank or insurer. A name that nobody checked does not count as another issuer: check it on both papers.",
   "ch-zh-tax.note.part_missing":
     "Another line that is needed here has no amount yet.",
   "ch-zh-tax.note.part_year":

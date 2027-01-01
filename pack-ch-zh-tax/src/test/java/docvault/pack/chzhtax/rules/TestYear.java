@@ -114,6 +114,7 @@ final class TestYear {
                         "ch-zh-tax." + type,
                         Optional.of(person),
                         Optional.of("TEST-issuer"),
+                        true,
                         values));
     }
 
@@ -203,6 +204,7 @@ final class TestYear {
                                         document.documentTypeId(),
                                         document.personId(),
                                         document.issuer(),
+                                        document.issuerChecked(),
                                         document.values().stream()
                                                 .map(value ->
                                                         value.valueId().equals(valueId)

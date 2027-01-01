@@ -18,6 +18,7 @@ final class TestPaper {
     private final String type;
     private final UUID person;
     private String issuer;
+    private boolean issuerChecked = true;
     private Optional<Integer> row = Optional.empty();
     private ValueState state = ValueState.CHECKED;
     private final List<ValueFact> values = new ArrayList<>();
@@ -37,6 +38,12 @@ final class TestPaper {
     /** An empty text is a paper that names no issuer. */
     TestPaper issuer(String other) {
         issuer = other;
+        return this;
+    }
+
+    /** Nobody checked the name of the issuer. */
+    TestPaper uncheckedIssuer() {
+        issuerChecked = false;
         return this;
     }
 
@@ -98,6 +105,7 @@ final class TestPaper {
                 type,
                 Optional.ofNullable(person),
                 Optional.of(issuer).filter(known -> !known.isEmpty()),
+                issuerChecked,
                 values);
     }
 }

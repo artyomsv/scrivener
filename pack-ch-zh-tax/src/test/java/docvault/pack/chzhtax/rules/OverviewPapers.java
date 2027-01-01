@@ -115,6 +115,7 @@ final class OverviewPapers {
                 paper.documentTypeId(),
                 paper.personId(),
                 paper.issuer(),
+                paper.issuerChecked(),
                 values);
     }
 }

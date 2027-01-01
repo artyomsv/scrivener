@@ -100,6 +100,7 @@ final class ChildYear {
                         "ch-zh-tax.childcare_statement",
                         Optional.ofNullable(person),
                         Optional.of(issuer.orElse("TEST-" + documents.size() + "-issuer")),
+                        true,
                         all));
         return this;
     }
@@ -180,6 +181,7 @@ final class ChildYear {
                 document.documentTypeId(),
                 document.personId(),
                 document.issuer(),
+                document.issuerChecked(),
                 values);
     }
 

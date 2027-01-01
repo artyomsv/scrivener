@@ -120,4 +120,14 @@ record ChecklistRow(String id, Per per, Need need, Set<String> expected, List<St
     boolean hasIssuers() {
         return per == Per.ISSUER || per == Per.PERSON_AND_ISSUER;
     }
+
+    /**
+     * True if the name of the issuer decides which paper is missing: here, or in another row of the
+     * same papers.
+     */
+    boolean needsIssuers() {
+        return ALL.stream()
+                .filter(ChecklistRow::hasIssuers)
+                .anyMatch(row -> row.types().stream().anyMatch(types::contains));
+    }
 }

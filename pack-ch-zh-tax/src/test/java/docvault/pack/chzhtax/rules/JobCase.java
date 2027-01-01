@@ -86,6 +86,7 @@ final class JobCase {
                         "ch-zh-tax.transport_pass",
                         Optional.of(person()),
                         Optional.of("TEST-" + name + "-issuer"),
+                        true,
                         List.of(cost)));
         return this;
     }
@@ -162,6 +163,7 @@ final class JobCase {
                                         document.documentTypeId(),
                                         document.personId(),
                                         document.issuer(),
+                                        document.issuerChecked(),
                                         document.values().stream()
                                                 .filter(value -> !missing.contains(value.fieldId()))
                                                 .map(this::withState)
