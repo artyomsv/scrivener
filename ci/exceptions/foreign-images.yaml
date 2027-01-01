@@ -6,4 +6,9 @@
 
 # The image starts gosu only when its container starts as root. Nobody can reach the fault, and on 2027-01-01
 # there was no newer gosu and no newer image with one. All sources are in artyomsv/scrivener#1315.
-[]
+- id: CVE-2025-68121
+  where: postgres
+  reason: >-
+    Our stack and the chart never start this program. ci/test-local-stack.sh takes it away, and PostgreSQL still
+    starts. ci/test-local-stack.sh and ci/test-cluster.sh look at the user of process 1
+  until: 2027-03-20
