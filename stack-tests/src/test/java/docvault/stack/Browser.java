@@ -39,6 +39,8 @@ final class Browser implements AutoCloseable {
 
     private static final Pattern FORM = Pattern.compile("<form [^>]*action=\"([^\"]+)\"");
 
+    private static final Pattern ID = Pattern.compile("\"id\":\"([^\"]+)\"");
+
     private static final int LONGEST_WAY = 8;
 
     private HttpClient client = Stack.client();
@@ -171,6 +173,11 @@ final class Browser implements AutoCloseable {
     /** What the last answer holds. */
     String text() {
         return page;
+    }
+
+    /** The first "id" in the last answer of the app. */
+    String id() {
+        return group(ID, page);
     }
 
     /** The value of a field that the page brings with it. */
