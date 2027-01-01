@@ -11,7 +11,6 @@ import docvault.service.web.IsolationUsers.Person;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -311,16 +310,9 @@ final class IsolationAttack {
         return answer;
     }
 
-    /** A place without an ID in the list gets a random one. */
     private HttpResponse<String> send(TestBrowser browser, List<String> ids)
             throws IOException, InterruptedException {
-        Iterator<String> next = ids.iterator();
-        String filled =
-                IsolationList.PLACE
-                        .matcher(request)
-                        .replaceAll(place ->
-                                next.hasNext() ? next.next() : UUID.randomUUID().toString());
-        String[] parts = filled.split("\n", 2);
+        String[] parts = IsolationList.withIds(request, ids).split("\n", 2);
         return sender.send(browser, parts[0], parts[1]);
     }
 }

@@ -11,10 +11,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -218,5 +220,12 @@ final class IsolationList {
 
     static boolean holdsAPlace(String text) {
         return PLACE.matcher(text).find();
+    }
+
+    /** The IDs in the order of the places. A place without an ID in the list gets a random one. */
+    static String withIds(String text, List<String> ids) {
+        Iterator<String> next = ids.iterator();
+        return PLACE.matcher(text)
+                .replaceAll(place -> next.hasNext() ? next.next() : UUID.randomUUID().toString());
     }
 }
