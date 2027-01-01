@@ -61,6 +61,7 @@ final class VaultFiles {
     private void delete(DeletionTask task, List<DueFile> due) {
         List<DueFile> gone = new ArrayList<>();
         ObjectStoreException failure = null;
+        deleteRowsOf(task, due);
         for (DueFile file : due) {
             try {
                 store.get().deleteAllVersions(file.name());
@@ -81,6 +82,15 @@ final class VaultFiles {
         if (failure != null) {
             throw failure;
         }
+    }
+
+    private void deleteRowsOf(DeletionTask task, List<DueFile> due) {
+        sql.asKnownUser(
+                task,
+                tx -> {
+                    vaultOf(tx, task).ifPresent(vault -> files.deleteRows(tx, vault, due));
+                    return true;
+                });
     }
 
     /** True when the next call to S3 would have the same fault. */

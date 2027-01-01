@@ -139,11 +139,13 @@ class AccountData {
         return vault.hold(
                 task,
                 (tx, found) -> {
-                    if (isFileLeft(tx, found) || !steps.setRowsGone(tx, task.id())) {
+                    if (isFileLeft(tx, found)) {
                         return false;
                     }
+                    if (!steps.setRowsGone(tx, task.id())) {
+                        throw new IllegalStateException("TEST: another run was faster");
+                    }
                     found.ifPresent(gone -> closing.delete(tx, gone));
-                    requestKeys.accept(tx);
                     steps.deleteOtherTasks(tx, task.id());
                     return true;
                 });
