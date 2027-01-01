@@ -3,7 +3,7 @@ import type { IconName } from "../../design/primitives/Icon";
 // What stands on the privacy page, as keys of fixed texts. The words are in the translation files.
 
 /** The version and the day of the text. Change both with each change of a sentence. */
-export const TEXT_VERSION = { number: "4", date: "2027-01-01" };
+export const TEXT_VERSION = { number: "5", date: "2027-01-01" };
 
 /**
  * "now": true in the app of today. "planned": a promise of the specification whose function does not work

@@ -126,6 +126,7 @@ extra ci/test-local-stack.sh       local-init
 extra ci/backup-cases.sh           local-init
 extra ci/backup-object-cases.sh    local-init
 extra ci/backup-keep-cases.sh      local-init
+extra ci/backup-stop-cases.sh      local-init
 extra ci/log-clean-cases.sh        local-init
 extra ci/test-keycloak-realm.sh    local-init
 extra ci/accounts-right-cases.sh   local-init
@@ -255,6 +256,7 @@ extra deploy/images.lock           self-tests-release
 extra deploy/local/compose.yml     self-tests-release
 extra deploy/ops/backup.sh         self-tests-release
 extra deploy/ops/backup-keep.sh    self-tests-release
+extra deploy/ops/backup-stop.sh    self-tests-release
 extra deploy/helm/docvault/values.schema.json  self-tests-release
 
 # Everything that decides which Java library or plugin Gradle loads
