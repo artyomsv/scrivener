@@ -167,35 +167,18 @@ final class SamePaper {
         return new Side(paper, field -> ofEachThing(paper, field));
     }
 
-    /** A thing on a list without its number can be the one on the other paper. */
     private static List<String> ofEachThing(DocumentFact paper, String field) {
-        boolean isProof =
-                !OverviewEntries.NUMBERS.contains(field)
-                        || rows(paper).allMatch(row -> isOnEachThing(row, field));
-        return isProof ? texts(paper, field) : List.of();
-    }
-
-    /** The values of each row with an amount. All values without a row are one. */
-    private static Stream<List<ValueFact>> rows(DocumentFact paper) {
-        List<ValueFact> all = paper.values();
-        return all.stream()
-                .filter(value -> value.type() == ValueType.MONEY)
-                .map(ValueFact::row)
-                .distinct()
-                .map(row -> all.stream().filter(one -> one.row().equals(row)).toList());
-    }
-
-    /**
-     * A reading gives no row today. So a field that is there twice says that there are two things,
-     * and a number that is there once does not say whose it is.
-     */
-    private static boolean isOnEachThing(List<ValueFact> row, String field) {
-        long numbers = row.stream().filter(value -> Paper.isField(value, field)).count();
-        return row.stream().allMatch(value -> count(row, value.fieldId()) <= numbers);
-    }
-
-    private static long count(List<ValueFact> row, String fieldId) {
-        return row.stream().filter(value -> value.fieldId().equals(fieldId)).count();
+        List<String> texts = texts(paper, field);
+        long rows =
+                paper.values().stream()
+                        .filter(value -> value.type() == ValueType.MONEY)
+                        .map(ValueFact::row)
+                        .distinct()
+                        .count();
+        boolean isNever = field.equals("end_year") && texts.size() > 1;
+        return isNever || (OverviewEntries.NUMBERS.contains(field) && texts.size() < rows)
+                ? List.of()
+                : texts;
     }
 
     /** An empty side says nothing, so it can be each of the other one. */
