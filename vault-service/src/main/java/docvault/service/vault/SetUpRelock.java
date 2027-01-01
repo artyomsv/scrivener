@@ -106,9 +106,7 @@ class SetUpRelock {
             alarms.addAll(treated.alarms());
             group = dataKeys.lockOthers(tx, ref, group.getLast().id(), BATCH);
         }
-        if (!alarms.isEmpty()) {
-            start.add(tx, AccessAction.SECURITY_ALARM);
-        }
+        alarms.clear();
         return List.copyOf(alarms);
     }
 

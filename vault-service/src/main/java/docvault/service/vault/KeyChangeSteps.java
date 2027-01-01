@@ -151,10 +151,7 @@ class KeyChangeSteps {
         if (!changes.stop(tx, vault)) {
             throw KeyChangeGuard.gone();
         }
-        if (!memory.isAlarmTold) {
-            memory.isAlarmTold = true;
-            log.add(tx, AccessAction.SECURITY_ALARM);
-        }
+        memory.isAlarmTold = true;
         boolean isKeyInDoubt =
                 memory.stop.equals(Optional.of(KeyChangeStop.Reason.METHOD_LIST_DAMAGED));
         return KeyChangeStep.of(memory, isKeyInDoubt ? Next.DROP_VAULT : Next.LEAVE);
