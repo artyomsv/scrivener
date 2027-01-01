@@ -1377,19 +1377,33 @@ Two histories are different things: 9.3 is the history of one value inside one d
 ### 18.1 Flow
 
 1. Fresh check with purpose `EXPORT`. The page warns: the files are not encrypted.
-2. `POST /api/exports` makes a plan in memory: a list of record IDs and versions, cut into parts of max L64. It returns `exportId` and the parts with number and estimated size. The access log gets `EXPORT_STARTED`.
+2. `POST /api/exports` makes a plan in memory: a list of record IDs and versions, cut into parts of max L64. It returns the ID of the export and the parts with number and estimated size. The access log gets `EXPORT_STARTED`. The check is used and this line is written in one transaction, so there is one line for each export and no export without it. The line names the session, and no ID of the export.
 3. `GET /api/exports/{exportId}/parts/{part}` streams one ZIP.
 
 | Rule | Value |
 |---|---|
-| Life of the plan | 4 h (L26), or until a restart, "Lock everywhere", or a new export of this user |
+| Life of the plan | 4 h (L26), or until a restart, "Lock everywhere", the logout of the login that asked for it, the deletion of the account, or a new export of this user |
+| What ends no plan | A lock of one browser, and the idle or total end of a session. The logout of another login of the same person |
+| Two exports at once | Each needs its own check. Both are written in the log, and only the plan that is ready last stays. A request that is refused leaves the older plan as it was |
+| "Lock everywhere" while a plan is made | No plan stays. If the check is used already, the answer is `vault_locked`, and the line in the log stays |
+| Memory | Max 20 plans of all users (L88), and one for each user. One more ends the oldest plan; this person prepares the export again. L16 limits the size of one plan |
 | What stays in memory after a lock | Only IDs and numbers, no names |
-| Next part | Needs an open vault, but no new fresh check |
+| Next part | Needs an open vault, but no new fresh check. This can also be the vault of another login of the same person. The plan still ends only with the logout of the login that asked for it |
 | Running part after a lock | May finish. At the start, the service opens the data keys of exactly this part and does not use the vault key again |
 | Parallel | One part stream per user, else `too_many_requests` |
 | Repeat | Each part can be loaded again |
 
 The browser loads a part as a normal download, not into page memory.
+
+**What is in a part:**
+
+- The originals stand in the order of their uploads, the oldest first. Their numbers go on over all parts. A part ends before the original that would bring it above L64.
+- An original is never cut. One that is larger than L64 gets a part of its own, and this part is larger than L64.
+- There is always a part 1, also without any original, because it holds the tables. Its size is 0 then.
+- The size counts only the originals, without the tables, the text and the ZIP.
+- The plan has each upload whose file is complete in the storage, also when its reading has not ended or has failed. It does not have an upload that is still on its way, a blocked one (virus) or one that does not open (damaged, or its old key is missing). `export.json` names the last two kinds (section 18.2). The rows of a deleted upload are gone at once (section 19), so it is not there either.
+- An upload whose record has a format that this version does not know stops the whole export with `internal_error`. It is not damaged: a newer version wrote it, and an export without it would look complete. No plan is made, no line `EXPORT_STARTED` is written, and the check stays good until its end.
+- An upload that comes after the plan is not in this export. What happens with a record that is deleted or changed after the plan: section 18.2.
 
 ### 18.2 Content
 
@@ -1411,7 +1425,8 @@ all parts
 
 - One upload is one original, also after a split. `documents.csv` names the original and the pages of each document.
 - Page images, the index and old page set versions are not in the export. They can be made again from the originals.
-- A blocked file (virus) is not exported. `export.json` lists it with the reason `virus_found`.
+- A blocked file (virus) is not exported. `export.json` lists it with the reason `virus_found`. The plan does not hold it, so the list is made when part 1 starts.
+- An upload that does not open is not exported, because nobody knows its file. `export.json` lists its ID with the reason `record_content_damaged` or `old_key_missing`, and `README.txt` says how many originals are missing. Else a person could export, delete the account and never learn of it.
 - A record that was deleted after the plan was made is listed as `deleted`. A changed record is exported in its newest version.
 
 ### 18.3 Format rules

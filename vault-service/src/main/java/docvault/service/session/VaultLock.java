@@ -17,11 +17,13 @@ import docvault.service.vault.VaultId;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.VaultCookie;
 import io.vertx.ext.web.RoutingContext;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Ends vault sessions (docs/spec/01, section 10.5). First the row goes, together with its line in
@@ -36,6 +38,7 @@ public class VaultLock {
     private final OpenVaults vaults;
     private final AccessLog log;
     private final SessionKeyDao keys;
+    private final Consumer<SessionsEnded> allEnded;
 
     @Inject
     VaultLock(
@@ -43,12 +46,25 @@ public class VaultLock {
             VaultSessionDao sessions,
             OpenVaults vaults,
             AccessLog log,
-            SessionKeyDao keys) {
+            SessionKeyDao keys,
+            Event<SessionsEnded> allEnded) {
+        this(sql, sessions, vaults, log, keys, allEnded::fire);
+    }
+
+    /** For a test. */
+    VaultLock(
+            Sql sql,
+            VaultSessionDao sessions,
+            OpenVaults vaults,
+            AccessLog log,
+            SessionKeyDao keys,
+            Consumer<SessionsEnded> allEnded) {
         this.sql = sql;
         this.sessions = sessions;
         this.vaults = vaults;
         this.log = log;
         this.keys = keys;
+        this.allEnded = allEnded;
     }
 
     /**
@@ -64,8 +80,14 @@ public class VaultLock {
     }
 
     /** Ends all sessions of this user, in each browser. */
-    public void lockAll(RoutingContext context) {
-        dropAfter(sql.asUser(tx -> logged(tx, sessions.deleteAll(tx, LockReason.USER_LOCK_ALL))));
+    public void lockAll(RoutingContext context, Login login) {
+        try {
+            dropAfter(
+                    sql.asUser(tx -> logged(tx, sessions.deleteAll(tx, LockReason.USER_LOCK_ALL))));
+        } finally {
+            // Also after a fault, because a commit can work and still give one.
+            allEnded.accept(new SessionsEnded(login.sub(), Optional.empty()));
+        }
         VaultCookie.delete(context);
     }
 
@@ -78,6 +100,8 @@ public class VaultLock {
                             tx -> logged(tx, sessions.deleteOfLogin(tx, login.sid()))));
         } catch (RuntimeException e) {
             SafeLog.error(LogEvent.SESSION_END_FAILED, e);
+        } finally {
+            allEnded.accept(new SessionsEnded(login.sub(), Optional.of(login.sid())));
         }
     }
 
@@ -115,7 +139,7 @@ public class VaultLock {
         logged(tx, keys.deleteAll(tx, vault));
     }
 
-    /** Ends each session of a user whose account closes. The caller drops the vault. */
+    /** Ends each session of a user whose account closes. {@link #dropClosing} comes after it. */
     public void endAllOfClosing(Tx tx) {
         logged(tx, sessions.deleteAll(tx, LockReason.ACCOUNT_CLOSING));
     }
@@ -123,6 +147,15 @@ public class VaultLock {
     /** The key leaves the memory when the vault has no session or is gone. */
     public void dropWithoutSession(VaultId vault) {
         vaults.dropWithoutSession(vault);
+    }
+
+    /** The same after {@link #endAllOfClosing}, for the vault of this user. */
+    public void dropClosing(String sub, VaultId vault) {
+        try {
+            vaults.dropWithoutSession(vault);
+        } finally {
+            allEnded.accept(new SessionsEnded(sub, Optional.empty()));
+        }
     }
 
     /** After a key change, only the session of this browser has the new key. */
