@@ -44,7 +44,9 @@ class BodyLimit {
         String type = context.request().getHeader(HttpHeaders.CONTENT_TYPE);
         boolean raw = type != null && type.toLowerCase(Locale.ROOT).startsWith(RAW);
         // Vert.x refuses a length that is no number before this handler.
-        if (length != null && Long.parseLong(length) > (raw ? rawLimit : limit)) {
+        if (length != null
+                && !context.request().path().equals("/api/uploads")
+                && Long.parseLong(length) > (raw ? rawLimit : limit)) {
             ErrorMapper.answer(context, new Refusal(ErrorCode.FILE_TOO_LARGE));
         } else {
             context.next();

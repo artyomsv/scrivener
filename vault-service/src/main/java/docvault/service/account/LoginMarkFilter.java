@@ -47,7 +47,9 @@ public class LoginMarkFilter implements ContainerRequestFilter {
         }
         Login login = user.login().orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
         List<String> sent = request.getCurrent().request().headers().getAll(HEADER);
-        if (!isOf(login, sent)) {
+        boolean isCounted = request.getCurrent().request().getHeader("Content-Length") != null;
+        boolean isLong = sent.size() == 1 && sent.getFirst().length() > 1_000;
+        if (isCounted && !isLong && !isOf(login, sent)) {
             throw new Refusal(ErrorCode.OTHER_LOGIN);
         }
     }

@@ -86,7 +86,7 @@ public class UploadResource {
         ErrorCode.TOO_MANY_FILES,
         ErrorCode.VAULT_FULL
     })
-    @Consumes(MediaType.APPLICATION_JSON)
+    @Consumes(MediaType.WILDCARD)
     @Operation(operationId = "uploadCreate")
     @APIResponse(
             responseCode = "201",
