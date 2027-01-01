@@ -136,6 +136,51 @@ class KeyChangeStepFaultTest {
         assertEquals(1, TestKeyChange.oldKeys(user));
     }
 
+    /** It opens, but the record needs the data key from before. */
+    @Test
+    void anotherDataKeyInTheRowStopsTheChange() {
+        Map<UUID, String> before = work.openKeys(user);
+        faults.changeAfter("UPDATE vault.data_key SET locked_key", work.anotherKey(user));
+
+        List<JsonObject> lines = work.finish(user);
+
+        assertEquals(List.of("not_as_written"), TestKeyChange.codesOf("key_change_stopped", lines));
+        assertEquals(before, work.openKeys(user));
+        assertEquals(1, TestKeyChange.oldKeys(user));
+    }
+
+    /** A batch that is too slow for the time limit would fail for ever with the same size. */
+    @Test
+    void afterAFaultTheNextBatchIsSmallerAndComesLater() throws Exception {
+        User one = users.open();
+        for (int year = 0; year < 120; year++) {
+            users.users.connection.asUser(one.sub, TestPeriods::add);
+        }
+        users.replaceTheCode(one);
+        KeyChangeRun worker = work.worker(KeyChangeEnd.MOST_ROWS);
+        TestKeyChange.step(worker, one);
+
+        failOnce(worker, one, Duration.ofSeconds(1));
+        failOnce(worker, one, Duration.ofSeconds(10));
+
+        List<Integer> sizes =
+                TestKeyChange.finish(worker, one).stream()
+                        .filter(line -> "batch".equals(line.getString("step")))
+                        .map(line -> line.getInteger("count"))
+                        .toList();
+        assertEquals(KeyChangeMemory.LEAST_SIZE, sizes.getFirst());
+        assertEquals(List.of("DONE 120 of 120"), TestKeyChange.state(one));
+    }
+
+    /** The next step begins again, and the one after it is a batch. */
+    private void failOnce(KeyChangeRun worker, User one, Duration least) {
+        faults.failAfter(0);
+        TestKeyChange.step(worker, one);
+        Duration wait = worker.queue().waitOf(one.vault().id()).orElseThrow();
+        assertTrue(wait.compareTo(least) > 0, wait::toString);
+        TestKeyChange.step(worker, one);
+    }
+
     @ParameterizedTest
     @EnumSource(LostCommit.class)
     void afterAnUnknownEndTheStateComesFromTheDatabase(LostCommit how) {

@@ -39,6 +39,9 @@ class TestKeyChange {
 
     private static final String THE_ROW = " WHERE id::text = (" + ID + ")";
 
+    private static final String SET_KEY =
+            "UPDATE vault.data_key SET locked_key = decode('%s', 'hex') WHERE id = '%s'";
+
     private static final int MOST_STEPS = 3000;
     private static final int ALL_ROWS = 5000;
 
@@ -86,7 +89,12 @@ class TestKeyChange {
 
     /** The next step at once, also when it would wait. */
     static void step(KeyChangeRun worker, User user) {
-        worker.queue().add(user.vault().id(), Duration.ZERO);
+        step(worker, user.vault().id());
+    }
+
+    /** For a test that holds the one connection of the users. */
+    static void step(KeyChangeRun worker, VaultId vault) {
+        worker.queue().add(vault, Duration.ZERO);
         UnlockUsers.done(() -> {
             worker.next();
             return true;
@@ -154,6 +162,25 @@ class TestKeyChange {
                         }
                     }
                     return found;
+                });
+    }
+
+    /** Gives one year another data key, locked as the service does it. */
+    String anotherKey(User user) {
+        return vaults.withVault(
+                user.vault().id(),
+                (tx, ref, open) -> {
+                    LockedDataKey row =
+                            new DataKeyDao()
+                                    .lockOld(tx, ref, ALL_ROWS).stream()
+                                            .filter(one -> one.name().recordType().equals("period"))
+                                            .findFirst()
+                                            .orElseThrow();
+                    try (KeyBytes other = KeyBytes.random()) {
+                        return SET_KEY.formatted(
+                                HexFormat.of().formatHex(open.lockDataKey(row.name(), other)),
+                                row.id());
+                    }
                 });
     }
 

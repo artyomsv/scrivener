@@ -112,6 +112,7 @@ class KeyChangeBesideTest {
         users.replaceTheCodeWithALabel(user);
         KeyChangeRun worker = work.worker(KeyChangeEnd.MOST_ROWS);
         TestKeyChange.step(worker, user);
+        VaultId vault = user.vault().id();
         AtomicInteger tries = new AtomicInteger();
         AtomicReference<Future<?>> batch = new AtomicReference<>();
 
@@ -122,7 +123,7 @@ class KeyChangeBesideTest {
                         tries.incrementAndGet();
                         assertTrue(new VaultDao().lockMyRow(tx).isPresent());
                         if (batch.get() == null) {
-                            batch.set(thread.submit(() -> TestKeyChange.step(worker, user)));
+                            batch.set(thread.submit(() -> TestKeyChange.step(worker, vault)));
                             waitUntilOneWaits();
                         }
                         return changeOne(tx, write);

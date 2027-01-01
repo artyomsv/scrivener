@@ -14,8 +14,6 @@ import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -59,28 +57,13 @@ class BackgroundUseTest {
 
     /** One vault that waits must not stop the work for the others. */
     @Test
-    void duringAChangeOfTheKeyItGivesNothingAtOnce() throws Exception {
+    void duringAChangeOfTheKeyItGivesNothingAtOnce() {
         VaultRef vault = memory.open();
-        ReentrantReadWriteLock lock = TestMemory.lockOf(memory.objectOf(vault));
-        Thread change =
-                Thread.ofPlatform()
-                        .start(() -> {
-                            lock.writeLock().lock();
-                            try {
-                                TimeUnit.SECONDS.sleep(60);
-                            } catch (InterruptedException e) {
-                                Thread.currentThread().interrupt();
-                            } finally {
-                                lock.writeLock().unlock();
-                            }
-                        });
-        try {
-            TestMemory.until(lock::isWriteLocked);
-            assertEquals(Optional.empty(), tryUse(vault.id()));
-        } finally {
-            change.interrupt();
-            change.join();
-        }
+
+        assertEquals(
+                Optional.empty(),
+                TestPlaces.duringAChange(memory.vaults, vault.id(), () -> tryUse(vault.id())));
+
         assertTrue(tryUse(vault.id()).isPresent());
     }
 
