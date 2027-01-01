@@ -41,6 +41,7 @@ jobs:
       java-services-parts: ${{ steps.filter.outputs.java-services }}
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
       local-init: ${{ steps.filter.outputs.local-init }}
+      keycloak-update: ${{ steps.filter.outputs.keycloak-update }}
       ui: ${{ steps.filter.outputs.ui }}
       docproc: ${{ steps.filter.outputs.docproc }}
       made-files: ${{ steps.filter.outputs.made-files }}
@@ -412,7 +413,7 @@ jobs:
         run: ci/gradle-base-check.sh mirror
 
   # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
-  # deploy/local/compose.yml is tested on Linux, in three parts at the same time. ci/local-parts.list says
+  # deploy/local/compose.yml is tested on Linux, in four parts at the same time. ci/local-parts.list says
   # which script is in which part.
   local-init:
     needs: changes
@@ -424,6 +425,8 @@ jobs:
           - part: rules
             runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - part: runs
+            runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+          - part: login
             runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - part: stack
             runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
@@ -444,6 +447,7 @@ jobs:
         if: matrix.part != 'windows'
       # Deletes docs/ and other paths of this folder, see ci/no-image-input.
       - name: Build the images of the local stack
+        id: images
         if: matrix.part != 'windows'
         run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
@@ -452,6 +456,12 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: ci/local-parts.sh run "$PART"
+      # 3 minutes, so not for each change of the stack. The night run always does it.
+      - name: A user can log in as before after an update of Keycloak
+        if: >-
+          ${{ !cancelled() && matrix.part == 'login' && steps.images.outcome == 'success' &&
+          needs.changes.outputs.keycloak-update != 'false' }}
+        run: ci/test-keycloak-update.sh
 
   ui:
     needs: changes

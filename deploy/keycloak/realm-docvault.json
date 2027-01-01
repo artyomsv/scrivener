@@ -226,7 +226,12 @@
       "redirectUris": [],
       "webOrigins": [],
       "attributes": { "access.token.lifespan": "300" },
-      "defaultClientScopes": ["basic", "roles", "service_account"],
+      "defaultClientScopes": [
+        "basic",
+        "kc-admin-api",
+        "roles",
+        "service_account"
+      ],
       "optionalClientScopes": []
     },
     {

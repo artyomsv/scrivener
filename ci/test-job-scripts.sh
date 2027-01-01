@@ -69,7 +69,7 @@ gate() { # JSON
   echo "exit $code"
 }
 
-everything="java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release open-vaults semgrep dependency-scan licence-check private-mode-check scan-tests"
+everything="java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release keycloak-update open-vaults semgrep dependency-scan licence-check private-mode-check scan-tests"
 
 test_paths() {
   same "each name is printed once" "$(wc -w <<<"$everything" | tr -d ' ')" \
@@ -113,7 +113,7 @@ test_paths() {
   same "the chart" "java-fast images cluster chart-install semgrep" "$(files pull_request deploy/helm/docvault/values.yaml)"
   same "a schema for the chart starts no cluster" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/schemas/TEST.json)"
   same "the gateway needs the cluster and tests docproc" "java-fast java-services docproc images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
-  same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install self-tests-release semgrep scan-tests" "$(files pull_request deploy/images.lock)"
+  same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install self-tests-release keycloak-update semgrep scan-tests" "$(files pull_request deploy/images.lock)"
   same "a new tool for the cluster runs its tests again" \
     "java-fast java-services dependency-files ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/tools.lock)"
@@ -125,7 +125,7 @@ test_paths() {
     "$(files pull_request ci/watch.sh)"
   same "a tool with a self-test starts it" "java-fast images self-tests-release semgrep" "$(files pull_request tools/changelog/TEST.mjs)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
-  same "the realm of Keycloak" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/keycloak/TEST.json)"
+  same "the realm of Keycloak" "java-fast java-services local-init images keycloak-update semgrep" "$(files pull_request deploy/keycloak/TEST.json)"
   same "a migration of the database" "java-fast java-services local-init images self-tests-release semgrep" \
     "$(files pull_request vault-service/src/main/resources/db/migration/TEST.sql)"
   same "the scripts of ops-tools" "java-fast local-init images semgrep" "$(files pull_request deploy/ops/TEST.sh)"
@@ -379,6 +379,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "review: a run by the clock" review-list.sh 's/$1 == schedule || //'
   plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
+  plant "the realm of Keycloak" changes.paths '/^extra deploy\/keycloak/s/ keycloak-update//'
   plant "the end of a vault after a test starts its proof" changes.paths '/^extra e2e.fixtures.vaultUser.ts/d'
   plant "the limit of open vaults starts the proof" changes.paths '/OpenVaults.java/d'
   plant "the script of the browser set starts the proof" changes.paths '/^extra ci.browser-set.sh/d'
