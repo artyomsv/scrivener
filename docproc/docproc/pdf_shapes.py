@@ -361,6 +361,18 @@ def _letter(value: Value) -> str:
     return "l"
 
 
+def _check_gradient(copy: PdfCopy, words: dict[bytes, Value]) -> None:
+    """Its colours, its function and its limits belong together."""
+    many = colours(copy, words[b"/ColorSpace"])
+    function = words.get(b"/Function")
+    if function is not None and _outputs(copy, function) != many:
+        raise Broken
+    # Two places and each colour have their limits.
+    limits = 6 if function is not None else 4 + 2 * many
+    if b"/Decode" in words and len(copy.items(words[b"/Decode"])) != limits:
+        raise Broken
+
+
 def _in_table(
     copy: PdfCopy, words: dict[bytes, Value], name: str
 ) -> list[tuple[Value, str]] | None:
@@ -372,14 +384,9 @@ def _in_table(
             return None
     sizes = {key: len(copy.items(words[key])) for key in _SAME_SIZE.get(name, ()) if key in words}
     if b"/ColorSpace" in words and b"/ShadingType" in words:
-        many = colours(copy, words[b"/ColorSpace"])
-        function = words.get(b"/Function")
-        if function is not None and _outputs(copy, function) != many:
-            raise Broken
-        # Two places and each colour have their limits.
-        limits = 6 if function is not None else 4 + 2 * many
-        if b"/Decode" in words and len(copy.items(words[b"/Decode"])) != limits:
-            raise Broken
+        _check_gradient(copy, words)
+    if name == "drawn" and _lacks_a_letter(copy, words):
+        raise Broken
     strange = {key for key in words.keys() - rows.keys() if not _PRIVATE.fullmatch(key)}
     if strange or needed - words.keys() or _is_uneven(name, sizes):
         raise Broken
@@ -404,3 +411,19 @@ def _is_uneven(name: str, sizes: dict[bytes, int]) -> bool:
         many = sizes[b"/Functions"]
         return not many or sizes[b"/Bounds"] != many - 1 or sizes[b"/Encode"] != 2 * many
     return False
+
+
+def _lacks_a_letter(copy: PdfCopy, font: dict[bytes, Value]) -> bool:
+    """Some programs also name signs that the font does not have. They give them no width."""
+    signs, letters = copy.get(font.get(b"/Encoding")), copy.words(font.get(b"/CharProcs"))
+    widths = copy.items(font.get(b"/Widths"))
+    at, first = 0, copy.number(font.get(b"/FirstChar"))
+    for one in copy.items(signs.get(b"/Differences")) if isinstance(signs, dict) else []:
+        if not isinstance(one, bytes) or one[:1] != b"/":
+            at = copy.number(one)
+            continue
+        is_wide = first <= at < first + len(widths) and copy.decimal(widths[at - first]) != 0
+        if one not in letters and is_wide:
+            return True
+        at += 1
+    return not letters

@@ -222,9 +222,14 @@ FILES: dict[str, bytes] = {
         " /Decode [0 595 0 842 0 1]",
         _mesh(),
     ),
+    "colours in a grid": shading(
+        "/ShadingType 5 /VerticesPerRow 2 /BitsPerCoordinate 8 /BitsPerComponent 8"
+        " /Decode [0 595 0 842 0 1]",
+        bytes([0, 0, 0, 255, 0, 200, 0, 255, 90, 255, 255, 0]),
+    ),
     "state": named(
         b"/G1 gs " + FULL,
-        "/ExtGState << /G1 << /Type /ExtGState /ca 0.6 /BM /Multiply /LW 2 >> >>",
+        "/ExtGState << /G1 << /Type /ExtGState /ca 0.6 /BM /Multiply /LW 2 /D [[30 10] 0] >> >>",
         {},
     ),
     "colour of the page": named(

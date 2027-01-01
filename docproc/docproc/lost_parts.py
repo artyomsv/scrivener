@@ -237,11 +237,8 @@ class _Parts:
 
     def _letters(self, font: dict[bytes, Value], own: Value, depth: int) -> None:
         """A font whose letters are small drawings."""
-        letters = self._copy.words(font[b"/CharProcs"])
-        for letter in letters.values():
+        for letter in self._copy.words(font[b"/CharProcs"]).values():
             self._part(letter, "letter", _Lists(own, own), depth + 1)
-        if not letters or _lacks_a_letter(self._copy, font, letters):
-            raise Broken
 
     def _picture(self, value: Value) -> None:
         """A mask is a picture too. Scanners keep the letters there."""
@@ -258,21 +255,6 @@ class _Parts:
             # A mask can also be a list of colours.
             masks = (words.get(b"/SMask"), words.get(b"/Mask"))
             todo += [mask for mask in masks if self._copy.is_stream(mask)]
-
-
-def _lacks_a_letter(copy: PdfCopy, font: dict[bytes, Value], letters: dict[bytes, Value]) -> bool:
-    """Some programs also name signs that the font does not have. They give them no width."""
-    signs, widths = copy.get(font[b"/Encoding"]), copy.items(font[b"/Widths"])
-    at, first = 0, copy.number(font[b"/FirstChar"])
-    for one in copy.items(signs.get(b"/Differences")) if isinstance(signs, dict) else []:
-        if not isinstance(one, bytes) or one[:1] != b"/":
-            at = copy.number(one)
-            continue
-        is_wide = first <= at < first + len(widths) and copy.decimal(widths[at - first]) != 0
-        if one not in letters and is_wide:
-            return True
-        at += 1
-    return False
 
 
 def _number(value: Value) -> int:

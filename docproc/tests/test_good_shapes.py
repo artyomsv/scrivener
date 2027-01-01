@@ -136,7 +136,7 @@ def _other(old: Value) -> Value:
     return b"/TEST" if isinstance(old, bytes) and old[:1] in b"+-.0123456789" else b"7"
 
 
-class _File:
+class GoodFile:
     """The objects that the page reaches, and the whole file with one of them changed."""
 
     def __init__(self, content: bytes) -> None:
@@ -167,6 +167,9 @@ class _File:
         assert isinstance(root, Ref)
         self._end = f"/Root {root} 0 R"
 
+    def has_content(self, number: int) -> bool:
+        return number in self._data
+
     def changed(self, number: int, value: Value, old: Value = None) -> bytes:
         part = value_of(value) + self._data.get(number, b"")
         more = {} if old is None else {int(COPY): value_of(old)}
@@ -187,7 +190,7 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
     name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     begin = time.monotonic()
-    path, good = tmp_path / "1", _File(FILES[name])
+    path, good = tmp_path / "1", GoodFile(FILES[name])
     look = lost_parts.check
     first = next(iter(good.values))
     picture = _picture(path, good.changed(first, good.values[first]))
