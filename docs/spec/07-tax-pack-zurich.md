@@ -523,7 +523,7 @@ The 35% is the Swiss withholding tax rate on interest and dividends ([canton Zur
 | State | Rule |
 |---|---|
 | `PRESENT` | A document of the type exists for the year and person, and all its key values are checked |
-| `TO_CHECK` | The document exists, but a key value or its year or person is not checked. Also if it has no key value, if it names nobody in a row per person, or if one of its dates is outside the tax year (the dates of section 11) |
+| `TO_CHECK` | The document exists, but a key value or its year or person is not checked. Also if nobody checked its issuer and the checklist compares the issuers of this type (8.2), if it has no key value, if it names nobody in a row per person, or if one of its dates is outside the tax year (the dates of section 11) |
 | `MISSING` | The item is expected (8.2) and no document exists |
 | `NOT_NEEDED` | Set by the user only. The core stores the mark; the pack never returns it |
 
@@ -580,7 +580,11 @@ A wrong "missing" is marked `NOT_NEEDED` by the user. A person who is born after
 - **A paper that names nobody can be of each person, in both years.** This year's paper stands in the item of each person who had a paper of the same issuer last year, with `TO_CHECK`. A paper of last year that names nobody counts there for the persons of the rule above, so in most rows for `PRIMARY`. So a certificate without a name answers `salary_again` for each person of this employer. A paper of last year that names nobody is answered by one of this year of the same issuer, whoever it names. If last year has one paper of the partner and one without a name, and this year only the one of the partner, nothing asks for the other: the paper without a name can be of the same person. In a row without issuers, the issuer does not count.
 - **A paper of this year without an issuer answers no name.** The item of last year's issuer stays `MISSING`, although the paper may be the wanted one. Nobody can know it, and a forgotten paper costs more than one click.
 - **A paper of last year without an issuer** gives no `salary_again` and no `bank_again`. In another row per issuer it asks for one paper. A paper of this year answers it if it has no issuer, or one that this person did not have last year. In a row per person it must also be of the same person, or one of the two papers names nobody.
-- The facts do not say if a person checked the issuer (`DocumentFact` holds no state for it). So a wrong issuer of last year can ask for a paper of a bank that does not exist. The user marks it `NOT_NEEDED`, or corrects the old paper.
+- **A name that nobody checked can be wrong.** The list still compares it, because without it each paper before its check would be "missing". What a wrong name does:
+  - **This year, a name that last year did not have:** the item of last year stays `MISSING`. That is a question too much, and it goes away when a person corrects the name.
+  - **This year, the name of another issuer of last year:** it answers the question for a paper that is not here. This would be silent. So a paper whose issuer nobody checked is `TO_CHECK` in each row per issuer, and in `salary` and `bank`, because `salary_again` and `bank_again` are not in the list then. In the other rows the issuer does not count.
+  - **Last year, a name that no issuer has:** the list asks for a paper of a bank that does not exist. The user marks it `NOT_NEEDED`, or corrects the old paper.
+  - **Last year, the name of another issuer of last year (known limit):** the two are one item, and one paper of this year answers it. Nothing asks for the other one. Only the old paper shows that nobody checked its issuer, in the list of documents (05, section 8.4).
 - A person of last year who is no longer in the household is not asked for a paper.
 - The age range for `childcare` is from the year of birth to the year in which the child reaches `childcare_age` (C23). A child without a year of birth, or a year without rules, gives no expected item. A paper of last year that names no child counts for each child in the range. One that names a child who is no longer in the household counts for no other child. A person whom neither year knows is not taken for a child, so such a paper counts as one that names no child: better one question too many than a missing one.
 
@@ -641,7 +645,7 @@ Each section is always there. Without a counted paper it has no total, never 0. 
 5. **It belongs to this year and this return.** No date (`period_from`, `period_to`, `invoice_date`, `date`) is outside the year, also if nobody checked it. A date that nobody could read can be in another year, so it is open too. Salary, allowances, provision, education and donations are of `PRIMARY` or `PARTNER`. The salary of a child is open, because the lines of the form for it are those of the two adults (C01), and so is an amount that names nobody if the household has a `CHILD` or `OTHER`. For a `family_allowance` the person of the paper decides (C03). All other papers also count for a child under age, and if they name nobody (C04). Those of an older child or a supported person are open (C16).
 6. **No purchase counts twice:** a `pension_fund_purchase` is open if a salary certificate of the same person has a line 10.2 above 0 (C19).
 
-**Two papers of one issuer** with an amount above 0 in the same section are both open. It does not matter if they are of one type, two bank papers (`bank_tax_statement`, `bank_interest_statement`, `debt_statement`) or two premium papers (`health_premiums`, `insurance_premium`). The rule is that of section 11, "Two papers, one amount": the same comparison of the issuer, the same numbers of the thing, and an equal number comes before everything else.
+**Two papers of one issuer** with an amount above 0 in the same section are both open. It does not matter if they are of one type, two bank papers (`bank_tax_statement`, `bank_interest_statement`, `debt_statement`) or two premium papers (`health_premiums`, `insurance_premium`). The rule is that of section 11, "Two papers, one amount": the same comparison of the issuer, in which a name that nobody checked can be each name, the same numbers of the thing, and an equal number comes before everything else.
 
 **An equal number of the thing keeps both papers open**, checked or not, whatever else is different on them: another number, another person, another gap, another period. So does an equal `statement_id`. Also a paper that a checked word sent out of the section makes its double open: if one bill is there with `in_insurer_overview` = yes and with no, it is in no total, because the overview of the insurer can hold it already. The paper with "yes" still counts nothing. Without an equal one, one of these facts proves that they are two things:
 
@@ -650,6 +654,15 @@ Each section is always there. Without a counted paper it has no total, never 0. 
 - **Two periods without a common day**, both checked: two jobs at one employer.
 
 A paper with 0.00 and a paper that is open already make no other paper open.
+
+**Two papers with two names count both only if a person checked both names.** One wrong reading of the name would else put one salary into the sum twice. So this is usual:
+
+- **Before a person has checked the papers, two papers of two employers are both open**, and so are those of two banks, two insurers or two funds of one person. Two persons prove nothing if one of the two papers is a `bank_tax_statement`, a list, an `insurance_premium` or a `donation_receipt`. So, for example, the `insurance_premium` bills of two spouses from two insurers are open too, until both names are checked or another fact above proves that they are two things. The amounts of all these papers are open then too. It stays so if a person checked each amount and not the issuer. That is right: nobody knows yet that there are two.
+- **What the person does:** look at the issuer on both papers, and check or correct it, like an amount. This needs the check of the issuer (artyomsv/scrivener#453), which is not built yet. Until then two such papers count only if another fact above proves that they are two things.
+- **Where the person sees it:** the papers stay in `uncheckedValues`, each with at least one in each of its sections. The name itself adds nothing to this number, because it is no value and a paper in no total counts already. The document says `TO_CHECK` as long as its issuer is not checked (05, section 8.4).
+- **A name that decides nothing opens nothing.** One paper without a second one that can show the same money counts, also if nobody checked its issuer.
+
+We have no numbers of real households.
 
 **What stays open today.** A reading gives no row (part 06, section 6.3), and a value that a person adds has none (part 05, section 9.6). So these usual papers stay open until a reading gives rows (artyomsv/scrivener#1503) and a person can choose the row (artyomsv/scrivener#1504):
 
@@ -673,7 +686,7 @@ These stay open also then, because no fact on the papers proves more:
 - An optional amount that nobody read is not found: `not_covered`, the second premium, a purchase, the debts of a tax statement, line 10.2, or a reduction about which nothing was read.
 - Without rows, the balance of one account and the interest of another one look like one account if each field was read once. The same holds for two debts.
 - The person and the number of a checked paper are trusted, and so are two different names: a part with the name of one person and the total with the name of another one both count. If the only amount of a field is the total of a whole family without a name, it is of the person of its paper. So the amount of another person on a **second** paper of this issuer is added to it. Two bills with two checked numbers count both, also if one is the bill of the year. So do two papers on which one number of a bill, a contract, a client or an account is written in two ways.
-- Two names of one issuer that are quite different are two issuers, also if nobody checked them: the pack gets the name without its state. So one salary on two papers counts twice if the name was misread on one of them (artyomsv/scrivener#1508).
+- Two checked names of one issuer that are quite different, for example the old and the new name of a bank, are two issuers. So an amount on two such papers counts twice (section 23).
 
 There is no line "net" and no line "tax due" in the overview. Papers cover only a part of the real situation, so such a number would mislead.
 
@@ -715,7 +728,7 @@ A finding is a question, not advice: "Did you pay into pillar 3a?" The text neve
 
 **How often the app asks nothing.** The rule of 9.1 is strict, so this is usual:
 
-- Before a person checked every amount of a section in **both** years, no question about this section comes. After an upload there are only the questions about missing papers.
+- Before a person checked every amount of a section in **both** years, and the issuers if it has two papers of one kind (9.1), no question about this section comes. After an upload there are only the questions about missing papers.
 - Papers that stay open for other reasons (9.1, "What stays open today") stop their sections each year: one bill for the premiums of a family stops `insurance` until each amount has its name, a bank paper with two or more accounts stops `income_assets`, `assets` and `withholding_claim`, and a debt paper with two or more debts stops `debts` and `debt_interest`. An open `bank_tax_statement` stops all five, also if it says nothing about debts.
 - Example, a test: a couple with a child, one paper of each usual kind, each value checked, each of the three premiums on one bill with its name, and each of 11 sums changed above both limits. With one account and one debt, all 11 ask. With two accounts on one paper and two debts on one paper, 6 ask and 5 are silent. We have no numbers of real households.
 - So neither an empty list nor a short one means that nothing else changed. The answer does not say which sections were not compared. So with an earlier year the page always says that a sum is compared only if no paper for it is still open, in this year and in the year before (artyomsv/scrivener#567).
@@ -856,7 +869,7 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 Notes on hard cases:
 
 - **Two papers, one amount:** two papers of one type (C04, C16 and C34: also two types) and one issuer can show the same money, for example a certificate of the year and a bill of one month. The line then shows the sum and is `NEEDS_CHECK` with `ch-zh-tax.note.paper_twice`. This is the rule for all lines and for the overview (9.1). It is in one place in the code.
-  1. **One issuer:** a missing issuer counts as the same one. So do two spellings: the same words in another order or form, one name with more words, or an abbreviation of up to 5 letters. The legal form does not count. The note says that two similar names can be the same bank or insurer.
+  1. **One issuer:** a missing issuer counts as the same one. So do two spellings: the same words in another order or form, one name with more words, or an abbreviation of up to 5 letters. The legal form does not count. **A name that nobody checked can be each name**, on one of the papers or on both: only two checked names that are not alike are two issuers. The note says both, so the user knows that he must check the two names.
   2. **An equal number comes first and keeps the question open, whatever else is different:** another number, another person, another date, kind or gap. A number of the thing is `contract_last4`, `invoice_number`, `client_last4`, `account_last4`, `start_year` or `end_year`. An equal `statement_id` says the same. It is a hint also if nobody checked it.
   3. **Without an equal number, only these facts prove two things:** two different numbers of the thing that a person checked on both papers; two periods without a common day, both checked (`period_from` and `period_to`, `valid_from` and `valid_to`); or two different persons. On a list (`bank_interest_statement`, `life_insurance_value`), a number proves something only if each thing with an amount has one. With rows, each row with an amount needs its own. Without rows, and inside one row, there are as many things as the field that is there most often: two `tax_value` and one `start_year` prove nothing, because nobody knows whose year it is. A reading gives no row today (9.1).
   4. **Nothing else proves it alone.** `purchase_for_year` is the year of the gap: each certificate of one contract can show the same `paid_ordinary`, and a corrected one can have another gap. `kind` and `premium_kind` can be read or corrected in two ways. A `date` or the first day alone is different on the receipt of one day and on that of the year. Another `statement_id` can be a corrected statement.
@@ -1462,7 +1475,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |
 | How the user says that a sum with a doubt is right: a source tax on a side job (C02), two papers that can show one amount. Until then the line stays `NEEDS_CHECK`, also with an own entry | Owner, before the state of the return is built |
 | Monthly papers of one issuer without a checked number (C07, C16, C20, C23) always need a check. How does the user confirm that all months are there and none twice? It belongs to the point above | Owner, before the state of the return is built. Until then `NEEDS_CHECK` |
-| Two names of one bank or insurer that are not alike, for example after a new brand or in another language, count as two issuers. The pack has no list of issuers. So it does not see that two such papers can show one amount | Owner. Until then two spellings and abbreviations give `NEEDS_CHECK` (section 11) |
+| Two checked names of one bank or insurer that are not alike, for example after a new brand or in another language, count as two issuers. The pack has no list of issuers. So it does not see that two such papers can show one amount | Owner. Until then two spellings and abbreviations give `NEEDS_CHECK` (section 11) |
 | A `medical_bill` without `amount_reimbursed` (C27): the app asks for the amount. Is this right? | Owner. Until the owner decides otherwise, the line has no amount and is `NEEDS_CHECK`, and the row of the bill in `health_list` has no amount |
 | Two medical bills that can be one, or a bill in another currency (C27): the app sees both and asks. How does the user confirm it? It belongs to the point about a sum with a doubt | Owner. Until then `NEEDS_CHECK` |
 | Interest on a bank paper without `savings_interest` (C16): the user types line 604 for each such return. Is `interest_gross` of an account always an interest of savings? | Tax office or tax expert. Until then `NEEDS_CHECK` |
@@ -1472,7 +1485,6 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | The checklist has no row for some document types (8.2), for example `daily_allowance` and `insurance_premium`. Does the user miss them there? | Owner, before the page of the checklist is built |
-| The checklist asks for the papers of last year's issuers, also if nobody checked the issuer. `DocumentFact` has no state for it (8.2). Is a new field needed? | First real year with a year before |
 | Liability for a wrong guide | Lawyer (NFR-37) |
 
 ---

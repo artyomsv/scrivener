@@ -50,7 +50,7 @@ final class SampleFacts {
                         .map(field -> value(pack, field, id(name + " " + field.id())))
                         .toList();
         return new DocumentFact(
-                id(name), type.id(), Optional.of(PERSON), Optional.of("TEST-issuer"), values);
+                id(name), type.id(), Optional.of(PERSON), Optional.of("TEST-issuer"), true, values);
     }
 
     private static ValueFact value(Pack pack, FieldDef field, UUID valueId) {

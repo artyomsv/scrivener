@@ -98,6 +98,7 @@ class ChecklistEngineTest {
                         AnsweringPack.BILL,
                         Optional.empty(),
                         Optional.empty(),
+                        false,
                         List.of(
                                 value(AnsweringPack.KEY_VALUE, key),
                                 value(AnsweringPack.OTHER_VALUE, other)));
@@ -214,7 +215,12 @@ class ChecklistEngineTest {
 
     static DocumentFact paper(UUID id, ValueFact... values) {
         return new DocumentFact(
-                id, AnsweringPack.LETTER, Optional.empty(), Optional.empty(), List.of(values));
+                id,
+                AnsweringPack.LETTER,
+                Optional.empty(),
+                Optional.empty(),
+                false,
+                List.of(values));
     }
 
     private static ValueFact value(String fieldId, ValueState state) {

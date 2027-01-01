@@ -38,6 +38,7 @@ final class SortedFacts {
                 document.documentTypeId(),
                 document.personId(),
                 document.issuer(),
+                document.issuerChecked(),
                 document.values().stream()
                         .sorted(Comparator.comparing(ValueFact::valueId))
                         .toList());

@@ -71,6 +71,7 @@ final class ChecklistPapers {
                 paper.documentTypeId(),
                 Optional.empty(),
                 paper.issuer(),
+                paper.issuerChecked(),
                 paper.values());
     }
 

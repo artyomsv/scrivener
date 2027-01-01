@@ -109,6 +109,7 @@ public class YearFactsBuilder {
                 valueOf(paper.type()).orElseThrow(),
                 valueOf(paper.person()),
                 valueOf(paper.issuer()),
+                isChecked(paper.issuer()),
                 paper.values().stream()
                         .filter(value -> !value.dismissed())
                         .sorted(Comparator.comparing(Value::valueId))
