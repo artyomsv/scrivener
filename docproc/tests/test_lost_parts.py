@@ -759,6 +759,24 @@ def test_a_font_of_drawings_has_each_letter(words: str, good: bool) -> None:
 
 
 @pytest.mark.covers("FR-22")
+def test_a_font_without_any_drawing_is_found() -> None:
+    """Its signs have no width here. So no width says that a drawing is missing."""
+    font = "/Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0]"
+    font += " /FirstChar 65 /LastChar 65 /Widths [0] /Encoding << /Differences [65 /a] >>"
+
+    def page(letters: str) -> bytes:
+        words = f"<< {font} /CharProcs << {letters} >> >>"
+        objects = {12: words.encode(), 13: stream(b"0 0 d0 0 0 900 900 re f")}
+        draw = b"BT /T1 90 Tf 50 500 Td (A) Tj ET"
+        return pdf(draw, "/Resources << /Font << /T1 12 0 R >> >>", objects)
+
+    assert dark(page("/a 13 0 R")) > 0
+    assert is_shown(page("/a 13 0 R"))
+    assert dark(page("")) == 0
+    assert not is_shown(page(""))
+
+
+@pytest.mark.covers("FR-22")
 def test_content_with_a_wrong_block_is_found() -> None:
     """PDFium draws what stands before it."""
     packer = zlib.compressobj()

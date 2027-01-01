@@ -82,6 +82,11 @@ LISTS: list[tuple[str, bytes, bytes]] = [
         b"[/Separation /TEST /DeviceGray %s]" % POWER,
         b"[/Separation /TEST /Pattern %s]" % POWER,
     ),
+    (
+        "ink",
+        b"[/Separation /TEST /DeviceGray %s]" % POWER,
+        b"[/Separation /TEST [/Indexed /DeviceGray 1 <00ff>] %s]" % POWER,
+    ),
     ("dash", b"[[3 1] 0]", b"[[3 1]]"),
     ("dash", b"[[3 1] 0]", b"[3 1]"),
     ("ends", b"[true false]", b"[true]"),
