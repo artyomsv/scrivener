@@ -43,7 +43,7 @@ page-set.schema.json#/$defs/fromSandbox,page-set-not-drawn-with-source.json,cons
 page-set.schema.json#/$defs/fromSandbox,page-set-not-drawn-with-text.json,maxLength /pages/1/text
 page-set.schema.json#/$defs/fromSandbox,page-set-not-drawn-with-words.json,maxItems /pages/1/words
 page-set.schema.json#/$defs/fromSandbox,page-set-not-drawn-with-blocks.json,maxItems /pages/1/blocks
-page-set.schema.json#/$defs/fromSandbox,page-set-grey-box.json,
+page-set.schema.json#/$defs/fromSandbox,page-set-grey-box.json,""
 page-set.schema.json#/$defs/fromSandbox,page-set-without-unsure.json,required /pages/0
 page-set.schema.json#/$defs/fromSandbox,page-set-not-drawn-but-sure.json,const /pages/1/unsure
 page-set.schema.json#/$defs/fromSandbox,page-set-empty-languages.json,minItems /engine/languages

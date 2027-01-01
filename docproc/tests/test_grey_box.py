@@ -64,8 +64,12 @@ def drawn(path: Path, content: bytes) -> tuple[Image.Image, bool] | None:
 
 
 def grey_part(picture: Image.Image) -> float:
-    """Percent of the page that has exactly the grey of the box."""
-    return picture.convert("L").histogram()[grey_box.GREY] * 100 / (picture.width * picture.height)
+    """Percent of the page that has the grey of the box. PDFium rounds it in a turned box.
+
+    The edges of the letters have some such pixels too, far below 0.01%.
+    """
+    near = picture.convert("L").histogram()[grey_box.GREY - 2 : grey_box.GREY + 3]
+    return sum(near) * 100 / (picture.width * picture.height)
 
 
 # --- The limit
@@ -96,7 +100,7 @@ def test_a_good_picture_of_any_size_has_no_box(path: Path) -> None:
 
     assert found is not None
     assert not found[1]
-    assert grey_part(found[0]) == 0
+    assert grey_part(found[0]) < 0.01
 
 
 # --- The area at each place. Each picture is below the limit in the first content, and above in the second
@@ -225,7 +229,7 @@ def test_each_use_of_one_picture_counts(path: Path, times: int, good: bool) -> N
 
     assert (found is not None) == good
     if found is not None:
-        assert grey_part(found[0]) == pytest.approx(5, abs=0.001)
+        assert grey_part(found[0]) == pytest.approx(5, abs=0.01)
 
 
 @pytest.mark.covers("FR-22")
