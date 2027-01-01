@@ -352,8 +352,8 @@ After a lock, the page counts as locked until an unlock in this tab or the messa
 
 1. The tab does the steps 1 to 5 and 7 at once. **It loses its own input, also when the vault is open.** To keep it, opened data would have to stay in a page that the service calls locked.
 2. It waits **300 ms (T)**, so that the browser can take the new cookie. Then it asks `/api/me` once, with a new call: one that runs already can have the old cookie.
-3. `OPEN` with an end time: it tells nobody, and its own page opens again and reads its data again.
-4. Any other answer or an error: it sends `locked` at once. Without an answer, it sends `locked` **800 ms (T)** after step 1. A second answer "locked" in this time does not make it longer.
+3. `OPEN` with an end time: it tells nobody, and its own page opens again and reads its data again. If the service says "locked" directly after that, the page sends `locked` at once (the third point below). For a page that showed an open vault, `SETUP` is not enough, also with an end time: then it is another vault, for example of another person who has logged in, and the other tabs can still show the papers of the person before.
+4. Any other answer or an error: it sends `locked` at once. Only for a page that was in `SETUP` itself, `SETUP` with an end time counts as in step 3 (see "In `SETUP`" below). Without an answer, it sends `locked` **800 ms (T)** after step 1. A second answer "locked" in this time does not make it longer.
 
 It sends `locked` without the question:
 
@@ -374,7 +374,7 @@ A new unlock, a message `locked` and a logout end the question.
 
 The rest of the second is for the message and for the other tab to empty itself. The first tab itself is now empty at once in each case; after an activity call it stayed open for up to 1 second before. Each visible tab also polls for itself and knows its own end time, so no tab depends only on another one.
 
-Where the two numbers come from: GitHub machines with 4 processors, the real service, 360 new unlocks with "Unlock again now", while a second tab asked `/api/me` each 5 ms, 1.1.2027 ([run](https://github.com/artyomsv/scrivener/actions/runs/53085907460)). On the busy machine, 8 endless loops and a second test ran beside it. The first number says how many milliseconds after its first answer "locked" the second tab still sent the old cookie.
+Where the two numbers come from: GitHub machines with 4 processors, the real service, 360 new unlocks with "Unlock again now", while a second tab asked `/api/me` each 5 ms, 1.1.2027 ([run](https://github.com/artyomsv/scrivener/actions/runs/53085907460)). In 319 of them the second tab got an answer "locked" (Chromium 117, Firefox 111, WebKit 91 of 120 each), and the numbers for the old cookie come only from these. On the busy machine, 8 endless loops and a second test ran beside it. The first number says how many milliseconds after its first answer "locked" the second tab still sent the old cookie.
 
 | | Old cookie still sent, longest | `/api/me`, 99 % and longest |
 |---|---|---|
@@ -382,7 +382,7 @@ Where the two numbers come from: GitHub machines with 4 processors, the real ser
 | Firefox, quiet and busy | 1 ms, 0 ms | 121 and 177 ms, 369 and 430 ms |
 | WebKit, quiet and busy | 0 ms, 0 ms | 104 and 179 ms, 88 and 161 ms |
 
-So 300 ms leaves much room for the new cookie, and the 500 ms after it are longer than the slowest answer. A slow network between browser and service was not measured. If the new cookie or the answer comes later there, all tabs lock: that is safe.
+So 300 ms leaves much room for the new cookie, and the 500 ms after it are longer than the slowest answer, but only 70 ms longer than the one of Firefox on the busy machine. A slow network between browser and service was not measured. If the new cookie or the answer comes later there, all tabs lock: that is safe.
 
 **Another login in another tab.** All tabs have one login. A tab that shows an open vault and hears `opened` has missed a lock, and the person who unlocked can be another one. It does the steps 1 to 4 at once, stays on its page and reads its data again with the login of now. A part of the page that keeps content in its own state is built again in the same moment: on P05 the list, so a chosen row and an open form for a name are gone, with the typed text. The upload panel stays open, because it must say that files were removed (section 3.5). The same happens when `loginMark` of `/api/me` is another one than the last one that this page saw. A missing mark changes nothing. The files that wait have their own guard (section 3.5). A reload ends this: then only the answer of the server counts. In `SETUP` nothing is locked in the page: the data goes away, and the set-up goes on.
 
@@ -403,6 +403,8 @@ Four calls of the page end the vault session of this browser or replace it: the 
 The page can do this only for its own tab. For a second tab, see "An answer for the old session".
 
 **In `SETUP`**, `vault_locked` for the activity call clears nothing at once: there is no open vault, and the typed input must not go. The page asks `/api/me` once, with the same wait and the same longest time as in "An answer for the old session". Until the answer is there, it starts no new read of opened data. If the answer has an end time, the page stays: in `SETUP` only the end time tells if there is a session. After any other answer, an error or no answer in time, only this tab drops its data, and it sends no message: another tab can open the vault just then.
+
+`vault_locked` for each other call in `SETUP`, for example the check of the vault code, follows "An answer for the old session": the tab drops its data at once and asks. `SETUP` or `OPEN` with an end time: it sends no message. Another tab of this set-up has just made the new session, no opened data is at risk, and a message `locked` would stop the calls of that tab and drop its data. Any other answer, an error or no answer in time: it sends `locked`.
 
 An import is one user action: only the start of the upload has the activity header, not each file.
 

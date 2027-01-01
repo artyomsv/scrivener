@@ -104,6 +104,8 @@ it("empties this page at once, and asks only when the browser can have the new c
 const NOT_OPEN: [string, () => Promise<Response>][] = [
   ["LOCKED", LOCKED],
   ["OPEN without an end", user("OPEN", {})],
+  // Another person has logged in and is in the set-up. The other tabs can still show the papers of this one.
+  ["SETUP with an end", user("SETUP")],
   ["an error", () => Promise.resolve(new Response("", { status: 500 }))],
   ["no connection", () => Promise.reject(new TypeError("TEST"))],
 ];
@@ -122,6 +124,55 @@ it.each(NOT_OPEN)(
     expect(tellTabs).toHaveBeenCalledOnce();
   },
 );
+
+it("a page that was open stays strict when GET /api/me has written SETUP already", async () => {
+  next = user("SETUP");
+  begin = performance.now();
+  asked = [];
+  client.setQueryData(meQuery.queryKey, {
+    appState: "SETUP",
+    roles: [],
+    version: "TEST",
+    ...ENDS,
+  });
+  lockAsTold(client, "OPEN");
+  await pass(100);
+  // A call that gets "vault_locked" in the meantime. It knows only the state of now.
+  lockAsTold(client);
+  await pass(WAIT);
+  expect(tellTabs).toHaveBeenCalledExactlyOnceWith("locked");
+});
+
+/** Asks GET /api/me, so that the page is in the set-up, and then the question gets another answer. */
+async function refuseInSetUp(answer: () => Promise<Response>): Promise<void> {
+  next = user("SETUP");
+  await client.refetchQueries({ queryKey: meQuery.queryKey });
+  next = answer;
+  refuse();
+  expect(isEmpty()).toBe(true);
+  await pass(WAIT);
+}
+
+it.each(["SETUP", "OPEN"])(
+  "in the set-up, %s with an end: another tab has a new session, and it hears no lock",
+  async (state) => {
+    await refuseInSetUp(user(state));
+    expect(asked).toEqual([WAIT, WAIT]);
+    expect(client.getQueryData(meQuery.queryKey)?.appState).toBe(state);
+    await pass(60_000);
+    expect(tellTabs).not.toHaveBeenCalled();
+    expect(lockedPage()).toEqual({ isLocked: false });
+  },
+);
+
+it.each([
+  ["SETUP without an end", user("SETUP", {})],
+  ["LOCKED", LOCKED],
+  ["an error", () => Promise.resolve(new Response("", { status: 500 }))],
+])("in the set-up, %s: the other tabs hear the lock", async (_name, answer) => {
+  await refuseInSetUp(answer);
+  expect(tellTabs).toHaveBeenCalledExactlyOnceWith("locked");
+});
 
 it("no answer: the other tabs hear the lock after the longest time, and a late OPEN changes nothing", async () => {
   const late = Promise.withResolvers<Response>();
