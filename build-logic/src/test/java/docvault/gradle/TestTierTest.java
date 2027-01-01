@@ -71,6 +71,15 @@ class TestTierTest {
         assertEquals(SUCCESS, outcome(afterClean, ":" + task));
     }
 
+    @Test
+    void theLogNamesEachTestWithContainersBeforeItRuns() {
+        BuildResult result =
+                module("services()").write(TEST_FILE, PASSING_TEST).run("testServices");
+
+        assertTrue(
+                result.getOutput().contains("SampleTest > passes() STARTED"), result.getOutput());
+    }
+
     @ParameterizedTest
     @CsvSource({
         "fast(), testFast",
