@@ -950,7 +950,7 @@ A `POST /methods` that removes an unfinished method writes its new `UNTESTED` ro
 
 **In `SETUP`** the vault has only the data keys of a few labels, and the one of the vault content when a name or a person was saved already. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. A damaged label of the vault code does not stop it: the change deletes the data key of this label, because `K(e)` is gone after it. The label stays damaged as before (`contentDamaged`), and PATCH writes it again. If the data key of the vault content does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this content again. A label or a content with an unknown format also stops it.
 
-**A data key with a foreign epoch in `SETUP`.** Only a write from outside can make one. `K(e)` goes with this transaction, so the change tries `K(e)` on each row whose epoch is not `e`, before it reads a label. `SetUpRelock` does this.
+**A data key with a foreign epoch in `SETUP`.** Only a write from outside can make one. `K(e)` goes with this transaction, so the change tries `K(e)` on each row whose epoch is not `e`, before it reads a label. `SetUpRelock` does this. So these data keys are locked before the methods that stay, which is not the order of step 1. This is safe, because the change holds the vault row first.
 
 | The row | What the change does |
 |---|---|
@@ -960,7 +960,7 @@ A `POST /methods` that removes an unfinished method writes its new `UNTESTED` ro
 | The content of the vault does not open | `internal_error`, and nothing is changed. With a lower epoch, PATCH writes it again. With a higher one, PATCH is refused too, and the user starts again (9.1) |
 | Unknown format | `internal_error`, and nothing is changed. The newer version of the service can go on, or the user starts again |
 
-- Each row of the first three lines gives the alarm `old_row_unreadable` after the commit, with its `dataKeyId`. The access log gets one line. After `internal_error` there is no such alarm, because nothing was changed. The next unlock gives one, or `method_list_damaged` when the content of the vault does not open (6.2).
+- Each row of the first three lines gives the alarm `old_row_unreadable` after the commit, with its `dataKeyId`. The access log gets one line. After `internal_error` there is no such alarm, because nothing was changed. The next unlock gives one, or `method_list_damaged` when the content of the vault does not open (6.2). If the commit works but its answer is lost, the technical log has no line `old_row_unreadable` for a row that was saved, and only the access log has its line.
 - So no set-up is blocked for ever: "start again" works in each case, and no document can exist yet. What it costs is the name and the persons of the vault. The change never makes this choice for the user.
 - **Limit:** a label with an epoch above `e` stops the reading of the methods with `vault_locked`. The change saves the one of the vault code. If it is the label of the recovery key that the change replaces, the request ends before the change, and the user starts again.
 
