@@ -18,7 +18,7 @@ from pypdfium2 import PdfDocument
 from docproc import image_worker, lost_parts
 from docproc.pdf_copy import PdfCopy, Ref, Value
 from docproc.pdf_copy import written as value_of
-from tests.good_files import FILES
+from tests.good_words import ALL
 from tests.pdfs import file
 from tests.samples import MEASURED
 
@@ -86,7 +86,7 @@ _spent: list[float] = []
 
 
 class Change(NamedTuple):
-    """ "gone": the entries that are no more there. Of a list, only its name."""
+    """ "gone": the entries that are no more there. "/Name[]" stands for a part of a list."""
 
     what: str
     value: Value
@@ -145,7 +145,8 @@ def _changes(value: Value, above: bytes) -> Iterator[Change]:
         where = "".join(one.decode() if isinstance(one, bytes) else f"[{one!r}]" for one in keys)
         name = next((one for one in reversed(keys) if isinstance(one, bytes)), above)
         is_list = isinstance(keys[-1], int)
-        yield Change(f"{where} gone", _with(value, keys, _without), frozenset([name]))
+        gone = frozenset([name + b"[]" if is_list else name])
+        yield Change(f"{where} gone", _with(value, keys, _without), gone)
         yield Change(f"{where} null", _with(value, keys, _put(b"null")))
         yield Change(f"{where} nowhere", _with(value, keys, _put(NOWHERE)))
         yield Change(f"{where} other kind", _with(value, keys, _put(_other(old))))
@@ -159,7 +160,7 @@ def _changes(value: Value, above: bytes) -> Iterator[Change]:
             holder = holder[one]
         lost = [*holder][keys[-1] + 1 :] if is_list else [*holder][[*holder].index(keys[-1]) + 1 :]
         if lost:
-            gone = frozenset([name] if is_list else lost)
+            gone = gone if is_list else frozenset(lost)
             yield Change(f"{where} cut behind", _with(value, keys, _cut), gone)
 
 
@@ -247,12 +248,12 @@ def _picture(path: Path, content: bytes) -> bytes | None:
 
 
 @pytest.mark.covers("FR-22")
-@pytest.mark.parametrize("name", FILES)
+@pytest.mark.parametrize("name", ALL)
 def test_each_change_of_a_good_file_is_harmless_or_found(
     name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     begin = time.monotonic()
-    path, good = tmp_path / "1", GoodFile(FILES[name])
+    path, good = tmp_path / "1", GoodFile(ALL[name])
     look = lost_parts.check
     first = next(iter(good.values))
     picture = _picture(path, good.changed(first, good.values[first]))
@@ -294,4 +295,4 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
 def test_each_exception_is_needed() -> None:
     """An old entry in the list could hide a new fault."""
     # Somebody can start the test for only one file. Then nobody can say it.
-    assert len(_spent) < len(FILES) or CAN_BE_GONE.keys() == _used
+    assert len(_spent) < len(ALL) or CAN_BE_GONE.keys() == _used

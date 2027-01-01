@@ -65,12 +65,14 @@ _LISTS = {
     "three": "number number number",
     "four": "number number number number",
     "six": "number number number number number number",
+    "nine": "number number number number number number number number number",
     "box": "number number number number",
     "matrix": "number number number number number number",
     "names": "name *",
     "pens": "pairs *",
     "pairs": "number *",
     "areas": "number *",
+    "threes": "number *",
     "ends": f"{_BOOL} {_BOOL}",
     "border": "number number number",
     "border4": "number number number numbers",
@@ -79,10 +81,11 @@ _LISTS = {
     "packings": "packing|null *",
     "contents": "content *",
     "functions": f"{_FUNCTION} *",
+    "transfers": f"{_FUNCTION} {_FUNCTION} {_FUNCTION} {_FUNCTION}",
     "modes": f"{_MODE} *",
     "changes": "whole|name|/ *",
     "widths": "number|numbers *",
-    "heights": "number|numbers *",
+    "heights": "number|threes *",
     "options": "text|option *",
     "option": "text text",
     "inner": "inside",
@@ -91,8 +94,8 @@ _LISTS = {
     "ink": f"/Separation name {PLAIN_SPACE} {_FUNCTION}",
     "inks": f"/DeviceN names {PLAIN_SPACE} {_FUNCTION}",
     "inks5": f"/DeviceN names {PLAIN_SPACE} {_FUNCTION} any",
-    "calgray": "/CalGray measured",
-    "calrgb": "/CalRGB measured",
+    "calgray": "/CalGray greys",
+    "calrgb": "/CalRGB mixed",
     "lab": "/Lab measured",
     "gray1": "/DeviceGray",
     "rgb1": "/DeviceRGB",
@@ -101,25 +104,25 @@ _LISTS = {
     "pattern2": f"/Pattern {SPACE}",
 }
 
-# PDFium does not draw with these: words for other programs and for people, for print, for the text
-# without the picture (ToUnicode), and sizes that it finds itself. "OC" is a layer: part 05 names it.
+# PDFium does not draw with these: words for other programs and for people, for print, and sizes that
+# it finds itself. "OC" is a layer: part 05 names it.
 _NOT_DRAWN = _words(
     "Metadata PieceInfo StructParent StructParents LastModified ID AF Lang Measure PtData OC Name OPI"
-    " ToUnicode Length1 Length2 Length3 ProcSet ProcSets Properties Intent RI"
+    " Length1 Length2 Length3 ProcSet ProcSets Properties Intent RI"
     # Words of single programs without a sign in them.
     " ITXT WinCharSet BBType Private OutputBin OneVisionPageColorsInfo TrnCustomData HideInf Page"
     " Bezier Embed ResName Src LMTXRegistry"
 )
-# A note has far more of them: who wrote it, what a click does, and values that lost_notes looks at.
+# A note has far more of them: who wrote it, what a click does, and lists that lost_notes looks at.
 _OF_NOTE = _words(
     "A AA Parent P Popup TU TM NM M Contents RC Subj CreationDate IRT RT IT H Dest PA Open State"
-    " StateModel Sy FS Sound Movie Mix MK DS DV TI I Kids Lock SV DR BE RD CL LE L"
+    " StateModel Sy FS Sound Movie Mix DS DV Kids Lock SV DR BE RD CL LE L"
     " Vertices LL LLE LLO Cap CO CP Rotate FixedPrint RichMediaContent RichMediaSettings"
     " OverlayText Repeat RO ExData 3DD 3DV 3DA 3DI 3DB FontName Rotation"
 )
 _FIELD = (
-    "FT=/Tx|/Ch|/Btn|/Sig T=text V=text|name|/|list|dict|stream|number|true|false DA=text|name Ff=whole"
-    " MaxLen=number Q=0|1|2 Opt=options"
+    "FT=/Tx|/Ch|/Btn|/Sig T=text V=text|name|/|list|dict|stream|number|true|false DA=text Ff=whole"
+    " MaxLen=number Q=0|1|2 Opt=options TI=whole I=numbers"
 )
 # Private words of a program have such a sign: /PTEX.FileName, /pdftk_PageNum. No word of PDF has one.
 _PRIVATE = re.compile(rb"/[^._:]*[._:].*", re.DOTALL)
@@ -157,17 +160,17 @@ _TABLES = {
     "letter": "stream",
     "state": "Type=/ExtGState LW=number LC=0|1|2 LJ=0|1|2 ML=number D=dash"
     f" CA=number ca=number AIS={_BOOL} TK={_BOOL} BM={_MODE}|modes SMask=/None|cover"
-    f" TR=/Identity|{_FUNCTION}|functions TR2=/Identity|/Default|{_FUNCTION}|functions OP={_BOOL} op={_BOOL} OPM=0|1"
+    f" TR=/Identity|{_FUNCTION}|transfers TR2=/Identity|/Default|{_FUNCTION}|transfers OP={_BOOL} op={_BOOL} OPM=0|1"
     " BG=any BG2=any UCR=any UCR2=any HT=any FL=any SM=any SA=any",
     "cover": f"Type=/Mask S!=/Luminosity|/Alpha G!=stream BC=numbers TR=/Identity|{_FUNCTION}",
     # Fonts.
     "simple": "Type=/Font Subtype!=/Type1|/MMType1|/TrueType BaseFont!=name|text FirstChar=whole"
-    f" LastChar=whole Widths=numbers Encoding={_LETTERS} FontDescriptor=look",
+    f" LastChar=whole Widths=numbers Encoding={_LETTERS} FontDescriptor=look ToUnicode=unicode",
     "drawn": "Type=/Font Subtype!=/Type3 FontBBox!=four FontMatrix!=matrix FirstChar!=whole"
     " LastChar!=whole Widths!=numbers Encoding!=letters CharProcs!=dict Resources=lists"
-    " FontDescriptor=look BaseFont=name CIDToGIDMap=any",
+    " FontDescriptor=look BaseFont=name CIDToGIDMap=any ToUnicode=any",  # its letters are drawings
     "composed": f"Type=/Font Subtype!=/Type0 BaseFont!=name|text Encoding!={_MAP}|map"
-    " DescendantFonts!=inner",
+    " DescendantFonts!=inner ToUnicode=unicode",
     "inside": "Type=/Font Subtype!=/CIDFontType0|/CIDFontType2 BaseFont!=name|text CIDSystemInfo!=system"
     " FontDescriptor!=look DW=number W=widths DW2=two W2=heights CIDToGIDMap=/Identity|data"
     " FontInfo=any",
@@ -179,10 +182,13 @@ _TABLES = {
     "letters": "Type=/Encoding BaseEncoding=/WinAnsiEncoding|/MacRomanEncoding|/MacExpertEncoding"
     "|/StandardEncoding Differences=changes",
     "map": "stream Type=/CMap CMapName=name CIDSystemInfo=system WMode=0|1",
+    "unicode": "stream Type=/CMap CMapName=name CIDSystemInfo=system WMode=0|1 UseCMap=any",
     "system": "Registry!=text Ordering!=text Supplement!=whole",
     # Colours.
     "profile": f"stream N!=1|3|4 Alternate={SPACE} Range=pairs",
-    "measured": "WhitePoint!=three BlackPoint=three Gamma=number|three Matrix=numbers Range=four",
+    "greys": "WhitePoint!=three BlackPoint=three Gamma=number",
+    "mixed": "WhitePoint!=three BlackPoint=three Gamma=three Matrix=nine",
+    "measured": "WhitePoint!=three BlackPoint=three Range=four",
     "sampled": "stream Type=/Function FunctionType!=0 Domain!=pairs Range!=pairs Size!=numbers"
     " BitsPerSample!=1|2|4|8|12|16|24|32 Order=1|3 Encode=numbers Decode=numbers",
     "power": "Type=/Function FunctionType!=2 Domain!=two N!=here C0!=numbers C1!=numbers Range=pairs",
@@ -204,9 +210,13 @@ _TABLES = {
     "note": "Type=/Annot Subtype!=name Rect=four F=whole AS=name CA=number C=none|one|three|four"
     " IC=none|one|three|four"
     f" ca=number BM={_MODE} BS=line Border=border|border4 InkList=pens"
-    f" QuadPoints=areas AP=dict {_FIELD} " + " ".join(f"{one}=any" for one in _OF_NOTE),
+    f" QuadPoints=areas AP=dict MK=marks {_FIELD} " + " ".join(f"{one}=any" for one in _OF_NOTE),
     # A list above a field. It can hold the words of the field.
     "field": f"{_FIELD} " + " ".join(f"{one}=any" for one in _OF_NOTE),
+    # What PDFium makes the look of a field with.
+    "marks": "R=0|90|180|270|360 BC=none|one|three|four BG=none|one|three|four CA=text"
+    " RC=text AC=text I=stream RI=stream IX=stream IF=fit TP=whole",
+    "fit": f"SW=name S=name A=two FB={_BOOL}",
     "line": "Type=/Border Subtype=any W=number S=name D=numbers",
 }
 
@@ -237,8 +247,9 @@ _ORDERS = {
     "heights": re.compile("(nl|nnnnn)*"),
     "changes": re.compile("(na+)*"),
 }
-# Two limits, or the two numbers of a place. An area has four places.
-_PARTS = {"pairs": 2, "areas": 8}
+# Two limits, or the two numbers of a place. An area has four places. A letter in a line from top to
+# bottom has its height and its place.
+_PARTS = {"pairs": 2, "areas": 8, "threes": 3}
 # A function can join others, and these again others.
 _MAX_JOINED = 9
 # Bytes of a table of colours. Some programs write more than they need.
@@ -246,7 +257,7 @@ _MAX_TABLE = 65_536
 # PDFium takes no more functions for one gradient.
 _MAX_FUNCTIONS = 4
 # The caller unpacks these itself: it needs what is inside.
-_OF_CALLER = frozenset(["form", "tile", "letter", "picture"])
+_OF_CALLER = frozenset(["form", "tile", "letter", "picture", "unicode"])
 _COLOURS = {
     b"/DeviceGray": 1,
     b"/CalGray": 1,
@@ -317,8 +328,9 @@ def _inside(copy: PdfCopy, value: Value, shape: str) -> list[tuple[Value, str]]:
     found = copy.get(value)
     for name in shape.split("|"):
         if isinstance(found, bytes):
-            # PDFium does not follow each reference to a name. So a name stands in its place.
-            is_odd = isinstance(value, Ref) and (found[:1] == b"/" or name == "here")
+            # PDFium does not follow each reference to a name, or to a "true" in a list. So they stand
+            # in their place.
+            is_odd = isinstance(value, Ref) and (found[:1] in (b"/", b"t", b"f") or name == "here")
             good = _PLAIN[name].fullmatch(found) if name in _PLAIN else name.encode() == found
             if good and not is_odd:
                 return []
@@ -392,6 +404,8 @@ def _check_gradient(copy: PdfCopy, words: dict[bytes, Value]) -> None:
             raise Broken
         if copy.get(copy.items(words[b"/ColorSpace"])[0]) == b"/Indexed":
             raise Broken
+    if len(copy.items(words.get(b"/Background"))) != (many if b"/Background" in words else 0):
+        raise Broken
     # Two places and each colour have their limits.
     limits = 6 if function is not None else 4 + 2 * many
     if b"/Decode" in words and len(copy.items(words[b"/Decode"])) != limits:
@@ -410,6 +424,8 @@ def _in_table(
     sizes = {key: len(copy.items(words[key])) for key in _SAME_SIZE.get(name, ()) if key in words}
     if b"/ColorSpace" in words and b"/ShadingType" in words:
         _check_gradient(copy, words)
+    if name in _CHECKS:
+        _CHECKS[name](copy, words)
     if name == "drawn" and _lacks_a_letter(copy, words):
         raise Broken
     if name == "joined":
@@ -422,6 +438,36 @@ def _in_table(
     if strange or needed - words.keys() or _is_uneven(name, sizes):
         raise Broken
     return [(one, rows.get(key, "any")) for key, one in words.items()]
+
+
+def _check_matte(copy: PdfCopy, words: dict[bytes, Value]) -> None:
+    """The colour that is mixed into the picture already. PDFium leaves out one of another length."""
+    mask = words.get(b"/SMask")
+    matte = copy.words(mask).get(b"/Matte") if copy.is_stream(mask) else None
+    if matte is not None and len(copy.items(matte)) != colours(copy, words.get(b"/ColorSpace")):
+        raise Broken
+
+
+def _check_transfer(copy: PdfCopy, words: dict[bytes, Value]) -> None:
+    """A function that changes each colour alone takes one number and gives one."""
+    every = [one for name in (b"/TR", b"/TR2") for one in copy.items(words.get(name))]
+    if any(_sizes(copy, one) != (2, 1) for one in every if isinstance(copy.get(one), dict)):
+        raise Broken
+
+
+def _check_cover(copy: PdfCopy, words: dict[bytes, Value]) -> None:
+    """The colour behind a mask is one of its group. PDFium takes black for a colour of another kind."""
+    _check_transfer(copy, words)
+    if b"/BC" in words:
+        group = copy.words(copy.words(words.get(b"/G")).get(b"/Group"))
+        space = group.get(b"/CS")
+        kind = copy.get((copy.items(space) or [None])[0])
+        if kind not in _BEHIND or len(copy.items(words[b"/BC"])) != colours(copy, space):
+            raise Broken
+
+
+_BEHIND = (b"/DeviceGray", b"/DeviceRGB", b"/DeviceCMYK", b"/CalGray", b"/CalRGB", b"/ICCBased")
+_CHECKS = {"picture": _check_matte, "state": _check_transfer, "cover": _check_cover}
 
 
 # Lists that belong together: one is cut when they do not have the same size.

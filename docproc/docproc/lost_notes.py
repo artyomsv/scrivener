@@ -6,7 +6,7 @@ PDFium makes the look of some of them itself. What it then leaves out or cuts is
 from collections.abc import Iterator
 
 from docproc import pdf_shapes
-from docproc.pdf_copy import Broken, PdfCopy, Value, signs
+from docproc.pdf_copy import Broken, PdfCopy, Value, names_in, signs
 
 # PDFium makes a look for these, but only when the note says nothing about one. Some need their lines.
 _GETS_A_LOOK: dict[Value, bytes] = {
@@ -26,29 +26,34 @@ _CAN_BE_EMPTY = frozenset(
 # The bits of a note that nobody sees on a screen.
 _HIDDEN = 2 | 32
 _INVISIBLE = 1
+# The bit of a list that shows only its value.
+_CLOSED_LIST = 1 << 17
 # PDFium looks no further up for the words of a field.
 _MAX_ABOVE = 32
 _NOTHING: tuple[Value, ...] = (None, b"null", b"(", b"<>", b"/", b"/Off", [])
 _OFF = b"/Off"
+# PDFium takes Helvetica for a font that no list has. Some programs that fill in forms rely on this.
+HELVETICA = frozenset([b"/Helv", b"/Helvetica"])
 _TYPED = (b"/Contents", b"/RC")
 # PDFium writes this into a note when it made the look itself.
 _MADE = b"/PDFIUM_HasGeneratedAP"
 
 
-def look_of(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
-    """The look that shows, or None when there is nothing to see. Broken: something would be missing.
+def look_of(copy: PdfCopy, note: dict[bytes, Value]) -> tuple[Value, Value]:
+    """The look that shows, and the font with which PDFium writes the value of a field.
+
+    None: there is nothing to see, or no value. Broken: something would be missing.
 
     pdf_shapes has seen the note before.
     """
     flags, kind = copy.number(note.get(b"/F", b"0")), note[b"/Subtype"]
     if flags & _HIDDEN:
-        return None
+        return None, None
+    font = _font_of_value(copy, note) if kind == b"/Widget" else None
     look = copy.words(note.get(b"/AP")).get(b"/N")
     # PDFium does not know where to draw it.
     if b"/Rect" not in note and kind not in _CAN_BE_EMPTY - {b"/Widget", b"/FreeText"}:
         raise Broken
-    if kind == b"/Widget":
-        _check_value(copy, note)
     if (_MADE in note or not copy.is_stream(look)) and (
         # PDFium makes the look of a typed text only in some files, and leaves out letters.
         (kind == b"/FreeText" and any(_is_value(copy, note.get(one)) for one in _TYPED))
@@ -63,12 +68,12 @@ def look_of(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
             is_made = kind in _GETS_A_LOOK and look is None
             if state != _OFF or not (is_made or kind in _CAN_BE_EMPTY):
                 raise Broken
-            return None
+            return None, font
         look = looks[state]
     # PDFium leaves out a field of the form with this bit. The bit is for notes of an unknown kind.
     if kind == b"/Widget" and flags & _INVISIBLE:
         raise Broken
-    return look
+    return look, font
 
 
 def _state(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
@@ -83,7 +88,7 @@ def _state(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
     return note.get(b"/AS", _OFF)
 
 
-def _check_value(copy: PdfCopy, field: dict[bytes, Value]) -> None:
+def _font_of_value(copy: PdfCopy, field: dict[bytes, Value]) -> Value:
     """In its own look PDFium cuts a long text, and shows no number and no name.
 
     The copy does not say who made the look. So this counts for each field.
@@ -94,35 +99,58 @@ def _check_value(copy: PdfCopy, field: dict[bytes, Value]) -> None:
     if kind is None:
         raise Broken
     value = _of_field(copy, field, b"/V")
-    if not _is_value(copy, value):
-        return
+    # A list shows all that a person can choose, also without a value.
+    is_list = kind == b"/Ch" and _of_field(copy, field, b"/Opt") is not None
+    has_text = is_list or _is_value(copy, value)
     # PDFium finds a field by its name.
-    if _of_field(copy, field, b"/T") is None:
+    if (has_text or b"/MK" in field) and _of_field(copy, field, b"/T") is None:
         raise Broken
-    if kind not in (b"/Tx", b"/Ch"):
-        return
-    # With this it writes the value.
-    form = copy.words(copy.words(copy.end[b"/Root"]).get(b"/AcroForm"))
-    if _of_field(copy, field, b"/DA") is None and b"/DA" not in form:
-        raise Broken
+    if not has_text or kind not in (b"/Tx", b"/Ch"):
+        return None
     for one in copy.items(value) if kind == b"/Ch" else [value]:
         found = copy.get(one)
         if found is None or copy.is_stream(one):
             continue
         if not isinstance(found, bytes) or found[:1] not in (b"(", b"<"):
             raise Broken
+    if kind == b"/Ch":
+        _check_choice(copy, field, value)
     most = copy.decimal(_of_field(copy, field, b"/MaxLen")) if kind == b"/Tx" else 0
-    if 0 < most < _length(copy, value):
+    if 0 < most < len(_letters(copy, value)):
+        raise Broken
+    return _font_of_field(copy, field)
+
+
+def _font_of_field(copy: PdfCopy, field: dict[bytes, Value]) -> Value:
+    """PDFium writes the value with the font that "/DA" names, or with another one and says nothing."""
+    form = copy.words(copy.words(copy.end[b"/Root"]).get(b"/AcroForm"))
+    words = _of_field(copy, field, b"/DA")
+    names = names_in(signs(copy.get(form.get(b"/DA") if words is None else words)))[1][b"/Font"]
+    fonts = copy.words(copy.words(form.get(b"/DR")).get(b"/Font"))
+    if len(names) != 1 or names - fonts.keys() - HELVETICA:
+        raise Broken
+    return fonts.get(names.pop())
+
+
+def _check_choice(copy: PdfCopy, field: dict[bytes, Value], value: Value) -> None:
+    """An open list shows a value only when it has it."""
+    if int(copy.decimal(_of_field(copy, field, b"/Ff"))) & _CLOSED_LIST or not _is_value(
+        copy, value
+    ):
+        return
+    every = [copy.items(one) for one in copy.items(_of_field(copy, field, b"/Opt"))]
+    there = {_letters(copy, text) for one in every for text in one}
+    if not {_letters(copy, one) for one in copy.items(value)} <= there:
         raise Broken
 
 
-def _length(copy: PdfCopy, text: Value) -> int:
+def _letters(copy: PdfCopy, text: Value) -> str:
     """The letters of a text, in the form in which PDFium writes it."""
     value = copy.get(text)
     if isinstance(value, dict):
         raise Broken  # A text in a stream is not read, so nobody can say if it is cut.
     if not isinstance(value, bytes):
-        return 0
+        return ""
     data = signs(value)
     for sign, code in (
         (b"\xfe\xff", "utf-16-be"),
@@ -130,8 +158,8 @@ def _length(copy: PdfCopy, text: Value) -> int:
         (b"\xef\xbb\xbf", "utf-8"),
     ):
         if data.startswith(sign):
-            return len(data[len(sign) :].decode(code, "replace"))
-    return len(data)
+            return data[len(sign) :].decode(code, "replace")
+    return data.decode("latin-1")
 
 
 def _of_field(copy: PdfCopy, field: dict[bytes, Value], name: bytes) -> Value:
