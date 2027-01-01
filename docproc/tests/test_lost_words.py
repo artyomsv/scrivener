@@ -111,6 +111,10 @@ def test_a_state_changes_each_colour_by_a_function_with_one_number(name: str) ->
     one = "21 0 R"
     check(page(one), page("22 0 R"), page(f"[{one}]"), page(f"[{one} {one}]"))
     check(page(f"[{one} {one} {one} {one}]"), page("[22 0 R 22 0 R 22 0 R 22 0 R]"))
+    for at in range(4):  # one wrong function of four
+        four = [one] * 4
+        four[at] = "22 0 R"
+        assert not is_shown(page(f"[{' '.join(four)}]"))
     assert not is_shown(page("23 0 R"))
     assert not is_shown(page(f"[{one} {one} {one}]"))  # the fourth one is lost
 
@@ -234,6 +238,16 @@ def test_the_font_of_a_value_must_be_there() -> None:
     names = b"/DR << /Font << /F 3 0 R >> >>"
     lost = (b"/F null", b"/F 99 0 R", b"/TEST 3 0 R", b"")
     check(page, *(page.replace(names, b"/DR << /Font << %s >> >>" % one) for one in lost))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_value_in_helvetica_needs_no_list() -> None:
+    """Some programs only write its name. PDFium takes the right font."""
+    value = "/FT /Tx /V (1234) /DA"
+    for name in ("Helv", "Helvetica"):
+        picture, is_good = seen(fields(f"{value} (/{name} 40 Tf 0 g)", font="Courier"))
+        assert picture == seen(fields(f"{value} (/F 40 Tf 0 g)"))[0]
+        assert is_good
 
 
 @pytest.mark.covers("FR-22")

@@ -186,7 +186,7 @@ WORDS: dict[str, bytes] = {
     "state with lines": in_state(
         "/LW 20 /LJ 1 /LC 1 /ML 3 /CA 0.5 /ca 0.5 /D [[40 30] 5] /AIS false /TK true /OP true /op false"
         " /OPM 1 /BM [/Multiply /Normal]",
-        b"20 20 300 300 re S 1 0 0 rg 100 100 300 300 re B",
+        b"20 20 300 300 re S 1 0 0 rg 100 100 300 300 re B " + NUMBER,
     ),
     "gradient in a frame, along a line": gradient(
         "/ShadingType 2 /Coords [200 0 400 0] /Domain [0 1] /Extend [true false]",

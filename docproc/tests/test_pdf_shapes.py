@@ -106,6 +106,8 @@ LISTS: list[tuple[str, bytes, bytes]] = [
     ("nine", b"[1 0 0 0 1 0 0 0 1]", b"[1 0 0 0 1 0 0 0]"),
     ("transfers", b"[%s]" % b" ".join([POWER] * 4), b"[%s]" % b" ".join([POWER] * 3)),
     ("marks", b"<< /R 90 /BG [1 1 1] >>", b"<< /R 90 /BG [1 1] >>"),
+    ("marks", b"<< /R 90 >>", b"<< /R 45 >>"),
+    ("field", b"<< /DA (/TEST 9 Tf) >>", b"<< /DA /TEST >>"),
     ("fit", b"<< /SW /A /A [0.5 0.5] >>", b"<< /SW /A /A [0.5] >>"),
     ("pairs", b"[0 1 0 1]", b"[0 1 0]"),
     ("indexed", b"[/Indexed /DeviceGray 1 <00FF>]", b"[/Indexed /DeviceGray 1]"),

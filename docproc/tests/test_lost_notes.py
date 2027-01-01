@@ -91,7 +91,9 @@ def test_a_value_that_pdfium_cuts_is_found(value: str, most: str, more: str, goo
 
 
 @pytest.mark.covers("FR-22")
-@pytest.mark.parametrize("words", [f"{TYPED} /V (1234)", "/FT /Btn /T (TEST) /MK << /BG [0] >>"])
+@pytest.mark.parametrize(
+    "words", [f"{TYPED} /V (1234)", "/FT /Btn /Ff 65536 /T (TEST) /MK << /BG [0] >>"]
+)
 def test_without_a_form_pdfium_makes_no_look(words: str) -> None:
     """Files that somebody has split often have no form."""
     dark, shown = drawn(noted(f"/Subtype /Widget {words}", 13))
