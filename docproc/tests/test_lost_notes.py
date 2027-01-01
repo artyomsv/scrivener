@@ -171,7 +171,7 @@ def test_a_ticked_box_without_a_state_is_not_sure(value: str) -> None:
 
 @pytest.mark.covers("FR-22")
 def test_a_field_with_the_bit_for_unknown_notes_is_found() -> None:
-    """PDFium leaves it out, and other readers show it. For other notes the bit does nothing."""
+    """PDFium leaves out a field of the form. For other notes the bit does nothing."""
     words = f"/Subtype /Widget {TYPED} /V (1234) /AP << /N 11 0 R >>"
     assert drawn(noted(f"{words} /F 4", 13))[1]
     assert drawn(noted(f"{words} /F 5", 13)) == (0, False)
