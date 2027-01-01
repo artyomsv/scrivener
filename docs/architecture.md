@@ -367,7 +367,7 @@ Rules:
 
 - File and text sizes are padded ([Padmé](https://arxiv.org/pdf/1806.03160), max about 12% more) before encryption, and only the padded size is readable. The number of documents and of versions stays readable.
 - S3 object names are random IDs.
-- The files of the delete list are readable too, for 40 days: vault ID, target type and ID, time. Only the entry of a deleted account without a vault holds the `sub`, in the place of the vault ID.
+- The files of the delete list are readable too, for 40 days: vault ID, target type and ID, time. Only the entry of a deleted account holds the `sub` too. It is a random ID. It leads to a person only with Keycloak, or with a backup of it from before the deletion.
 - Each locked record has a readable format version, which is also in its check data (NFR-56).
 
 ## 4.10 Where it runs
@@ -433,11 +433,11 @@ Small steps. Each step lists its requirements and one done check in its GitHub i
 Deleting an account (FR-16), in this order. Each step can be repeated:
 
 1. Mark the account as closing, end sessions and jobs.
-2. Delete all locked copies of the vault key and all locked data keys. Directly after it, write the vault ID to the delete list.
+2. Delete all locked copies of the vault key and all locked data keys. Directly after it, write the `sub` and the vault ID to the delete list.
 3. Delete the S3 objects with all their versions, then all rows.
 4. Delete the Keycloak user, and the link between the user and the random log ID.
 5. Delete the task.
 
-**Delete list:** it is stored outside the database backup: vault ID, record or method ID, time; for 40 days (T). A user without a vault has no vault ID, so this one entry holds the `sub`. After a restore it is applied before any login. If an unlock method was replaced after the backup, the old one is refused, and the key change runs again at the next unlock with the other method. The user then makes the missing method new. The restore test proves this.
+**Delete list:** it is stored outside the database backup: vault ID, record or method ID, time; for 40 days (T). The entry of an account also holds the `sub`: a backup can be older than the vault, and then only the `sub` finds the account. After a restore it is applied before any login. If an unlock method was replaced after the backup, the old one is refused, and the key change runs again at the next unlock with the other method. The user then makes the missing method new. The restore test proves this.
 
 Deleting one document deletes its data keys and rows first, then writes its entry in the delete list, then deletes the file. So a restore does not bring it back while the file waits. The original file of a split scan stays until the last of its documents is deleted.

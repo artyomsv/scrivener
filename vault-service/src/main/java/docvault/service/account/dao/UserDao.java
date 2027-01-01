@@ -37,6 +37,9 @@ public class UserDao {
              WHERE sub = current_setting('docvault.sub') FOR UPDATE
             """;
 
+    private static final String DELETE =
+            "DELETE FROM vault.app_user WHERE sub = current_setting('docvault.sub')";
+
     private static final String SET_STATE =
             """
             UPDATE vault.app_user SET state = ?, updated_at = now()
@@ -76,6 +79,11 @@ public class UserDao {
     /** Locks the row of the user until the transaction ends. Empty when there is none. */
     public Optional<UserState> hold(Tx tx) {
         return tx.one(HOLD, Binder.NONE, row -> UserState.valueOf(row.getString("state")));
+    }
+
+    /** Deletes the row of the user. A vault of this user would stop it. */
+    public void delete(Tx tx) {
+        tx.update(DELETE, Binder.NONE);
     }
 
     /**

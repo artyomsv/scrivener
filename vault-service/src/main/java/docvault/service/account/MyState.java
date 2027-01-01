@@ -39,9 +39,19 @@ class MyState {
         this.limits = limits;
     }
 
-    /** It never makes a session longer. */
-    Me of(Login login) {
-        Users.Stored stored = users.readOrCreate();
+    /**
+     * It never makes a session longer. Empty for an old login of a deleted account, and then the
+     * browser loses this login.
+     */
+    Optional<Me> of(Login login) {
+        Optional<Users.Stored> stored = users.readOrCreate();
+        if (stored.isEmpty()) {
+            LoginCookies.delete(request.getCurrent());
+        }
+        return stored.map(user -> of(login, user));
+    }
+
+    private Me of(Login login, Users.Stored stored) {
         Optional<SessionEnds> ends = sessions.ends(request.getCurrent(), login);
         AppState state = stored.appState();
         return new Me(

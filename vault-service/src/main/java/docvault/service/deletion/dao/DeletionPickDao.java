@@ -44,7 +44,7 @@ public class DeletionPickDao {
                 DeletionPickDao::read);
     }
 
-    private static TaskRow read(ResultSet row) throws SQLException {
+    static TaskRow read(ResultSet row) throws SQLException {
         return new TaskRow(
                 row.getObject("id", UUID.class),
                 row.getString("sub"),

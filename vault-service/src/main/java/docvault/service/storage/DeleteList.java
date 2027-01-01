@@ -19,6 +19,13 @@ public interface DeleteList {
     void add(LocalDate day, UUID name, byte[] entry);
 
     /**
+     * The entry as S3 has it now. Empty when the file is not there.
+     *
+     * @throws ObjectStoreException when S3 gave no clear answer
+     */
+    Optional<byte[]> read(LocalDate day, UUID name);
+
+    /**
      * The next files of the days before this one, the oldest ones first and not more than max. A
      * file whose name has another form is never in the answer. An empty list is the end.
      */
