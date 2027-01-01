@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -155,13 +156,26 @@ final class SamePaper {
 
     /** An allowance is for a child: the name of the parent who gets it does not say for which. */
     static boolean isTwiceOn(YearFacts facts, DocumentFact paper, String field) {
-        List<ValueFact> amounts = Paper.values(paper, field);
+        return isTwiceOn(facts, paper, Paper.values(paper, field));
+    }
+
+    /** The same for each field with an amount: one of them is enough to doubt the whole paper. */
+    static boolean isTwiceOn(YearFacts facts, DocumentFact paper) {
+        return paper.values().stream()
+                .filter(value -> value.type() == ValueType.MONEY)
+                .collect(Collectors.groupingBy(ValueFact::fieldId))
+                .values()
+                .stream()
+                .anyMatch(amounts -> isTwiceOn(facts, paper, amounts));
+    }
+
+    private static boolean isTwiceOn(YearFacts facts, DocumentFact paper, List<ValueFact> amounts) {
         boolean isWithoutChild =
                 amounts.size() > 1
                         && PaperPart.isOf(paper, "family_allowance")
                         && !amounts.stream()
                                 .allMatch(value -> PaperValues.isOfAChild(value, facts));
-        return isWithoutChild || isTwiceOn(paper, field);
+        return isWithoutChild || !haveOwnNames(amounts);
     }
 
     /**
