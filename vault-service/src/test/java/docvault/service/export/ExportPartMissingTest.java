@@ -66,7 +66,7 @@ class ExportPartMissingTest extends PartWork {
         UUID export = planned(small(ReadingState.BLOCKED), small());
 
         assertMissing(export, "\"TEST-letter.pdf\";\"virus_found\"");
-        assertEquals(1, files.opened());
+        assertEquals(1, keys.all(), "the blocked file has no open key");
     }
 
     @Test

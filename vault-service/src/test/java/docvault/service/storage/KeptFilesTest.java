@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.crypto.KeyBytes;
+import docvault.service.db.Binder;
 import docvault.service.storage.TestFiles.Owner;
 import docvault.service.storage.dao.ObjectPurgeDao;
 import docvault.service.storage.dao.StoredObjectDao;
@@ -28,6 +29,9 @@ import org.junit.jupiter.api.Test;
 class KeptFilesTest {
 
     private static final int SIZE = 2_500_000;
+
+    private static final String NEW_VAULT_KEY = "UPDATE vault.vault SET epoch = epoch + 1";
+    private static final String NEW_DATA_KEY = "UPDATE vault.data_key SET epoch = epoch + 1";
 
     private final TestFiles test = new TestFiles();
     private final List<KeyBytes> keys = new ArrayList<>();
@@ -98,9 +102,18 @@ class KeptFilesTest {
     /** A key change came after this vault was opened. The file is whole. */
     @Test
     void aNewerVaultKeyIsNoDamagedFile() {
-        test.memory.change(owner.vault(), "UPDATE vault.data_key SET epoch = epoch + 1");
-
-        assertRefused(ErrorCode.VAULT_LOCKED, () -> keep(List.of(file)));
+        assertRefused(
+                ErrorCode.VAULT_LOCKED,
+                () ->
+                        test.memory.vaults.withVault(
+                                owner.vault().id(),
+                                owner.session(),
+                                (tx, ref, open) -> {
+                                    tx.update(NEW_VAULT_KEY, Binder.NONE);
+                                    assertEquals(1, tx.update(NEW_DATA_KEY, Binder.NONE));
+                                    files.keep(tx, ref, open, List.of(file), kept);
+                                    return true;
+                                }));
         assertTrue(kept.of(file).isEmpty());
     }
 
