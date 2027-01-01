@@ -12,7 +12,7 @@ import org.testcontainers.containers.Container.ExecResult;
  * out of pg_dump, so a change of all rows reaches no other test. The tables of part 02 that have no
  * migration yet are made from the text of the specification.
  */
-final class RestoredDatabase {
+public final class RestoredDatabase {
 
     static final Path SCRIPT = Path.of("../deploy/ops/after-restore.sql");
 
@@ -28,25 +28,35 @@ final class RestoredDatabase {
                     "vault.job_attempt",
                     "vault.mail_outbox");
 
-    private static final String COPY_SCHEMA =
+    /** The words after the name are options of pg_dump. */
+    private static final String COPY =
             """
             set -euo pipefail
             createdb -U postgres -T template0 "$1"
-            pg_dump -U postgres --schema-only docvault |
+            pg_dump -U postgres "${@:2}" docvault |
               psql -XAtq -v ON_ERROR_STOP=1 -U postgres -d "$1"
             """;
 
-    /** The user TEST-a has old rows of each kind. TEST-b never used the AI and has no vault. */
+    /**
+     * The user TEST-a has old rows of each kind. TEST-b never used the AI and has no vault. Both
+     * have asked for the deletion of the account, and the one of TEST-b runs.
+     */
     private static final String ROWS =
             """
-            TRUNCATE vault.app_user, vault.idempotency_key, vault.mail_outbox CASCADE;
+            TRUNCATE vault.app_user, vault.idempotency_key, vault.mail_outbox,
+                     vault.deletion_task, audit.access_log CASCADE;
             TRUNCATE ops.installation, ops.unknown_object;
             INSERT INTO ops.installation (garbage_without_row) VALUES (7);
             INSERT INTO ops.unknown_object VALUES (gen_random_uuid(), 'epoch');
-            INSERT INTO vault.app_user (sub, log_user_id)
-            SELECT sub, gen_random_uuid() FROM unnest(ARRAY['TEST-a', 'TEST-b']) AS sub;
+            INSERT INTO vault.app_user (sub, log_user_id, state)
+            SELECT sub, gen_random_uuid(), 'CLOSING' FROM unnest(ARRAY['TEST-a', 'TEST-b']) AS sub;
             INSERT INTO vault.vault (id, owner_sub)
             VALUES ('00000000-0000-4000-8000-000000000001', 'TEST-a');
+            INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, step, state, due_at)
+            SELECT gen_random_uuid(), t.sub, v.id, 'ACCOUNT', t.step, t.state, 'epoch'
+              FROM (VALUES ('TEST-a', 'NEW', 'PLANNED'), ('TEST-b', 'LOCKED_OUT', 'RUNNING'))
+                     AS t (sub, step, state)
+              LEFT JOIN vault.vault v ON v.owner_sub = t.sub;
             INSERT INTO vault.idempotency_key
             SELECT sub, sha256('TEST-key'), 'POST /api/test', sha256('TEST-body'),
                    gen_random_uuid(), now() + interval '1 day' FROM vault.app_user;
@@ -87,7 +97,7 @@ final class RestoredDatabase {
 
     static RestoredDatabase make(String name) throws IOException, InterruptedException {
         RestoredDatabase database = copy(name);
-        database.server.copyInside(Files.readString(SCRIPT), INSIDE);
+        database.addScript();
         for (String table : LATER) {
             if (database.ask("SELECT to_regclass('" + table + "') IS NULL").equals("t")) {
                 database.ask(SpecLists.createTable(table));
@@ -100,14 +110,37 @@ final class RestoredDatabase {
 
     /** Only the tables of the migrations, and no row. */
     static RestoredDatabase copy(String name) throws IOException, InterruptedException {
-        MigratedDatabase.prepare();
-        RestoredDatabase database = new RestoredDatabase(name);
-        good(database.server.inside("bash", "-c", COPY_SCHEMA, "bash", name));
+        return dump(name, "--schema-only");
+    }
+
+    /** With all rows of this moment, as a backup has them. */
+    public static RestoredDatabase withRows(String name) throws IOException, InterruptedException {
+        RestoredDatabase database = dump(name);
+        database.addScript();
         return database;
     }
 
+    private static RestoredDatabase dump(String name, String... options)
+            throws IOException, InterruptedException {
+        MigratedDatabase.prepare();
+        RestoredDatabase database = new RestoredDatabase(name);
+        Stream<String> start = Stream.of("bash", "-c", COPY, "bash", name);
+        String[] command = Stream.concat(start, Stream.of(options)).toArray(String[]::new);
+        good(database.server.inside(command));
+        return database;
+    }
+
+    private void addScript() throws IOException {
+        server.copyInside(Files.readString(SCRIPT), INSIDE);
+    }
+
+    /** The two roles of the service, here in this database. Close it before the drop. */
+    public OneConnection connect() {
+        return OneConnection.to(name);
+    }
+
     /** The answer of the superuser, who sees all rows. More than one value has "|" between. */
-    String ask(String sql) throws IOException, InterruptedException {
+    public String ask(String sql) throws IOException, InterruptedException {
         return good(psql(SUPERUSER, name, "-c", sql));
     }
 
@@ -117,7 +150,7 @@ final class RestoredDatabase {
     }
 
     /** The words are options of psql, for example "-v" and "ai_cost=0.01". */
-    ExecResult runScript(String... options) throws IOException, InterruptedException {
+    public ExecResult runScript(String... options) throws IOException, InterruptedException {
         return runScriptAs(SUPERUSER, name, options);
     }
 
@@ -128,7 +161,7 @@ final class RestoredDatabase {
         return psql(role, database, words);
     }
 
-    void drop() throws IOException, InterruptedException {
+    public void drop() throws IOException, InterruptedException {
         good(server.inside("dropdb", "-U", SUPERUSER, name));
     }
 
