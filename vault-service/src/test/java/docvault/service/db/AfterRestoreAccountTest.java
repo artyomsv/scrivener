@@ -126,9 +126,11 @@ class AfterRestoreAccountTest {
         assertTakenBack(2);
 
         assertEquals(
-                "TEST-a" + CANCELLED
+                "TEST-a"
+                        + CANCELLED
                         + ", TEST-b CLOSING t ACCOUNT NEW RUNNING"
-                        + ", TEST-c" + CANCELLED
+                        + ", TEST-c"
+                        + CANCELLED
                         + ", TEST-d ACTIVE t UPLOAD NEW PLANNED",
                 database.ask(USERS));
         String rows = database.ask(AllRows.ALL);

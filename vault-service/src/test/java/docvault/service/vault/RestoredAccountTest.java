@@ -172,8 +172,7 @@ class RestoredAccountTest {
     }
 
     private List<String> texts(String sql) {
-        return restored.asUser(
-                user.sub, tx -> tx.list(sql, Binder.NONE, row -> row.getString(1)));
+        return restored.asUser(user.sub, tx -> tx.list(sql, Binder.NONE, row -> row.getString(1)));
     }
 
     private List<StoredRow> rows(OneConnection connection) {
