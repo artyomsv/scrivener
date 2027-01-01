@@ -10,7 +10,7 @@ import { endPageLock, lockedPage } from "../session/lockedPage";
 import { openPeriod } from "../session/openPeriod";
 import { dropLockReason, readLockReason } from "../session/returnPath";
 import { listenForLocks } from "./pageLockEvents";
-import { noteNewSession } from "./newSession";
+import { newSessionWait, noteNewSession } from "./newSession";
 import { meQuery } from "./startQueries";
 import { watchActivity } from "./watchActivity";
 import { watchServer } from "./watchServer";
@@ -31,6 +31,8 @@ let isAway: boolean;
 let wait: Promise<unknown>;
 /** Overrides what the ends say. */
 let state: Me["appState"] | undefined;
+/** The next answers of GET /api/me. They come before the one of `state`. */
+let nextStates: Me["appState"][];
 let asked: string[];
 let ends: (() => void)[];
 let begin: number;
@@ -39,14 +41,14 @@ function serverTime(): number {
   return START + performance.now() - begin;
 }
 
-function user(): Me {
+function user(answered = state): Me {
   const isOpen = serverTime() < Math.min(idleEnd, totalEnd);
-  const appState = state ?? (isOpen ? "OPEN" : "LOCKED");
+  const appState = answered ?? (isOpen ? "OPEN" : "LOCKED");
   return {
     appState,
     roles: [],
     version: "TEST",
-    ...(appState === "OPEN" && {
+    ...(["OPEN", "SETUP"].includes(appState) && {
       idleEndsAt: new Date(START + idleEnd).toISOString(),
       totalEndsAt: new Date(START + totalEnd).toISOString(),
     }),
@@ -57,7 +59,7 @@ function user(): Me {
 }
 
 function answerOf(path: string): object {
-  if (path === "/api/me") return user();
+  if (path === "/api/me") return user(nextStates.shift() ?? state);
   if (path === "/api/vault/activity") {
     idleEnd = serverTime() - START + 15 * MINUTE;
     return user();
@@ -124,6 +126,7 @@ beforeEach(() => {
   isAway = false;
   wait = Promise.resolve();
   state = undefined;
+  nextStates = [];
   asked = [];
   vi.stubGlobal("fetch", async (address: string) => {
     const path = address.split("?")[0] ?? "";
@@ -307,6 +310,8 @@ it("a poll that says LOCKED empties the page and tells the other tabs", async ()
   state = "LOCKED";
   await pass(15_000);
   expect(lockedPage().isLocked).toBe(true);
+  // Before it tells the others, the page asks once more.
+  await pass(1_000);
   // The time was not over, so it is not the reason.
   expect(readLockReason()).toBeNull();
   expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
@@ -315,6 +320,66 @@ it("a poll that says LOCKED empties the page and tells the other tabs", async ()
     expect(heard).toHaveBeenCalledWith({ type: "locked" });
   });
   otherTab.close();
+});
+
+/** What another tab hears. */
+function hearAsOtherTab(): { heard: unknown[]; end: () => void } {
+  const heard: unknown[] = [];
+  const otherTab = new BroadcastChannel("docvault");
+  otherTab.onmessage = ({ data }: MessageEvent<unknown>) => {
+    heard.push(data);
+  };
+  return {
+    heard,
+    end: () => {
+      otherTab.close();
+    },
+  };
+}
+
+it.each([
+  ["a poll", () => pass(15_000)],
+  [
+    "GET /api/me",
+    () => {
+      void client.invalidateQueries({ queryKey: meQuery.queryKey });
+      return pass(0);
+    },
+  ],
+])(
+  "%s says SETUP after another login: the page is empty, and the other tabs hear it after the question",
+  async (_name, hear) => {
+    await open();
+    const { heard, end } = hearAsOtherTab();
+    state = "SETUP";
+    await hear();
+    expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
+    await pass(1_000);
+    vi.useRealTimers();
+    await vi.waitFor(() => {
+      expect(heard).toEqual([{ type: "locked" }]);
+    });
+    end();
+  },
+);
+
+it("a real lock directly after the answer OPEN of the question: the other tabs hear it", async () => {
+  await open();
+  const { heard, end } = hearAsOtherTab();
+  state = "LOCKED";
+  void client.invalidateQueries({ queryKey: meQuery.queryKey });
+  await pass(100);
+  expect(client.getQueryData(meQuery.queryKey)?.appState).toBe("LOCKED");
+  // Only the question hears it. Each call after it says "LOCKED" again.
+  nextStates = ["OPEN"];
+  await pass(1_000);
+  expect(nextStates).toEqual([]);
+  vi.useRealTimers();
+  await vi.waitFor(() => {
+    expect(heard).toEqual([{ type: "locked" }]);
+  });
+  expect(lockedPage().isLocked).toBe(true);
+  end();
 });
 
 it("one message locked, first OPEN and later LOCKED: the polling ends the doubt", async () => {
@@ -384,6 +449,26 @@ it.each([
     expectOpen(false);
   },
 );
+
+it("a watch that has ended takes no time from the next new session, also when its last question ends later", async () => {
+  await open();
+  await pass(15 * MINUTE - 1_000);
+  const [endPage, endPolling] = ends;
+  // A poll would start the question again.
+  endPolling?.();
+  wait = new Promise(() => undefined);
+  await pass(1_000);
+  expectOpen(false);
+  // Without a page, the question of the lock ends.
+  endPage?.();
+  for (const end of ends.slice(2)) end();
+  endPageLock();
+  const next = makeQueryClient();
+  noteNewSession(next);
+  await pass(4_000);
+  expect(newSessionWait(next)).toBeGreaterThan(0);
+  expect(lockedPage().isLocked).toBe(false);
+});
 
 it("a new unlock long before the old end gives no time after the old end without an answer", async () => {
   await open();
