@@ -998,7 +998,7 @@ The facts do not wait for this move. They follow a mark through a `BLOCKED` pape
 | Without documents that have no type. They are counted: `withoutType`. A document with an open duplicate question is only in the other number | A pack has no rule for them. The page shows the number, so no paper goes away in silence |
 | Without uploads in `BLOCKED` | - |
 | Without dismissed values | README 9.6 |
-| A `CHECKED` value stays `CHECKED` only if type, year and person of its document are `CHECKED` too. Else it is given as `MACHINE` | A checked amount in a guessed year is not checked |
+| A `CHECKED` value stays `CHECKED` only if type, year and person of its document are `CHECKED` too. Else it is given as `MACHINE`. Exception: in a vault with one person, the person of the document needs no check | A checked amount in a guessed year is not checked |
 | `MACHINE`, `UNCLEAR` and `CALCULATED` stay as they are | `MACHINE` would look better than `UNCLEAR` |
 | `issuerChecked` is true only if the issuer is `CHECKED` and has no open `differs`, also if a person said that there is none. It lowers no value | A pack compares the names of two papers. One paper alone does not need its name (README section 16, rule 23) |
 | A person ID that is not in the vault is not `CHECKED` | Nobody knows whose amount it is |

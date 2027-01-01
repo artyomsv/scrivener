@@ -11,7 +11,7 @@ import java.util.UUID;
  * @param issuer as it stands on the paper
  * @param issuerChecked a person checked it, also that there is none, and no newer reading says
  *     something else. Type, year and person need no such mark: without their check no value is
- *     {@code CHECKED}
+ *     {@code CHECKED}. Only in a vault with one person, the person needs no check
  */
 // holds content
 public record DocumentFact(
