@@ -12,9 +12,11 @@ const SESSION = "__Host-docvault";
 /** Part 08, section 4. */
 const TARGET = 1_000;
 
-/** All cookies as the browser sends them now. */
+/** All cookies as the browser sends them now to the service. The one of the login is only for "/api". */
 async function cookiesOf(page: Page): Promise<string> {
-  const cookies = await page.context().cookies(target.baseUrl);
+  const cookies = await page
+    .context()
+    .cookies(new URL("/api/me", target.baseUrl).href);
   expect(cookies.map(({ name }) => name)).toContain(SESSION);
   return cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
 }
@@ -30,6 +32,7 @@ function callFromElsewhere(
       Cookie: cookies,
       "X-Requested-With": "JavaScript",
       "X-Docvault-Request": "1",
+      Origin: new URL(target.baseUrl).origin,
       ...(body !== undefined && { "Content-Type": "application/json" }),
     },
     ...(body !== undefined && { method: "POST", body: JSON.stringify(body) }),
@@ -90,7 +93,7 @@ test(
         async (route) => {
           const answer = await callFromElsewhere("/api/changes", old);
           const json = (await answer.json()) as { appState: string };
-          states.push(json.appState);
+          states.push(`${String(answer.status)} ${json.appState}`);
           await route.fulfill({ json });
         },
         { times: 1 },
@@ -99,7 +102,7 @@ test(
       await emptyAt(second);
       await expect(second).toHaveURL(/\/documents$/);
       await expect(second.getByRole("heading", { level: 1 })).toBeVisible();
-      expect(states).toEqual(["LOCKED"]);
+      expect(states).toEqual(["200 LOCKED"]);
       // The second tab is open again, so its question is over, and it tells nobody anything later.
       expect(await toldUntilNow(page, second)).toEqual(["opened"]);
       expect(await isSameContent(page)).toBe(true);

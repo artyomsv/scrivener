@@ -137,7 +137,19 @@ const WAYS = [
   {
     way: "an activity call",
     refuse: async ({ tab }: TwoTabs) => {
-      const refuse = await holdActivityCall(tab, () => tick(tab));
+      let isAsked = false;
+      tab.on("request", (request) => {
+        if (request.url().endsWith("/api/vault/activity")) isAsked = true;
+      });
+      // The event of the wheel comes some time after the call of the test, and then the page waits for 0 ms.
+      const refuse = await holdActivityCall(tab, async () => {
+        await expect
+          .poll(async () => {
+            await tick(tab);
+            return isAsked;
+          })
+          .toBe(true);
+      });
       expectRefusal(tab, { path: /^\/api\/vault\/activity$/, status: 423 });
       await refuse();
     },

@@ -140,8 +140,8 @@ class SilentStorageTest {
     }
 
     /**
-     * It takes 32 MiB in more than 12 s, and that is longer than the limit. Each pause is 0.4 s, so the
-     * machine can stand still for 9 s in one of them.
+     * It takes 32 MiB in more than 12 s, and that is longer than the limit. Each pause is 0.4 s, so
+     * the machine can stand still for 9 s in one of them.
      */
     @Test
     void aSlowStorageThatGoesOnIsNotCut() throws Exception {
