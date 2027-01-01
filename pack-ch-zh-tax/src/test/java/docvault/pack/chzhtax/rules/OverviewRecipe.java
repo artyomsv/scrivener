@@ -11,12 +11,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * One made-up combination: what is on one or two papers of one payer.
  *
  * @param counts how often each field of the type is there for a person
- * @param persons the second person has the same fields, or each field once
+ * @param persons the second person has the same fields, or each field once. An amount for the
+ *     person of the paper has no name, or has one too
  * @param isEqual each text of a field is the same
  * @param second the second paper, if there is one
  * @param amounts another number gives other amounts
@@ -49,7 +51,22 @@ record OverviewRecipe(
     enum Persons {
         ONE,
         TWO_EQUAL,
-        TWO_AND_ONE_IS_COMPLETE
+        TWO_AND_ONE_IS_COMPLETE,
+        TWO_NAMED_EQUAL,
+        TWO_NAMED_AND_ONE_IS_COMPLETE;
+
+        private boolean isOneComplete() {
+            return this == TWO_AND_ONE_IS_COMPLETE || this == TWO_NAMED_AND_ONE_IS_COMPLETE;
+        }
+
+        private boolean areNamed() {
+            return this == TWO_NAMED_EQUAL || this == TWO_NAMED_AND_ONE_IS_COMPLETE;
+        }
+
+        /** Two children are never the person of the paper here, so both have a name already. */
+        private boolean isFor(OverviewKind kind) {
+            return !areNamed() || kind.shape() != Shape.CHILD;
+        }
     }
 
     /**
@@ -91,7 +108,7 @@ record OverviewRecipe(
 
     static void forEach(OverviewKind kind, Consumer<OverviewRecipe> test) {
         for (List<Integer> counts : counts(kind.fields().size())) {
-            for (Persons persons : Persons.values()) {
+            for (Persons persons : persons(kind)) {
                 for (Optional<Second> second : Second.all(kind)) {
                     if (persons == Persons.ONE || second.stream().noneMatch(Second::isOfAnother)) {
                         forEach(kind, counts, persons, second, test);
@@ -99,6 +116,10 @@ record OverviewRecipe(
                 }
             }
         }
+    }
+
+    private static List<Persons> persons(OverviewKind kind) {
+        return Stream.of(Persons.values()).filter(persons -> persons.isFor(kind)).toList();
     }
 
     private static void forEach(
@@ -169,10 +190,9 @@ record OverviewRecipe(
         boolean isOne = persons == Persons.ONE;
         addLines(first, counts, 0, isOne ? TestYear.PRIMARY : person(0));
         if (!isOne) {
-            boolean isComplete = persons == Persons.TWO_AND_ONE_IS_COMPLETE;
             addLines(
                     first,
-                    isComplete ? Collections.nCopies(counts.size(), 1) : counts,
+                    persons.isOneComplete() ? Collections.nCopies(counts.size(), 1) : counts,
                     1,
                     person(1));
         }
@@ -195,9 +215,13 @@ record OverviewRecipe(
             boolean isThere = isAmount || index == 0 || kind.shape() == Shape.LIST;
             for (int time = 0; isThere && time < times.get(place); time++) {
                 int one = MOST * index + time + 1;
+                boolean isOfAPerson = isAmount || kind.shape() == Shape.LIST;
+                UUID owner = isOfAPerson ? person : TestYear.PRIMARY;
                 OverviewLine line =
                         new OverviewLine(
-                                isAmount || kind.shape() == Shape.LIST ? person : TestYear.PRIMARY,
+                                owner,
+                                !owner.equals(TestYear.PRIMARY)
+                                        || (isOfAPerson && persons.areNamed()),
                                 hasRows ? one : 0,
                                 field,
                                 isAmount
@@ -218,6 +242,7 @@ record OverviewRecipe(
             lines.add(
                     new OverviewLine(
                             other.holder(),
+                            /* isNamed= */ false,
                             /* row= */ 0,
                             field,
                             isAmount ? Math.floorMod(AMOUNTS - 1 - place, AMOUNTS) : -1,

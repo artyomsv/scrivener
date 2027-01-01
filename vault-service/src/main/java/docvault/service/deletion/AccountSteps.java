@@ -14,12 +14,13 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * The first steps of the deletion of an account (docs/spec/02, section 14.2): lock the user out,
- * delete all keys, write the delete list. After them nobody can open the data, and a restore can
- * find the account again. Each step can run twice, and two threads can work on one task.
+ * The deletion of an account (docs/spec/02, section 14.2): lock the user out, delete all keys,
+ * write the delete list. After that nobody can open the data, and a restore can find the account
+ * again. Then {@link AccountData} deletes the files and the rows. Each step can run twice, and two
+ * threads can work on one task.
  *
- * <p>The files, the rows and the login are not here yet. So a task stays at the step KEYS, and
- * nobody can turn the function on (docs/spec/09, section 12.1).
+ * <p>The login is not here yet. So a task stays at the step ROWS, and nobody can turn the function
+ * on (docs/spec/09, section 12.1).
  */
 @Singleton
 class AccountSteps implements DeletionRun.Steps {
@@ -30,6 +31,7 @@ class AccountSteps implements DeletionRun.Steps {
     private final VaultLock lock;
     private final AccountStepDao steps;
     private final Supplier<DeleteList> list;
+    private final AccountData data;
 
     /** The start checks open the storage later, so each step asks for it. */
     @Inject
@@ -39,8 +41,9 @@ class AccountSteps implements DeletionRun.Steps {
             VaultClosing closing,
             VaultLock lock,
             AccountStepDao steps,
-            Storage storage) {
-        this(sql, vault, closing, lock, steps, storage::deleteList);
+            Storage storage,
+            AccountData data) {
+        this(sql, vault, closing, lock, steps, storage::deleteList, data);
     }
 
     AccountSteps(
@@ -49,19 +52,23 @@ class AccountSteps implements DeletionRun.Steps {
             VaultClosing closing,
             VaultLock lock,
             AccountStepDao steps,
-            Supplier<DeleteList> list) {
+            Supplier<DeleteList> list,
+            AccountData data) {
         this.sql = sql;
         this.vault = vault;
         this.closing = closing;
         this.lock = lock;
         this.steps = steps;
         this.list = list;
+        this.data = data;
     }
 
     @Override
     public void run(DeletionTask task) {
         runRows(task);
-        addToList(task);
+        if (addToList(task)) {
+            data.delete(task);
+        }
     }
 
     /** Without S3, the keys still go. The entry waits then, and nothing comes before it. */
@@ -80,15 +87,17 @@ class AccountSteps implements DeletionRun.Steps {
         vault.hold(
                 task,
                 (tx, found) -> {
-                    if (steps.lockOut(tx, task.id())) {
-                        found.ifPresent(closed -> {
-                            closing.close(tx, closed);
-                            // The page of the account offers no cancel any more.
-                            tx.changed(ChangeKind.ACCOUNT, closed.id().value());
-                        });
-                        // The request has ended them. This is the second wall.
-                        lock.endAllOfClosing(tx);
+                    if (!steps.lockOut(tx, task.id())) {
+                        return false;
                     }
+                    found.ifPresent(closed -> {
+                        closing.close(tx, closed);
+                        // The page of the account offers no cancel any more.
+                        tx.changed(ChangeKind.ACCOUNT, closed.id().value());
+                    });
+                    // The request has ended them. This is the second wall.
+                    lock.endAllOfClosing(tx);
+                    return true;
                 });
     }
 
@@ -101,22 +110,29 @@ class AccountSteps implements DeletionRun.Steps {
         vault.hold(
                 task,
                 (tx, found) -> {
-                    if (steps.setKeysGone(tx, task.id())) {
-                        found.ifPresent(closed -> closing.deleteKeys(tx, closed));
+                    if (!steps.setKeysGone(tx, task.id())) {
+                        return false;
                     }
+                    found.ifPresent(closed -> closing.deleteKeys(tx, closed));
+                    return true;
                 });
     }
 
     /**
      * Not before the keys are gone: a planned deletion can be cancelled, and its entry would delete
-     * the account after a restore. Each run writes it again until the next step is done. This does
-     * no harm.
+     * the account after a restore. Each run writes it again before it deletes a file or a row. This
+     * does no harm, and so nothing goes without an entry.
+     *
+     * @return false when the keys were not gone at this question. Another worker can have deleted
+     *     them since, and its entry can still be on the way. So this run deletes nothing
      */
-    private void addToList(DeletionTask task) {
+    private boolean addToList(DeletionTask task) {
         Optional<Instant> now = sql.asKnownUser(task, tx -> steps.timeToList(tx, task.id()));
-        if (now.isPresent()) {
-            DeleteListEntry entry = new DeleteListEntry(task, now.get());
-            list.get().add(entry.day(), task.id(), entry.json());
+        if (now.isEmpty()) {
+            return false;
         }
+        DeleteListEntry entry = new DeleteListEntry(task, now.get());
+        list.get().add(entry.day(), task.id(), entry.json());
+        return true;
     }
 }

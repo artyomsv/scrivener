@@ -73,7 +73,7 @@ class OverviewChildTest {
     void aChildWithMealsAndWithoutItsCostsIsCounted() {
         TestPaper paper =
                 nursery("1", CHILD)
-                        .francs("costs_total", "0.01")
+                        .francs("costs_total", "0.01", CHILD)
                         .francs("meals_part", "0.01", SECOND);
         assertOpen(1, paper.build());
 

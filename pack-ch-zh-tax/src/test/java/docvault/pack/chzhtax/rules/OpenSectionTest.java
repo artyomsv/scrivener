@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.pack.api.DocumentFact;
 import docvault.pack.api.ValueType;
+import docvault.pack.api.YearFacts;
 import docvault.pack.chzhtax.rules.OverviewRow.Part;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -120,6 +121,40 @@ class OpenSectionTest {
         assertEquals(
                 List.of("new_or_gone_income_allowances"),
                 changes(year(2026, outside, salary), year(2025, direct, salary)));
+    }
+
+    /** A part of one person beside a total without a name: nobody knows the sum of this year. */
+    @Test
+    void aTotalWithoutANameGivesNoQuestion() {
+        DocumentFact low = premiums("low").francs("premiums_health", CENT).build();
+        DocumentFact other =
+                new TestPaper("other", "salary_certificate", TestYear.PRIMARY)
+                        .francs("net_salary", CENT)
+                        .build();
+        for (boolean isNamed : List.of(true, false)) {
+            TestPaper high = premiums("high").francs("premiums_health", CENT, TestYear.PARTNER);
+            if (isNamed) {
+                high.francs("premiums_health", HIGH, TestYear.PRIMARY);
+            } else {
+                high.francs("premiums_health", HIGH);
+            }
+            DocumentFact bill = high.build();
+            List<String> change = isNamed ? List.of("change_insurance") : List.of();
+            assertEquals(change, changes(couple(2026, bill, other), couple(2025, low, other)));
+            assertEquals(change, changes(couple(2026, low, other), couple(2025, bill, other)));
+
+            List<String> alone = isNamed ? List.of("new_or_gone_insurance") : List.of();
+            assertEquals(alone, changes(couple(2026, bill, other), couple(2025, other)));
+            assertEquals(alone, changes(couple(2026, other), couple(2025, bill, other)));
+        }
+    }
+
+    private static TestPaper premiums(String name) {
+        return new TestPaper(name, "health_premiums", TestYear.PRIMARY);
+    }
+
+    private static YearFacts couple(int year, DocumentFact... papers) {
+        return year(year, TestYear.couple(), papers);
     }
 
     /** Nothing of this year is proven, so each sum of the other one would be "new". */

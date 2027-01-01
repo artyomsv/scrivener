@@ -3,6 +3,7 @@ package docvault.pack.chzhtax.rules;
 import docvault.pack.api.DocumentFact;
 import docvault.pack.api.ValueFact;
 import docvault.pack.api.ValueType;
+import docvault.pack.api.YearFacts;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -68,8 +69,8 @@ record OverviewEntries(String type, DocumentFact paper, List<List<ValueFact>> ea
     }
 
     /** True if the paper proves that each amount is there once, for one thing and one person. */
-    boolean areProven(List<UUID> adults) {
-        return each.stream().allMatch(this::isOneThing) && (each.size() == 1 || areApart(adults));
+    boolean areProven(YearFacts facts) {
+        return each.stream().allMatch(this::isOneThing) && (each.size() == 1 || areApart(facts));
     }
 
     private boolean isOneThing(List<ValueFact> thing) {
@@ -77,10 +78,15 @@ record OverviewEntries(String type, DocumentFact paper, List<List<ValueFact>> ea
                 && owners(paper, thing).distinct().count() <= 1;
     }
 
-    private boolean areApart(List<UUID> adults) {
+    /**
+     * For persons, the names at the amounts decide and never the person of the paper: an amount
+     * without a name can be the total of all of them.
+     */
+    private boolean areApart(YearFacts facts) {
         return LISTS.contains(type)
                 ? NUMBERS.stream().anyMatch(field -> Set.copyOf(texts(field)).size() == each.size())
-                : !owners(adults).contains(Optional.<UUID>empty());
+                : !SamePaper.isTwiceOn(facts, paper)
+                        && !owners(Household.adults(facts)).contains(Optional.<UUID>empty());
     }
 
     /** The checked texts of a field. None if one of the things has no own text. */

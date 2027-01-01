@@ -1191,7 +1191,7 @@ Rules:
 8. Tax constants (limits, rates) are in the pack, each with a `SourceNeed` ID and a year. No constant comes from memory; the corpus must hold its source.
 9. `PersonFact.role` is one of the words in 9.9.
 10. An `Operand` holds exactly one of `money` and `number` (days, km, percent, counts). `refId` names an own entry or another guide field.
-11. `ValueFact.personId` is there only if the value belongs to another person than the document. `ValueFact.row` groups values of one line of a paper, for example one account.
+11. `ValueFact.personId` is the person that is named at this value. Empty: nobody named one there, and then the person of the document counts. It can also be the person of the document: two amounts of one field on one paper can need two names (part 07, sections 9.1 and 11). So no writer leaves out a name because it is equal to the person of the document, and none fills an empty one with it. `ValueFact.row` groups values of one line of a paper, for example one account.
 12. A line with two columns (state tax and federal tax) is two guide fields. Their IDs end in `.state` and `.federal`.
 13. If the current corpus release has no approved source for a `sourceNeedId` of a `READY` field, the package `period` lowers the field to `NEEDS_CHECK`.
 14. A pack uses only `java.lang`, `java.math`, `java.text`, `java.time`, `java.util` with `function`, `regex` and `stream`, and `docvault.pack`. T-ARC-35 finds each other package, and also what breaks the first sentence of this section inside of these, for example `now()`, `Random`, `System` or the default language and time zone of the computer.

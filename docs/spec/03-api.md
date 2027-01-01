@@ -571,7 +571,7 @@ Contract: README, section 12. Details:
 - **`id`** for `ai_use`, `account` and `key_change` is the vault ID; without a vault these kinds are not sent.
 - **When.** `account`: also when the state of the vault changes, because `appState` changes with it. A new start of the set-up deletes the old vault: `vault` with its last version and `account`, both with the old ID, then the two of the new vault. `unlock_method`: also after an unlock, because of `lastUsedAt`. `vault_session`: start and end, not each move of the idle end. `GET /api/vault` shows the unlock methods, so the browser reads it again for `vault`, `unlock_method` and `key_change`.
 - **The browser reads a record again for each item,** also when it knows the version already. An item can come without a higher version: `vault` keeps its version when it becomes active.
-- **A deleted account** loses its feed in the same moment, by a call of `lose(sub)`. The user ID may stay in the memory for max 10 minutes after the deletion, and the feed alone would keep it for one hour (L69).
+- **A deleted account** loses its feed directly after the commit of the step `ROWS`, by a call of `lose(sub)`. A browser that is still logged in can start a new feed after it, so the step `LOGIN` (artyomsv/scrivener#315) calls it once more. The user ID may stay in the memory for max 10 minutes after the deletion, and the feed alone would keep it for one hour (L69).
 - **After an unlock** the browser reads all its data and starts with a new cursor.
 - The answer does not wait for a change (no long poll). It reads the memory and a few short rows (user, vault state, session), and writes nothing.
 - A vault that has just ended by time answers here with `appState: "LOCKED"` and status 200, not with 423.

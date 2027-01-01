@@ -42,4 +42,12 @@ public class VaultClosing {
     public void deleteKeys(Tx tx, VaultRef vault) {
         dao.deleteKeys(tx, vault);
     }
+
+    /**
+     * Deletes the vault with all its records, sessions and checks. The caller holds the vault, and
+     * no file is left.
+     */
+    public void delete(Tx tx, VaultRef vault) {
+        dao.delete(tx, vault);
+    }
 }

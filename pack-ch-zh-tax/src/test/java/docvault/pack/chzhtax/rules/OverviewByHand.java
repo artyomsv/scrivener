@@ -32,7 +32,10 @@ record OverviewByHand(Map<String, BigDecimal> totals, boolean isAllProven) {
 
     static OverviewByHand of(OverviewKind kind, List<List<OverviewLine>> papers) {
         List<List<OverviewLine>> proven =
-                papers.stream().filter(paper -> isProven(kind, things(kind, paper))).toList();
+                papers.stream()
+                        .filter(paper -> isProven(kind, things(kind, paper)))
+                        .filter(paper -> haveNames(kind, paper))
+                        .toList();
         if (proven.size() == 2 && isSame(kind, proven.getFirst(), proven.getLast())) {
             proven = List.of();
         }
@@ -91,6 +94,14 @@ record OverviewByHand(Map<String, BigDecimal> totals, boolean isAllProven) {
                 || kind.shape() != Shape.LIST
                 || IN_A_LIST.stream()
                         .anyMatch(field -> numbers(things, field).size() == things.size());
+    }
+
+    /** Each of two amounts for one field needs a name. The things say that the names differ. */
+    private static boolean haveNames(OverviewKind kind, List<OverviewLine> paper) {
+        return kind.shape() == Shape.LIST
+                || paper.stream()
+                        .filter(OverviewLine::isAmount)
+                        .allMatch(line -> line.isNamed() || count(paper, line.field()) == 1);
     }
 
     private static boolean isChecked(OverviewKind kind, List<OverviewLine> thing) {

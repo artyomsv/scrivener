@@ -252,7 +252,7 @@ public class ObjectPurge implements AutoCloseable {
                     result.addGone(delete.test(file) ? 1 : 0);
                 } catch (ObjectStoreException e) {
                     result.add(e);
-                    if (DeletionSteps.isForAll(e)) {
+                    if (VaultFiles.isForAll(e)) {
                         return;
                     }
                 }

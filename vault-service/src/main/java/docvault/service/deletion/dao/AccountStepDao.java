@@ -33,7 +33,29 @@ public class AccountStepDao {
     private static final String TIME_TO_LIST =
             "SELECT now() FROM vault.deletion_task"
                     + OF_MINE
+                    + " AND step IN ('KEYS', 'OBJECTS') AND state = 'RUNNING'";
+
+    private static final String ARE_KEYS_GONE =
+            "SELECT EXISTS (SELECT 1 FROM vault.deletion_task"
+                    + OF_MINE
+                    + " AND step IN ('KEYS', 'OBJECTS') AND state = 'RUNNING')";
+
+    private static final String OBJECTS_GONE =
+            "UPDATE vault.deletion_task SET step = 'OBJECTS'"
+                    + OF_MINE
                     + " AND step = 'KEYS' AND state = 'RUNNING'";
+
+    private static final String ROWS_GONE =
+            "UPDATE vault.deletion_task SET step = 'ROWS'"
+                    + OF_MINE
+                    + " AND step = 'OBJECTS' AND state = 'RUNNING'";
+
+    /** The entry of the account in the delete list stands for them too. */
+    private static final String DELETE_OTHERS =
+            """
+            DELETE FROM vault.deletion_task
+             WHERE sub = current_setting('docvault.sub') AND id <> ?
+            """;
 
     /** False when the task is cancelled, not due or already started. */
     public boolean lockOut(Tx tx, UUID task) {
@@ -45,12 +67,36 @@ public class AccountStepDao {
         return change(tx, KEYS_GONE, task);
     }
 
-    /** The time of the database, or empty when the keys are not gone or the task is further. */
+    /** The time of the database, or empty when the keys are not gone or the rows are. */
     public Optional<Instant> timeToList(Tx tx, UUID task) {
         return tx.one(
                 TIME_TO_LIST,
                 statement -> statement.setObject(1, task),
                 row -> row.getObject(1, OffsetDateTime.class).toInstant());
+    }
+
+    /** True while the files and the rows can go. Before that the user can still have the keys. */
+    public boolean areKeysGone(Tx tx, UUID task) {
+        return tx.one(
+                        ARE_KEYS_GONE,
+                        statement -> statement.setObject(1, task),
+                        row -> row.getBoolean(1))
+                .orElseThrow();
+    }
+
+    /** No file is left, and the entry is in the delete list. */
+    public boolean setObjectsGone(Tx tx, UUID task) {
+        return change(tx, OBJECTS_GONE, task);
+    }
+
+    /** False when another thread has done this step, or when files are left. */
+    public boolean setRowsGone(Tx tx, UUID task) {
+        return change(tx, ROWS_GONE, task);
+    }
+
+    /** Deletes each other task of this user, also the ones that have ended. */
+    public void deleteOtherTasks(Tx tx, UUID task) {
+        tx.update(DELETE_OTHERS, statement -> statement.setObject(1, task));
     }
 
     private static boolean change(Tx tx, String sql, UUID task) {

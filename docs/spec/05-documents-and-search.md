@@ -826,7 +826,7 @@ A value set holds all values of one document. Fields of one value:
 | `money` | `Money`, optional | Only for `MONEY` |
 | `quote` | text, optional | Exactly as on the paper |
 | `place` | place, optional | Page and box |
-| `personId` | `PersonId`, optional | Only if the value belongs to another person than the document |
+| `personId` | `PersonId`, optional | The person that is named at this value, also if it is the person of the document. Empty: nobody named one there, and then the person of the document counts. A writer never leaves out an equal name and never fills an empty one (README section 16, rule 11) |
 | `row` | int, optional | Groups values of one line of the paper, for example one account |
 | `state` | `ValueState` | README 9.6 |
 | `origin` | text | `EXTRACT`, `STATEMENT_IMPORT`, `PERSON`, `CALCULATION` |
@@ -1001,6 +1001,7 @@ The facts do not wait for this move. They follow a mark through a `BLOCKED` pape
 | A `CHECKED` value stays `CHECKED` only if type, year and person of its document are `CHECKED` too. Else it is given as `MACHINE` | A checked amount in a guessed year is not checked |
 | `MACHINE`, `UNCLEAR` and `CALCULATED` stay as they are | `MACHINE` would look better than `UNCLEAR` |
 | A person ID that is not in the vault is not `CHECKED` | Nobody knows whose amount it is |
+| The person at a value stays as it is stored: also a name that is equal to the person of the document, and also an empty one | For a pack, an amount without a name can be the total of all persons (07, section 9.1) |
 | A value, type, year or person with an open `differs` is not `CHECKED` | A newer reading says something else, and the user must decide (8.4, 9.5) |
 | The attribute `person` counts only if the vault has more than one person | Same rule as 8.4. When a second person is added, a value is no longer `CHECKED` until the person of its document is checked |
 | Sorted by document ID and value ID | The same input always gives the same output |

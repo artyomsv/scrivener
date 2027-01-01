@@ -5,9 +5,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * A value of a document. It names a person only if this is another one than that of the document.
- * Values with the same row are from one line of the paper. The text is empty only for an UNCLEAR
- * value that nobody could read.
+ * A value of a document. The person is the one that is named at the value, also if it is the one of
+ * the document. It is empty if nobody named one: then the person of the document counts. Values
+ * with the same row are from one line of the paper. The text is empty only for an UNCLEAR value
+ * that nobody could read.
  */
 // holds content
 public record ValueFact(
