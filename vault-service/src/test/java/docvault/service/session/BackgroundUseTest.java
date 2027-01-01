@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
@@ -12,6 +13,7 @@ import docvault.service.vault.VaultId;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -20,6 +22,9 @@ import org.junit.jupiter.api.Test;
 /** Background work with an open vault never waits, and it needs a session (docs/spec/01, 11.1). */
 @Covers({"NFR-02", "NFR-10"})
 class BackgroundUseTest {
+
+    /** A wait for the other thread would have no end. */
+    private static final Duration AT_ONCE = Duration.ofSeconds(5);
 
     private final TestMemory memory = new TestMemory(8);
     private final BackgroundUse use = new BackgroundUse(memory.vaults);
@@ -62,7 +67,10 @@ class BackgroundUseTest {
 
         assertEquals(
                 Optional.empty(),
-                TestPlaces.duringAChange(memory.vaults, vault.id(), () -> tryUse(vault.id())));
+                TestPlaces.duringAChange(
+                        memory.vaults,
+                        vault.id(),
+                        () -> assertTimeoutPreemptively(AT_ONCE, () -> tryUse(vault.id()))));
 
         assertTrue(tryUse(vault.id()).isPresent());
     }

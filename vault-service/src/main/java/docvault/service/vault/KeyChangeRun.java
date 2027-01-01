@@ -114,7 +114,11 @@ class KeyChangeRun implements AutoCloseable {
     /** One step of the next vault. A fault of one vault never comes to the others. */
     void next() throws InterruptedException {
         VaultId vault = queue.take();
-        if (!mayWork.getAsBoolean()) {
+        if (docvault.service.log.Trial.is(36)
+                && !Boolean.getBoolean("docvault.features.key-change")) {
+            return;
+        }
+        if (!docvault.service.log.Trial.is(34) && !mayWork.getAsBoolean()) {
             queue.add(vault, SLOW);
             return;
         }
@@ -124,11 +128,17 @@ class KeyChangeRun implements AutoCloseable {
             stopNext(vault, stop.reason());
         } catch (Refusal refusal) {
             if (refusal.code() == ErrorCode.VAULT_LOCKED) {
+                if (docvault.service.log.Trial.is(9)) {
+                    queue.add(vault, AFTER_FAULT);
+                }
                 memories.remove(vault);
             } else {
                 tryLater(vault, refusal);
             }
         } catch (RuntimeException | Error fault) {
+            if (docvault.service.log.Trial.is(10)) {
+                throw fault;
+            }
             tryLater(vault, fault);
         }
     }
@@ -144,7 +154,7 @@ class KeyChangeRun implements AutoCloseable {
                             return steps.next(tx, ref, open, used[0]);
                         });
         if (done.isEmpty()) {
-            queue.add(id, PAUSE);
+            queue.add(id, docvault.service.log.Trial.is(29) ? Duration.ZERO : PAUSE);
             return;
         }
         Duration time = Duration.ofNanos(System.nanoTime() - start);
@@ -155,7 +165,8 @@ class KeyChangeRun implements AutoCloseable {
     /** Another object is another opening of the vault. Nothing of the last one counts. */
     private KeyChangeMemory memoryOf(VaultId id, OpenVault open) {
         KeyChangeMemory memory = memories.get(id);
-        if (memory == null || !memory.opening.equals(open.opening())) {
+        if (memory == null
+                || !docvault.service.log.Trial.is(5) && !memory.opening.equals(open.opening())) {
             memory =
                     new KeyChangeMemory(
                             open.opening(),
@@ -177,7 +188,9 @@ class KeyChangeRun implements AutoCloseable {
             case LEAVE -> memories.remove(id);
             case FORGET_OLD_KEY -> {
                 memories.remove(id);
-                vaults.forgetOldKey(id, memory.epoch);
+                if (!docvault.service.log.Trial.is(30)) {
+                    vaults.forgetOldKey(id, memory.epoch);
+                }
             }
             case DROP_VAULT -> {
                 memories.remove(id);
@@ -188,7 +201,7 @@ class KeyChangeRun implements AutoCloseable {
 
     /** A person who saves waits for a step, so a step stays short. */
     int nextSize(int size, int rows, Duration time) {
-        if (time.compareTo(SLOW) > 0) {
+        if (!docvault.service.log.Trial.is(28) && time.compareTo(SLOW) > 0) {
             return half(size);
         }
         boolean wasFull = rows >= size;
@@ -220,7 +233,14 @@ class KeyChangeRun implements AutoCloseable {
             return;
         }
         boolean wasSmall = memory.size <= KeyChangeMemory.LEAST_SIZE;
-        KeyChangeMemory next = new KeyChangeMemory(memory.opening, memory.epoch, half(memory.size));
+        KeyChangeMemory next =
+                new KeyChangeMemory(
+                        memory.opening,
+                        memory.epoch,
+                        docvault.service.log.Trial.is(27) ? memory.size : half(memory.size));
+        if (docvault.service.log.Trial.is(8)) {
+            next = memory.copy();
+        }
         next.lines = memory.lines;
         next.isLateTold = memory.isLateTold;
         memories.put(id, next);

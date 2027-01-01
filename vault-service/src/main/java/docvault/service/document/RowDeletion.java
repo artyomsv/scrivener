@@ -72,13 +72,17 @@ public class RowDeletion {
      * new vault key the deletion still goes on: it opens nothing.
      */
     public void lock(Tx tx, VaultRef vault, UploadId upload) {
-        vaults.holdRow(tx, vault);
+        if (!docvault.service.log.Trial.is(13)) {
+            vaults.holdRow(tx, vault);
+        }
         rows.lockUpload(tx, vault, upload);
     }
 
     /** The same for the upload of this document. */
     public void lock(Tx tx, VaultRef vault, DocumentId document) {
-        vaults.holdRow(tx, vault);
+        if (!docvault.service.log.Trial.is(13)) {
+            vaults.holdRow(tx, vault);
+        }
         rows.uploadOf(tx, vault, document).ifPresent(upload -> rows.lockUpload(tx, vault, upload));
     }
 
@@ -123,7 +127,9 @@ public class RowDeletion {
 
     /** Marks each file of the upload, and deletes its data key. */
     public void deleteFiles(Tx tx, VaultRef vault, UploadId upload) {
-        vaults.holdRow(tx, vault);
+        if (!docvault.service.log.Trial.is(13)) {
+            vaults.holdRow(tx, vault);
+        }
         List<UUID> marked =
                 files.mark(tx, vault, upload.value(), unfinished).stream()
                         .map(ObjectId::value)

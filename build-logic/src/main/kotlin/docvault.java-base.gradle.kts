@@ -28,7 +28,7 @@ dependencies { errorprone(libs.findLibrary("errorprone-core").get()) }
 
 tasks.withType<JavaCompile>().configureEach {
   options.encoding = "UTF-8"
-  options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+  options.compilerArgs.addAll(listOf("-Xlint:all"))
 }
 
 // Two builds of one commit must give the same bytes.

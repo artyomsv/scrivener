@@ -71,7 +71,8 @@ class KeyChangeSteps {
             // Without it each old row would look bad. The next opening reads it again.
             return KeyChangeStep.of(memory, Next.DROP_VAULT);
         }
-        boolean isLate = running.get().isLate() && !memory.isLateTold;
+        boolean isLate =
+                !docvault.service.log.Trial.is(26) && running.get().isLate() && !memory.isLateTold;
         if (isLate) {
             memory.isLateTold = true;
             log.add(tx, AccessAction.SECURITY_ALARM);
@@ -81,11 +82,17 @@ class KeyChangeSteps {
     }
 
     private KeyChangeStep batch(Tx tx, VaultRef vault, OpenVault open, KeyChangeMemory memory) {
+        if (docvault.service.log.Trial.is(12)) {
+            dataKeys.lockOld(tx, vault, memory.place, memory.size);
+        }
         RunningRelock running = guard.lock(tx, vault, open);
         List<LockedDataKey> group = dataKeys.lockOld(tx, vault, memory.place, memory.size);
         if (group.isEmpty()) {
-            memory.phase = Phase.ROUND;
-            memory.place = running.testPlace().orElse(DataKeyDao.FIRST);
+            memory.phase = docvault.service.log.Trial.is(1) ? Phase.END : Phase.ROUND;
+            memory.place =
+                    docvault.service.log.Trial.is(23)
+                            ? DataKeyDao.FIRST
+                            : running.testPlace().orElse(DataKeyDao.FIRST);
             return KeyChangeStep.of(memory, Next.GO_ON);
         }
         Treated treated = treat(tx, vault, open, group, memory);
@@ -122,7 +129,10 @@ class KeyChangeSteps {
         if (!group.isEmpty()) {
             memory.place = group.getLast().id();
         }
-        Phase next = group.size() < memory.size ? Phase.END : Phase.ROUND;
+        Phase next =
+                docvault.service.log.Trial.is(2) || group.size() < memory.size
+                        ? Phase.END
+                        : Phase.ROUND;
         memory.afterLook = next;
         memory.phase = memory.look.isEmpty() ? next : Phase.LOOK;
         boolean moves = memory.look.isEmpty() && !memory.isPlaceFixed && !group.isEmpty();
@@ -140,7 +150,9 @@ class KeyChangeSteps {
         guard.lock(tx, vault, open);
         List<LockedDataKey> group = dataKeys.lockThese(tx, vault, memory.look);
         Treated treated = treat(tx, vault, open, group, memory);
-        memory.isPlaceFixed |= !treated.bad().isEmpty() || !treated.unknown().isEmpty();
+        memory.isPlaceFixed |=
+                !docvault.service.log.Trial.is(22) && !treated.bad().isEmpty()
+                        || !docvault.service.log.Trial.is(22) && !treated.unknown().isEmpty();
         memory.look = Set.of();
         memory.phase = memory.afterLook;
         return KeyChangeStep.of(memory, Next.PAUSE, group.size(), treated);
@@ -148,7 +160,7 @@ class KeyChangeSteps {
 
     private KeyChangeStep stop(Tx tx, VaultRef vault, KeyChangeMemory memory) {
         guard.lockVault(tx, vault);
-        if (!changes.stop(tx, vault)) {
+        if (!docvault.service.log.Trial.is(24) && !changes.stop(tx, vault)) {
             throw KeyChangeGuard.gone();
         }
         log.add(tx, AccessAction.SECURITY_ALARM);

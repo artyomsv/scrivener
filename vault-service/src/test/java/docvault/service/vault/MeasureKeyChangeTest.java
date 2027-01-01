@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
 @Covers("FR-03")
-class KeyChangeMeasureTest {
+class MeasureKeyChangeTest {
 
     private static final int PART = 2000;
 

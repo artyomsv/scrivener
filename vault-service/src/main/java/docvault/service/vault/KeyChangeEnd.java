@@ -58,7 +58,10 @@ class KeyChangeEnd {
     KeyChangeStep end(Tx tx, VaultRef vault, OpenVault open, KeyChangeMemory memory) {
         RunningRelock running = guard.lock(tx, vault, open);
         requireOldKey(tx, vault, open);
-        List<LockedDataKey> group = dataKeys.lockOld(tx, vault, MOST_ROWS + 1);
+        List<LockedDataKey> group =
+                docvault.service.log.Trial.is(3)
+                        ? List.of()
+                        : dataKeys.lockOld(tx, vault, MOST_ROWS + 1);
         if (group.size() > MOST_ROWS) {
             if (memory.isSecondTry) {
                 throw new KeyChangeStop(KeyChangeStop.Reason.TOO_MANY_OLD_ROWS);
@@ -83,6 +86,9 @@ class KeyChangeEnd {
     }
 
     private static boolean hasNewDoubts(Treated treated, KeyChangeMemory memory) {
+        if (docvault.service.log.Trial.is(17)) {
+            return false;
+        }
         return treated.alarms().stream().anyMatch(row -> !memory.bad.contains(row.id()))
                 || treated.unknown().stream().anyMatch(row -> !memory.unknown.contains(row.id()));
     }
@@ -95,7 +101,7 @@ class KeyChangeEnd {
                         && stored.getFirst().newEpoch() == vault.epoch()
                         && stored.getFirst().oldEpoch() == vault.epoch() - 1
                         && open.opensItsOldKey(stored.getFirst().lockedKey());
-        if (!isOurs) {
+        if (!docvault.service.log.Trial.is(35) && !isOurs) {
             throw new KeyChangeStop(KeyChangeStop.Reason.OLD_KEY_DIFFERS);
         }
     }
@@ -121,8 +127,11 @@ class KeyChangeEnd {
         List<LockedDataKey> bad = treated.bad();
         long types = bad.stream().map(row -> row.name().recordType()).distinct().count();
         boolean isFine =
-                bad.isEmpty()
-                        || (bad.size() <= MOST_BAD_ROWS && types == bad.size() && doneRows > 0);
+                docvault.service.log.Trial.is(18)
+                        || bad.isEmpty()
+                        || (bad.size() <= MOST_BAD_ROWS
+                                && (docvault.service.log.Trial.is(37) || types == bad.size())
+                                && (docvault.service.log.Trial.is(19) || doneRows > 0));
         if (!isFine) {
             throw new KeyChangeStop(KeyChangeStop.Reason.TOO_MANY_BAD_ROWS);
         }

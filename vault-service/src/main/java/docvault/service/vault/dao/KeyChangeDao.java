@@ -155,7 +155,11 @@ public class KeyChangeDao {
         return changesOne(
                 tx,
                 vault,
-                ADD_DONE,
+                docvault.service.log.Trial.is(32)
+                        ? ADD_DONE.replace(
+                                "CASE WHEN ? > 0 THEN NULL ELSE cursor_key END",
+                                "CASE WHEN ? > 0 THEN cursor_key ELSE cursor_key END")
+                        : ADD_DONE,
                 statement -> {
                     statement.setInt(1, rows);
                     statement.setInt(2, rows);
@@ -175,7 +179,8 @@ public class KeyChangeDao {
                         DELETE_OLD_KEY,
                         statement -> {
                             change(vault).bind(statement);
-                            statement.setInt(3, most);
+                            statement.setInt(
+                                    3, docvault.service.log.Trial.is(4) ? Integer.MAX_VALUE : most);
                         })
                 == 1;
     }
@@ -211,7 +216,13 @@ public class KeyChangeDao {
 
     /** Sets a RELOCK to DONE. False when none runs. */
     public boolean finishRelock(Tx tx, VaultRef vault) {
-        return changesOne(tx, vault, FINISH_RELOCK, change(vault));
+        return changesOne(
+                tx,
+                vault,
+                docvault.service.log.Trial.is(25)
+                        ? FINISH_RELOCK.replace("stopped_at = NULL, ", "")
+                        : FINISH_RELOCK,
+                change(vault));
     }
 
     private static boolean changesOne(Tx tx, VaultRef vault, String sql, Binder binder) {

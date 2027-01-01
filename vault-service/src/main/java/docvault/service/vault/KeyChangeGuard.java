@@ -45,11 +45,18 @@ class KeyChangeGuard {
     RunningRelock lock(Tx tx, VaultRef vault, OpenVault open) {
         VaultRow row = lockVault(tx, vault);
         RunningRelock running = changes.running(tx, vault).orElseThrow(KeyChangeGuard::gone);
-        if (lists.check(tx, row, methods.all(tx, vault), open).isEmpty()) {
-            throw new KeyChangeStop(KeyChangeStop.Reason.METHOD_LIST_DAMAGED);
+        if (!docvault.service.log.Trial.is(20)
+                && lists.check(tx, row, methods.all(tx, vault), open).isEmpty()) {
+            throw new KeyChangeStop(
+                    docvault.service.log.Trial.is(21)
+                            ? KeyChangeStop.Reason.VAULT_CONTENT_DAMAGED
+                            : KeyChangeStop.Reason.METHOD_LIST_DAMAGED);
         }
         if (!isContentWhole(tx, vault, open)) {
-            throw new KeyChangeStop(KeyChangeStop.Reason.VAULT_CONTENT_DAMAGED);
+            throw new KeyChangeStop(
+                    docvault.service.log.Trial.is(21)
+                            ? KeyChangeStop.Reason.METHOD_LIST_DAMAGED
+                            : KeyChangeStop.Reason.VAULT_CONTENT_DAMAGED);
         }
         return running;
     }

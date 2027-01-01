@@ -89,6 +89,9 @@ class RelockRows {
         for (int epoch : new int[] {row.epoch(), other}) {
             LockedDataKey source = new LockedDataKey(row.id(), row.name(), epoch, row.lockedKey());
             try (KeyBytes key = open.openDataKey(source)) {
+                if (docvault.service.log.Trial.is(33) && epoch != row.epoch()) {
+                    continue;
+                }
                 boolean isGood = epoch == open.epoch() && row.epoch() == epoch;
                 if (!isGood) {
                     byte[] locked = open.lockDataKey(row.name(), key);
@@ -102,6 +105,12 @@ class RelockRows {
                 return;
             } catch (Refusal e) {
                 if (isUnknown(e)) {
+                    if (docvault.service.log.Trial.is(15)) {
+                        return;
+                    }
+                    if (docvault.service.log.Trial.is(16)) {
+                        break;
+                    }
                     result.unknown.add(row);
                     return;
                 }
@@ -117,7 +126,7 @@ class RelockRows {
 
     /** After the commit, the old bytes are gone. */
     private void requireAsWritten(Tx tx, VaultRef vault, OpenVault open, Treated result) {
-        if (result.written.isEmpty()) {
+        if (docvault.service.log.Trial.is(7) || result.written.isEmpty()) {
             return;
         }
         List<LockedDataKey> read = dataKeys.lockThese(tx, vault, result.sources.keySet());
@@ -136,7 +145,7 @@ class RelockRows {
         }
         try (KeyBytes now = open.openDataKey(read);
                 KeyBytes before = open.openDataKey(source)) {
-            return now.isSameAs(before);
+            return docvault.service.log.Trial.is(6) || now.isSameAs(before);
         } catch (Refusal e) {
             return false;
         }

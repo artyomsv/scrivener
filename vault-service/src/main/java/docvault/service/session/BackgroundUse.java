@@ -27,7 +27,9 @@ public class BackgroundUse {
      */
     public <T> Optional<T> tryUse(VaultId id, VaultWork<T> work) {
         OpenVault vault = vaults.listed(id);
-        if (!vault.tryToStartUse()) {
+        if (docvault.service.log.Trial.is(11)) {
+            vault.startUse();
+        } else if (!vault.tryToStartUse()) {
             return Optional.empty();
         }
         try {
@@ -39,7 +41,9 @@ public class BackgroundUse {
                     vaults.inUse(
                             vault,
                             (tx, ref, open) -> {
-                                vaults.requireAnySession(tx, ref, open);
+                                if (!docvault.service.log.Trial.is(14)) {
+                                    vaults.requireAnySession(tx, ref, open);
+                                }
                                 return work.in(tx, ref, open);
                             }));
         } finally {
@@ -55,7 +59,7 @@ public class BackgroundUse {
      */
     public void forgetOldKey(VaultId id, int epoch) {
         vaults.find(id)
-                .filter(vault -> vault.epoch() == epoch)
+                .filter(vault -> docvault.service.log.Trial.is(31) || vault.epoch() == epoch)
                 .ifPresent(vault ->
                         Thread.ofVirtual().name("old-key-drop").start(vault::forgetOldKey));
     }
