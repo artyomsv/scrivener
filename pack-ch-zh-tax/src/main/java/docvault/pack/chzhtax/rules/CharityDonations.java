@@ -72,9 +72,7 @@ record CharityDonations(String column, RuleConstant min, RuleConstant rate) impl
     }
 
     private static Optional<String> doubt(YearFacts facts, List<DocumentFact> papers) {
-        boolean isTwice =
-                SamePaper.isAmong(papers)
-                        || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "amount"));
+        boolean isTwice = SamePaper.isAmong(papers);
         if (isTwice) {
             return Optional.of(GuideNotes.PAPER_TWICE);
         }

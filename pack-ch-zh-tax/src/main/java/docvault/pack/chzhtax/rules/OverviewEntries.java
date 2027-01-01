@@ -85,7 +85,7 @@ record OverviewEntries(String type, DocumentFact paper, List<List<ValueFact>> ea
     private boolean areApart(YearFacts facts) {
         return LISTS.contains(type)
                 ? NUMBERS.stream().anyMatch(field -> Set.copyOf(texts(field)).size() == each.size())
-                : !SamePaper.isTwiceOn(facts, paper)
+                : !type.equals("education_cost")
                         && !owners(Household.adults(facts)).contains(Optional.<UUID>empty());
     }
 
