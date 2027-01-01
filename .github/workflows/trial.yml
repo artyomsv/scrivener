@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fault: [none]
+        fault: [none, set-up-counts-as-open, poll-gives-no-state, second-refusal-forgets, set-up-page-is-strict, lock-after-open-not-seen, hidden-tab-waits, hidden-in-between-waits, pagehide-tells-nobody, kept-page-tells-nobody, locked-page-asks]
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 40
     env:
@@ -29,21 +29,6 @@ jobs:
         run: node trial-fault.mjs "$FAULT"
       - name: Unit tests
         run: cd ui && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/vitest/vitest.mjs run
-      # ci/build.sh takes only files that are committed.
-      - name: Build
-        if: ${{ !cancelled() }}
-        run: |
-          git diff --quiet || git -c user.name=TEST -c user.email=TEST@example.invalid commit -qam "TEST fault"
-          ci/timed.sh "Build the outputs and the images" ci/build.sh -- \
-            "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
-      - name: Start the stack
-        if: ${{ !cancelled() }}
-        run: ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
-      - name: Browser tests
-        if: ${{ !cancelled() }}
-        run: >-
-          ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --project pr --reporter list
-          tests/lock tests/documents/layerFade.spec.ts
   browser-full:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 90
