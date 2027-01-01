@@ -158,6 +158,14 @@ class RealmTemplateTest extends ArchitectureTest {
                             "\"role\": \"sandbox-runner\"",
                             "\"role\": \"realm-management.manage-users\"",
                             "docvault-runner: other roles in its token"),
+                    new Fault(
+                            "\"kc-admin-api\",",
+                            "",
+                            "docvault-accounts: only docvault-accounts must have kc-admin-api"),
+                    new Fault(
+                            "\"defaultClientScopes\": [\"basic\", \"roles\"",
+                            "\"defaultClientScopes\": [\"kc-admin-api\", \"basic\", \"roles\"",
+                            "docvault-runner: only docvault-accounts must have kc-admin-api"),
                     new Fault("[\\\"manage\\\"]", "[\\\"manage\\\", \\\"view\\\"]", RIGHT),
                     new Fault(
                             "\"clients\": \"[\\\"docvault-accounts\\\"]\"",

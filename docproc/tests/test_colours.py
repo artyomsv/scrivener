@@ -101,7 +101,9 @@ def _jpeg(_: int, colours: int) -> bytes:
 
 
 def _fax(bits: int, colours: int) -> bytes:
-    picture = Image.frombytes("1", (SIDE, SIDE), plain(bits, colours))
+    # A fax and JBIG2 say where the ink is. In the PDF the same place is a 0.
+    ink = bytes(255 - one for one in plain(bits, colours))
+    picture = Image.frombytes("1", (SIDE, SIDE), ink)
     return packed(picture, "each row from the one above")
 
 
@@ -165,13 +167,12 @@ def _packed(name: str, bits: int, colours: int) -> bytes:
     return PACKED[name][0](bits, colours)
 
 
-def right_colours(what: str) -> int:
-    """How many numbers a colour of this kind has. "what" begins with its name."""
-    return max((one.colours for one in spaces(1) if what.startswith(one.name)), default=1)
+def _pages(name: str, bits: int, said: str) -> Iterator[tuple[str, bytes, bytes, bool]]:
+    """Each page with its name and the pixels that it should show. True: it must be good.
 
-
-def _pages(name: str, bits: int, said: str) -> Iterator[tuple[str, bytes, bytes]]:
-    """Each page with its name and the pixels that it should show."""
+    Several colours with 1 or 2 bits and a hidden one are refused, and some kinds of JPEG 2000
+    (load_sheet).
+    """
     most = (1 << bits) - 1
     for space, way in itertools.product(spaces(bits), ("", "turned", "same", "hidden")):
         most_colours = 1 if name == "JPXDecode" and bits == 16 else MOST_COLOURS.get(name, 4)
@@ -185,10 +186,12 @@ def _pages(name: str, bits: int, said: str) -> Iterator[tuple[str, bytes, bytes]
         content = alone(stream(_packed(name, bits, space.colours), words))
         turned = space.is_turned != (way == "turned")
         right = _right(bits, is_turned=turned, is_hidden=way == "hidden")
-        yield f"{space.name} {way}", content, right
+        is_good = name != "JPXDecode" and (way != "hidden" or bits > 2 or space.colours == 1)
+        yield f"{space.name} {way}", content, right, is_good
         if space.name == "/DeviceGray" and way in ("", "turned"):
             mask = as_mask(stream(_packed(name, bits, 1), words), "SMask")
-            yield f"soft mask {way}", mask, _right(bits, is_turned=not turned, is_hidden=False)
+            right = _right(bits, is_turned=not turned, is_hidden=False)
+            yield f"soft mask {way}", mask, right, name != "JPXDecode"
 
 
 # A JPEG 2000 says itself how many bits it has, so the PDF can leave it out or say something else.
@@ -205,12 +208,14 @@ CASES = [
 def test_the_colours_of_a_picture_are_right_or_nobody_sees_it(
     name: str, bits: int, said: str
 ) -> None:
-    missed, shown, count, small = [], 0, 0, 0
-    for what, content, right in _pages(name, bits, said):
+    missed, shown, count = [], 0, 0
+    for what, content, right, is_good in _pages(name, bits, said):
         count += 1
         # Several colours with 1 or 2 bits and a hidden one are refused (load_sheet).
         small += bits < 4 and what.endswith("hidden") and right_colours(what) > 1
         if not is_shown(content):
+            # A check that refuses everything would be green without this.
+            assert not is_good, what
             continue
         shown += 1
         difference = _difference(content, right)
@@ -218,11 +223,7 @@ def test_the_colours_of_a_picture_are_right_or_nobody_sees_it(
             missed.append(f"{what}: {difference:.0f}")
     MEASURED.append(f"{name} {bits} bits, says {said or 'nothing'}: {shown} of {count} shown")
     assert not missed
-    # Without this, a check that refuses everything would be green.
-    if name == "JPXDecode":
-        assert shown
-    else:
-        assert shown == count - small
+    assert shown
 
 
 @pytest.mark.covers("FR-22")

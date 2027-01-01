@@ -49,8 +49,8 @@ def look_of(copy: PdfCopy, note: dict[bytes, Value]) -> tuple[Value, Value]:
     flags, kind = copy.number(note.get(b"/F", b"0")), note[b"/Subtype"]
     if flags & _HIDDEN:
         return None, None
-    font = _font_of_value(copy, note) if kind == b"/Widget" else None
     look = copy.words(note.get(b"/AP")).get(b"/N")
+    font = _font_of_value(copy, note, look) if kind == b"/Widget" else None
     # PDFium does not know where to draw it.
     if b"/Rect" not in note and kind not in _CAN_BE_EMPTY - {b"/Widget", b"/FreeText"}:
         raise Broken
@@ -88,7 +88,7 @@ def _state(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
     return note.get(b"/AS", _OFF)
 
 
-def _font_of_value(copy: PdfCopy, field: dict[bytes, Value]) -> Value:
+def _font_of_value(copy: PdfCopy, field: dict[bytes, Value], look: Value) -> Value:
     """In its own look PDFium cuts a long text, and shows no number and no name.
 
     The copy does not say who made the look. So this counts for each field.
@@ -102,8 +102,10 @@ def _font_of_value(copy: PdfCopy, field: dict[bytes, Value]) -> Value:
     # A list shows all that a person can choose, also without a value.
     is_list = kind == b"/Ch" and _of_field(copy, field, b"/Opt") is not None
     has_text = is_list or _is_value(copy, value)
-    # PDFium finds a field by its name.
-    if (has_text or b"/MK" in field) and _of_field(copy, field, b"/T") is None:
+    # PDFium finds a field by its name, and makes a look only for one of a form.
+    form = copy.words(copy.words(copy.end[b"/Root"]).get(b"/AcroForm"))
+    needs_look = has_text or b"/MK" in field
+    if needs_look and (_of_field(copy, field, b"/T") is None or (not form and look is None)):
         raise Broken
     if not has_text or kind not in (b"/Tx", b"/Ch"):
         return None
@@ -118,12 +120,12 @@ def _font_of_value(copy: PdfCopy, field: dict[bytes, Value]) -> Value:
     most = copy.decimal(_of_field(copy, field, b"/MaxLen")) if kind == b"/Tx" else 0
     if 0 < most < len(_letters(copy, value)):
         raise Broken
-    return _font_of_field(copy, field)
+    # Somebody has split a file, and the form is gone. Then the field has its own look.
+    return _font_of_field(copy, field, form) if form else None
 
 
-def _font_of_field(copy: PdfCopy, field: dict[bytes, Value]) -> Value:
+def _font_of_field(copy: PdfCopy, field: dict[bytes, Value], form: dict[bytes, Value]) -> Value:
     """PDFium writes the value with the font that "/DA" names, or with another one and says nothing."""
-    form = copy.words(copy.words(copy.end[b"/Root"]).get(b"/AcroForm"))
     words = _of_field(copy, field, b"/DA")
     names = names_in(signs(copy.get(form.get(b"/DA") if words is None else words)))[1][b"/Font"]
     fonts = copy.words(copy.words(form.get(b"/DR")).get(b"/Font"))

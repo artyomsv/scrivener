@@ -7,10 +7,10 @@ import pytest
 from pypdfium2 import PdfDocument
 
 from docproc import lost_parts, pdf_shapes
-from docproc.pdf_copy import Broken
-from tests.good_files import ANNOT, FULL
-from tests.good_words import ALL, HELVETICA, WORDS, covered, fields, in_state, paper
-from tests.pdfs import pdf, stream
+from docproc.pdf_copy import Broken, PdfCopy, Value
+from tests.good_files import FULL
+from tests.good_words import ALL, WORDS, covered, fields, in_state, paper
+from tests.pdfs import stream
 from tests.test_load_sheet import COMPOSED, PACKED, written
 from tests.test_lost_parts import is_shown
 
@@ -250,9 +250,7 @@ def _words_of(content: bytes, monkeypatch: pytest.MonkeyPatch) -> set[tuple[str,
     found: set[tuple[str, str]] = set()
     look = pdf_shapes._in_table
 
-    def watched(
-        copy: pdf_shapes.PdfCopy, words: dict[bytes, pdf_shapes.Value], name: str
-    ) -> object:
+    def watched(copy: PdfCopy, words: dict[bytes, Value], name: str) -> object:
         inner = look(copy, words, name)
         if inner is not None:
             found.update((name, key[1:].decode()) for key in words)
@@ -265,18 +263,21 @@ def _words_of(content: bytes, monkeypatch: pytest.MonkeyPatch) -> set[tuple[str,
 
 
 # The same code looks at each of the three kinds of file.
-NO_FILE_HAS = {("look", "FontFile"), ("look", "FontFile3"), ("data", "Subtype"), ("data", "Type")}
+NO_FILE_HAS = {("look", "FontFile"), ("look", "FontFile3"), ("data", "Subtype")}
 
 
 @pytest.mark.covers("FR-22")
 def test_the_made_files_have_each_word_of_each_table(monkeypatch: pytest.MonkeyPatch) -> None:
     """A word that no file has is one that the test of all changes never changes."""
     found = set().union(*(_words_of(one, monkeypatch) for one in ALL.values()))
+    # Each dictionary can have "/Type", and each stream the words for its packing.
     packing = {"Length", "Filter", "DecodeParms", "DL"}
     known = {
         (name, key[1:].decode())
         for name, table in pdf_shapes._ROWS.items()
         for key, shape in table.rows.items()
-        if shape != "any" and not (table.is_stream and key[1:].decode() in packing)
+        if shape != "any"
+        and key != b"/Type"
+        and not (table.is_stream and key[1:].decode() in packing)
     }
     assert known - found == NO_FILE_HAS
