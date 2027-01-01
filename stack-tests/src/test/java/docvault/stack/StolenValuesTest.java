@@ -36,12 +36,11 @@ class StolenValuesTest {
 
         Set<String> notTaken = new TreeSet<>();
         PlantedKey.forms(key)
-                .forEach(
-                        (form, content) -> {
-                            if (valuesOf(content).all().noneMatch(one -> Arrays.equals(one, key))) {
-                                notTaken.add(form);
-                            }
-                        });
+                .forEach((form, content) -> {
+                    if (valuesOf(content).all().noneMatch(one -> Arrays.equals(one, key))) {
+                        notTaken.add(form);
+                    }
+                });
         assertEquals(Set.of(), notTaken);
     }
 
@@ -57,12 +56,11 @@ class StolenValuesTest {
                         "Base64 of an address", text(PlantedKey.base64(secret)),
                         "NAME=Base64", text("TEST_KEY=" + PlantedKey.base64(secret)));
 
-        forms.forEach(
-                (form, content) ->
-                        assertEquals(
-                                Set.of(record.name()),
-                                new Thief(List.of(record)).open(valuesOf(content)),
-                                form));
+        forms.forEach((form, content) ->
+                assertEquals(
+                        Set.of(record.name()),
+                        new Thief(List.of(record)).open(valuesOf(content)),
+                        form));
     }
 
     /** The result comes from the HKDF of OpenSSL, for the bytes 0 to 127 and an empty salt. */
