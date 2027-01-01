@@ -2,7 +2,6 @@ package docvault.stack;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.crypto.ContentPart;
@@ -16,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -34,14 +34,15 @@ class StolenValuesTest {
     void aKeyIsTakenOutOfEachForm() {
         byte[] key = PlantedKey.random(32);
 
+        Set<String> notTaken = new TreeSet<>();
         PlantedKey.forms(key)
                 .forEach(
-                        (form, content) ->
-                                assertTrue(
-                                        valuesOf(content)
-                                                .all()
-                                                .anyMatch(value -> Arrays.equals(value, key)),
-                                        form));
+                        (form, content) -> {
+                            if (valuesOf(content).all().noneMatch(one -> Arrays.equals(one, key))) {
+                                notTaken.add(form);
+                            }
+                        });
+        assertEquals(Set.of(), notTaken);
     }
 
     /** A server could make a key of a secret of any length. */
