@@ -7,6 +7,7 @@ TABLES = ("pages page lists content data packing form group picture tile run let
 LISTS = ("numbers two three four six box matrix names pens pairs areas ends border dash filters packings contents functions modes changes widths"
  " heights inner icc indexed ink inks calgray calrgb lab").split()
 DROP = ['rule: streams inside are not unpacked', 'rule: a colour and its function are not compared', 'rule: inks and inputs are not compared', 'rule: colours of a gradient are not counted', 'default colours are not looked at', 'a drawn letter can be missing', 'a drawn font without letters is good', 'a row with another size is good']
+ONLY = ('mesh: a part of a row is good','mesh: a triangle has one corner','mesh: a flag begins at a byte','ink: it can be made of a pattern','mesh: it can begin with a later piece','drawn font: no letters are good')
 NEW = [
  ('packing: list and single value are not compared', 'pdf_shapes', '        _check_packings(copy, words)\n', '        pass\n'),
  ('packing: one list is enough', 'pdf_shapes', '        is_even = isinstance(filters, bytes) and isinstance(packings, dict)\n', '        is_even = True\n'),
@@ -158,7 +159,8 @@ OLD = [
  ("a broken stream is good", C, "    except zlib.error as error:\n        raise Broken from error\n", "    except zlib.error:\n        return\n"),
  ("a wrong check sum is good", C, "int.from_bytes(said) not in (0, check)", "False"),
 ]
-FAULTS = NEW + [one for one in OLD if one[0] not in DROP]
+FAULTS = [one for one in NEW if one[0] in ONLY]
+assert len(FAULTS) == 6
 OUT = []
 def run(job):
     number, (name, file, old, new) = job
@@ -182,4 +184,4 @@ def run(job):
     more = f" and {len(red) - 4} more" if len(red) > 4 else ""
     return f"PLANT {'RED  ' if red else 'GREEN'} {name} -> {'; '.join(red[:4])}{more} | {out.splitlines()[-1] if out else 'none'} | {' '.join(w.split('/')[-1] for w in why)}"
 with ThreadPoolExecutor(4) as pool:
-    for line in pool.map(run, enumerate([("nothing planted", L, "", ""), *FAULTS[int(sys.argv[1]) :: 6]])): print(line[:600], flush=True)
+    for line in pool.map(run, enumerate([("nothing planted", L, "", ""), *FAULTS[int(sys.argv[1]) :: 1]])): print(line[:600], flush=True)
