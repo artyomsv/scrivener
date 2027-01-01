@@ -184,11 +184,12 @@ class _Parts:
             return (entries[name] for name in names & entries.keys())
 
         for one in used(b"/XObject"):
-            if self._copy.words(one).get(b"/Subtype") == b"/Form":
+            words = self._copy.words(one)
+            if words.get(b"/Subtype") == b"/Form":
                 self._part(one, "form", lists, depth + 1)
             else:
                 self._picture(one)
-                if others and load_sheet.needs_its_bits(self._copy, one):
+                if others and load_sheet.needs_its_bits(self._copy, words):
                     raise Broken
         for one in used(b"/Pattern"):
             if self._copy.is_stream(one):

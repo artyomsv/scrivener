@@ -73,6 +73,7 @@ LISTS: list[tuple[str, bytes, bytes]] = [
     ("box", b"[0 0 9 9]", b"[0 0 9]"),
     ("matrix", b"[1 0 0 1 0 0]", b"[1 0 0 1 0]"),
     ("names", b"[/TEST]", b"[7]"),
+    ("options", b"[(A) [(B) (C)]]", b"[(A) [(B)]]"),
     ("indexed", b"[/Indexed /DeviceRGB 1 (123456)]", b"[/Indexed /DeviceRGB 1 (12345)]"),
     ("indexed", b"[/Indexed /DeviceGray 1 (\\(2)]", b"[/Indexed /DeviceGray 1 (\\()]"),
     ("indexed", b"[/Indexed /DeviceGray 0 <00>]", b"[/Indexed /Pattern 0 <00>]"),

@@ -59,7 +59,17 @@ def shading(words: str, data: bytes | None = None, function: bytes = POWER) -> d
 
 def patches(places: int) -> bytes:
     """Two pieces with curved sides. The second one begins with one side of the first one."""
-    side = ((0, 0), (0, 30), (0, 60), (0, 90), (30, 90), (60, 90), (90, 90), (90, 60), (90, 30))
+    side: tuple[tuple[int, int], ...] = (
+        (0, 0),
+        (0, 30),
+        (0, 60),
+        (0, 90),
+        (30, 90),
+        (60, 90),
+        (90, 90),
+        (90, 60),
+        (90, 30),
+    )
     side += ((90, 0), (60, 0), (30, 0), (30, 30), (30, 60), (60, 60), (60, 30))
     first = b"".join(bytes(one) for one in side[:places]) + bytes([0, 90, 180, 250])
     later = b"".join(bytes([x, y + 90]) for x, y in side[4:places]) + bytes([40, 200])

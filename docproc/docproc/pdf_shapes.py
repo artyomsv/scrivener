@@ -83,6 +83,8 @@ _LISTS = {
     "changes": "whole|name|/ *",
     "widths": "number|numbers *",
     "heights": "number|numbers *",
+    "options": "text|option *",
+    "option": "text text",
     "inner": "inside",
     "icc": "/ICCBased profile",
     "indexed": f"/Indexed {SPACE} whole text|data",
@@ -111,13 +113,13 @@ _NOT_DRAWN = _words(
 # A note has far more of them: who wrote it, what a click does, and values that lost_notes looks at.
 _OF_NOTE = _words(
     "A AA Parent P Popup TU TM NM M Contents RC Subj CreationDate IRT RT IT H Dest PA Open State"
-    " StateModel Sy FS Sound Movie Mix MK DS DV Opt TI I Kids Lock SV DR BE RD CL LE L"
+    " StateModel Sy FS Sound Movie Mix MK DS DV TI I Kids Lock SV DR BE RD CL LE L"
     " Vertices LL LLE LLO Cap CO CP Rotate FixedPrint RichMediaContent RichMediaSettings"
     " OverlayText Repeat RO ExData 3DD 3DV 3DA 3DI 3DB FontName Rotation"
 )
 _FIELD = (
     "FT=/Tx|/Ch|/Btn|/Sig T=text V=text|name|/|list|dict|stream|number|true|false DA=text|name Ff=whole"
-    " MaxLen=number Q=0|1|2"
+    " MaxLen=number Q=0|1|2 Opt=options"
 )
 # Private words of a program have such a sign: /PTEX.FileName, /pdftk_PageNum. No word of PDF has one.
 _PRIVATE = re.compile(rb"/[^._:]*[._:].*", re.DOTALL)
@@ -385,7 +387,8 @@ def _check_gradient(copy: PdfCopy, words: dict[bytes, Value]) -> None:
         # One for all colours, or one for each. Only the first kind has two places as its input.
         takes = 4 if copy.get(words[b"/ShadingType"]) == b"1" else 2
         found = [_sizes(copy, one) for one in copy.items(function)]
-        if found not in ([(takes, many)], [(takes, 1)] * many) or len(found) > _MAX_FUNCTIONS:
+        is_split = {*found} == {(takes, 1)} and len(found) == many <= _MAX_FUNCTIONS
+        if found != [(takes, many)] and not is_split:
             raise Broken
         if copy.get(copy.items(words[b"/ColorSpace"])[0]) == b"/Indexed":
             raise Broken

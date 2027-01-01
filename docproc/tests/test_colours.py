@@ -114,7 +114,7 @@ def _right(bits: int, *, is_turned: bool, is_hidden: bool) -> bytes:
 
 def _seen(content: bytes) -> Image.Image:
     """The place of the picture. It is 400 points wide."""
-    page = PdfDocument(content)[0].render(scale=0.5).to_pil().convert("L")
+    page: Image.Image = PdfDocument(content)[0].render(scale=0.5).to_pil().convert("L")
     return page.crop((27, 198, 223, 394))
 
 
