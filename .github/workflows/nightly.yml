@@ -1,4 +1,4 @@
-name: Trial login page in Firefox
+name: Trial browser-full
 on:
   pull_request:
 permissions:
@@ -7,26 +7,82 @@ defaults:
   run:
     shell: bash
 jobs:
-  probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        keycloak: ["26.7.0", "26.8.4"]
+  browser-full:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 40
+    timeout-minutes: 90
+    outputs:
+      unstable: ${{ steps.full.outputs.unstable }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+        with:
+          restore-cache: "false"
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+        with:
+          restore-cache: "false"
+      - name: Build the outputs and the images
+        id: build
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
+      # Before the stack, because both need the port 8443. The packages come from Ubuntu.
+      - name: Enter a new vault code in Firefox and WebKit
+        id: component-page
+        run: |
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit)
+          ci/component-page.sh "$RUNNER_TEMP/component-page" firefox webkit
+      # Its reports are in another folder than those of the full set.
+      - name: Check the reports of the component page before the upload
+        id: component-reports
+        if: ${{ !cancelled() && steps.component-page.outcome == 'failure' }}
+        run: ci/report-upload.sh "Reports of the component page" e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"
+      - name: Keep the reports of a red component page
+        if: ${{ !cancelled() && steps.component-reports.outputs.upload == 'yes' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: full-component-reports
+          path: e2e/component-page/test-results/
+          retention-days: 7
+      # A red step before it hides no result of the full set.
+      - name: Start the stack and run the set of a pull request
+        id: stack
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ci/browser-set.sh --open-vaults "$RUNNER_TEMP/browser-set"
+      - name: Run all browser tests
+        id: full
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          code=0
+          ci/full-browser-set.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" "$RUNNER_TEMP/unstable" || code=$?
+          if [[ -s $RUNNER_TEMP/unstable ]]; then echo "unstable=$(<"$RUNNER_TEMP/unstable")" >>"$GITHUB_OUTPUT"; fi
+          exit "$code"
+      - name: Check the reports before the upload
+        id: reports
+        if: ${{ failure() }}
+        run: ci/report-upload.sh "Reports of the browser tests" e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"
+      - name: Keep the reports of a red run
+        if: ${{ failure() && steps.reports.outputs.upload == 'yes' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: full-browser-reports
+          path: e2e/test-results/
+          retention-days: 7
+
+  setup-10-times:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
     env:
       E2E_BROWSER: firefox
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
           persist-credentials: false
-      - name: The Keycloak of master
-        if: matrix.keycloak == '26.7.0'
-        run: |
-          git checkout 7f9d4acd23ae313dd74739c58c9387299f07f908c93f3630315edb6c19aa7367 -- deploy
-          git -c user.name=TEST -c user.email=test@localhost commit -qm "Trial: deploy of master"
       - run: grep '^keycloak ' deploy/images.lock
       - uses: $/.github/actions/setup-java
         with:
@@ -40,24 +96,13 @@ jobs:
           "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       - run: cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox
       - name: Start the stack
-        run: |
-          ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
-          echo "CA=$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" >>"$GITHUB_ENV"
-      - name: Headers
+        run: ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+      - name: setupService.spec.ts 10 times in Firefox
+        run: >-
+          ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --project full-firefox
+          --reporter list --repeat-each 10 tests/setup/setupService.spec.ts
+      - name: The tests of the login 10 times in Firefox
         if: ${{ !cancelled() }}
-        run: ci/browser-tests.sh "$CA" --project full-firefox --reporter list -g "PROBE headers" --repeat-each 2 --workers 1
-      - name: Held files without the wait
-        if: ${{ !cancelled() }}
-        run: ci/browser-tests.sh "$CA" --project full-firefox --reporter list -g "PROBE held, without" --repeat-each 5
-      - name: Held files with the wait
-        if: ${{ !cancelled() }}
-        run: ci/browser-tests.sh "$CA" --project full-firefox --reporter list -g "PROBE held, with the" --repeat-each 5
-      - name: Plain without the wait
-        if: ${{ !cancelled() }}
-        run: ci/browser-tests.sh "$CA" --project full-firefox --reporter list -g "PROBE plain, without" --repeat-each 60
-      - name: Plain with the wait
-        if: ${{ !cancelled() }}
-        run: ci/browser-tests.sh "$CA" --project full-firefox --reporter list -g "PROBE plain, with the" --repeat-each 60
-      - name: Warnings of Keycloak
-        if: ${{ !cancelled() }}
-        run: docker logs "$(docker ps --quiet --filter name=keycloak | head -n 1)" 2>&1 | tail -n 40
+        run: >-
+          ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --project full-firefox
+          --reporter list --repeat-each 10 tests/login/login.spec.ts
