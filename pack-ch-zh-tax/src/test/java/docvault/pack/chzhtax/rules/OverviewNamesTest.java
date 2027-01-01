@@ -12,6 +12,7 @@ import docvault.arch.Covers;
 import docvault.pack.api.Overview;
 import docvault.pack.api.ValueType;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -103,6 +104,59 @@ class OverviewNamesTest {
     void oneAmountWithoutANameIsOfThePersonOfThePaper() {
         TestPaper paper = new TestPaper("1", "salary_certificate", PRIMARY);
         assertTotal("income_work", "0.01", overview(paper.francs("net_salary", "0.01").build()));
+    }
+
+    /** Nobody is no name too, so only the two names at the amounts are a proof. */
+    @Test
+    void aPaperThatNamesNobodyNeedsTwoNamesToo() {
+        TestPaper named = paper("daily_allowance", null, "").francs("amount", "0.01", PRIMARY);
+        assertTotal(
+                "income_allowances",
+                "0.03",
+                overview(named.francs("amount", "0.02", PARTNER).build()));
+
+        for (UUID person : List.of(PRIMARY, PARTNER)) {
+            TestPaper first = paper("daily_allowance", null, "").francs("amount", "0.01");
+            assertOpen(1, overview(first.francs("amount", "0.02", person).build()));
+            TestPaper last = paper("daily_allowance", null, "").francs("amount", "0.01", person);
+            assertOpen(1, overview(last.francs("amount", "0.02").build()));
+        }
+        TestPaper none = paper("daily_allowance", null, "").francs("amount", "0.01");
+        assertOpen(1, overview(none.francs("amount", "0.02").build()));
+    }
+
+    /** The unnamed amount can be the total of the two parts. */
+    @Test
+    void oneNameTwiceBesideATotalWithoutANameIsOpen() {
+        for (UUID holder : List.of(PRIMARY, PARTNER)) {
+            for (UUID named : List.of(PRIMARY, PARTNER)) {
+                for (int total = 0; total < 3; total++) {
+                    TestPaper paper = paper("salary_certificate", holder, "");
+                    for (int place = 0; place < 3; place++) {
+                        boolean isTotal = place == total;
+                        paper.francs(
+                                "net_salary", isTotal ? "0.02" : "0.01", isTotal ? null : named);
+                    }
+                    assertOpen(1, overview(paper.build()));
+                }
+            }
+        }
+    }
+
+    /** A wrong reading must not count, and it is no proof that the other amount is right. */
+    @Test
+    void anUncheckedAmountBesideANamedOneIsOpen() {
+        for (UUID holder : List.of(PRIMARY, PARTNER)) {
+            UUID other = holder.equals(PRIMARY) ? PARTNER : PRIMARY;
+            for (UUID unchecked : Arrays.asList(null, holder)) {
+                TestPaper paper =
+                        paper("pillar3a_certificate", holder, "")
+                                .francs("paid_ordinary", "0.01", other)
+                                .unchecked()
+                                .francs("paid_ordinary", "0.02", unchecked);
+                assertOpen(1, overview(paper.build()));
+            }
+        }
     }
 
     /** The certificate of one child can show the total of both. */
