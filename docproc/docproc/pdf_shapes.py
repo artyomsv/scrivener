@@ -13,6 +13,11 @@ from typing import NamedTuple
 
 from docproc.pdf_copy import Broken, PdfCopy, Ref, Value
 
+
+def _words(text: str) -> list[str]:
+    return text.split()
+
+
 _NUMBER = rb"[-+]?(?:\d+\.?\d*|\.\d+)"
 _PLAIN = {
     "number": re.compile(_NUMBER),
@@ -35,18 +40,20 @@ _FILTER = (
     "|/CCITTFaxDecode|/CCF|/DCTDecode|/DCT|/JPXDecode|/JBIG2Decode"
 )
 _MODE = "/" + "|/".join(
-    "Normal Compatible Multiply Screen Overlay Darken Lighten ColorDodge ColorBurn HardLight SoftLight"
-    " Difference Exclusion Hue Saturation Color Luminosity".split()
+    _words(
+        "Normal Compatible Multiply Screen Overlay Darken Lighten ColorDodge ColorBurn HardLight"
+        " SoftLight Difference Exclusion Hue Saturation Color Luminosity"
+    )
 )
 # The maps of letters that each reader has (ISO 32000, table 116).
 _MAP = "/H|/V|" + "|".join(
     f"/{name}-{way}"
-    for name in (
+    for name in _words(
         "Identity GB-EUC GBpc-EUC GBK-EUC GBKp-EUC GBK2K UniGB-UCS2 UniGB-UTF16 B5pc HKscs-B5 ETen-B5"
         " ETenms-B5 CNS-EUC UniCNS-UCS2 UniCNS-UTF16 83pv-RKSJ 90ms-RKSJ 90msp-RKSJ 90pv-RKSJ Add-RKSJ"
         " EUC Ext-RKSJ UniJIS-UCS2 UniJIS-UCS2-HW UniJIS-UTF16 KSC-EUC KSCms-UHC KSCms-UHC-HW KSCpc-EUC"
         " UniKS-UCS2 UniKS-UTF16"
-    ).split()
+    )
     for way in "HV"
 )
 
@@ -95,20 +102,20 @@ _LISTS = {
 
 # PDFium does not draw with these: words for other programs and for people, for print, for the text
 # without the picture (ToUnicode), and sizes that it finds itself. "OC" is a layer: part 05 names it.
-_NOT_DRAWN = (
+_NOT_DRAWN = _words(
     "Metadata PieceInfo StructParent StructParents LastModified ID AF Lang Measure PtData OC Name OPI"
     " ToUnicode Length1 Length2 Length3 ProcSet ProcSets Properties Intent RI"
     # Words of single programs without a sign in them.
     " ITXT WinCharSet BBType Private OutputBin OneVisionPageColorsInfo TrnCustomData HideInf Page"
     " Bezier Embed ResName Src LMTXRegistry"
-).split()
+)
 # A note has far more of them: who wrote it, what a click does, and values that lost_notes looks at.
-_OF_NOTE = (
+_OF_NOTE = _words(
     "A AA Parent P Popup TU TM NM M Contents RC Subj CreationDate IRT RT IT H Dest PA Open State"
     " StateModel Sy FS Sound Movie Mix MK DS DV Opt TI I Kids Lock SV DR BE RD CL LE L"
     " Vertices LL LLE LLO Cap CO CP Rotate FixedPrint RichMediaContent RichMediaSettings"
     " OverlayText Repeat RO ExData 3DD 3DV 3DA 3DI 3DB FontName Rotation"
-).split()
+)
 _FIELD = (
     "FT=/Tx|/Ch|/Btn|/Sig T=text V=text|name|/|list|dict|stream|number|true|false DA=text|name Ff=whole"
     " MaxLen=number Q=0|1|2"
@@ -128,7 +135,7 @@ _TABLES = {
     "lists": "Font=dict XObject=dict Pattern=dict ExtGState=dict ColorSpace=dict Shading=dict"
     " Encoding=any Subtype=any",
     "content": "stream BBox=any Matrix=any Resources=any Group=any FormType=any Type=any"
-    " Subtype=any",
+    " Subtype=any LC=any",
     "data": "stream Type=name Subtype=name",
     "packing": "Predictor=whole Colors=whole BitsPerComponent=whole Columns=whole EarlyChange=0|1"
     f" K=whole Rows=whole EndOfLine={_BOOL} EncodedByteAlign={_BOOL} EndOfBlock={_BOOL}"
@@ -138,7 +145,7 @@ _TABLES = {
     " Group=group Ref=any",
     "group": f"Type=/Group S!=/Transparency CS={SPACE} I={_BOOL} K={_BOOL}",
     "picture": f"stream Type=/XObject Subtype!=/Image Width!=whole Height!=whole ColorSpace={SPACE}"
-    f" BitsPerComponent=1|2|4|8|16 ImageMask={_BOOL} Decode=numbers Mask=stream|numbers SMask=stream"
+    f" BitsPerComponent=1|2|4|8|16 ImageMask={_BOOL} Decode=numbers Mask=stream|numbers SMask=/None|stream"
     f" SMaskInData=0|1|2 Interpolate={_BOOL} Matte=numbers Alternates=any ColorTransform=any"
     " BBox=any",
     "tile": "stream Type=/Pattern PatternType!=1 PaintType!=1|2 TilingType=1|2|3 BBox!=box"
@@ -151,14 +158,14 @@ _TABLES = {
     " BG=any BG2=any UCR=any UCR2=any HT=any FL=any SM=any SA=any",
     "cover": f"Type=/Mask S!=/Luminosity|/Alpha G!=stream BC=numbers TR=/Identity|{_FUNCTION}",
     # Fonts.
-    "simple": "Type=/Font Subtype!=/Type1|/MMType1|/TrueType BaseFont!=name FirstChar=whole"
+    "simple": "Type=/Font Subtype!=/Type1|/MMType1|/TrueType BaseFont!=name|text FirstChar=whole"
     f" LastChar=whole Widths=numbers Encoding={_LETTERS} FontDescriptor=look",
     "drawn": "Type=/Font Subtype!=/Type3 FontBBox!=four FontMatrix!=matrix FirstChar!=whole"
     f" LastChar!=whole Widths!=numbers Encoding!={_LETTERS} CharProcs!=dict Resources=lists"
     " FontDescriptor=look BaseFont=name CIDToGIDMap=any",
-    "composed": f"Type=/Font Subtype!=/Type0 BaseFont!=name Encoding!={_MAP}|map"
+    "composed": f"Type=/Font Subtype!=/Type0 BaseFont!=name|text Encoding!={_MAP}|map"
     " DescendantFonts!=inner",
-    "inside": "Type=/Font Subtype!=/CIDFontType0|/CIDFontType2 BaseFont!=name CIDSystemInfo!=system"
+    "inside": "Type=/Font Subtype!=/CIDFontType0|/CIDFontType2 BaseFont!=name|text CIDSystemInfo!=system"
     " FontDescriptor!=look DW=number W=widths DW2=two W2=heights CIDToGIDMap=/Identity|data"
     " FontInfo=any",
     "look": "Type=/FontDescriptor FontName=any Flags!=whole FontBBox=four ItalicAngle=number"
@@ -197,7 +204,7 @@ _TABLES = {
     f" QuadPoints=areas AP=dict {_FIELD} " + " ".join(f"{one}=any" for one in _OF_NOTE),
     # A list above a field. It can hold the words of the field.
     "field": f"{_FIELD} " + " ".join(f"{one}=any" for one in _OF_NOTE),
-    "line": "Type=/Border W=number S=name D=numbers",
+    "line": "Type=/Border Subtype=any W=number S=name D=numbers",
 }
 
 
@@ -229,6 +236,8 @@ _ORDERS = {
 }
 # Two limits, or the two numbers of a place. An area has four places.
 _PARTS = {"pairs": 2, "areas": 8}
+# A function can join others, and these again others.
+_MAX_JOINED = 9
 _COLOURS = {
     b"/DeviceGray": 1,
     b"/CalGray": 1,
@@ -270,9 +279,6 @@ def _outputs(copy: PdfCopy, function: Value) -> int:
         function = (copy.items(words[b"/Functions"]) or [None])[0]
     size = len(copy.items(words.get(b"/C0") or words.get(b"/Range")))
     return size if b"/C0" in words else size // 2
-
-
-_MAX_JOINED = 9
 
 
 def check(copy: PdfCopy, value: Value, shape: str) -> list[Ref]:
@@ -331,9 +337,9 @@ def _in_list(copy: PdfCopy, items: list[Value], name: str) -> list[tuple[Value, 
     first = shapes[0] if shapes and "|" not in shapes[0] else ""
     if first[:1] == "/" and copy.get(items[0]) != first.encode():
         return None
-    if name in _ORDERS:
-        if not _ORDERS[name].fullmatch("".join(_letter(copy.get(one)) for one in items)):
-            raise Broken
+    order = "".join(_letter(copy.get(one)) for one in items) if name in _ORDERS else ""
+    if name in _ORDERS and not _ORDERS[name].fullmatch(order):
+        raise Broken
     if name in ("box", "matrix"):
         a, b, c, d = (copy.decimal(one) for one in items[:4])
         # PDFium draws nothing in a place without a size.

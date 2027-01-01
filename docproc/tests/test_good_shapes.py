@@ -41,7 +41,7 @@ CAN_BE_GONE = {
     b"/ca": "nothing is see-through",
     b"/C": "the note is black, or has no colour",
     b"/BS": "the line has the usual width",
-    b"/W": "the line has the usual width",
+    b"/W": "the line, or the letter, has the usual width",
     b"/InkList": "a pen can have fewer lines",
     b"/DW": "1000, the usual width",
     b"/Encoding": "a font that each reader has can be without it",
@@ -52,6 +52,7 @@ CAN_BE_GONE = {
 }
 # In place of a wrong look of a field PDFium makes one that shows the same value.
 MADE_AGAIN = "/AP"
+_used: set[bytes] = set()
 _spent: list[float] = []
 
 
@@ -109,10 +110,11 @@ def _entries(value: Any, above: tuple[Any, ...] = ()) -> Iterator[tuple[tuple[An
         yield from _entries(value[key], (*above, key))
 
 
-def _changes(value: Value) -> Iterator[Change]:
+def _changes(value: Value, above: bytes) -> Iterator[Change]:
+    """The name above leads to this object. It counts for the items of a list."""
     for keys, old in _entries(value):
-        where = "".join(f"[{one}]" if isinstance(one, int) else one.decode() for one in keys)
-        name = next((one for one in reversed(keys) if isinstance(one, bytes)), b"/")
+        where = "".join(one.decode() if isinstance(one, bytes) else f"[{one!r}]" for one in keys)
+        name = next((one for one in reversed(keys) if isinstance(one, bytes)), above)
         is_list = isinstance(keys[-1], int)
         yield Change(f"{where} gone", _with(value, keys, _without), frozenset([name]))
         yield Change(f"{where} null", _with(value, keys, _put(b"null")))
@@ -144,21 +146,24 @@ class _File:
         self._data: dict[int, bytes] = {}
         self._parts: dict[int, bytes] = {}
         self.values: dict[int, Value] = {}
+        self.names: dict[int, bytes] = {}
         root = copy.end[b"/Root"]
-        todo: list[Value] = [root]
+        todo: list[tuple[Value, bytes]] = [(root, b"/Root")]
         while todo:
-            one = todo.pop()
+            one, name = todo.pop()
             if isinstance(one, Ref) and one not in self.values:
                 value, start = copy._find(one)
-                self.values[one] = value
+                self.values[one], self.names[one] = value, name
                 if start is not None and isinstance(value, dict):
                     end = start + copy.number(value[b"/Length"])
                     data = copy.content[start:end]
                     self._data[one] = b"\nstream\n" + data + b"\nendstream"
                 self._parts[one] = value_of(value) + self._data.get(one, b"")
-                todo.append(value)
-            elif isinstance(one, list | dict):
-                todo += one if isinstance(one, list) else one.values()
+                todo.append((value, name))
+            elif isinstance(one, list):
+                todo += [(part, name) for part in one]
+            elif isinstance(one, dict):
+                todo += [(part, key) for key, part in one.items()]
         self._end = f"/Root {root} 0 R"
 
     def changed(self, number: int, value: Value, old: Value = None) -> bytes:
@@ -189,7 +194,7 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
 
     count, missed = 0, []
     for number, value in good.values.items():
-        for change in _changes(value):
+        for change in _changes(value, good.names[number]):
             count += 1
             content = good.changed(number, change.value, change.copied)
             monkeypatch.setattr(lost_parts, "check", lambda document, page: None)
@@ -199,6 +204,7 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
                 continue
             is_field = isinstance(value, dict) and b"/FT" in value
             is_made_again = is_field and change.what.startswith(f"{MADE_AGAIN} ")
+            _used.update(change.gone & CAN_BE_GONE.keys())
             if not change.gone & CAN_BE_GONE.keys() and not is_made_again:
                 missed.append(f"{number} {change.what}")
     _spent.append(time.monotonic() - begin)
@@ -206,3 +212,10 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
     if missed:
         pytest.fail("not found: " + "; ".join(missed))
     assert sum(_spent) < LIMIT
+
+
+@pytest.mark.covers("FR-22")
+def test_each_exception_is_needed() -> None:
+    """An old entry in the list could hide a new fault."""
+    # Somebody can start the test for only one file. Then nobody can say it.
+    assert len(_spent) < len(FILES) or CAN_BE_GONE.keys() == _used

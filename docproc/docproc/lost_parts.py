@@ -213,7 +213,11 @@ class _Parts:
         look = self._copy.words(whole.get(b"/FontDescriptor"))
         has_file = any(name in look for name in _FONT_FILES)
         name = self._copy.get(font[b"/BaseFont"])
-        if not isinstance(name, bytes) or (_PART_OF_FONT.fullmatch(name) and not has_file):
+        if not isinstance(name, bytes):
+            raise Broken
+        # Some programs write the name as a text. Then nobody can say if it is a part.
+        is_part = name[:1] != b"/" or _PART_OF_FONT.fullmatch(name)
+        if is_part and not has_file:
             raise Broken
         if not inner:
             # Without "/Encoding" PDFium draws usual letters. A font can have signs of its own, and
