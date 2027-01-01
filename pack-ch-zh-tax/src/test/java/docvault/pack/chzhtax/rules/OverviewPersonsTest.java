@@ -20,7 +20,10 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** T-PAC-02: on a paper of two persons, each needs the own amounts (docs/spec/07, 9.1). */
+/**
+ * T-PAC-02: on a paper of two persons, each needs the own amounts (docs/spec/07, 9.1). Each amount
+ * has its name here. What happens without one is in {@link OverviewNamesTest}.
+ */
 @Covers("FR-87")
 class OverviewPersonsTest {
 
@@ -29,8 +32,8 @@ class OverviewPersonsTest {
     void aReductionWithoutThePremiumOfItsPersonIsOpen() {
         TestPaper paper =
                 premiums("false")
-                        .francs("premiums_health", "0.02")
-                        .francs("premium_reduction", "0.01")
+                        .francs("premiums_health", "0.02", PRIMARY)
+                        .francs("premium_reduction", "0.01", PRIMARY)
                         .francs("premium_reduction", "0.01", PARTNER);
         assertOpen(paper);
         assertTotal("insurance", "0.02", paper.francs("premiums_health", "0.02", PARTNER));
@@ -41,9 +44,9 @@ class OverviewPersonsTest {
     void aPremiumWithoutTheReductionOfItsPersonIsOpen() {
         TestPaper paper =
                 premiums("false")
-                        .francs("premiums_health", "0.02")
+                        .francs("premiums_health", "0.02", PRIMARY)
                         .francs("premiums_health", "0.02", PARTNER)
-                        .francs("premium_reduction", "0.01");
+                        .francs("premium_reduction", "0.01", PRIMARY);
         assertOpen(paper);
         assertTotal("insurance", "0.03", paper.francs("premium_reduction", "0.00", PARTNER));
     }
@@ -53,8 +56,8 @@ class OverviewPersonsTest {
     void aMissingPremiumIsOpenAlsoIfNothingComesOff() {
         TestPaper paper =
                 premiums("true")
-                        .francs("premiums_health", "0.02")
-                        .francs("premium_reduction", "0.01")
+                        .francs("premiums_health", "0.02", PRIMARY)
+                        .francs("premium_reduction", "0.01", PRIMARY)
                         .francs("premium_reduction", "0.01", PARTNER);
         assertOpen(paper);
         assertTotal("insurance", "0.03", paper.francs("premiums_health", "0.01", PARTNER));
@@ -90,8 +93,8 @@ class OverviewPersonsTest {
     @Test
     void aRefundWithoutTheBillOfItsPersonIsOpen() {
         TestPaper paper =
-                bill().francs("amount_total", "0.05")
-                        .francs("amount_reimbursed", "0.01")
+                bill().francs("amount_total", "0.05", PRIMARY)
+                        .francs("amount_reimbursed", "0.01", PRIMARY)
                         .francs("amount_reimbursed", "0.01", PARTNER);
         assertOpen(paper);
         assertTotal("deduction_health", "0.04", paper.francs("amount_total", "0.01", PARTNER));
@@ -101,10 +104,10 @@ class OverviewPersonsTest {
     @Test
     void twoRefundsOfOnePersonAreNotEnoughForTwo() {
         TestPaper paper =
-                bill().francs("amount_total", "0.02")
+                bill().francs("amount_total", "0.02", PRIMARY)
                         .francs("amount_total", "0.02", PARTNER)
-                        .francs("amount_reimbursed", "0.00")
-                        .francs("amount_reimbursed", "0.01");
+                        .francs("amount_reimbursed", "0.00", PRIMARY)
+                        .francs("amount_reimbursed", "0.01", PRIMARY);
         assertOpen(paper);
         // One person has two refunds, and nobody knows if one of them is the sum.
         assertOpen(paper.francs("amount_reimbursed", "0.00", PARTNER));
@@ -114,8 +117,8 @@ class OverviewPersonsTest {
     void aPartOfOthersWithoutTheCourseOfItsPersonIsOpen() {
         TestPaper paper =
                 new TestPaper("1", "education_cost", PRIMARY)
-                        .francs("amount", "0.02")
-                        .francs("paid_by_others", "0.00")
+                        .francs("amount", "0.02", PRIMARY)
+                        .francs("paid_by_others", "0.00", PRIMARY)
                         .francs("paid_by_others", "0.01", PARTNER);
         assertOpen(paper);
         assertTotal("deduction_other", "0.03", paper.francs("amount", "0.02", PARTNER));
@@ -127,8 +130,8 @@ class OverviewPersonsTest {
         for (String included : List.of("true", "false")) {
             TestPaper paper =
                     new TestPaper("1", "health_premiums", PRIMARY)
-                            .francs("premiums_health", "0.02")
-                            .francs("premium_reduction", "0.01")
+                            .francs("premiums_health", "0.02", PRIMARY)
+                            .francs("premium_reduction", "0.01", PRIMARY)
                             .francs("premiums_health", "0.02", PARTNER)
                             .francs("premium_reduction", "0.01", PARTNER);
             assertOpen(withWord(paper.build(), "reduction_included", included, PARTNER));
@@ -136,7 +139,7 @@ class OverviewPersonsTest {
         for (String direct : List.of("true", "false")) {
             TestPaper paper =
                     new TestPaper("1", "daily_allowance", PRIMARY)
-                            .francs("amount", "0.01")
+                            .francs("amount", "0.01", PRIMARY)
                             .francs("amount", "0.01", PARTNER);
             assertOpen(withWord(paper.build(), "paid_directly", direct, PARTNER));
         }
@@ -146,7 +149,7 @@ class OverviewPersonsTest {
     void aMissingOwnShareOfOnePersonIsOpen() {
         TestPaper paper =
                 new TestPaper("1", "health_costs_overview", PRIMARY)
-                        .francs("own_share_total", "0.02")
+                        .francs("own_share_total", "0.02", PRIMARY)
                         .francs("not_covered", "0.01", PARTNER);
         assertOpen(paper);
         assertTotal("deduction_health", "0.04", paper.francs("own_share_total", "0.01", PARTNER));
@@ -213,8 +216,8 @@ class OverviewPersonsTest {
 
     /** 0.05 and 0.00 for the first person, 0.01 and this amount for the second one. */
     private static TestPaper two(TestPaper paper, String field, String less, String amount) {
-        return paper.francs(field, "0.05")
-                .francs(less, "0.00")
+        return paper.francs(field, "0.05", PRIMARY)
+                .francs(less, "0.00", PRIMARY)
                 .francs(field, "0.01", PARTNER)
                 .francs(less, amount, PARTNER);
     }

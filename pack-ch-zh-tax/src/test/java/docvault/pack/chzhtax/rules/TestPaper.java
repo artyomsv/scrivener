@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** A made-up paper that holds only the values that a test names, each one checked. */
+/** A made-up paper that holds only the values that a test names, each one checked at first. */
 final class TestPaper {
 
     private final String name;
@@ -19,9 +19,14 @@ final class TestPaper {
     private final UUID person;
     private String issuer;
     private Optional<Integer> row = Optional.empty();
+    private ValueState state = ValueState.CHECKED;
     private final List<ValueFact> values = new ArrayList<>();
 
-    /** The name makes the IDs and the issuer, so two papers of a test need two names. */
+    /**
+     * The name makes the IDs and the issuer, so two papers of a test need two names.
+     *
+     * @param person null for a paper that names nobody
+     */
     TestPaper(String name, String type, UUID person) {
         this.name = "TEST-" + name;
         this.type = "ch-zh-tax." + type;
@@ -38,6 +43,12 @@ final class TestPaper {
     /** The next values are from this line of the paper. */
     TestPaper row(int other) {
         row = Optional.of(other);
+        return this;
+    }
+
+    /** Nobody checked the next values. */
+    TestPaper unchecked() {
+        state = ValueState.MACHINE;
         return this;
     }
 
@@ -75,7 +86,7 @@ final class TestPaper {
                         valueType,
                         text,
                         money,
-                        ValueState.CHECKED,
+                        state,
                         Optional.ofNullable(of),
                         row));
         return this;
@@ -85,7 +96,7 @@ final class TestPaper {
         return new DocumentFact(
                 TestYear.id(name),
                 type,
-                Optional.of(person),
+                Optional.ofNullable(person),
                 Optional.of(issuer).filter(known -> !known.isEmpty()),
                 values);
     }

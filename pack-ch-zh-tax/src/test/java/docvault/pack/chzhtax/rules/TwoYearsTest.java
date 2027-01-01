@@ -197,7 +197,7 @@ class TwoYearsTest {
                 accounts.build(),
                 debts.build(),
                 paper("health_premiums", PRIMARY)
-                        .francs("premiums_health", amount)
+                        .francs("premiums_health", amount, PRIMARY)
                         .francs("premiums_health", amount, PARTNER)
                         .francs("premiums_health", amount, CHILD)
                         .build(),

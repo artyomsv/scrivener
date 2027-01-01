@@ -32,7 +32,7 @@ public final class OverviewRules {
         List<Found> papers = facts.documents().stream().flatMap(OverviewRules::found).toList();
         List<Found> proven =
                 papers.stream()
-                        .filter(paper -> paper.entries().areProven(Household.adults(facts)))
+                        .filter(paper -> paper.entries().areProven(facts))
                         .filter(paper -> paper.shares().stream().allMatch(OverviewShare::isProven))
                         .filter(paper -> !doubt.isAbout(paper))
                         .toList();

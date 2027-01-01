@@ -43,7 +43,8 @@ public record ValueSetContentV1(
      *
      * @param text the normal form (part 05, section 9.2)
      * @param quote exactly as on the paper
-     * @param personId only if the value belongs to another person than the document
+     * @param personId the person that is named at the value, also if it is the one of the document.
+     *     Empty if nobody named one: then the person of the document counts
      * @param row groups the values of one line of the paper
      * @param confidence from 0 to 100
      * @param dismissed a wrong value that nothing uses
