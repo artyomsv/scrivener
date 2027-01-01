@@ -23,7 +23,7 @@ public class AccountStepDao {
     private static final String LOCK_OUT =
             "UPDATE vault.deletion_task SET step = 'LOCKED_OUT', state = 'RUNNING'"
                     + OF_MINE
-                    + " AND step = 'NEW' AND state IN ('PLANNED', 'RUNNING') AND due_at <= now()";
+                    + " AND step = 'NEW' AND state IN ('PLANNED', 'RUNNING')";
 
     private static final String KEYS_GONE =
             "UPDATE vault.deletion_task SET step = 'KEYS'"

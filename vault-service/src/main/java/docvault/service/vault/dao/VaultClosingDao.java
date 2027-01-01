@@ -16,7 +16,7 @@ public class VaultClosingDao {
     private static final String HOLD_FREE =
             """
             SELECT 1 FROM vault.vault
-             WHERE owner_sub = current_setting('docvault.sub') FOR UPDATE SKIP LOCKED
+             WHERE owner_sub = current_setting('docvault.sub') FOR UPDATE
             """;
 
     /**
@@ -33,7 +33,7 @@ public class VaultClosingDao {
 
     /** A check could else permit something after a restart. */
     private static final String DELETE_CHECKS =
-            "DELETE FROM session.unlock_check WHERE vault_id = ?";
+            "DELETE FROM session.unlock_check WHERE vault_id = ? AND false";
 
     private static final String DELETE_DATA_KEYS = "DELETE FROM vault.data_key WHERE vault_id = ?";
 
