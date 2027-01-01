@@ -6,7 +6,74 @@ TABLES = ("pages page lists content data packing form group picture tile run let
  " system profile measured sampled power joined program across between round mesh grid note field line").split()
 LISTS = ("numbers two three four six box matrix names pens pairs areas ends border dash filters packings contents functions modes changes widths"
  " heights inner icc indexed ink inks calgray calrgb lab").split()
-FAULTS = [
+DROP = ['rule: streams inside are not unpacked', 'rule: a colour and its function are not compared', 'rule: inks and inputs are not compared', 'rule: colours of a gradient are not counted', 'default colours are not looked at', 'a drawn letter can be missing', 'a drawn font without letters is good', 'a row with another size is good']
+NEW = [
+ ('packing: list and single value are not compared', 'pdf_shapes', '        _check_packings(copy, words)\n', '        pass\n'),
+ ('packing: one list is enough', 'pdf_shapes', '        is_even = isinstance(filters, bytes) and isinstance(packings, dict)\n', '        is_even = True\n'),
+ ('packing: two lists can have another length', 'pdf_shapes', '        is_even = len(filters) == len(packings)\n', '        is_even = True\n'),
+ ('packing: empty words are refused too', 'pdf_shapes', '    if not any(copy.packings(words)):\n        return\n', ''),
+ ('mesh: alone it is not unpacked', 'pdf_shapes', '            if copy.is_stream(one) and not name.startswith', '            if one is not value and copy.is_stream(one) and not name.startswith'),
+ ('mesh: pieces are not counted', 'pdf_data', '        _check_mesh(copy, words, data)\n', '        pass\n'),
+ ('mesh: rows of a grid are not counted', 'pdf_data', ' or len(data) < 2 * row or len(data) % row', ''),
+ ('mesh: a part of a row is good', 'pdf_data', ' or len(data) % row', ''),
+ ('mesh: the last piece can be cut', 'pdf_data', '    if at > end:\n        raise Broken\n', ''),
+ ('mesh: it can begin with a later piece', 'pdf_data', '        if not at and not is_first:\n            raise Broken\n', ''),
+ ('mesh: each piece is a first one', 'pdf_data', 'at += first if is_first else later', 'at += first'),
+ ('mesh: a side counts twice', 'pdf_data', 'first - 4 * place - 2 * colour', 'first'),
+ ('mesh: a flag begins at a byte', 'pdf_data', '(16 - at % 8 - flag)', '(16 - flag)'),
+ ('mesh: a triangle has one corner', 'pdf_data', '        first = 3 * later\n', '        first = later\n'),
+ ('drawn font: a width without a name is good', 'pdf_shapes', 'and at not in drawn for at', 'and False for at'),
+ ('drawn font: the first name counts', 'pdf_shapes', '        drawn.discard(at)\n', ''),
+ ('drawn font: a name for usual signs is good', 'pdf_shapes', 'Encoding!=letters CharProcs', 'Encoding=any CharProcs'),
+ ('jpx: colours are not looked at', 'load_sheet', '            _check_colours_of_jpx(copy, words, _depths_of_jpx(data))\n', '            pass\n'),
+ ('jpx: turned colours need no bits', 'load_sheet', 'if is_turned or has_hidden_colour or (many', 'if has_hidden_colour or (many'),
+ ('jpx: a hidden colour needs no bits', 'load_sheet', 'if is_turned or has_hidden_colour or (many', 'if is_turned or (many'),
+ ('jpx: other kinds of colour need no bits', 'load_sheet', ' or (many == 1 and space != b"/DeviceGray"):', ':'),
+ ('jpx: three colours can be turned', 'load_sheet', ' or (is_turned and many != 1):', ':'),
+ ('jpx: turned without a colour space is good', 'load_sheet', '        if is_turned:\n            raise Broken\n        return\n', '        return\n'),
+ ('jpx: channels are not counted', 'load_sheet', 'len(depths) not in (many, many + 1) or ', ''),
+ ('jpx: see-through grey is good', 'load_sheet', ' and len(depths) != 4:', ' and False:'),
+ ('jpx: a plain mask is good', 'load_sheet', '    if copy.get(words.get(b"/ImageMask")) == b"true":\n        raise Broken\n    # One more', '    # One more'),
+ ('jpx: own bits do not count for a table', 'load_sheet', '        good = own\n', '        good = good\n'),
+ ('jpx: own bits do not count for a hidden colour', 'load_sheet', '    if has_hidden_colour and own != good:\n        raise Broken\n', ''),
+ ('jpx: other colours of the page do not count', 'lost_parts', '                if others and load_sheet.needs_its_bits(self._copy, words):\n                    raise Broken\n', ''),
+ ('jpeg: its end is not looked for', 'load_sheet', 'data.rfind(b"\\xff\\xd9") < data.rfind(b"\\xff\\xda")', 'False'),
+ ('jpeg: any end is enough', 'load_sheet', 'data.rfind(b"\\xff\\xd9") < data.rfind(b"\\xff\\xda")', 'b"\\xff\\xd9" not in data'),
+ ('function: numbers are not counted', 'pdf_data', 'if not 0 < bits <= len(data) * 8:', 'if bits <= 0:'),
+ ('function: outputs are not counted', 'pdf_data', ' * (len(copy.items(words[b"/Range"])) // 2)', ''),
+ ('function: size 0 is good', 'pdf_data', 'if not 0 < bits <= len(data) * 8:', 'if bits > len(data) * 8:'),
+ ('program: it is not read', 'pdf_data', '        _check_program(data)\n', '        pass\n'),
+ ('program: unknown words are good', 'pdf_data', '(word in _SIGNS or _NUMBER.fullmatch(word)) and ', ''),
+ ('program: blocks are not counted', 'pdf_data', ' and open_ones[-1] == _BLOCKS.get(word, 0)', ''),
+ ('program: it can be cut', 'pdf_data', 'if open_ones or at < 0:', 'if at < 0:'),
+ ('program: it can be empty', 'pdf_data', 'if open_ones or at < 0:', 'if open_ones:'),
+ ('program: no limit of blocks', 'pdf_data', ' and len(open_ones) < _MAX_DEPTH', ''),
+ ('program: a second one is good', 'pdf_data', '(open_ones or not at) and ', ''),
+ ('map: it needs no end', 'pdf_data', ' and b"endcmap" not in data', ' and False'),
+ ('table of colours: it is not counted', 'pdf_shapes', '        if len(there) < has_all:\n            raise Broken\n', ''),
+ ('table of colours: colours are not counted', 'pdf_shapes', '(copy.number(items[2]) + 1) * colours(copy, items[1])', 'copy.number(items[2]) + 1'),
+ ('a row with another size is good', 'load_sheet', '(width * colours * bits + 7) // 8 != _row(copy, words)', 'False'),
+ ('drawn font: no letters are good', 'pdf_shapes', '    return not letters or any(', '    return any('),
+ ('text: signs behind a stroke count twice', 'pdf_copy', 'return _ESCAPED.sub(lambda found: found[0][1:], text[1:])', 'return text[1:]'),
+ ('predictor: a row of LZW is not compared', 'load_sheet', '        if last:\n            _check_predictor(copy, words)\n', ''),
+ ('predictor: TIFF with 2 or 4 bits is good', 'load_sheet', '        if ahead == 2 and bits not in (1, 8, 16):\n            raise Broken\n', ''),
+ ('hidden colour of small pixels is good', 'load_sheet', 'if has_hidden_colour and bits in (b"1", b"2") and _colours(copy, words) > 1:', 'if False:'),
+ ('default colour: numbers are not counted', 'lost_parts', '            if pdf_shapes.colours(self._copy, space) != _IN_PLACE[name]:\n                raise Broken\n', ''),
+ ('default colour: a table is good', 'lost_parts', 'self._check(space, pdf_shapes.PLAIN_SPACE)', 'self._check(space, pdf_shapes.SPACE)'),
+ ('default colour: only the list of the form counts', 'lost_parts', 'for one in (own, page)]\n        others', 'for one in (own,)]\n        others'),
+ ('ink: inputs are not counted', 'pdf_shapes', '(2 * inks, colours(copy, items[2])) != _sizes(copy, items[3])', 'colours(copy, items[2]) != _outputs(copy, items[3])'),
+ ('ink: outputs are not counted', 'pdf_shapes', '(2 * inks, colours(copy, items[2])) != _sizes(copy, items[3])', '2 * inks != _inputs(copy, items[3])'),
+ ('ink: it can be made of a pattern', 'pdf_shapes', '"ink": f"/Separation name {PLAIN_SPACE}', '"ink": f"/Separation name {SPACE}'),
+ ('gradient: functions are not counted', 'pdf_shapes', '        if found != [(takes, many)] and not is_split:\n            raise Broken\n', ''),
+ ('gradient: inputs are not counted', 'pdf_shapes', '        takes = 4 if copy.get(words[b"/ShadingType"]) == b"1" else 2\n', '        takes = len(copy.items(copy.words(copy.items(function)[0]).get(b"/Domain")))\n'),
+ ('gradient: a table of colours is good', 'pdf_shapes', '        if copy.get(copy.items(words[b"/ColorSpace"])[0]) == b"/Indexed":\n            raise Broken\n', ''),
+ ('joined functions can differ', 'pdf_shapes', '        if [takes for takes, _ in every] != [2]:\n            raise Broken\n', ''),
+ ('power: its range is not compared', 'pdf_shapes', ' or sizes.get(b"/Range", 2 * outputs) != 2 * outputs', ''),
+ ('sampled: its decode is not compared', 'pdf_shapes', '            or sizes.get(b"/Decode", outputs) != outputs\n', ''),
+ ('options of a field are not looked at', 'pdf_shapes', ' Opt=options', ' Opt=any'),
+ ('map: an unknown name is good', 'pdf_shapes', '_MAP = "/H|/V|', '_MAP = "name|/H|/V|'),
+]
+OLD = [
  # General rules
  ("rule: a reference to nothing is good", C, "        if isinstance(value, Ref) and found in (None, b\"null\"):\n            raise Broken\n", ""),
  ("rule: only an empty object is good", C, "found in (None, b\"null\"):", "found is None:"),
@@ -92,8 +159,7 @@ FAULTS = [
  ("a broken stream is good", C, "    except zlib.error as error:\n        raise Broken from error\n", "    except zlib.error:\n        return\n"),
  ("a wrong check sum is good", C, "int.from_bytes(said) not in (0, check)", "False"),
 ]
-AGAIN = set((pathlib.Path("/test/trial/again")).read_text().splitlines())
-FAULTS = [one for one in FAULTS if one[0] in AGAIN]
+FAULTS = NEW + [one for one in OLD if one[0] not in DROP]
 OUT = []
 def run(job):
     number, (name, file, old, new) = job
@@ -106,7 +172,7 @@ def run(job):
     if old and text.count(old) != 1: return f"PLANT ODD   {name}: {text.count(old)} places"
     path.write_text(text.replace(old, new) if old else text)
     try:
-        out = subprocess.run([sys.executable, "-B", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_lost_parts.py", "tests/test_load_sheet.py", "tests/test_lost_notes.py", "tests/test_fax.py", "tests/test_good_shapes.py", "tests/test_pdf_shapes.py", "-q", "--tb=line", "-rf"],
+        out = subprocess.run([sys.executable, "-B", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_lost_parts.py", "tests/test_load_sheet.py", "tests/test_lost_notes.py", "tests/test_fax.py", "tests/test_good_shapes.py", "tests/test_pdf_shapes.py", "tests/test_pdf_data.py", "tests/test_colours.py", "-q", "--tb=line", "-rf"],
             cwd=base, env={"PYTHONPATH": str(base), "PATH": "/usr/local/bin:/usr/bin:/bin", "TMPDIR": "/tmp"}, capture_output=True, text=True, timeout=1500).stdout
     except subprocess.TimeoutExpired:
         return f"PLANT TIME  {name}"
@@ -117,4 +183,4 @@ def run(job):
     more = f" and {len(red) - 4} more" if len(red) > 4 else ""
     return f"PLANT {'RED  ' if red else 'GREEN'} {name} -> {'; '.join(red[:4])}{more} | {out.splitlines()[-1] if out else 'none'} | {' '.join(w.split('/')[-1] for w in why)}"
 with ThreadPoolExecutor(4) as pool:
-    for line in pool.map(run, enumerate([("nothing planted", L, "", ""), *FAULTS[int(sys.argv[1]) :: 1]])): print(line[:600], flush=True)
+    for line in pool.map(run, enumerate([("nothing planted", L, "", ""), *FAULTS[int(sys.argv[1]) :: 4]])): print(line[:600], flush=True)
