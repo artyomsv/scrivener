@@ -21,8 +21,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * T-PAC-02: a name of an issuer that nobody checked can be each name (docs/spec/07, sections 8.2,
- * 9.1 and 11).
+ * T-PAC-02, T-PAC-04: a name of an issuer that nobody checked can be each name (docs/spec/07,
+ * sections 8.2, 9.1 and 11).
  */
 @Covers({"FR-30", "FR-80", "FR-87"})
 class IssuerCheckTest {
