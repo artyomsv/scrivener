@@ -27,8 +27,7 @@ class IssuerCheckTest {
 
     @Test
     void twoCheckedNamesTellTwoSalariesApart() {
-        Overview found =
-                overview(salary("1", "TEST aaa").build(), salary("2", "TEST bbb").build());
+        Overview found = overview(salary("1", "TEST aaa").build(), salary("2", "TEST bbb").build());
 
         assertEquals(Map.of("income_work", new BigDecimal("0.02")), totals(found));
         assertEquals(0, found.uncheckedValues());
