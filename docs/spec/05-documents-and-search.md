@@ -1402,6 +1402,7 @@ The browser loads a part as a normal download, not into page memory.
 - There is always a part 1, also without any original, because it holds the tables. Its size is 0 then.
 - The size counts only the originals, without the tables, the text and the ZIP.
 - The plan has each upload whose file is complete in the storage, also when its reading has not ended or has failed. It does not have an upload that is still on its way, a blocked one (virus) or one that does not open (damaged, or its old key is missing). `export.json` names the last two kinds (section 18.2). The rows of a deleted upload are gone at once (section 19), so it is not there either.
+- An upload whose record has a format that this version does not know stops the whole export with `internal_error`. It is not damaged: a newer version wrote it, and an export without it would look complete. No plan is made, no line `EXPORT_STARTED` is written, and the check stays good until its end.
 - An upload that comes after the plan is not in this export. What happens with a record that is deleted or changed after the plan: section 18.2.
 
 ### 18.2 Content
