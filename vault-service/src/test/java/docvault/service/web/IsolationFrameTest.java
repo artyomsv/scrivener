@@ -252,6 +252,17 @@ class IsolationFrameTest {
         assertTrue(found.stream().anyMatch(text -> text.contains(problem)), found::toString);
     }
 
+    /** This route looks at no mark, so here the file claims it. */
+    @Test
+    void aRouteThatTakesTheLoginMarkOfAnotherIsFound() throws Exception {
+        ApiOperation operation = operation("testSelfGet").claimingTheLoginMark();
+
+        List<String> found = IsolationAttack.problems(users, operation, GOOD.get("testSelfGet"));
+
+        String problem = "testSelfGet: B sends the login mark of A and gets 200";
+        assertTrue(found.contains(problem), found::toString);
+    }
+
     @ParameterizedTest
     @ValueSource(
             strings = {

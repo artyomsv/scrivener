@@ -73,7 +73,9 @@ class ApiFileTest {
         assertEquals(
                 new JsonArray(List.of("not_found", "state_conflict")),
                 operation.getJsonArray("x-errors"));
-        for (String name : List.of("x-fresh-check", "x-idempotent", "x-errors")) {
+        assertEquals(
+                true, operation("/api/test-needs/login-mark", "get").getBoolean("x-login-mark"));
+        for (String name : List.of("x-fresh-check", "x-idempotent", "x-login-mark", "x-errors")) {
             assertNull(operation("/api/public-config", "get").getValue(name), name);
         }
     }

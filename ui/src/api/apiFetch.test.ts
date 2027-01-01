@@ -97,11 +97,13 @@ describe("the request", () => {
       userAction: true,
       checkId: "TEST-check",
       idempotencyKey: "TEST-key",
+      loginMark: "TEST-mark",
     });
     const { request, headers } = sent();
     expect(headers.get("X-Docvault-Activity")).toBe("user");
     expect(headers.get("X-Docvault-Check")).toBe("TEST-check");
     expect(headers.get("Idempotency-Key")).toBe("TEST-key");
+    expect(headers.get("X-Docvault-Login")).toBe("TEST-mark");
     expect(headers.get("Content-Type")).toBe("application/json");
     expect(request?.body).toBe('{"note":"TEST"}');
   });

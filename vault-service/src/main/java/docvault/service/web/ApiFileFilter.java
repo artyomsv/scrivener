@@ -57,6 +57,9 @@ public class ApiFileFilter implements OASFilter {
             if (method.hasAnnotation(nameOf(Idempotent.class))) {
                 operation.addExtension("x-idempotent", true);
             }
+            if (method.hasAnnotation(nameOf(NeedsLoginMark.class))) {
+                operation.addExtension("x-login-mark", true);
+            }
         }
         return operation;
     }

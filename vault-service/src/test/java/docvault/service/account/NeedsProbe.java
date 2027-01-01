@@ -3,6 +3,7 @@ package docvault.service.account;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Idempotent;
 import docvault.service.web.Needs;
+import docvault.service.web.NeedsLoginMark;
 import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
 import jakarta.inject.Inject;
@@ -32,6 +33,16 @@ public class NeedsProbe {
     @Path("/login")
     public String login() {
         return user.requireSub().isEmpty() ? "TEST-nobody" : DATA;
+    }
+
+    /** Only the login that the header names gets the answer. */
+    @GET
+    @Needs(State.L)
+    @NeedsLoginMark
+    @Operation(operationId = "testLoginMark")
+    @Path("/login-mark")
+    public String loginMark() {
+        return DATA;
     }
 
     @GET

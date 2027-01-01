@@ -37,9 +37,8 @@ final class IsolationAttack {
     private final Person b;
     private final State needs;
     private final AttackClass attackClass;
-    private final String method;
-    private final String contentType;
     private final Set<String> mayChange;
+    private final PageSender sender;
 
     /** The path, a line end and the body, still with the places of the IDs. */
     private final String request;
@@ -53,9 +52,8 @@ final class IsolationAttack {
         this.b = users.b();
         this.needs = operation.needs();
         this.attackClass = entry.attackClass();
-        this.method = operation.method();
-        this.contentType = entry.contentType();
         this.mayChange = entry.mayChange().keySet();
+        this.sender = new PageSender(operation, entry);
         String path = operation.path();
         for (String name : operation.variables()) {
             String value = entry.path().getOrDefault(name, UUID.randomUUID().toString());
@@ -96,6 +94,27 @@ final class IsolationAttack {
             case ROLE -> askWithoutTheRole();
             case PUBLIC -> readPublicData();
         }
+        if (sender.needsTheLoginMark()) {
+            sendTheLoginMarkOfA();
+        }
+    }
+
+    /** The last attack. What waited in the page of A goes into no other account. */
+    private void sendTheLoginMarkOfA() throws IOException, InterruptedException {
+        sender.nameTheLoginOf(a.browser());
+        for (Person attacker : users.attackers()) {
+            List<StoredRow> before = users.rowsOf(attacker);
+            HttpResponse<String> answer = attack(attacker, List.of());
+            expect(
+                    isLockedFor(attacker, answer) || isRefused(answer, ErrorCode.OTHER_LOGIN),
+                    attacker.name() + " sends the login mark of A and gets " + answer.statusCode());
+            expectNoChange(before, users.rowsOf(attacker), "changed a row of " + attacker.name());
+        }
+    }
+
+    /** Of the attackers, only B has an open vault. */
+    private boolean isLockedFor(Person attacker, HttpResponse<String> answer) {
+        return needs == State.V && !attacker.equals(b) && isRefused(answer, ErrorCode.VAULT_LOCKED);
     }
 
     private void expect(boolean good, String problem) {
@@ -158,13 +177,8 @@ final class IsolationAttack {
     private void compareWithUnknownIds(Person attacker, List<String> foreign, List<String> unknown)
             throws IOException, InterruptedException {
         HttpResponse<String> answer = attack(attacker, foreign);
-        // Of the attackers, only B has an open vault.
-        boolean isLocked =
-                needs == State.V
-                        && !attacker.equals(b)
-                        && isRefused(answer, ErrorCode.VAULT_LOCKED);
         expect(
-                isLocked || isRefused(answer, ErrorCode.NOT_FOUND),
+                isLockedFor(attacker, answer) || isRefused(answer, ErrorCode.NOT_FOUND),
                 attacker.name() + " sends the ID of A and gets " + answer.statusCode());
         expect(
                 withoutRequestId(answer).equals(withoutRequestId(attack(attacker, unknown))),
@@ -299,22 +313,6 @@ final class IsolationAttack {
                         .replaceAll(place ->
                                 next.hasNext() ? next.next() : UUID.randomUUID().toString());
         String[] parts = filled.split("\n", 2);
-        return method.equals("GET")
-                ? browser.get(parts[0])
-                : browser.send(method, parts[0], parts[1], fromOurPage());
-    }
-
-    /** Each request is a new action, so none is the repeat of another one. */
-    private String[] fromOurPage() {
-        return new String[] {
-            "X-Docvault-Request",
-            "1",
-            "Origin",
-            "https://localhost:8443",
-            "Content-Type",
-            contentType,
-            "Idempotency-Key",
-            UUID.randomUUID().toString()
-        };
+        return sender.send(browser, parts[0], parts[1]);
     }
 }

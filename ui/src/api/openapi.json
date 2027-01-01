@@ -2187,10 +2187,12 @@
         "x-errors": [
           "file_too_large",
           "file_type_refused",
+          "other_login",
           "too_many_files",
           "vault_full"
         ],
         "x-idempotent": true,
+        "x-login-mark": true,
         "x-needs": "V"
       }
     },

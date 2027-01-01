@@ -40,6 +40,7 @@ class KeycloakFreshLoginTest {
     private static final String PERSON = "/api/test/login";
     private static final String ACTION = "/api/test/login/fresh";
     private static final String NEEDS_LOGIN = "/api/test-needs/login";
+    private static final String NEEDS_MARK = "/api/test-needs/login-mark";
 
     private static final Set<String> SECRETS = ConcurrentHashMap.newKeySet();
 
@@ -137,12 +138,42 @@ class KeycloakFreshLoginTest {
     void aRenewedLoginNeedsANewOne() throws Exception {
         KeycloakBrowser browser = logIn("TEST-user-20");
         assertEquals(200, browser.get(ACTION).statusCode());
+        String mark = markOf(browser);
 
         Thread.sleep(TestKeycloak.TOKEN_LIFE.plusSeconds(1));
         assertRefusedWithANewTime(browser);
+        assertTaken(browser, mark);
 
         logInAgain(browser);
         assertEquals(200, browser.get(ACTION).statusCode());
+        assertTaken(browser, mark);
+    }
+
+    /** All tabs have one login, so this is also the login of another tab. */
+    @Test
+    void afterALogoutTheSamePersonHasAnotherLogin() throws Exception {
+        KeycloakBrowser browser = logIn("TEST-user-34");
+        String mark = markOf(browser);
+        assertTaken(browser, mark);
+        assertTrue(browser.open("/api/auth/logout"), "the browser is on the start page");
+
+        KeycloakBrowser later = logIn("TEST-user-34", 1);
+
+        HttpResponse<String> answer = later.getFor(mark, NEEDS_MARK);
+        assertEquals(409, answer.statusCode());
+        assertEquals("other_login", new JsonObject(answer.body()).getString("code"));
+        assertTaken(later, markOf(later));
+    }
+
+    /** What the page keeps of this login. */
+    private static String markOf(KeycloakBrowser browser) throws Exception {
+        JsonArray login = person(browser);
+        return LoginMark.of(
+                new Login(login.getString(0), login.getString(1), Instant.EPOCH, false, null, null));
+    }
+
+    private static void assertTaken(KeycloakBrowser browser, String mark) throws Exception {
+        assertEquals(200, browser.getFor(mark, NEEDS_MARK).statusCode(), "it is still this login");
     }
 
     /**
@@ -184,8 +215,13 @@ class KeycloakFreshLoginTest {
     }
 
     private static KeycloakBrowser logIn(String name) throws Exception {
+        return logIn(name, 0);
+    }
+
+    /** Keycloak takes each code only once. */
+    private static KeycloakBrowser logIn(String name, int laterCode) throws Exception {
         KeycloakBrowser browser = KeycloakBrowser.atTheSecondFactor(name, SECRETS);
-        assertTrue(browser.send(Map.of("otp", code(0))), "both factors open the app");
+        assertTrue(browser.send(Map.of("otp", code(laterCode))), "both factors open the app");
         return browser;
     }
 

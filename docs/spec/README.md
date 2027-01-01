@@ -237,6 +237,7 @@ HTTP headers and cookies:
 | `X-Docvault-Activity: user` | request | The request comes from an action of the person. Only these requests extend the idle time |
 | `X-Docvault-Check` | request | ID of a passed fresh check |
 | `Idempotency-Key` | request | UUID. Must be on each POST that creates a record |
+| `X-Docvault-Login` | request | `loginMark` of the login that the files of the page belong to. Must be on `POST /api/uploads` (part 03, section 10) |
 | `X-Request-Id` | response | UUID made by `vault-service` |
 | `Cache-Control: no-store` | response | On all `/api` answers |
 | `__Host-docvault` | cookie | Session secret of the vault session |
@@ -800,6 +801,7 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 409 | `version_conflict` | The record changed since the user read it |
 | 409 | `state_conflict` | Not possible in the state of this record |
 | 409 | `idempotency_conflict` | Same key, other body |
+| 409 | `other_login` | The request names another login than the one that sends it, or none |
 | 409 | `vault_exists` | The user has a vault |
 | 409 | `vault_setup_incomplete` | First run is not finished |
 | 409 | `method_list_damaged` | The check value of the method list is wrong. Alarm |

@@ -9,7 +9,9 @@ import java.io.IOException;
 import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** The announcements of one browser. */
 record UploadCall(TestBrowser browser) {
@@ -34,18 +36,28 @@ record UploadCall(TestBrowser browser) {
     }
 
     HttpResponse<String> announce(String body, UUID key) throws IOException, InterruptedException {
+        return announceFor(List.of(browser.loginMark()), body, key);
+    }
+
+    /**
+     * @param loginMarks one header for each, for the login whose files they are
+     */
+    HttpResponse<String> announceFor(List<String> loginMarks, String body, UUID key)
+            throws IOException, InterruptedException {
+        Stream<String> ofOurPage =
+                Stream.of(
+                        "X-Docvault-Request",
+                        "1",
+                        "Origin",
+                        "https://localhost:8443",
+                        "Content-Type",
+                        "application/json",
+                        "Idempotency-Key",
+                        key.toString());
+        Stream<String> owners =
+                loginMarks.stream().flatMap(mark -> Stream.of("X-Docvault-Login", mark));
         return browser.send(
-                "POST",
-                PATH,
-                body,
-                "X-Docvault-Request",
-                "1",
-                "Origin",
-                "https://localhost:8443",
-                "Content-Type",
-                "application/json",
-                "Idempotency-Key",
-                key.toString());
+                "POST", PATH, body, Stream.concat(ofOurPage, owners).toArray(String[]::new));
     }
 
     /** Announces a PDF of this size. Gives its ID. */
