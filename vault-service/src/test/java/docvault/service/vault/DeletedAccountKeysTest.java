@@ -4,13 +4,16 @@ import static docvault.service.vault.AccountCall.answerOf;
 import static docvault.service.vault.AccountCall.stateOf;
 import static docvault.service.vault.VaultCall.assertRefused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
 import docvault.service.deletion.AccountRound;
 import docvault.service.deletion.DeletionRound;
+import docvault.service.deletion.dao.AccountStepDao;
 import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
 import docvault.service.ops.TestFlag;
@@ -24,6 +27,7 @@ import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -160,6 +164,25 @@ class DeletedAccountKeysTest {
         account.assertKeysAreGone();
         assertEquals("CLOSING RUNNING", stateOf(browser.account()));
         assertRefused(409, "state_conflict", browser.cancel());
+    }
+
+    /** The round finds only due tasks, so no other test sees when the step forgets the day. */
+    @Test
+    void theFirstStepItselfRefusesATaskBeforeItsDay() throws Exception {
+        answerOf(202, AccountCall.withAFreshLogin(user.sub).delete());
+        account.letPass(ClosingAccount.WAIT - 5);
+
+        assertFalse(lockOut());
+        account.assertNothingHappened("NEW PLANNED");
+
+        account.letPass(5);
+        assertTrue(lockOut());
+        account.assertNothingHappened("LOCKED_OUT RUNNING");
+    }
+
+    private boolean lockOut() {
+        UUID task = UUID.fromString(user.texts(ClosingAccount.TASK_ID).getFirst());
+        return users.connection.asUser(user.sub, tx -> new AccountStepDao().lockOut(tx, task));
     }
 
     /** Its entry would delete the account after a restore. */

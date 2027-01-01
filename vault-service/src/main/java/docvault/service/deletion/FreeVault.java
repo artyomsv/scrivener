@@ -30,7 +30,8 @@ class FreeVault {
 
     /**
      * Holds the vault before the row of the task, as the request and the cancel do. Does nothing
-     * when other work has the vault now: then the task waits for the next round.
+     * when other work has the vault now: then the task waits for the next round. Also when the
+     * person cancelled the deletion after the round read the task.
      *
      * @param step gets the vault, or nothing when the user has none any more
      * @throws VaultBusyException when this went on until the deletion was late. So the log says it
@@ -39,7 +40,13 @@ class FreeVault {
         sql.asKnownUser(
                 task,
                 tx -> {
-                    Optional<VaultRef> vault = task.own(vaults.mine(tx));
+                    Optional<VaultRef> mine = vaults.mine(tx);
+                    // After a cancel the user can have a new vault, and this is no fault. The cancel
+                    // is older than such a vault, so this question comes second.
+                    if (tasks.isCancelled(tx, task.id())) {
+                        return false;
+                    }
+                    Optional<VaultRef> vault = task.own(mine);
                     // A busy vault is not gone. Else its rows would stay, and the task would go on.
                     if (vault.isPresent() && !closing.holdFree(tx)) {
                         if (tasks.isLate(tx, task.id(), DeletionSteps.LATE)) {

@@ -1,6 +1,8 @@
 package docvault.service.vault;
 
 import static docvault.service.vault.AccountCall.answerOf;
+import static docvault.service.vault.VaultCall.made;
+import static docvault.service.vault.VaultCall.postBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -9,10 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.crypto.ContentPart;
+import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
 import docvault.service.db.RowLocks;
 import docvault.service.db.Tx;
 import docvault.service.deletion.AccountRound;
+import docvault.service.deletion.DeletionRound;
+import docvault.service.log.LogLines;
 import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
 import docvault.service.ops.TestFlag;
@@ -27,7 +32,9 @@ import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -66,6 +73,15 @@ class DeletedAccountTogetherTest {
             this.doesWait = doesWait;
         }
     }
+
+    /** The user, the task and the vault. */
+    private static final String ALL =
+            """
+            SELECT concat_ws(' ', u.state, t.step, t.state, v.id, v.state)
+              FROM vault.app_user u
+              JOIN vault.deletion_task t ON t.sub = u.sub
+              JOIN vault.vault v ON v.owner_sub = u.sub
+            """;
 
     private static final DataKeyName NAME =
             new DataKeyName("upload", UUID.randomUUID(), ContentPart.CONTENT, 1);
@@ -167,6 +183,31 @@ class DeletedAccountTogetherTest {
             case DATA_KEY -> new DataKeyDao().add(tx, vault, NAME, ClosingAccount.lockedKey());
             case NEXT_VAULT_KEY -> keyChange.nextEpoch(tx, vault);
         }
+    }
+
+    /**
+     * The task names no vault, or the one before the restart of the set-up. A line in the log would
+     * say that it names the vault of somebody else.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aCancelAndANewVaultAfterTheReadAreNoFault(boolean isInSetUp) throws Exception {
+        String sub = isInSetUp ? users.addWithNewVault().sub : users.users.add();
+        AccountCall browser = AccountCall.withAFreshLogin(sub);
+        answerOf(202, browser.delete());
+        users.connection.asUser(sub, tx -> DeletionRound.letPass(tx, ClosingAccount.WAIT));
+        Runnable started = round.afterItsRead(sub);
+        answerOf(200, browser.cancel());
+        String body = isInSetUp ? "{\"restart\": true}" : "{}";
+        String vault = made(postBy(browser.browser(), body)).getString("id");
+
+        List<JsonObject> lines = LogLines.of(started);
+
+        assertFalse(lines.toString().contains("deletion_run_failed"), lines::toString);
+        assertEquals(
+                List.of("ACTIVE NEW CANCELLED " + vault + " SETUP"),
+                users.connection.asUser(
+                        sub, tx -> tx.list(ALL, Binder.NONE, row -> row.getString(1))));
     }
 
     /** The second run has read the same task. It waits for nobody and does nothing. */

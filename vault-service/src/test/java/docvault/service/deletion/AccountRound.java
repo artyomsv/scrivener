@@ -58,6 +58,12 @@ public class AccountRound {
                                 DeletionStep.NEW)));
     }
 
+    /** A round that has read its tasks already. It works on them when the caller runs it. */
+    public Runnable afterItsRead(String sub) {
+        List<DeletionTask> tasks = due(sub);
+        return () -> new DeletionRun(_ -> tasks, steps, () -> true).round();
+    }
+
     /** As two threads that have read the tasks at the same time. */
     public void runTwice(String sub) {
         List<DeletionTask> tasks = due(sub);
