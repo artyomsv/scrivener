@@ -28,10 +28,9 @@ def seen(content: bytes) -> tuple[bytes, bool]:
     document.init_forms()
     picture = document[0].render(scale=0.5).to_pil().tobytes()
     try:
-        lost_parts.check(document, 0, before)
+        return picture, not lost_parts.check(document, 0, before)
     except Broken:
         return picture, False
-    return picture, True
 
 
 def check(good: bytes, *lost: bytes) -> None:

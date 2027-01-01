@@ -8,7 +8,7 @@ pdf_shapes. load_sheet then looks at each picture and font.
 
 import io
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from typing import NamedTuple
 
@@ -44,8 +44,11 @@ def copy_of(document: PdfDocument) -> PdfCopy:
     return PdfCopy(file.getvalue())
 
 
-def check(document: PdfDocument, page: int, before: PdfCopy | None = None) -> None:
-    """Broken: a part of this page would be missing in its picture. Pages count from 0.
+def check(document: PdfDocument, page: int, before: PdfCopy | None = None) -> set[Ref]:
+    """Gives the pictures of this page that are broken. Pages count from 0.
+
+    Broken: another part would be missing, or nobody could say how much of the page such a picture
+    covers. grey_box takes care of the pictures.
 
     "before" is a copy from the time before PDFium reads the form, when somebody lets it do this.
     """
@@ -53,32 +56,44 @@ def check(document: PdfDocument, page: int, before: PdfCopy | None = None) -> No
     parts = _Parts(copy, page, len(document))
     if before is not None:
         lost_notes.check_before(before, parts.page)
-    load_sheet.check(copy, list(parts.pictures), parts.fonts)
+    broken = parts.with_owners(load_sheet.check(copy, list(parts.pictures), parts.fonts))
+    if broken:
+        if broken & parts.without_box:
+            raise Broken
+        return broken  # grey_box calls this again for the page with its boxes.
     # A picture that is written into the content has no object, so it is not on the test page.
     if parts.has_inner_pictures and load_sheet.has_lost_picture(document[page]):
         raise Broken
+    return broken
 
 
 class _Lists(NamedTuple):
-    """The names that a part can use: those of its own, and for a kind without a list those of the page."""
+    """The names that a part can use: those of its own, and for a kind without a list those of the page.
+
+    Not "is_plain": a grey box in this part would not be a grey box on the page.
+    """
 
     own: Value
     page: Value
+    is_plain: bool = True
 
 
 class _Parts:
     """Follows the page without recursion. "pictures" holds each picture once, also the masks.
 
-    "fonts" has each font as a PDF writes it, and says if it names a file with its letters.
+    "without_box" has those that a mask, a letter or a tile without a colour draws. "fonts" has each
+    font as a PDF writes it, and says if it names a file with its letters.
     """
 
     def __init__(self, copy: PdfCopy, page: int, pages: int) -> None:
         self.pictures: dict[Ref, None] = {}
+        self.without_box: set[Ref] = set()
         self.fonts: dict[bytes, bool] = {}
         self.has_inner_pictures = False
         self._copy = copy
         self._room = pdf_copy.MAX_CONTENT
-        self._seen: dict[tuple[int, int, int], int] = {}
+        self._owners: dict[Ref, list[Ref]] = defaultdict(list)  # of a mask
+        self._seen: dict[tuple[int, int, int, bool], int] = {}
         self._todo: list[tuple[bytes, _Lists, int]] = []
         self.page, words = self._leaf(page, pages)
         self._page(words)
@@ -87,6 +102,15 @@ class _Parts:
                 return
             self._follow(*self._todo.pop())
         raise Broken
+
+    def with_owners(self, pictures: set[Ref]) -> set[Ref]:
+        """Also each picture whose mask is one of them: nobody knows which part of it shows."""
+        found, todo = set(pictures), list(pictures)
+        while todo:
+            new = set(self._owners.get(todo.pop(), [])) - found
+            found |= new
+            todo += new
+        return found
 
     def _leaf(self, page: int, pages: int) -> tuple[Ref, dict[bytes, Value]]:
         """The page, with what it has from the lists above it. The nearest one counts.
@@ -164,8 +188,8 @@ class _Parts:
         self._check(value, shape)
         if not isinstance(value, Ref) or depth > MAX_DEPTH:
             raise Broken
-        lists = _Lists(self._copy.words(value).get(b"/Resources", lists.own), lists.page)
-        place = (value, _number(lists.own), _number(lists.page))
+        lists = _Lists(self._copy.words(value).get(b"/Resources", lists.own), *lists[1:])
+        place = (value, _number(lists.own), _number(lists.page), lists.is_plain)
         if self._seen.get(place, -1) >= depth:
             return
         self._seen[place] = depth
@@ -174,7 +198,7 @@ class _Parts:
     def _follow(self, content: bytes, lists: _Lists, depth: int) -> None:
         names, drawn = names_in(content)
         self.has_inner_pictures |= all(word in content for word in (b"BI", b"ID", b"EI"))
-        for names_of in {_number(one): one for one in lists if one is not None}.values():
+        for names_of in {_number(one): one for one in lists[:2] if one is not None}.values():
             self._check(names_of, "lists")
         own, page = self._copy.words(lists.own), self._copy.words(lists.page)
         # No content says these names. PDFium takes those of the page for a picture, also in a form.
@@ -198,30 +222,32 @@ class _Parts:
             if words.get(b"/Subtype") == b"/Form":
                 self._part(one, "form", lists, depth + 1)
             else:
-                self._picture(one)
+                self._picture(one, lists.is_plain)
                 if others and load_sheet.needs_its_bits(self._copy, words):
                     raise Broken
         colours = [*used(b"/ColorSpace")]
         for one in colours:
             self._check(one, pdf_shapes.SPACE)
         for one in used(b"/Pattern"):
-            self._pattern(one, colours, depth)
+            self._pattern(one, colours, lists, depth)
         for one in used(b"/ExtGState"):
             self._check(one, "state")
             mask = self._copy.get(self._copy.words(one).get(b"/SMask"))
             if isinstance(mask, dict):
-                self._part(mask[b"/G"], "form", _Lists(lists.page, lists.page), depth + 1)
+                self._part(mask[b"/G"], "form", _Lists(lists.page, lists.page, False), depth + 1)
         for one in used(b"/Font"):
             self._font(one, lists, depth)
         for one in used(b"/Shading"):
             self._check(one, pdf_shapes.SHADING)
 
-    def _pattern(self, value: Value, colours: list[Value], depth: int) -> None:
+    def _pattern(self, value: Value, colours: list[Value], lists: _Lists, depth: int) -> None:
         if not self._copy.is_stream(value):
             self._check(value, "run")
             return
-        self._part(value, "tile", _Lists(None, None), depth + 1)
-        if self._copy.get(self._copy.words(value)[b"/PaintType"]) == b"1":
+        self._check(value, "tile")
+        has_colour = self._copy.get(self._copy.words(value)[b"/PaintType"]) == b"1"
+        self._part(value, "tile", _Lists(None, None, has_colour and lists.is_plain), depth + 1)
+        if has_colour:
             return
         # These tiles have no colour. The content names one, of the space that stands behind "/Pattern".
         spaces = map(self._copy.items, colours)
@@ -273,10 +299,12 @@ class _Parts:
     def _letters(self, font: dict[bytes, Value], own: Value, depth: int) -> None:
         """A font whose letters are small drawings."""
         for letter in self._copy.words(font[b"/CharProcs"]).values():
-            self._part(letter, "letter", _Lists(own, own), depth + 1)
+            self._part(letter, "letter", _Lists(own, own, False), depth + 1)
 
-    def _picture(self, value: Value) -> None:
+    def _picture(self, value: Value, is_plain: bool) -> None:
         """A mask is a picture too. Scanners keep the letters there."""
+        if not is_plain and isinstance(value, Ref):
+            self.without_box.add(value)
         todo = [value]
         while todo:
             one = todo.pop()
@@ -289,7 +317,11 @@ class _Parts:
             words = self._copy.words(one)
             # A mask can also be a list of colours.
             masks = (words.get(b"/SMask"), words.get(b"/Mask"))
-            todo += [mask for mask in masks if self._copy.is_stream(mask)]
+            for mask in masks:
+                if self._copy.is_stream(mask):
+                    todo.append(mask)
+                    if isinstance(mask, Ref):
+                        self._owners[mask].append(one)
 
 
 def _number(value: Value) -> int:

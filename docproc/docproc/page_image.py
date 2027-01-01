@@ -17,7 +17,7 @@ from docproc.worker_process import Worker, WorkerDied
 
 # Base64 needs 4 signs for 3 bytes. The rest of the line is short.
 MAX_ANSWER = MAX_IMAGE_BYTES * 4 // 3 + 1000
-_NAMES = {"type", "width", "height", "turned", "content"}
+_NAMES = {"type", "width", "height", "turned", "unsure", "content"}
 
 
 def make_page_image(file: Path, page: int, turned: int | None, limits: Limits) -> PageImage | None:
@@ -50,12 +50,16 @@ def _checked(line: bytes, turned: int | None, side: int, target: Path) -> PageIm
         raise JobFailed("page_too_large")
     if not isinstance(value, dict) or set(value) != _NAMES:
         raise JobFailed("internal_error")
+    if type(value["unsure"]) is not bool:
+        raise JobFailed("internal_error")
     if type(value["turned"]) is not int or value["turned"] not in (
         (0, 90, 180, 270) if turned is None else (turned,)
     ):
         raise JobFailed("internal_error")
     target.write_bytes(_content(value, side))
-    return PageImage(target, value["type"], value["width"], value["height"], value["turned"])
+    return PageImage(
+        target, value["type"], value["width"], value["height"], value["turned"], value["unsure"]
+    )
 
 
 def _content(value: dict[str, Any], max_side: int) -> bytes:

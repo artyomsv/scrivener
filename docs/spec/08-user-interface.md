@@ -891,6 +891,7 @@ The line between the panes can be moved with pointer and keys. Its place is save
 | Blocked | No image, no download. "Virus found." Button "Delete" |
 | All checked | "All values are checked." Button "Next document to check" |
 | Page image missing, or `drawn` of the page is `false` | In the viewer only: "This page cannot be shown." The values work |
+| `unsure` of the page is `true`, and `drawn` is `true` | A notice above the picture: "A part of this page is damaged. A grey box stands in its place. Compare each value of this page with the original." (de: "Ein Teil dieser Seite ist beschädigt. An seiner Stelle steht ein graues Feld. Vergleichen Sie jeden Wert dieser Seite mit dem Original.") Button "Download original". The mock-up does not have this notice. artyomsv/scrivener#405 builds it with the viewer |
 | Locked, error, not found | Common |
 
 **Phone:** the page shows the image and the values one below the other (NFR-65). The image takes max 45% of the height and stays visible while the values scroll. If a value is chosen, the image zooms to its place. The bar with "Check" and "Correct" is at the bottom.
