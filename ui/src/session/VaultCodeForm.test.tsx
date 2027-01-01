@@ -102,6 +102,34 @@ describe("T-VCO-07 the fields that a password app needs", () => {
     expect(field("Tresorcode").type).toBe("password");
   });
 
+  it.each([
+    [
+      "en",
+      "For your password app",
+      "It is the same code. A password app can save it from here.",
+    ],
+    [
+      "de",
+      "Für Ihre Passwort-App",
+      "Es ist derselbe Code. Eine Passwort-App kann ihn von hier speichern.",
+    ],
+  ] as const)(
+    "say why a new code stands there twice: %s",
+    async (language, title, sentence) => {
+      await show({ use: "SAVE" }, language);
+      screen.getByRole("heading", { name: title });
+      screen.getByText(sentence);
+      // The sheet above shows the code, so only "TEST go" is there.
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+    },
+  );
+
+  it("say nothing about a second code where none is shown", async () => {
+    await show();
+    expect(screen.queryByRole("heading")).toBeNull();
+    screen.getByRole("button", { name: "Show the vault code" });
+  });
+
   it("shows the text and hides it again before the check", async () => {
     await show();
     fireEvent.click(

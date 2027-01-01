@@ -41,6 +41,7 @@ jobs:
       java-services-parts: ${{ steps.filter.outputs.java-services }}
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
       local-init: ${{ steps.filter.outputs.local-init }}
+      keycloak-update: ${{ steps.filter.outputs.keycloak-update }}
       ui: ${{ steps.filter.outputs.ui }}
       docproc: ${{ steps.filter.outputs.docproc }}
       made-files: ${{ steps.filter.outputs.made-files }}
@@ -142,6 +143,9 @@ jobs:
       - name: The check of the parts of java-services finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec ci/java-services.test.mjs
+      - name: The check of the parts of the browser tests finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec ci/browser-set.test.mjs
       - name: Format, lint and wrapper check find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-static-scripts.sh
@@ -160,6 +164,9 @@ jobs:
       - name: The check of test reports finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-report-guard.sh
+      - name: The list of the pictures finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-picture-list.sh
 
   self-tests-runs:
     needs: changes
@@ -300,7 +307,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # In two parts at the same time. ci/java-services.part-2 says which packages part 2 runs.
+  # In three parts at the same time. ci/java-services.parts says which packages the parts 2 and 3 run.
   java-services:
     needs: changes
     if: needs.changes.outputs.java-services == 'true'
@@ -312,9 +319,12 @@ jobs:
             task: testServices
           - part: 2
             task: :vault-service:testServices
+          - part: 3
+            task: :vault-service:testServices
     outputs:
       part-1: ${{ steps.classes.outputs.part-1 }}
       part-2: ${{ steps.classes.outputs.part-2 }}
+      part-3: ${{ steps.classes.outputs.part-3 }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
@@ -339,7 +349,7 @@ jobs:
           PART: ${{ matrix.part }}
         run: node ci/java-services.mjs record "$PART" >>"$GITHUB_OUTPUT"
       - name: The configuration cache works with Quarkus
-        if: matrix.part == 2
+        if: matrix.part == 3
         run: ci/gradle-base-check.sh quarkus-cache
       - name: Keep the test reports
         if: always()
@@ -365,6 +375,7 @@ jobs:
         env:
           PART_1: ${{ needs.java-services.outputs.part-1 }}
           PART_2: ${{ needs.java-services.outputs.part-2 }}
+          PART_3: ${{ needs.java-services.outputs.part-3 }}
         run: node ci/java-services.mjs compare
 
   # Writes all hashes and lock files again with an empty Gradle home.
@@ -402,7 +413,7 @@ jobs:
         run: ci/gradle-base-check.sh mirror
 
   # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
-  # deploy/local/compose.yml is tested on Linux, in three parts at the same time. ci/local-parts.list says
+  # deploy/local/compose.yml is tested on Linux, in four parts at the same time. ci/local-parts.list says
   # which script is in which part.
   local-init:
     needs: changes
@@ -414,6 +425,8 @@ jobs:
           - part: rules
             runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - part: runs
+            runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+          - part: login
             runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - part: stack
             runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
@@ -434,6 +447,7 @@ jobs:
         if: matrix.part != 'windows'
       # Deletes docs/ and other paths of this folder, see ci/no-image-input.
       - name: Build the images of the local stack
+        id: images
         if: matrix.part != 'windows'
         run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
@@ -442,6 +456,12 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: ci/local-parts.sh run "$PART"
+      # 3 minutes, so not for each change of the stack. The night run always does it.
+      - name: A user can log in as before after an update of Keycloak
+        if: >-
+          ${{ !cancelled() && matrix.part == 'login' && steps.images.outcome == 'success' &&
+          needs.changes.outputs.keycloak-update != 'false' }}
+        run: ci/test-keycloak-update.sh
 
   ui:
     needs: changes

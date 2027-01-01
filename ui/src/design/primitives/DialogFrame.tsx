@@ -49,7 +49,7 @@ export function DialogFrame({
 }: DialogFrameProps): ReactElement {
   const titleId = useId();
   const contentId = useId();
-  const { isShown, opener } = useOnlyDialog(isOpen, aboveDialogs);
+  const { isShown, opener } = useOnlyDialog(isOpen, aboveDialogs, titleId);
   const isLarge = size === "large";
   return (
     <ModalOverlay
@@ -71,7 +71,11 @@ export function DialogFrame({
           <Fragment key={step}>
             <ScrollArea labelledBy={titleId}>
               <div className={styles["content"]}>
-                <LayerHeading id={titleId} focusField={focusField}>
+                <LayerHeading
+                  id={titleId}
+                  focusField={focusField}
+                  isOpen={isShown}
+                >
                   {title}
                 </LayerHeading>
                 <div id={contentId} className={styles["text"]}>

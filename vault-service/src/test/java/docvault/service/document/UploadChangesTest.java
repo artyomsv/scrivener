@@ -14,7 +14,9 @@ import docvault.service.document.dao.UploadDao;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.dao.FileDeletionDao;
 import docvault.service.vault.TestDataKeys;
+import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.TestVaults;
+import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -37,6 +39,7 @@ class UploadChangesTest {
     private final DocumentDao documents = new DocumentDao();
     private final RowDeletion rows =
             new RowDeletion(
+                    new Vaults(new VaultDao()),
                     new RowDeletionDao(),
                     uploads,
                     documents,

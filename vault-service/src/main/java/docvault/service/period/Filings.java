@@ -75,7 +75,8 @@ class Filings {
                         .filter(found -> found.yearSupport(year.year()) == YearSupport.FULL)
                         .orElseThrow(() -> new Refusal(ErrorCode.YEAR_NOT_SUPPORTED));
         FilingContentV1 content =
-                new FilingContentV1(pack.info().version(), List.of(), Optional.empty());
+                new FilingContentV1(
+                        period.value(), pack.info().version(), List.of(), Optional.empty());
         boolean isNew =
                 records.write(
                         tx,
@@ -110,11 +111,14 @@ class Filings {
 
     private FilingContentV1 changed(
             Tx tx, VaultRef ref, OpenVault open, LockedFiling stored, FilingChange wanted) {
-        FilingContentV1 now = records.open(open, FILING, stored.record());
+        FilingContentV1 now = opened(open, stored);
         PeriodContentV1 year = opened(open, periods.one(tx, ref, stored.periodId()));
         EntryChanges changes = EntryChanges.of(packs.pack(year.packId()), year.year());
         return new FilingContentV1(
-                now.packVersion(), changes.apply(now.entries(), wanted), now.frozenFingerprint());
+                now.periodId(),
+                now.packVersion(),
+                changes.apply(now.entries(), wanted),
+                now.frozenFingerprint());
     }
 
     /** Somebody else can write the same version until the row is locked. */
@@ -132,6 +136,10 @@ class Filings {
         }
     }
 
+    private FilingContentV1 opened(OpenVault open, LockedFiling stored) {
+        return records.openBelow(open, FILING, stored.record(), stored.periodId().value());
+    }
+
     private PeriodContentV1 opened(OpenVault open, Optional<LockedRecord> period) {
         return period.map(record -> records.open(open, PERIOD, record))
                 .orElseThrow(Filings::notFound);
@@ -140,7 +148,7 @@ class Filings {
     private Optional<FilingView> find(Tx tx, VaultRef ref, OpenVault open, FilingId id) {
         return filings.one(tx, ref, id)
                 .map(stored -> {
-                    FilingContentV1 content = records.open(open, FILING, stored.record());
+                    FilingContentV1 content = opened(open, stored);
                     return new FilingView(
                             id.value(),
                             stored.periodId().value(),
@@ -158,7 +166,7 @@ class Filings {
     private FrozenCopy copyOf(OpenVault open, LockedFrozenFiling copy) {
         return new FrozenCopy(
                 copy.record().id(),
-                records.open(open, FROZEN, copy.record()).filedOn(),
+                records.openBelow(open, FROZEN, copy.record(), copy.filingId().value()).filedOn(),
                 copy.createdAt());
     }
 

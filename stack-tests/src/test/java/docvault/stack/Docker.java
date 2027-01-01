@@ -37,7 +37,7 @@ final class Docker {
     private static final String SQL =
             """
             PGPASSWORD=$(cat /run/secrets/db_superuser) exec psql -X -q -w -At -v ON_ERROR_STOP=1 \\
-              -h /run/postgresql -U postgres -d docvault -c "$1"
+              -h /run/postgresql -U postgres -d "$2" -c "$1"
             """;
 
     private Docker() {}
@@ -69,7 +69,12 @@ final class Docker {
 
     /** Asks the database of the app as its superuser, who sees the rows of all people. */
     static String ask(String postgres, String question) throws IOException {
-        return run("exec", postgres, "bash", "-euc", SQL, "sql", question).strip();
+        return ask(postgres, "docvault", question);
+    }
+
+    /** The same for another database. */
+    static String ask(String postgres, String database, String question) throws IOException {
+        return run("exec", postgres, "bash", "-euc", SQL, "sql", question, database).strip();
     }
 
     /**

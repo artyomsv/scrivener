@@ -50,6 +50,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
             Files.writeString(
                     key(), pem("PRIVATE KEY", store.getKey(ALIAS, password).getEncoded()));
             Files.writeString(loginSecret(), "CANARY-secret-" + UUID.randomUUID());
+            Files.writeString(accountsSecret(), "CANARY-secret-" + UUID.randomUUID());
             Files.writeString(storageSecret(), "CANARY-secret-" + UUID.randomUUID());
             issuer = TestIssuer.start(serverContext(store, password));
             new TestCorpusKey().write(corpusKey());
@@ -65,6 +66,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
         settings.put("docvault.login.url", issuer.url());
         settings.put("docvault.login.ca", certificate().toString());
         settings.put("docvault.login.secret-file", loginSecret().toString());
+        settings.put("docvault.accounts.secret-file", accountsSecret().toString());
         settings.put("docvault.corpus.signing-key", corpusKey().toString());
         return settings;
     }
@@ -129,6 +131,10 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
 
     private Path loginSecret() {
         return folder.resolve("login-secret");
+    }
+
+    private Path accountsSecret() {
+        return folder.resolve("accounts-secret");
     }
 
     private Path storageSecret() {

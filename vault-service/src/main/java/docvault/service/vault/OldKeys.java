@@ -72,7 +72,7 @@ public class OldKeys {
         if (rows.size() > own.stream().count()) {
             alarms.add(AlarmKind.OLD_KEY_LEFT);
         }
-        if (dataKeys.hasOlder(tx, vault, isRunning ? vault.epoch() - 1 : vault.epoch())) {
+        if (dataKeys.hasLost(tx, vault, isRunning ? vault.epoch() - 1 : vault.epoch())) {
             alarms.add(AlarmKind.OLD_ROW_UNREADABLE);
         }
         Optional<KeyBytes> key = own.flatMap(row -> open(vault, vaultKey, row.lockedKey()));

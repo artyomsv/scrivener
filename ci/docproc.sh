@@ -36,6 +36,48 @@ make_java() { # sets the places of the Java programs
   gateway=$PWD/gateway/build/install/gateway/lib
 }
 
+# In one container the tests use only one core, and all other checks of the machine end long before them. So
+# two containers run them at the same time. The first one runs these files, the second one all others.
+# About half of the 330 seconds that all tests need one after the other (31.12.2026).
+first_half=(tests/test_page_image.py tests/test_hostile_page.py tests/test_ocr.py)
+
+results() { # number of tests, log... True when the logs have so many green tests together
+  local all=$1 log passed sum=0
+  shift
+  for log in "$@"; do
+    passed=$(sed -nE 's/^=+ ([0-9]+) passed in .*/\1/p' "$log")
+    [[ -n $passed ]] || return 1
+    sum=$((sum + passed))
+  done
+  [[ $sum -eq $all ]]
+}
+
+test_halves() {
+  local ignored=(--ignore=tests/test_official_signatures.py) one=() file running all red=0
+  for file in "${first_half[@]}"; do
+    [[ -f docproc/$file ]] || {
+      echo "docproc: there is no file docproc/$file" >&2
+      exit 1
+    }
+    one+=("$file")
+    ignored+=("--ignore=$file")
+  done
+  in_image -m pytest --collect-only --quiet --ignore=tests/test_official_signatures.py >"$work/all"
+  all=$(sed -nE 's/^([0-9]+) tests collected in .*/\1/p' "$work/all")
+  in_image -m pytest --override-ini=verbosity_test_cases=1 "${one[@]}" >"$work/half-1" 2>&1 &
+  running=$!
+  in_image -m pytest --override-ini=verbosity_test_cases=1 "${ignored[@]}" >"$work/half-2" 2>&1 || red=1
+  wait "$running" || red=1
+  cat "$work/half-1" "$work/half-2"
+  [[ $red -eq 0 ]] || exit 1
+  # A skipped test and one that is in no half are missing here. The control: one half alone is not enough.
+  if [[ -z $all ]] || ! results "$all" "$work/half-1" "$work/half-2" || results "$all" "$work/half-1"; then
+    echo "docproc: the two halves did not run each of the ${all:-?} tests once" >&2
+    exit 1
+  fi
+  echo "ok   the two halves ran all $all tests"
+}
+
 # The tree of the tests in the container is /test. Its program and its schemas are links into the image.
 test_image() {
   local tree=$work/test part place parts=()
@@ -60,7 +102,7 @@ test_image() {
   done
   install_tools "$tree"
   chmod -R a+rX "$tree"
-  in_image -m pytest --override-ini=verbosity_test_cases=1 --ignore=tests/test_official_signatures.py
+  test_halves
   # The control: Docker lays an empty file over one library of Debian. The tests must see it, and for this reason.
   if in_image --volume /dev/null:/usr/lib/x86_64-linux-gnu/libstdc++.so.6:ro -- -m pytest >"$work/log" 2>&1 ||
     ! grep -q 'libstdc++.so.6: file too short' "$work/log"; then
@@ -141,7 +183,18 @@ if install "$work/wrong.txt" >"$work/log" 2>&1 || ! grep -q "DO NOT MATCH THE HA
   exit 1
 fi
 echo "ok   a wrong hash stops the install"
-sed -E 's/ *\\$//; /^ *--hash=/d' docproc/requirements.txt >"$work/without.txt"
+# Without the word --require-hashes, pip installs a list that has no hash at all and says nothing.
+sed -E 's/ *\\$//; /^ *--hash=/d' docproc/requirements.txt >"$work/none.txt"
+if install "$work/none.txt" >"$work/log" 2>&1 || ! grep -q "Hashes are required" "$work/log"; then
+  cat "$work/log" >&2
+  echo "docproc: the planted list without any hash was not found" >&2
+  exit 1
+fi
+echo "ok   a list without any hash stops the install"
+# Only the first package has no hash. The others are good.
+awk '/^[A-Za-z]/ { count++ }
+  count == 1 { if (/^ *--hash=/) next; sub(/ *\\$/, "") }
+  { print }' docproc/requirements.txt >"$work/without.txt"
 if install "$work/without.txt" >"$work/log" 2>&1 || ! grep -q "Hashes are required" "$work/log"; then
   cat "$work/log" >&2
   echo "docproc: the planted package without a hash was not found" >&2
@@ -185,17 +238,25 @@ planted() { # name, text that the tool must say, line with the fault, module and
   fi
   echo "ok   a planted $name turns the job red"
 }
-planted "format error" "would be reformatted" "x  =  1" ruff format --no-cache --check
-planted "fault of Ruff" "F401" "import os" ruff check --no-cache
-planted "type error" "[assignment]" 'x: int = "TEST"' mypy --cache-dir /dev/null
+format=(ruff format --config pyproject.toml --no-cache --check)
+faults=(ruff check --config pyproject.toml --no-cache)
+types=(mypy --cache-dir /dev/null)
+planted "format error" "would be reformatted" "x  =  1" "${format[@]}"
+planted "fault of Ruff" "F401" "import os" "${faults[@]}"
+planted "type error" "[assignment]" 'x: int = "TEST"' "${types[@]}"
+# Only our settings find these: a line may have 100 characters, no "print", and each function has types.
+long=$(printf 'T%.0s' {1..39})
+planted "format error of our settings" "would be reformatted" $'x = max(\n    "'"$long"'", "'"$long"$'"\n)' "${format[@]}"
+planted "fault of our settings" "T201" 'print("TEST")' "${faults[@]}"
+planted "type error of our settings" "[no-untyped-def]" $'def test(x):\n    return x' "${types[@]}"
 
 # It builds the image and is in no package. The settings are those of docproc.
 builder=../deploy/images/docproc-root.py
 # Each check runs, also after a red one. pytest ends with an error when it finds no test.
-check "format of Python" ruff format --config pyproject.toml --no-cache --check . "$builder"
-check "faults that Ruff knows" ruff check --config pyproject.toml --no-cache . "$builder"
-check "types of Python" mypy --cache-dir /dev/null
-check "types of the program that builds the image" mypy --cache-dir /dev/null "$builder"
+check "format of Python" "${format[@]}" . "$builder"
+check "faults that Ruff knows" "${faults[@]}" . "$builder"
+check "types of Python" "${types[@]}"
+check "types of the program that builds the image" "${types[@]}" "$builder"
 # The name of each test, but no page of bytes for a red one.
 # This machine has no clamscan and no signatures: those two run in the image.
 check "tests of docproc" pytest --override-ini=verbosity_test_cases=1 --ignore=tests/test_clamscan.py \

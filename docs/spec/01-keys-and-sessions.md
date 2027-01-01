@@ -296,7 +296,7 @@ Each case writes `SECURITY_ALARM` to the access log.
 | yes | Missing, other epochs, or does not open | The vault stays closed: `method_list_damaged`. Else many records would look lost |
 | no | A row is there | The vault opens without it. The row stays. Alarm `old_key_left` |
 
-If a second row is there beside the right one, the right one is used, with the alarm `old_key_left`. If a data key has an epoch whose vault key is gone, the vault opens, with one alarm `old_row_unreadable` for each unlock.
+If a second row is there beside the right one, the right one is used, with the alarm `old_key_left`. If a data key has an epoch whose vault key is gone or never was, the vault opens, with one alarm `old_row_unreadable` for each unlock.
 
 There is no automatic repair. The operator looks for the reason and restores the database from a backup (part 09, runbook R03). The locked data itself is not changed by this fault.
 
@@ -412,7 +412,7 @@ A password app must be able to save the code and to fill it in. So the page uses
 | Code field, first save and replacement | `type="password"`, `autocomplete="new-password"` | The password app offers to save |
 | Code field, unlock, test and fresh check | `type="password"`, `autocomplete="current-password"` | The password app offers to fill |
 | Other attributes of the code field | `spellcheck="false"`, `autocapitalize="characters"`, no `maxlength`, no `name` | No text goes to a spelling service. The code may have `-` or not. A password app can send a form without any script (`form.submit()`), and the browser then leaves out a field without a name |
-| "Show" button | Changes the type to `text` and back. It changes back before the submit | For typing from paper |
+| "Show" button | Changes the type to `text` and back. It changes back before the submit. Not at the first save and in a replacement: the page shows the new code above the field | For typing from paper |
 | Paste | Permitted | Not each password app can fill |
 
 - The page says once, beside the field: "Let your password app fill in the code. If it does not offer the code, check the address of this page first." A password app fills only on the host that it knows. This is the best wall against a false website, and pasting by hand goes around it.
@@ -581,10 +581,11 @@ valid         = now < idle_ends_at          (now = clock of the database)
 ```
 
 - `docvault.session.login-max` must be equal to the maximum session time of the Keycloak realm. So a vault session never lasts longer than the login. The login time is the claim `auth_time`.
+- **End of the login.** `GET /api/me` gives this time to the page as `loginEndsAt` ([03](03-api.md), section 9): `auth_time` of the ID token plus `docvault.session.login-max`. The service calculates it for each answer and stores it nowhere. It does not ask Keycloak. A renewal of the token keeps `auth_time`, so the time stays. A fresh login (12.2) has a new `auth_time`, so the time is a later one; a vault session that runs keeps its end, and the next unlock can use the new time. Without `auth_time` the time is in 1970: the login has ended for us. It is the latest time. The login can end before it: at a logout, after the idle time of Keycloak, or when Keycloak ends its session. Then the events of 10.5 or the next refused renewal end it, and nothing waits for `loginEndsAt`.
 - `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
 - Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it with each call that a click, a key or a drop started. A person who only reads makes no call, so the UI also sends `POST /api/vault/activity` after a key, a click, a wheel or a touch, max once per 30 s (T). The exact events are in [08](08-user-interface.md), section 4. Polling, uploads in the background and `/api/me` never send it.
 - POST `/api/vault/activity` ("Stay open") has no statement of its own. The check of 10.4 moves the idle end, as for each path with state V, and the path answers with the ends that are true now. Without the header nothing moves. A session that is over gets `vault_locked`, and nothing wakes it up.
-- The update skips a gain of less than 15 s (T), to save writes. So `last_active_at`, and `lastActiveAt` in the list, stops in the last 15 minutes before the total end: the idle end is the total end then and cannot move. It never changes an ended row:
+- The update skips a gain of up to 15 s (T), to save writes. So `last_active_at`, and `lastActiveAt` in the list, stops in the last 15 minutes before the total end: the idle end is then the total end, or up to 15 s before it, and cannot move any more. The vault locks at this idle end. For the person it is the total end ([08](08-user-interface.md), section 14.1), but the reason in the log can be `IDLE`. It never changes an ended row:
 
 ```sql
 UPDATE session.vault_session
@@ -632,6 +633,8 @@ The technical log gets only the kind. A vault without another session then leave
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
 | A `DORMANT` vault fails a test when it opens again (11.3) | This one | `UNLOCK_FAILED` |
+
+**No new session in a closing account.** A request can pass step 2 of 10.4 just before the deletion begins. So each transaction that starts a session, opens a `DORMANT` vault again (11.3) or makes a vault asks for `app_user.state` once more, after it holds the row of the vault. In `CLOSING` an unlock and a new vault get `account_closing`, and a `DORMANT` vault stays closed (`vault_locked`). The deletion locks the same row first. So a session comes before it and is ended by it, or it does not start.
 
 An end from the list writes `USER_ENDED_SESSION` also for a session of an older login of the user. This is on purpose: the person chose it, and no other login sent its cookie.
 
@@ -705,7 +708,7 @@ public final class OpenVault {
 }
 ```
 
-An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. For `withVault` without a session, any valid session of the vault is enough, so it is only for background work and never for a path. A second architecture test (T-ARC-41) permits it only to the classes in its list. The list is empty now. A new name in it needs a security review first. The same rule permits the inner method `inUse`, which asks for no session, only to `KeyExchange`, which asks itself. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
+An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. For `withVault` without a session, any valid session of the vault is enough, so it is only for background work and never for a path. A second architecture test (T-ARC-41) permits it only to the classes in its list. The list is empty now. A new name in it needs a security review first. Background work that must not wait for a lock uses `BackgroundUse.tryUse`: it gives nothing while the vault gets a new key or closes, and any valid session permits it too. Only `KeyChangeRun` has this class (same rule). The same rule permits the inner method `inUse`, which asks for no session, only to `KeyExchange` and `BackgroundUse`, which ask themselves. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
 
 The search index is not in this object, because the package `session` knows no other feature. `docvault.service.search.VaultIndexes` holds one index per open vault, from `VaultOpened` to `VaultClosed` (part 05, section 14.1). It gives an index only for an `OpenVault` and only to a thread that uses it. The data keys that part 05, section 14.4 prepares for the save at the lock are with the index too.
 
@@ -801,11 +804,11 @@ The UI then opens GET `/api/auth/login?prompt=login&ui_locales=…` with its lan
 
 Two rules protect the login. A request with `prompt=login` and `Sec-Fetch-Site: cross-site` is `origin_refused`, because it ends the local login as a logout does. If Keycloak does not answer, the local login stays and the browser goes to `/welcome` (section 12).
 
-Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). Keycloak keeps `auth_time` in its own session, and not per browser. If somebody has an older copy of the login cookie, a fresh login of the person gives this copy the new `auth_time` too, as soon as its token is renewed. So the time alone is not enough. Quarkus sends a new `nonce` with each login and compares it with the first ID token. Keycloak gives a renewed ID token no `nonce`, so the copy is never fresh (T-SES-11). A login of the person whose token was renewed is not fresh either, and the page asks for one more. In production this is rare, because a token lives as long as a login is fresh (5 minutes). Keycloak 26.7 keeps the `nonce` in a renewed ID token only for the scope `offline_access`. T-ARC-19 permits only the scopes `acr`, `basic`, `profile` and `roles` for `docvault-web`. The mapper "Nonce backwards compatible" changes nothing here: it also finds no `nonce` at a renewal.
+Keycloak 26.8 sets a new `auth_time` and keeps the `sid` (T-SES-11). Keycloak keeps `auth_time` in its own session, and not per browser. If somebody has an older copy of the login cookie, a fresh login of the person gives this copy the new `auth_time` too, as soon as its token is renewed. So the time alone is not enough. Quarkus sends a new `nonce` with each login and compares it with the first ID token. Keycloak gives a renewed ID token no `nonce`, so the copy is never fresh (T-SES-11). A login of the person whose token was renewed is not fresh either, and the page asks for one more. In production this is rare, because a token lives as long as a login is fresh (5 minutes). Keycloak 26.8 keeps the `nonce` in a renewed ID token only for the scope `offline_access`. T-ARC-19 permits only the scopes `acr`, `basic`, `profile` and `roles` for `docvault-web`. The mapper "Nonce backwards compatible" changes nothing here: it also finds no `nonce` at a renewal.
 
 A copy of the cookie of **Keycloak itself** is a login at Keycloak. After the person has logged in again, its holder can start a normal login at the app without a password, and gets a first token with a `nonce` and the new `auth_time`. But Keycloak gives `acr` = `0` to a login that its own cookie permits, and `1` only after the password. So this login is not fresh (T-SES-11). T-ARC-19 refuses two settings of the realm that would change this meaning of `1`: `acr.loa.map`, and the login with a passkey in place of the password. When the login passkey comes (part 09, section 11.2), this rule must be looked at again. The service cannot use `prompt` or `max_age` for this check, because they are in the address that the browser of the holder opens. If the person comes back to the app without a password, that login is not fresh either, and the page asks for one more.
 
-Known limit: Keycloak calculates `acr` and `auth_time` when it changes the code into tokens, from its session. So the holder of the cookie of Keycloak could get a code just before the person logs in again and use it just after. This comes from the sources of Keycloak and **is not tested**. The holder could then plan an account deletion. The deletion waits 7 days (L07). The person can cancel it, but only if they open the app within these 7 days. The copy never opens a vault, because that needs the vault cookie or an unlock. But a planned deletion also ends all vault sessions, and most paths answer `account_closing` until the person cancels. This is a question for the external review.
+Known limit: Keycloak calculates `acr` and `auth_time` when it changes the code into tokens, from its session. So the holder of the cookie of Keycloak could get a code just before the person logs in again and use it just after. This comes from the sources of Keycloak and **is not tested**. The holder could then plan an account deletion. A copy of the login cookie of **the app** can do the same, if somebody takes it within 5 minutes after the person typed the password: until its token is renewed, it is the same login as the one of the person. In both cases the deletion waits 7 days (L07). The person can cancel it, but only if they open the app within these 7 days. A cancel needs only a normal login, no fresh one and no unlock: the vault is locked, and the person can have lost each key. The copy never opens a vault, because that needs the vault cookie or an unlock. But a planned deletion also ends all vault sessions, and most paths answer `account_closing` until the person cancels. This is a question for the external review.
 
 With the same `sid` the vault session goes on. If the `sid` changes, the next request with the vault cookie ends it with `LOGIN_CHANGED` (10.4), which is safe.
 
@@ -823,7 +826,12 @@ One filter in the package `web`, before any body is read. It covers POST, PUT, P
 
 - There are no CORS headers. So another site cannot send the own header: its preflight request fails.
 - `Origin: null` is refused. A header that a step reads may come only once.
-- A refused request over HTTP/1.1 ends its connection. Else the service would read the rest of the body, only to drop it.
+- A refused request over HTTP/1.1 ends its connection. Else the service would read the rest of the body, only to drop it. The same is true for a body over its limit (`file_too_large`).
+- **The end of this connection comes 2 seconds after the answer (T), or earlier when the caller ends it.** While more of the body waits to be read, the service does not see that the caller has gone, and the 2 seconds go to their end. The answer has `Connection: close`, and from then on the service reads only what is on its way: max 8 parts of the body, and what the system holds in its own buffers. A connection that is closed at once with unread bytes is cut, and a cut can destroy the answer before `web` has read it. Then `web` answers 502 in place of the reason. Measured with bodies of 1.1, 5 and 50 MB, 27.12.2026: when the service closed at once, 353 of 1,200 answers were lost ([job](https://github.com/artyomsv/scrivener/actions/runs/52115170910/job/161146990553)), and with the 2 seconds none of 1,200 ([job](https://github.com/artyomsv/scrivener/actions/runs/52108717104/job/161127020985)). 2 seconds are much more than the answer needs inside of one installation, so a slow server has room.
+- **At most 200 connections wait for this end at the same time (L86), on both ports together.** One more is closed at once, and then its caller can get 502 in place of the reason. A connection counts until it is closed: by the time, by the caller, or by a stop of the service, which ends all of them at once. A waiting connection holds no thread. It holds its request: the headers with the login cookie, and the parts of the body that are not read. Measured with 200 waiting connections and bodies of 5 MB, 01.01.2027: 54 MB of memory, with the callers of the test in the same process ([job](https://github.com/artyomsv/scrivener/actions/runs/53052581641/job/164278266359)). The test permits 128 MiB.
+- This limit is needed, because nothing before it stops a flood of such requests. Without a login, a caller reaches these refusals on the open paths, for which `web` has a request rate (03, section 7.3), and on the paths under `/api/auth/`, for which `web` has none: a logout or a fresh login from another site is refused before the login check. A request with a login and a wrong origin is refused before the request rate of the user. The connections of `web` are no limit either: `web` lets its connection go when it has the answer, and the service does not see this behind the unread bytes.
+- The answer said `Connection: close`, so a next request on the same connection is not run and gets no answer. The caller sends it again on a new connection.
+- 401, 422 and 429 do not end the connection. The service reads the rest of their body and drops it, so no unread bytes cut the answer.
 - GET has no effect, except the logout, the fresh login of 12.2, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
 - The start check refuses to start if `docvault.public-origin` is not `https`, or if forwarded headers are trusted from an empty or a `/0` address range.
 
@@ -942,11 +950,33 @@ The removed method cannot open the live vault from the commit on. The user gets 
 
 **Step 2, `KeyChangeRun`, one transaction per batch** (L10).
 
-The SQL is in part 02, 13.6. For each row with the old epoch: open with `K(e)`, lock with `K(n)`, write the row with epoch `n`. Then the same for the result secrets of `vault.job`. The first batch sets `RELOCKING`. Each batch adds to the progress. The content and the data keys do not change.
+- It starts after step 1 and at each unlock. It has one thread for all vaults: one short step at a time, and the vaults take turns. It works only while the vault is open, and any valid session permits it. It makes no session longer.
+- It has no feature flag: a change that has started must end.
+- Each batch first locks the vault row. Then it tests `K(n)` in memory: it must give the check value of the method list, and it must open the content of the vault. A wrong key in memory would write each row in a form that nobody opens. The list is wrong: the change stops, and the vault closes. Only the content is wrong: the change stops, and the vault stays open, so that PATCH can write it again.
+- Each batch reads its rows back before the commit and compares the data keys.
+- A batch has 100 rows at first, then up to L10, and less when it takes more than 1 second. After a fault it has half of the rows, and the next try comes after 5 seconds, or after 1 minute with 50 rows.
+- After a lock, a restart or a commit without an answer, the service knows nothing any more and reads the state again.
 
-**Step 3, one transaction:** lock the vault row; read `old_vault_key` again and try each row with epoch `e` in `data_key` and `job` once more; if the change may end (below), delete the old vault key, set `DONE`, write `KEY_CHANGE_DONE`. After the commit, overwrite `K(e)` in memory.
+The SQL is in part 02, 13.6. For each row with the old epoch: open with `K(e)`, lock with `K(n)`, write the row with epoch `n`. A batch also takes each row with any other epoch than `n`, lower or higher, because somebody can have changed it: such a row can still need `K(e)`. Then the same for the result secrets of `vault.job`. The first batch sets `RELOCKING`. Each batch adds to the progress. The content and the data keys do not change.
 
-**A bad row** is a data key that gives `NOT_OPENED`. It stays as it is, and the work goes on with the next row. Before the end, the service opens each row of epoch `n` once, to find a row whose epoch somebody raised. The change ends only if no row has an unknown format, and if no bad row is left or max 3 are left (`MOST_BAD_ROWS`) and at least one row was locked again. It also does not end if all rows of one `record_type` are bad and there are at least 2 of them. The alarm `old_row_unreadable` for each bad row is committed before `K(e)` is deleted. Else the change **stops**: `K(e)` and all rows stay, the vault works, and there is the alarm `key_change_stopped`. The next unlock tries again. The alarm also comes when a change is older than 24 hours. While a change is stopped, the user cannot remove a second stolen code.
+**Step 3, one transaction:** lock the vault row; read `old_vault_key` again and try each row in `data_key` and `job` whose epoch is not `n` once more, with both keys; if the change may end (below), delete the old vault key, set `DONE`, write `KEY_CHANGE_DONE`. After the commit, overwrite `K(e)` in memory.
+
+**A bad row** is a data key that neither `K(n)` nor `K(e)` opens. It stays as it is, and the work goes on with the next row. The epoch of a row says only which key is first. A row with a wrong epoch that one of the two keys opens gets `K(n)` and an alarm.
+
+**A row that was lost before** is a bad row with an epoch below `e`. An earlier change has left it, and its key is gone. `key_change.lost_rows` is the number of rows below `e` at the start. Not more of them at the end: they do not count for the limit below, so they never stop the next change. More of them: nobody knows which ones are new, so all of them count. A bad row above `n` always counts.
+
+**The test before the end** opens each row of epoch `n` once, to find a row whose epoch somebody raised. It reads without a lock. A row that does not open is read again with the vault locked. The place of the test is in `key_change.cursor_key`. It never moves past a bad row or a row of an unknown format, and it moves only after the alarm is committed. So each new run finds these rows again.
+
+**The change ends only if all of this is true:**
+
+- One run without a break has tested all rows from the place to the end.
+- The stored old key opens, and it is the `K(e)` in memory.
+- No row has an unknown format.
+- No row with another epoch than `n` is left that one of the keys opens. The `DELETE` of `K(e)` counts all rows without epoch `n` itself.
+- No bad row is left. Or max 3 are left (`MOST_BAD_ROWS`), max one of each `record_type`, and at least one row was locked again.
+- The alarm `old_row_unreadable` for each bad row was committed before.
+
+Else the change **stops**: `K(e)` and all rows stay, `stopped_at` is set, the vault works, and there is the alarm `key_change_stopped`. The next unlock tries again. The alarm also comes at each unlock when a change is older than 24 hours and did not stop in the last 24 hours. So a change that fails for days after a repair is seen too. While a change is stopped, the user cannot remove a second stolen code. The operator uses runbook [R11](../runbooks/R11-key-change-stopped.md).
 
 **Reading during the change:** the epoch of each row says which key opens it, and no other key is tried. If a data key gives `NOT_OPENED`, and its row has an older epoch or a change runs, its key is **missing**: a list shows `oldKeyMissing`, one record gives `old_key_missing`, and nobody can write over it, because the operator can perhaps still save it. The content of the vault row is never "missing", so PATCH always repairs it. **Writing:** only epoch `n`. The database refuses a write with another epoch (error `DV001`, part 02), and the write takes a share lock on the vault row, so it cannot cross step 1.
 
@@ -1148,7 +1178,7 @@ Browser: opened data only in memory. After a lock, the page drops the query cach
 4. **Key change.** This person can do more while a key change runs, or after it:
    - A person who also knows `K(e)` can put back `old_vault_key` and the state of `key_change` after `DONE`. Then records that this person locked with `K(e)` open again.
    - Broken content of the vault row stops a key change. A stolen code then stays usable until the user has entered the name and the persons again.
-   - Up to 3 broken rows, a raised `done_rows`, or an epoch that is raised just before the end: `K(e)` is deleted, and only a backup helps. An own fault of us that breaks max 3 rows of a kind has the same result.
+   - Up to 3 broken rows, a raised `done_rows` or `lost_rows`, or an epoch that is raised to exactly `n` behind the place of the test: `K(e)` is deleted, and only a backup helps. With short sessions, the time between the test of a row and the end can be days. An own fault of us that breaks max 3 rows of a kind has the same result.
    - A changed format byte stops the change. No data is lost by this.
 
 These limits do not touch the goal of the owner, which is protection against theft (D1, D9).
@@ -1238,8 +1268,9 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
+| End of the login after a fresh login (10.3): Keycloak can count its longest time from the first login and not from the new `auth_time`. Then the login ends before `loginEndsAt`, and the warning can offer an unlock that Keycloak soon ends. That is safe: the vault never stays open for longer | A fresh login near the end of a real one, E14-11 | Account deletion |
 | Fresh login (12.2): another person logs in on the page of Keycloak that asks for the password again. The rule of 10.4 must then end the vault session | Account deletion, E14-11 | Account deletion |
-| Which settings of a realm change the meaning of the level 1 (12.2): other names for the levels, a passkey, another login service, a policy, a mapper. They come from the sources of Keycloak 26.7.0. T-ARC-19 refuses them in the file, but only the other names were tried with a server | A change of T-ARC-19 | Before one of them is wanted |
+| Which settings of a realm change the meaning of the level 1 (12.2): other names for the levels, a passkey, another login service, a policy, a mapper. They come from the sources of Keycloak 26.8.4. T-ARC-19 refuses them in the file, but only the other names were tried with a server | A change of T-ARC-19 | Before one of them is wanted |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); a code that the holder of the cookie of Keycloak gets just before the person logs in again and uses just after (12.2); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 

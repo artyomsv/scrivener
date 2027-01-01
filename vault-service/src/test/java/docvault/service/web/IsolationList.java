@@ -36,6 +36,7 @@ final class IsolationList {
      * The entry of one operation.
      *
      * @param path the values of the variables of the path
+     * @param query the text after the "?", or empty for none. It never has an ID
      * @param body a valid body, or empty for none
      * @param raw the same for a path that takes bytes and no JSON
      * @param mayChange the fields of the answer that are new each time, each with its reason
@@ -43,6 +44,7 @@ final class IsolationList {
     record Entry(
             @JsonProperty("class") AttackClass attackClass,
             @JsonProperty("path") Map<String, String> path,
+            @JsonProperty("query") String query,
             @JsonProperty("body") Map<String, Object> body,
             @JsonProperty("raw") String raw,
             @JsonProperty("mayChange") Map<String, String> mayChange) {
@@ -52,6 +54,10 @@ final class IsolationList {
                 throw new IllegalArgumentException("an entry has no class");
             }
             path = path == null ? Map.of() : Map.copyOf(path);
+            query = query == null ? "" : query;
+            if (holdsAPlace(query)) {
+                throw new IllegalArgumentException("a query has an ID");
+            }
             // A field of a PATCH can be null, so this is no Map.copyOf.
             body = body == null ? null : Collections.unmodifiableMap(body);
             if (raw != null && body != null) {
@@ -64,7 +70,7 @@ final class IsolationList {
         }
 
         Entry(AttackClass attackClass, Map<String, String> path, Map<String, Object> body) {
-            this(attackClass, path, body, null, null);
+            this(attackClass, path, null, body, null, null);
         }
 
         /** Empty for none, and also for the body "{}". */

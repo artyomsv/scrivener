@@ -9,6 +9,7 @@ import jakarta.inject.Singleton;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -51,14 +52,33 @@ public class DataKeyDao {
     private static final String LOCK_OLD =
             SELECT
                     + """
-                     WHERE vault_id = ? AND epoch = ? - 1 ORDER BY id LIMIT ? FOR UPDATE
+                     WHERE vault_id = ? AND epoch = ? - 1 AND id > ? ORDER BY id LIMIT ? FOR UPDATE
                     """;
+
+    private static final String LOCK_OTHERS =
+            SELECT
+                    + """
+                     WHERE vault_id = ? AND epoch <> ? AND id > ? ORDER BY id LIMIT ? FOR UPDATE
+                    """;
+
+    /** No lock: it only looks. */
+    private static final String OF_NOW =
+            SELECT + " WHERE vault_id = ? AND epoch = ? AND id > ? ORDER BY id LIMIT ?";
+
+    private static final String LOCK_THESE =
+            SELECT + " WHERE vault_id = ? AND id = ANY (?) ORDER BY id FOR UPDATE";
+
+    /** Before each random ID. */
+    public static final UUID FIRST = new UUID(0, 0);
 
     private static final String COUNT_OLD =
             "SELECT count(*) FROM vault.data_key WHERE vault_id = ? AND epoch = ? - 1";
 
-    private static final String HAS_OLDER =
-            "SELECT EXISTS (SELECT 1 FROM vault.data_key WHERE vault_id = ? AND epoch < ?)";
+    private static final String HAS_LOST =
+            """
+            SELECT EXISTS (SELECT 1 FROM vault.data_key
+                            WHERE vault_id = ? AND (epoch < ? OR epoch > ?))
+            """;
 
     private static final String LOCK_AGAIN =
             """
@@ -104,12 +124,45 @@ public class DataKeyDao {
      * of a still older epoch stay: no vault key opens them.
      */
     public List<LockedDataKey> lockOld(Tx tx, VaultRef vault, int most) {
+        return part(tx, LOCK_OLD, vault, FIRST, most);
+    }
+
+    /**
+     * The next keys whose epoch is not the one of the vault. Most have the epoch before. Somebody
+     * can have changed the epoch of the others, so they can need the old vault key too.
+     *
+     * @param after the last row of the part before, or {@link #FIRST}
+     */
+    public List<LockedDataKey> lockOthers(Tx tx, VaultRef vault, UUID after, int most) {
+        return part(tx, LOCK_OTHERS, vault, after, most);
+    }
+
+    /** The next keys with the epoch of the vault. */
+    public List<LockedDataKey> ofNow(Tx tx, VaultRef vault, UUID after, int most) {
+        return part(tx, OF_NOW, vault, after, most);
+    }
+
+    private static List<LockedDataKey> part(
+            Tx tx, String sql, VaultRef vault, UUID after, int most) {
         return tx.list(
-                LOCK_OLD,
+                sql,
                 statement -> {
                     statement.setObject(1, vault.id().value());
                     statement.setInt(2, vault.epoch());
-                    statement.setInt(3, most);
+                    statement.setObject(3, after);
+                    statement.setInt(4, most);
+                },
+                DataKeyDao::read);
+    }
+
+    /** Those of these rows that are still there, with any epoch. */
+    public List<LockedDataKey> lockThese(Tx tx, VaultRef vault, Collection<UUID> ids) {
+        return tx.list(
+                LOCK_THESE,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setArray(
+                            2, statement.getConnection().createArrayOf("uuid", ids.toArray()));
                 },
                 DataKeyDao::read);
     }
@@ -126,21 +179,26 @@ public class DataKeyDao {
                 .orElseThrow();
     }
 
-    /** True when a key has an epoch lower than this one. */
-    public boolean hasOlder(Tx tx, VaultRef vault, int epoch) {
+    /**
+     * True when a key has an epoch that no vault key has now.
+     *
+     * @param lowest the oldest epoch whose vault key is there. The newest is the one of the vault
+     */
+    public boolean hasLost(Tx tx, VaultRef vault, int lowest) {
         return tx.one(
-                        HAS_OLDER,
+                        HAS_LOST,
                         statement -> {
                             statement.setObject(1, vault.id().value());
-                            statement.setInt(2, epoch);
+                            statement.setInt(2, lowest);
+                            statement.setInt(3, vault.epoch());
                         },
                         row -> row.getBoolean(1))
                 .orElseThrow();
     }
 
     /**
-     * Writes keys of {@link #lockOld} with the epoch of the vault. A lost key would make its record
-     * unreadable for ever, so all of them change or the transaction fails.
+     * Writes locked keys with the epoch of the vault. A lost key would make its record unreadable
+     * for ever, so all of them change or the transaction fails.
      *
      * @param keys each with the epoch that it had, and with its new locked bytes
      */

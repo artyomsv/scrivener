@@ -63,6 +63,17 @@ class TestServer {
                         vertx, InternalListener.options(certificates, 0), log, check, handlers));
     }
 
+    /** With another Vert.x, and the same handler for the output. */
+    void start(Vertx other, CallerCheck check, InternalHandler handler) {
+        start(
+                new InternalServer.Parts(
+                        other,
+                        InternalListener.options(certificates, 0),
+                        log,
+                        check,
+                        Map.of(InternalRoute.OUTPUT, handler)));
+    }
+
     /** Another time limit for a silent sender. */
     void start(Duration maxSilence, InternalHandler handler) {
         start(

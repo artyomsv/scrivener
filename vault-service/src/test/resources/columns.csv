@@ -50,6 +50,8 @@ vault.key_change,total_rows,READABLE,"Old vault key, key change",progress
 vault.key_change,cursor_key,READABLE,"Old vault key, key change",place where it continues
 vault.key_change,started_at,READABLE,"Old vault key, key change",times
 vault.key_change,finished_at,READABLE,"Old vault key, key change",times
+vault.key_change,stopped_at,READABLE,"Old vault key, key change",times
+vault.key_change,lost_rows,READABLE,"Old vault key, key change",number of rows that were lost before
 corpus.source,id,READABLE,Corpus,All: it is public. Also who approved and when
 corpus.source,publisher,READABLE,Corpus,All: it is public. Also who approved and when
 corpus.source,title,READABLE,Corpus,All: it is public. Also who approved and when

@@ -5,10 +5,14 @@ import type { NavEntry, Page } from "./pages";
 export type Flags = Readonly<Record<string, readonly string[]>>;
 
 /**
- * Part 08, section 2.6. No page is behind a flag now. An entry is here as long as the flag is in
- * docvault.service.ops.Features. It hides a page and protects nothing.
+ * Part 08, section 2.6. An entry is here as long as the flag is in docvault.service.ops.Features. It hides
+ * a page and protects nothing.
  */
-export const FLAGS: Flags = {};
+export const FLAGS: Flags = {
+  // It hides only the button "Delete my account" of P27. The page itself stays: while the account closes,
+  // all other pages lead there, and only there the person can cancel.
+  "account-deletion": [],
+};
 
 export function flagOf(pageId: string, flags: Flags): string | undefined {
   return Object.keys(flags).find((flag) => flags[flag]?.includes(pageId));

@@ -2,8 +2,12 @@ import path from "node:path";
 import { pageFaults } from "../../fixtures/accessibility.ts";
 import { axeFaults } from "../../fixtures/axe.ts";
 import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
+import { takePicture } from "../../fixtures/picture.ts";
 import { compareWithReference } from "../../fixtures/reference.ts";
 import { expectNowhere, ID, openDocument, OpenVault } from "./lock.ts";
+
+// See startPageAxe.spec.ts.
+test.use({ trace: "off" });
 
 /** Among the other pictures in the report of the run. */
 const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
@@ -22,6 +26,11 @@ test(
     const second = await page.context().newPage();
     await openDocument(second);
     await page.goto("/activity");
+    // Firefox writes an error line for a font whose download stops, because the tab leaves the page.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Activity",
+    );
+    await page.evaluate(() => document.fonts.ready.then(() => null));
     await openDocument(page);
     await page.getByRole("button", { name: "Lock now" }).first().click();
     await Promise.all(
@@ -68,6 +77,14 @@ test(
     await expect(page.getByRole("banner")).toContainText("Not sure if locked");
     await expectNowhere(page, "Vault locked");
     expect(await pageFaults(page, "P03")).toEqual([]);
+    // With a fixed time the pictures of two runs are equal. Only the text changes, so React keeps its nodes.
+    await main.evaluate((element) => {
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const { currentNode: text } = texts;
+        text.nodeValue = (text.nodeValue ?? "").replace(/\d\d:\d\d/, "00:00");
+      }
+    });
     // The reference has no state for it, so it stands beside the normal state.
     expect(
       await compareWithReference(page, "p03", "ready", "lock-failed"),
@@ -127,11 +144,17 @@ test(
     await caller.getByRole("button", { name: "Lock now" }).first().click();
     await expect(page).toHaveURL(/\/unlock$/);
     await expect.poll(() => vault.locks).toHaveLength(1);
+    // An answer of the service after the end of the lock call is the true word too. It waits until the
+    // test has looked: once in about 40 runs the page already said "Vault locked" here.
+    const { promise: later, resolve: answerQuestions } =
+      Promise.withResolvers<undefined>();
+    vault.questions = later;
     await caller.close();
     resolve(undefined);
     const banner = page.getByRole("banner");
     await expect(banner).toContainText("Not sure if locked");
     await expectNowhere(page, "Vault locked");
+    answerQuestions(undefined);
     // Nobody sends the second message now, so the next question brings the true word.
     await page.reload();
     await expect(banner).toContainText("Vault locked");
@@ -209,10 +232,10 @@ test(
     await expect(banner).toContainText("Unklar, ob gesperrt");
     // The page comes a moment after its frame, and it brings its title.
     await expect(page.getByLabel("Tresorcode", { exact: true })).toBeVisible();
-    await page.screenshot({ path: `${PICTURES}/not-sure-de-desktop.png` });
+    await takePicture(page, { path: `${PICTURES}/not-sure-de-desktop.png` });
     await page.setViewportSize({ width: 320, height: 700 });
     expect(await pageFaults(page, "P03")).toEqual([]);
-    await page.screenshot({ path: `${PICTURES}/not-sure-de-320.png` });
+    await takePicture(page, { path: `${PICTURES}/not-sure-de-320.png` });
     vault.isBroken = false;
     await page.getByRole("button", { name: "Erneut versuchen" }).click();
     await expect(page.getByRole("main")).not.toContainText("Unklar");

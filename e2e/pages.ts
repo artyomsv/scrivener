@@ -20,6 +20,10 @@ export const PAGES = {
     path: /^\/unlock$/,
     spec: "tests/unlock/unlockAxe.spec.ts",
   },
+  P05: {
+    path: /^\/documents$/,
+    spec: "tests/documents/documentsAxe.spec.ts",
+  },
   P23: {
     path: /^\/settings\/keys$/,
     spec: "tests/settings/keysAxe.spec.ts",

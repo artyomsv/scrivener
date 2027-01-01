@@ -3,6 +3,7 @@ package docvault.service.storage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.GeneralSecurityException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,8 +47,14 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
     }
 
     static S3ObjectStore open(StorageSettings settings, HostLookup lookup) {
+        return open(settings, lookup, S3Clients.WRITE_LIMIT);
+    }
+
+    /** With another L83, for a test. */
+    static S3ObjectStore open(StorageSettings settings, HostLookup lookup, Duration writeLimit) {
         try {
-            return new S3ObjectStore(S3Clients.client(settings, lookup), settings.bucket());
+            return new S3ObjectStore(
+                    S3Clients.client(settings, lookup, writeLimit), settings.bucket());
         } catch (IOException | GeneralSecurityException e) {
             // Only the file of the CA can fail here. The text of the fault can hold its path.
             throw new ObjectStoreException(StoreFault.TLS);

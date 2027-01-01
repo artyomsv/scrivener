@@ -4,6 +4,7 @@ import type { NoticeTone } from "../../design/primitives/NoticeBar";
 /** Part 08, section 6.2: the most important one comes first, and only one is shown. */
 export const NOTICE_ORDER = [
   "lock_failed",
+  "stay_failed",
   "no_connection",
   "vault_capacity",
   "key_change",

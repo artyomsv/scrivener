@@ -177,6 +177,44 @@ class DataKeyDaoTest {
         assertEquals(1L, vaults.with(user, DAO::countOld));
     }
 
+    /** The rows that a round reads, and those that somebody looks at again. */
+    @Test
+    void rowsAreReadInPartsByTheirIds() {
+        String user = vaults.add();
+        String other = vaults.add();
+        for (int row = 0; row < 3; row++) {
+            add(user, upload());
+        }
+        add(other, upload());
+
+        List<LockedDataKey> all =
+                vaults.with(user, (tx, vault) -> DAO.ofNow(tx, vault, DataKeyDao.FIRST, 9));
+        assertEquals(3, all.size());
+        List<UUID> ids = all.stream().map(LockedDataKey::id).toList();
+        assertEquals(ids.subList(0, 2), idsAfter(user, DataKeyDao.FIRST, 2));
+        assertEquals(ids.subList(2, 3), idsAfter(user, ids.get(1), 2));
+        assertEquals(List.of(), idsAfter(user, ids.get(2), 2));
+
+        assertEquals(ids, idsOf(vaults.with(user, (tx, vault) -> DAO.lockThese(tx, vault, ids))));
+        assertEquals(List.of(), vaults.with(other, (tx, vault) -> DAO.lockThese(tx, vault, ids)));
+        assertEquals(
+                List.of(), vaults.with(user, (tx, vault) -> DAO.lockThese(tx, vault, List.of())));
+
+        vaults.asUser(user, TestVaults::raiseEpoch);
+        assertEquals(List.of(), idsAfter(user, DataKeyDao.FIRST, 9));
+        assertEquals(
+                ids.subList(1, 3),
+                idsOf(vaults.with(user, (tx, vault) -> DAO.lockOthers(tx, vault, ids.get(0), 9))));
+    }
+
+    private static List<UUID> idsAfter(String user, UUID after, int most) {
+        return idsOf(vaults.with(user, (tx, vault) -> DAO.ofNow(tx, vault, after, most)));
+    }
+
+    private static List<UUID> idsOf(List<LockedDataKey> rows) {
+        return rows.stream().map(LockedDataKey::id).toList();
+    }
+
     private static int lockAgain(String user, int most) {
         return vaults.with(
                 user,

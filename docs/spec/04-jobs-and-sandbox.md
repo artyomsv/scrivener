@@ -236,7 +236,7 @@ Each attempt reserves its own budget and is settled alone, once. Rules and SQL: 
 | `POST /api/jobs/cancel-all` | The same for all active jobs of the user |
 | Consent taken back (FR-71) | The same for all AI jobs with this consent. Works with a locked vault, because `consent_id` is readable. The result secret then goes at the next unlock |
 | Delete of an upload, period or account | The same, before the first data key is deleted |
-| `POST /api/jobs/{jobId}/retry` | Only for `FAILED` and `CANCELLED`, and not for `virus_found`. Makes a **new** job with the same work description (`retryOf` names the old one) and a new result secret. The old row stays |
+| `POST /api/jobs/{jobId}/retry` | Only for `FAILED` and `CANCELLED`, and not for `virus_found`. Makes a **new** job with the same work description (`retryOf` names the old one) and a new result secret. The old row stays. For a `SCAN`, the same transaction sets the upload back to `READING`, clears its `problem` and puts the ID of the new job in the place of the old one ([05, section 3.6](05-documents-and-search.md)) |
 
 A cancel cannot take back text that the AI provider already has. The UI says this (part 08).
 
@@ -261,7 +261,7 @@ A cancel cannot take back text that the AI provider already has. The UI says thi
 |---|---|
 | Separation | The eight routes are not registered on the public server, and `/api` is not registered here. So nothing has to be refused by a filter |
 | Work | Handlers run on virtual threads. They call `JobEngine` and `JobChannel`, never a DAO |
-| Bodies | JSON of `/internal` max 64 KiB, of `/job/v1/key` max 4 KiB (T, [03, section 15](03-api.md)). Raw bodies are streamed with back pressure and counted; at the first byte over the limit the connection gets 413 and is closed. After 30 s without a byte of a body, or 60 s without any traffic, the connection is closed (T) |
+| Bodies | JSON of `/internal` max 64 KiB, of `/job/v1/key` max 4 KiB (T, [03, section 15](03-api.md)). Raw bodies are streamed with back pressure and counted; at the first byte over the limit the connection gets 413 and is closed 2 seconds after the answer, as in [01, section 13](01-keys-and-sessions.md). A good answer before the end of a body over 64 KiB ends its connection in the same way. After 30 s without a byte of a body, or 60 s without any traffic, the connection is closed (T) |
 | Protocol | HTTP/1.1 only, so a refused body ends its own connection and no other request |
 | Paths | Compared as they came, before any decoding. IDs and numbers have one spelling (`{number}` as in 19.1). Another path under `/internal/` or `/job/` is 404 `not_found`, each other path is 404 without a body. A query is 400 `malformed_request` |
 | Order | Path, method and query, then the login, then the announced length, then the body. A route whose login check or work does not exist yet refuses each caller |
@@ -644,7 +644,7 @@ A result that cannot be opened or fails a check gives `FAILED`, `result_invalid`
 
 ### 12.4 Failed and cancelled jobs
 
-These jobs change locked fields too, for example `readingState` of the upload to `FAILED` or `BLOCKED`. No own column is needed for this: `IntakeRun` takes jobs in `FAILED` or `CANCELLED` that still have a `locked_result_secret`, calls `ResultHandler.failed(work, code)`, and deletes the secret in the same transaction. If the vault is open when a job fails, this happens at once. Until then `/api/jobs` already shows the failure, because state and code are readable.
+These jobs change locked fields too, for example `readingState` of the upload to `FAILED` or `BLOCKED`. A cancelled `SCAN` gives `FAILED` with the problem `cancelled`. No own column is needed for this: `IntakeRun` takes jobs in `FAILED` or `CANCELLED` that still have a `locked_result_secret`, calls `ResultHandler.failed(work, code)`, and deletes the secret in the same transaction. If the vault is open when a job fails, this happens at once. Until then `/api/jobs` already shows the failure, because state and code are readable.
 
 `JobPurge` can delete such a row after 30 days (L71) while the vault stays locked. So at each unlock, an upload in `READING` without a living job becomes `FAILED` with `sandbox_lost`. The user can start "read again".
 
@@ -1210,7 +1210,7 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
-Each answer leaves at once (`sun.net.httpserver.nodelay`). A refusal comes before the end of a large body, and then the gateway closes the connection. Measured with client and gateway on one machine, over localhost, with a body of 40 MB: without the setting 1,675 of 4,800 such answers were lost, and with it none of 4,800 ([run](https://github.com/artyomsv/scrivener/actions/runs/51942339814)). A lost refusal looks like a lost connection, so the sandbox sent the same file again and again.
+Each answer leaves at once (`sun.net.httpserver.nodelay`). A refusal comes before the end of a large body, and then the gateway closes the connection. Measured with client and gateway on one machine, over localhost, with a body of 40 MB: without the setting 1,675 of 4,800 such answers were lost, and with it none of 4,800 ([run](https://github.com/artyomsv/scrivener/actions/runs/51942339814)). A lost refusal looks like a lost connection, so the sandbox sent the same file again and again. The gateway does not wait before it closes, as `vault-service` does (01, section 13). T-GTW-09 sends a file on and on after the refusal and sees each answer, also only on one machine.
 
 A client that announces a large body and sends nothing holds one of the 16 connections until the time to receive a request is over: up to 5 minutes. It can do this only in its own unit.
 
@@ -1326,12 +1326,19 @@ The price: a PDF that only its owner can change is refused too, and many real pa
 
 **What this scan does not see.** In these cases clamscan says `OK`:
 
-1. A picture in a PDF (`/Image`) that is not a JPEG. It is not unpacked.
+1. A picture in a PDF that is not a JPEG. It is not unpacked. The same for each content with `/Image` in its words, also when it is no picture.
 2. A content of a PDF that is packed only with LZW or run-length. It is unpacked only when it belongs to a page or is an attachment.
 3. A locked PDF inside of another file, for example an attachment, with one of the four ways above.
 4. A packed file with a password that does not stand at the start of a content, for example behind a picture. At the start, `--alert-encrypted-archive` finds it.
 5. A RAR file. Debian has the program for it in another package, which is not in the image ([run](https://github.com/artyomsv/scrivener/actions/runs/52024356842)).
 6. A hostile file that takes over `clamscan` itself. It can write its own good lines, and it can change the file before the next step reads it. Against that only the sandbox helps.
+
+**A lock that is none.** When `/Encrypt` points to something that is no dictionary, PDFium reads the file as open. So the worker does not refuse it.
+
+**Known limit for the unlocked copy** (artyomsv/scrivener#1183): PDFium can leave an object out of the copy. When ClamAV cannot unlock the original either, or says `OK` without an alert in one of the four ways above, nobody scans this object. We accept this with two conditions:
+
+- PDFium leaves out what it does not use. So each later step that reads the PDF uses PDFium, or gets only our pictures and our text. Today this is true for the text layer and the page pictures. It is a condition for what does not exist yet: the use of docling and the import of a bank statement.
+- The original goes back only to its own owner. The person can open the original in another program. That program can use this object, and nobody scanned it.
 
 A new way can exist that nobody has found. So "clean" never means that a file is safe. The next steps parse each file in the sandbox.
 

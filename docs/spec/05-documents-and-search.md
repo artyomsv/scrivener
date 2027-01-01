@@ -84,7 +84,7 @@ A document is useful without AI. Without the consent `READ_UPLOADS`, the way end
 | JPEG | `image/jpeg` | `FF D8 FF` at the start | One page. The turn mark of the camera is applied |
 | PNG | `image/png` | `89 50 4E 47 0D 0A 1A 0A` at the start | One page. Only the first picture of an animated file |
 
-All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says: "Set the camera to JPEG, or send a PDF." If a phone browser changes HEIC to JPEG by itself: not verified.
+All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says how to send the photo (08, page P05). If a phone browser changes HEIC to JPEG by itself: not verified.
 
 The test in `vault-service` looks only at first bytes. It parses nothing. The full test of the type runs in the sandbox (section 5).
 
@@ -158,6 +158,7 @@ Rules:
 - `UploadStream` does the steps up to S3. It reads the first bytes before it writes a row or sends a byte. If the body is already too short or too long there, the code is `size_mismatch` and not `file_type_refused`, because only the second one deletes the upload.
 - The length after the lock can be calculated from the padded size. S3 needs it before the first byte.
 - The S3 client does not repeat this PUT, because the stream cannot be read twice. A storage error gives `service_unavailable`; the browser sends the file again.
+- A storage that takes no part of the file for L83 is such an error too. The wait for the browser does not count, so a slow line can finish (section 4).
 - No multipart, no temporary file, no `Files.*` call. The proxy must not buffer the body on disk: `proxy_request_buffering off` for this path (09).
 - Before the PUT to S3, a short transaction inserts the row in `vault.stored_object` as "not finished". So an object without an owner is always known, and `ObjectPurge` deletes it.
 - No database transaction is open while the stream runs.
@@ -180,6 +181,7 @@ Then the service adds the document to the index and the change feed.
 |---|---|
 | Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | The vault is full at the end (L15) | `vault_full`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
+| S3 has a fault, or takes nothing for L83 | `service_unavailable`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once, but only while it is still `RECEIVING` |
 | Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
 | Second PUT after success | `state_conflict` |
@@ -192,14 +194,14 @@ The browser sends `X-Docvault-Activity: user` only with the requests that a pers
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | text | Cleaned file name |
-| `mediaType` | text | From the first bytes, later from `SCAN` |
+| `mediaType` | text | From the first bytes. It never changes: a `SCAN` that finds another type gives `result_invalid` |
 | `trueBytes` | long | Size before padding |
 | `sha256` | 32 bytes | Hash of the original |
 | `objectId` | `ObjectId` | The stored file |
 | `readingState` | text | README 9.5 |
 | `pageCount` | int, optional | Missing before `SCAN` |
 | `pages` | list, optional | Per page: has a usable text layer, width, height |
-| `problem` | failure code, optional | Why `FAILED` or `BLOCKED` |
+| `problem` | failure code or `cancelled`, optional | Why `FAILED` or `BLOCKED` (README 10.3) |
 | `unreadablePages` | list of int | Pages where OCR failed |
 | `statement` | text, optional | `FOUND`, `IMPORTED`, `INVALID` (bank tax statement) |
 
@@ -215,9 +217,20 @@ RECEIVING -> STORED -> READING -> SPLIT_REVIEW -> READING -> READ
                          +-> FAILED <----------------+
                          +-> BLOCKED (end)
 FAILED, READ, STORED -> READING   by POST /api/uploads/{uploadId}/read
+FAILED -> READING                 by POST /api/jobs/{jobId}/retry of a job of the upload
+each state after RECEIVING -> BLOCKED   by virus_found, also of an old job
 ```
 
-"Read again" makes a new `SCAN`. It is refused with `state_conflict` in `RECEIVING`, `READING`, `SPLIT_REVIEW` and `BLOCKED`. Checked values stay (9.5). If the number of pages differs from the last reading, the read ends as `FAILED` with `result_invalid`, because the original did not change.
+"Read again" makes a new `SCAN`. In the same transaction `readingState` is `READING`, `problem` is gone, and `jobIds` holds only the ID of this new job. It is refused with `state_conflict` in `RECEIVING`, `READING`, `SPLIT_REVIEW` and `BLOCKED`. Checked values stay (9.5).
+
+**Number of pages.** The original does not change, so its number of pages does not change either. But the first number can be wrong.
+
+- "Try again" keeps the number. Another one ends as `FAILED` with `result_invalid`.
+- "Read again" removes `pageCount` and `pages` in the transaction that starts it, so the new `SCAN` may set another number. Not when a person has split the upload or checked one of its values: their pages must stay where they are. Then the number stays, and another one gives `result_invalid`.
+
+**"Try again" of a `SCAN`** (`POST /api/jobs/{jobId}/retry`) changes the upload in the transaction that makes the new job: `readingState` is `READING`, `problem` is gone, and the ID of the new job takes the place of the old one in `jobIds`. So the end of the old job, if it still comes, changes nothing. It is refused with `state_conflict` when the upload is not `FAILED`, or when the old job is not in `jobIds`.
+
+**A cancelled `SCAN`** makes its upload `FAILED` with the problem `cancelled`. The person can have stopped it, but also a key change of kind `REENCRYPT` (01, section 16.3). So the text for the user does not say who it was.
 
 A failure of `SPLIT` or `EXTRACT` does not make the upload `FAILED` if the text is there. The upload becomes `READ`, `problem` holds the code, and the page offers "find values again" or typing by hand.
 
@@ -265,12 +278,17 @@ public interface DeleteList {
 - `wrong_bucket` is no fault of S3: it answered, but the marker of the bucket is missing or is not ours. `put`, `deleteAllVersions` and each write or deletion of the delete list give this fault and send nothing (02, section 12.4).
 - The guard also closes for the fault of one lost answer of S3, for about 5 s until the next question. An upload in this time gets 503 `service_unavailable` with `Retry-After: 5` before its first byte is read. Its row stays `RECEIVING`, so the browser may send the bytes again.
 - Each request is sent once. Time limits: connect 5 s, each wait for an answer 10 s, a whole call 15 s, a whole `put` 30 min (T). The browser sends the bytes of a `put` at the same time, and L18 is longer.
+- **A storage that stops in the middle (L83).** It can hang with an open connection, or go away without a word. Then a write waits in the socket: the 10 s count only while the client reads, and a thread in a write of a socket hears no interrupt. Without an own limit, only the 30 minutes of the whole `put` ended it, and so long it kept its connection. So `WatchedHttpClient` looks at each request with a body. It counts the time from the moment when the client has a part of the body until it asks for the next one. In this time only the storage has the turn. After 30 s it cuts the connection from another thread. This ends the write, and the connection is free. The try gets `DELETE_PENDING` like each failed one (02, section 12.2).
+  - Why 30 s: the same as for a browser that sends nothing (03, section 7.3). Linux sends a lost packet again after 0.2, 0.4, 0.8 s and so on, so a break of the network of up to 25 s can still end well. And the answer reaches the browser before `web` gives up: nginx waits 60 s for the service.
+  - A slow storage is not cut while it goes on. By the rules of Linux, a waiting write goes on only when about a third of the send buffer is free. This buffer has max 4 MiB by default. So a storage that takes less than about 1.4 MB in 30 s can be cut (computed, not measured). At this speed a file of L11 would need 18 minutes, more than the 15 minutes for a body.
+  - After the last byte, the 30 s also hold the rest of the write and the answer. The wait for the answer alone has its 10 s.
+  - A download needs no new limit: each wait for bytes of S3 ends after 10 s, and the answer is `service_unavailable` or a cut. The code reads from S3 only when the client has taken the parts before. So the wait for the person does not count here either.
 - **Connections.** Each client of S3 has max 50 connections at the same time, the default of the AWS library 2.61.1. A `put` holds one as long as the browser sends, so 50 slow uploads of all users together take all of them. The next call waits max 10 s for a free one, and then it is `service_unavailable`.
 - Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
 - `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
 - `deleteAllVersions` asks for the versions again after the deletion. It ends only when the list is empty.
 
-**A download waits for each write.** The code reads one part of max 64 KiB, writes it, waits until this write is complete, and only then reads the next part. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
+**A download waits for each write.** The code reads one part of max 64 KiB and writes it. It reads the next part only when the queue of the connection to the client is not full, so the memory holds only a few parts. For the browser, a `StreamingOutput` of Quarkus REST waits like this, but only together with `PacedOutput` (below). Memory per download: max 8 MiB (T), also when the client takes nothing. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
 
 Measured on a GitHub machine with files of 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)):
 
@@ -282,7 +300,23 @@ Measured on a GitHub machine with files of 50 MB ([run](https://github.com/artyo
 
 With an `InputStream` and a heap of 40 MiB, already the second of two single downloads was cut after an `OutOfMemoryError`.
 
+**Quarkus alone waits too late.** Its stream gives each write to the thread of the connection as a task, and only this thread finds out that the queue is full. Until its turn comes, the stream takes any number of bytes, up to the whole file. So `PacedOutput` ends each write only when this thread has done it. Each large body goes through this class.
+
+Measured on GitHub machines with an original of 40 MB and browsers that read nothing ([run](https://github.com/artyomsv/scrivener/actions/runs/52922638255)). The storage of this test is in memory, so the buffers of the S3 client are not in the numbers:
+
+| Read from the storage | Quarkus alone | With `PacedOutput` |
+|---|---|---|
+| 1 download, 120 times | 3.1 to 16.8 MB | 3.1 MB each time |
+| 8 downloads at once, together | 124 to 318 MB | 25 to 29 MB |
+| 1 download, the thread of the connection stands still | 40.9 MB, the whole file | 1.0 MB |
+
+Of the 3.1 MB, about 2.6 MB are in the operating system: 2.5 MB in the socket of the service and 0.1 MB in the socket of the browser.
+
 **Delivery to the browser.** The original has `Content-Disposition: attachment` without a file name, and `Content-Type: application/octet-stream`. The browser never shows an original inside the app. The page takes the name from the document data. A page image is sent as `image/png` or `image/jpeg`, the type that we made. All have `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` (03).
+
+**A changed file.** The last byte of an original goes out only when the whole file was right. A part that does not open, or another size than in the record of the upload, gives the alarm `object_changed` and a line `SECURITY_ALARM` with the ID of the document in the access log. Before the first byte the answer is `internal_error`; after it, the connection is cut. A fault of S3 is no alarm: `service_unavailable`, or a cut.
+
+**A download is in the access log.** It writes one line `DOCUMENT_OPENED` with the ID of the document and without its name, by the rule of section 10: once per document and vault session. So a download after the opening of the same document writes no second line, and one without an opening is seen on the page Activity. The transaction that reads the rows writes the line as its last step, before the file is opened. If the line cannot be written, the answer is `internal_error` and no byte goes out. A refused download (`not_found`, `state_conflict`, `vault_locked`, a record that does not open) writes none. A fault of the file or of S3 after the line leaves it: it says that the session asked for the file. It also stays when the document is deleted or the vault is locked after the line and before the file is opened. `HEAD` on the same path writes the line too, although no byte of the file goes out: the answer tells the size of the original, and a line too many is better than one too few. The app never sends it. The transaction locks only the row of the session, for a short time, and no transaction is open while the file goes out. So a download waits for no deletion and no deletion waits for a download. When the document is deleted while its file goes out, the download can still end well.
 
 ---
 
@@ -316,13 +350,36 @@ PDFium gives 0 for about a million pages or more, and this is `file_damaged` too
 
 **Known limit.** A page whose content cannot be unpacked looks blank to PDFium, or shows only its first part, and its text then counts as complete. Nobody gets a warning. The picture of the page misses the same part.
 
-Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
+Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`, `signaturesAt` (the date of the virus signatures; it is checked and not stored).
 
 Intake of `SCAN`:
 
-1. Check L16 for pages. Above it: job and upload are `FAILED` with `vault_full`.
-2. Set `pageCount` and the range of the document.
-3. Make one `OCR` job per 40 pages (L30): 1 to 40, 41 to 80, and so on. Make `STATEMENT_IMPORT` if a statement was found (S).
+1. Compare the result with itself and with the upload. A sandbox wrote it, so it can be wrong. The job and the upload are `FAILED` with `result_invalid` when one of these is not true:
+   - It has 1 page to L12, and one entry for each page, in order.
+   - It has the type of the upload, and the number of pages that the upload already has (3.6).
+   - Each size is above 0 and has max 20 digits, also behind the point. This is checked first: a number like 1E-1000000000 is short here and fills the memory when somebody writes it out.
+   - A side of a PDF page has max 5,000 mm. A picture has whole pixels, and max L47 of them.
+   - A picture has one page, no text layer and no bank tax statement.
+   - `signaturesAt` is a real date. It is max L40 before the start of the attempt and max one day after it (T), as in 04, section 20.4. The program looks at the age after this start, so with equal clocks a good result is never too old here.
+2. Check L16 for pages. Above it: job and upload are `FAILED` with `vault_full`.
+3. Set `pageCount` and the range of the document.
+4. Make one `OCR` job per 40 pages (L30): 1 to 40, 41 to 80, and so on. Make `STATEMENT_IMPORT` if a statement was found (S).
+
+The upload of a failed `SCAN` is `FAILED` with the code of the job in `problem`, and what an earlier reading found stays.
+
+**A job that ends late.** A result or a failure changes the upload only when the upload is in `READING` and the job is in its `jobIds`. There is one exception: `virus_found` counts from each job of this upload, also from an old one, because the file is the same. It gives `BLOCKED` from each state after `RECEIVING`. A blocked upload stays blocked.
+
+What the caller of these rules does (`ScanOutcome` stores nothing):
+
+1. It locks the row of the vault first and then the row of the upload. In this transaction it counts the pages of all other uploads for L16, without this upload.
+2. The upload comes from the locked work description of the job, never from the result. Job, upload and open vault belong to the same person. Else nothing is written: a file that waits never goes to another person.
+3. It checks the schema before it makes a record of the result.
+4. It ends the job in the same transaction, with the number of the attempt. When this changes 0 rows, it rolls back.
+5. A late job that changes nothing still gets its end and loses its result secret.
+6. When the upload is gone, it ends the job and writes nothing else.
+7. It adds the IDs of the new `OCR` jobs to `jobIds`.
+8. When the upload becomes `BLOCKED`, it cancels all other jobs of the upload in the same transaction.
+9. When the upload becomes `BLOCKED`, it also calls `CopyMarks.moveFrom` with all documents of the upload (11.3), in the same transaction. The order is: the rows of step 1, then the rows of all jobs that steps 4 and 8 change, in the order of their IDs, then `moveFrom`, then the upload. So all rows of records are locked before the first data key (02, rule R4).
 
 After `virus_found` the upload is `BLOCKED`. Its content cannot be downloaded, read, exported or sent to a sandbox. Only delete is possible (`state_conflict` for all else).
 
@@ -581,7 +638,7 @@ An **attribute** has the same marks as a value: `{ "value": ..., "state": "MACHI
 
 ### 8.2 Name
 
-At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
+At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name (part 03, section 10). This sets `namedByPerson`, also when the name stays the same.
 
 ### 8.3 Intake rules for attributes
 
@@ -724,7 +781,7 @@ The page P06 is in 08. This is the logic behind it.
 
 **A reading arrives while the person checks.** It makes a new version. The next action gets `version_conflict`. If the value of this action did not change, the page may repeat the action once with the new version. Else it asks.
 
-**Opened documents** give one `DOCUMENT_OPENED` line per document and vault session, not one per page.
+**Opened documents** give one `DOCUMENT_OPENED` line per document and vault session, not one per page. The download of the original counts as an opening too (section 4).
 
 ---
 
@@ -765,8 +822,15 @@ document type | year | folded issuer | normal form of each field in duplicateFie
 
 1. If the paper itself has a mark that is not `DIFFERENT`, its copies name the paper of that mark.
 2. Else one copy takes its place and loses its mark. The marks of the other copies name this copy. Of the copies that can count (not `DIFFERENT`, not `BLOCKED`), one whose upload is `READ` goes before one whose upload is not `READ`, then the older upload time, then the smaller ID. If it was never read (`SAME_FILE`), its reading starts.
+3. If no copy can count, their marks stay. The facts take one of them as soon as it can count.
+4. A `DIFFERENT` mark that names the paper goes away.
+5. When several papers of one group go in one call, for example with their upload, a mark never moves to one of them.
 
-A mark that moved has no decision, also after `SAME`: this answer was about the paper that is gone. So the other copies stay out of the facts and are open questions, and the next answer is about the paper that counts now. If the marks were only cleared, two copies would count, and an amount twice.
+A mark that moved keeps its `kind`. It has no decision, also after `SAME`: this answer was about the paper that is gone. So the other copies stay out of the facts and are open questions, and the next answer is about the paper that counts now. If the marks were only cleared, two copies would count, and an amount twice.
+
+The move is `CopyMarks.moveFrom`, in the transaction that takes the paper away and under the row of the vault. It first holds the rows of the documents that get a new mark, in the order of their IDs, and only then writes their data keys (02, rule R4). It opens all documents of the vault, because no other place knows the marks. A record that does not open does not stop the deletion, and the log gets one line with the number of such records (`document_marks_not_read`). **A document that does not open** is left out: nobody can read its mark or write it again, so its mark stays, and nobody writes over the record. If somebody repairs such a copy later, it counts beside the new first paper until the user decides. **A deleted paper that does not open** can have been a copy itself. Its mark cannot be read, so rule 1 is not possible, and rule 2 holds: one of its copies takes the place. This copy then counts beside the real first paper of the group, until the user decides. **An upload that does not open:** nobody knows if it is `READ` or `BLOCKED`, so its copy can not take the place. The document of this copy opens, so its mark moves like the others and names the copy that took the place. If no other copy can count, rule 3 holds. A record in an unknown format counts as one that does not open here, though it stops a list. One case is no damage and does stop the deletion with `vault_locked`: the data key of a document or of such an upload has a newer epoch than the open vault. Under the row of the vault this can only be a row that somebody changed in the database, and the lists of this vault answer the same. After a restore this move does not happen: the delete list takes the paper away without an open vault. So a chain that somebody made by hand can count twice then.
+
+**No reading exists yet, and nothing sets `BLOCKED` for a document.** The start of the reading in rule 2 comes with artyomsv/scrivener#481, as soon as the path of the reading exists. A paper that gets `BLOCKED` can not count either, so the transaction that writes `BLOCKED` (artyomsv/scrivener#378) calls the same `CopyMarks.moveFrom` with the documents of this upload. Its tests come with that ticket.
 
 The facts do not wait for this move. They follow a mark through a `BLOCKED` paper, take the same copy for a first paper that is gone, and stand a chain or a circle of marks: of each group, at most one paper counts. Only a deleted copy with copies of its own cannot be seen by them, so rule 1 belongs to the transaction of the deletion (19.2).
 
@@ -1231,10 +1295,10 @@ Package `deletion`. The SQL is in 02. Order: **keys, rows, delete list, files.**
 
 ### 19.2 Steps for a document
 
-1. Check the version and the frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
-2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; move the marks of its copies (11.3), and start the reading of a copy that takes its place and was never read; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
-3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. The marks in other documents moved in step 2. Run 12.4 for the year.
-4. `DeletionRun`: write vault ID, record ID and time to the delete list, directly after the commit of step 2. Then delete the S3 objects with all versions. Then `DONE`. With this order a restore does not bring the document back while S3 is slow (02, section 14.1).
+1. Hold the row of the vault (02, rule R4). Compare what the person saw with what is there (03, section 6): the version, and whether the scan goes too. Then ask for frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
+2. In the same transaction: move the marks of its copies (11.3), and start the reading of a copy that takes its place and was never read; cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write one line `DOCUMENT_DELETED` for each document that goes. A deletion of an upload inserts one task, the one of the upload: its entry in the delete list takes all its documents along (02, section 14.3).
+3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. The marks in other documents moved in step 2, before the rows went. Run 12.4 for the year.
+4. `DeletionRun` starts at once: write vault ID, record ID and time to the delete list, directly after the commit of step 2. Then delete the S3 objects with all versions. Then `DONE`. With this order a restore does not bring the document back while S3 is slow (02, section 14.1).
 
 After step 2 the content cannot be opened on the live system, even if step 4 waits for the storage. The worker repeats step 4 until it works. Each step can run twice.
 
@@ -1244,7 +1308,7 @@ After a restore, the delete list removes the same IDs again before any login (09
 
 ### 19.3 Deletion of an unfinished upload
 
-`DELETE /api/uploads/{uploadId}` in `RECEIVING` ends a running stream. The end transaction of 3.4 then finds no row and answers `not_found`.
+`DELETE /api/uploads/{uploadId}` in `RECEIVING` does not wait for a running stream and does not stop it. The stream goes on to its end. The end transaction of 3.4 then finds no row, the answer is `state_conflict`, and the object is purged. The access log gets no line, because the user never had this upload as a document.
 
 ---
 
@@ -1255,7 +1319,7 @@ Codes are from README section 11. Texts are in 08.
 | Situation | Code | What helps |
 |---|---|---|
 | Wrong file type | `file_type_refused` | Send PDF, JPEG or PNG |
-| PDF with password, or locked against changes | `file_has_password` | Save it without a password and send it again |
+| PDF, or a file inside it, with password or locked against changes | `file_has_password` | Save it as a new PDF without this lock and send the new file |
 | Virus | `virus_found` | Only delete |
 | Damaged file | `file_damaged` | Send the file again |
 | Too long | `too_many_pages` | Cut the scan into two files |
@@ -1298,8 +1362,8 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | L66 is enough when many documents change in one go; what happens when a merge, or a rebuild that is found only after the opening, has no room in the sum of all indexes | Slice 14 |
 | Document list with 5,000 entries in less than 50 ms (section 13) | Slice 15 |
 | L12 with scans: a clean grey page with 300 dpi has about 556 KB ([run](https://github.com/artyomsv/scrivener/actions/runs/51467829995)), so such a scan reaches L11 at about 90 pages and never the 200 pages of L12 | Decision about L11 and L12; real scans |
-| Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
 | S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
+| L83 on the final host. Tested with SeaweedFS that hangs or is killed, and with a made server | The tests of slice 1 against the final host |
 | The limit of 95 for amounts (L28). Preliminary: spike 2 had only six wrong amounts with the first setting and two with the chosen one | More scans, T-QUA-01 |
 | The rules for the blocks of a text layer (6.4). They were tried only with made pages | Official samples, then the owner looks at pages of real papers |
 | Text layers of real programs with faults. Spike 2 used planted faults, 12 pages of official forms and made pages (6.1) | Official samples |

@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { expect, it, vi } from "vitest";
 import { renderWithText } from "../test/renderWithText";
 import { i18n } from "./i18n";
-import { loadTexts, switchLanguage } from "./switchLanguage";
+import { followLanguage, loadTexts, switchLanguage } from "./switchLanguage";
 import { useText } from "./useText";
 
 const english = vi.hoisted(() => {
@@ -65,5 +65,13 @@ it("changes the text and the attribute lang without a reload", async () => {
 
   expect(element.isConnected).toBe(true);
   expect(element.textContent).toBe("Documents");
+  expect(document.documentElement.lang).toBe("en");
+});
+
+it("follows the last of two quick presses in another tab", async () => {
+  await switchLanguage("en");
+  const first = followLanguage("de");
+  await followLanguage("en");
+  await first;
   expect(document.documentElement.lang).toBe("en");
 });

@@ -14,9 +14,10 @@ import { ComponentPage } from "./ComponentPage";
 import { lockSample } from "./LockSample";
 import { screenSample } from "./ScreenSamples";
 import { shellSample } from "./ShellSamples";
+import { uploadSample } from "./UploadSample";
 
 connectSession({ openPeriod });
-await loadTexts(["unlock", "setup"]);
+await loadTexts(["unlock", "setup", "documents"]);
 await switchLanguage(
   chooseLanguage({
     stored: readPreference("lang"),
@@ -32,6 +33,7 @@ if (container !== null) {
           <Toasts>
             {screenSample(window.location.hash) ??
               shellSample(window.location.hash) ??
+              uploadSample(window.location.hash) ??
               lockSample(window.location.hash) ?? <ComponentPage />}
           </Toasts>
         </LiveRegions>
