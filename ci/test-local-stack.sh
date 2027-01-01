@@ -556,7 +556,9 @@ plant() { # sed commands, titles of all cases that must turn red
 test_without_gosu() {
   local gone=/dev/null:/usr/local/bin/gosu:ro id
   id="$(id -u)"
-  same "postgres: also process 1 runs as the user of init.sh" "Uid: $id $id $id $id" "$(inside grep '^Uid:' /proc/1/status | tr '\t' ' ')"
+  # gosu gives its user to process 1. So the user of a new process counts too: it is the one of the start.
+  same "postgres: process 1 and the start have the user of init.sh" "Uid: $id $id $id $id" \
+    "$(inside grep -h '^Uid:' /proc/1/status /proc/self/status | sort -u | tr '\t' ' ')"
   # Else the line above could not see root.
   same "postgres: the image itself runs as root, so only our settings take another user" "Uid: 0 0 0 0" \
     "$(docker run --rm --network none --entrypoint grep "$(image postgres)" '^Uid:' /proc/1/status | tr '\t' ' ')"
@@ -573,7 +575,7 @@ test_without_gosu() {
   timeout --kill-after 10 60 docker run --rm --network none --volume "$gone" --env POSTGRES_PASSWORD=TEST "$(image postgres)" \
     >"$work/as-root" 2>&1 || true
   same "postgres: as root the image needs gosu, and says that it is not there" yes \
-    "$(grep -qE 'gosu: .*(Permission denied|not found|cannot execute)' "$work/as-root" && echo yes || cat "$work/as-root")"
+    "$(if grep -qE 'gosu: .*(Permission denied|not found|cannot execute)' "$work/as-root"; then echo yes; else cat "$work/as-root"; fi)"
 }
 
 test_rules() {
