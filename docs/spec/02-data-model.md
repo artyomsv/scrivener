@@ -386,7 +386,7 @@ CREATE TABLE vault.key_change (
   state        TEXT NOT NULL DEFAULT 'KEY_CHANGED',
   done_rows    BIGINT NOT NULL DEFAULT 0,
   total_rows   BIGINT NOT NULL,
-  cursor_key   UUID,                              -- only REENCRYPT: last finished data_key.id
+  cursor_key   UUID,                              -- RELOCK: last tested data_key.id. REENCRYPT: last finished one
   started_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   finished_at  TIMESTAMPTZ,
   CONSTRAINT key_change_pk        PRIMARY KEY (vault_id, new_epoch),
@@ -398,6 +398,11 @@ CREATE TABLE vault.key_change (
 );
 -- a second key change must wait: 409 key_change_running
 CREATE UNIQUE INDEX key_change_one_running_uq ON vault.key_change (vault_id) WHERE state <> 'DONE';
+
+-- V19__vault_key_change_stop.sql
+ALTER TABLE vault.key_change
+  ADD COLUMN stopped_at  TIMESTAMPTZ,            -- empty when it runs or has ended
+  ADD COLUMN lost_rows   BIGINT NOT NULL DEFAULT 0;  -- rows below the old epoch at the start
 
 -- "The database refuses a write with an old epoch"
 CREATE FUNCTION vault.refuse_old_epoch() RETURNS trigger
@@ -625,7 +630,7 @@ CREATE INDEX deletion_task_due_ix ON vault.deletion_task (due_at) WHERE state IN
 - Both values come from `IdempotencyKey` in `vault-crypto`. The key is the 16 bytes of the UUID. `key_hash` is their SHA-256. The HMAC message is the path as it came, one byte 0, then the body as it came. No key of the vault takes part, so it also works while the vault is locked.
 - `IdempotencyPurge` runs at the start and then daily, in parts of 500 rows (T), and only while the instance has the lock. A row counts until it is deleted.
 
-### 6.9 `V18__ai_consent_and_month.sql`
+### 6.9 `V20__ai_consent_and_month.sql`
 
 ```sql
 CREATE TABLE vault.consent (
@@ -665,7 +670,7 @@ CREATE TABLE vault.ai_month (
 
 The state `ACTIVE`, `WITHDRAWN` or `OUTDATED` of a consent is calculated: `withdrawn_at`, and a comparison with the provider list of the configuration. A new consent for the same purpose closes the older row, also of another provider, in the same transaction.
 
-### 6.10 `V19__job_tables.sql`, `V20__ops_runner_state.sql`
+### 6.10 `V21__job_tables.sql`, `V22__ops_runner_state.sql`
 
 ```sql
 CREATE TABLE vault.job (
@@ -791,10 +796,10 @@ ALTER TABLE ops.installation
 - The result itself is an S3 object (`RESULT`), not a column. A result can arrive after the lock. Then only the worker role can store it, and this role never touches a `locked_` column.
 - `job.epoch` belongs to the result secret. The key of `locked_content` is a normal data key with its own epoch.
 
-### 6.11 `V21`, `V13`, `V16`, `V22`: page sets, index, values, split
+### 6.11 `V23`, `V13`, `V16`, `V24`: page sets, index, values, split
 
 ```sql
--- V21__document_page_set.sql
+-- V23__document_page_set.sql
 CREATE TABLE vault.page_set (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -839,7 +844,7 @@ CREATE TABLE vault.value_set (
   CONSTRAINT value_set_numbers_ck  CHECK (version >= 1 AND format_version >= 1)
 );
 
--- V22__document_split_plan.sql
+-- V24__document_split_plan.sql
 CREATE TABLE vault.split_plan (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -942,7 +947,7 @@ CREATE INDEX corpus_event_source_ix ON corpus.corpus_event (source_id, id DESC);
 
 An array holds the versions of a release, because the release is signed as one fixed list and never changes. The service checks that each ID exists.
 
-### 6.13 `V23__agent_tables.sql`, `V10__period_tables.sql`
+### 6.13 `V25__agent_tables.sql`, `V10__period_tables.sql`
 
 ```sql
 CREATE TABLE vault.agent_run (
@@ -1752,16 +1757,30 @@ UPDATE vault.ai_month m
 
 ```sql
 SELECT id, record_type, record_id, part, version, epoch, locked_key FROM vault.data_key
- WHERE vault_id = ? AND epoch = ? - 1 AND id > ? ORDER BY id LIMIT 500 FOR UPDATE;
+ WHERE vault_id = ? AND epoch <> ? AND id > ? ORDER BY id LIMIT 500 FOR UPDATE;
 UPDATE vault.data_key SET locked_key = ?, epoch = ? WHERE vault_id = ? AND id = ? AND epoch = ?;  -- JDBC batch
-UPDATE vault.key_change SET done_rows = done_rows + ? WHERE vault_id = ? AND new_epoch = ?;
+UPDATE vault.key_change SET state = 'RELOCKING', done_rows = done_rows + ?,
+       cursor_key = CASE WHEN ? > 0 THEN NULL ELSE cursor_key END
+ WHERE vault_id = ? AND new_epoch = ? AND state IN ('KEY_CHANGED', 'RELOCKING');
 ```
 
 The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND epoch = ? - 1`. Finish: delete `old_vault_key` and set `DONE`, in one transaction, by the rules of [part 01, section 16.1](01-keys-and-sessions.md#161-relock).
 
 - **Each batch locks the vault row first** (`FOR NO KEY UPDATE`, rule R4). The end of an upload also locks this row first and then deletes an old data key. A batch that locks data keys first could wait for it for ever.
-- The batch reads only rows of exactly the epoch before, after a cursor. An older row has no key, and a bad row must not come back for ever.
-- `old_vault_key` is deleted only if the number of rows with the old epoch is not higher than the number of rows **of this epoch** that did not open in this transaction. So a row that the code never saw keeps the old key.
+- The batch reads each row that does not have the epoch of the vault, after a cursor. Nearly all have the epoch before. Somebody can have changed the epoch of another one, so it is tried with both keys too. A bad row does not come back for ever, because the cursor goes on.
+- `old_vault_key` is deleted only if the number of rows **without the new epoch** is not higher than the number of such rows that did not open in this transaction. So a row that the code never saw keeps the old key.
+- **`cursor_key` of a `RELOCK`** is the last row of the new epoch that the test before the end has opened, with no bad row before it. It becomes empty when a batch has locked a row again, at a stop and at the end. Then the test begins at the first row. `REENCRYPT` finds it empty and uses it for its own place.
+- The test reads its rows without a lock. The size of a batch starts at 100 rows, and L10 is its highest value.
+- **Measured** on 2027-01-01 in CI with made-up rows of one vault, one run, and not on the server of the owner. A batch holds the row of the vault for max this time:
+
+  | Rows | The whole change, with the pauses | Batch of 100 rows | Batch of 500 rows: half, most | Longest wait of another transaction for the row of the vault |
+  |---|---|---|---|---|
+  | 100 | 0.2 s | 41 ms | none | 50 ms |
+  | 10,000 | 4 s | 17 ms | 45 ms, 54 ms | 53 ms |
+  | 200,000 | 63 s | 11 ms | 47 ms, 124 ms | 117 ms |
+
+- A slower computer needs more. Before the batch read rows of every other epoch, two runs with 200,000 rows had a batch of 229 ms and a last step of about 1.1 s. Who saves at this moment waits, and the limit is 5 seconds.
+- With 10,000 and 200,000 rows, PostgreSQL reads a batch through the primary key in the order of the IDs, in about 3 ms and without a sort. Only the search behind the last row without the new epoch reads all rows: 0.08 s with 200,000 rows. The last step does it once more. An index `(vault_id, epoch, id)` made the earlier query only 3 seconds shorter for the whole change, so there is none.
 
 **13.7 Keys without a job**
 
@@ -1965,7 +1984,9 @@ Columns that are easy to forget in the file:
 | Column | Row in 4.9 | Why it exists |
 |---|---|---|
 | `key_change.kind` | Old vault key, key change | README 9.3 |
-| `key_change.cursor_key` | same | Where a stopped new encryption continues |
+| `key_change.cursor_key` | same | Where a stopped test (`RELOCK`) or a stopped new encryption continues |
+| `key_change.stopped_at` | same | The page and the operator see that a key change cannot end |
+| `key_change.lost_rows` | same | Rows that an earlier change has lost do not stop the next one |
 | `unlock_check.sid` | Unlock check | README 9.4: a check belongs to one login |
 | `unlock_check.ended_at` | same | L08 counts the failures of the last 10 minutes |
 | `idempotency_key.body_check` | Idempotency key | README 11.2 `idempotency_conflict` |
@@ -2053,10 +2074,10 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM11 | `V12` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
 | DM12 | `V14`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
 | DM13 | Account deletion steps and the delete list | DM12, DM8 | After a stop at each step the task finishes; no row with the `sub` is left |
-| DM14 | `V18` to `V20`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
+| DM14 | `V20` to `V22`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
 | DM15 | Cost reservation and settlement | DM14 | Two parallel reservations cannot pass the limit; a repeated end message changes nothing |
-| DM16 | `V21`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
-| DM17 | `V16`, `V22`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
+| DM16 | `V23`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
+| DM17 | `V16`, `V24`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
 | DM18 | `V5`: corpus | DM2 | A second approved version for the same source and year is refused |
-| DM19 | `V23`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
+| DM19 | `V25`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
 | DM20 | Garbage list of the bucket with its brake | DM9 | An object without a row is only counted, and the log shows it as due when its row is missing for 7 days (L76), without a gap of more than 2 days between two counts (L80). The fourth one in a small bucket gives the stop `too_many` (L78). An empty list and a database without a complete object stop too. A list that breaks deletes nothing and ends only its round. With the flag, a due object goes, and after a stop nothing goes before `release-garbage`. The alarm comes later (12.3) |

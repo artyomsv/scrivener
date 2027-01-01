@@ -17,6 +17,9 @@ public record IdField(Name name, UUID id) implements Field {
         /** A year of a vault. */
         PERIOD_ID("periodId"),
 
+        /** A row of vault.data_key. */
+        DATA_KEY_ID("dataKeyId"),
+
         /** The ID in our database, and the one in the marker of a bucket. */
         INSTALLATION_ID("installationId"),
         MARKER_ID("markerId");

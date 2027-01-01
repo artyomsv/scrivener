@@ -44,6 +44,7 @@ class Replacements {
     private final VaultKeyChange keyChange;
     private final ActiveRelock relock;
     private final AccessLog log;
+    private final KeyChangeRun run;
 
     @Inject
     Replacements(
@@ -57,7 +58,8 @@ class Replacements {
             CheckEnds ends,
             VaultKeyChange keyChange,
             ActiveRelock relock,
-            AccessLog log) {
+            AccessLog log,
+            KeyChangeRun run) {
         this.sql = sql;
         this.features = features;
         this.rules = rules;
@@ -69,6 +71,7 @@ class Replacements {
         this.keyChange = keyChange;
         this.relock = relock;
         this.log = log;
+        this.run = run;
     }
 
     /**
@@ -117,6 +120,7 @@ class Replacements {
                                 (tx, ref, old, next) ->
                                         test(tx, request, body, old, next, alarms)));
         OldKeys.tell(alarms.get());
+        run.add(vault.id());
         return CheckEnds.resultOf(decision);
     }
 

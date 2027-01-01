@@ -72,7 +72,7 @@ class ActiveRelock {
         OurList list =
                 lists.check(tx, vault, methods.all(tx, vault.ref()), old)
                         .orElseThrow(() -> new Refusal(ErrorCode.METHOD_LIST_DAMAGED));
-        boolean hasLostRows = dataKeys.hasOlder(tx, vault.ref(), vault.ref().epoch());
+        boolean hasLostRows = dataKeys.hasLost(tx, vault.ref(), vault.ref().epoch());
         start.add(tx, AccessAction.KEY_CHANGE_STARTED);
         OurList staying = changeMethods(tx, list, tested);
         VaultRow current = start.nextEpoch(tx, vault.ref());
