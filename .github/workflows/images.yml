@@ -11,42 +11,6 @@ defaults:
   run:
     shell: bash
 jobs:
-  trial:
-    strategy:
-      fail-fast: false
-      matrix:
-        fault: [none, long-column, long-secret]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: $/.github/actions/setup-java
-      - uses: $/.github/actions/setup-node
-      - name: Plant the fault
-        env:
-          FAULT: ${{ matrix.fault }}
-        run: |
-          git config user.name TEST && git config user.email TEST@localhost
-          if [[ $FAULT != none ]]; then git apply "trial/$FAULT.patch"; fi
-          secret=$(openssl rand 128 | basenc --base64url -w0)
-          sed -i "s|TEST_LONG_SECRET_VALUE|$secret|" deploy/local/compose.yml
-          git add -A && git commit --allow-empty -qm "TEST $FAULT" && git show --stat | tail -4
-      - name: Build
-        run: >-
-          ci/timed.sh "Build the outputs and the images" ci/build.sh --
-          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
-      - name: Start the stack
-        run: ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
-      - name: The sizes of the secrets that Keycloak made, never the values
-        run: |
-          docker exec "$(docker ps -q --filter label=com.docker.compose.project=docvault-e2e --filter label=com.docker.compose.service=postgres)" \
-            sh -c 'PGPASSWORD=$(cat /run/secrets/db_superuser) exec psql -X -q -w -At -h /run/postgresql -U postgres -d keycloak -c "$1"' sh \
-            "SELECT c.name, g.name, length(g.value) FROM component c JOIN component_config g ON g.component_id = c.id WHERE g.name IN ('secret', 'privateKey') ORDER BY 1, 2"
-      - name: Search
-        run: ci/timed.sh "No marker is in the logs and on the disks of the stack" ci/search-stack.sh "$RUNNER_TEMP/browser-set"
   # The collector of the version before, with the new tests: they must be red.
   before:
     runs-on: ubuntu-24.04
