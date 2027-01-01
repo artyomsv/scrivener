@@ -135,8 +135,8 @@ class UploadOwnerTest {
     }
 
     /**
-     * B has the key and the body of A, and even the mark of A. A key belongs to one person anyway, so
-     * this does not show the order of the checks. The test above does.
+     * B has the key and the body of A, and even the mark of A. A key belongs to one person anyway,
+     * so this does not show the order of the checks. The test above does.
      */
     @Test
     void theKeyOfAnotherPersonGivesNoAnswer() throws Exception {
