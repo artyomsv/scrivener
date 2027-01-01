@@ -1027,6 +1027,7 @@ All values are defaults, and all are targets (T), except L66 and L82, which were
 | L85 | The backup job stops only when more objects of its copy are gone in one run than this number, and more than L84. Exactly 10 never stop it | 10 | fixed | backup job |
 | L86 | Connections that wait for their end after the answer to a body that nobody reads (part 01, section 13). One more is closed at once | 200 | - | `vault-service` |
 | L87 | Part of a page that all its broken pictures cover together. Up to it each gets a grey box and the page is `unsure`; above it nobody can draw the page (part 05, section 6.3) | 5% | fixed | `docproc` |
+| L88 | Export plans of all users in the memory. One more ends the oldest one (part 05, section 18.1) | 20 | - | `vault-service` |
 
 ---
 

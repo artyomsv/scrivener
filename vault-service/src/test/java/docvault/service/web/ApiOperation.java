@@ -1,5 +1,6 @@
 package docvault.service.web;
 
+import docvault.service.vault.CheckPurpose;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
@@ -55,6 +56,11 @@ record ApiOperation(String id, String method, String path, JsonObject content, J
 
     State needs() {
         return State.valueOf(content.getString("x-needs"));
+    }
+
+    /** True when the file names a fresh check of this purpose. */
+    boolean canUse(CheckPurpose purpose) {
+        return content.getJsonArray("x-fresh-check", new JsonArray()).contains(purpose.name());
     }
 
     /** The same operation, but its file claims another state. */

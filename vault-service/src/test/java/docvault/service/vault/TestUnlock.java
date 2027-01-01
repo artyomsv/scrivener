@@ -24,6 +24,13 @@ public final class TestUnlock {
         return browser;
     }
 
+    /** The same user in another browser with its own login. The methods of the vault stay. */
+    public static TestBrowser openAgain(String sub) throws IOException, InterruptedException {
+        TestBrowser browser = UnlockCall.logIn(sub, Instant.now()).browser();
+        unlock(browser);
+        return browser;
+    }
+
     /** Gives the vault new unlock methods and unlocks it with its code, as the person does. */
     public static void open(TestUsers users, String sub, TestBrowser browser)
             throws IOException, InterruptedException {
@@ -33,10 +40,20 @@ public final class TestUnlock {
                     TestKeys.put(tx, TestKeys.VAULT_KEY);
                     return true;
                 });
+        unlock(browser);
+    }
+
+    private static void unlock(TestBrowser browser) throws IOException, InterruptedException {
         UnlockCall call = new UnlockCall(browser);
         HttpResponse<String> answer = call.unlock(MethodKind.VAULT_CODE, TestKeys.CODE_KEY);
         assertEquals(200, answer.statusCode(), answer::body);
         call.keepCookie(answer);
+    }
+
+    /** The ID of a check for an action of an open vault. It has passed and is not used. */
+    public static String passedCheck(TestBrowser browser, CheckPurpose purpose)
+            throws IOException, InterruptedException {
+        return new AccountCall(browser).passed(purpose);
     }
 
     /** The person locks the vault in this browser. */

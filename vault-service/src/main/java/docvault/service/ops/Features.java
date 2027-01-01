@@ -40,11 +40,16 @@ public class Features {
                     "2026-12-26",
                     "The steps that delete the account do not exist yet");
 
+    /** POST /api/exports. */
+    public static final Feature EXPORT =
+            new Feature("export", "2027-01-01", "Nobody can load a part of an export yet");
+
     /**
      * The only list of flags. T-ARC-20 reads this class as text and fails when an entry is 90 days
      * old. The form of an entry is: new Feature("test-name", "1970-01-01", "What is not finished").
      */
-    static final List<Feature> ALL = List.of(KEY_CHANGE, DELETE_OBJECT_GARBAGE, ACCOUNT_DELETION);
+    static final List<Feature> ALL =
+            List.of(KEY_CHANGE, DELETE_OBJECT_GARBAGE, ACCOUNT_DELETION, EXPORT);
 
     /**
      * What these flags start cannot be ended yet: nobody can cancel a deletion that runs, and
