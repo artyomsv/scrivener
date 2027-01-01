@@ -87,6 +87,9 @@ public enum LogEvent {
     /** Keycloak gave no token, with the reason. So nobody knows if the scope is there. */
     ACCOUNTS_SCOPE_NOT_CHECKED,
 
+    /** One try to delete the login of a deleted account did not end, with the reason. */
+    ACCOUNT_LOGIN_NOT_DELETED,
+
     /** After a logout, or in SessionSweep. The rows stay, and a later round of it deletes them. */
     SESSION_END_FAILED,
 

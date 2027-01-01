@@ -38,7 +38,7 @@ public class MeResource {
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(operationId = "meGet")
     public Me me() {
-        return user.login().map(state::of).orElseGet(this::nobody);
+        return user.login().flatMap(state::of).orElseGet(this::nobody);
     }
 
     /** After a login without an answer of Keycloak, the welcome page finds the reason here. */

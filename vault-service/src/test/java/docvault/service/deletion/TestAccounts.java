@@ -71,7 +71,7 @@ final class TestAccounts implements AutoCloseable {
     /** Each user whose change feed went. */
     final List<String> lostFeeds = new ArrayList<>();
 
-    private final ChangeSink feeds =
+    final ChangeSink feeds =
             new ChangeSink() {
                 @Override
                 public void add(String sub, List<RecordChange> changes) {
@@ -138,13 +138,27 @@ final class TestAccounts implements AutoCloseable {
         steps(new AccountStepDao()).run(task(user));
     }
 
-    /** All steps from KEYS on. Those before it need the session, and this one has none. */
+    /** The steps from KEYS to ROWS. Those before it need the session, and this one has none. */
     AccountSteps steps(AccountStepDao dao) {
         return steps(dao, TestVaultClosing.create(), store, deletions.list);
     }
 
     AccountSteps steps(
             AccountStepDao dao, VaultClosing closing, ObjectStore files, DeleteList list) {
+        return steps(dao, closing, files, list, TestAccountEnd.none());
+    }
+
+    /** With the steps after ROWS too. */
+    AccountSteps steps(AccountStepDao dao, AccountEnd end) {
+        return steps(dao, TestVaultClosing.create(), store, deletions.list, end);
+    }
+
+    private AccountSteps steps(
+            AccountStepDao dao,
+            VaultClosing closing,
+            ObjectStore files,
+            DeleteList list,
+            AccountEnd end) {
         return new AccountSteps(
                 connections.of(() -> ""),
                 free(closing),
@@ -152,7 +166,8 @@ final class TestAccounts implements AutoCloseable {
                 null,
                 dao,
                 () -> list,
-                data(files, closing));
+                data(files, closing),
+                end);
     }
 
     private FreeVault free(VaultClosing closing) {

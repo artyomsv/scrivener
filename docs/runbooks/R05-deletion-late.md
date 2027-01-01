@@ -105,3 +105,16 @@ The line names only the first fault of the round. So another fault can hide this
 1. Wait 10 minutes. A key change can hold a vault for a short time. When the line stops, nothing is left to do.
 2. If it goes on, look for a key change of this vault that still runs or was stopped. It takes the vault again and again in many short transactions, and this is more likely than one long one. Then look in PostgreSQL at `pg_stat_activity` for a transaction that is open for a long time.
 3. Restart the service. This ends its transactions, and the next round does the deletion.
+
+## 6. The log has `account_login_not_deleted`
+
+An account is deleted, but its login is still in Keycloak. The keys, files and rows of the person are gone, and the entry is in the delete list. Only the login and the row of the user wait. The service tries again each minute, and the other deletions go on. The line names no person, and nobody needs to know who it is.
+
+`failureCode` says why. All codes and their repair are in the table of [part 09, section 11.1](../spec/09-build-deploy-operate.md#111-clients).
+
+1. With `unreachable`, look if Keycloak runs. When it is back, the next round ends the work, and the line stops.
+2. With `right_missing`, look first if a proxy blocks `/admin` or the method `DELETE`. With `token_refused`, do [R10, section 3](R10-update.md#3-the-log-has-accounts_scope_missing).
+3. **Do not delete the login by hand in Keycloak to make the line stop.** After the repair the service does it alone. If somebody has deleted it already, this is no fault: the service sees it and ends the work.
+4. No new line for 5 minutes means that the login is gone. The last row of the work goes about 10 minutes later.
+
+`deletion_run_failed` with `MissingEntryException` is another fault: the service wrote an entry into the bucket `control` and did not find it again. The account is gone, and only the row of the task waits. Look if something deletes or moves files in this bucket.

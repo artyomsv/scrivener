@@ -1,5 +1,7 @@
 package docvault.service.deletion;
 
+import io.vertx.core.buffer.Buffer;
+import io.vertx.core.json.DecodeException;
 import io.vertx.core.json.JsonObject;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -15,11 +17,30 @@ import java.time.ZoneOffset;
  */
 record DeleteListEntry(DeletionTask task, Instant at) {
 
+    private static final String AT = "at";
+
     LocalDate day() {
         return LocalDate.ofInstant(at, ZoneOffset.UTC);
     }
 
     byte[] json() {
+        return deletion().put(AT, at.toString()).encode().getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * True when these bytes say that the same target is deleted. Another run can have written them
+     * a moment later, so only their time can differ.
+     */
+    boolean isSameDeletion(byte[] stored) {
+        try {
+            JsonObject found = new JsonObject(Buffer.buffer(stored));
+            return found.remove(AT) != null && found.equals(deletion());
+        } catch (DecodeException _) {
+            return false;
+        }
+    }
+
+    private JsonObject deletion() {
         JsonObject entry = new JsonObject();
         task.vault()
                 .ifPresentOrElse(
@@ -30,6 +51,6 @@ record DeleteListEntry(DeletionTask task, Instant at) {
         if (task.target() != DeletionTarget.ACCOUNT) {
             entry.put("targetId", task.targetId().toString());
         }
-        return entry.put("at", at.toString()).encode().getBytes(StandardCharsets.UTF_8);
+        return entry;
     }
 }

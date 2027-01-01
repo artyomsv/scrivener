@@ -35,10 +35,7 @@ public class Features {
 
     /** POST /api/account/deletion. */
     public static final Feature ACCOUNT_DELETION =
-            new Feature(
-                    "account-deletion",
-                    "2026-12-26",
-                    "The step that deletes the login does not exist yet");
+            new Feature("account-deletion", "2026-12-26", "No page can cancel a deletion yet");
 
     /**
      * The only list of flags. T-ARC-20 reads this class as text and fails when an entry is 90 days
@@ -47,10 +44,10 @@ public class Features {
     static final List<Feature> ALL = List.of(KEY_CHANGE, DELETE_OBJECT_GARBAGE, ACCOUNT_DELETION);
 
     /**
-     * What these flags start cannot be ended yet: nobody can cancel a deletion that runs, and
-     * nothing deletes the login. So no finished program starts with them. A test of Quarkus may
-     * turn them on, and that opens nothing else. The pull request with the last step takes the flag
-     * out of this list (artyomsv/scrivener#315), but not before the page can cancel a deletion.
+     * What these flags start needs a page that does not exist yet: in the 7 days before a deletion
+     * the person can cancel it, and no page offers this. So no finished program starts with them. A
+     * test of Quarkus may turn them on, and that opens nothing else. The pull request with the page
+     * that cancels a deletion takes the flag out of this list.
      */
     private static final Set<Feature> ONLY_IN_TESTS = Set.of(ACCOUNT_DELETION);
 

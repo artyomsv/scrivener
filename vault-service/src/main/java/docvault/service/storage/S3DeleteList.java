@@ -1,6 +1,7 @@
 package docvault.service.storage;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.security.GeneralSecurityException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -11,6 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 /** The delete list in S3. The settings name the bucket "control". */
@@ -26,6 +28,9 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
                             + "/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\\.json");
 
     private static final String CONTENT_TYPE = "application/octet-stream";
+
+    /** An entry has less than 300 bytes. */
+    private static final long MOST_BYTES = 4_096;
 
     private final S3Client client;
     private final String bucket;
@@ -64,6 +69,24 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
                         .contentType(CONTENT_TYPE)
                         .build();
         S3ObjectStore.named(() -> keys.put(request, RequestBody.fromBytes(entry)));
+    }
+
+    @Override
+    public Optional<byte[]> read(LocalDate day, UUID name) {
+        GetObjectRequest request =
+                GetObjectRequest.builder()
+                        .bucket(bucket)
+                        .key(key(new DeleteListFile(day, name)))
+                        .build();
+        try (InputStream entry = OpenedObject.of(client.getObject(request), MOST_BYTES)) {
+            return Optional.of(entry.readAllBytes());
+        } catch (IOException | RuntimeException e) {
+            ObjectStoreException fault = StoreFaults.named(e);
+            if (fault.fault() == StoreFault.NO_SUCH_OBJECT) {
+                return Optional.empty();
+            }
+            throw fault;
+        }
     }
 
     @Override

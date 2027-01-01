@@ -1,5 +1,6 @@
 package docvault.service.deletion;
 
+import docvault.service.account.DeletedUsers;
 import docvault.service.db.ChangeSink;
 import docvault.service.db.Sql;
 import docvault.service.deletion.dao.AccountStepDao;
@@ -14,7 +15,9 @@ import docvault.service.vault.VaultClosing;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultDao;
+import docvault.service.web.SteadyClock;
 import docvault.service.web.dao.IdempotencyDao;
+import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Duration;
@@ -26,33 +29,79 @@ import java.util.UUID;
 @Singleton
 public class AccountRound {
 
-    private final Sql sql;
-    private final StepsOfTarget steps;
-    private final VaultLock lock;
-    private final Storage storage;
-    private final ChangeSink feeds;
+    @Inject Sql sql;
+    @Inject VaultLock lock;
+    @Inject Storage storage;
+    @Inject ChangeSink feeds;
 
-    @Inject
-    AccountRound(Sql sql, StepsOfTarget steps, VaultLock lock, Storage storage, ChangeSink feeds) {
-        this.sql = sql;
-        this.steps = steps;
-        this.lock = lock;
-        this.storage = storage;
-        this.feeds = feeds;
+    /** As in the service, so they ask Keycloak. */
+    @Inject StepsOfTarget allSteps;
+
+    @Inject DeletionSteps ofRecords;
+    @Inject FreeVault vault;
+    @Inject VaultClosing closing;
+    @Inject AccountData data;
+    @Inject AccountStepDao dao;
+    @Inject DeletedUsers users;
+    @Inject SteadyClock clock;
+
+    private StepsOfTarget steps;
+    private StepsOfTarget withoutKeycloak;
+    private Runnable atKeycloak = () -> {};
+
+    @PostConstruct
+    void connect() {
+        steps = with(TestAccountEnd.none());
+        withoutKeycloak =
+                with(
+                        new AccountEnd(
+                                sql,
+                                dao,
+                                _ -> atKeycloak.run(),
+                                users,
+                                storage::deleteList,
+                                feeds,
+                                clock));
     }
 
+    private StepsOfTarget with(AccountEnd end) {
+        return new StepsOfTarget(
+                ofRecords, new AccountSteps(sql, vault, closing, lock, dao, storage, data, end));
+    }
+
+    /** Only to the step ROWS. The made-up users have no login at a real Keycloak. */
     public void run(String sub) {
-        run(sub, steps);
+        run(sql, sub, steps);
+    }
+
+    /** All steps, with the real Keycloak. */
+    public void runToTheEnd(String sub) {
+        run(sql, sub, allSteps);
+    }
+
+    /** All steps. This runs in the place of the call to Keycloak. */
+    public void runToTheEnd(String sub, Runnable keycloak) {
+        atKeycloak = keycloak;
+        run(sql, sub, withoutKeycloak);
     }
 
     /** With another way to end the vault, for example one that stops. */
     public void run(String sub, VaultClosing closing) {
+        runIn(sql, sub, closing, feeds);
+    }
+
+    /** In another database, for example a restored one. The delete list is the same. */
+    public void runIn(Sql database, String sub, VaultClosing closing) {
+        runIn(database, sub, closing, ChangeSink.NONE);
+    }
+
+    private void runIn(Sql database, String sub, VaultClosing closing, ChangeSink feeds) {
         Vaults vaults = new Vaults(new VaultDao());
-        FreeVault vault = new FreeVault(sql, vaults, closing, new DeletionTaskDao());
+        FreeVault vault = new FreeVault(database, vaults, closing, new DeletionTaskDao());
         AccountStepDao dao = new AccountStepDao();
         AccountData data =
                 new AccountData(
-                        sql,
+                        database,
                         vault,
                         vaults,
                         closing,
@@ -62,12 +111,11 @@ public class AccountRound {
                         new IdempotencyDao()::deleteMine,
                         feeds,
                         Duration.ofHours(1));
-        run(sub, new AccountSteps(sql, vault, closing, lock, dao, storage, data));
-    }
-
-    /** In another database, for example a restored one. The delete list is the same. */
-    public void runIn(Sql database, String sub, VaultClosing closing) {
-        new AccountRound(database, steps, lock, storage, ChangeSink.NONE).run(sub, closing);
+        run(
+                database,
+                sub,
+                new AccountSteps(
+                        database, vault, closing, lock, dao, storage, data, TestAccountEnd.none()));
     }
 
     /** With a task of this user that names any vault. No way to such a row is known. */
@@ -85,23 +133,23 @@ public class AccountRound {
 
     /** A round that has read its tasks already. It works on them when the caller runs it. */
     public Runnable afterItsRead(String sub) {
-        List<DeletionTask> tasks = due(sub);
+        List<DeletionTask> tasks = due(sql, sub);
         return () -> new DeletionRun(_ -> tasks, steps, () -> true).round();
     }
 
     /** As two threads that have read the tasks at the same time. */
     public void runTwice(String sub) {
-        List<DeletionTask> tasks = due(sub);
+        List<DeletionTask> tasks = due(sql, sub);
         tasks.forEach(steps::run);
         tasks.forEach(steps::run);
     }
 
-    private void run(String sub, DeletionRun.Steps steps) {
-        new DeletionRun(_ -> due(sub), steps, () -> true).round();
+    private static void run(Sql database, String sub, DeletionRun.Steps steps) {
+        new DeletionRun(_ -> due(database, sub), steps, () -> true).round();
     }
 
-    private List<DeletionTask> due(String sub) {
-        return sql.asWorker(tx -> new DeletionPickDao().due(tx, new UUID(0, 0), 1000)).stream()
+    private static List<DeletionTask> due(Sql database, String sub) {
+        return database.asWorker(tx -> new DeletionPickDao().due(tx, new UUID(0, 0), 1000)).stream()
                 .filter(row -> row.sub().equals(sub))
                 .map(DeletionTask::new)
                 .toList();

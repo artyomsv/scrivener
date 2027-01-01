@@ -31,6 +31,13 @@ public final class MemoryList implements DeleteList {
         after.run();
     }
 
+    @Override
+    public Optional<byte[]> read(LocalDate day, UUID name) {
+        requireNoFault();
+        return Optional.ofNullable(entries.get(name))
+                .map(entry -> entry.getBytes(StandardCharsets.UTF_8));
+    }
+
     private void requireNoFault() {
         fault.ifPresent(found -> {
             throw new ObjectStoreException(found);

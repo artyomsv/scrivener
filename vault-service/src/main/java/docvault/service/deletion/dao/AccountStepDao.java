@@ -33,7 +33,7 @@ public class AccountStepDao {
     private static final String TIME_TO_LIST =
             "SELECT now() FROM vault.deletion_task"
                     + OF_MINE
-                    + " AND step IN ('KEYS', 'OBJECTS') AND state = 'RUNNING'";
+                    + " AND step IN ('KEYS', 'OBJECTS', 'ROWS', 'LOGIN') AND state = 'RUNNING'";
 
     private static final String ARE_KEYS_GONE =
             "SELECT EXISTS (SELECT 1 FROM vault.deletion_task"
@@ -49,6 +49,21 @@ public class AccountStepDao {
             "UPDATE vault.deletion_task SET step = 'ROWS'"
                     + OF_MINE
                     + " AND step = 'OBJECTS' AND state = 'RUNNING'";
+
+    private static final String AT_ROWS =
+            "SELECT id, sub, vault_id, target_type, target_id, step FROM vault.deletion_task"
+                    + OF_MINE
+                    + " AND step = 'ROWS' AND state = 'RUNNING'";
+
+    private static final String LOGIN_GONE =
+            "UPDATE vault.deletion_task SET step = 'LOGIN'"
+                    + OF_MINE
+                    + " AND step = 'ROWS' AND state = 'RUNNING'";
+
+    private static final String DELETE =
+            "DELETE FROM vault.deletion_task"
+                    + OF_MINE
+                    + " AND step = 'LOGIN' AND state = 'RUNNING'";
 
     /** The entry of the account in the delete list stands for them too. */
     private static final String DELETE_OTHERS =
@@ -67,7 +82,7 @@ public class AccountStepDao {
         return change(tx, KEYS_GONE, task);
     }
 
-    /** The time of the database, or empty when the keys are not gone or the rows are. */
+    /** The time of the database, or empty when the keys are not gone or the task is. */
     public Optional<Instant> timeToList(Tx tx, UUID task) {
         return tx.one(
                 TIME_TO_LIST,
@@ -92,6 +107,21 @@ public class AccountStepDao {
     /** False when another thread has done this step, or when files are left. */
     public boolean setRowsGone(Tx tx, UUID task) {
         return change(tx, ROWS_GONE, task);
+    }
+
+    /** The task as it is now, or empty when its login cannot go now. */
+    public Optional<TaskRow> atRows(Tx tx, UUID task) {
+        return tx.one(AT_ROWS, statement -> statement.setObject(1, task), DeletionPickDao::read);
+    }
+
+    /** False when another thread has done this step. */
+    public boolean setLoginGone(Tx tx, UUID task) {
+        return change(tx, LOGIN_GONE, task);
+    }
+
+    /** The last step. False when another thread has done it, or when the login is not gone. */
+    public boolean delete(Tx tx, UUID task) {
+        return change(tx, DELETE, task);
     }
 
     /** Deletes each other task of this user, also the ones that have ended. */

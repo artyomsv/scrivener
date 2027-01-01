@@ -23,6 +23,8 @@ public class AccountStates {
     /**
      * The state of the person with this login. It makes no user row. The checks run before Quarkus
      * knows whose request it is, so this method says it for the database.
+     *
+     * @throws docvault.service.web.Refusal login_required for an old login of a deleted account
      */
     @ActivateRequestContext
     public AppState of(SecurityIdentity identity) {
