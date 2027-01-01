@@ -45,7 +45,8 @@ export interface CallOptions<Name extends Method = Method> {
   checkId?: string;
   /**
    * The caller handles this code itself, so the central reaction does not run for it. Only the activity call may
-   * use it (part 08, section 4): after "vault_locked", each other call must lock the page at once.
+   * use it (part 08, section 4): it locks the page too, but it does not open the unlock page, and in the set-up
+   * the page asks first.
    */
   ownCode?: string;
   /** Needed for creating POST calls. Made once per form opening, not per click. */

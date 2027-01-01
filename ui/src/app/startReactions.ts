@@ -2,10 +2,11 @@ import type { QueryClient } from "@tanstack/react-query";
 import { forgetOpened } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { type ReactionPage, registerReactions } from "../api/reactions";
-import { isLoggedIn, lockPage } from "../session/lockPage";
+import { isLoggedIn } from "../session/lockPage";
 import { endOpenPeriod } from "../session/openPeriod";
 import { dropFilesAtLogout } from "../session/filesAtLogout";
 import { tellTabs } from "../session/tabMessages";
+import { lockAsTold } from "./lockAsTold";
 import { keepEndReason, userOf } from "./vaultTimes";
 
 /**
@@ -20,7 +21,7 @@ export function registerStartReactions(
     clear: (what) => {
       if (what === "opened") {
         keepEndReason(userOf(client));
-        lockPage(client, "REFUSED");
+        lockAsTold(client);
         return;
       }
       // Two calls can get this answer. The other tabs must hear it once.

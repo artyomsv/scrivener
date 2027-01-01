@@ -46,7 +46,7 @@ final class SilentStore implements AutoCloseable {
     /** What comes of a file before it stops. */
     static final int START = 100_000;
 
-    static final Duration PAUSE = Duration.ofMillis(400);
+    static final Duration PAUSE = Duration.ofMillis(700);
 
     private static final int BUFFER = 16 * 1024;
 

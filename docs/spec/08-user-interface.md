@@ -265,7 +265,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 | Code | Reaction before the page sees the error |
 |---|---|
 | `login_required` | Clear all (section 4), send `logged-out` to the other tabs, go to `/welcome` with the message "Your login ended". No automatic redirect to Keycloak, so there is no loop |
-| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault. Only the activity call is different: the page asks `/api/me` first (section 4) |
+| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault. The activity call clears too, but it opens no page, and in the set-up the page asks `/api/me` first (section 4) |
 | `vault_setup_incomplete` | Go to `/setup` |
 | `account_closing` | Go to `/settings/account` |
 | `version_conflict` | Open `D-CONFLICT` if the page gives a comparison, else load the record again and show a notice |
@@ -319,7 +319,7 @@ One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, s
 
 FR-06, FR-15, NFR-67.
 
-**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked` (the activity call asks `/api/me` first, see below); a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached (one exception: a new unlock, see below); another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
+**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked` (in the set-up, the activity call asks `/api/me` first, see "Activity"); a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached (one exception: a new unlock, see below); another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
 
 **`lockPage(reason)`, in this order, in one synchronous step up to 6:**
 
@@ -328,7 +328,7 @@ FR-06, FR-15, NFR-67.
 3. Reset and remove all queries with the key `open` (without the reset, a page that stays keeps its last data), and clear the mutation cache.
 4. Revoke all `blob:` URLs. Clear the memory store, the toasts and the texts for a screen reader.
 5. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`). This comes after the steps 1 to 4: the locked page can ask for something while it is drawn (for example P03 for `/api/public-config` and P23 for `/api/vault`). That call belongs to the new period, and no step may stop it. **Each step runs, also when one before it fails:** the page is always removed, and the other tabs always hear of the lock. The app keeps only the class name of such a fault, and only in memory. No screen shows it.
-6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`. Not at the end time of the local timer: another tab can know a later end, so each tab decides for itself. It then asks `/api/me`, and if the vault is still open, the lock of the page ends. A message `locked` that comes in the meantime wins: then the lock stays. If this one question fails, the page stays locked until an unlock, also when a later poll says `OPEN`. That is safe, and the page says "Not sure if locked".
+6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`. If only an answer of the service said it, the page first asks once more: see "An answer for the old session" below. Not at the end time of the local timer: another tab can know a later end, so each tab decides for itself. It then asks `/api/me`, and if the vault is still open, the lock of the page ends. A message `locked` that comes in the meantime wins: then the lock stays. If this one question fails, the page stays locked until an unlock, also when a later poll says `OPEN`. That is safe, and the page says "Not sure if locked".
 7. If the page needs V: go to `/unlock` with `replace`. If the page needs only L or S (for example P21), it stays.
 
 For "Lock now", the page is cleared first. Then `POST /api/vault/lock` is sent. Until the answer, the page says that the server is locking the vault. "You locked your vault." comes only after the 204. The call has a time limit of 10 seconds (T). If it fails, the unlock page shows: "This page is empty, but the server did not answer. The vault can stay open until 00:00." with "Try again". After an answer with an error, the first sentence is "This page is empty, but the server answered with an error." The word "Locked" stands nowhere then, in no tab (section 6.2): a tab that another tab has locked says "Not sure if locked" until the service says that the vault is not open, also with "Try again". After that answer the lock is sure until the next unlock, also while the page asks again. After a message `locked`, a tab names the idle time as the reason only if its own end time is over: the person can have locked in the last second. The bar for it comes only when the doubt lasts for 1 second (T): normally `/api/me` answers before, and a screen reader reads the bar at once. If the tab that locks is closed before the answer, the other tabs say this until the next poll. The time is the nearer one of `totalEndsAt` and the idle time from now (L01, `idleSeconds` of `/api/public-config`), by the clock of the server (section 3.7). It is not `idleEndsAt`: the value in the page can be old, and then the text would name a time that is too early. If the page does not know `totalEndsAt`, the text says "until its time is over". For "Lock everywhere" the text names no time, because another device can stay open for longer: "Vaults can stay open, also on other devices."
@@ -348,6 +348,42 @@ After a lock, the page counts as locked until an unlock in this tab or the messa
 - The 5 seconds are the longer one of the clock of the device and the time that the page has run. So a clock that is set back does not make them longer, and after a sleep they are over. A clock that is set forward makes them shorter: then the page locks early.
 - Only the tab of the unlock waits. Another tab hears `opened` and removes its content by itself (next point).
 
+**An answer for the old session.** All tabs of a browser have one vault cookie, and a new unlock replaces the session behind it. A second tab can have asked just before, with the old cookie. Then it hears "locked" although the vault is open. So there is one rule for each answer that says "locked": a poll, `/api/me`, the activity call and each other `vault_locked`.
+
+1. The tab does the steps 1 to 5 and 7 at once. **It loses its own input, also when the vault is open.** To keep it, opened data would have to stay in a page that the service calls locked.
+2. It waits **300 ms (T)**, so that the browser can take the new cookie. Then it asks `/api/me` once, with a new call: one that runs already can have the old cookie.
+3. `OPEN` with an end time, and the same person: it tells nobody, and its own page opens again and reads its data again. The page compares `loginMark` of the answer with the one that it knew when it heard "locked". With another mark, another person has logged in since then, or the same person after a logout. This is step 4, also for a page in the set-up, and the page does not open again by itself. A missing mark changes nothing. If the service says "locked" directly after that, the page sends `locked` at once (the third point below). For a page that showed an open vault, `SETUP` is not enough, also with an end time: then it is another vault, for example of another person who has logged in, and the other tabs can still show the papers of the person before.
+4. Any other answer or an error: it sends `locked` at once. Only for a page that was in `SETUP` itself, `SETUP` with an end time counts as in step 3 (see "In `SETUP`" below). Without an answer, it sends `locked` **800 ms (T)** after step 1. A second answer "locked" in this time does not make it longer.
+
+It sends `locked` without the question:
+
+- at "Lock now" and at a logout;
+- when the tab is hidden or goes away, also during the question: a browser slows down the timers of such a tab, and the other tabs must not wait for them. So a hidden tab can still lock all tabs just after a new unlock. That is safe and rare, because a hidden tab does not poll;
+- when the page has opened again by step 3 less than 60 seconds (T) before. Else a service that says "open" and "locked" in turn would open and lock the tabs without end;
+- when the page was locked already. Only an unlock or the message `opened` opens such a page.
+
+A new unlock, a message `locked` and a logout end the question.
+
+**How long another tab can stay open after a real lock.** The time counts from the moment when the first tab hears of it.
+
+| The first tab hears it from | Before this rule | Now |
+|---|---|---|
+| A poll, `/api/me`, or `vault_locked` of each call but the activity call | At once | 300 ms and the time of the answer, at most 800 ms |
+| `vault_locked` of the activity call | The time of the answer, at most 1 second | 300 ms and the time of the answer, at most 800 ms |
+| "Lock now", a logout | At once | At once |
+
+The rest of the second is for the message and for the other tab to empty itself. The first tab itself is now empty at once in each case; after an activity call it stayed open for up to 1 second before. Each visible tab also polls for itself and knows its own end time, so no tab depends only on another one.
+
+Where the two numbers come from: GitHub machines with 4 processors, the real service, 360 new unlocks with "Unlock again now", while a second tab asked `/api/me` each 5 ms, 1.1.2027 ([run](https://github.com/artyomsv/scrivener/actions/runs/53085907460)). In 319 of them the second tab got an answer "locked" (Chromium 117, Firefox 111, WebKit 91 of 120 each), and the numbers for the old cookie come only from these. On the busy machine, 8 endless loops and a second test ran beside it. The first number says how many milliseconds after its first answer "locked" the second tab still sent the old cookie.
+
+| | Old cookie still sent, longest | `/api/me`, 99 % and longest |
+|---|---|---|
+| Chromium, quiet and busy | 0 ms, 18 ms | 83 and 111 ms, 127 and 181 ms |
+| Firefox, quiet and busy | 1 ms, 0 ms | 121 and 177 ms, 369 and 430 ms |
+| WebKit, quiet and busy | 0 ms, 0 ms | 104 and 179 ms, 88 and 161 ms |
+
+So 300 ms leaves much room for the new cookie, and the 500 ms after it are longer than the slowest answer, but only 70 ms longer than the one of Firefox on the busy machine. A slow network between browser and service was not measured. If the new cookie or the answer comes later there, all tabs lock: that is safe.
+
 **Another login in another tab.** All tabs have one login. A tab that shows an open vault and hears `opened` has missed a lock, and the person who unlocked can be another one. It does the steps 1 to 4 at once, stays on its page and reads its data again with the login of now. A part of the page that keeps content in its own state is built again in the same moment: on P05 the list, so a chosen row and an open form for a name are gone, with the typed text. The upload panel stays open, because it must say that files were removed (section 3.5). The same happens when `loginMark` of `/api/me` is another one than the last one that this page saw. A missing mark changes nothing. The files that wait have their own guard (section 3.5). A reload ends this: then only the answer of the server counts. In `SETUP` nothing is locked in the page: the data goes away, and the set-up goes on.
 
 **Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 1, 3 and 4. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
@@ -364,12 +400,11 @@ While `D-LOCK-WARNING` is open, keys and clicks in this tab do not count as acti
 
 Four calls of the page end the vault session of this browser or replace it: the unlock of a set-up that goes on, "Start again" or "Make a new code" in the set-up, "Unlock again now" in `D-LOCK-WARNING`, and the logout. Before such a call, the page stops an activity call that runs, and it sends no other one until the answer is there. It also stops the question to `/api/me` that can follow an activity call (below). Else the old session gets `vault_locked`.
 
-The page can do this only for its own tab, but all tabs of a browser have one vault cookie. So `vault_locked` for the activity call never locks by itself: it can be of a session that another tab has just replaced, and only the server knows it. The page asks `/api/me` once, with a new call: one that runs already can bring an old answer. Until the answer is there, the page starts no new read of opened data.
+The page can do this only for its own tab. For a second tab, see "An answer for the old session".
 
-- The answer has an end time, and the state is `OPEN` or `SETUP`: the page stays, and no other tab hears of it. In `SETUP` only the end time tells if there is a session.
-- Any other answer, an error, or no answer in 1 second (T): the page locks at once and tells the other tabs. In `SETUP` only this tab drops its data, and it sends no message: another tab can open the vault just then.
+**In `SETUP`**, `vault_locked` for the activity call clears nothing at once: this page shows no open vault, and the typed input must not go. The page asks `/api/me` once, with the same wait and the same longest time as in "An answer for the old session". Until the answer is there, it starts no new read of opened data. If the answer has an end time and is for the same person, the page stays: in `SETUP` only the end time tells if there is a session. After any other answer for this person, an error or no answer in time, only this tab drops its data, and it sends no message: another tab can open the vault just then. With the `loginMark` of another person, this tab drops its data and sends `locked` at once: another tab can have finished the set-up and show the papers of the person before.
 
-After each other call, `vault_locked` locks at once.
+`vault_locked` for each other call in `SETUP`, for example the check of the vault code, follows "An answer for the old session": the tab drops its data at once and asks. `SETUP` or `OPEN` with an end time, and the same person: it sends no message. Another tab of this set-up has just made the new session, all opened data is of this person, and a message `locked` would stop the calls of that tab and drop its data. Any other answer, another person, an error or no answer in time: it sends `locked`.
 
 An import is one user action: only the start of the upload has the activity header, not each file.
 
@@ -531,6 +566,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 - An error, a loss of data or a needed decision is never only a toast.
 - Two dialogs are never open at the same time. A flow with several steps changes the content of one dialog. A second dialog waits until the first one is closed. The one exception is `D-LOCK-WARNING`, because its time does not wait: it opens above another dialog. The dialog below stays as it is, is `inert`, and gets the focus back. All other dialogs wait, also while the warning is open.
 - Create and edit forms open in a `SidePanel` (desktop) or as a full page (phone). They are page parts, not extra fixed dialogs. The focus works as in a dialog, and the rest of the page is `inert` too. A dialog can open over a `SidePanel`.
+- A panel and a dialog fade in, and they go away at once, also while they still fade in. The page never waits for the end of a fade: WebKit on a busy machine sometimes draws no picture for seconds, and then an invisible panel stayed over the page.
 
 ### 6.5 Job and upload states as text
 
@@ -759,7 +795,7 @@ Desktop
 1. Limits, always visible: "PDF, JPEG, PNG. Max 50 MB and 200 pages per file, 100 files at once." Numbers come from `GET /api/public-config`.
 2. Drop area with the button "Choose files"; on touch devices also "Take a photo" (`accept="image/jpeg,image/png"`, `capture="environment"`) with the hint "One photo is one page. Scan a letter with several pages to one PDF."
 3. One line about AI: "Values are read by (provider) in (country)", or "Without AI consent the app reads only the text. Add consent". The link opens `D-AI-CONSENT` for `READ_UPLOADS`.
-4. File list: name, size, progress, state, one reason if refused, "Remove". A file that the service has stored has "Delete" (de: "Löschen") under its state, in place of "Remove". It opens `D-DELETE` for its upload. The panel has only the ID of the upload, so the dialog first reads from the service what would go.
+4. File list: name, size, progress, state, one reason if refused, "Remove". A file that the service has stored has "Delete" (de: "Löschen") under its state, in place of "Remove". It opens `D-DELETE` for its upload. The panel has only the ID of the upload, so the dialog first reads from the service what would go. "Cancel", "Remove" and "Delete" are one button that gets other words: when a file is stored while the focus is on "Cancel", the focus stays there. Enter then opens the question and deletes nothing.
 5. Sum line: "0 of 0 sent. 0 not sent." and the time estimate. The reference says "refused"; "not sent" are the words of the row, and they do not sound like a fault of the person.
 
 Checks in the browser before the first request: number of files, size, not empty, first bytes are PDF, JPEG or PNG. A refused file stays in the list with its reason and does not stop the others. HEIC gets its own text: "This is a HEIC photo. Send a PDF or a JPEG." On a device with the button "Take a photo": "This is a HEIC photo. Take the photo with "Take a photo" on this page, or send a PDF or a JPEG." The reference says "Set the camera to JPEG", but not each phone has a setting with this name. An empty file: "This file is empty." With more files than L13 in one choice, none is taken, and the limit stands at the top. A drop without a file, for example of only a folder, takes nothing, and the top says: "Nothing was taken. Only files can be put here, no folders." (de: "Nichts wurde übernommen. Hier sind nur Dateien möglich, keine Ordner.") A folder beside files is left out without a word. If the vault locks while the device still reads the first bytes, none of these files is taken. The codes `file_empty`, `file_heic` and `file_changed` are only of the page.
