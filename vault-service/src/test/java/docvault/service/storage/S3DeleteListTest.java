@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import java.io.IOException;
@@ -30,6 +31,9 @@ class S3DeleteListTest {
                 S3DeleteList list = server.openList()) {
             list.add(DAY, NAME, bytes("TEST-first"));
             list.add(DAY, NAME, bytes("TEST-second"));
+
+            assertEquals("TEST-second", list.read(DAY, NAME).map(S3DeleteListTest::text).get());
+            assertTrue(list.read(DAY.plusDays(1), NAME).isEmpty(), "it is not in the list");
 
             String key = "deleted/1970-01-01/" + NAME + ".json";
             List<String> keys =
@@ -99,9 +103,16 @@ class S3DeleteListTest {
                             () -> list.add(DAY, NAME, bytes("TEST-entry")));
 
             assertEquals(StoreFault.ACCESS_DENIED, failure.fault());
+            assertEquals(
+                    StoreFault.ACCESS_DENIED,
+                    assertThrows(ObjectStoreException.class, () -> list.read(DAY, NAME)).fault());
             assertFalse(failure.toString().contains(StandInStore.HIDDEN), failure::toString);
             assertNull(failure.getCause());
         }
+    }
+
+    private static String text(byte[] bytes) {
+        return new String(bytes, StandardCharsets.UTF_8);
     }
 
     private static byte[] bytes(String text) {

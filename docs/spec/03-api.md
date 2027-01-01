@@ -67,7 +67,7 @@ Step 8 stands before step 11: a locked vault answers the same for each ID, real 
 
 A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row. `POST /api/vault` and the paths of `/api/account` make no user row. Without one they answer 401 `login_required`, and the page starts again with `GET /api/me`.
 
-After an account deletion, the login cookie of the browser can still be valid for a short time. The service keeps the `sub` in memory for 10 minutes (T, longer than the 5 minutes of the access token). In this time it makes no new row for it, ends the local login and answers as `ANONYMOUS`. After that, a renewal fails, because the Keycloak user is gone.
+After an account deletion, the login cookie of the browser can still be valid for a short time. The task of the deletion stays for 10 minutes after the login is gone (T, two times the 5 minutes of the access token), and it holds the `sub`. In this time `GET /api/me` makes no new row for it, deletes the cookies of the login and answers as `ANONYMOUS`. Each other path that needs a login answers 401 `login_required`. After that, a renewal fails, because the Keycloak user is gone. Part [02](02-data-model.md), section 14.2, "An old login", has the rule.
 
 ---
 
@@ -571,7 +571,7 @@ Contract: README, section 12. Details:
 - **`id`** for `ai_use`, `account` and `key_change` is the vault ID; without a vault these kinds are not sent.
 - **When.** `account`: also when the state of the vault changes, because `appState` changes with it. A new start of the set-up deletes the old vault: `vault` with its last version and `account`, both with the old ID, then the two of the new vault. `unlock_method`: also after an unlock, because of `lastUsedAt`. `vault_session`: start and end, not each move of the idle end. `GET /api/vault` shows the unlock methods, so the browser reads it again for `vault`, `unlock_method` and `key_change`.
 - **The browser reads a record again for each item,** also when it knows the version already. An item can come without a higher version: `vault` keeps its version when it becomes active.
-- **A deleted account** loses its feed directly after the commit of the step `ROWS`, by a call of `lose(sub)`. A browser that is still logged in can start a new feed after it, so the step `LOGIN` (artyomsv/scrivener#315) calls it once more. The user ID may stay in the memory for max 10 minutes after the deletion, and the feed alone would keep it for one hour (L69).
+- **A deleted account** loses its feed directly after the commit of the step `ROWS`, by a call of `lose(sub)`. A browser that is still logged in can start a new feed after it, so the steps `LOGIN` and `LISTED` call it once more. From the step `LOGIN` on, an old login gets 401 and no new feed (section 2). Without these calls, the feed would keep the user ID for one hour (L69).
 - **After an unlock** the browser reads all its data and starts with a new cursor.
 - The answer does not wait for a change (no long poll). It reads the memory and a few short rows (user, vault state, session), and writes nothing.
 - A vault that has just ended by time answers here with `appState: "LOCKED"` and status 200, not with 423.
