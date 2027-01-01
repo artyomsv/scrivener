@@ -32,8 +32,8 @@ async function show(language: Language = "en") {
 }
 
 it.each([
-  ["en", "Draft 4 of ", "This text is a draft.", "Planned"],
-  ["de", "Entwurf 4 vom ", "Dieser Text ist ein Entwurf.", "Geplant"],
+  ["en", "Draft 5 of ", "This text is a draft.", "Planned"],
+  ["de", "Entwurf 5 vom ", "Dieser Text ist ein Entwurf.", "Geplant"],
 ] as const)(
   "says in %s that it is a draft and what is planned",
   async (language, version, draft, planned) => {
