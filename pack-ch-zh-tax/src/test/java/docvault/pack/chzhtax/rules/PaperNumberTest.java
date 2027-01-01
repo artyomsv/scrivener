@@ -9,9 +9,7 @@ import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
 import docvault.pack.api.ValueFact;
 import docvault.pack.api.ValueType;
-
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.UUID;
 
