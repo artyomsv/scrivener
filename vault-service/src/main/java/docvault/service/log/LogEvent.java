@@ -78,6 +78,9 @@ public enum LogEvent {
 
     OBJECT_GARBAGE_RELEASE_FAILED,
 
+    /** A person came back from Keycloak and is not logged in, with the reason. */
+    LOGIN_REFUSED,
+
     /** After a logout, or in SessionSweep. The rows stay, and a later round of it deletes them. */
     SESSION_END_FAILED,
 
