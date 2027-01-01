@@ -58,7 +58,10 @@ record ChildcareFormula(
         return amounts.isEmpty() ? Result.nothing() : sum(steps, amounts, twice(facts));
     }
 
-    /** A bill of one month and the statement of the year. The pack cannot see their months. */
+    /**
+     * A bill of one month and the statement of the year: the pack cannot see their months. Or two
+     * amounts on one paper, for example a part and its total.
+     */
     private static Optional<String> twice(YearFacts facts) {
         List<DocumentFact> papers = ChildcarePapers.documents(facts);
         boolean isTwice =
