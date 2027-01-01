@@ -110,18 +110,20 @@ admin_roles() { # client...
   done
 }
 
-# "realm-admin" is a role made of all others. Without "manage-users" inside, its client may not delete a user.
-# Prints the status of a deletion without it and with it again.
-realm_admin_without_manage_users() {
-  local realm_management id method
+# "realm-admin" is a role made of all others. Keycloak refuses to take a part out of it (403). So
+# one client gets all its parts without "manage-users", and then this one too. Prints what is missing in
+# "realm-admin", and the status of a deletion before and after.
+parts_of_realm_admin() {
+  local realm_management id role
   realm_management=$(admin '/clients?clientId=realm-management' | jq -r '.[0].id')
-  id=$(new_user test-for-realm-admin)
-  admin "/clients/$realm_management/roles/manage-users" | jq '[{id, name}]' >"$work/role"
-  for method in DELETE POST; do
-    send_json -X "$method" "/clients/$realm_management/roles/realm-admin/composites" <"$work/role" >/dev/null
-    as_client TEST-realm-admin -X DELETE "/users/$id"
-    echo
-  done | paste -sd ' ' -
+  id=$(new_user test-for-parts)
+  admin "/clients/$realm_management/roles" | jq -r '.[].name' | grep -vx realm-admin | LC_ALL=C sort >"$work/roles"
+  admin "/clients/$realm_management/roles/realm-admin/composites" | jq -r '.[].name' | LC_ALL=C sort >"$work/parts"
+  make_client TEST-parts
+  while read -r role; do give_role TEST-parts "$realm_management" "$role" </dev/null; done < <(grep -vx manage-users "$work/parts")
+  echo "$(grep -cx manage-users "$work/parts") $(LC_ALL=C comm -3 "$work/roles" "$work/parts" | wc -l)" \
+    "$(as_client TEST-parts -X DELETE "/users/$id")" \
+    "$(give_role TEST-parts "$realm_management" manage-users && as_client TEST-parts -X DELETE "/users/$id")"
 }
 
 make_operator() { # name of the user. Prints the status
@@ -180,7 +182,8 @@ $(planted_admin_role)"
 400 make a user without a name" "$(rights_of docvault-accounts | tee "$work/rights")"
   # A new name here is a new way to delete a user. Read what the role is before you write it down.
   same "only these roles of Keycloak can delete a user" "manage-users realm-admin" "$(roles_that_delete | paste -sd ' ' -)"
-  same "realm-admin can do it only because it holds manage-users" "403 204" "$(realm_admin_without_manage_users)"
+  same "realm-admin holds manage-users and each other role, and the others together cannot do it" "1 0 403 204" \
+    "$(parts_of_realm_admin)"
   # The client with the role "view-realm" may ask the admin API, and docvault-runner may not.
   same "a user who is gone is told from a missing right" "400 403 401" \
     "$(user_without_name docvault-accounts) $(user_without_name TEST-view-realm) $(user_without_name docvault-runner)"
