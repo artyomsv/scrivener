@@ -34,6 +34,7 @@ final class PrintedValues {
                 document.documentTypeId(),
                 document.personId(),
                 document.issuer(),
+                document.issuerChecked(),
                 document.values().stream()
                         .filter(value ->
                                 value.state() != ValueState.CALCULATED

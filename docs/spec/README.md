@@ -754,6 +754,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s, and at once after a person deleted a document or an upload | Next steps of deletion tasks |
 | `ObjectPurge` | at the start, then daily; failed writes every 60 s | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
+| `AccountsScopeWatch` | at the start, then daily, only with the flag `account-deletion` | Look if the client that deletes a login has the scope for it (09, section 11.1) |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
 
@@ -1143,7 +1144,8 @@ public record ExtractionDef(String instructionsVersion, String instructions, Str
 public record YearFacts(int year, List<PersonFact> persons, List<DocumentFact> documents) { }
 public record PersonFact(UUID personId, String role, Optional<Integer> birthYear) { }
 public record DocumentFact(UUID documentId, String documentTypeId, Optional<UUID> personId,
-                           Optional<String> issuer, List<ValueFact> values) { }
+                           Optional<String> issuer, boolean issuerChecked,
+                           List<ValueFact> values) { }
 public record ValueFact(UUID valueId, String fieldId, ValueType type, String text,
                         Optional<Money> money, ValueState state,
                         Optional<UUID> personId, Optional<Integer> row) { }
@@ -1203,6 +1205,7 @@ Rules:
 20. `valueIds` are the values behind the row. `needsCheck` is true if one of them does not count as checked. The core refuses a row that says false and has such a value. The core also adds the amounts to the total of the list; neither the pack nor the browser does. This total holds also the rows with `needsCheck`, and the page says how many amounts are not checked. A freeze refuses such a row, so a frozen total has only checked amounts.
 21. **German texts.** `germanText(key)` gives the German text of a key. The core asks only for the frozen copy (table below). It must know each key that `guide`, `attachments` and `ownEntries` can give, for each year that is not `NOT_SUPPORTED`; for another key it can be empty. The text is the same as in the German messages of the UI: T-PAC-08 compares the two. T-PAC-01 finds a missing text. A key without a text is a fault of the pack: the freeze gives `internal_error` and makes no copy.
 22. **Constants.** `constants(year)` lists each constant that a step of this year can name with `constantId`. The core refuses a step with another ID. `place` is the place in the source as a short text in the language of the source, for example a printed page number and a line. It is not the page number of the file: that number belongs to the stored source version, and the pack does not know it. So a page shows the text and opens the source at its start. The value of a constant is in the `Operand`. The core finds the source version by `sourceNeedId`, as in rule 13.
+23. **Name of the issuer.** `DocumentFact.issuerChecked` is true if a person checked the name, or checked that there is none, and no newer reading says something else. Without it, a name can be a wrong reading, so it is no proof that two papers are of two issuers. Type, year and person have no such mark. If one of them is not checked, no value of the paper is `CHECKED`. Exception: in a vault with one person, the person of the paper needs no check (part 05, section 12.1). An unchecked issuer lowers no value, because one paper alone does not need its name.
 
 **Where each German label of a frozen copy comes from.** The server collects all of them at the freeze. The request holds only the version, the filing date and the receipt (03, section 14), so no text of a browser becomes a part of the copy.
 

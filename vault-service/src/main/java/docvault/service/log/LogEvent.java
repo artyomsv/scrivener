@@ -81,6 +81,12 @@ public enum LogEvent {
     /** A person came back from Keycloak and is not logged in, with the reason. */
     LOGIN_REFUSED,
 
+    /** The client that deletes a login has no scope for the admin API, so it cannot delete one. */
+    ACCOUNTS_SCOPE_MISSING,
+
+    /** Keycloak gave no token, with the reason. So nobody knows if the scope is there. */
+    ACCOUNTS_SCOPE_NOT_CHECKED,
+
     /** After a logout, or in SessionSweep. The rows stay, and a later round of it deletes them. */
     SESSION_END_FAILED,
 

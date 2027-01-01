@@ -135,6 +135,7 @@ class OpenTopicTest {
                 "ch-zh-tax.unsupported_tax_paper",
                 Optional.of(TestYear.PRIMARY),
                 Optional.empty(),
+                true,
                 year.values());
     }
 
@@ -159,6 +160,7 @@ class OpenTopicTest {
                 paper.documentTypeId(),
                 paper.personId(),
                 paper.issuer(),
+                paper.issuerChecked(),
                 paper.values());
     }
 
@@ -206,6 +208,7 @@ class OpenTopicTest {
                 paper.documentTypeId(),
                 paper.personId(),
                 paper.issuer(),
+                paper.issuerChecked(),
                 paper.values().stream().map(value -> with(value, state)).toList());
     }
 

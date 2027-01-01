@@ -123,6 +123,7 @@ final class AssetYear {
                         "ch-zh-tax." + type,
                         person,
                         Optional.of(issuer.orElse(name + "-issuer")),
+                        true,
                         facts));
         return this;
     }

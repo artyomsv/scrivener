@@ -139,6 +139,7 @@ public final class ChecklistRules {
         boolean hasOwner = !row.hasPersons() || owners.named(row, paper).findAny().isPresent();
         List<ValueFact> values = keyValues(paper);
         return hasOwner
+                && (paper.issuerChecked() || !row.needsIssuers())
                 && !values.isEmpty()
                 && StepCheck.areChecked(values)
                 && DATES.stream()

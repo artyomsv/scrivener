@@ -275,6 +275,7 @@ class AttachmentRowsTest {
                                         "ch-zh-tax." + type,
                                         Optional.of(TestYear.PRIMARY),
                                         Optional.of("TEST-issuer"),
+                                        true,
                                         List.of(values)));
         List<ListRow> rows =
                 AttachmentsTest.attachments(NO_FORMULA, year.facts(), year).stream()

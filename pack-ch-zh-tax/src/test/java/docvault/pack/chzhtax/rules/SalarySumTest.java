@@ -181,6 +181,7 @@ class SalarySumTest {
                 paper.documentTypeId(),
                 paper.personId(),
                 paper.issuer(),
+                paper.issuerChecked(),
                 Stream.concat(paper.values().stream(), Stream.of(value)).toList());
     }
 

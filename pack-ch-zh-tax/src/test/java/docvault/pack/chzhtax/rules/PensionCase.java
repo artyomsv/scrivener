@@ -110,6 +110,7 @@ final class PensionCase {
                         "ch-zh-tax." + type,
                         Optional.of(person),
                         Optional.of(issuer.orElse(name + "-issuer")),
+                        true,
                         values.entrySet().stream()
                                 .map(entry -> value(name, entry.getKey(), entry.getValue()))
                                 .toList()));
