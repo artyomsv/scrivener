@@ -15,14 +15,15 @@ from tests.test_lost_parts import is_shown
 
 # These hold names that the file chose, or words that PDFium does not draw with. So they have no table.
 WITHOUT_A_TABLE = set(
-    b"/Root /AcroForm /DR /AP /N /CharProcs /Font /XObject /Pattern /Shading /ExtGState /ColorSpace /Trans".split()
+    b"/Root /AcroForm /DR /AP /N /CharProcs /Font /XObject /Pattern /Shading /ExtGState /Trans".split()
 )
 
 
 def _with_a_strange_word(value: Any, name: bytes) -> Iterator[tuple[bytes, Any]]:
     """The value again, each time with one more word in another place of it."""
     if isinstance(value, dict):
-        yield name, value | {b"/TEST": b"7"}
+        if b"/TESTC" not in value:  # the list of the colour spaces of a page
+            yield name, value | {b"/TEST": b"7"}
         for key, one in value.items():
             for where, new in _with_a_strange_word(one, key):
                 yield where, value | {key: new}
