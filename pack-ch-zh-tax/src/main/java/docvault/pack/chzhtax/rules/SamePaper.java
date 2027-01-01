@@ -185,6 +185,19 @@ final class SamePaper {
     private static boolean haveOwnNames(List<ValueFact> amounts) {
         long names =
                 amounts.stream().flatMap(value -> value.personId().stream()).distinct().count();
+        if (amounts.size() > 1) {
+            String field = amounts.getFirst().fieldId();
+            long all = amounts.stream().map(ValueFact::personId).distinct().count();
+            if (field.equals("ch-zh-tax.amount")) {
+                return all == amounts.size();
+            }
+            if (field.equals("ch-zh-tax.net_salary")) {
+                return all > 1;
+            }
+            if (field.equals("ch-zh-tax.paid_ordinary")) {
+                return names == amounts.size() || !StepCheck.areChecked(amounts);
+            }
+        }
         return amounts.size() < 2 || names == amounts.size();
     }
 

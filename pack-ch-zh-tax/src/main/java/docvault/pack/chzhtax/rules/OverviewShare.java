@@ -129,7 +129,8 @@ record OverviewShare(
     }
 
     private static boolean isSure(ValueFact value) {
-        return isChecked(value) && Steps.isUsable(value.money());
+        return (isChecked(value) || value.fieldId().equals("ch-zh-tax.paid_ordinary"))
+                && Steps.isUsable(value.money());
     }
 
     private static boolean isChecked(ValueFact value) {

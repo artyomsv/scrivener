@@ -74,7 +74,9 @@ record OverviewEntries(String type, DocumentFact paper, List<List<ValueFact>> ea
     }
 
     private boolean isOneThing(List<ValueFact> thing) {
-        return thing.stream().map(ValueFact::fieldId).distinct().count() == thing.size()
+        return (type.equals("salary_certificate")
+                        || thing.stream().map(ValueFact::fieldId).distinct().count()
+                                == thing.size())
                 && owners(paper, thing).distinct().count() <= 1;
     }
 

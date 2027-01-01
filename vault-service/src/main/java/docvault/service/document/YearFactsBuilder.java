@@ -112,7 +112,7 @@ public class YearFactsBuilder {
                 paper.values().stream()
                         .filter(value -> !value.dismissed())
                         .sorted(Comparator.comparing(Value::valueId))
-                        .map(value -> fact(value, isSure && isSure(value, persons)))
+                        .map(value -> fact(value, isSure && isSure(value, persons), valueOf(paper.person())))
                         .toList());
     }
 
@@ -121,7 +121,7 @@ public class YearFactsBuilder {
     }
 
     /** Only CHECKED goes down. UNCLEAR stays, because MACHINE would look better than it is. */
-    private static ValueFact fact(Value value, boolean isSure) {
+    private static ValueFact fact(Value value, boolean isSure, Optional<UUID> holder) {
         boolean isTooGood = value.state() == ValueState.CHECKED && !isSure;
         return new ValueFact(
                 value.valueId(),
@@ -130,7 +130,9 @@ public class YearFactsBuilder {
                 value.text(),
                 value.money(),
                 isTooGood ? ValueState.MACHINE : value.state(),
-                value.personId(),
+                value.personId().isEmpty()
+                        ? holder
+                        : value.personId().filter(name -> !holder.equals(Optional.of(name))),
                 value.row());
     }
 }
