@@ -73,9 +73,13 @@ class OldOverviewCombinationsTest {
 
     private static String shown(List<OverviewRecipe> recipes) {
         List<String> first =
-                recipes.stream()
-                        .sorted(Comparator.comparingInt(OverviewRecipe::size))
-                        .limit(12)
+                Stream.of(OverviewRecipe.Persons.values())
+                        .flatMap(persons ->
+                                recipes.stream()
+                                        .filter(one -> one.persons() == persons)
+                                        .filter(one -> !one.hasRows() && one.marked().isEmpty())
+                                        .sorted(Comparator.comparingInt(OverviewRecipe::size))
+                                        .limit(4))
                         .map(OverviewRecipe::toString)
                         .toList();
         return recipes.size() + String.join("", first.stream().map(one -> "\n  " + one).toList());

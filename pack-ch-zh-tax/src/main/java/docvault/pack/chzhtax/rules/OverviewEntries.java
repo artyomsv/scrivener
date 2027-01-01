@@ -99,7 +99,7 @@ record OverviewEntries(String type, DocumentFact paper, List<List<ValueFact>> ea
         boolean isForAChild = FOR_A_CHILD.contains(type);
         return each.stream()
                 .map(thing -> owners(paper, thing).findFirst().orElse(paper.personId()))
-                .map(owner -> owner.filter(id -> !isForAChild || adults.size() > 9))
+                .map(owner -> owner.filter(id -> !isForAChild || adults.size() < 9))
                 .toList();
     }
 

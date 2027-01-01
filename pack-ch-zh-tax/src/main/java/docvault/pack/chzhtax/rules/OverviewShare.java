@@ -79,9 +79,7 @@ record OverviewShare(
 
     /** A paper in no sum counts at least as one, so nothing is left out in silence. */
     int unchecked() {
-        return Math.max(
-                (int) Math.min(1, open().count()),
-                (int) open().filter(value -> !isChecked(value)).count());
+        return Math.max(1, (int) open().filter(value -> !isChecked(value)).count());
     }
 
     BigDecimal sum() {
