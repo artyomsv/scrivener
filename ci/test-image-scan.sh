@@ -260,6 +260,18 @@ scan "a bad exception for a foreign image is red" 1 foreign "$open"
 echo "TEST: [" >"$foreign"
 scan "exceptions that nobody can read are red" 2 foreign "$open"
 echo "[]" >"$foreign"
+# Two programs in Go with the same part. The exception is only for one of them.
+answer test-f CRITICAL 0.0.2
+jq '.Results |= [.[0] | .Type = "gobinary" | (.Target = "TEST/one"), (.Target = "TEST/two")]' "$work/test-f.answer" >"$work/go"
+mv "$work/go" "$work/test-f.answer"
+exception test-f 90
+sed -i 's|ADVISORY-0000|&@0.0.1@TEST/one|' "$foreign"
+scan "an accepted fault of one program" 0 foreign "$open"
+same "the same fault in another program of the image is open" \
+  "CRITICAL in \`test-f 0.1-TEST\`: \`TEST-part 0.0.1 in TEST/two: TEST-ADVISORY-0000, CRITICAL, fixed in 0.0.2\`" "$(<"$open")"
+sed -i 's|@TEST/one|@TEST/other|' "$foreign"
+scan "an exception for a program that is not there is red" 1 foreign "$open"
+echo "[]" >"$foreign"
 answer test-f HIGH '0.0.2 @TEST-person\`<TEST>'
 scan "a text with foreign signs" 0 foreign "$open"
 same "a text with foreign signs cannot leave the marks for code" 4 "$(tr -cd '\140' <"$open" | wc -c)"
