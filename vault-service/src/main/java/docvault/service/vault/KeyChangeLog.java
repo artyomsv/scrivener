@@ -29,6 +29,8 @@ final class KeyChangeLog {
     }
 
     /**
+     * Like {@link #tellRows(KeyChangeStep, int)}, for rows without a step.
+     *
      * @param before so many lines this run has already
      * @return so many lines it has now
      */
