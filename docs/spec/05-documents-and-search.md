@@ -1429,7 +1429,7 @@ Test for MVP point 7: open the parts with a standard ZIP tool, compare all hashe
 
 ## 19. Deletion
 
-Package `deletion`. The SQL is in 02. Order: **keys, rows, delete list, files.** A deletion of an account writes its entry at the end (02, section 14.2).
+Package `deletion`. The SQL is in 02. Order: **keys, rows, delete list, files.** A deletion of an account has its own order: **keys, delete list, files, rows, login** (02, section 14.2).
 
 ### 19.1 What depends on what
 
