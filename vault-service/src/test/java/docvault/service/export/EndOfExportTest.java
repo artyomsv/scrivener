@@ -171,12 +171,11 @@ class EndOfExportTest {
     void theAnswerNamesNoLaterEndThanTheRealOne() throws Exception {
         String check = desktop.passed(CheckPurpose.EXPORT);
         AtomicReference<Instant> committed = new AtomicReference<>();
-        afterTheNextCommit(
-                () -> {
-                    committed.set(Instant.now());
-                    // The answer is cut to milliseconds, so a shorter time could hide a fault.
-                    Thread.sleep(5);
-                });
+        afterTheNextCommit(() -> {
+            committed.set(Instant.now());
+            // The answer is cut to milliseconds, so a shorter time could hide a fault.
+            Thread.sleep(5);
+        });
 
         Instant endsAt = new JsonObject(desktop.start(check).body()).getInstant("endsAt");
 
