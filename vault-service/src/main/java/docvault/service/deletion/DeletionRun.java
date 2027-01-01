@@ -184,9 +184,15 @@ public class DeletionRun implements AutoCloseable {
 
     private static Field[] fields(Faults faults) {
         NumberField count = new NumberField(NumberField.Name.COUNT, faults.count);
-        return faults.first instanceof ObjectStoreException e
-                ? new Field[] {count, new CodeField(CodeField.Name.FAILURE_CODE, e.fault())}
-                : new Field[] {count};
+        return switch (faults.first) {
+            case ObjectStoreException e -> new Field[] {count, code(e.fault())};
+            case LoginDeletionException e -> new Field[] {count, code(e.fault())};
+            default -> new Field[] {count};
+        };
+    }
+
+    private static CodeField code(Enum<?> fault) {
+        return new CodeField(CodeField.Name.FAILURE_CODE, fault);
     }
 
     /** It can cut a step in the middle. The next start does this step again. */

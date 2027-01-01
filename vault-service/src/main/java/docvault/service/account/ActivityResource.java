@@ -35,8 +35,10 @@ public class ActivityResource {
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(operationId = "sessionKeepOpen")
     public Me keepOpen(UserActivity activity) {
-        Login login = user.login().orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
-        Me me = state.of(login);
+        Me me =
+                user.login()
+                        .flatMap(state::of)
+                        .orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
         if (me.idleEndsAt() == null) {
             // A lock came after the check of this request.
             throw new Refusal(ErrorCode.VAULT_LOCKED);

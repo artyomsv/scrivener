@@ -2,6 +2,7 @@ package docvault.service.db;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The whole content of the shared database, for a test that looks for a text in it or compares it.
@@ -60,6 +61,21 @@ public final class AllRows {
 
     public static String text() throws IOException, InterruptedException {
         return TestDatabase.shared().asSuperuser(ALL);
+    }
+
+    /**
+     * What the access log has for this random log ID, the oldest line first. Also when the user is
+     * gone: then no role of the service sees these lines.
+     */
+    public static List<String> actionsOf(String logUserId)
+            throws IOException, InterruptedException {
+        return TestDatabase.shared()
+                .asSuperuser(
+                        "SELECT action FROM audit.access_log WHERE log_user_id = '%s' ORDER BY id"
+                                .formatted(UUID.fromString(logUserId)))
+                .lines()
+                .filter(line -> !line.isBlank())
+                .toList();
     }
 
     /**

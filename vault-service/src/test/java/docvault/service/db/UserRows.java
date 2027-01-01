@@ -90,7 +90,16 @@ public final class UserRows {
 
     /** Each table that has a row of this user now, also when the vault is gone. */
     public Set<String> tablesNow() throws IOException, InterruptedException {
-        String found = TestDatabase.shared().asSuperuser(user.fill(TABLES_WITH));
+        return tablesIn(user.fill(TABLES_WITH));
+    }
+
+    /** Each table with a row that holds this ID, whoever owns the row. */
+    public static Set<String> tablesWith(String id) throws IOException, InterruptedException {
+        return tablesIn(TABLES_WITH.replace("{sub}|{vault}|{id}", id));
+    }
+
+    private static Set<String> tablesIn(String question) throws IOException, InterruptedException {
+        String found = TestDatabase.shared().asSuperuser(question);
         return new TreeSet<>(found.lines().filter(line -> !line.isBlank()).toList());
     }
 }

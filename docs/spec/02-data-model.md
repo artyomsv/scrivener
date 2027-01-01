@@ -1861,8 +1861,8 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 | `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data. After the commit, and before any object goes: **write the delete list** (14.3) |
 | `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). Also an object that would wait for a later day (L74). An object of a failed write keeps its time, and one in `WRITING` stays until L18 (14.1). The step is reached only when no row of the vault in `stored_object` is left |
 | `ROWS` | Look again for a row in `stored_object`: if one came late, the objects come first again. Then in one transaction: delete `job` rows, `vault.vault` (cascade: records, sessions, checks), `ai_month`, `consent`, `idempotency_key`, and each other `deletion_task` of the user. After the commit, the change feed of the user is lost (03, section 12) |
-| `LOGIN` | Delete the Keycloak user (already gone = done; part 09, section 11.1 says how the service sees this). Then in one transaction: log line `ACCOUNT_DELETED`, delete `app_user` |
-| `LISTED` | Check that the entry is in the delete list, then delete the task row |
+| `LOGIN` | Only with the entry of this run in the delete list. Read the task again, then delete the Keycloak user, outside each transaction (already gone = done; part 09, section 11.1 says how the service sees this). Then in one transaction: the step, the log line `ACCOUNT_DELETED`, delete `app_user`. After the commit, the change feed of the user is lost once more. Then the task waits 10 minutes (T), see "An old login" below |
+| `LISTED` | After the 10 minutes: write the entry again, read it back from S3, then delete the task row. So no row ever shows this step |
 
 **The entry in the delete list comes directly after `KEYS`.** Later, a restore could bring the account back while S3 or Keycloak is away. Earlier, it could name an account that stays, because a planned deletion can be cancelled. A stop between the two is made good: the task stands at `KEYS`, and the next run writes the entry before it does anything else. While the storage of the list is away, the keys still go, and all later steps wait.
 
@@ -1876,15 +1876,30 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 
 **The other tasks of the user** need no entry of their own, because the one of the account stands for everything (14.3). A task whose object is still in S3 stays until this object is gone. So the step adds no new task for an upload: such a task would only hold the `sub` again.
 
+**The login goes only after the entry.** After a restore of an older backup, `app_user` and the login are back, and after the last step only the entry says that they must go. So a run that could not write its entry does not ask Keycloak. The entry holds `at` of the last run, so while Keycloak is away for a long time, its 40 days (L73) begin again with each run.
+
+**Keycloak is away or refuses.** The task stays at `ROWS`, and all steps before it stay done. Each try that does not end writes one line `account_login_not_deleted` with the code of part 09, section 11.1, and the next round tries again. Only `unreachable` can go away by itself. The round goes on with the accounts of others. The limit of 10 seconds is for each question, and one deletion has up to four. So a Keycloak that is away costs max 10 seconds for each waiting account and round, and one that is only slow can cost almost 40.
+
+**A stop or a second run in `LOGIN`.** A stop after Keycloak deleted the login leaves the task at `ROWS`. The next run asks Keycloak again, and "already gone" is done. Only the transaction that moves the task from `ROWS` to `LOGIN` writes the log line, so a second run at the same time writes none.
+
+**A task in a restored database** goes on from its step. At `ROWS` the service asks Keycloak again, because the restored Keycloak can have the login. At `LOGIN` it does not ask again, and the 10 minutes begin again. This is right only because a backup has the database `docvault` from **before** the one of `keycloak` (part 09, section 20.2): when the task of the first dump stands at `LOGIN`, the login is not in the second one.
+
+**An old login** is the one of a person whose Keycloak user is gone. Keycloak refuses each new login, each code of a login that was on its way, and each renewal. But an access token from before stays valid for max 5 minutes, and nobody can take it back. Without a rule, `GET /api/me` would take the person for a new one and make a new `app_user`, and after it a vault could come.
+
+- **The rule:** a `sub` without a row in `app_user` and with an `ACCOUNT` task in `PLANNED` or `RUNNING` is deleted. `GET /api/me` makes no row, deletes the cookies of the login and answers `ANONYMOUS`. Each other path that needs a login answers 401 `login_required`. So no vault and no change feed comes.
+- **How long:** the task stays at `LOGIN` for 10 minutes (T), two times the life of the token. After that no token of the person is valid any more, and nothing must be remembered. The row of the task is the only thing that names the person in this time, and it was there before. So the rule holds also after a restart.
+- **Who counts the time:** the process, from the first round that sees the task at `LOGIN`. It keeps only the ID of the task. After a restart the 10 minutes begin again, so the wait can be longer and never shorter. Nobody waits for it: for the person, the account is gone with the step `LOGIN`.
+- A longer life of the token in the realm needs a longer wait. `AccountEndTest` compares the two numbers.
+
 **What is left after `ROWS`,** until the step `LOGIN`: `app_user` with the random log ID and the settings, the task of the account, the login in Keycloak, and the entry in the delete list (L73). The user can still log in and sees only that the account closes. No new vault can come, because `app_user.state` stays `CLOSING`. A browser that lost the answer of its deletion request and repeats it after `ROWS` gets `state_conflict`, because its key row is gone, or before that the refusal of the proof: `vault_locked` with a check, because no session is left, and `fresh_login_required` when the login is older than L06.
 
 **Which log lines stay, and why.** All lines of this user in `audit.access_log` stay for max 12 months (L70). Nobody can delete single lines, also not the service: a thief could hide his steps in the same way. A line holds the random log ID and random IDs of records, and no `sub`, no name and no content. The records are gone, and the only link to the person is `app_user.log_user_id`, which goes in the step `LOGIN`. The lines of this work in the technical log hold codes and numbers, and no `sub`.
 
 **A deletion of many objects can stop the backup.** When more than 20% (L84) and more than 10 (L85) of all objects go at once, the backup job takes it for a fault and waits for a person (part 09, section 21).
 
-Today the steps up to `ROWS` exist. The tables for jobs, `ai_month` and `consent` do not exist yet, so their parts come with these tables, also those of `LOCKED_OUT` and `KEYS` (cancel all jobs, `locked_result_secret`). `AccountDataTest` compares the catalog of the database with the rows that are left. **A new table with rows of a user makes it red** until `ROWS` deletes them. The step `LOGIN` comes with artyomsv/scrivener#315, and until then the flag `account-deletion` is only for tests (part 09, section 12.1).
+All steps exist. The tables for jobs, `ai_month` and `consent` do not exist yet, so their parts come with these tables, also those of `LOCKED_OUT` and `KEYS` (cancel all jobs, `locked_result_secret`). `AccountDataTest` compares the catalog of the database with the rows that are left. **A new table with rows of a user makes it red** until `ROWS` deletes them. The flag `account-deletion` is still only for tests, because no page can cancel a planned deletion yet (part 09, section 12.1).
 
-After the last step, no row with this `sub` is left, except `corpus.corpus_event` if the person was a corpus editor. The privacy notice must say this.
+**What is left after `LISTED`:** the entry in the delete list for its time (L73, 40 days), so that a restore can delete the account again (14.3), and the log lines of above, which nothing in the live system links to the person any more. After this step, no row with this `sub` is left, except `corpus.corpus_event` if the person was a corpus editor. The privacy notice must say this. **The backups from before the deletion** stay up to 35 days (L72), and longer while the backup is stopped. They still hold `app_user` with the `sub` and the log ID, so they still link these lines to the person.
 
 A planned deletion (L07) has the state `PLANNED` and `due_at = now() + 7 days`. Cancel is possible only in `PLANNED`. In one transaction it sets `CANCELLED` and `app_user.state` = `ACTIVE`, and writes the log line `ACCOUNT_DELETION_CANCELLED`. The vault is locked then, and each key still opens it.
 
@@ -1903,7 +1918,9 @@ One small JSON file per deletion in the bucket `control`:
 }
 ```
 
-- The entry of an account means everything of this user, so no other entry is needed for its records. It has no `targetId`. A user without a vault has no vault ID, and nothing else could find this account after a restore. So only this entry holds the `sub` in the field `sub`, in the place of `vaultId`. The `sub` is a random ID of Keycloak and no name. It stays for the time of the list (L73, 40 days).
+- The entry of an account means everything of this user, so no other entry is needed for its records. It has no `targetId`. **It always holds the `sub`** in the field `sub`, and the `vaultId` if there was a vault. No other entry holds the `sub`.
+- **Why the vault ID is not enough:** the vault can be newer than the backup. Then the backup has the user, the log ID and the login, but no vault with this ID. This is so when the person made the vault after the backup, and also when the person started the set-up again after it: that makes a vault with a new ID, and the backup has the old one. Without the `sub`, the entry would find nobody, and the account would come back with no sign.
+- The `sub` is a random ID of Keycloak and no name. It stays for the time of the list (L73, 40 days). It leads to a person only with Keycloak, or with a backup of it from before the deletion. So who reads only the bucket `control` learns that some account was deleted, and not whose.
 - The name of the file is the ID of the task, and the day is the one of `at`. So a second try on the same day replaces the file. On the next day it adds one, which does no harm.
 - `at` is the time of the database after the rows were gone, for an account after the keys were gone, with its parts of a second. A rounded time could lie before a backup that still has the rows.
 
@@ -1911,7 +1928,7 @@ After a restore, and before the first login is possible, a command of `vault-ser
 
 | `targetType` | Action |
 |---|---|
-| `ACCOUNT` | Run the steps of 14.2 again. The entry names the vault, or the user if there was no vault |
+| `ACCOUNT` | Run the steps of 14.2 again for the user with this `sub`, and for the vault that this user has in the backup, also when its ID is another one than `vaultId`. A user without a vault in the backup goes too |
 | `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable. `UPLOAD` takes each document that the backup has below this upload, with its values, and none of them needs an entry of its own. The order of the entries does not matter, and a target that is gone already is no fault |
 | `PERIOD` | Delete the period row with its return and frozen copies, and the data keys of all of them. Its documents have own entries, written in the same deletion |
 | `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` in step `NEW`, and `DeletionRun` skips it there. The key change that deletes the row sets it to `DONE`. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it |
