@@ -568,7 +568,9 @@ def test_the_words_of_a_picture_agree(good: bytes, old: bytes, new: bytes) -> No
 def test_a_font_whose_name_is_a_text_brings_its_file() -> None:
     """Nobody can say if it is only a part of a font."""
     plain = SIMPLE.replace("/Widths", "/Encoding /WinAnsiEncoding /Widths")
-    with_file = written(plain).replace(b"/BaseFont /AAAAAA+TEST", b"/BaseFont (AAAAAA+TEST)")
+    with_file = written(plain, PACKED).replace(
+        b"/BaseFont /AAAAAA+TEST", b"/BaseFont (AAAAAA+TEST)"
+    )
     without = written(plain, names="").replace(b"/BaseFont /AAAAAA+TEST", b"/BaseFont (TEST)")
     assert is_shown(with_file)
     assert not is_shown(without)
