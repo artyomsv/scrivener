@@ -5,13 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.db.Binder;
-import docvault.service.db.Tx;
 import docvault.service.deletion.TestAccounts.File;
 import docvault.service.deletion.TestAccounts.Kind;
 import docvault.service.deletion.dao.AccountStepDao;
+import docvault.service.vault.TestVaultClosing;
 import docvault.service.vault.VaultClosing;
-import docvault.service.vault.dao.VaultClosingDao;
-import docvault.service.vault.dao.VaultRef;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -121,7 +119,8 @@ class AccountDataStopTest {
     void aStopInsideTheStepRowsTakesAllOfItBack() {
         accounts.start(user, "KEYS", "RUNNING");
 
-        assertTrue(isStopped(() -> run(whenTheVaultGoes(AccountDataStopTest::stop))));
+        assertTrue(
+                isStopped(() -> run(TestVaultClosing.whenTheVaultGoes(AccountDataStopTest::stop))));
 
         assertEquals(List.of("OBJECTS RUNNING"), accounts.deletions.states(user));
         assertEquals(List.of(1, 0), accounts.vaultsAndFiles(user));
@@ -167,7 +166,7 @@ class AccountDataStopTest {
     void aSecondRunDuringTheStepRowsDoesNothing() {
         accounts.start(user, "KEYS", "RUNNING");
 
-        run(whenTheVaultGoes(this::runInTime));
+        run(TestVaultClosing.whenTheVaultGoes(this::runInTime));
 
         assertDone(user);
         assertEquals(List.of(user), accounts.lostFeeds);
@@ -202,17 +201,6 @@ class AccountDataStopTest {
                 accounts.steps(
                         new AccountStepDao(), closing, accounts.store, accounts.deletions.list);
         steps.run(accounts.task(user));
-    }
-
-    /** Does this in the step ROWS, before its transaction ends. */
-    private static VaultClosing whenTheVaultGoes(Runnable then) {
-        return new VaultClosing(new VaultClosingDao()) {
-            @Override
-            public void delete(Tx tx, VaultRef vault) {
-                super.delete(tx, vault);
-                then.run();
-            }
-        };
     }
 
     private static void stop() {
