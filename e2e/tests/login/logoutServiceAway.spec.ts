@@ -1,10 +1,4 @@
-import {
-  expect,
-  expectStartPage,
-  me,
-  signIn,
-  test,
-} from "../../fixtures/login.ts";
+import { expect, expectPage, me, signIn, test } from "../../fixtures/login.ts";
 import {
   askForThePage,
   pauseLoginService,
@@ -47,7 +41,7 @@ test(
 
     // What the message says: the login service still knows the user and asks for no password.
     await login.click();
-    await expectStartPage(page);
+    await expectPage(page, "/setup");
     expect((await me(page)).appState).toBe("NO_VAULT");
   },
 );

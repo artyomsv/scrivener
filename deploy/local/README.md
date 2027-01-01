@@ -165,9 +165,13 @@ grep -o 'age1.*' TEST-backup-key >"$REPOSITORY/deploy/local/secrets/backup_recip
 docker compose -f "$REPOSITORY/deploy/local/compose.yml" run --rm backup
 ```
 
-It prints the ID of the run, the hashes, how many objects the copy had, and how many of them are gone on the live side. If more than 20% are gone, it moves nothing and ends with `too_many_gone`. Then it reads the dumps back, deletes what is older than 34 days, and writes `ops/backup-status.json` into the bucket `control`. Without the file `TEST-backup-key` nobody can open the dumps.
+It prints the ID of the run, the hashes, how many objects the copy had, and how many of them are gone on the live side. If more than 20% and more than 10 objects are gone, it moves nothing and ends with `too_many_gone` ([what to do](../../docs/runbooks/R02-backup-failed.md)). Then it reads the dumps back, deletes what is older than 34 days, and writes `ops/backup-status.json` into the bucket `control`. Without the file `TEST-backup-key` nobody can open the dumps.
 
 For an extra dump, put `/ops/backup.sh request` at the end of the last command. It makes one only if the app asked for it.
+
+## A newer Keycloak
+
+A stack that you keep needs one command after the step from Keycloak 26.7.0 to 26.8.4: [runbook R10](../../docs/runbooks/R10-update.md). A new stack needs nothing.
 
 ## Access log
 

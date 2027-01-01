@@ -169,6 +169,19 @@ describe("the checks", () => {
     expect(field("Label").getAttribute("aria-invalid")).toBe("true");
   });
 
+  it("look at the newest value when they come late", async () => {
+    await show();
+    type("Label", "");
+    fireEvent.pointerDown(saveButton());
+    leaveField("Label");
+    type("Label", "TEST new");
+    await act(async () => {
+      fireEvent.pointerUp(saveButton());
+      await nextTask();
+    });
+    expect(field("Label").getAttribute("aria-invalid")).toBeNull();
+  });
+
   it("stop the submit, and the summary gets the focus", async () => {
     await show();
     type("Label", "");
@@ -371,10 +384,13 @@ describe("leaving", () => {
     fireEvent.click(screen.getByText("TEST leave"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(go).not.toHaveBeenCalled();
+    const sentence = "This is saved first. Then you go on.";
+    expect(screen.getByText(sentence)).toBeDefined();
     await act(async () => {
       resolve(null);
       await nextTask();
     });
+    expect(screen.queryByText(sentence)).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(go).toHaveBeenCalledOnce();
   });

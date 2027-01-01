@@ -23,6 +23,11 @@ const TECHNICAL = {
   en: "A technical error. The original is safe.",
   de: "Ein technischer Fehler. Das Original ist sicher.",
 };
+// A key change stops a reading too, so the text must not say that the person did it.
+const STOPPED = {
+  en: "The reading was stopped. The original is safe.",
+  de: "Das Lesen wurde gestoppt. Das Original ist sicher.",
+};
 const FIELDS = {
   en: "Check the marked fields.",
   de: "Prüfen Sie die markierten Felder.",
@@ -70,6 +75,10 @@ describe.each(LANGUAGES)("T-UIX-06 texts of the codes in %s", (language) => {
   it("an unknown failure code or field code shows a general text", () => {
     expect(failureText(i18n.t, "TEST")).toBe(TECHNICAL[language]);
     expect(fieldErrorText(i18n.t, "TEST")).toBe(FIELDS[language]);
+  });
+
+  it("a stopped reading does not say who stopped it", () => {
+    expect(failureText(i18n.t, "cancelled")).toBe(STOPPED[language]);
   });
 
   it("too_many_requests names the minutes, rounded up", () => {

@@ -2,6 +2,7 @@ package docvault.job.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.networknt.schema.Schema;
 import docvault.arch.Covers;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -108,6 +110,33 @@ class ContractRulesTest {
         assertFalse(ContractFiles.faults(schema, ContractFiles.json(quoted(text))).isEmpty());
     }
 
+    /** What a broken or hostile sandbox can say about the size of a page. */
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "0", "100000001", "1E+999", "null", "\"1\"", "\"NaN\""})
+    void aPageOfAScanWithoutAPossibleSizeIsRefused(String side) throws IOException {
+        for (String field : List.of("width", "height")) {
+            ObjectNode body = scanBody();
+            ((ObjectNode) body.at("/pages/0")).set(field, ContractFiles.json(side));
+
+            assertFalse(faultsOfScan(body).isEmpty(), field);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"NaN", "Infinity", "-Infinity"})
+    void aValueThatIsNoNumberIsNoJson(String value) {
+        assertThrows(JacksonException.class, () -> ContractFiles.json("[" + value + "]"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "0", "2147483648", "1.5", "null"})
+    void aNumberOfPagesThatIsNoCountIsRefused(String count) throws IOException {
+        ObjectNode body = scanBody();
+        body.set("pageCount", ContractFiles.json(count));
+
+        assertEquals(1, faultsOfScan(body).size());
+    }
+
     @Test
     void theFieldsAreThoseOfTheSpecification() throws IOException {
         String spec = SpecTable.read(SPEC);
@@ -152,6 +181,14 @@ class ContractRulesTest {
                 fields("result", "/properties"));
         assertEquals(codesOf(row(bodies, "SCAN").get(1)), fields("scan-result", "/properties"));
         assertEquals(codesOf(row(bodies, "OCR").get(1)), fields("ocr-result", "/properties"));
+    }
+
+    private static ObjectNode scanBody() throws IOException {
+        return (ObjectNode) ContractFiles.sample("result-scan-good.json").get("body");
+    }
+
+    private static Set<String> faultsOfScan(JsonNode body) {
+        return ContractFiles.faults(ContractFiles.schema("scan-result.schema.json"), body);
     }
 
     private static ObjectNode input(String kind) {

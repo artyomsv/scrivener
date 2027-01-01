@@ -211,6 +211,23 @@ class KeycloakLoginTest {
         assertTrue(after.sid().equals(before.sid()), "the sid is the same");
     }
 
+    /** A new login has a new sid. */
+    @Test
+    void anotherPersonInTheSameBrowserHasAnotherSid() throws Exception {
+        KeycloakBrowser browser = logIn("TEST-user-22");
+        Person before = person(browser);
+        assertTrue(browser.open(LOGOUT));
+
+        assertFalse(browser.open(LOGIN));
+        String password = config(TestKeycloak.PASSWORD);
+        assertFalse(browser.send(Map.of("username", "TEST-user-23", "password", password)));
+        assertTrue(browser.send(Map.of("otp", code(0))));
+
+        Person after = person(browser);
+        assertFalse(after.sub().equals(before.sub()), "it is another person");
+        assertFalse(after.sid().equals(before.sid()), "the sid is another one");
+    }
+
     // holds content
     private record Person(String sub, String sid, Instant at) {
 

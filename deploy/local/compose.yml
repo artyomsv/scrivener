@@ -305,7 +305,7 @@ services:
   # Part 09, section 11. The first start makes the tables of Keycloak and loads the realm.
   keycloak:
     <<: *hard
-    image: quay.io/keycloak/keycloak@sha256:0f198be292568439d700cdbfb893e69a6009bb43a94a06a945b1d3d506c76b13
+    image: quay.io/keycloak/keycloak@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     entrypoint: [bash, /docvault/keycloak/start.sh]
     mem_limit: 1536m
     memswap_limit: 1536m
@@ -368,6 +368,7 @@ services:
       DOCVAULT_LOGIN_URL: ${KC_HOSTNAME:?delete .env and run init.sh}/realms/docvault
       DOCVAULT_LOGIN_CA: /run/secrets/tls_ca
       DOCVAULT_LOGIN_SECRET_FILE: /run/secrets/oidc_web
+      DOCVAULT_ACCOUNTS_SECRET_FILE: /run/secrets/oidc_accounts
       DOCVAULT_STORAGE_ENDPOINT: https://s3.localhost:8333
       # SeaweedFS takes each region.
       DOCVAULT_STORAGE_REGION: us-east-1
@@ -380,11 +381,12 @@ services:
       DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
       # The name of "web" that only the network app knows
       QUARKUS_HTTP_PROXY_TRUSTED_PROXIES: web-proxy
-    # Only what the code reads today. oidc_accounts comes with its function.
+    # Only what the code reads today.
     secrets:
       - corpus_signing_key
       - db_app
       - db_worker
+      - oidc_accounts
       - oidc_web
       - s3_app
       - tls_ca

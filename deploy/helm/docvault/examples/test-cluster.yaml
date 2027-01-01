@@ -55,6 +55,7 @@ secrets:
   backupRecipient: docvault-backup-recipient
   storageCa: docvault-storage-ca
   loginClient: docvault-login-client
+  accountsClient: docvault-accounts-client
   corpusSigningKey: docvault-corpus-signing-key
   databaseCa: docvault-db-ca
   loginCa: docvault-login-ca

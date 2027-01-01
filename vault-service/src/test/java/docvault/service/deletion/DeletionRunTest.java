@@ -12,6 +12,7 @@ import docvault.service.storage.ObjectName;
 import docvault.service.storage.StoreFault;
 import docvault.service.vault.VaultId;
 import io.vertx.core.json.JsonObject;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -134,6 +135,26 @@ class DeletionRunTest {
             run.start();
             assertTrue(worked.await(30, TimeUnit.SECONDS));
         }
+    }
+
+    /** The pause is longer than the test waits. */
+    @Test
+    void aNewTaskEndsThePause() throws InterruptedException {
+        AtomicInteger visits = new AtomicInteger();
+        try (DeletionRun run = run(task -> visits.incrementAndGet(), 3)) {
+            run.start();
+            waitFor(3, visits);
+            run.wake(new RowsGone());
+            waitFor(6, visits);
+        }
+    }
+
+    private static void waitFor(int expected, AtomicInteger visits) throws InterruptedException {
+        Instant end = Instant.now().plus(DeletionRun.PAUSE.dividedBy(2));
+        while (visits.get() < expected && Instant.now().isBefore(end)) {
+            Thread.sleep(20);
+        }
+        assertEquals(expected, visits.get());
     }
 
     @Test

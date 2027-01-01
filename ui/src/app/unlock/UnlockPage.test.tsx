@@ -23,6 +23,7 @@ import { endPageLock, setLockedPage } from "../../session/lockedPage";
 import { isHeldByReact } from "../../test/heldByReact";
 import { renderWithText } from "../../test/renderWithText";
 import { watchConsole } from "../../test/watchConsole";
+import { dropPendingFiles, sendFiles } from "../../session/pendingFiles";
 import { UnlockPage } from "./UnlockPage";
 
 // V10 and V12 of part 01, section 21.2. The secret counts from 0, so nobody can use it.
@@ -397,4 +398,42 @@ it("has all texts in German", async () => {
     name: "Mit diesem Schlüssel entsperren",
   });
   expect(container.textContent).not.toMatch(noKey);
+});
+
+it.each([
+  ["en", "2 files wait to be sent. They go on after the unlock."],
+  [
+    "de",
+    "2 Dateien warten auf das Senden. Nach dem Entsperren geht es weiter.",
+  ],
+] as const)(
+  "says how many files wait to be sent, and names none: %s",
+  async (language, sentence) => {
+    // A lock stopped them. A refused file waits for nothing.
+    setLockedPage({ isLocked: true });
+    const file = (name: string) => new File(["%PDF-"], name);
+    sendFiles(
+      [
+        { file: file("CANARY-1.pdf"), mediaType: "application/pdf" },
+        { file: file("CANARY-2.pdf"), mediaType: "application/pdf" },
+        {
+          file: file("CANARY-3.pdf"),
+          problem: { status: 0, code: "file_empty" },
+        },
+      ],
+      "TEST-mark",
+    );
+    try {
+      const page = await open(language);
+      expect(screen.getByText(sentence)).toBeTruthy();
+      expect(page.textContent).not.toContain("CANARY");
+    } finally {
+      dropPendingFiles();
+    }
+  },
+);
+
+it("says nothing about files when none waits", async () => {
+  const page = await open();
+  expect(page.textContent).not.toMatch(/files? waits?/);
 });

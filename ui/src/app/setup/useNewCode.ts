@@ -14,6 +14,7 @@ import { startUnlockCheck } from "../../session/startCheck";
 import type { CodeToSave } from "../../session/VaultCodeForm";
 import { makeVaultCode, type StartedCheck } from "../../session/vaultCode";
 import type { CodeSheet } from "../../session/VaultCodeSheet";
+import { holdActivity } from "../watchActivity";
 import { storeMethod } from "./newMethod";
 import { AFTER_LEAVING, type SetupPart } from "./parts";
 import { useWork } from "./useWork";
@@ -22,7 +23,7 @@ import { codeOf, vaultQuery } from "./vaultQuery";
 /** CHANGED: the service knew another state than this page. LOCKED: the vault was closed at the test. */
 export type Reason = "CHANGED" | "LOCKED";
 
-interface Place {
+interface CodePlace {
   part: SetupPart | null;
   reason: Reason | null;
 }
@@ -76,7 +77,7 @@ function newKey(): string {
  */
 export function useNewCode(onRestarted: () => void): NewCode {
   const client = useQueryClient();
-  const [{ part, reason }, setPlace] = useState<Place>({
+  const [{ part, reason }, setPlace] = useState<CodePlace>({
     part: null,
     reason: null,
   });
@@ -122,12 +123,14 @@ export function useNewCode(onRestarted: () => void): NewCode {
   }
 
   async function makeVault(restart: boolean): Promise<void> {
+    // A restart deletes the old vault with its session.
+    const endHold = holdActivity();
     const { id } = await apiFetch("/api/vault", {
       method: "POST",
       json: restart ? { restart } : {},
       userAction: true,
       idempotencyKey: vaultKeys.current[restart ? "restart" : "make"],
-    });
+    }).finally(endHold);
     vaultKeys.current = { make: newKey(), restart: newKey() };
     methodKey.current = newKey();
     isMade.current = true;

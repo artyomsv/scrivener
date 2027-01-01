@@ -47,7 +47,7 @@ tasks.withType<Test>().configureEach {
   environment("TESTCONTAINERS_RYUK_CONTAINER_IMAGE", ryuk.get())
 }
 
-// CI runs the tests in two parts at the same time. Without this property all of them run.
+// CI runs the tests in three parts at the same time. Without this property all of them run.
 val servicesPart: String? = providers.gradleProperty("servicesPart").orNull
 
 // Some tests start the built service in a container, as an image does. It has its own /tmp in memory,
@@ -72,18 +72,21 @@ tasks.named<Test>("testServices") {
   systemProperty("java.io.tmpdir", temporaryDir.path)
 
   if (servicesPart != null) {
-    val packages =
+    // Each row is a package and its part. Part 1 runs what has no row.
+    val rows =
       providers
-        .fileContents(layout.settingsDirectory.file("ci/java-services.part-2"))
+        .fileContents(layout.settingsDirectory.file("ci/java-services.parts"))
         .asText
         .get()
         .lines()
         .filter { it.isNotBlank() && !it.startsWith("#") }
-        .map { "docvault/service/$it/**" }
+        .map { it.split(' ') }
+    fun classes(rows: List<List<String>>) = rows.map { "docvault/service/${it.first()}/**" }
     when (servicesPart) {
-      "1" -> exclude(packages)
-      "2" -> include(packages)
-      else -> throw GradleException("servicesPart is 1 or 2")
+      "1" -> exclude(classes(rows))
+      "2",
+      "3" -> include(classes(rows.filter { it.last() == servicesPart }))
+      else -> throw GradleException("servicesPart is 1, 2 or 3")
     }
   }
 }

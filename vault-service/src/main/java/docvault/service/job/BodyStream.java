@@ -138,6 +138,11 @@ final class BodyStream extends InputStream {
         }
     }
 
+    /** True when {@link #dropRest} cannot drop what nobody has read yet. */
+    boolean leavesARest() {
+        return !ended && (broken || announced > SMALL_REST);
+    }
+
     /**
      * Drops a small rest, so the connection can carry the next request. False when it cannot: then
      * the caller closes it.
@@ -146,7 +151,7 @@ final class BodyStream extends InputStream {
         if (ended) {
             return true;
         }
-        if (broken || announced > SMALL_REST) {
+        if (leavesARest()) {
             return false;
         }
         request.handler(null);

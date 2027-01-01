@@ -16,11 +16,20 @@ public enum AlarmKind {
     /** A locked vault key of an older epoch is there, and no key change needs it. */
     OLD_KEY_LEFT,
 
-    /** A data key has an epoch whose vault key is gone. Its record cannot be opened. */
+    /**
+     * A data key does not open with the vault key of its epoch, or this vault key is gone. Its
+     * record cannot be opened, or the service could only just save it.
+     */
     OLD_ROW_UNREADABLE,
 
+    /** A key change cannot end, or it runs for more than 24 hours. The old vault key stays. */
+    KEY_CHANGE_STOPPED,
+
     /** The vault in memory has another epoch than the database, and no key change runs. */
-    VAULT_EPOCH_WRONG;
+    VAULT_EPOCH_WRONG,
+
+    /** A stored file does not open, or it has another size than its record says. */
+    OBJECT_CHANGED;
 
     @Override
     public String toString() {

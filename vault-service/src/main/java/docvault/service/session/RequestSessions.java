@@ -102,6 +102,16 @@ public class RequestSessions {
     }
 
     /**
+     * The same as a part of the transaction of an action. A vault that is not in memory counts as
+     * locked, so the caller asks {@link #openSession} before.
+     */
+    public boolean isOpen(Tx tx, RoutingContext context, Login login) {
+        return SessionName.sentBy(context, login)
+                .flatMap(name -> use(tx, name, IdleEnd.STAYS))
+                .orElse(false);
+    }
+
+    /**
      * When the session of this browser ends. Empty without a session that can use the vault. After
      * a restart the vault can still be missing in memory, and the next request that needs it opens
      * it. This one only reads, so it is right for a request that the page repeats by itself.

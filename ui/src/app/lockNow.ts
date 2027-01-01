@@ -18,14 +18,11 @@ import { meQuery, publicConfigQuery } from "./startQueries";
 const IDLE_SECONDS = 15 * 60;
 
 /**
- * The nearer one of both ends. The idle end that the page knows can be an old one, and the lock call can
- * count as an action of the user, also when its answer is lost.
+ * How long the vault can stay open after a call that failed: until the nearer one of both ends. The idle end
+ * that the page knows can be an old one, and the call can count as an action of the user, also when its
+ * answer is lost.
  */
-function endOf(
-  client: QueryClient,
-  totalEnd: string | undefined,
-): string | undefined {
-  if (totalEnd === undefined) return undefined;
+export function openUntil(client: QueryClient, totalEnd: string): string {
   const config = client.getQueryData(publicConfigQuery.queryKey);
   const seconds = config?.limits.idleSeconds ?? IDLE_SECONDS;
   const idleEnd = serverNow() + seconds * 1000;
@@ -69,7 +66,10 @@ export async function lockNow(
         state: "FAILED",
         scope,
         isSilent: fault.status === 0,
-        openUntil: scope === "ALL" ? undefined : endOf(client, totalEnd),
+        openUntil:
+          scope === "ALL" || totalEnd === undefined
+            ? undefined
+            : openUntil(client, totalEnd),
       },
     });
     tellTabs("locked");

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { codeKeys } from "../test/catalogueProblems";
 import { watchConsole } from "../test/watchConsole";
 import { ApiFault, type Method } from "./apiError";
-import { apiFetch, type CallOptions } from "./apiFetch";
+import { apiFetch, apiFile, type CallOptions } from "./apiFetch";
 import { registerReactions } from "./reactions";
 import { connectSession, type OpenPeriod } from "./sessionPort";
 
@@ -166,6 +166,53 @@ describe("the answer", () => {
   });
 });
 
+describe("a file", () => {
+  const PATH = "/api/documents/{documentId}/content";
+  const options = { ids: { documentId: "TEST" }, userAction: true };
+
+  it("comes as it is, whatever its type says", async () => {
+    server.mockResolvedValueOnce(
+      new Response("%PDF-1.4 TEST", {
+        headers: { "Content-Type": "application/octet-stream" },
+      }),
+    );
+    const file = await apiFile(PATH, options);
+    expect(await file.text()).toBe("%PDF-1.4 TEST");
+    const { address, headers } = sent();
+    expect(address).toBe("/api/documents/TEST/content");
+    expect(headers.get("X-Docvault-Activity")).toBe("user");
+  });
+
+  it("that ends too early is no file", async () => {
+    const broken = new Response("TEST");
+    vi.spyOn(broken, "blob").mockRejectedValue(new TypeError("CANARY-text"));
+    server.mockResolvedValueOnce(broken);
+    const fault: unknown = await apiFile(PATH, options).catch(
+      (error: unknown) => error,
+    );
+    expect(fault).toMatchObject({ status: 0, code: "network" });
+    expect(String(fault)).not.toContain("CANARY");
+  });
+
+  it("that the service refuses keeps the code", async () => {
+    server.mockResolvedValueOnce(problem(409, { code: "old_key_missing" }));
+    await expect(apiFile(PATH, options)).rejects.toMatchObject({
+      status: 409,
+      code: "old_key_missing",
+    });
+  });
+
+  it("of an old period is thrown away", async () => {
+    server.mockImplementationOnce(() => {
+      endPeriod();
+      return Promise.resolve(new Response("CANARY-file"));
+    });
+    await expect(apiFile(PATH, options)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  });
+});
+
 describe("an error", () => {
   it("has all facts of problem+json", async () => {
     const fields = [{ name: "limit", code: "too_large" }];
@@ -299,6 +346,23 @@ describe("the open period", () => {
     late.resolve(problem(423, { code: "vault_locked" }));
     await expect(call).rejects.toMatchObject({ name: "AbortError" });
     expect(clear).not.toHaveBeenCalled();
+    end();
+  });
+
+  it("leaves only the own code of the caller to the caller", async () => {
+    const clear = vi.fn();
+    const end = registerReactions({ clear, goTo: vi.fn() });
+    const options = { userAction: false, ownCode: "vault_locked" };
+    server.mockResolvedValueOnce(problem(423, { code: "vault_locked" }));
+    await expect(apiFetch("/api/me", options)).rejects.toMatchObject({
+      code: "vault_locked",
+    });
+    expect(clear).not.toHaveBeenCalled();
+    server.mockResolvedValueOnce(problem(401, { code: "login_required" }));
+    await expect(apiFetch("/api/me", options)).rejects.toMatchObject({
+      code: "login_required",
+    });
+    expect(clear).toHaveBeenCalledExactlyOnceWith("all");
     end();
   });
 

@@ -1,13 +1,15 @@
 // Checks the production build in dist/. Exit code 1: a check is red.
 //
-//   node scripts/checkBuild.ts   index.html has no inline code, and the app starts in each language
-//                                while Node refuses to make code from text, as the CSP does
+//   node scripts/checkBuild.ts   index.html has no inline code, no file asks for the start file again
+//                                or for a program with a link, and the app starts in each language while Node refuses to make code
+//                                from text, as the CSP does
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { inlineCode } from "./inlineCode.ts";
+import { loadsWithLink, preloadedFiles } from "./preloads.ts";
 
 const DIST = path.resolve(import.meta.dirname, "../dist");
 const NO_CODE_FROM_TEXT = "--disallow-code-generation-from-strings";
@@ -53,12 +55,21 @@ async function start(html: string, language: string): Promise<void> {
     .querySelector("script[type=module]")
     ?.getAttribute("src");
   if (source == null) fail("index.html starts no module");
+  // Else its fixed heading would count as the app.
+  if (document.querySelector(".start-help") === null) {
+    fail("index.html has no .start-help");
+  }
   await import(pathToFileURL(path.join(DIST, source)).href);
 
   const end = Date.now() + 10_000;
-  while (document.querySelector("h1") === null && Date.now() < end) {
+  // index.html has a heading too, for a start that does not come to its end.
+  const isStarted = (): boolean =>
+    document.querySelector(".start-help") === null &&
+    document.querySelector("h1") !== null;
+  while (!isStarted() && Date.now() < end) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
+  if (!isStarted()) fail(`the app draws nothing in ${language}`);
   const heading = document.querySelector("h1")?.textContent ?? "";
   if (heading === "" || heading === "app.name") {
     fail(`the start page in ${language} shows "${heading}"`);
@@ -70,6 +81,33 @@ async function start(html: string, language: string): Promise<void> {
   process.exit(0);
 }
 
+/** The start file runs already when another file loads. A second request for it is only cost. */
+function checkPreloads(html: string): void {
+  const start = new JSDOM(html).window.document
+    .querySelector("script[type=module]")
+    ?.getAttribute("src")
+    ?.replace(/^\//, "");
+  if (start == null) fail("index.html starts no module");
+  let lists = 0;
+  for (const name of readdirSync(path.join(DIST, "assets"))) {
+    if (!name.endsWith(".js")) continue;
+    const code = readFileSync(path.join(DIST, "assets", name), "utf8");
+    if (loadsWithLink(code)) {
+      fail(`${name} loads programs early with a link, see scripts/preloads.ts`);
+    }
+    const files = preloadedFiles(code);
+    if (files.length > 0) lists += 1;
+    if (files.includes(start)) {
+      fail(`${name} asks the browser to load the start file ${start} again`);
+    }
+  }
+  // Else a new form of the list would make this check blind.
+  if (lists === 0) fail("no file has a list of files to load early");
+  console.log(
+    `ok   build: ${String(lists)} lists of files to load early, none has the start file`,
+  );
+}
+
 const html = readFileSync(path.join(DIST, "index.html"), "utf8");
 const [language] = process.argv.slice(2);
 if (language !== undefined) {
@@ -78,6 +116,7 @@ if (language !== undefined) {
   const problems = inlineCode(html);
   if (problems.length > 0) fail(`index.html has ${problems.join(", ")}`);
   console.log("ok   build: index.html has no inline code");
+  checkPreloads(html);
   for (const each of LANGUAGES) {
     const run = spawnSync(
       process.execPath,
