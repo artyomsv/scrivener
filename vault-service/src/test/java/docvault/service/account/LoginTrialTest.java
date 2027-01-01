@@ -29,14 +29,12 @@ class LoginTrialTest {
     @Test
     void measuredAtTheEdge() throws Exception {
         Map<String, Integer> ends = new TreeMap<>();
-        long wait = 995_000_000;
+        long wait = 970_000_000;
         long shortest = Long.MAX_VALUE;
         long longest = 0;
         long last = System.nanoTime();
         String port = "";
-        long[] waits = java.util.stream.Stream.of(System.getProperty("trial.waits").split("_", -1)).mapToLong(Long::parseLong).toArray();
-        for (int i = 0; i < waits.length; i++) {
-            wait = waits[i] * 1_000_000;
+        for (int i = 0; i < 1_500; i++) {
             TestBrowser browser = TestBrowser.open();
             HttpResponse<String> login = browser.get("/api/auth/login");
             String target = login.headers().firstValue("Location").orElseThrow();
@@ -72,7 +70,7 @@ class LoginTrialTest {
             boolean isGood = back.headers().firstValue("Location").orElse("").endsWith("callback");
             String way = now.equals("none") ? "no request seen" : now.equals(port) ? "kept" : "new";
             ends.merge(
-                    String.format("%6d ms: ", waits[i]) + (isGood ? "good" : "refused " + log.codesOf("login_refused")) + ", " + way,
+                    (isGood ? "good" : "refused " + log.codesOf("login_refused")) + ", " + way,
                     1,
                     Integer::sum);
             if (i > 100) {
@@ -82,7 +80,7 @@ class LoginTrialTest {
             wait += isGood && way.equals("kept") ? STEP : -STEP;
             port = now;
         }
-        fail("MEASURED " + waits.length + " logins, waits of " + shortest / 1_000 + " to " + longest / 1_000
+        fail("MEASURED " + 1_500 + " logins, waits of " + shortest / 1_000 + " to " + longest / 1_000
                 + " us, ends " + ends);
     }
 
