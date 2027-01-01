@@ -56,24 +56,6 @@ class RestoredDeletionTest {
 
     private static final String VAULT = "SELECT id::text FROM vault.vault";
 
-    private static final String VAULT_COUNT = "SELECT count(*) FROM vault.vault WHERE id = '%s'";
-
-    /** What the command does with an entry of this user (docs/spec/02, section 14.3). */
-    private static final String FROM_THE_ENTRY =
-            """
-            UPDATE vault.app_user SET state = 'CLOSING' WHERE sub = '%1$s';
-            INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, state)
-            SELECT gen_random_uuid(), u.sub, v.id, 'ACCOUNT', 'RUNNING'
-              FROM vault.app_user u LEFT JOIN vault.vault v ON v.owner_sub = u.sub
-             WHERE u.sub = '%1$s'
-            """;
-
-    private static final String DELETED_LINES =
-            """
-            SELECT count(*) FROM audit.access_log
-             WHERE action = 'ACCOUNT_DELETED' AND log_user_id = '%s'
-            """;
-
     private static UnlockUsers users;
 
     private final AtomicInteger asked = new AtomicInteger();
@@ -154,7 +136,7 @@ class RestoredDeletionTest {
         runToTheEnd(sub);
 
         assertEquals(questions, asked.get());
-        assertEquals("1", database.ask(DELETED_LINES.formatted(logId)));
+        assertEquals("1", deletedLinesOf(logId));
     }
 
     /** In the live database, until no row names the user. Gives the entry in the delete list. */
@@ -183,16 +165,41 @@ class RestoredDeletionTest {
     private void assertTheEntryFindsTheAccount(JsonObject entry, List<String> vaultsInTheBackup)
             throws Exception {
         String vault = entry.getString("vaultId");
-        assertEquals("0", database.ask(VAULT_COUNT.formatted(vault)), "the backup is older");
+        assertEquals(
+                "0",
+                database.ask("SELECT count(*) FROM vault.vault WHERE id = '%s'".formatted(vault)),
+                "the backup is older");
         String sub = entry.getString("sub");
         assertNotNull(sub, "only the user ID finds the account");
         assertEquals(1, texts(restored, sub, LOG_ID).size());
         assertEquals(vaultsInTheBackup, texts(restored, sub, VAULT));
 
-        database.ask(FROM_THE_ENTRY.formatted(sub));
+        planFromTheEntry(sub);
         runToTheEnd(sub);
 
         assertEquals(1, asked.get());
+    }
+
+    /** What the command does with an entry of this user (docs/spec/02, section 14.3). */
+    private void planFromTheEntry(String sub) throws Exception {
+        database.ask(
+                """
+                UPDATE vault.app_user SET state = 'CLOSING' WHERE sub = '%1$s';
+                INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, state)
+                SELECT gen_random_uuid(), u.sub, v.id, 'ACCOUNT', 'RUNNING'
+                  FROM vault.app_user u LEFT JOIN vault.vault v ON v.owner_sub = u.sub
+                 WHERE u.sub = '%1$s'
+                """
+                        .formatted(sub));
+    }
+
+    private String deletedLinesOf(String logId) throws Exception {
+        return database.ask(
+                """
+                SELECT count(*) FROM audit.access_log
+                 WHERE action = 'ACCOUNT_DELETED' AND log_user_id = '%s'
+                """
+                        .formatted(logId));
     }
 
     /** The service works in the restored database, with an empty memory. */
