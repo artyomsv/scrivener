@@ -76,6 +76,7 @@ class KeycloakDeletedAccountTest {
         KeycloakBrowser browser = logIn("TEST-user-35");
         KeycloakBrowser other = logIn("TEST-user-36");
         String sub = startDeletion(browser);
+        KeycloakBrowser withOldCookies = browser.copy();
         assertEquals("NO_VAULT", appState(other));
 
         round.runToTheEnd(sub);
@@ -91,9 +92,9 @@ class KeycloakDeletedAccountTest {
         round.runToTheEnd(sub);
         clock.skip(Duration.ofMinutes(10));
         round.runToTheEnd(sub);
-        // The token of this browser has ended too.
+        // No task stops it now. Its token has ended, and Keycloak gives it no new one.
         Thread.sleep(TestKeycloak.TOKEN_LIFE.plusSeconds(1));
-        assertEquals("ANONYMOUS", appState(browser));
+        assertEquals("ANONYMOUS", appState(withOldCookies));
         assertEquals(Set.of(), UserRows.tablesWith(sub));
     }
 

@@ -97,7 +97,8 @@ class DeletedAccountKeysTest {
         account.assertKeysAreGone();
         assertEquals(List.of("CLOSING"), user.texts("SELECT state FROM vault.vault"));
         JsonObject entry = account.entry();
-        assertEquals(Set.of("vaultId", "targetType", "at"), entry.fieldNames());
+        assertEquals(Set.of("vaultId", "sub", "targetType", "at"), entry.fieldNames());
+        assertEquals(user.sub, entry.getString("sub"));
         assertEquals(user.vault().id().value().toString(), entry.getString("vaultId"));
         assertEquals("ACCOUNT", entry.getString("targetType"));
         assertRefused(409, "account_closing", browser.browser().get("/api/vault"));
@@ -220,9 +221,9 @@ class DeletedAccountKeysTest {
         assertRefused(409, "account_closing", desktop.browser().get("/api/vault"));
     }
 
-    /** Only the "sub" can find this account after a restore. */
+    /** RestoredDeletionTest says why the other entries have the "sub" too. */
     @Test
-    void theEntryOfAUserWithoutAVaultHasTheSub() throws Exception {
+    void theEntryOfAUserWithoutAVaultHasOnlyTheSub() throws Exception {
         String sub = users.users.add();
         answerOf(202, AccountCall.withAFreshLogin(sub).delete());
         users.connection.asUser(sub, tx -> DeletionRound.letPass(tx, ClosingAccount.WAIT));

@@ -2,6 +2,7 @@ package docvault.service.deletion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -226,6 +228,22 @@ class AccountEndTest {
     void anotherContentOfTheEntryKeepsTheTask(String content) {
         UUID task = atTheLastStep();
         accounts.deletions.list.after = () -> accounts.deletions.list.entries.put(task, content);
+
+        assertTheTaskStays();
+    }
+
+    /** An entry without one of them could miss the account after a restore. */
+    @ParameterizedTest
+    @ValueSource(strings = {"sub", "vaultId", "targetType", "at"})
+    void anEntryWithoutAFieldKeepsTheTask(String field) {
+        UUID task = atTheLastStep();
+        Map<UUID, String> entries = accounts.deletions.list.entries;
+        accounts.deletions.list.after =
+                () -> {
+                    JsonObject entry = new JsonObject(entries.get(task));
+                    assertNotNull(entry.remove(field), field);
+                    entries.put(task, entry.encode());
+                };
 
         assertTheTaskStays();
     }

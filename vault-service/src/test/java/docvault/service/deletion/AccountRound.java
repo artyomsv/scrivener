@@ -95,7 +95,30 @@ public class AccountRound {
         runIn(database, sub, closing, ChangeSink.NONE);
     }
 
+    /**
+     * Each call is one round of all steps in a restored database, always in the same process. This
+     * runs in the place of the call to Keycloak. The delete list is the same.
+     */
+    public Runnable roundsIn(Sql database, String sub, Runnable keycloak) {
+        AccountEnd end =
+                new AccountEnd(
+                        database,
+                        dao,
+                        _ -> keycloak.run(),
+                        users,
+                        storage::deleteList,
+                        ChangeSink.NONE,
+                        clock);
+        AccountSteps all = stepsIn(database, closing, ChangeSink.NONE, end);
+        return () -> run(database, sub, all);
+    }
+
     private void runIn(Sql database, String sub, VaultClosing closing, ChangeSink feeds) {
+        run(database, sub, stepsIn(database, closing, feeds, TestAccountEnd.none()));
+    }
+
+    private AccountSteps stepsIn(
+            Sql database, VaultClosing closing, ChangeSink feeds, AccountEnd end) {
         Vaults vaults = new Vaults(new VaultDao());
         FreeVault vault = new FreeVault(database, vaults, closing, new DeletionTaskDao());
         AccountStepDao dao = new AccountStepDao();
@@ -111,11 +134,7 @@ public class AccountRound {
                         new IdempotencyDao()::deleteMine,
                         feeds,
                         Duration.ofHours(1));
-        run(
-                database,
-                sub,
-                new AccountSteps(
-                        database, vault, closing, lock, dao, storage, data, TestAccountEnd.none()));
+        return new AccountSteps(database, vault, closing, lock, dao, storage, data, end);
     }
 
     /** With a task of this user that names any vault. No way to such a row is known. */

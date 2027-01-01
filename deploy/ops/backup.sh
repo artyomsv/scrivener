@@ -167,6 +167,8 @@ move_gone() {
     "$place/removed/${run:0:4}-${run:4:2}-${run:6:2}/" >/dev/null 2>&1 || fail move_failed
 }
 
+# docvault first: after a restore, a task at the step LOGIN means that the dump of keycloak has no such
+# login any more (docs/spec/02, section 14.2).
 send_dumps() {
   echo "run $run"
   send_dump docvault docvault_backup
