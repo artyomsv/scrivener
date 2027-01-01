@@ -14,23 +14,21 @@ import java.util.Optional;
  *
  * @param inputs which papers these are
  * @param field the short ID of the field with the amounts
- * @param number the short ID of the field that tells two papers of one issuer apart
  * @param question what a person must look at
  */
-record PaperSum(LineInputs inputs, String field, String number, Question question)
-        implements Formula {
+record PaperSum(LineInputs inputs, String field, Question question) implements Formula {
 
     /** Empty, or the key of a note. */
     interface Question {
         Optional<String> of(YearFacts facts, PaperValues papers);
     }
 
-    static PaperSum of(String line, String field, String number, Question question) {
-        return new PaperSum(LineInputs.of(Inputs2026.ALL, line), field, number, question);
+    static PaperSum of(String line, String field, Question question) {
+        return new PaperSum(LineInputs.of(Inputs2026.ALL, line), field, question);
     }
 
-    static PaperSum of(String line, String field, String number) {
-        return of(line, field, number, (facts, papers) -> Optional.empty());
+    static PaperSum of(String line, String field) {
+        return of(line, field, (facts, papers) -> Optional.empty());
     }
 
     @Override
@@ -60,7 +58,7 @@ record PaperSum(LineInputs inputs, String field, String number, Question questio
                 facts.documents().stream()
                         .filter(document -> amounts.stream().anyMatch(document.values()::contains))
                         .toList();
-        return SamePaper.isAmong(papers, number)
+        return SamePaper.isAmong(papers) || SamePaper.isAtAnotherLine(facts, papers, field)
                 ? Optional.of(GuideNotes.PAPER_TWICE)
                 : Optional.empty();
     }

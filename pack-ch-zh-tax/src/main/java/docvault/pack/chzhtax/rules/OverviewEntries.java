@@ -23,7 +23,7 @@ record OverviewEntries(String type, DocumentFact paper, List<List<ValueFact>> ea
             Set.of("bank_interest_statement", "debt_statement", "life_insurance_value");
 
     /** A debt has none, so nothing proves that two rows are two debts. */
-    private static final List<String> NUMBERS = List.of("account_last4", "start_year", "end_year");
+    static final List<String> NUMBERS = List.of("account_last4", "start_year", "end_year");
 
     /** Two persons can have it together, so their names prove nothing. */
     private static final Set<String> JOINT =

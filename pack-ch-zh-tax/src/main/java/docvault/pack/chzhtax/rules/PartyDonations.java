@@ -39,7 +39,7 @@ record PartyDonations(String lineId, RuleConstant couple, RuleConstant single) i
                                         steps.sum(amounts.stream().map(Operands::value).toList())),
                                 Operands.constant(limit))));
         boolean twice =
-                SamePaper.isAmong(papers, "date")
+                SamePaper.isAmong(papers)
                         || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "amount"));
         Optional<String> otherYear =
                 OtherYear.isAmong(papers, "date", facts.year())

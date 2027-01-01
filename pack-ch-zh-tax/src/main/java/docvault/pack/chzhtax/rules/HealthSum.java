@@ -84,7 +84,8 @@ record HealthSum(LineInputs inputs) implements Formula {
             return Optional.of(HealthTexts.REFUND_HIGHER);
         }
         boolean isTwice =
-                SamePaper.isAmong(papers, "invoice_number")
+                SamePaper.isAmong(papers)
+                        || SamePaper.isAtAnotherLine(facts, papers)
                         || papers.stream()
                                 .anyMatch(document -> SamePaper.isTwiceOn(document, field));
         if (isTwice) {

@@ -26,24 +26,29 @@ record PaidFormula(String lineId, Who who, String field) implements Formula {
         }
         Steps steps = new Steps();
         steps.roundedSum(paid);
+        return new Result(
+                steps.all(),
+                isMaybeTwice(data) ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty());
+    }
+
+    /**
+     * Also for line 264: it compares the same payments with their limit. Each certificate of one
+     * contract can show the ordinary payment, so the year of the gap proves nothing here.
+     */
+    boolean isMaybeTwice(ReturnFacts data) {
+        List<ValueFact> paid = data.values(who, Pillar3aPurchase.CERTIFICATE, field);
         List<DocumentFact> papers =
                 data.papers(Pillar3aPurchase.CERTIFICATE).stream()
                         .filter(document -> document.values().stream().anyMatch(paid::contains))
                         .toList();
-        boolean twice =
-                SamePaper.isAmong(papers, "contract_last4", "purchase_for_year")
-                        || papers.stream().anyMatch(this::isTwiceOn);
-        return new Result(
-                steps.all(), twice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty());
+        return SamePaper.isAmong(papers)
+                || SamePaper.isAtAnotherLine(data.facts(), papers, field)
+                || papers.stream().anyMatch(this::isTwiceOn);
     }
 
-    /** Two purchases on one paper are different if each of them has its own year. */
+    /** Two purchases on one paper are different if each of them has its own checked year. */
     private boolean isTwiceOn(DocumentFact paper) {
-        long years =
-                Paper.values(paper, "purchase_for_year").stream()
-                        .map(ValueFact::text)
-                        .distinct()
-                        .count();
+        long years = SamePaper.texts(paper, "purchase_for_year").stream().distinct().count();
         boolean own = field.equals("paid_purchase") && years == Paper.values(paper, field).size();
         return !own && SamePaper.isTwiceOn(paper, field);
     }
