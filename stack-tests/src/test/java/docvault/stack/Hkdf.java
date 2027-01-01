@@ -59,7 +59,10 @@ final class Hkdf {
         return hmac(hmac(new byte[0], input), last);
     }
 
-    /** No key here is longer than a block. */
+    /**
+     * The key is the empty salt or the 32 bytes of the first step, so it is never longer than a
+     * block. The input of any length is the text.
+     */
     private static byte[] hmac(byte[] key, byte[] text) {
         return sha256(pad(key, 0x5c), sha256(pad(key, 0x36), text));
     }

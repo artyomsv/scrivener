@@ -23,7 +23,10 @@ final class PlantedKey {
         forms.put("raw with a line end", joined(key, new byte[] {'\n'}));
         forms.put("raw after an envelope", joined(new byte[] {1, 1}, key));
         forms.put("raw before another key", joined(key, random(32)));
+        forms.put("raw at the start of 72 bytes", joined(key, random(40)));
+        forms.put("raw at the end of 5000 bytes", joined(random(4968), key));
         forms.put("key file", keyFile(key).getBytes(UTF_8));
+        longer(key).forEach((form, text) -> forms.put(form, text.getBytes(UTF_8)));
         Map.of(
                         "hexadecimal", hex,
                         "column with bytes", "\\x" + hex,
@@ -35,6 +38,23 @@ final class PlantedKey {
                         "Base64 in JSON", "{\"value\":\"" + base64 + "\"}")
                 .forEach((form, text) -> forms.put(form, text.getBytes(UTF_8)));
         return forms;
+    }
+
+    /** The key is a part of a value that is longer than two keys, or of an address. */
+    private static Map<String, String> longer(byte[] key) {
+        return Map.of(
+                "start of a column with 72 bytes",
+                "\\x" + HexFormat.of().formatHex(joined(key, random(40))),
+                "end of a column with 128 bytes",
+                "\\x" + HexFormat.of().formatHex(joined(random(96), key)),
+                "start of a secret with 128 bytes",
+                base64(joined(key, random(96))),
+                "end of Base64 with 1000 bytes",
+                "TEST=" + Base64.getEncoder().encodeToString(joined(random(968), key)),
+                "hexadecimal in an address",
+                "https://test/" + HexFormat.of().formatHex(key),
+                "Base64 in an address",
+                "https://test/" + base64(key) + "/test?test=1");
     }
 
     /** The form of OpenSSL: the key is inside of a longer value, on more than one line. */

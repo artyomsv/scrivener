@@ -92,8 +92,12 @@ class StolenCopyTest {
     @AfterAll
     static void nameTheKeys() throws IOException {
         List<String> lines = new ArrayList<>(List.of(cookie));
-        for (byte[] key :
-                List.of(CODE, OTHER_CODE, FilledVault.unlockKey(locked, "RECOVERY_KEY", CODE))) {
+        List<byte[]> keys = new ArrayList<>(List.of(CODE, OTHER_CODE));
+        for (String kind : VaultMaker.KINDS) {
+            keys.add(FilledVault.unlockKey(locked, kind, CODE));
+            keys.add(FilledVault.unlockKey(open, kind, OTHER_CODE));
+        }
+        for (byte[] key : keys) {
             lines.add(PlantedKey.base64(key));
             lines.add(Base64.getEncoder().encodeToString(key));
             lines.add(HexFormat.of().formatHex(key));

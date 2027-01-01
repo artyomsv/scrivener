@@ -36,20 +36,29 @@ code=0
 grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+"| [^>]*time="[0-9.]+")?' \
   "$results"/*.xml || code=1
 
-# T-CPY-02: no report holds a secret of the server or a key of the tests. It prints only names of files.
-with_key() { # folder
-  grep -rlaF -f <(printf '%s\n' "$keys") "$1"
+# T-CPY-02: no report of a test holds a file below "secrets" or a key of StolenCopyTest. It prints only names
+# of files. A file that cannot be read is no clean one.
+state_of() { # folder
+  local found=0
+  grep -rlaF -f <(printf '%s\n' "$keys") "$1" >&2 || found=$?
+  case $found in
+    0) echo "a key" ;;
+    1) echo "clean" ;;
+    *) echo "not read" ;;
+  esac
 }
 keys=$({ cat "$local/keys-of-the-tests" && find "$local/secrets" -type f -exec awk 1 {} +; } |
   grep -aE '.{16}' | grep -av '^-----')
 planted=$(mktemp -d)
 trap 'rm -rf "$planted"' EXIT
 printf 'TEST%sTEST' "${keys%%$'\n'*}" >"$planted/TEST"
-if [[ $(with_key "$planted") != "$planted/TEST" ]]; then
-  echo "FAIL the search for keys in the reports does not find a planted key" >&2
+reports=$(state_of "$results")
+if [[ $(state_of "$planted" 2>&1) != "$planted/TEST"$'\n'"a key" ||
+  $(state_of "$planted/missing" 2>/dev/null) != "not read" ]]; then
+  echo "FAIL the search for keys in the reports does not see a planted key or a missing folder" >&2
   code=1
-elif with_key "$results"; then
-  echo "FAIL a report holds a key or a secret" >&2
+elif [[ $reports != clean ]]; then
+  echo "FAIL the reports of the tests: $reports" >&2
   code=1
 else
   echo "ok   no report holds a key of $(wc -l <<<"$keys") lines, and a planted one is found"

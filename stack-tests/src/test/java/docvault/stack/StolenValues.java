@@ -15,8 +15,10 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * All values of 16 to 64 bytes in a stolen copy that could be a key: each text and each word of it,
- * as it is and after hexadecimal or Base64 decoding (part 10, section 7.2, step 4).
+ * All values of a stolen copy that could be a key or the input of one: each text and each word of
+ * it, as it is and after hexadecimal or Base64 decoding (part 10, section 7.2, step 4). A value has
+ * no largest size, because HKDF makes a key of each size. A key in the middle of a longer value is
+ * found only in a key file.
  */
 final class StolenValues {
 
@@ -24,12 +26,13 @@ final class StolenValues {
 
     private static final int KEY = 32;
 
-    private static final int LONGEST = 64;
-
     private static final Pattern NO_WORD = Pattern.compile("[^A-Za-z0-9+/=_-]+");
 
     /** In a line "NAME=value" the value begins after this sign, and Base64 can end with it. */
     private static final Pattern NAME_OR_END = Pattern.compile("=+");
+
+    /** Base64 can hold a slash, and in an address or a path it ends a word. */
+    private static final Pattern NAME_OR_PATH = Pattern.compile("[=/]+");
 
     private static final Pattern NO_HEX = Pattern.compile("[-_:]|^\\\\x");
 
@@ -60,14 +63,11 @@ final class StolenValues {
                 .forEach(word -> {
                     addForms(word);
                     NAME_OR_END.splitAsStream(word).forEach(this::addForms);
+                    NAME_OR_PATH.splitAsStream(word).forEach(this::addForms);
                 });
     }
 
     private void addForms(String text) {
-        // A longer text is no key in any form, and its words come on their own.
-        if (text.length() > 4 * LONGEST) {
-            return;
-        }
         addValue(text.getBytes(ISO_8859_1));
         String hex = NO_HEX.matcher(text.toLowerCase(Locale.ROOT)).replaceAll("");
         if (hex.length() % 2 == 0 && hex.chars().allMatch(HexFormat::isHexDigit)) {
@@ -94,7 +94,7 @@ final class StolenValues {
 
     /** A key can also stand at the start or at the end of a longer value. */
     private void addValue(byte[] value) {
-        if (value.length < SHORTEST || value.length > LONGEST) {
+        if (value.length < SHORTEST) {
             return;
         }
         values.add(ByteBuffer.wrap(value));
