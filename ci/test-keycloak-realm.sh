@@ -340,7 +340,7 @@ test_logout() {
       | map(if . then "yes" else "no" end) | join(" ")')"
   same "logout: Keycloak sends the browser back to the app" "302 $app/" "$(log_out)"
   same "logout: only this cookie of Keycloak stays" "AUTH_SESSION_ID until the browser closes" "$(cookies)"
-  # Since 26.8 it is mostly a new random ID. test_open_login_page has the two ways to keep the old one.
+  # Since 26.8 it is mostly a new random ID. test_more_login_pages has the two ways to keep the old one.
   same "logout: it holds an ID, and not the one of the ended login" "yes yes no" "$(compare_ids)"
   same "logout: it opens nothing" "form for the password" "$(keep=yes login_page "${pkce[@]}")"
   # Our theme hides this choice (part 09, section 11.3). It shows that the search for cookies can find a language.
@@ -349,27 +349,34 @@ test_logout() {
     "$(grep -q 'KEYCLOAK_LOCALE until the browser closes' <<<"$(cookies)" && echo yes || echo no)"
 }
 
-# When another login page of this browser is still open at Keycloak, the logout keeps the ID of the ended
-# login in the cookie. So the privacy page does not promise a new one, only that the ID opens nothing.
-test_open_login_page() {
-  local pkce=(-d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256)
-  same "logout: two more people" "201 201" \
-    "$(make_user TEST-user-4 "$work/secrets/password") $(make_user TEST-user-5 "$work/secrets/password")"
+# What the logout leaves when the browser had more than one login page. KC_RESTART is an encrypted cookie that
+# describes a login page. The ID is still the one of the ended login when Keycloak still holds another login
+# page of this browser. So the privacy page names both, and promises only that they open nothing.
+test_more_login_pages() {
+  local pkce=(-d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256) name
+  for name in 4 5 6; do
+    same "logout: person $name is there" 201 "$(make_user "TEST-user-$name" "$work/secrets/password")"
+  done
   # As with "back" and "Log in" again. Keycloak keeps the first page for one minute after the login.
   same "logout: a person who opened the login page twice is logged in" "code for the app" "$(again=yes log_in test-user-4)"
-  old_id_stays "after two login pages"
+  after_logout "after two login pages" "yes yes yes"
   # As the app asks for a fresh login (part 01, section 12.1), and the person leaves this page.
   same "logout: another person is logged in" "code for the app" "$(log_in test-user-5)"
   same "logout: the app asks this person for the password again" "form for the password" \
     "$(keep=yes login_page "${pkce[@]}" -d prompt=login)"
-  old_id_stays "after an unused fresh login"
+  after_logout "after an unused fresh login" "yes yes yes"
+  # As "Log in" when only the login of the app has ended. Keycloak then asks for nothing.
+  same "logout: a third person is logged in" "code for the app" "$(log_in test-user-6)"
+  same "logout: this person logs in again without a password" "code for the app" "$(keep=yes login_page "${pkce[@]}")"
+  after_logout "after a login without a password" "yes yes no"
 }
 
-old_id_stays() { # words for the titles
+after_logout() { # words for the titles, what compare_ids must print
   same "logout $1: Keycloak sends the browser back to the app" "302 $app/" "$(log_out)"
-  same "logout $1: only this cookie of Keycloak stays" "AUTH_SESSION_ID until the browser closes" "$(cookies)"
-  same "logout $1: it holds the ID of the ended login" "yes yes yes" "$(compare_ids)"
-  same "logout $1: it opens nothing" "form for the password" "$(keep=yes login_page "${pkce[@]}")"
+  same "logout $1: only these two cookies of Keycloak stay" \
+    "AUTH_SESSION_ID until the browser closes,KC_RESTART until the browser closes" "$(cookies)"
+  same "logout $1: an ID of the ended login or a new one" "$2" "$(compare_ids)"
+  same "logout $1: they open nothing" "form for the password" "$(keep=yes login_page "${pkce[@]}")"
 }
 
 # Our page for the second factor stands in the place of this one. When Keycloak changes its page, read
@@ -562,8 +569,11 @@ plant_theme() {
     "Keycloak stores the number, the time and the address of the wrong passwords" \
     "logout: it holds an ID, and not the one of the ended login" \
     "logout: it opens nothing" \
-    "logout after two login pages: it opens nothing" \
-    "logout after an unused fresh login: it opens nothing" \
+    "logout after two login pages: they open nothing" \
+    "logout after an unused fresh login: they open nothing" \
+    "logout after a login without a password: only these two cookies of Keycloak stay" \
+    "logout after a login without a password: an ID of the ended login or a new one" \
+    "logout after a login without a password: they open nothing" \
     "login: the realm has no action that stores a language for the person" \
     "Keycloak stores the address, the times, the browser, the system and the device of an open login"
 }
@@ -582,7 +592,7 @@ if [[ $started == yes ]]; then
   test_tokens
   test_login
   test_logout
-  test_open_login_page
+  test_more_login_pages
   test_theme
   test_older_realm
   test_accounts_right
