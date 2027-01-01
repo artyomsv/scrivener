@@ -1306,8 +1306,8 @@ Made in `vault-service`. Counting per user happens in memory. The metric and the
 | `session_mismatch` | Vault cookie with another `sub` or `sid` |
 | `session_row_damaged` | The right cookie does not open `locked_vault_key` of its session row, and the epoch is not old (01, section 11.3) |
 | `old_key_left` | A row of `vault.old_vault_key` is there, and no key change needs it |
-| `old_row_unreadable` | A data key does not open with the vault key of its epoch. At an unlock: this vault key is gone or never was. Once for each unlock. During a key change: no key opens the row, or its epoch was a wrong one and the service has saved it. One line for each row, with `dataKeyId` and `recordType`, max 500 lines in a run, then one line with the `count` of the others. The access log gets one line for each step |
-| `key_change_stopped` | A key change cannot end, so the old vault key stays. Or it runs for more than 24 hours and did not stop in the last 24 hours. Once for each unlock (01, section 16.1) |
+| `old_row_unreadable` | A data key does not open with the vault key of its epoch. At an unlock: this vault key is gone or never was. Once for each unlock. During a key change: no key opens the row, or its epoch was a wrong one and the service has saved it. One line for each row, with `dataKeyId` and `recordType`, max 500 lines in a run, then one line for each step with the `count` of the others. The access log gets one line for each step. The key change in the set-up does the same in its one step |
+| `key_change_stopped` | A key change cannot end, so the old vault key stays. Or it runs for more than 24 hours and did not stop in the last 24 hours. Once for each unlock, also when both are true (01, section 16.1) |
 | `vault_epoch_wrong` | The vault in memory has another epoch than the database, no key change runs, and the vault is not `CLOSING` |
 | `corpus_signature_wrong` | A release or source version does not match its signature |
 | `object_changed` | A stored file does not open or has another size than its record says, or a page image does not match the hash in its page set (05, section 4) |
