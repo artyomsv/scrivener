@@ -50,6 +50,9 @@ class MeasureKeyChangeTest {
     @Inject OpenVaults vaults;
     @Inject TestKeyChange work;
 
+    private static final List<String> slow =
+            java.util.Collections.synchronizedList(new ArrayList<>());
+
     private final StringBuilder report = new StringBuilder();
 
     @AfterEach
@@ -61,14 +64,9 @@ class MeasureKeyChangeTest {
     void measure() throws Exception {
         try (KeyChangeUsers users = new KeyChangeUsers();
                 OneConnection other = new OneConnection()) {
-            for (int rows : new int[] {100, 10_000, 200_000}) {
+            for (int rows : new int[] {200_000}) {
                 one(users, other, rows, "index of now");
             }
-            Superuser.ask(
-                    "CREATE INDEX trial_ix ON vault.data_key (vault_id, epoch, id);"
-                            + " DROP INDEX vault.data_key_epoch_ix");
-            one(users, other, 200_000, "index with id");
-            one(users, other, 10_000, "index with id");
         }
         fail("MEASURED\n" + report);
     }
@@ -118,6 +116,14 @@ class MeasureKeyChangeTest {
             person.get();
             report.append("state ").append(TestKeyChange.state(user)).append(" total ms ");
             report.append(total).append('\n');
+            report.append("slow waits ").append(slow).append('\n');
+            lines.stream()
+                    .filter(line -> line.containsKey("durationMs"))
+                    .filter(line ->
+                            line.getInteger("count") == 0
+                                    || line.getLong("durationMs") > 150
+                                    || "end".equals(line.getString("step")))
+                    .forEach(line -> report.append(line.encode()).append('\n'));
             for (String step : List.of("batch", "round", "look", "end")) {
                 steps(lines, step);
             }
@@ -133,7 +139,14 @@ class MeasureKeyChangeTest {
         while (!end.get()) {
             long start = System.nanoTime();
             other.asUser(sub, tx -> new VaultDao().lockMyRow(tx).isPresent());
-            waits.add((System.nanoTime() - start) / 1_000_000);
+            long took = (System.nanoTime() - start) / 1_000_000;
+            waits.add(took);
+            if (took > 300) {
+                slow.add(
+                        java.time.Instant.ofEpochMilli(System.currentTimeMillis() - took)
+                                + " "
+                                + took);
+            }
             Thread.sleep(7);
         }
         return true;

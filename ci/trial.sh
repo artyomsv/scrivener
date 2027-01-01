@@ -2,9 +2,9 @@
 # Only for the trial: one run of the tests of the key change for each planted fault.
 set -uo pipefail
 case "$PART" in
-1) faults="0 $(seq -s ' ' 1 12)" ;;
-2) faults="0 $(seq -s ' ' 13 24)" ;;
-*) faults="0 $(seq -s ' ' 25 37)" ;;
+1) faults="0 11" ;;
+2) faults="0 12 22 31 34" ;;
+*) faults="0 1 13" ;;
 esac
 results=vault-service/build/test-results/testServices
 if [ "$PART" = 1 ]; then

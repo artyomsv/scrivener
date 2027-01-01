@@ -63,6 +63,9 @@ class KeyChangeBesideTest {
                           ORDER BY id LIMIT 1)
             """;
 
+    /** It fails when the batch has one of them: then PostgreSQL would have to stop one. */
+    private static final String ALL_KEYS = "SELECT id FROM vault.data_key FOR UPDATE NOWAIT";
+
     private static KeyChangeUsers users;
 
     @Inject OpenVaults vaults;
@@ -126,6 +129,7 @@ class KeyChangeBesideTest {
                             batch.set(thread.submit(() -> TestKeyChange.step(worker, vault)));
                             waitUntilOneWaits();
                         }
+                        assertEquals(5, tx.list(ALL_KEYS, Binder.NONE, row -> 1).size());
                         return changeOne(tx, write);
                     });
             batch.get().get(LONG_SECONDS, TimeUnit.SECONDS);
