@@ -155,8 +155,9 @@ final class OverviewTwice {
     /** Two numbers that nobody could read are not the same one. */
     private static List<String> read(Found one, String field) {
         return Paper.values(one.paper(), field).stream()
+                .filter(value ->
+                        StepCheck.areChecked(List.of(value)) || SamePaper.text(value).isEmpty())
                 .map(SamePaper::text)
-                .filter(text -> !text.isEmpty())
                 .toList();
     }
 

@@ -36,6 +36,9 @@ final class OverviewNeed {
             OverviewList list = OverviewList.of(part.type(), paper);
             return part.fields().stream().mapToInt(list::missing).sum();
         }
+        if (!Set.of("childcare_statement", STATEMENT).contains(part.type())) {
+            return isMissing(part, paper) ? 1 : 0;
+        }
         return perPerson(part, paper).stream().anyMatch(own -> isMissing(part, own)) ? 1 : 0;
     }
 
@@ -55,9 +58,9 @@ final class OverviewNeed {
      * no doubt: the others are on another paper.
      */
     static boolean isOneSideMissing(Part part, Less less, DocumentFact paper) {
-        boolean hasAmount = hasAmount(part, paper);
-        return perPerson(part, paper).stream()
-                .anyMatch(own -> isLessMissing(less, own) || (hasAmount && !hasAmount(part, own)));
+        long persons = perPerson(part, paper).stream().filter(own -> hasAmount(part, own)).count();
+        return isLessMissing(less, paper)
+                || (less.isNeeded() && Paper.values(paper, less.field()).size() < persons);
     }
 
     private static boolean isLessMissing(Less less, DocumentFact paper) {
@@ -76,7 +79,7 @@ final class OverviewNeed {
                         .filter(value -> value.type() == ValueType.MONEY)
                         .map(value -> owner(paper, value))
                         .collect(Collectors.toSet());
-        return persons.isEmpty() || part.type().equals(STATEMENT)
+        return persons.isEmpty()
                 ? List.of(paper)
                 : persons.stream().map(person -> only(person, paper)).toList();
     }

@@ -50,15 +50,19 @@ record OverviewList(DocumentFact paper, List<List<ValueFact>> rows) {
                         .toList();
         Map<List<Object>, List<ValueFact>> byRow =
                 values.stream().collect(Collectors.groupingBy(value -> line(paper, value)));
+        byRow.values()
+                .removeIf(row ->
+                        row.stream()
+                                .noneMatch(value ->
+                                        isOneOf(value, AMOUNTS.get(type))
+                                                || isOneOf(value, List.of(ACCOUNT, "start_year"))));
         return new OverviewList(
                 paper, byRow.isEmpty() ? List.of(List.of()) : List.copyOf(byRow.values()));
     }
 
     /** Without a row, the debt of one person and the interest of another are two debts. */
     private static List<Object> line(DocumentFact paper, ValueFact value) {
-        return value.row().isPresent()
-                ? List.of(value.row())
-                : List.of(value.row(), value.personId().or(paper::personId));
+        return value.row().isPresent() ? List.of(value.row()) : List.of(value.row());
     }
 
     /** How many entries of the paper have no value for this amount. */
@@ -74,7 +78,8 @@ record OverviewList(DocumentFact paper, List<List<ValueFact>> rows) {
     boolean isNumbered(String field) {
         List<ValueFact> numbers = Paper.values(paper, field);
         boolean isInRows = numbers.stream().anyMatch(number -> number.row().isPresent());
-        return StepCheck.areChecked(numbers)
+        return !field.equals("end_year")
+                && StepCheck.areChecked(numbers)
                 && different(numbers) >= size()
                 && (!isInRows || rows.stream().allMatch(row -> count(row, field) >= entries(row)));
     }
@@ -110,6 +115,7 @@ record OverviewList(DocumentFact paper, List<List<ValueFact>> rows) {
     private int withoutAmount() {
         int found =
                 paper.values().stream()
+                        .filter(value -> isOneOf(value, List.of(ACCOUNT, "start_year")))
                         .filter(value ->
                                 AMOUNTS.values().stream()
                                         .noneMatch(amounts -> isOneOf(value, amounts)))
