@@ -9,9 +9,9 @@ import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
 import docvault.pack.api.ValueFact;
 import docvault.pack.api.ValueType;
-import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
 /**
  * T-PAC-04: an equal number keeps two papers open, whatever else is different on them, and only two
