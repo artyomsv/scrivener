@@ -19,9 +19,16 @@ export interface VaultQuestion {
   stop: () => void;
 }
 
-/** In the set-up the state is the same without a session, and only the end times tell it. */
-export function hasSession(user: Me): boolean {
-  return ["OPEN", "SETUP"].includes(user.appState) && endOf(user) !== undefined;
+/**
+ * In the set-up the state is the same without a session, and only the end times tell it.
+ *
+ * @param isInSetUp the page that asks is in the set-up. For a page that was open, "SETUP" is the vault of another
+ *     person, who has logged in since then
+ */
+export function hasSession(user: Me, isInSetUp: boolean): boolean {
+  const isMine =
+    user.appState === "OPEN" || (isInSetUp && user.appState === "SETUP");
+  return isMine && endOf(user) !== undefined;
 }
 
 /**

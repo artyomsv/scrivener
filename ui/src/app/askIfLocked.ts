@@ -28,7 +28,7 @@ export function askIfLocked(
   }
 
   const question = askForVault((user) => {
-    if (user !== undefined && hasSession(user)) keepEnds(client, user);
+    if (user !== undefined && hasSession(user, true)) keepEnds(client, user);
     // After "login_required", the page knows no user.
     else if (userOf(client) !== undefined) {
       lockPage(client, "TIMED_OUT");
