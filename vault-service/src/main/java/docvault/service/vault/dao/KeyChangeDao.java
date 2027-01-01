@@ -107,7 +107,7 @@ public class KeyChangeDao {
     /** Adds a key change in the state KEY_CHANGED. The database refuses a second running one. */
     public void start(Tx tx, VaultRef vault, KeyChangeKind kind, long totalRows) {
         tx.update(
-                START,
+                docvault.service.log.Trial.is(8) ? START.replace("k.epoch < c.new_epoch - 1", "k.epoch < -5") : START,
                 statement -> {
                     statement.setObject(1, vault.id().value());
                     statement.setInt(2, vault.epoch());
@@ -176,7 +176,7 @@ public class KeyChangeDao {
      */
     public boolean deleteOldKey(Tx tx, VaultRef vault, int most) {
         return tx.update(
-                        DELETE_OLD_KEY,
+                        docvault.service.log.Trial.is(2) || docvault.service.log.Trial.is(4) ? DELETE_OLD_KEY.replace("k.epoch <> o.new_epoch", "k.epoch = o.new_epoch - 1") : DELETE_OLD_KEY,
                         statement -> {
                             change(vault).bind(statement);
                             statement.setInt(3, most);
@@ -187,7 +187,7 @@ public class KeyChangeDao {
     /** The RELOCK that has made the epoch of the vault. Empty after its end. */
     public Optional<RunningRelock> running(Tx tx, VaultRef vault) {
         return tx.one(
-                RUNNING,
+                docvault.service.log.Trial.is(10) ? RUNNING.replace("greatest(started_at, stopped_at) <", "stopped_at IS NULL AND started_at <") : RUNNING,
                 change(vault),
                 row ->
                         new RunningRelock(

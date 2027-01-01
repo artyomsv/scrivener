@@ -137,12 +137,15 @@ class KeyChangeEnd {
             VaultRef vault, List<LockedDataKey> bad, long lostRows) {
         List<LockedDataKey> others =
                 bad.stream().filter(row -> row.epoch() >= vault.epoch() - 1).toList();
-        return bad.size() - others.size() <= lostRows ? others : bad;
+        if (docvault.service.log.Trial.is(6)) {
+            return bad;
+        }
+        return docvault.service.log.Trial.is(7) || bad.size() - others.size() <= lostRows ? others : bad;
     }
 
     private void finish(Tx tx, VaultRef vault, Treated treated) {
         int badOthers =
-                (int) treated.bad().stream().filter(row -> row.epoch() != vault.epoch()).count();
+                (int) treated.bad().stream().filter(row -> docvault.service.log.Trial.is(11) ? row.epoch() < vault.epoch() : row.epoch() != vault.epoch()).count();
         if (!changes.deleteOldKey(tx, vault, badOthers)) {
             throw new KeyChangeStop(KeyChangeStop.Reason.ROWS_LEFT);
         }

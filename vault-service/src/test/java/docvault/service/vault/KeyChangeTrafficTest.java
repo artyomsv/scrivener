@@ -60,7 +60,7 @@ class KeyChangeTrafficTest {
     private static final int YEARS = 600;
 
     /** So the batches take longer than all requests. */
-    private static final int SMALL = 1;
+    private static final int SMALL = docvault.service.log.Trial.is(13) ? 500 : 1;
 
     private static final int MOST_TRIES = 200;
 

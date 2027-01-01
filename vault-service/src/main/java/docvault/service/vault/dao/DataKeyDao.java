@@ -134,7 +134,7 @@ public class DataKeyDao {
      * @param after the last row of the part before, or {@link #FIRST}
      */
     public List<LockedDataKey> lockOthers(Tx tx, VaultRef vault, UUID after, int most) {
-        return part(tx, LOCK_OTHERS, vault, after, most);
+        return part(tx, docvault.service.log.Trial.is(1) || docvault.service.log.Trial.is(2) || docvault.service.log.Trial.is(3) && most == 501 ? LOCK_OLD.replace("? - 1", "? - 1") : LOCK_OTHERS, vault, after, most);
     }
 
     /** The next keys with the epoch of the vault. */
@@ -190,7 +190,7 @@ public class DataKeyDao {
                         statement -> {
                             statement.setObject(1, vault.id().value());
                             statement.setInt(2, lowest);
-                            statement.setInt(3, vault.epoch());
+                            statement.setInt(3, docvault.service.log.Trial.is(9) ? Integer.MAX_VALUE : vault.epoch());
                         },
                         row -> row.getBoolean(1))
                 .orElseThrow();

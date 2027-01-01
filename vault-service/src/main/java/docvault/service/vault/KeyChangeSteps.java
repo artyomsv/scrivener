@@ -81,6 +81,9 @@ class KeyChangeSteps {
     }
 
     private KeyChangeStep batch(Tx tx, VaultRef vault, OpenVault open, KeyChangeMemory memory) {
+        if (docvault.service.log.Trial.is(12)) {
+            dataKeys.lockOthers(tx, vault, memory.place, memory.size);
+        }
         RunningRelock running = guard.lock(tx, vault, open);
         List<LockedDataKey> group = dataKeys.lockOthers(tx, vault, memory.place, memory.size);
         if (group.isEmpty()) {

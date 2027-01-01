@@ -88,7 +88,7 @@ class RelockRows {
         int before = open.epoch() - 1;
         int first = row.epoch() == before ? before : open.epoch();
         int second = row.epoch() == before ? open.epoch() : before;
-        for (int epoch : new int[] {first, second}) {
+        for (int epoch : docvault.service.log.Trial.is(5) ? new int[] {row.epoch(), row.epoch() == open.epoch() ? before : open.epoch()} : new int[] {first, second}) {
             LockedDataKey source = new LockedDataKey(row.id(), row.name(), epoch, row.lockedKey());
             try (KeyBytes key = open.openDataKey(source)) {
                 boolean isGood = epoch == open.epoch() && row.epoch() == epoch;

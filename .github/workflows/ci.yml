@@ -325,7 +325,7 @@ jobs:
       part-2: ${{ steps.classes.outputs.part-2 }}
       part-3: ${{ steps.classes.outputs.part-3 }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -337,7 +337,7 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           TASK: ${{ matrix.task }}
-        run: ./gradlew "$TASK" -PservicesPart="$PART" --console=plain
+        run: ci/trial.sh
       - name: Show the tests that ran
         if: ${{ !cancelled() }}
         run: grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+")?' ./*/build/test-results/testServices/*.xml
