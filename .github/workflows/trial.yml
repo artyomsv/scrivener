@@ -1,0 +1,79 @@
+name: Trial
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: trial-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  late:
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [master, repaired]
+        browser: [chromium-headless-shell, chromium, firefox, webkit]
+        include:
+          - code: master
+            commit: 63a548efdb04ff597bc94c3d98955bea48ef9dce016c5298ce1d1d9730f636b6
+          - code: repaired
+            commit: 4d6660f9b5fea512a4aab2a765e72e551e596ad2bc8cec1e27e541a3a0b74b3c
+          - browser: chromium-headless-shell
+            project: pr
+          - browser: chromium
+            project: full-chromium
+          - browser: firefox
+            project: full-firefox
+          - browser: webkit
+            project: full-webkit
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 80
+    env:
+      E2E_BROWSER: ${{ matrix.browser }}
+      PROJECT: ${{ matrix.project }}
+      TRIAL: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: $/.github/actions/setup-java
+      - uses: $/.github/actions/setup-node
+      - name: Build
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
+      - name: Browser packages
+        run: |
+          cd e2e
+          npm ci --ignore-scripts --no-audit --no-fund
+          if [[ $E2E_BROWSER != chromium* ]]; then node node_modules/@playwright/test/cli.js install-deps "$E2E_BROWSER"; fi
+      - name: Start the stack
+        run: ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+      - name: The tests of the focus
+        run: |
+          git rev-parse HEAD
+          for file in TestLate documentsAxe; do
+            git show "$TRIAL:e2e/tests/documents/$file.spec.ts" >"e2e/tests/documents/$file.spec.ts"
+          done
+          ca=$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt
+          run() { # name, workers, times, file, pattern
+            ci/browser-tests.sh "$ca" --project "$PROJECT" --reporter line --workers "$2" --repeat-each "$3" \
+              "tests/documents/$4.spec.ts" -g "$5" >"$RUNNER_TEMP/out" 2>&1 || true
+            echo "== $1: $5"
+            { grep -aE '^ +[0-9]+ (passed|failed|flaky|did not run)|Error: |^ +> +[0-9]+ \|' "$RUNNER_TEMP/out" || true; } |
+              sed 's/ (.*//' | sort | uniq -c
+          }
+          all() { # name, workers
+            run "$1" "$2" 20 documentsAxe "is stored while the focus is on its button Cancel"
+            run "$1" "$2" 200 TestLate "late: the upload panel"
+            run "$1" "$2" 200 documentsAxe "the upload panel works with the keyboard only"
+          }
+          all quiet 1
+          for _ in 1 2 3 4 5 6 7 8; do (while :; do :; done) & done
+          all busy 4
+          kill $(jobs -p) || true
