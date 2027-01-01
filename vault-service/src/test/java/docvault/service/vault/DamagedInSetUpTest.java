@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import docvault.arch.Covers;
 import docvault.service.db.ForeignChange;
 import docvault.service.db.PoolSettings;
+import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
@@ -18,6 +19,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -54,6 +56,8 @@ class DamagedInSetUpTest {
                SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)
              WHERE record_type = 'vault'
             """;
+
+    private static final String ALARM = "old_row_unreadable";
 
     private static UnlockUsers users;
 
@@ -99,11 +103,13 @@ class DamagedInSetUpTest {
         assertFalse(code.containsKey("contentDamaged"));
     }
 
-    @Test
-    void aLabelOfANewerBuildStopsItAndStays() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 3})
+    void aLabelOfANewerBuildStopsItAndStays(int epoch) throws Exception {
         ReplaceCall call = ReplaceCall.setUp(users);
         String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
         call.user().change(NEWER_KEY);
+        setEpochOfTheLabel(call, epoch);
         List<String> before = call.state();
 
         assertRefused(500, "internal_error", call.replace(check));
@@ -111,30 +117,112 @@ class DamagedInSetUpTest {
         assertEquals(before, call.state());
     }
 
-    /** Its key is older than the one of the vault, so the operator can perhaps still save it. */
+    private static void setEpochOfTheLabel(ReplaceCall call, int epoch) throws Exception {
+        ForeignChange.make(
+                "UPDATE vault.data_key SET epoch = %d WHERE record_id = '%s'"
+                        .formatted(epoch, call.code()));
+    }
+
+    /** Its key is older than the one of the vault, so nobody writes over it. */
     @Test
-    void aLabelThatWaitsForTheOperatorKeepsItsKey() throws Exception {
+    void aLostLabelOfAnOlderEpochKeepsItsKeyAndIsAnAlarm() throws Exception {
         ReplaceCall call = ReplaceCall.setUp(users);
         User user = call.user();
-        ForeignChange.make(
-                "UPDATE vault.data_key SET epoch = 0 WHERE record_id = '" + call.code() + "'");
+        String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
+        user.change(MethodContentTest.BROKEN_KEY.formatted(CODE));
+        setEpochOfTheLabel(call, 0);
         List<String> before = user.texts(LABEL_KEY);
         assertEquals(1, before.size());
 
-        made(call.replace(call.check(CheckPurpose.REPLACE_RECOVERY_KEY)));
+        assertEquals(List.of(ALARM), alarmsOf(call, check));
 
         assertEquals(before, user.texts(LABEL_KEY));
+        assertEquals(List.of("2 RELOCK DONE 0 0"), user.texts(ReplaceCall.CHANGES));
         assertEquals(true, KeyChangeUsers.method(user, CODE).getBoolean("oldKeyMissing"));
     }
 
+    /** The alarms of a new recovery key that works. */
+    private static List<String> alarmsOf(ReplaceCall call, String check) {
+        int before = accessAlarms(call);
+        List<JsonObject> lines =
+                LogLines.ofRequests(() -> made(UnlockUsers.done(() -> call.replace(check))));
+        List<String> alarms = TestKeyChange.codesOf("security_alarm", lines);
+        assertEquals(before + (alarms.isEmpty() ? 0 : 1), accessAlarms(call));
+        return alarms;
+    }
+
+    private static int accessAlarms(ReplaceCall call) {
+        return Collections.frequency(call.user().accessLog(), "SECURITY_ALARM");
+    }
+
+    /** No vault key had this epoch yet. Without its data key the label can be written again. */
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3})
+    void aLostLabelOfALaterEpochIsAnAlarmAndCanBeWrittenAgain(int epoch) throws Exception {
+        ReplaceCall call = ReplaceCall.setUp(users);
+        User user = call.user();
+        String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
+        user.change(MethodContentTest.BROKEN_KEY.formatted(CODE));
+        setEpochOfTheLabel(call, epoch);
+
+        assertEquals(List.of(ALARM), alarmsOf(call, check));
+
+        assertEquals(true, KeyChangeUsers.method(user, CODE).getBoolean("contentDamaged"));
+        ReplaceCall.assertDone(KeyChangeUsers.name(user, call.code(), "TEST-again"));
+        assertEquals("TEST-again", KeyChangeUsers.method(user, CODE).getString("label"));
+    }
+
+    /** Only the vault key of before opens it, and this key goes now. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2, 3})
+    void aWholeLabelWithAForeignEpochIsSaved(int epoch) throws Exception {
+        ReplaceCall call = ReplaceCall.setUp(users);
+        User user = call.user();
+        String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
+        setEpochOfTheLabel(call, epoch);
+
+        assertEquals(List.of(ALARM), alarmsOf(call, check));
+
+        assertEquals(List.of("2 RELOCK DONE 1 1"), user.texts(ReplaceCall.CHANGES));
+        assertEquals(ReplaceCall.CODE_LABEL, KeyChangeUsers.method(user, CODE).getString("label"));
+    }
+
+    /** Else the next unlock would find no whole content, and the vault would stay closed. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2, 3})
+    void aWholeContentOfTheVaultWithAForeignEpochIsSaved(int epoch) throws Exception {
+        ReplaceCall call = ReplaceCall.setUp(users);
+        User user = call.user();
+        ReplaceCall.assertDone(nameTheVault(user, "TEST-early"));
+        String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
+        setEpochOfTheContent(user, epoch);
+
+        assertEquals(List.of(ALARM), alarmsOf(call, check));
+
+        assertEquals(204, user.browser.lock().statusCode());
+        ReplaceCall.assertDone(user.browser.keepCookie(user.unlock()));
+        assertEquals("TEST-early", VaultCall.read(user.browser.browser()).getString("name"));
+    }
+
+    private static void setEpochOfTheContent(User user, int epoch) throws Exception {
+        ForeignChange.make(
+                """
+                UPDATE vault.data_key SET epoch = %d
+                 WHERE record_type = 'vault' AND vault_id = '%s'
+                """
+                        .formatted(epoch, user.vault().id().value()));
+    }
+
     /** The persons are more than a name, so only the user may give them up. */
-    @Test
-    void aDamagedContentOfTheVaultStopsItUntilItIsWrittenAgain() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1})
+    void aDamagedContentOfTheVaultStopsItUntilItIsWrittenAgain(int epoch) throws Exception {
         ReplaceCall call = ReplaceCall.setUp(users);
         User user = call.user();
         ReplaceCall.assertDone(nameTheVault(user, "TEST-early"));
         String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
         user.change(BROKEN_CONTENT_KEY);
+        setEpochOfTheContent(user, epoch);
         List<String> before = call.state();
 
         assertRefused(500, "internal_error", call.replace(check));
@@ -143,6 +231,25 @@ class DamagedInSetUpTest {
         ReplaceCall.assertDone(nameTheVault(user, "TEST-again"));
         made(call.replace(check));
         assertEquals("TEST-again", VaultCall.read(user.browser.browser()).getString("name"));
+    }
+
+    /** With such an epoch, no request can read or write the content. The vault is still empty. */
+    @Test
+    void afterALostContentOfALaterEpochTheUserStartsAgain() throws Exception {
+        ReplaceCall call = ReplaceCall.setUp(users);
+        User user = call.user();
+        ReplaceCall.assertDone(nameTheVault(user, "TEST-early"));
+        String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
+        user.change(BROKEN_CONTENT_KEY);
+        setEpochOfTheContent(user, 3);
+        List<String> before = call.state();
+
+        assertRefused(500, "internal_error", call.replace(check));
+        assertEquals(before, call.state());
+
+        made(VaultCall.postBy(user.browser.browser(), "{\"restart\": true}"));
+        assertEquals(
+                List.of("SETUP 1"), user.texts("SELECT state || ' ' || epoch FROM vault.vault"));
     }
 
     private static HttpResponse<String> nameTheVault(User user, String name) throws Exception {

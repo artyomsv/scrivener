@@ -122,7 +122,7 @@ class ScanOutcomeTest {
         return Stream.of(2, 4);
     }
 
-    /** Each code of a failed job, and a cancel by the person. Only a virus blocks. */
+    /** Each code of a failed job, and a cancel by the person or by a key change. */
     @ParameterizedTest
     @MethodSource("lastEnds")
     void onlyAVirusBlocksTheUpload(EndCode code) {

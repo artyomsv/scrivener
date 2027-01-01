@@ -1766,7 +1766,7 @@ UPDATE vault.key_change SET state = 'RELOCKING', done_rows = done_rows + ?,
  WHERE vault_id = ? AND new_epoch = ? AND state IN ('KEY_CHANGED', 'RELOCKING');
 ```
 
-The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND epoch = ? - 1`. Finish: delete `old_vault_key` and set `DONE`, in one transaction, by the rules of [part 01, section 16.1](01-keys-and-sessions.md#161-relock).
+The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND epoch <> ?`: each row whose epoch is not the new one, as for the data keys. Finish: delete `old_vault_key` and set `DONE`, in one transaction, by the rules of [part 01, section 16.1](01-keys-and-sessions.md#161-relock).
 
 - **Each batch locks the vault row first** (`FOR NO KEY UPDATE`, rule R4). The end of an upload also locks this row first and then deletes an old data key. A batch that locks data keys first could wait for it for ever.
 - The batch reads each row that does not have the epoch of the vault, after a cursor. Nearly all have the epoch before. Somebody can have changed the epoch of another one, so it is tried with both keys too. A bad row does not come back for ever, because the cursor goes on.

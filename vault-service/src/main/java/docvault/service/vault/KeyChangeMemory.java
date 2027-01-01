@@ -75,8 +75,11 @@ final class KeyChangeMemory {
     /** Rows of a newer build. */
     Set<UUID> unknown = Set.of();
 
-    /** The alarm for a late change comes once for each opening, also after a fault. */
-    boolean isLateTold;
+    /**
+     * The alarm key_change_stopped comes once for each opening, also after a fault. The begin gives
+     * it for a late change, and then a stop gives no second one.
+     */
+    boolean isAlarmTold;
 
     /** So many rows are in the log. */
     int lines;
@@ -99,7 +102,7 @@ final class KeyChangeMemory {
         copy.afterLook = afterLook;
         copy.bad = bad;
         copy.unknown = unknown;
-        copy.isLateTold = isLateTold;
+        copy.isAlarmTold = isAlarmTold;
         copy.lines = lines;
         copy.stop = stop;
         return copy;
