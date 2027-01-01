@@ -78,10 +78,12 @@ def check(data: bytes, columns: int, rows: int, kind: int, *, is_aligned: bool) 
             raise Broken
         is_alone = kind == 0 or (kind > 0 and fax.bit())
         above = fax.row_alone() if is_alone else fax.row_below(above)
-    # Behind the last row there is the sign for the end, or nothing.
+    # Behind the last row there is nothing, or the sign for the end: two or more times.
+    if not fax.has_more():
+        return
     if fax.skip_sign() and kind > 0:
         fax.at += 1
-    if not fax.skip_sign() and fax.has_more():
+    if fax.has_more() and not fax.skip_sign():
         raise Broken
 
 

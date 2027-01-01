@@ -212,7 +212,6 @@ def test_a_lost_picture_is_found_at_each_place(path: Path, place: str, good: boo
 def test_a_huge_picture_in_a_small_pdf_costs_only_its_page(path: Path) -> None:
     """L47 does not see it: the page is small. L82 is below the wall, the memory of the worker."""
 
-
     def page(side: int) -> bytes:
         packer = zlib.compressobj(1)
         rows = b"".join(packer.compress(bytes(side)) for _ in range(side)) + packer.flush()

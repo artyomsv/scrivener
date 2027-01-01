@@ -98,7 +98,11 @@ class _Parts:
             one, above = todo.pop()
             words = self._copy.words(one)
             parent = above[-1] if above else None
-            if not isinstance(one, Ref) or words.get(b"/Parent") != parent or len(above) > MAX_DEPTH:
+            if (
+                not isinstance(one, Ref)
+                or words.get(b"/Parent") != parent
+                or len(above) > MAX_DEPTH
+            ):
                 raise Broken
             if b"/Kids" in words:
                 self._check(one, "pages")
@@ -110,7 +114,9 @@ class _Parts:
         levels = [self._copy.words(one) for one in found[page]] if len(found) == pages else []
         if todo or not levels:
             raise Broken
-        if any(self._copy.number(self._copy.words(one)[b"/Count"]) != counts[one] for one in counts):
+        if any(
+            self._copy.number(self._copy.words(one)[b"/Count"]) != counts[one] for one in counts
+        ):
             raise Broken
         from_above = {key: one[key] for one in levels for key in _FROM_ABOVE if key in one}
         return levels[-1] | from_above
@@ -158,8 +164,8 @@ class _Parts:
     def _follow(self, content: bytes, lists: _Lists, depth: int) -> None:
         names, drawn = names_in(content)
         self.has_inner_pictures |= all(word in content for word in (b"BI", b"ID", b"EI"))
-        for one in {_number(part): part for part in lists if part is not None}.values():
-            self._check(one, "lists")
+        for names_of in {_number(one): one for one in lists if one is not None}.values():
+            self._check(names_of, "lists")
         own, page = self._copy.words(lists.own), self._copy.words(lists.page)
         drawn[b"/Font"] -= _HELVETICA
         drawn[b"/ColorSpace"] -= _COLOURS
@@ -207,7 +213,7 @@ class _Parts:
         look = self._copy.words(whole.get(b"/FontDescriptor"))
         has_file = any(name in look for name in _FONT_FILES)
         name = self._copy.get(font[b"/BaseFont"])
-        if isinstance(name, bytes) and _PART_OF_FONT.fullmatch(name) and not has_file:
+        if not isinstance(name, bytes) or (_PART_OF_FONT.fullmatch(name) and not has_file):
             raise Broken
         if not inner:
             # Without "/Encoding" PDFium draws usual letters. A font can have signs of its own, and

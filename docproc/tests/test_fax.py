@@ -71,7 +71,7 @@ def test_the_rows_of_a_fax_are_counted(name: str, kind: str) -> None:
         assert not is_whole(data, width, rows, way)
     for at in range(0, len(data) - 3, max(len(data) // 20, 1)):
         assert not is_whole(data[:at], width, height, way)
-    if name != "white":
+    if name not in ("white", "one column"):  # one bit stands for a whole row there
         assert not is_whole(data, width + 1, height, way)
         assert not is_whole(data, width, height, 0 if way < 0 else -1)
 
@@ -107,7 +107,9 @@ def test_rows_that_begin_with_a_new_byte() -> None:
 
 @pytest.mark.covers("NFR-24")
 @pytest.mark.parametrize("kind", [-1, 0, 4])
-@pytest.mark.parametrize("data", [b"", bytes(5_000_000), b"\xff" * 99, b"\0\x10" * 9_999, b"\x26" * 999])
+@pytest.mark.parametrize(
+    "data", [b"", bytes(5_000_000), b"\xff" * 99, b"\0\x10" * 9_999, b"\x26" * 999]
+)
 def test_a_hostile_fax_ends_in_time(data: bytes, kind: int) -> None:
     begin = time.monotonic()
     assert not is_whole(data, 400, 1_000, kind)

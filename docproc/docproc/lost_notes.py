@@ -10,7 +10,7 @@ from docproc import pdf_shapes
 from docproc.pdf_copy import Broken, PdfCopy, Value
 
 # PDFium makes a look for these, but only when the note says nothing about one. Some need their lines.
-_GETS_A_LOOK = {
+_GETS_A_LOOK: dict[Value, bytes] = {
     b"/Circle": b"/Rect",
     b"/Square": b"/Rect",
     b"/Text": b"/Rect",
@@ -29,7 +29,7 @@ _HIDDEN = 2 | 32
 _INVISIBLE = 1
 # PDFium looks no further up for the words of a field.
 _MAX_ABOVE = 32
-_NOTHING = (None, b"null", b"(", b"<>", b"/", b"/Off", [])
+_NOTHING: tuple[Value, ...] = (None, b"null", b"(", b"<>", b"/", b"/Off", [])
 _OFF = b"/Off"
 _TYPED = (b"/Contents", b"/RC")
 # PDFium writes this into a note when it made the look itself.
