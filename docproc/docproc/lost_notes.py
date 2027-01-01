@@ -113,16 +113,9 @@ def _check_value(copy: PdfCopy, field: dict[bytes, Value]) -> None:
             continue
         if not isinstance(found, bytes) or found[:1] not in (b"(", b"<"):
             raise Broken
-    most = copy.get(_of_field(copy, field, b"/MaxLen")) if kind == b"/Tx" else None
-    if most is not None and 0 < _whole_number(most) < _length(copy, value):
+    most = copy.decimal(_of_field(copy, field, b"/MaxLen")) if kind == b"/Tx" else 0
+    if 0 < most < _length(copy, value):
         raise Broken
-
-
-def _whole_number(value: Value) -> int:
-    try:
-        return int(float(value)) if isinstance(value, bytes) else 0
-    except (ValueError, OverflowError) as error:
-        raise Broken from error
 
 
 def _length(copy: PdfCopy, text: Value) -> int:
