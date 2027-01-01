@@ -1,8 +1,8 @@
 package docvault.pack.chzhtax.rules;
 
 import docvault.pack.api.DocumentFact;
+import docvault.pack.chzhtax.rules.SamePaper.Side;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,20 +13,6 @@ import java.util.UUID;
  * which paper is the right one, so none counts, if nothing proves that they are two things.
  */
 final class OverviewTwice {
-
-    /**
-     * What a thing has of its own. One that is equal keeps two papers open, whatever else is
-     * different on them. Not a date, a kind or the year of a gap: they can be different on two
-     * papers about one amount.
-     */
-    private static final List<String> NUMBERS =
-            List.of(
-                    "client_last4",
-                    "account_last4",
-                    "start_year",
-                    "end_year",
-                    "contract_last4",
-                    "invoice_number");
 
     /** Papers of two types that can show the same money. */
     private static final Map<String, String> GROUPS =
@@ -73,27 +59,24 @@ final class OverviewTwice {
                 .filter(other -> !other.paper().documentId().equals(one.paper().documentId()))
                 .filter(other -> other.group().equals(one.group()))
                 .filter(other -> isCommon(one.sections(), other.sections()))
-                .filter(other -> !isBefore(one, other) && !isBefore(other, one))
-                .anyMatch(other -> isPossible(one, other));
+                .anyMatch(other ->
+                        SamePaper.canBeOne(side(one), side(other), areOfTwoPersons(one, other)));
     }
 
-    private boolean isPossible(Found one, Found other) {
-        return IssuerName.canBeOne(
-                        one.paper().issuer().orElse(""), other.paper().issuer().orElse(""))
-                && (haveOneNumber(one, other)
-                        || (!areOfTwoPersons(one, other) && !haveTwoNumbers(one, other)));
+    private static Side side(Found found) {
+        return new Side(found.paper(), found.entries()::texts);
     }
 
-    /** Two equal readings are a hint that it is one thing, also if nobody checked them. */
-    private static boolean haveOneNumber(Found one, Found other) {
-        return NUMBERS.stream().anyMatch(field -> isCommon(read(one, field), read(other, field)));
-    }
-
-    /** Two different numbers are a proof, but only if a person checked both. */
-    private static boolean haveTwoNumbers(Found one, Found other) {
-        return NUMBERS.stream()
-                .anyMatch(field ->
-                        !SamePaper.meet(one.entries().texts(field), other.entries().texts(field)));
+    /**
+     * One number, and two answers. A bill that the overview of the insurer has already gives
+     * nothing to the section, and a second paper with its number would add it again.
+     */
+    static boolean isSentOut(List<Found> papers, Found one) {
+        return !one.sections().isEmpty()
+                && papers.stream()
+                        .filter(other -> other.shares().isEmpty())
+                        .filter(other -> other.entries().type().equals(one.entries().type()))
+                        .anyMatch(other -> SamePaper.isOneByNumber(one.paper(), other.paper()));
     }
 
     private boolean areOfTwoPersons(Found one, Found other) {
@@ -106,24 +89,7 @@ final class OverviewTwice {
                 && !isCommon(first, second);
     }
 
-    /** Two numbers that nobody could read are not the same one. */
-    private static List<String> read(Found one, String field) {
-        return Paper.values(one.paper(), field).stream()
-                .map(SamePaper::text)
-                .filter(text -> !text.isEmpty())
-                .toList();
-    }
-
     private static boolean isCommon(Collection<?> one, Collection<?> other) {
         return one.stream().anyMatch(other::contains);
-    }
-
-    /** Two jobs in one year. A certificate of the year and one of a month have a common day. */
-    private static boolean isBefore(Found first, Found second) {
-        List<String> ends = first.entries().texts("period_to");
-        List<String> starts = second.entries().texts("period_from");
-        return !ends.isEmpty()
-                && !starts.isEmpty()
-                && Collections.max(ends).compareTo(Collections.min(starts)) < 0;
     }
 }

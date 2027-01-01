@@ -216,7 +216,7 @@ class TravelDoubtsTest {
     @CsvSource({
         "TEST-1, TEST-1, 2026-01-01, 2026-01-01, true",
         "TEST-1, TEST-2, 2026-01-01, 2026-01-01, false",
-        "'', '', 2026-01-01, 2026-01-02, false"
+        "'', '', 2026-01-01, 2026-01-02, true"
     })
     void twoPapersForOneTicketAreAQuestion(
             String number, String other, String from, String otherFrom, boolean twice) {
@@ -230,6 +230,54 @@ class TravelDoubtsTest {
             assertEquals(francs(BigDecimal.ONE), line.amount());
         } else {
             assertReady(BigDecimal.ONE, line);
+        }
+    }
+
+    /** The pass of one month and of the next one. One bill for both is still one payment. */
+    @ParameterizedTest
+    @CsvSource({
+        "'', '', 2026-02-01, false",
+        "'', '', 2026-01-31, true",
+        "TEST-1, TEST-1, 2026-02-01, true"
+    })
+    void twoTicketsWithoutACommonDayAreTwo(
+            String number, String other, String from, boolean twice) {
+        GuideField line =
+                by(Who.ONE, "PUBLIC")
+                        .paper(
+                                ticket("1", number, "2026-01-01")
+                                        .word("valid_to", ValueType.DATE, "2026-01-31"))
+                        .paper(
+                                ticket("2", other, from)
+                                        .word("valid_to", ValueType.DATE, "2026-02-28"))
+                        .line(1, Column.STATE);
+        if (twice) {
+            assertCheck(GuideNotes.PAPER_TWICE, line);
+            assertEquals(francs(BigDecimal.ONE), line.amount());
+        } else {
+            assertReady(BigDecimal.ONE, line);
+        }
+    }
+
+    /** Each person has a line, and the same ticket would be in both. */
+    @Test
+    void oneBillForTheTicketsOfTwoPersonsIsAQuestion() {
+        for (String number : List.of("TEST-1", "TEST-2")) {
+            TestPaper partner =
+                    new TestPaper("2", "transport_pass", TestYear.PARTNER)
+                            .issuer("TEST-issuer")
+                            .francs("amount", "0.50")
+                            .word("invoice_number", ValueType.IDENTIFIER, number);
+            GuideField line =
+                    by(Who.ONE, "PUBLIC")
+                            .paper(ticket("1", "TEST-1", "2026-01-01"))
+                            .paper(partner)
+                            .line(1, Column.STATE);
+            if (number.equals("TEST-1")) {
+                assertCheck(GuideNotes.PAPER_TWICE, line);
+            } else {
+                assertEquals(GuideFieldState.READY, line.state());
+            }
         }
     }
 

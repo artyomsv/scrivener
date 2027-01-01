@@ -36,7 +36,10 @@ public final class OverviewRules {
                         .filter(paper -> !doubt.isAbout(paper))
                         .toList();
         for (Found paper : papers) {
-            boolean isCounted = proven.contains(paper) && !twice.isAmong(proven, paper);
+            boolean isCounted =
+                    proven.contains(paper)
+                            && !twice.isAmong(proven, paper)
+                            && !OverviewTwice.isSentOut(papers, paper);
             (isCounted ? counted : open).addAll(paper.shares());
         }
     }

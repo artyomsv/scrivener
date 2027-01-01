@@ -169,6 +169,55 @@ class PensionPapersTest {
         }
     }
 
+    /** A wrong reading of a year must not hide a part beside its total. */
+    @Test
+    void onlyACheckedYearMakesTwoPurchasesOnOneCertificate() {
+        PensionCase known =
+                PensionCase.single()
+                        .paper(
+                                certificate()
+                                        .francs("paid_purchase", "1")
+                                        .francs("paid_purchase", "1")
+                                        .word("purchase_for_year", ValueType.YEAR, "2024")
+                                        .word("purchase_for_year", ValueType.YEAR, "2025"));
+        assertReady(TWO, known.line("deductions.276"));
+        assertDoubt(
+                GuideNotes.PAPER_TWICE,
+                known.lineWithout("deductions.276", known.values().getLast()));
+    }
+
+    /**
+     * The purchase counts only beside the full ordinary payment, and one cent of it is there twice.
+     */
+    @Test
+    void anOrdinaryPaymentThatIsMaybeTwiceDoesNotProveTheFullPayment() {
+        for (String contract : List.of("TEST-1", "TEST-2")) {
+            PensionCase known =
+                    PensionCase.single()
+                            .paper(
+                                    contract("1", "TEST-1")
+                                            .francs(
+                                                    "paid_ordinary",
+                                                    SMALL.subtract(CENT).toPlainString())
+                                            .francs("paid_purchase", "1")
+                                            .word("purchase_for_year", ValueType.YEAR, "2025"))
+                            .paper(contract("2", contract).francs("paid_ordinary", "0.01"));
+            for (String line : List.of("deductions.264.state", "deductions.264.federal")) {
+                if (contract.equals("TEST-1")) {
+                    assertEquals(GuideFieldState.NEEDS_CHECK, known.line(line).state());
+                } else {
+                    assertReady(ONE, known.line(line));
+                }
+            }
+        }
+    }
+
+    private static TestPaper contract(String name, String number) {
+        return new TestPaper(name, CERTIFICATE, TestYear.PRIMARY)
+                .issuer("TEST-issuer")
+                .word("contract_last4", ValueType.IDENTIFIER, number);
+    }
+
     /** A purchase is a contribution to a pension fund too. */
     @Test
     void aPurchaseAgainstTheAnswerIsFound() {
