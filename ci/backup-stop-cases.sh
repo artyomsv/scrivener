@@ -370,3 +370,30 @@ test_stop() {
   test_stop_broken
   echo "the cases of ci/backup-stop-cases.sh needed $((SECONDS - start)) seconds"
 }
+
+# Trial: one planted fault after the other, each with the cases that must find it
+fault() { # name, script of deploy/ops, commands for sed, cases...
+  local case file=$work/tools/TEST-$2
+  fault_name=
+  sed "$3" "$work/deploy/ops/$2" >"$file"
+  chmod 755 "$file"
+  fault_name="[$1] "
+  echo "== fault $1"
+  diff "$work/deploy/ops/$2" "$file" | sed 's/^/  planted: /' || true
+  same "the fault is in the script" yes "$(cmp -s "$work/deploy/ops/$2" "$file" && echo no || echo yes)"
+  planted_scripts=(-v "$file:/ops/$2:ro")
+  for case in "${@:4}"; do "$case"; done
+  planted_scripts=()
+  fault_name=
+}
+
+trial_faults() {
+  local second='/^  no_copy_yet=yes$/,/^  no_copy_yet=$/'
+  fault "A no second count" backup.sh "$second s/^  count_and_decide$/  :/" test_stop_second_count
+  fault "B the second count permits more" backup.sh "$second s/^  count_and_decide$/  max_gone=30\n&/" test_stop_second_count
+  fault "C the second count permits less" backup.sh "$second s/^  count_and_decide$/  max_gone=10 max_gone_objects=5\n&/" test_stop_second_count
+  fault "D the run copies although the second count stopped it" backup.sh "$second s/^  count_and_decide$/  (count_and_decide) || true/" test_stop_second_count
+  fault "E the dumps without a copy keep their hash" backup.sh '/void_dumps; fi$/d' test_stop_second_count
+  fault "F the copy also takes what nobody has counted" backup.sh 's/^    copy_new "$bucket" ||/    copy "$(live_bucket "$bucket")" "$place\/current\/$bucket\/" ||/' test_stop_late
+  fault "G a sign counts again when the mark cannot be deleted" backup-stop.sh '/^    write_mark "{/,/stop_not_written$/d' test_stop_broken
+}
