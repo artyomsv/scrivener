@@ -52,9 +52,6 @@ class KeyChangeForeignEpochTest {
              WHERE record_type = 'period' AND epoch = %d ORDER BY id
             """;
 
-    private static final String BACKUP =
-            "SELECT encode(locked_key, 'hex') FROM vault.data_key WHERE id = '%s'";
-
     private static KeyChangeUsers users;
 
     @Inject OpenVaults vaults;
@@ -209,8 +206,7 @@ class KeyChangeForeignEpochTest {
             doTheBatch();
         }
         List<String> rows = user.texts(PERIODS.formatted(backup)).subList(0, 2);
-        List<String> good =
-                rows.stream().map(row -> user.texts(BACKUP.formatted(row)).getFirst()).toList();
+        List<String> good = rows.stream().map(this::lockedKeyOf).toList();
         for (int year = 0; year < 2; year++) {
             TestKeyChange.breakRow(user, "period", year);
             TestKeyChange.setEpoch(user, "period", year, live);
@@ -229,6 +225,11 @@ class KeyChangeForeignEpochTest {
         assertTrue(TestKeyChange.state(user).getFirst().startsWith("DONE "));
         assertEquals(0, TestKeyChange.oldKeys(user));
         assertEquals(before, work.openKeys(user));
+    }
+
+    private String lockedKeyOf(String row) {
+        String sql = "SELECT encode(locked_key, 'hex') FROM vault.data_key WHERE id = '%s'";
+        return user.texts(sql.formatted(row)).getFirst();
     }
 
     /** The begin and one batch. */
