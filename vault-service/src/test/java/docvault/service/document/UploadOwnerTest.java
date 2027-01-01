@@ -174,10 +174,9 @@ class UploadOwnerTest {
         users.addVault(person, "ACTIVE");
         TestUnlock.open(users, person, tab);
 
-        String session = tab.cookie(COOKIE);
-        logIn(tab, person, "TEST-sid-a", now);
-        tab.keep(COOKIE, session);
-        UploadCall fresh = new UploadCall(tab);
+        TestBrowser again = logIn(person, "TEST-sid-a", now);
+        again.keep(COOKIE, tab.cookie(COOKIE));
+        UploadCall fresh = new UploadCall(again);
         answer(201, fresh.announceFor(List.of(mark), LETTER, newKey()));
 
         TestBrowser next = logIn(person, "TEST-sid-b", now);
@@ -188,13 +187,8 @@ class UploadOwnerTest {
     }
 
     private static TestBrowser logIn(String person, String sid, Instant at) throws Exception {
-        return logIn(TestBrowser.open(), person, sid, at);
-    }
-
-    private static TestBrowser logIn(TestBrowser tab, String person, String sid, Instant at)
-            throws Exception {
         String claims = TestBrowser.person(person, sid) + ", \"auth_time\": " + at.getEpochSecond();
-        return tab.logIn(claims, "");
+        return TestBrowser.open().logIn(claims, "");
     }
 
     /** As the page gets it. The other tests take it from TestBrowser without this request. */
