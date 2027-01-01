@@ -164,6 +164,7 @@ class _File:
                 todo += [(part, name) for part in one]
             elif isinstance(one, dict):
                 todo += [(part, key) for key, part in one.items()]
+        assert isinstance(root, Ref)
         self._end = f"/Root {root} 0 R"
 
     def changed(self, number: int, value: Value, old: Value = None) -> bytes:

@@ -145,7 +145,7 @@ _TABLES = {
     " Group=group Ref=any",
     "group": f"Type=/Group S!=/Transparency CS={SPACE} I={_BOOL} K={_BOOL}",
     "picture": f"stream Type=/XObject Subtype!=/Image Width!=whole Height!=whole ColorSpace={SPACE}"
-    f" BitsPerComponent=1|2|4|8|16 ImageMask={_BOOL} Decode=numbers Mask=stream|numbers SMask=/None|stream"
+    f" BitsPerComponent=1|2|4|8|16 ImageMask={_BOOL} Decode=numbers Mask=stream|numbers SMask=stream|/None"
     f" SMaskInData=0|1|2 Interpolate={_BOOL} Matte=numbers Alternates=any ColorTransform=any"
     " BBox=any",
     "tile": "stream Type=/Pattern PatternType!=1 PaintType!=1|2 TilingType=1|2|3 BBox!=box"
