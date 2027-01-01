@@ -19,16 +19,16 @@ import docvault.service.vault.OldVaultKey;
 import docvault.service.vault.RunningRelock;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /** T-ISO-06 for a DAO: no key change of another user. Also the states of a key change. */
 @Covers("NFR-12")
@@ -204,7 +204,8 @@ class KeyChangeDaoTest {
     private static void aDayLater(String user, String column) {
         String sql =
                 "UPDATE vault.key_change SET %1$s = %1$s - interval '25 hours'".formatted(column);
-        assertEquals(1, vaults.asUser(user, tx -> tx.update(sql, Binder.NONE)));
+        int changed = vaults.asUser(user, tx -> tx.update(sql, Binder.NONE));
+        assertEquals(1, changed);
     }
 
     @Test
