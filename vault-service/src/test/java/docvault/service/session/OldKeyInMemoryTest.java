@@ -11,6 +11,7 @@ import docvault.crypto.KeyBytes;
 import docvault.service.db.Binder;
 import docvault.service.log.LogLines;
 import docvault.service.vault.dao.TestVaults;
+import docvault.service.vault.dao.VaultClosingDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.Refusal;
@@ -108,6 +109,29 @@ class OldKeyInMemoryTest {
         assertEquals(1, lines.size(), lines::toString);
         assertEquals("security_alarm", lines.getFirst().getString("event"));
         assertEquals("vault_epoch_wrong", lines.getFirst().getString("failureCode"));
+    }
+
+    /** Another instance has closed the vault, and this one still has its key. */
+    @Test
+    void theNewEpochOfAVaultInDeletionIsNoAlarm() {
+        VaultRef vault = memory.open();
+        memory.users.asUser(
+                memory.userOf(vault),
+                tx -> {
+                    new VaultClosingDao().close(tx, vault);
+                    return true;
+                });
+
+        List<JsonObject> lines =
+                LogLines.of(() ->
+                        assertThrows(
+                                Refusal.class,
+                                () ->
+                                        memory.vaults.withVault(
+                                                vault.id(), (tx, ref, open) -> "TEST-none")));
+
+        assertTrue(lines.isEmpty(), lines::toString);
+        assertFalse(memory.isOpen(vault.id()));
     }
 
     /** A lock and a normal end are no alarm. */

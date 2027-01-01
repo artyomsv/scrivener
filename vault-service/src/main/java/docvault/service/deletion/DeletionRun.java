@@ -77,14 +77,14 @@ public class DeletionRun implements AutoCloseable {
     private volatile boolean closed;
 
     @Inject
-    DeletionRun(Sql sql, DeletionPickDao tasks, DeletionSteps steps, InstanceGuard instance) {
+    DeletionRun(Sql sql, DeletionPickDao tasks, StepsOfTarget steps, InstanceGuard instance) {
         this(sql, tasks, steps, instance::isHeld);
     }
 
     /**
      * @param mayWork true while this instance holds the lock
      */
-    DeletionRun(Sql sql, DeletionPickDao tasks, DeletionSteps steps, BooleanSupplier mayWork) {
+    DeletionRun(Sql sql, DeletionPickDao tasks, Steps steps, BooleanSupplier mayWork) {
         this(
                 after ->
                         sql.asWorker(tx -> tasks.due(tx, after, PART)).stream()

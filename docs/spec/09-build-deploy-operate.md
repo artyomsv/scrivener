@@ -821,7 +821,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
   - **Off (now):** the test of such a new method gives `state_conflict` and changes nothing. A key change that has started already still goes to its end.
   - **On:** the vault gets a new vault key, and the old code opens it no more. `KeyChangeRun` gives all data keys the new vault key while the vault is open, and then deletes the old one. If it cannot end, it stops: the vault works, the old vault key stays, and the operator uses runbook [R11](../runbooks/R11-key-change-stopped.md). No page shows the progress yet. Today a person cannot begin it, because no route adds the new method to an `ACTIVE` vault yet (artyomsv/scrivener#290).
   - **It goes** with the pull request that shows the progress of the change to the user (`GET /api/vault/key-change`), but not before artyomsv/scrivener#290.
-- Some flags start something that nothing can end yet. The set `ONLY_IN_TESTS` of the same class names them, now only `account-deletion`: a deletion with a check runs, nobody can cancel it, and the steps that delete do not exist. No stage with real users may turn such a flag on. So a finished program with the flag on does not start (`feature_not_ready`), and only a test of Quarkus does. There the flag opens nothing else: the login, the check and the rights stay the same. The pull request with the last step takes the flag out of the set (artyomsv/scrivener#315), but not before P27 exists with its button "Cancel the deletion".
+- Some flags start something that nothing can end yet. The set `ONLY_IN_TESTS` of the same class names them, now only `account-deletion`: a deletion with a check runs, nobody can cancel it, and only its first steps exist: they delete the keys, and the files, the rows and the login stay (02, section 14.2). No stage with real users may turn such a flag on. So a finished program with the flag on does not start (`feature_not_ready`), and only a test of Quarkus does. There the flag opens nothing else: the login, the check and the rights stay the same. The pull request with the last step takes the flag out of the set (artyomsv/scrivener#315), but not before P27 exists with its button "Cancel the deletion".
 
 ### 12.2 Secrets
 
@@ -1308,7 +1308,7 @@ Made in `vault-service`. Counting per user happens in memory. The metric and the
 | `old_key_left` | A row of `vault.old_vault_key` is there, and no key change needs it |
 | `old_row_unreadable` | A data key does not open with the vault key of its epoch. At an unlock: this vault key is gone or never was. Once for each unlock. During a key change: no key opens the row, or its epoch was a wrong one and the service has saved it. One line for each row, with `dataKeyId` and `recordType`, max 500 lines in a run, then one line with the `count` of the others. The access log gets one line for each step |
 | `key_change_stopped` | A key change cannot end, so the old vault key stays. Or it runs for more than 24 hours and did not stop in the last 24 hours. Once for each unlock (01, section 16.1) |
-| `vault_epoch_wrong` | The vault in memory has another epoch than the database, and no key change runs |
+| `vault_epoch_wrong` | The vault in memory has another epoch than the database, no key change runs, and the vault is not `CLOSING` |
 | `corpus_signature_wrong` | A release or source version does not match its signature |
 | `object_changed` | A stored file does not open or has another size than its record says, or a page image does not match the hash in its page set (05, section 4) |
 | `old_record` | A record is older than its entry in the index (05, section 14.5) |
@@ -1475,7 +1475,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 
 | Can the live delete list be read? | Which tasks |
 |---|---|
-| Yes | `RUNNING`, and the step is not `LISTED`. The others have their entry. For an `ACCOUNT` also `LISTED`, because it writes the entry only in this step |
+| Yes | `RUNNING`, and the step is not `LISTED`. The others have their entry. For an `ACCOUNT` only the steps `NEW`, `LOCKED_OUT` and `KEYS`, because it writes the entry directly after `KEYS` |
 | No | Each one in `RUNNING`, also in the step `LISTED`. And each one in `DONE` with a `finished_at` after the start of the last good backup |
 
 **A gap stays when the old database does not answer.** Nobody can see which records are in it. So tell the users the time from which it counts, and ask them to look at what they deleted since then:

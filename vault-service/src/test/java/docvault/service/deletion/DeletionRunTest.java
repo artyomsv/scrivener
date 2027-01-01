@@ -192,7 +192,7 @@ class DeletionRunTest {
                                 new TaskRow(
                                         new UUID(0, number),
                                         "TEST-user",
-                                        new VaultId(new UUID(0, 1)),
+                                        Optional.of(new VaultId(new UUID(0, 1))),
                                         DeletionTarget.UPLOAD,
                                         new UUID(0, number),
                                         DeletionStep.NEW)))
