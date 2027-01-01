@@ -39,7 +39,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final String PASSWORD = "test.keycloak.password";
     static final String KEY = "test.keycloak.key";
 
-    /** The test gets a switch in the field with this name. It takes one of the four words below. */
+    /** The test gets a switch in the field with this name. It takes one of the five words below. */
     static final String SWITCH = "wayToKeycloak";
 
     static final String OPEN = "open";
@@ -51,11 +51,14 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     /** Somebody takes the connection and then says nothing. */
     static final String SILENT = "silent";
 
+    /** The connections of before end at their next request. New ones are well. */
+    static final String KEPT_ENDS = "kept ends";
+
     /** This person has no second factor yet. */
     static final String NEW_PERSON = "TEST-new";
 
     /** Each test has its own person, because Keycloak takes a one-time code only once. */
-    private static final int PEOPLE = 29;
+    private static final int PEOPLE = 31;
 
     private static final Path TEMPLATES = Path.of("../deploy/keycloak");
     private static final String LIFE = "\"accessTokenLifespan\": 300,";
@@ -112,6 +115,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
             case OPEN -> door.leadTo(container.getMappedPort(PORT));
             case CLOSED -> door.close();
             case WRONG -> door.leadTo(wrongTarget);
+            case KEPT_ENDS -> door.endTheKeptOnes();
             case SILENT -> door.leadTo(silent.getLocalPort());
             default -> throw new IllegalArgumentException(way);
         }

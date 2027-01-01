@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /** The headers of every answer of both ports, also of an error (docs/spec/03, section 1). */
-final class ResponseHeaders {
+public final class ResponseHeaders {
 
     static final String REQUEST_ID = "X-Request-Id";
 
@@ -23,7 +23,7 @@ final class ResponseHeaders {
     private ResponseHeaders() {}
 
     /** The first call for a request makes its ID and sets all headers. */
-    static UUID requestId(RoutingContext context) {
+    public static UUID requestId(RoutingContext context) {
         UUID known = context.get(KEY);
         if (known != null) {
             return known;
