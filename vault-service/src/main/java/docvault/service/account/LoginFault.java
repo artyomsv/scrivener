@@ -6,9 +6,7 @@ import io.quarkus.oidc.runtime.LogoutException;
 import io.quarkus.security.AuthenticationCompletionException;
 import io.quarkus.security.AuthenticationException;
 import io.quarkus.security.AuthenticationFailedException;
-import io.smallrye.mutiny.operators.uni.UniOnFailureTransform;
 import java.io.IOException;
-import java.util.stream.Stream;
 
 /**
  * Why Quarkus could not finish or renew a login (docs/spec/01, section 12). Quarkus reports each
@@ -18,9 +16,6 @@ final class LoginFault {
 
     /** Quarkus adds the old token under this name when it tried to renew the login. */
     private static final String OLD_TOKEN = "id_token";
-
-    /** Here Quarkus asks a fault of a request for tokens for its cause. */
-    private static final String ASKED = UniOnFailureTransform.class.getName();
 
     private LoginFault() {}
 
@@ -33,24 +28,11 @@ final class LoginFault {
             // At the callback, the code was not changed into tokens.
             case AuthenticationCompletionException login ->
                     login.getCause() instanceof IOException
-                            || login.getCause() instanceof Refusal
-                            || isLostByQuarkus(login.getCause());
+                            || login.getCause() instanceof Refusal;
             // Keycloak has not answered since the start.
             case OIDCException _ -> true;
             default -> false;
         };
-    }
-
-    /**
-     * The connection ended before the answer. Quarkus asks this fault for its cause, and it has
-     * none. Then only a fault of the place where Quarkus asked is left. Nobody outside can make it:
-     * a broken cookie ends the login earlier.
-     */
-    private static boolean isLostByQuarkus(Throwable cause) {
-        return cause instanceof NullPointerException
-                && Stream.of(cause.getStackTrace())
-                        .limit(1)
-                        .anyMatch(place -> place.getClassName().startsWith(ASKED));
     }
 
     /**
