@@ -83,6 +83,8 @@ class ExportParts {
         if (!streams.start(sub)) {
             throw new Refusal(ErrorCode.TOO_MANY_REQUESTS, PAUSE);
         }
+        // Planted fault 9: the place stays taken when the browser goes away.
+        boolean isGone = false;
         try (KeptFiles keys = new KeptFiles()) {
             List<UploadId> uploads =
                     part.originals().stream().map(ExportPlan.Original::upload).toList();
@@ -91,8 +93,15 @@ class ExportParts {
                     vault.with((tx, ref, open) -> originals.keep(tx, ref, open, uploads, keys));
             new PartWriter(part, plans.damagedOf(sub, id), filesOf(sub, id))
                     .write(kept, new PacedOutput(answer));
+        } catch (Refusal e) {
+            isGone =
+                    e.getCause() instanceof java.io.IOException
+                            && e.code() == ErrorCode.SERVICE_UNAVAILABLE;
+            throw e;
         } finally {
-            streams.end(sub);
+            if (!isGone) {
+                streams.end(sub);
+            }
         }
     }
 

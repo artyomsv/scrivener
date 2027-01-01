@@ -28,7 +28,10 @@ final class OriginalSource implements AutoCloseable {
     OriginalSource(KeptOriginal.Whole original) throws Damaged {
         left = original.bytes();
         try {
-            content = original.file().open();
+            // Planted fault 6: the whole original is in the memory.
+            try (InputStream file = original.file().open()) {
+                content = new java.io.ByteArrayInputStream(file.readAllBytes());
+            }
         } catch (NotOpened | IOException e) {
             throw new Damaged(e);
         }

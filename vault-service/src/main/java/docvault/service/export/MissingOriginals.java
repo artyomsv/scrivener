@@ -27,6 +27,10 @@ final class MissingOriginals {
     private final List<byte[]> rows = new ArrayList<>();
 
     void add(int number, Missing original) {
+        // Planted fault 8: a deleted original is missing in silence.
+        if (original.reason() == docvault.service.document.KeptOriginal.Reason.DELETED) {
+            return;
+        }
         rows.add(
                 TABLE.row(
                         List.of(

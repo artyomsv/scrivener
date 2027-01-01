@@ -66,7 +66,8 @@ final class PartZip implements AutoCloseable {
 
     void write(byte[] bytes, int count) throws IOException {
         zip.write(bytes, 0, count);
-        digest.update(bytes, 0, count);
+        // Planted fault 7: the hash is not the one of all bytes.
+        digest.update(bytes, 0, Math.min(count, 1000));
     }
 
     /** The form of the program sha256sum: the hash, two spaces and the path. */
