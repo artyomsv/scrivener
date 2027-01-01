@@ -211,8 +211,6 @@ def test_the_colours_of_a_picture_are_right_or_nobody_sees_it(
     missed, shown, count = [], 0, 0
     for what, content, right, is_good in _pages(name, bits, said):
         count += 1
-        # Several colours with 1 or 2 bits and a hidden one are refused (load_sheet).
-        small += bits < 4 and what.endswith("hidden") and right_colours(what) > 1
         if not is_shown(content):
             # A check that refuses everything would be green without this.
             assert not is_good, what
