@@ -1469,7 +1469,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 | 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed. **Step 6 must be done before this step, and never again after it** (below) |
 | 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. There is no tool for it yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
 | 10 | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
-| 11 | If step 6 took back a planned account deletion, tell the users now (below). Open the public paths. Write date and duration into the status file (`restore_test`). Switch the backup jobs on again. Files that are newer than the restored dump are gone for the next run. If it ends with `too_many_gone`, do R02, section 3 |
+| 11 | If step 6 took back a planned account deletion, or if the flag `account-deletion` is on, tell the users now who must ask for the deletion again (below). Open the public paths. Write date and duration into the status file (`restore_test`). Switch the backup jobs on again. Files that are newer than the restored dump are gone for the next run. If it ends with `too_many_gone`, do R02, section 3 |
 
 **The notes of step 1.** Write down each `vault.deletion_task` whose entry can be missing in the delete list of step 7:
 
@@ -1553,11 +1553,13 @@ All other tables stay as they are: `vault.vault`, `vault.unlock_method`, `vault.
 - The bill is one number for all users and names none of them. So it counts for each user. With more than one user, some reach their limit earlier in this month; nobody gets a higher one.
 - The script is one transaction. A second run before step 8 stops the deletion of files without a row again, starts their wait again (02, section 12.3), and changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
 - **Never run it after step 8.** People can use the service then. The script would take back a deletion that somebody has just asked for, and it would end new consents.
+- **Never start the service without it.** Then a deletion that the person cancelled after the backup can delete all keys for ever. If the service has started already without the script, do not run it now: stop the service and begin again with the restore of the database (step 4).
 
 **Planned account deletions that were taken back.** The script prints only their number, for example `planned account deletions taken back: 1`. It names nobody.
 
 - It means: so many accounts waited for their deletion at the time of the backup. All of them stay now. Some of these people had cancelled, others still want the deletion. Nobody can see this in the backup.
 - **A person who still wants the deletion must ask again, and the 7 days (L07) start again.** When the number is not 0, the operator tells this to all users, together with the time from which the data is. The account page must say it too (P27, artyomsv/scrivener#317).
+- **The number does not count a person who asked for the deletion after the time of the backup.** This request is not in the backup, so it is lost too, and nobody can see it. Who asked after this time must also ask again. So the operator says this whenever the flag `account-deletion` is on, also when the number is 0.
 - A deletion in `RUNNING` needs no new request. It goes on after the start.
 
 Limits that the owner must know:
