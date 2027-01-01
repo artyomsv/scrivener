@@ -27,7 +27,7 @@ public final class SeenLines extends OutputStream {
 
     /** Another test thread can have changed the output since the start, and then it stays. */
     public void end() {
-        if (System.out == own) {
+        if (own.equals(System.out)) {
             System.setOut(before);
         }
     }
