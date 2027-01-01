@@ -118,7 +118,11 @@ realm_admin_without_manage_users() {
   id=$(new_user test-for-realm-admin)
   admin "/clients/$realm_management/roles/manage-users" | jq '[{id, name}]' >"$work/role"
   for method in DELETE POST; do
-    send_json -X "$method" "/clients/$realm_management/roles/realm-admin/composites" <"$work/role" >/dev/null
+    send_json -X "$method" "/clients/$realm_management/roles/realm-admin/composites" <"$work/role"
+    echo " $method"
+    admin "/clients/$realm_management/roles/realm-admin/composites" | jq -c 'map(.name) | sort'
+    jq -c . "$work/role"
+    token docvault TEST-realm-admin oidc_accounts -d grant_type=client_credentials | claims '.resource_access'
     as_client TEST-realm-admin -X DELETE "/users/$id"
     echo
   done | paste -sd ' ' -
