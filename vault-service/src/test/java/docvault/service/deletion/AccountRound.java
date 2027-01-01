@@ -45,6 +45,11 @@ public class AccountRound {
         run(sub, new AccountSteps(sql, vault, closing, lock, new AccountStepDao(), storage));
     }
 
+    /** In another database, for example a restored one. The delete list is the same. */
+    public void runIn(Sql database, String sub, VaultClosing closing) {
+        new AccountRound(database, steps, lock, storage).run(sub, closing);
+    }
+
     /** With a task of this user that names any vault. No way to such a row is known. */
     public void runNaming(String sub, VaultId vault) {
         steps.run(
