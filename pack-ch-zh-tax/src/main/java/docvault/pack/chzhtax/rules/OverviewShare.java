@@ -135,6 +135,6 @@ record OverviewShare(
 
     @Override
     public String toString() {
-        return "OverviewShare[" + section + "]";
+        return "OverviewShare[" + amounts.size() + "]";
     }
 }

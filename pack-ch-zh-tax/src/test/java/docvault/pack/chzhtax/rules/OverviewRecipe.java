@@ -225,7 +225,9 @@ record OverviewRecipe(
     /** The message of a red test shows the simplest ones first. */
     int size() {
         return counts.stream().mapToInt(count -> count == 1 ? 1 : 2 + count).sum()
-                + MOST * (persons.ordinal() + second.ordinal() + (hasRows ? 1 : 0));
+                + (persons == Persons.ONE ? 0 : MOST)
+                + (second == Second.NONE ? 0 : MOST)
+                + (hasRows ? MOST : 0);
     }
 
     @Override
