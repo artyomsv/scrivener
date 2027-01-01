@@ -17,15 +17,17 @@ import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * What the work of a key change reads again, and what it takes over from the work before a lock
@@ -123,6 +125,29 @@ class KeyChangeRepeatTest {
 
         assertEquals(List.of("DONE 6 of 5"), TestKeyChange.state(user));
         assertEquals(0, TestKeyChange.oldKeys(user));
+        assertEquals(before, work.openKeys(user));
+    }
+
+    /** The batches have read this row already, and the round before the end reads only epoch 2. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 3})
+    void aRowWithAForeignEpochJustBeforeTheEndIsNotLost(int epoch) throws Exception {
+        Map<UUID, String> before = work.openKeys(user);
+        String[] old = user.texts(OLD_ROW).getFirst().split(" ", 2);
+        KeyChangeRun worker = work.worker(1);
+        steps(worker, user, STEPS_BEFORE_THE_ROUND + ALL_ROWS + 1);
+        assertEquals(1, TestKeyChange.oldKeys(user));
+        ForeignChange.make(
+                """
+                UPDATE vault.data_key SET epoch = %d, locked_key = decode('%s', 'hex')
+                 WHERE id = '%s'
+                """
+                        .formatted(epoch, old[1], old[0]));
+
+        List<JsonObject> lines = TestKeyChange.finish(worker, user);
+
+        assertEquals(List.of("old_row_unreadable"), TestKeyChange.codesOf("security_alarm", lines));
+        assertEquals(List.of("DONE 6 of 5"), TestKeyChange.state(user));
         assertEquals(before, work.openKeys(user));
     }
 

@@ -13,12 +13,12 @@ import docvault.service.vault.LockedDataKey;
 import docvault.service.vault.RecordName;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** T-ISO-06 for a DAO: no key goes into the vault of another user, and none comes out of it. */
 @Covers("NFR-12")
@@ -204,7 +204,7 @@ class DataKeyDaoTest {
         assertEquals(List.of(), idsAfter(user, DataKeyDao.FIRST, 9));
         assertEquals(
                 ids.subList(1, 3),
-                idsOf(vaults.with(user, (tx, vault) -> DAO.lockOld(tx, vault, ids.get(0), 9))));
+                idsOf(vaults.with(user, (tx, vault) -> DAO.lockOthers(tx, vault, ids.get(0), 9))));
     }
 
     private static List<UUID> idsAfter(String user, UUID after, int most) {

@@ -23,10 +23,15 @@ import java.util.UUID;
 @Singleton
 public class KeyChangeDao {
 
+    /** Rows older than the old epoch were lost before. This change must not stop for them. */
     private static final String START =
             """
-            INSERT INTO vault.key_change (vault_id, new_epoch, kind, total_rows)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO vault.key_change (vault_id, new_epoch, kind, total_rows, lost_rows)
+            SELECT c.vault_id, c.new_epoch, c.kind, c.total_rows,
+                   (SELECT count(*) FROM vault.data_key k
+                     WHERE k.vault_id = c.vault_id AND k.epoch < c.new_epoch - 1)
+              FROM (VALUES (?::uuid, ?::int, ?::text, ?::bigint))
+                   AS c (vault_id, new_epoch, kind, total_rows)
             """;
 
     private static final String KEEP_OLD_KEY =
@@ -57,21 +62,21 @@ public class KeyChangeDao {
 
     /**
      * Without the old key, nobody could open a data key of the old epoch again. So the database
-     * counts these rows itself.
+     * counts these rows itself. A row with any other epoch counts too: it can also need the key.
      */
     private static final String DELETE_OLD_KEY =
             """
             DELETE FROM vault.old_vault_key o
              WHERE o.vault_id = ? AND o.new_epoch = ?
                AND (SELECT count(*) FROM vault.data_key k
-                     WHERE k.vault_id = o.vault_id AND k.epoch = o.new_epoch - 1) <= ?
+                     WHERE k.vault_id = o.vault_id AND k.epoch <> o.new_epoch) <= ?
             """;
 
     /** The clock of the database also says if the operator must look (docs/spec/01, 16.1). */
     private static final String RUNNING =
             """
-            SELECT cursor_key, done_rows,
-                   stopped_at IS NULL AND started_at < now() - interval '24 hours' AS is_late
+            SELECT cursor_key, done_rows, lost_rows,
+                   greatest(started_at, stopped_at) < now() - interval '24 hours' AS is_late
               FROM vault.key_change
              WHERE vault_id = ? AND new_epoch = ? AND kind = 'RELOCK'
                AND state IN ('KEY_CHANGED', 'RELOCKING')
@@ -165,10 +170,9 @@ public class KeyChangeDao {
     }
 
     /**
-     * False when the old key is gone already, or when more data keys have the old epoch.
+     * False when the old key is gone already, or when more data keys do not have the new epoch.
      *
-     * @param most so many data keys of the old epoch were tried now, and the old key did not open
-     *     them
+     * @param most so many data keys without the new epoch were tried now, and no key opens them
      */
     public boolean deleteOldKey(Tx tx, VaultRef vault, int most) {
         return tx.update(
@@ -189,6 +193,7 @@ public class KeyChangeDao {
                         new RunningRelock(
                                 Optional.ofNullable(row.getObject("cursor_key", UUID.class)),
                                 row.getLong("done_rows"),
+                                row.getLong("lost_rows"),
                                 row.getBoolean("is_late")));
     }
 

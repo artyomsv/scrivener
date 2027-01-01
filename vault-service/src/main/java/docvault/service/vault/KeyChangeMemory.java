@@ -20,7 +20,7 @@ final class KeyChangeMemory {
     enum Phase {
         BEGIN,
 
-        /** Rows of the old epoch get the new vault key. */
+        /** Rows of the old epoch, or of a wrong one, get the new vault key. */
         BATCH,
 
         /** All rows of the new epoch are opened once. */
@@ -57,7 +57,7 @@ final class KeyChangeMemory {
     /** The last row that this part has read. */
     UUID place = DataKeyDao.FIRST;
 
-    /** The last step has found too many old rows once. */
+    /** The last step has found too many rows without the new epoch once. */
     boolean isSecondTry;
 
     /** The round has seen a row that is bad or unknown. The stored place stays before it. */

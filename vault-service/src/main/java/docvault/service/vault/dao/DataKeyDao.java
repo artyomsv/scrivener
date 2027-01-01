@@ -55,6 +55,12 @@ public class DataKeyDao {
                      WHERE vault_id = ? AND epoch = ? - 1 AND id > ? ORDER BY id LIMIT ? FOR UPDATE
                     """;
 
+    private static final String LOCK_OTHERS =
+            SELECT
+                    + """
+                     WHERE vault_id = ? AND epoch <> ? AND id > ? ORDER BY id LIMIT ? FOR UPDATE
+                    """;
+
     /** No lock: it only looks. */
     private static final String OF_NOW =
             SELECT + " WHERE vault_id = ? AND epoch = ? AND id > ? ORDER BY id LIMIT ?";
@@ -68,8 +74,11 @@ public class DataKeyDao {
     private static final String COUNT_OLD =
             "SELECT count(*) FROM vault.data_key WHERE vault_id = ? AND epoch = ? - 1";
 
-    private static final String HAS_OLDER =
-            "SELECT EXISTS (SELECT 1 FROM vault.data_key WHERE vault_id = ? AND epoch < ?)";
+    private static final String HAS_LOST =
+            """
+            SELECT EXISTS (SELECT 1 FROM vault.data_key
+                            WHERE vault_id = ? AND (epoch < ? OR epoch > ?))
+            """;
 
     private static final String LOCK_AGAIN =
             """
@@ -115,16 +124,17 @@ public class DataKeyDao {
      * of a still older epoch stay: no vault key opens them.
      */
     public List<LockedDataKey> lockOld(Tx tx, VaultRef vault, int most) {
-        return lockOld(tx, vault, FIRST, most);
+        return part(tx, LOCK_OLD, vault, FIRST, most);
     }
 
     /**
-     * The same, behind a row that the caller has read already.
+     * The next keys whose epoch is not the one of the vault. Most have the epoch before. Somebody
+     * can have changed the epoch of the others, so they can need the old vault key too.
      *
      * @param after the last row of the part before, or {@link #FIRST}
      */
-    public List<LockedDataKey> lockOld(Tx tx, VaultRef vault, UUID after, int most) {
-        return part(tx, LOCK_OLD, vault, after, most);
+    public List<LockedDataKey> lockOthers(Tx tx, VaultRef vault, UUID after, int most) {
+        return part(tx, LOCK_OTHERS, vault, after, most);
     }
 
     /** The next keys with the epoch of the vault. */
@@ -169,21 +179,26 @@ public class DataKeyDao {
                 .orElseThrow();
     }
 
-    /** True when a key has an epoch lower than this one. */
-    public boolean hasOlder(Tx tx, VaultRef vault, int epoch) {
+    /**
+     * True when a key has an epoch that no vault key has now.
+     *
+     * @param lowest the oldest epoch whose vault key is there. The newest is the one of the vault
+     */
+    public boolean hasLost(Tx tx, VaultRef vault, int lowest) {
         return tx.one(
-                        HAS_OLDER,
+                        HAS_LOST,
                         statement -> {
                             statement.setObject(1, vault.id().value());
-                            statement.setInt(2, epoch);
+                            statement.setInt(2, lowest);
+                            statement.setInt(3, vault.epoch());
                         },
                         row -> row.getBoolean(1))
                 .orElseThrow();
     }
 
     /**
-     * Writes keys of {@link #lockOld} with the epoch of the vault. A lost key would make its record
-     * unreadable for ever, so all of them change or the transaction fails.
+     * Writes locked keys with the epoch of the vault. A lost key would make its record unreadable
+     * for ever, so all of them change or the transaction fails.
      *
      * @param keys each with the epoch that it had, and with its new locked bytes
      */

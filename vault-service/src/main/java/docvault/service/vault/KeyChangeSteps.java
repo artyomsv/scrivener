@@ -82,7 +82,7 @@ class KeyChangeSteps {
 
     private KeyChangeStep batch(Tx tx, VaultRef vault, OpenVault open, KeyChangeMemory memory) {
         RunningRelock running = guard.lock(tx, vault, open);
-        List<LockedDataKey> group = dataKeys.lockOld(tx, vault, memory.place, memory.size);
+        List<LockedDataKey> group = dataKeys.lockOthers(tx, vault, memory.place, memory.size);
         if (group.isEmpty()) {
             memory.phase = Phase.ROUND;
             memory.place = running.testPlace().orElse(DataKeyDao.FIRST);

@@ -22,7 +22,7 @@ final class KeyChangeStop extends RuntimeException {
         /** The stored old vault key is not the one in memory. */
         OLD_KEY_DIFFERS,
 
-        /** More rows of the old epoch than one step can take, also after a second try. */
+        /** More rows without the new epoch than one step can take, also after a second try. */
         TOO_MANY_OLD_ROWS,
 
         TOO_MANY_BAD_ROWS,

@@ -401,7 +401,8 @@ CREATE UNIQUE INDEX key_change_one_running_uq ON vault.key_change (vault_id) WHE
 
 -- V19__vault_key_change_stop.sql
 ALTER TABLE vault.key_change
-  ADD COLUMN stopped_at  TIMESTAMPTZ;             -- empty when it runs or has ended
+  ADD COLUMN stopped_at  TIMESTAMPTZ,            -- empty when it runs or has ended
+  ADD COLUMN lost_rows   BIGINT NOT NULL DEFAULT 0;  -- rows below the old epoch at the start
 
 -- "The database refuses a write with an old epoch"
 CREATE FUNCTION vault.refuse_old_epoch() RETURNS trigger
@@ -1756,7 +1757,7 @@ UPDATE vault.ai_month m
 
 ```sql
 SELECT id, record_type, record_id, part, version, epoch, locked_key FROM vault.data_key
- WHERE vault_id = ? AND epoch = ? - 1 AND id > ? ORDER BY id LIMIT 500 FOR UPDATE;
+ WHERE vault_id = ? AND epoch <> ? AND id > ? ORDER BY id LIMIT 500 FOR UPDATE;
 UPDATE vault.data_key SET locked_key = ?, epoch = ? WHERE vault_id = ? AND id = ? AND epoch = ?;  -- JDBC batch
 UPDATE vault.key_change SET state = 'RELOCKING', done_rows = done_rows + ?,
        cursor_key = CASE WHEN ? > 0 THEN NULL ELSE cursor_key END
@@ -1766,8 +1767,8 @@ UPDATE vault.key_change SET state = 'RELOCKING', done_rows = done_rows + ?,
 The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND epoch = ? - 1`. Finish: delete `old_vault_key` and set `DONE`, in one transaction, by the rules of [part 01, section 16.1](01-keys-and-sessions.md#161-relock).
 
 - **Each batch locks the vault row first** (`FOR NO KEY UPDATE`, rule R4). The end of an upload also locks this row first and then deletes an old data key. A batch that locks data keys first could wait for it for ever.
-- The batch reads only rows of exactly the epoch before, after a cursor. An older row has no key, and a bad row must not come back for ever.
-- `old_vault_key` is deleted only if the number of rows with the old epoch is not higher than the number of rows **of this epoch** that did not open in this transaction. So a row that the code never saw keeps the old key.
+- The batch reads each row that does not have the epoch of the vault, after a cursor. Nearly all have the epoch before. Somebody can have changed the epoch of another one, so it is tried with both keys too. A bad row does not come back for ever, because the cursor goes on.
+- `old_vault_key` is deleted only if the number of rows **without the new epoch** is not higher than the number of such rows that did not open in this transaction. So a row that the code never saw keeps the old key.
 - **`cursor_key` of a `RELOCK`** is the last row of the new epoch that the test before the end has opened, with no bad row before it. It becomes empty when a batch has locked a row again, at a stop and at the end. Then the test begins at the first row. `REENCRYPT` finds it empty and uses it for its own place.
 - The test reads its rows without a lock. The size of a batch starts at 100 rows, and L10 is its highest value.
 - **Measured** on 2027-01-01 in CI with made-up rows of one vault, and not on the server of the owner. A batch holds the row of the vault for max this time:
@@ -1779,7 +1780,7 @@ The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND e
   | 200,000, two runs | 63 s and 91 s | 30 ms and 41 ms | 46 ms and 111 ms, 110 ms and 229 ms | 0.7 s and about 1.1 s |
 
 - The last step holds the row of the vault for the longest time, because it looks for left rows in the whole table. Who saves at this moment waits for it, and the limit is 5 seconds.
-- With 200,000 rows, PostgreSQL reads a batch through the primary key in the order of the IDs, in about 5 ms and without a sort. Only the search behind the last row of the old epoch reads all rows: about 0.1 s. An index `(vault_id, epoch, id)` made the whole change only 3 seconds shorter, so there is none.
+- With 200,000 rows, PostgreSQL reads a batch through the primary key in the order of the IDs, in about 5 ms and without a sort. Only the search behind the last row without the new epoch reads all rows: about 0.1 s. An index `(vault_id, epoch, id)` made the whole change only 3 seconds shorter, so there is none.
 
 **13.7 Keys without a job**
 
@@ -1985,6 +1986,7 @@ Columns that are easy to forget in the file:
 | `key_change.kind` | Old vault key, key change | README 9.3 |
 | `key_change.cursor_key` | same | Where a stopped test (`RELOCK`) or a stopped new encryption continues |
 | `key_change.stopped_at` | same | The page and the operator see that a key change cannot end |
+| `key_change.lost_rows` | same | Rows that an earlier change has lost do not stop the next one |
 | `unlock_check.sid` | Unlock check | README 9.4: a check belongs to one login |
 | `unlock_check.ended_at` | same | L08 counts the failures of the last 10 minutes |
 | `idempotency_key.body_check` | Idempotency key | README 11.2 `idempotency_conflict` |

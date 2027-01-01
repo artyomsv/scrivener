@@ -83,10 +83,12 @@ class RelockRows {
         }
     }
 
-    /** The epoch of the row is only the first try: somebody can have changed it. */
+    /** The epoch of the row says only which key is first: somebody can have changed it. */
     private static void look(OpenVault open, LockedDataKey row, Treated result) {
-        int other = row.epoch() == open.epoch() ? open.epoch() - 1 : open.epoch();
-        for (int epoch : new int[] {row.epoch(), other}) {
+        int before = open.epoch() - 1;
+        int first = row.epoch() == before ? before : open.epoch();
+        int second = row.epoch() == before ? open.epoch() : before;
+        for (int epoch : new int[] {first, second}) {
             LockedDataKey source = new LockedDataKey(row.id(), row.name(), epoch, row.lockedKey());
             try (KeyBytes key = open.openDataKey(source)) {
                 boolean isGood = epoch == open.epoch() && row.epoch() == epoch;

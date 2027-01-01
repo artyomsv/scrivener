@@ -58,7 +58,7 @@ class KeyChangeEnd {
     KeyChangeStep end(Tx tx, VaultRef vault, OpenVault open, KeyChangeMemory memory) {
         RunningRelock running = guard.lock(tx, vault, open);
         requireOldKey(tx, vault, open);
-        List<LockedDataKey> group = dataKeys.lockOld(tx, vault, MOST_ROWS + 1);
+        List<LockedDataKey> group = dataKeys.lockOthers(tx, vault, DataKeyDao.FIRST, MOST_ROWS + 1);
         if (group.size() > MOST_ROWS) {
             if (memory.isSecondTry) {
                 throw new KeyChangeStop(KeyChangeStop.Reason.TOO_MANY_OLD_ROWS);
@@ -76,7 +76,7 @@ class KeyChangeEnd {
             memory.add(treated);
             return KeyChangeStep.of(memory, Next.PAUSE, group.size(), treated);
         }
-        requireFewBadRows(treated, running.doneRows() + treated.saved());
+        requireFewBadRows(vault, treated, running);
         finish(tx, vault, treated);
         return new KeyChangeStep(
                 memory, Next.FORGET_OLD_KEY, group.size(), List.of(), List.of(), false);
@@ -100,25 +100,26 @@ class KeyChangeEnd {
         }
     }
 
-    /** All rows of the old epoch, and the bad and unknown ones of the round. */
+    /** All rows without the new epoch, and the bad and unknown ones of the round. */
     private List<LockedDataKey> withDoubtful(
-            Tx tx, VaultRef vault, List<LockedDataKey> oldRows, KeyChangeMemory memory) {
+            Tx tx, VaultRef vault, List<LockedDataKey> others, KeyChangeMemory memory) {
         Set<UUID> doubtful = new HashSet<>(memory.bad);
         doubtful.addAll(memory.unknown);
-        oldRows.forEach(row -> doubtful.remove(row.id()));
+        others.forEach(row -> doubtful.remove(row.id()));
         if (doubtful.size() > MOST_ROWS) {
             throw new KeyChangeStop(KeyChangeStop.Reason.TOO_MANY_BAD_ROWS);
         }
-        List<LockedDataKey> all = new ArrayList<>(oldRows);
+        List<LockedDataKey> all = new ArrayList<>(others);
         all.addAll(dataKeys.lockThese(tx, vault, doubtful));
         return all;
     }
 
-    private static void requireFewBadRows(Treated treated, long doneRows) {
+    private static void requireFewBadRows(VaultRef vault, Treated treated, RunningRelock running) {
         if (!treated.unknown().isEmpty()) {
             throw new KeyChangeStop(KeyChangeStop.Reason.UNKNOWN_FORMAT);
         }
-        List<LockedDataKey> bad = treated.bad();
+        List<LockedDataKey> bad = newlyBad(vault, treated.bad(), running.lostRows());
+        long doneRows = running.doneRows() + treated.saved();
         long types = bad.stream().map(row -> row.name().recordType()).distinct().count();
         boolean isFine =
                 bad.isEmpty()
@@ -128,10 +129,21 @@ class KeyChangeEnd {
         }
     }
 
+    /**
+     * An earlier change has left its bad rows with their epoch, and the key of that time is gone.
+     * With more such rows than at the start, nobody knows which ones are new, so all count.
+     */
+    private static List<LockedDataKey> newlyBad(
+            VaultRef vault, List<LockedDataKey> bad, long lostRows) {
+        List<LockedDataKey> others =
+                bad.stream().filter(row -> row.epoch() >= vault.epoch() - 1).toList();
+        return bad.size() - others.size() <= lostRows ? others : bad;
+    }
+
     private void finish(Tx tx, VaultRef vault, Treated treated) {
-        int badOldRows =
-                (int) treated.bad().stream().filter(row -> row.epoch() < vault.epoch()).count();
-        if (!changes.deleteOldKey(tx, vault, badOldRows)) {
+        int badOthers =
+                (int) treated.bad().stream().filter(row -> row.epoch() != vault.epoch()).count();
+        if (!changes.deleteOldKey(tx, vault, badOthers)) {
             throw new KeyChangeStop(KeyChangeStop.Reason.ROWS_LEFT);
         }
         if (!changes.finishRelock(tx, vault)) {

@@ -13,7 +13,7 @@ You cannot see a content, and you do not need one. Never ask the user for a vaul
 Look for `security_alarm` with `failureCode` `key_change_stopped`, and for the line `key_change_stopped` before it.
 
 - **There is a line `key_change_stopped`.** The change has stopped. Its `failureCode` is the reason: section 2.
-- **There is no such line near the alarm.** The change is older than 24 hours, but it still runs: section 3.
+- **There is no such line near the alarm.** The change is older than 24 hours and did not stop in the last 24 hours: section 3.
 
 The service tries again at each unlock of this vault. So after a repair, the user locks the vault and opens it again. Nothing else is needed.
 
@@ -28,7 +28,7 @@ The service tries again at each unlock of this vault. So after a repair, the use
 | `old_key_differs` | The stored old vault key is not the one that the service has in memory | Somebody wrote to the database, or it is an own fault. Make a backup now. Then [R06](R06-leak-alarm-breach.md), section 4 |
 | `too_many_old_rows`, `rows_left`, `not_as_written` | A fault in our code | Make a backup now. Report it with all lines `key_change_...` of this time |
 
-## 3. Older than 24 hours, but not stopped
+## 3. Older than 24 hours, and no stop in this time
 
 The change goes on only while the vault is open.
 
@@ -44,7 +44,14 @@ Each such row has one line `security_alarm` with `old_row_unreadable`, a `dataKe
 2. Find out who wrote to the database, and when. No reason found: [R06](R06-leak-alarm-breach.md), section 4.
 3. Restore the last good backup into **another** database, never into the live one (part 09, section 21).
 4. Compare the row with this ID in both databases. The columns `id`, `vault_id`, `record_type`, `record_id`, `part` and `version` must be the same.
-5. The row in the backup is good only if its `epoch` is the epoch of the old vault key or of the new one (`old_epoch` and `new_epoch` in `vault.old_vault_key`). Then copy **both** columns, `locked_key` and `epoch`, into the live row. Never copy only one of them.
+5. The row in the backup is good only if its `epoch` is the epoch of the old vault key or of the new one (`old_epoch` and `new_epoch` in `vault.old_vault_key` of the live database). Then copy **only** `locked_key` into the live row. Never copy the `epoch`: the database refuses it with `old epoch`, and the service needs no right epoch, because it tries both vault keys and then writes the epoch itself. Never switch off a trigger.
+
+   ```sql
+   -- in the database of the backup
+   SELECT epoch, encode(locked_key, 'hex') FROM vault.data_key WHERE id = '<dataKeyId>';
+   -- in the live database, with the text from above
+   UPDATE vault.data_key SET locked_key = decode('<text>', 'hex') WHERE id = '<dataKeyId>';
+   ```
 6. The user locks the vault and opens it again. The service tests the row again and brings the change to its end.
 
 If no backup has a good row, this record is lost. The service then ends the change only when max 3 rows are bad, with max one of each `recordType`. If more are bad, the change stays stopped. This is a decision for the owner of the system together with the user: the user can delete the documents that do not open. After this, the change can end.

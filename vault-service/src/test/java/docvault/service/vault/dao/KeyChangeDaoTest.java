@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.crypto.ContentPart;
 import docvault.service.db.Binder;
+import docvault.service.db.ForeignChange;
 import docvault.service.db.Tx;
 import docvault.service.vault.DataKeyName;
 import docvault.service.vault.KeyChange;
@@ -18,14 +19,16 @@ import docvault.service.vault.OldVaultKey;
 import docvault.service.vault.RunningRelock;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** T-ISO-06 for a DAO: no key change of another user. Also the states of a key change. */
 @Covers("NFR-12")
@@ -100,12 +103,7 @@ class KeyChangeDaoTest {
     void theOldKeyStaysAsLongAsADataKeyNeedsIt() {
         String user = vaults.add();
         DataKeyName name = new DataKeyName("upload", UUID.randomUUID(), ContentPart.CONTENT, 1);
-        vaults.with(
-                user,
-                (tx, vault) -> {
-                    DATA_KEYS.add(tx, vault, name, OLD_KEY);
-                    return name;
-                });
+        addKey(user, name);
         start(user, KeyChangeKind.RELOCK);
 
         assertFalse(vaults.holds(user, KeyChangeDaoTest::deleteOldKey));
@@ -114,6 +112,32 @@ class KeyChangeDaoTest {
 
         assertTrue(vaults.holds(user, (tx, vault) -> DATA_KEYS.delete(tx, vault, name)));
         assertTrue(vaults.holds(user, KeyChangeDaoTest::deleteOldKey));
+    }
+
+    /** Somebody has changed the epoch. The old key can still be the one that opens this row. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 3})
+    void theOldKeyStaysAlsoForARowWithAForeignEpoch(int epoch) throws Exception {
+        String user = vaults.add();
+        DataKeyName name = new DataKeyName("upload", UUID.randomUUID(), ContentPart.CONTENT, 1);
+        addKey(user, name);
+        start(user, KeyChangeKind.RELOCK);
+        ForeignChange.make(
+                "UPDATE vault.data_key SET epoch = %d WHERE record_id = '%s'"
+                        .formatted(epoch, name.recordId()));
+
+        assertFalse(vaults.holds(user, KeyChangeDaoTest::deleteOldKey));
+        assertTrue(isDeletedWith(user, 1), "one row that does not open is permitted");
+        assertEquals(0, running(user).lostRows(), "it had the old epoch at the start");
+    }
+
+    private static void addKey(String user, DataKeyName name) {
+        vaults.with(
+                user,
+                (tx, vault) -> {
+                    DATA_KEYS.add(tx, vault, name, OLD_KEY);
+                    return name;
+                });
     }
 
     /** The caller has tried this number of rows. The transaction is rolled back. */
@@ -137,18 +161,18 @@ class KeyChangeDaoTest {
         String user = vaults.add();
         UUID row = UUID.randomUUID();
         start(user, KeyChangeKind.RELOCK);
-        assertEquals(new RunningRelock(Optional.empty(), 0, false), running(user));
+        assertEquals(new RunningRelock(Optional.empty(), 0, 0, false), running(user));
 
         assertTrue(vaults.holds(user, (tx, vault) -> DAO.moveTestPlace(tx, vault, row)));
         assertTrue(vaults.holds(user, (tx, vault) -> DAO.addDone(tx, vault, 0)));
-        assertEquals(new RunningRelock(Optional.of(row), 0, false), running(user));
+        assertEquals(new RunningRelock(Optional.of(row), 0, 0, false), running(user));
 
         assertTrue(vaults.holds(user, (tx, vault) -> DAO.addDone(tx, vault, 2)));
-        assertEquals(new RunningRelock(Optional.empty(), 2, false), running(user));
+        assertEquals(new RunningRelock(Optional.empty(), 2, 0, false), running(user));
 
         vaults.holds(user, (tx, vault) -> DAO.moveTestPlace(tx, vault, row));
         assertTrue(vaults.holds(user, DAO::stop));
-        assertEquals(new RunningRelock(Optional.empty(), 2, false), running(user));
+        assertEquals(new RunningRelock(Optional.empty(), 2, 0, false), running(user));
 
         vaults.holds(user, (tx, vault) -> DAO.moveTestPlace(tx, vault, row));
         assertTrue(vaults.holds(user, KeyChangeDaoTest::deleteOldKey));
@@ -162,22 +186,25 @@ class KeyChangeDaoTest {
         return vaults.with(user, DAO::running).orElseThrow();
     }
 
-    /** A stopped change has its own alarm already. */
+    /** A stop has its own alarm. But after it, the change can fail for days without a new stop. */
     @Test
     void aChangeIsLateAfterADayWithoutAStop() {
         String user = vaults.add();
         start(user, KeyChangeKind.RELOCK);
-        vaults.asUser(
-                user,
-                tx ->
-                        tx.update(
-                                "UPDATE vault.key_change"
-                                        + " SET started_at = now() - interval '25 hours'",
-                                Binder.NONE));
-
+        assertFalse(running(user).isLate());
+        aDayLater(user, "started_at");
         assertTrue(running(user).isLate());
+
         vaults.with(user, DAO::stop);
         assertFalse(running(user).isLate());
+        aDayLater(user, "stopped_at");
+        assertTrue(running(user).isLate());
+    }
+
+    private static void aDayLater(String user, String column) {
+        String sql =
+                "UPDATE vault.key_change SET %1$s = %1$s - interval '25 hours'".formatted(column);
+        assertEquals(1, vaults.asUser(user, tx -> tx.update(sql, Binder.NONE)));
     }
 
     @Test
