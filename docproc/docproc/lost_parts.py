@@ -15,7 +15,7 @@ from typing import NamedTuple
 from pypdfium2 import PdfDocument
 from pypdfium2 import raw as pdfium
 
-from docproc import load_sheet, lost_notes, pdf_copy, pdf_shapes
+from docproc import load_sheet, lost_notes, pdf_copy, pdf_data, pdf_shapes
 from docproc.pdf_copy import Broken, PdfCopy, Ref, Value, names_in, written
 
 MAX_PARTS = 20_000
@@ -28,7 +28,7 @@ _FONT_FILES = (b"/FontFile", b"/FontFile2", b"/FontFile3")
 _HELVETICA = frozenset([b"/Helv", b"/Helvetica"])
 # These colours need no list. A list can put others in place of the first three.
 _COLOURS = frozenset([b"/DeviceGray", b"/DeviceRGB", b"/DeviceCMYK", b"/Pattern"])
-_IN_PLACE = {b"/DefaultGray", b"/DefaultRGB", b"/DefaultCMYK"}
+_IN_PLACE = {b"/DefaultGray": 1, b"/DefaultRGB": 3, b"/DefaultCMYK": 4}
 # Each reader has these fonts. So they need no widths and no file.
 _STANDARD = re.compile(
     rb"/(Helvetica|Courier|Arial|CourierNew|TimesNewRoman)([-,](Bold)?(Oblique|Italic)?)?"
@@ -124,7 +124,7 @@ class _Parts:
     def _check(self, value: Value, shape: str) -> None:
         """Also unpacks what is inside: a file of a font, a map, a function."""
         for one in pdf_shapes.check(self._copy, value, shape):
-            self._content(one)
+            pdf_data.check(self._copy, one, self._content(one))
 
     def _page(self, words: dict[bytes, Value]) -> None:
         self._check(words, "page")
@@ -167,6 +167,13 @@ class _Parts:
         for names_of in {_number(one): one for one in lists if one is not None}.values():
             self._check(names_of, "lists")
         own, page = self._copy.words(lists.own), self._copy.words(lists.page)
+        # No content says these names. PDFium takes those of the page for a picture, also in a form.
+        spaces = [self._copy.words(one.get(b"/ColorSpace")) for one in (own, page)]
+        others = [(name, one[name]) for one in spaces for name in _IN_PLACE.keys() & one.keys()]
+        for name, space in others:
+            self._check(space, pdf_shapes.PLAIN_SPACE)
+            if pdf_shapes.colours(self._copy, space) != _IN_PLACE[name]:
+                raise Broken
         drawn[b"/Font"] -= _HELVETICA
         drawn[b"/ColorSpace"] -= _COLOURS
 
@@ -174,13 +181,15 @@ class _Parts:
             entries = self._copy.words((own if kind in own else page).get(kind))
             if drawn[kind] - entries.keys():
                 raise Broken
-            return (entries[name] for name in (names | _IN_PLACE) & entries.keys())
+            return (entries[name] for name in names & entries.keys())
 
         for one in used(b"/XObject"):
             if self._copy.words(one).get(b"/Subtype") == b"/Form":
                 self._part(one, "form", lists, depth + 1)
             else:
                 self._picture(one)
+                if others and load_sheet.needs_its_bits(self._copy, one):
+                    raise Broken
         for one in used(b"/Pattern"):
             if self._copy.is_stream(one):
                 self._part(one, "tile", _Lists(None, None), depth + 1)

@@ -7,6 +7,7 @@ from pypdfium2 import PdfDocument
 
 from tests.pdfs import OWN, file, form, pdf, stream, text
 from tests.test_load_sheet import (
+    CHECKED,
     COMPOSED,
     DEFLATE,
     FAX,
@@ -21,7 +22,7 @@ from tests.test_load_sheet import (
     written,
 )
 from tests.test_lost_parts import PATTERN, PLACES, WHOLE, jbig2_scan, page_with, part
-from tests.test_page_image import SCAN, SCANS, scan
+from tests.test_page_image import SCAN, SCANS, saved, scan
 
 JPEG = scan("DCTDecode", SCANS["DCTDecode"])
 FULL = b"0 0 595 842 re f"
@@ -43,12 +44,32 @@ def font(words: str, letters: bytes, others: dict[int, bytes]) -> bytes:
     return pdf(letters, "", {3: f"<< /Type /Font {words} >>".encode()} | others)
 
 
-def shading(words: str, data: bytes | None = None, function: bytes = POWER) -> bytes:
+def shading(words: str, data: bytes | None = None, function: bytes = POWER) -> dict[str, bytes]:
+    """The same gradient in two files. So a fault in one way to it is not hidden by the other one."""
     words += " /ColorSpace /DeviceGray /Function 22 0 R"
     one = f"<< {words} >>".encode() if data is None else stream(data, words)
     objects = {20: b"<< /Type /Pattern /PatternType 2 /Shading 21 0 R >>", 21: one, 22: function}
-    names = "/Pattern << /P1 20 0 R >> /Shading << /S1 21 0 R >>"
-    return named(b"q /Pattern cs /P1 scn 0 0 300 842 re f Q /S1 sh", names, objects)
+    return {
+        "in a pattern": named(
+            b"/Pattern cs /P1 scn 0 0 595 842 re f", "/Pattern << /P1 20 0 R >>", objects
+        ),
+        "alone": named(b"/S1 sh", "/Shading << /S1 21 0 R >>", objects),
+    }
+
+
+def patches(places: int) -> bytes:
+    """Two pieces with curved sides. The second one begins with one side of the first one."""
+    side = ((0, 0), (0, 30), (0, 60), (0, 90), (30, 90), (60, 90), (90, 90), (90, 60), (90, 30))
+    side += ((90, 0), (60, 0), (30, 0), (30, 30), (30, 60), (60, 60), (60, 30))
+    first = b"".join(bytes(one) for one in side[:places]) + bytes([0, 90, 180, 250])
+    later = b"".join(bytes([x, y + 90]) for x, y in side[4:places]) + bytes([40, 200])
+    return b"\0" + first + b"\1" + later
+
+
+def jpx(words: str) -> bytes:
+    """A JPEG 2000. PDFium draws it black when its colours change and nobody says how many bits it has."""
+    kind = "/Type /XObject /Subtype /Image /BitsPerComponent 8 /Filter /JPXDecode"
+    return stream(saved(CHECKED, "JPEG2000"), f"{kind} /Width 400 /Height 400 {words}")
 
 
 def _mesh() -> bytes:
@@ -121,6 +142,39 @@ def _pages_of_made_files() -> dict[str, bytes]:
             found[f"{path.stem}, page {at + 1}"] = target.getvalue()
     return found
 
+
+_CORNERS = "/BitsPerCoordinate 8 /BitsPerComponent 8 /Decode [0 595 0 842 0 1]"
+SHADINGS = {
+    "colours along a line": shading("/ShadingType 2 /Coords [0 0 595 0] /Extend [true true]"),
+    "colours around a point": shading(
+        "/ShadingType 3 /Coords [300 400 0 300 400 200] /Domain [0 1]",
+        function=b"<< /FunctionType 3 /Domain [0 1] /Functions [%s %s] /Bounds [0.5]"
+        b" /Encode [0 1 1 0] >>" % (POWER, POWER),
+    ),
+    "colours by a function": shading(
+        "/ShadingType 1 /Matrix [595 0 0 842 0 0]",
+        function=stream(
+            bytes([0, 99, 200, 50]),
+            "/FunctionType 0 /Domain [0 1 0 1] /Range [0 1] /Size [2 2] /BitsPerSample 8",
+        ),
+    ),
+    "colours between corners": shading(f"/ShadingType 4 /BitsPerFlag 8 {_CORNERS}", _mesh()),
+    "colours in a grid": shading(
+        f"/ShadingType 5 /VerticesPerRow 2 {_CORNERS}",
+        bytes([0, 0, 0, 255, 0, 200, 0, 255, 90, 255, 255, 0]),
+    ),
+    "colours with curved sides": shading(f"/ShadingType 6 /BitsPerFlag 8 {_CORNERS}", patches(12)),
+    "colours with curved insides": shading(
+        f"/ShadingType 7 /BitsPerFlag 8 {_CORNERS}", patches(16)
+    ),
+}
+_DIFFERENT = b"".join(
+    bytes(PIXELS[at + x] - (PIXELS[at + x - 1] if x else 0) & 255 for x in range(400))
+    for at in range(0, len(PIXELS), 400)
+)
+_TURNED_BYTES = bytes(range(255, -1, -1))
+_SAMPLES = "/FunctionType 0 /Domain [0 1] /Range [0 1] /Size [256] /BitsPerSample 8"
+_IN_PLACE = "/DefaultGray [/CalGray << /WhitePoint [0.95 1 1.08] >>]"
 
 _ROWS_OF_PNG = b"".join(b"\2" + PIXELS[at : at + 400] for at in range(0, len(PIXELS), 400))
 _WIDTHS = "/CIDToGIDMap 10 0 R /W [0 20 0 R 9 9 500]"
@@ -204,28 +258,45 @@ FILES: dict[str, bytes] = {
         jbig2_scan(WHOLE, "/DecodeParms << /JBIG2Globals 11 0 R >>"),
         {11: stream(part(9, 62, b"TEST"))},
     ),
-    "colours along a line": shading("/ShadingType 2 /Coords [0 0 595 0] /Extend [true true]"),
-    "colours around a point": shading(
-        "/ShadingType 3 /Coords [300 400 0 300 400 200] /Domain [0 1]",
-        function=b"<< /FunctionType 3 /Domain [0 1] /Functions [%s %s] /Bounds [0.5]"
-        b" /Encode [0 1 1 0] >>" % (POWER, POWER),
+    **{f"{name}, {way}": one for name, both in SHADINGS.items() for way, one in both.items()},
+    "fax with two lists": drawn(
+        picture(
+            FAX.hex().encode() + b">",
+            "/Filter [/ASCIIHexDecode /CCITTFaxDecode]"
+            f" /DecodeParms [null {FAX_WORDS.split('/DecodeParms ')[1]}]",
+            1,
+        )
     ),
-    "colours by a function": shading(
-        "/ShadingType 1 /Matrix [595 0 0 842 0 0]",
-        function=stream(
-            bytes([0, 99, 200, 50]),
-            "/FunctionType 0 /Domain [0 1 0 1] /Range [0 1] /Size [2 2] /BitsPerSample 8",
-        ),
+    "LZW with the difference to the pixel before": drawn(
+        picture(lzw(_DIFFERENT), "/Filter /LZWDecode /DecodeParms << /Predictor 2 /Columns 400 >>")
     ),
-    "colours between corners": shading(
-        "/ShadingType 4 /BitsPerCoordinate 8 /BitsPerComponent 8 /BitsPerFlag 8"
-        " /Decode [0 595 0 842 0 1]",
-        _mesh(),
+    "ink with a table": drawn(
+        picture(zlib.compress(PIXELS), DEFLATE, 8, "[/Separation /TEST /DeviceGray 20 0 R]"),
+        {20: stream(zlib.compress(_TURNED_BYTES), f"{DEFLATE} {_SAMPLES}")},
     ),
-    "colours in a grid": shading(
-        "/ShadingType 5 /VerticesPerRow 2 /BitsPerCoordinate 8 /BitsPerComponent 8"
-        " /Decode [0 595 0 842 0 1]",
-        bytes([0, 0, 0, 255, 0, 200, 0, 255, 90, 255, 255, 0]),
+    "packed table of colours": drawn(
+        picture(zlib.compress(PIXELS), DEFLATE, 8, "[/Indexed /DeviceGray 255 20 0 R]"),
+        {20: stream(zlib.compress(_TURNED_BYTES), DEFLATE)},
+    ),
+    "JPEG 2000, turned": drawn(jpx("/ColorSpace /DeviceGray /Decode [1 0]")),
+    "JPEG 2000 with a table of colours": drawn(
+        jpx("/ColorSpace [/Indexed /DeviceGray 255 20 0 R]"), {20: stream(_TURNED_BYTES)}
+    ),
+    "JPEG 2000 with an ink": drawn(
+        jpx("/ColorSpace [/Separation /TEST /DeviceGray 20 0 R]"), {20: TURNED}
+    ),
+    "JPEG 2000 as a soft mask": as_mask(jpx("/ColorSpace /DeviceGray /Decode [1 0]"), "SMask"),
+    "drawn letters with usual names": font(
+        "/Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 49"
+        " /LastChar 55 /Widths [1000 0 0 0 0 0 1000] /CharProcs << /one 20 0 R /seven 21 0 R >>"
+        " /Encoding << /BaseEncoding /WinAnsiEncoding /Differences [49 /one 55 /seven] >>",
+        text(50, 500, "17", size=90),
+        {20: stream(b"1000 0 d0 0 0 300 900 re f"), 21: stream(b"1000 0 d0 0 0 900 300 re f")},
+    ),
+    "other colours for the page": named(
+        SCAN,
+        f"/ColorSpace << {_IN_PLACE} >> /XObject << /X10 10 0 R >>",
+        {10: picture(zlib.compress(PIXELS), DEFLATE)},
     ),
     "state": named(
         b"/G1 gs " + FULL,

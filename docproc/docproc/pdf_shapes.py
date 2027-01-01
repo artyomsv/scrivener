@@ -11,7 +11,7 @@ import re
 from itertools import chain, repeat
 from typing import NamedTuple
 
-from docproc.pdf_copy import Broken, PdfCopy, Ref, Value
+from docproc.pdf_copy import Broken, PdfCopy, Ref, Value, signs
 
 
 def _words(text: str) -> list[str]:
@@ -30,10 +30,9 @@ _PLAIN = {
 _BOOL = "true|false"
 _FUNCTION = "sampled|power|joined|program"
 _LETTERS = "/WinAnsiEncoding|/MacRomanEncoding|/MacExpertEncoding|/StandardEncoding|letters"
-SPACE = (
-    "/DeviceGray|/DeviceRGB|/DeviceCMYK|/Pattern|icc|indexed|ink|inks|inks5|calgray|calrgb|lab"
-    "|gray1|rgb1|cmyk1|pattern1|pattern2"
-)
+# An ink, and a colour of the page in place of a usual one, cannot be made of inks or a table.
+PLAIN_SPACE = "/DeviceGray|/DeviceRGB|/DeviceCMYK|icc|calgray|calrgb|lab|gray1|rgb1|cmyk1"
+SPACE = f"{PLAIN_SPACE}|/Pattern|indexed|ink|inks|inks5|pattern1|pattern2"
 SHADING = "across|between|round|mesh|grid"
 _FILTER = (
     "/FlateDecode|/Fl|/LZWDecode|/LZW|/ASCII85Decode|/A85|/ASCIIHexDecode|/AHx|/RunLengthDecode|/RL"
@@ -46,12 +45,12 @@ _MODE = "/" + "|/".join(
     )
 )
 # The maps of letters that each reader has (ISO 32000, table 116).
-_MAP = "/H|/V|" + "|".join(
+_MAP = "/H|/V|/83pv-RKSJ-H|/90pv-RKSJ-H|/KSCpc-EUC-H|" + "|".join(
     f"/{name}-{way}"
     for name in _words(
         "Identity GB-EUC GBpc-EUC GBK-EUC GBKp-EUC GBK2K UniGB-UCS2 UniGB-UTF16 B5pc HKscs-B5 ETen-B5"
-        " ETenms-B5 CNS-EUC UniCNS-UCS2 UniCNS-UTF16 83pv-RKSJ 90ms-RKSJ 90msp-RKSJ 90pv-RKSJ Add-RKSJ"
-        " EUC Ext-RKSJ UniJIS-UCS2 UniJIS-UCS2-HW UniJIS-UTF16 KSC-EUC KSCms-UHC KSCms-UHC-HW KSCpc-EUC"
+        " ETenms-B5 CNS-EUC UniCNS-UCS2 UniCNS-UTF16 90ms-RKSJ 90msp-RKSJ Add-RKSJ"
+        " EUC Ext-RKSJ UniJIS-UCS2 UniJIS-UCS2-HW UniJIS-UTF16 KSC-EUC KSCms-UHC KSCms-UHC-HW"
         " UniKS-UCS2 UniKS-UTF16"
     )
     for way in "HV"
@@ -87,9 +86,9 @@ _LISTS = {
     "inner": "inside",
     "icc": "/ICCBased profile",
     "indexed": f"/Indexed {SPACE} whole text|data",
-    "ink": f"/Separation name {SPACE} {_FUNCTION}",
-    "inks": f"/DeviceN names {SPACE} {_FUNCTION}",
-    "inks5": f"/DeviceN names {SPACE} {_FUNCTION} any",
+    "ink": f"/Separation name {PLAIN_SPACE} {_FUNCTION}",
+    "inks": f"/DeviceN names {PLAIN_SPACE} {_FUNCTION}",
+    "inks5": f"/DeviceN names {PLAIN_SPACE} {_FUNCTION} any",
     "calgray": "/CalGray measured",
     "calrgb": "/CalRGB measured",
     "lab": "/Lab measured",
@@ -124,6 +123,8 @@ _FIELD = (
 _PRIVATE = re.compile(rb"/[^._:]*[._:].*", re.DOTALL)
 _OF_STREAM = f"Length!=whole Filter={_FILTER}|filters DecodeParms=packing|packings|null DL=whole"
 
+_CORNER = "BitsPerCoordinate!=1|2|4|8|12|16|24|32 BitsPerComponent!=1|2|4|8|12|16"
+
 # "stream" in front: it has content.
 _TABLES = {
     "pages": "Type=/Pages Kids!=list Count!=whole Parent=dict Resources=lists MediaBox=box"
@@ -137,7 +138,7 @@ _TABLES = {
     "content": "stream BBox=any Matrix=any Resources=any Group=any FormType=any Type=any"
     " Subtype=any LC=any",
     "data": "stream Type=name Subtype=name",
-    "packing": "Predictor=whole Colors=whole BitsPerComponent=whole Columns=whole EarlyChange=0|1"
+    "packing": "Predictor=1|2|10|11|12|13|14|15 Colors=whole BitsPerComponent=whole Columns=whole EarlyChange=0|1"
     f" K=whole Rows=whole EndOfLine={_BOOL} EncodedByteAlign={_BOOL} EndOfBlock={_BOOL}"
     f" BlackIs1={_BOOL} DamagedRowsBeforeError=whole Quality=any JBIG2Globals=data ColorTransform=0|1",
     # What a page draws.
@@ -146,7 +147,7 @@ _TABLES = {
     "group": f"Type=/Group S!=/Transparency CS={SPACE} I={_BOOL} K={_BOOL}",
     "picture": f"stream Type=/XObject Subtype!=/Image Width!=whole Height!=whole ColorSpace={SPACE}"
     f" BitsPerComponent=1|2|4|8|16 ImageMask={_BOOL} Decode=numbers Mask=stream|numbers SMask=stream|/None"
-    f" SMaskInData=0|1|2 Interpolate={_BOOL} Matte=numbers Alternates=any ColorTransform=any"
+    f" SMaskInData=0|1 Interpolate={_BOOL} Matte=numbers Alternates=any ColorTransform=any"
     " BBox=any",
     "tile": "stream Type=/Pattern PatternType!=1 PaintType!=1|2 TilingType=1|2|3 BBox!=box"
     " XStep!=not0 YStep!=not0 Matrix=matrix Resources=lists",
@@ -161,7 +162,7 @@ _TABLES = {
     "simple": "Type=/Font Subtype!=/Type1|/MMType1|/TrueType BaseFont!=name|text FirstChar=whole"
     f" LastChar=whole Widths=numbers Encoding={_LETTERS} FontDescriptor=look",
     "drawn": "Type=/Font Subtype!=/Type3 FontBBox!=four FontMatrix!=matrix FirstChar!=whole"
-    f" LastChar!=whole Widths!=numbers Encoding!={_LETTERS} CharProcs!=dict Resources=lists"
+    " LastChar!=whole Widths!=numbers Encoding!=letters CharProcs!=dict Resources=lists"
     " FontDescriptor=look BaseFont=name CIDToGIDMap=any",
     "composed": f"Type=/Font Subtype!=/Type0 BaseFont!=name|text Encoding!={_MAP}|map"
     " DescendantFonts!=inner",
@@ -192,11 +193,11 @@ _TABLES = {
     f" Domain=two Extend=ends BBox=box Background=numbers AntiAlias={_BOOL}",
     "round": f"Type=/Shading ShadingType!=3 ColorSpace!={SPACE} Coords!=six Function!={_FUNCTION}|functions"
     f" Domain=two Extend=ends BBox=box Background=numbers AntiAlias={_BOOL}",
-    "mesh": f"stream Type=/Shading ShadingType!=4|6|7 BitsPerFlag!=2|4|8 ColorSpace!={SPACE} BitsPerCoordinate!=whole"
-    " BitsPerComponent!=whole Decode!=pairs"
+    "mesh": f"stream Type=/Shading ShadingType!=4|6|7 BitsPerFlag!=2|4|8 ColorSpace!={SPACE}"
+    f" {_CORNER} Decode!=pairs"
     f" Function={_FUNCTION}|functions BBox=box Background=numbers AntiAlias={_BOOL}",
     "grid": f"stream Type=/Shading ShadingType!=5 VerticesPerRow!=whole ColorSpace!={SPACE}"
-    " BitsPerCoordinate!=whole BitsPerComponent!=whole Decode!=pairs"
+    f" {_CORNER} Decode!=pairs"
     f" Function={_FUNCTION}|functions BBox=box Background=numbers AntiAlias={_BOOL}",
     "note": "Type=/Annot Subtype!=name Rect=four F=whole AS=name CA=number C=none|one|three|four"
     " IC=none|one|three|four"
@@ -238,6 +239,12 @@ _ORDERS = {
 _PARTS = {"pairs": 2, "areas": 8}
 # A function can join others, and these again others.
 _MAX_JOINED = 9
+# Bytes of a table of colours. Some programs write more than they need.
+_MAX_TABLE = 65_536
+# PDFium takes no more functions for one gradient.
+_MAX_FUNCTIONS = 4
+# The caller unpacks these itself: it needs what is inside.
+_OF_CALLER = frozenset(["form", "tile", "letter", "picture"])
 _COLOURS = {
     b"/DeviceGray": 1,
     b"/CalGray": 1,
@@ -268,10 +275,7 @@ def _inputs(copy: PdfCopy, function: Value) -> int:
 
 
 def _outputs(copy: PdfCopy, function: Value) -> int:
-    """How many numbers a function gives, or several functions together."""
-    found = copy.get(function)
-    if isinstance(found, list):
-        return sum(_outputs(copy, one) for one in found)
+    """How many numbers a function gives."""
     for _ in range(_MAX_JOINED):
         words = copy.words(function)
         if b"/Functions" not in words:
@@ -279,6 +283,11 @@ def _outputs(copy: PdfCopy, function: Value) -> int:
         function = (copy.items(words[b"/Functions"]) or [None])[0]
     size = len(copy.items(words.get(b"/C0") or words.get(b"/Range")))
     return size if b"/C0" in words else size // 2
+
+
+def _sizes(copy: PdfCopy, function: Value) -> tuple[int, int]:
+    """The limits that it has for what it takes, and how many numbers it gives."""
+    return _inputs(copy, function), _outputs(copy, function)
 
 
 def check(copy: PdfCopy, value: Value, shape: str) -> list[Ref]:
@@ -293,7 +302,7 @@ def check(copy: PdfCopy, value: Value, shape: str) -> list[Ref]:
             if (one, name) in copy.good:
                 continue
             copy.good.add((one, name))
-            if one is not value and copy.is_stream(one) and not name.startswith("stream"):
+            if copy.is_stream(one) and not name.startswith("stream") and name not in _OF_CALLER:
                 streams.append(one)
         todo += _inside(copy, one, name)
     return streams
@@ -347,10 +356,17 @@ def _in_list(copy: PdfCopy, items: list[Value], name: str) -> list[tuple[Value, 
             raise Broken
     if name in _PARTS and (not items or len(items) % _PARTS[name]):
         raise Broken
-    if name.startswith("ink") and colours(copy, items[2]) != _outputs(copy, items[3]):
-        raise Broken
-    if name.startswith("inks") and 2 * len(copy.items(items[1])) != _inputs(copy, items[3]):
-        raise Broken
+    if name.startswith("ink"):
+        inks = 1 if name == "ink" else len(copy.items(items[1]))
+        if (2 * inks, colours(copy, items[2])) != _sizes(copy, items[3]):
+            raise Broken
+    if name == "indexed":
+        table = items[3]
+        has_all = (copy.number(items[2]) + 1) * colours(copy, items[1])
+        is_stream = copy.is_stream(table)
+        there = copy.unpacked(table, _MAX_TABLE) if is_stream else signs(copy.get(table))
+        if len(there) < has_all:
+            raise Broken
     return list(zip(items, shapes, strict=True))
 
 
@@ -365,8 +381,14 @@ def _check_gradient(copy: PdfCopy, words: dict[bytes, Value]) -> None:
     """Its colours, its function and its limits belong together."""
     many = colours(copy, words[b"/ColorSpace"])
     function = words.get(b"/Function")
-    if function is not None and _outputs(copy, function) != many:
-        raise Broken
+    if function is not None:
+        # One for all colours, or one for each. Only the first kind has two places as its input.
+        takes = 4 if copy.get(words[b"/ShadingType"]) == b"1" else 2
+        found = [_sizes(copy, one) for one in copy.items(function)]
+        if found not in ([(takes, many)], [(takes, 1)] * many) or len(found) > _MAX_FUNCTIONS:
+            raise Broken
+        if copy.get(copy.items(words[b"/ColorSpace"])[0]) == b"/Indexed":
+            raise Broken
     # Two places and each colour have their limits.
     limits = 6 if function is not None else 4 + 2 * many
     if b"/Decode" in words and len(copy.items(words[b"/Decode"])) != limits:
@@ -387,6 +409,12 @@ def _in_table(
         _check_gradient(copy, words)
     if name == "drawn" and _lacks_a_letter(copy, words):
         raise Broken
+    if name == "joined":
+        every = {_sizes(copy, one) for one in copy.items(words.get(b"/Functions"))}
+        if [takes for takes, _ in every] != [2]:
+            raise Broken
+    if b"/DecodeParms" in words:
+        _check_packings(copy, words)
     strange = {key for key in words.keys() - rows.keys() if not _PRIVATE.fullmatch(key)}
     if strange or needed - words.keys() or _is_uneven(name, sizes):
         raise Broken
@@ -395,35 +423,59 @@ def _in_table(
 
 # Lists that belong together: one is cut when they do not have the same size.
 _SAME_SIZE = {
-    "power": (b"/C0", b"/C1"),
-    "sampled": (b"/Domain", b"/Size", b"/Encode"),
+    "power": (b"/C0", b"/C1", b"/Range"),
+    "sampled": (b"/Domain", b"/Size", b"/Encode", b"/Range", b"/Decode"),
     "joined": (b"/Functions", b"/Bounds", b"/Encode"),
 }
 
 
 def _is_uneven(name: str, sizes: dict[bytes, int]) -> bool:
     if name == "power":
-        return len(set(sizes.values())) > 1
+        outputs = sizes[b"/C0"]
+        return sizes[b"/C1"] != outputs or sizes.get(b"/Range", 2 * outputs) != 2 * outputs
     if name == "sampled":
         inputs = sizes[b"/Size"] * 2
-        return sizes[b"/Domain"] != inputs or sizes.get(b"/Encode", inputs) != inputs
+        outputs = sizes[b"/Range"]
+        return (
+            sizes[b"/Domain"] != inputs
+            or sizes.get(b"/Encode", inputs) != inputs
+            or sizes.get(b"/Decode", outputs) != outputs
+        )
     if name == "joined":
         many = sizes[b"/Functions"]
         return not many or sizes[b"/Bounds"] != many - 1 or sizes[b"/Encode"] != 2 * many
     return False
 
 
+def _check_packings(copy: PdfCopy, words: dict[bytes, Value]) -> None:
+    """PDFium leaves out the words for the packing when only one of the two is a list."""
+    filters, packings = copy.get(words.get(b"/Filter")), copy.get(words[b"/DecodeParms"])
+    if not any(copy.packings(words)):
+        return
+    if isinstance(filters, list) and isinstance(packings, list):
+        is_even = len(filters) == len(packings)
+    else:
+        is_even = isinstance(filters, bytes) and isinstance(packings, dict)
+    if not is_even:
+        raise Broken
+
+
 def _lacks_a_letter(copy: PdfCopy, font: dict[bytes, Value]) -> bool:
-    """Some programs also name signs that the font does not have. They give them no width."""
-    signs, letters = copy.get(font.get(b"/Encoding")), copy.words(font.get(b"/CharProcs"))
-    widths = copy.items(font.get(b"/Widths"))
-    at, first = 0, copy.number(font.get(b"/FirstChar"))
-    for one in copy.items(signs.get(b"/Differences")) if isinstance(signs, dict) else []:
+    """Each sign with a width has a name in the font itself, and a drawing with this name.
+
+    Some programs also name signs that the font does not have. They give them no width.
+    """
+    signs_of, letters = copy.words(font.get(b"/Encoding")), copy.words(font.get(b"/CharProcs"))
+    at, drawn = 0, set()
+    for one in copy.items(signs_of.get(b"/Differences")):
         if not isinstance(one, bytes) or one[:1] != b"/":
             at = copy.number(one)
             continue
-        is_wide = first <= at < first + len(widths) and copy.decimal(widths[at - first]) != 0
-        if one not in letters and is_wide:
-            return True
+        # The last name counts.
+        drawn.discard(at)
+        if one in letters:
+            drawn.add(at)
         at += 1
-    return not letters
+    first = copy.number(font.get(b"/FirstChar"))
+    widths = enumerate(copy.items(font.get(b"/Widths")), first)
+    return not letters or any(copy.decimal(one) != 0 and at not in drawn for at, one in widths)

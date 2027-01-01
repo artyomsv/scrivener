@@ -3,11 +3,10 @@
 PDFium makes the look of some of them itself. What it then leaves out or cuts is lost.
 """
 
-import re
 from collections.abc import Iterator
 
 from docproc import pdf_shapes
-from docproc.pdf_copy import Broken, PdfCopy, Value
+from docproc.pdf_copy import Broken, PdfCopy, Value, signs
 
 # PDFium makes a look for these, but only when the note says nothing about one. Some need their lines.
 _GETS_A_LOOK: dict[Value, bytes] = {
@@ -34,7 +33,6 @@ _OFF = b"/Off"
 _TYPED = (b"/Contents", b"/RC")
 # PDFium writes this into a note when it made the look itself.
 _MADE = b"/PDFIUM_HasGeneratedAP"
-_ESCAPED = re.compile(rb"\\.", re.DOTALL)
 
 
 def look_of(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
@@ -125,11 +123,7 @@ def _length(copy: PdfCopy, text: Value) -> int:
         raise Broken  # A text in a stream is not read, so nobody can say if it is cut.
     if not isinstance(value, bytes):
         return 0
-    if value[:1] == b"<":
-        digits = value[1:-1]
-        data = bytes.fromhex((digits + b"0" * (len(digits) % 2)).decode("ascii"))
-    else:
-        data = _ESCAPED.sub(lambda found: found[0][1:], value[1:])
+    data = signs(value)
     for sign, code in (
         (b"\xfe\xff", "utf-16-be"),
         (b"\xff\xfe", "utf-16-le"),

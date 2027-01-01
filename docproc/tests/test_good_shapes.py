@@ -1,11 +1,13 @@
 """T-DOC-18: whatever is changed in a good file, the picture is the same or the check says "not sure".
 
 No person chose these changes. Each object that the page reaches is taken, and each entry of it is
-taken away, emptied, led nowhere, led to a copy, given another kind, or is the last one that is left.
+taken away, emptied, led nowhere, led to a copy, given another kind, put into a list or taken out of
+one, or is the last one that is left. And the content of each object is cut or taken away.
 """
 
 import io
 import time
+import zlib
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -49,6 +51,12 @@ CAN_BE_GONE = {
     b"/Function": "the colours stand in the content",
     b"/V": "the field is empty",
     b"/Ff": "a field without special rules",
+}
+# The font then has no usual signs. So in a file with drawn letters these are no exceptions.
+NOT_OF_DRAWN_LETTERS = {b"/Differences", b"/Encoding"}
+# The name that leads to a content, when the content can be shorter and nobody can see it.
+CAN_BE_SHORTER = {
+    b"/CIDToGIDMap": "a map can leave out the last letters",
 }
 # In place of a wrong look of a field PDFium makes one that shows the same value.
 MADE_AGAIN = "/AP"
@@ -120,6 +128,9 @@ def _changes(value: Value, above: bytes) -> Iterator[Change]:
         yield Change(f"{where} null", _with(value, keys, _put(b"null")))
         yield Change(f"{where} nowhere", _with(value, keys, _put(NOWHERE)))
         yield Change(f"{where} other kind", _with(value, keys, _put(_other(old))))
+        yield Change(f"{where} in a list", _with(value, keys, _put([old])))
+        if isinstance(old, list) and len(old) == 1:
+            yield Change(f"{where} out of its list", _with(value, keys, _put(old[0])))
         if not isinstance(old, Ref):
             yield Change(f"{where} same", _with(value, keys, _put(COPY)), copied=old)
         holder: Any = value
@@ -144,6 +155,7 @@ class GoodFile:
         PdfDocument(content).save(target)
         copy = PdfCopy(target.getvalue())
         self._data: dict[int, bytes] = {}
+        self._drawings: set[int] = set()  # content that says what to draw
         self._parts: dict[int, bytes] = {}
         self.values: dict[int, Value] = {}
         self.names: dict[int, bytes] = {}
@@ -155,14 +167,16 @@ class GoodFile:
                 value, start = copy._find(one)
                 self.values[one], self.names[one] = value, name
                 if start is not None and isinstance(value, dict):
-                    end = start + copy.number(value[b"/Length"])
-                    data = copy.content[start:end]
-                    self._data[one] = b"\nstream\n" + data + b"\nendstream"
-                self._parts[one] = value_of(value) + self._data.get(one, b"")
+                    self._data[one] = copy.content[start:][: copy.number(value[b"/Length"])]
+                    if name == b"/Contents" or {b"/BBox", b"/PatternType"} & value.keys():
+                        self._drawings.add(one)
+                self._parts[one] = self._written(one, value)
                 todo.append((value, name))
             elif isinstance(one, list):
                 todo += [(part, name) for part in one]
             elif isinstance(one, dict):
+                if name == b"/CharProcs":
+                    self._drawings.update(part for part in one.values() if isinstance(part, Ref))
                 todo += [(part, key) for key, part in one.items()]
         assert isinstance(root, Ref)
         self._end = f"/Root {root} 0 R"
@@ -170,8 +184,35 @@ class GoodFile:
     def has_content(self, number: int) -> bool:
         return number in self._data
 
-    def changed(self, number: int, value: Value, old: Value = None) -> bytes:
-        part = value_of(value) + self._data.get(number, b"")
+    def has_drawn_letters(self) -> bool:
+        return any(isinstance(one, dict) and b"/CharProcs" in one for one in self.values.values())
+
+    def shorter(self, number: int) -> Iterator[tuple[str, bytes]]:
+        """Less content. What is packed is packed again, so that nobody sees it at the packing."""
+        value, data = self.values[number], self._data.get(number)
+        if not isinstance(value, dict) or data is None:
+            return
+        name = self.names[number]
+        if number in self._drawings or name in CAN_BE_SHORTER:
+            return
+        yield "content gone", b""
+        yield "content cut", data[: len(data) // 2]
+        if value.get(b"/Filter") == b"/FlateDecode":
+            whole = zlib.decompressobj().decompress(data)
+            yield "content cut before the packing", zlib.compress(whole[: len(whole) // 2])
+
+    def _written(self, number: int, value: Value, data: bytes | None = None) -> bytes:
+        data = self._data.get(number) if data is None else data
+        if data is None:
+            return value_of(value)
+        if isinstance(value, dict) and data != self._data[number]:
+            value = value | {b"/Length": b"%d" % len(data)}
+        return value_of(value) + b"\nstream\n" + data + b"\nendstream"
+
+    def changed(
+        self, number: int, value: Value, old: Value = None, data: bytes | None = None
+    ) -> bytes:
+        part = self._written(number, value, data)
         more = {} if old is None else {int(COPY): value_of(old)}
         return file(self._parts | {number: part} | more, self._end)
 
@@ -196,20 +237,27 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
     picture = _picture(path, good.changed(first, good.values[first]))
     assert picture is not None, "the check refuses the good file"
 
+    def is_missed(content: bytes) -> bool:
+        monkeypatch.setattr(lost_parts, "check", lambda document, page: None)
+        other = _picture(path, content)
+        monkeypatch.setattr(lost_parts, "check", look)
+        return other not in (None, picture) and _picture(path, content) is not None
+
+    can_be_gone = CAN_BE_GONE.keys() - (NOT_OF_DRAWN_LETTERS if good.has_drawn_letters() else set())
     count, missed = 0, []
     for number, value in good.values.items():
+        for what, data in good.shorter(number):
+            count += 1
+            if is_missed(good.changed(number, value, data=data)):
+                missed.append(f"{number} {good.names[number].decode()} {what}")
         for change in _changes(value, good.names[number]):
             count += 1
-            content = good.changed(number, change.value, change.copied)
-            monkeypatch.setattr(lost_parts, "check", lambda document, page: None)
-            other = _picture(path, content)
-            monkeypatch.setattr(lost_parts, "check", look)
-            if other in (None, picture) or _picture(path, content) is None:
+            if not is_missed(good.changed(number, change.value, change.copied)):
                 continue
             is_field = isinstance(value, dict) and b"/FT" in value
             is_made_again = is_field and change.what.startswith(f"{MADE_AGAIN} ")
-            _used.update(change.gone & CAN_BE_GONE.keys())
-            if not change.gone & CAN_BE_GONE.keys() and not is_made_again:
+            _used.update(change.gone & can_be_gone)
+            if not change.gone & can_be_gone and not is_made_again:
                 missed.append(f"{number} {change.what}")
     _spent.append(time.monotonic() - begin)
     MEASURED.append(f"{count} changes of {name}: {_spent[-1]:.1f} s, {len(missed)} missed")

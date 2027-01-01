@@ -166,7 +166,6 @@ def test_the_widths_of_a_font_must_be_there() -> None:
     [
         ("/Encoding << /Differences [65 /TEST] >> /CharProcs 13 0 R", True),
         ("/Encoding 14 0 R /CharProcs 13 0 R", True),
-        ("/Encoding /WinAnsiEncoding /CharProcs << /A 12 0 R >>", True),
         ("/Encoding << /Differences 15 0 R >> /CharProcs 13 0 R", True),
         ("/Encoding 20 0 R /CharProcs 13 0 R", False),
         ("/Encoding << /Differences 20 0 R >> /CharProcs 13 0 R", False),
@@ -191,6 +190,37 @@ def test_drawn_letters_need_their_names(words: str, good: bool) -> None:
 
     assert (dark(content) > 0) == good
     assert is_shown(content) == good
+
+
+BASE = "/BaseEncoding /WinAnsiEncoding"
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    "signs",
+    [
+        "/WinAnsiEncoding",
+        f"<< {BASE} /Differences [49 /one] >>",
+        "<< /Differences [49 /one] >>",  # PDFium then takes usual names
+        f"<< {BASE} /Differences [49 /one 55 /seven] >>",
+        "<< /Differences [49 /one 55 /one 55 /seven] >>",  # the last name counts
+    ],
+)
+def test_a_drawn_sign_that_only_has_a_width_is_found(signs: str) -> None:
+    """The page shows "1" in place of "17"."""
+    kind = "/Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0]"
+    widths = "/FirstChar 49 /LastChar 55 /Widths [1000 0 0 0 0 0 1000]"
+
+    def page(signs: str, letters: str) -> bytes:
+        words = f"{kind} {widths} /Encoding {signs} /CharProcs << {letters} >>"
+        objects = {3: f"<< {words} >>".encode(), 12: stream(b"1000 0 d0 0 0 900 900 re f")}
+        return pdf(text(50, 500, "17", size=90), "", objects)
+
+    good = page(f"<< {BASE} /Differences [49 /one 55 /seven] >>", "/one 12 0 R /seven 12 0 R")
+    lost = page(signs, "/one 12 0 R")
+    assert dark(good) > 1.9 * dark(lost) > 0
+    assert is_shown(good)
+    assert not is_shown(lost)
 
 
 @pytest.mark.covers("FR-22")
@@ -383,6 +413,120 @@ def test_a_fax_with_a_sign_for_each_row_needs_no_end() -> None:
     assert is_shown(alone(picture(data, words, 1)))
     assert not is_shown(alone(picture(data[: len(data) // 2], words, 1)))
     assert is_shown(alone(picture(FAX[:-3], FAX_WORDS, 1)))  # all rows are there
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("kind", ["fax", "fax as a mask", "PNG"])
+def test_the_words_for_the_packing_are_in_a_list_when_the_packing_is(kind: str) -> None:
+    """PDFium does not read them when only one of both is a list. A fax then has other lines."""
+    rows = b"".join(b"\2" + PIXELS[at : at + SIDE] for at in range(0, len(PIXELS), SIDE))
+
+    def page(name: str, words: str) -> bytes:
+        words = f"/Filter {name} /DecodeParms {words}"
+        if kind == "PNG":
+            return alone(picture(zlib.compress(rows), words))
+        if kind == "fax":
+            return alone(picture(FAX, words, 1))
+        return as_mask(picture(FAX, words, 1, "mask"), "Mask")
+
+    name, words = "/CCITTFaxDecode", FAX_WORDS.split("/DecodeParms ")[1]
+    if kind == "PNG":
+        name, words = "/FlateDecode", f"<< /Predictor 15 /Columns {SIDE} >>"
+    good = page(name, words)
+    assert is_shown(good)
+    assert is_shown(page(f"[{name}]", f"[{words}]"))
+    for one in (page(f"[{name}]", words), page(name, f"[{words}]")):
+        assert abs(dark(one) - dark(good)) > 20_000
+        assert not is_shown(one)
+    assert dark(page(f"[{name}]", f"[{words}]")) == dark(good)
+
+
+@pytest.mark.covers("FR-22")
+def test_two_packings_need_two_words() -> None:
+    words = FAX_WORDS.split("/DecodeParms ")[1]
+    both = "/Filter [/ASCIIHexDecode /CCITTFaxDecode] /DecodeParms"
+    good, short = (
+        alone(picture(FAX.hex().encode() + b">", f"{both} {one}", 1))
+        for one in (f"[null {words}]", f"[{words}]")
+    )
+    assert dark(good) > 2 * dark(short)
+    assert is_shown(good)
+    assert not is_shown(short)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_row_of_lzw_has_the_size_that_its_packing_says() -> None:
+    """All bytes are there, but PDFium mixes up the pixels."""
+
+    def page(words: str) -> bytes:
+        before = b"".join(
+            bytes(PIXELS[at + x] - (PIXELS[at + x - 1] if x else 0) & 255 for x in range(SIDE))
+            for at in range(0, len(PIXELS), SIDE)
+        )
+        words = f"/Filter /LZWDecode /DecodeParms << /Predictor 2 {words} >>"
+        return alone(picture(lzw(before), words))
+
+    good = page(f"/Columns {SIDE}")
+    assert dark(good) == dark(alone(picture(PIXELS, "")))
+    assert is_shown(good)
+    for words in ("", "/Columns 200", f"/Columns {SIDE} /Colors 3"):
+        assert dark(page(words)) != dark(good)
+        assert not is_shown(page(words))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_jpeg_2000_is_no_plain_mask_and_says_what_is_see_through() -> None:
+    def page(mode: str, words: str) -> bytes:
+        whole = Image.merge(mode, [CHECKED] * len(mode))
+        size = f"/Width {SIDE} /Height {SIDE} /BitsPerComponent 8"
+        words = f"/Type /XObject /Subtype /Image {size} /Filter /JPXDecode {words}"
+        return alone(stream(saved(whole, "JPEG2000"), words))
+
+    assert is_shown(page("RGBA", "/ColorSpace /DeviceRGB /SMaskInData 1"))
+    assert is_shown(page("LA", "/ColorSpace /DeviceGray"))
+    # PDFium draws what is see-through as if it were not.
+    assert not is_shown(page("LA", "/ColorSpace /DeviceGray /SMaskInData 1"))
+    assert not is_shown(page("RGBA", "/ColorSpace /DeviceRGB /SMaskInData 2"))
+    # PDFium stops here. So nobody draws it to look at it.
+    copy = PdfCopy(page("LA", "/ImageMask true"))
+    with pytest.raises(Broken):
+        load_sheet._check_colours_of_jpx(copy, copy.words(Ref(10)), bytes([7]))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("place", ["page", "form"])
+def test_a_colour_in_place_of_another_one_has_as_many_numbers(place: str) -> None:
+    """PDFium then reads 3 or 4 bytes for each pixel in place of 1."""
+    white = "<< /WhitePoint [0.95 1 1.08] >>"
+
+    def page(space: str, more: str = "", data: bytes = zlib.compress(PIXELS)) -> bytes:
+        size = f"/Width {SIDE} /Height {SIDE} /BitsPerComponent 8 /ColorSpace /DeviceGray"
+        one = stream(data, f"/Type /XObject /Subtype /Image {size} {more or DEFLATE}")
+        spaces = f"/ColorSpace << /DefaultGray {space} >>"
+        if place == "page":
+            return pdf(SCAN, f"/Resources << {spaces} /XObject << /X10 10 0 R >> >>", {10: one})
+        inner = stream(
+            SCAN, f"/Subtype /Form /BBox [0 0 595 842] /Resources << /XObject << /X10 10 0 R >> >>"
+        )
+        return pdf(
+            b"/X11 Do",
+            f"/Resources << {spaces} /XObject << /X11 11 0 R >> >>",
+            {10: one, 11: inner},
+        )
+
+    good = page(f"[/CalGray {white}]")
+    assert is_shown(good)
+    for space in (f"[/CalRGB {white}]", "/DeviceCMYK"):
+        assert dark(page(space)) != dark(good)
+        assert not is_shown(page(space))
+    assert not is_shown(page("[/Indexed /DeviceGray 1 <ff00>]"))
+    # A JPEG 2000 says itself how many bits it has. But PDFium looks only at the PDF.
+    words = "/Filter /JPXDecode"
+    whole = page(f"[/CalGray {white}]", words, saved(CHECKED, "JPEG2000"))
+    lost = whole.replace(b"/BitsPerComponent 8", b"                   ")
+    assert dark(lost) > 1.5 * dark(whole)
+    assert is_shown(whole)
+    assert not is_shown(lost)
 
 
 SPACES = {

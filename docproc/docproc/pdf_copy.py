@@ -36,6 +36,7 @@ _LIST_OF = {
     b"sh": b"/Shading",
 }
 _IN_TEXT = re.compile(rb"[()\\]")
+_ESCAPED = re.compile(rb"\\.", re.DOTALL)
 _HEX = re.compile(rb"#([0-9A-Fa-f]{2})")
 _TABLE = re.compile(rb"\s*(\d+) (\d+)\s*?\r?\n")
 _START = re.compile(rb"\s*(\d+) \d+ obj\b")
@@ -82,6 +83,16 @@ def written(value: Value) -> bytes:
     if value[:1] == b"/":
         return b"/" + b"".join(b"#%02x" % one for one in value[1:])
     return value + b")" if value[:1] == b"(" else value
+
+
+def signs(text: Value) -> bytes:
+    """What is in a text, in one of the two forms in which PDFium writes it."""
+    if not isinstance(text, bytes) or text[:1] not in (b"(", b"<"):
+        raise Broken
+    if text[:1] == b"(":
+        return _ESCAPED.sub(lambda found: found[0][1:], text[1:])
+    digits = text[1:-1]
+    return bytes.fromhex((digits + b"0" * (len(digits) % 2)).decode("ascii"))
 
 
 def names_in(content: bytes) -> tuple[set[bytes], dict[bytes, set[bytes]]]:

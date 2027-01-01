@@ -22,7 +22,7 @@ WITHOUT_A_TABLE = set(
 def _with_a_strange_word(value: Any, name: bytes) -> Iterator[tuple[bytes, Any]]:
     """The value again, each time with one more word in another place of it."""
     if isinstance(value, dict):
-        if b"/TESTC" not in value:  # the list of the colour spaces of a page
+        if not {b"/TESTC", b"/DefaultGray"} & value.keys():  # the colour spaces of a page
             yield name, value | {b"/TEST": b"7"}
         for key, one in value.items():
             for where, new in _with_a_strange_word(one, key):
@@ -67,10 +67,20 @@ def _is_good(text: bytes, shape: str) -> bool:
 
 
 LINE = b"/ShadingType 2 /Coords [0 0 9 9] /Function " + POWER
+TWO = b"<< /FunctionType 2 /Domain [0 1] /C0 [0 0] /C1 [1 1] /N 1 >>"
+JOINED = b"<< /FunctionType 3 /Domain [0 1] /Functions [%s %s] /Bounds [0.5] /Encode [0 1 0 1] >>"
 LISTS: list[tuple[str, bytes, bytes]] = [
     ("box", b"[0 0 9 9]", b"[0 0 9]"),
     ("matrix", b"[1 0 0 1 0 0]", b"[1 0 0 1 0]"),
     ("names", b"[/TEST]", b"[7]"),
+    ("indexed", b"[/Indexed /DeviceRGB 1 (123456)]", b"[/Indexed /DeviceRGB 1 (12345)]"),
+    ("indexed", b"[/Indexed /DeviceGray 1 (\\(2)]", b"[/Indexed /DeviceGray 1 (\\()]"),
+    ("indexed", b"[/Indexed /DeviceGray 0 <00>]", b"[/Indexed /Pattern 0 <00>]"),
+    (
+        "ink",
+        b"[/Separation /TEST /DeviceGray %s]" % POWER,
+        b"[/Separation /TEST /Pattern %s]" % POWER,
+    ),
     ("dash", b"[[3 1] 0]", b"[[3 1]]"),
     ("dash", b"[[3 1] 0]", b"[3 1]"),
     ("ends", b"[true false]", b"[true]"),
@@ -105,6 +115,29 @@ LISTS: list[tuple[str, bytes, bytes]] = [
         b"<< /ColorSpace /DeviceGray %s >>" % LINE,
         b"<< /ColorSpace /DeviceRGB %s >>" % LINE,
     ),
+    # One function for all colours, or one for each. PDFium draws nothing with a table of colours.
+    (
+        pdf_shapes.SHADING,
+        b"<< /ColorSpace /DeviceRGB %s >>" % LINE.replace(POWER, b"[%s]" % b" ".join([POWER] * 3)),
+        b"<< /ColorSpace /DeviceRGB %s >>" % LINE.replace(POWER, b"[%s %s]" % (POWER, TWO)),
+    ),
+    (
+        pdf_shapes.SHADING,
+        b"<< /ColorSpace /DeviceGray %s >>" % LINE,
+        b"<< /ColorSpace [/Indexed /DeviceGray 1 <00ff>] %s >>" % LINE,
+    ),
+    (
+        pdf_shapes.SHADING,
+        b"<< /ColorSpace /DeviceGray %s >>" % LINE,
+        b"<< /ColorSpace /DeviceGray %s >>"
+        % LINE.replace(b"/ShadingType 2 /Coords [0 0 9 9]", b"/ShadingType 1"),
+    ),
+    ("power", POWER, POWER.replace(b">>", b"/Range [0 1 0 1] >>")),
+    (
+        "joined",
+        JOINED % (POWER, POWER),
+        JOINED % (POWER, TWO),
+    ),
 ]
 
 
@@ -120,7 +153,7 @@ def test_each_kind_of_list_has_its_length_its_order_and_its_kinds(
 @pytest.mark.covers("FR-22")
 def test_the_limits_of_a_gradient_between_corners_are_counted() -> None:
     """Two places and the colour have two limits each."""
-    content = FILES["colours between corners"]
+    content = FILES["colours between corners, alone"]
     assert is_shown(content)
     assert not is_shown(content.replace(b"/Decode [0 595 0 842 0 1]", b"/Decode [0 595 0 842    ]"))
 

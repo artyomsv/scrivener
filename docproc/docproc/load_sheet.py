@@ -26,6 +26,7 @@ _FAX = (b"/CCITTFaxDecode", b"/CCF")
 _BLACK_AND_WHITE = (*_FAX, b"/JBIG2Decode")
 _OLD = (b"/LZWDecode", b"/LZW", b"/RunLengthDecode", b"/RL")
 _START_OF_JPX = b"\xff\x4f\xff\x51"
+_8_BITS = 7  # how a JPEG 2000 writes it
 _MAX_BOXES = 1_000
 _PART_OF_JPX, _END_OF_JPX = b"\xff\x90", b"\xff\xd9"
 # Some programs write a few bytes more than the last row has.
@@ -97,6 +98,8 @@ def _check_size(copy: PdfCopy, words: dict[bytes, Value], data: bytes, last: Val
         own, colours = _size_of_jpeg(data)
     else:
         own = _size_of_jpx(data) if last == b"/JPXDecode" else size
+        if last == b"/JPXDecode":
+            _check_colours_of_jpx(copy, words, _depths_of_jpx(data))
     most = MAX_PIXELS_JPX if last == b"/JPXDecode" else MAX_PIXELS
     # PDFium cuts a picture that is larger than the PDF says, and stretches the rest over its place.
     if own != size or size[0] * size[1] > most:
@@ -116,6 +119,46 @@ def _check_colours(copy: PdfCopy, words: dict[bytes, Value], last: Value) -> Non
     lists = [one for one in map(copy.get, limits) if isinstance(one, list)]
     if lists and {len(one) for one in lists} != {2 * _colours(copy, words)}:
         raise Broken
+    # PDFium hides other pixels than it should when a pixel of several colours is that small.
+    has_hidden_colour = isinstance(copy.get(words.get(b"/Mask")), list)
+    if has_hidden_colour and bits in (b"1", b"2") and _colours(copy, words) > 1:
+        raise Broken
+
+
+def needs_its_bits(copy: PdfCopy, picture: Ref) -> bool:
+    """A JPEG 2000 that does not say "8 bits". PDFium then draws it black when its colours change."""
+    words = copy.words(picture)
+    is_jpx = copy.filters(words)[-1:] == [b"/JPXDecode"]
+    return is_jpx and copy.get(words.get(b"/BitsPerComponent")) != b"8"
+
+
+def _check_colours_of_jpx(copy: PdfCopy, words: dict[bytes, Value], depths: bytes) -> None:
+    """PDFium makes 8 bits of each colour, but counts with the bits that the PDF says.
+
+    So as soon as a colour is changed, the PDF must say 8. "depths" has the bits of each channel.
+    """
+    if copy.get(words.get(b"/ImageMask")) == b"true":
+        raise Broken
+    # One more channel says what is see-through. PDFium reads it only behind three colours.
+    if copy.get(words.get(b"/SMaskInData")) == b"1" and len(depths) != 4:
+        raise Broken
+    limits = [copy.decimal(one) for one in copy.items(words.get(b"/Decode"))]
+    is_turned = any(one != at % 2 for at, one in enumerate(limits))
+    if b"/ColorSpace" not in words:
+        if is_turned:
+            raise Broken
+        return
+    many = _colours(copy, words)
+    space = copy.get(copy.items(words[b"/ColorSpace"])[0])
+    # It does not turn three colours.
+    if len(depths) not in (many, many + 1) or (is_turned and many != 1):
+        raise Broken
+    has_hidden_colour = isinstance(copy.get(words.get(b"/Mask")), list)
+    if is_turned or has_hidden_colour or (many == 1 and space != b"/DeviceGray"):
+        # A place in a table and the limits of a hidden colour count in the bits of the picture.
+        is_odd = (space == b"/Indexed" or has_hidden_colour) and depths[0] != _8_BITS
+        if is_odd or copy.get(words.get(b"/BitsPerComponent")) != b"8":
+            raise Broken
 
 
 def _check_rows(
@@ -133,6 +176,8 @@ def _check_rows(
     elif last is None or last in _OLD:
         row, rows = _row(copy, words), copy.number(words.get(b"/Height"))
         there = _unpacked_size(picture) if last else len(data)
+        if last:
+            _check_predictor(copy, words)
         if not row * rows <= there <= row * rows + min(row - 1, _MORE_BYTES):
             raise Broken
 
@@ -181,6 +226,12 @@ def _colours(copy: PdfCopy, words: dict[bytes, Value]) -> int:
 def _packed_size(copy: PdfCopy, words: dict[bytes, Value]) -> tuple[int, int]:
     """Bytes of a picture that is packed with Deflate, and how many more are still no row."""
     row, rows = _row(copy, words), copy.number(words.get(b"/Height"))
+    row += _check_predictor(copy, words) >= 10  # one of PNG has one byte more in each row
+    return row * rows, min(row - 1, _MORE_BYTES)
+
+
+def _check_predictor(copy: PdfCopy, words: dict[bytes, Value]) -> int:
+    """Its number. Broken: PDFium would mix up the pixels of the whole picture."""
     packing = _packing(copy, words)
     ahead = copy.number(packing.get(b"/Predictor", b"1"))
     if ahead > 1:
@@ -192,11 +243,12 @@ def _packed_size(copy: PdfCopy, words: dict[bytes, Value]) -> tuple[int, int]:
                 (b"/BitsPerComponent", b"8"),
             )
         )
-        # Else PDFium mixes up the pixels of the whole picture.
-        if (width * colours * bits + 7) // 8 != row:
+        # PDFium reads a predictor of TIFF only with these bits.
+        if ahead == 2 and bits not in (1, 8, 16):
             raise Broken
-    row += ahead >= 10  # a predictor of PNG has one byte more in each row
-    return row * rows, min(row - 1, _MORE_BYTES)
+        if (width * colours * bits + 7) // 8 != _row(copy, words):
+            raise Broken
+    return ahead
 
 
 def _size_of_jpeg(data: bytes) -> tuple[tuple[int, int], int]:
@@ -224,6 +276,12 @@ def _size_of_jpx(data: bytes) -> tuple[int, int]:
     if len(parts) != tiles or any(parts[tile] != many for tile, many in said.items()):
         raise Broken
     return right - left, below - above
+
+
+def _depths_of_jpx(data: bytes) -> bytes:
+    """One byte for each channel: its bits less one."""
+    at = _start_of_jpx(data) + 40
+    return data[at + 2 :][: 3 * int.from_bytes(data[at : at + 2]) : 3]
 
 
 def _parts_of_jpx(data: bytes, at: int) -> tuple[Counter[int], dict[int, int]]:
