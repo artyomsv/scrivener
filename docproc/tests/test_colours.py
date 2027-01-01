@@ -17,12 +17,15 @@ from pypdfium2 import PdfDocument
 
 from tests.pdfs import pdf, stream
 from tests.samples import MEASURED
+from tests.test_fax import packed
 from tests.test_load_sheet import as_mask, lzw, run_length
-from tests.test_lost_parts import SIDE, is_shown
+from tests.test_lost_parts import END, HEAD, SIDE, SIZE, is_shown, part
 from tests.test_page_image import SCAN, saved
 
 # The mean difference of a pixel, from 0 to 255. Less is only another tone of grey.
 TONE = 10
+# Black as a printing colour is a dark grey on a screen.
+TONE_OF_PRINT = 30
 # A black and a white half above, and 16 tones of grey below.
 ROWS = [
     bytes(255 * (x >= SIDE // 2) if y < SIDE // 4 else x * 16 // SIDE * 17 for x in range(SIDE))
@@ -36,6 +39,10 @@ OBJECTS = {
     20: stream(b"", "/N 1"),
     21: stream(b"", "/N 3"),
     22: stream(b"{ pop pop 1 exch sub }", "/FunctionType 4 /Domain [0 1 0 1 0 1] /Range [0 1]"),
+    23: stream(
+        b"{ pop pop pop 1 exch sub }", "/FunctionType 4 /Domain [0 1 0 1 0 1 0 1] /Range [0 1]"
+    ),
+    24: stream(b"", "/N 4"),
 }
 
 
@@ -61,6 +68,7 @@ def spaces(bits: int) -> Iterator[Space]:
     yield Space(f"[/CalRGB << {WHITE} {RED_GREEN_BLUE} >>]", 3, False)
     yield Space("[/ICCBased 21 0 R]", 3, False)
     yield Space("[/DeviceN [/TESTA /TESTB /TESTC] /DeviceGray 22 0 R]", 3, True)
+    yield Space("[/DeviceN [/TESTA /TESTB /TESTC /TESTD] /DeviceGray 23 0 R]", 4, True)
 
 
 @functools.cache
@@ -92,12 +100,25 @@ def _jpeg(_: int, colours: int) -> bytes:
     return saved(whole, "JPEG", quality=95)
 
 
+def _fax(bits: int, colours: int) -> bytes:
+    picture = Image.frombytes("1", (SIDE, SIDE), plain(bits, colours))
+    return packed(picture, "each row from the one above")
+
+
+def _jbig2(*kind: int) -> bytes:
+    return HEAD + part(1, 38, SIZE + b"\0\1" + _fax(*kind)) + END
+
+
+# These have only so many colours.
+MOST_COLOURS = {"CCITTFaxDecode": 1, "JBIG2Decode": 1, "DCTDecode": 3, "JPXDecode": 3}
 PACKED: dict[str, tuple[Callable[[int, int], bytes], tuple[int, ...]]] = {
     "FlateDecode": (lambda *kind: zlib.compress(plain(*kind)), (1, 2, 4, 8, 16)),
     "LZWDecode": (lambda *kind: lzw(plain(*kind)), (1, 8)),
     "RunLengthDecode": (lambda *kind: run_length(plain(*kind)), (1, 8)),
     "DCTDecode": (_jpeg, (8,)),
     "JPXDecode": (_jpeg_2000, (8, 16)),
+    "CCITTFaxDecode": (_fax, (1,)),
+    "JBIG2Decode": (_jbig2, (1,)),
 }
 
 
@@ -126,6 +147,8 @@ def _good(pixels: bytes) -> Image.Image:
 def _words(name: str, space: str, bits: str, more: str = "") -> str:
     size = f"/Width {SIDE} /Height {SIDE} /Filter /{name}"
     said = f"/BitsPerComponent {bits}" if bits else ""
+    if name == "CCITTFaxDecode":
+        more += f" /DecodeParms << /K -1 /Columns {SIDE} >>"
     return f"/Type /XObject /Subtype /Image {size} /ColorSpace {space} {said} {more}"
 
 
@@ -142,11 +165,17 @@ def _packed(name: str, bits: int, colours: int) -> bytes:
     return PACKED[name][0](bits, colours)
 
 
+def right_colours(what: str) -> int:
+    """How many numbers a colour of this kind has. "what" begins with its name."""
+    return max((one.colours for one in spaces(1) if what.startswith(one.name)), default=1)
+
+
 def _pages(name: str, bits: int, said: str) -> Iterator[tuple[str, bytes, bytes]]:
     """Each page with its name and the pixels that it should show."""
     most = (1 << bits) - 1
     for space, way in itertools.product(spaces(bits), ("", "turned", "same", "hidden")):
-        if name == "JPXDecode" and bits == 16 and space.colours > 1:
+        most_colours = 1 if name == "JPXDecode" and bits == 16 else MOST_COLOURS.get(name, 4)
+        if space.colours > most_colours:
             continue
         top = most if "/Indexed" in space.name else 1
         limits = {"turned": f"/Decode [{f'{top} 0 ' * space.colours}]"}
@@ -176,9 +205,11 @@ CASES = [
 def test_the_colours_of_a_picture_are_right_or_nobody_sees_it(
     name: str, bits: int, said: str
 ) -> None:
-    missed, shown, count = [], 0, 0
+    missed, shown, count, small = [], 0, 0, 0
     for what, content, right in _pages(name, bits, said):
         count += 1
+        # Several colours with 1 or 2 bits and a hidden one are refused (load_sheet).
+        small += bits < 4 and what.endswith("hidden") and right_colours(what) > 1
         if not is_shown(content):
             continue
         shown += 1
@@ -190,8 +221,8 @@ def test_the_colours_of_a_picture_are_right_or_nobody_sees_it(
     # Without this, a check that refuses everything would be green.
     if name == "JPXDecode":
         assert shown
-    else:  # Three colours with 1 or 2 bits and a hidden one are refused (load_sheet).
-        assert shown == count - (4 if bits < 4 else 0)
+    else:
+        assert shown == count - small
 
 
 @pytest.mark.covers("FR-22")
@@ -215,6 +246,58 @@ def test_a_predictor_gives_the_right_pixels_or_nobody_sees_it(
         is_right = _difference(content, right) <= TONE
         assert is_right == (number == 15 or bits not in (2, 4))
         assert is_shown(content) == is_right
+
+
+def _in_black(bits: int) -> bytes:
+    """The same greys as a printer makes them: no cyan, no magenta, no yellow, only black."""
+    black = [255 - one for one in GREY]
+    if bits == 1:
+        pairs = zip(black[::2], black[1::2], strict=True)
+        return bytes((a >> 7) << 4 | b >> 7 for a, b in pairs)
+    return b"".join(
+        bytes([0, 0, 0, one]) if bits == 8 else bytes(6) + bytes([one] * 2) for one in black
+    )
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("space", ["/DeviceCMYK", "[/ICCBased 24 0 R]"])
+@pytest.mark.parametrize("bits", [1, 8, 16])
+def test_printing_colours_are_right(space: str, bits: int) -> None:
+    right, pixels = _right(bits, is_turned=False, is_hidden=False), _in_black(bits)
+    turned = bytes(255 - one for one in pixels)
+    for data, limits in ((pixels, ""), (turned, "/Decode [1 0 1 0 1 0 1 0]")):
+        words = _words("FlateDecode", space, str(bits), limits)
+        content = alone(stream(zlib.compress(data), words))
+        assert is_shown(content)
+        assert _difference(content, right) < TONE_OF_PRINT
+
+
+@pytest.mark.covers("FR-22")
+def test_printing_colours_in_a_jpeg_are_right() -> None:
+    """Programs write them turned, and say so in the PDF."""
+    jpeg = saved(Image.frombytes("CMYK", (SIDE, SIDE), _in_black(8)), "JPEG", quality=95)
+    content = alone(
+        stream(jpeg, _words("DCTDecode", "/DeviceCMYK", "8", "/Decode [1 0 1 0 1 0 1 0]"))
+    )
+    assert is_shown(content)
+    assert _difference(content, GREY) < TONE_OF_PRINT
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("bits", [8, 16])
+@pytest.mark.parametrize("limits", ["", "/Range [-128 127 -128 127]"])
+def test_colours_in_lab_are_right(bits: int, limits: str) -> None:
+    size = bits // 8
+    middle = bytes([128]) + bytes(size - 1)
+    pixels = zlib.compress(b"".join(bytes([one] * size) + middle * 2 for one in GREY))
+    space = f"[/Lab << {WHITE} {limits} >>]"
+    for turned in (False, True):
+        light = "100 0" if turned else "0 100"
+        decode = f"/Decode [{light} -100 100 -100 100]" if turned or not limits else ""
+        content = alone(stream(pixels, _words("FlateDecode", space, str(bits), decode)))
+        assert is_shown(content)
+        right = _right(bits, is_turned=turned, is_hidden=False)
+        assert _difference(content, right) <= TONE
 
 
 @pytest.mark.covers("FR-22")

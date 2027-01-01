@@ -168,6 +168,15 @@ def test_pdfium_chooses_letters_with_the_map_to_unicode(name: str) -> None:
     check(page, *lost, page.replace(b"endbfrange endcmap", b"").replace(b"beginbfrange", b""))
 
 
+@pytest.mark.covers("FR-22")
+def test_a_name_in_place_of_a_map_counts_only_with_the_file_of_the_font() -> None:
+    """Many programs write it. PDFium does not read it, and needs it only without a file."""
+    for file, good in ((PACKED, True), (None, False)):
+        names = "/FontFile2 12 0 R" if good else ""
+        page = written(f"{COMPOSED} /ToUnicode /Identity-H", file, names=names)
+        assert is_shown(page.replace(b"/AAAAAA+TEST", b"/Arial")) == good
+
+
 # --- Fields. PDFium makes the look of one that has none
 
 

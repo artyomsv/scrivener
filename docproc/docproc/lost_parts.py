@@ -228,12 +228,15 @@ class _Parts:
             self._check_widths(font)
             self._letters(font, font.get(b"/Resources", lists.own), depth)
             return
-        if b"/ToUnicode" in font:
-            pdf_data.check_end_of_map(self._content(font[b"/ToUnicode"]))
         inner = self._copy.items(font.get(b"/DescendantFonts"))
         whole = self._copy.words(inner[0]) if inner else font
         look = self._copy.words(whole.get(b"/FontDescriptor"))
         has_file = any(name in look for name in _FONT_FILES)
+        letters = font.get(b"/ToUnicode")
+        if self._copy.is_stream(letters):
+            pdf_data.check_end_of_map(self._content(letters))
+        elif letters is not None and not has_file:
+            raise Broken  # PDFium does not read a name there, and nothing else says the letters.
         name = self._copy.get(font[b"/BaseFont"])
         if not isinstance(name, bytes):
             raise Broken

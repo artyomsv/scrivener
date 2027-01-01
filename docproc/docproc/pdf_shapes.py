@@ -165,12 +165,12 @@ _TABLES = {
     "cover": f"Type=/Mask S!=/Luminosity|/Alpha G!=stream BC=numbers TR=/Identity|{_FUNCTION}",
     # Fonts.
     "simple": "Type=/Font Subtype!=/Type1|/MMType1|/TrueType BaseFont!=name|text FirstChar=whole"
-    f" LastChar=whole Widths=numbers Encoding={_LETTERS} FontDescriptor=look ToUnicode=unicode",
+    f" LastChar=whole Widths=numbers Encoding={_LETTERS} FontDescriptor=look ToUnicode=unicode|/Identity-H|/Identity-V",
     "drawn": "Type=/Font Subtype!=/Type3 FontBBox!=four FontMatrix!=matrix FirstChar!=whole"
     " LastChar!=whole Widths!=numbers Encoding!=letters CharProcs!=dict Resources=lists"
     " FontDescriptor=look BaseFont=name CIDToGIDMap=any ToUnicode=any",  # its letters are drawings
     "composed": f"Type=/Font Subtype!=/Type0 BaseFont!=name|text Encoding!={_MAP}|map"
-    " DescendantFonts!=inner ToUnicode=unicode",
+    " DescendantFonts!=inner ToUnicode=unicode|/Identity-H|/Identity-V",
     "inside": "Type=/Font Subtype!=/CIDFontType0|/CIDFontType2 BaseFont!=name|text CIDSystemInfo!=system"
     " FontDescriptor!=look DW=number W=widths DW2=two W2=heights CIDToGIDMap=/Identity|data"
     " FontInfo=any",
