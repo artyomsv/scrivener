@@ -40,6 +40,11 @@ final class TestPaper {
         return this;
     }
 
+    /** A machine read the name of the issuer. The facts of today cannot say it. */
+    TestPaper uncheckedIssuer() {
+        return this;
+    }
+
     /** The next values are from this line of the paper. */
     TestPaper row(int other) {
         row = Optional.of(other);
