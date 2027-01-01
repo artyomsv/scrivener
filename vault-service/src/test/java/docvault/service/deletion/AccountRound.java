@@ -1,18 +1,23 @@
 package docvault.service.deletion;
 
+import docvault.service.db.ChangeSink;
 import docvault.service.db.Sql;
 import docvault.service.deletion.dao.AccountStepDao;
 import docvault.service.deletion.dao.DeletionPickDao;
 import docvault.service.deletion.dao.DeletionTaskDao;
 import docvault.service.deletion.dao.TaskRow;
 import docvault.service.session.VaultLock;
+import docvault.service.storage.FileDeletion;
 import docvault.service.storage.Storage;
+import docvault.service.storage.dao.FileDeletionDao;
 import docvault.service.vault.VaultClosing;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultDao;
+import docvault.service.web.dao.IdempotencyDao;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,13 +30,15 @@ public class AccountRound {
     private final StepsOfTarget steps;
     private final VaultLock lock;
     private final Storage storage;
+    private final ChangeSink feeds;
 
     @Inject
-    AccountRound(Sql sql, StepsOfTarget steps, VaultLock lock, Storage storage) {
+    AccountRound(Sql sql, StepsOfTarget steps, VaultLock lock, Storage storage, ChangeSink feeds) {
         this.sql = sql;
         this.steps = steps;
         this.lock = lock;
         this.storage = storage;
+        this.feeds = feeds;
     }
 
     public void run(String sub) {
@@ -40,14 +47,27 @@ public class AccountRound {
 
     /** With another way to end the vault, for example one that stops. */
     public void run(String sub, VaultClosing closing) {
-        FreeVault vault =
-                new FreeVault(sql, new Vaults(new VaultDao()), closing, new DeletionTaskDao());
-        run(sub, new AccountSteps(sql, vault, closing, lock, new AccountStepDao(), storage));
+        Vaults vaults = new Vaults(new VaultDao());
+        FreeVault vault = new FreeVault(sql, vaults, closing, new DeletionTaskDao());
+        AccountStepDao dao = new AccountStepDao();
+        AccountData data =
+                new AccountData(
+                        sql,
+                        vault,
+                        vaults,
+                        closing,
+                        new FileDeletion(new FileDeletionDao()),
+                        dao,
+                        storage::files,
+                        new IdempotencyDao()::deleteMine,
+                        feeds,
+                        Duration.ofHours(1));
+        run(sub, new AccountSteps(sql, vault, closing, lock, dao, storage, data));
     }
 
     /** In another database, for example a restored one. The delete list is the same. */
     public void runIn(Sql database, String sub, VaultClosing closing) {
-        new AccountRound(database, steps, lock, storage).run(sub, closing);
+        new AccountRound(database, steps, lock, storage, ChangeSink.NONE).run(sub, closing);
     }
 
     /** With a task of this user that names any vault. No way to such a row is known. */

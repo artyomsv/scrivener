@@ -1,5 +1,6 @@
 package docvault.service.web.dao;
 
+import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.web.RequestKey;
 import jakarta.inject.Singleton;
@@ -31,6 +32,9 @@ public class IdempotencyDao {
             SELECT route, body_check, record_id FROM vault.idempotency_key
              WHERE sub = current_setting('docvault.sub') AND key_hash = ?
             """;
+
+    private static final String DELETE_MINE =
+            "DELETE FROM vault.idempotency_key WHERE sub = current_setting('docvault.sub')";
 
     /** The worker role sees only these three columns. */
     private static final String DELETE_EXPIRED =
@@ -64,6 +68,11 @@ public class IdempotencyDao {
                                 row.getString("route"),
                                 row.getBytes("body_check"),
                                 row.getObject("record_id", UUID.class)));
+    }
+
+    /** Deletes all rows of the user of this transaction. */
+    public void deleteMine(Tx tx) {
+        tx.update(DELETE_MINE, Binder.NONE);
     }
 
     /** Deletes the oldest rows after their end time, for all users. Only the worker role may. */

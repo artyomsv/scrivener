@@ -39,6 +39,16 @@ record ClosingAccount(UnlockUsers users, User user, MemoryList list) {
             SELECT id, 7, 8, decode(repeat('00', 61), 'hex') FROM vault.vault
             """;
 
+    /** S3 can still finish it, so the files and the rows of the account wait for it. */
+    private static final String FILE_ON_ITS_WAY =
+            """
+            INSERT INTO vault.stored_object
+              (id, vault_id, object_name, owner_type, owner_id, kind, padded_bytes)
+            SELECT gen_random_uuid(), id, gen_random_uuid(), 'upload', gen_random_uuid(),
+                   'UPLOAD_FILE', 256
+              FROM vault.vault
+            """;
+
     /** One data key, one old vault key and two methods. */
     static final String KEPT = "1 1 2";
 
@@ -51,11 +61,20 @@ record ClosingAccount(UnlockUsers users, User user, MemoryList list) {
         return key;
     }
 
-    /** With a row in each table that holds a key. */
+    /**
+     * With a row in each table that holds a key. The deletion stays at the step KEYS, so a test can
+     * look at what this step left.
+     */
     static ClosingAccount add(UnlockUsers users, MemoryList list) throws Exception {
         User user = users.add();
         user.change(OLD_KEY);
-        return new ClosingAccount(users, user, list);
+        return new ClosingAccount(users, user, list).stayAtTheKeys();
+    }
+
+    /** With a file that is on its way. */
+    ClosingAccount stayAtTheKeys() {
+        user.change(FILE_ON_ITS_WAY);
+        return this;
     }
 
     /** The deletion is due now. */

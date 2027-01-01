@@ -44,6 +44,11 @@ public class Idempotency {
         context.put(KEY, key);
     }
 
+    /** The account of the user goes, and with it each key. */
+    public void deleteMine(Tx tx) {
+        keys.deleteMine(tx);
+    }
+
     /**
      * The key row and the record are one transaction, so a refused request leaves no key. Checks
      * that a repeated request must not pass again, for example a used fresh check, belong into

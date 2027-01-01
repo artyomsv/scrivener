@@ -135,7 +135,8 @@ class DeletedAccountKeysTest {
     @Test
     void aVaultInTheSetUpClosesTooAndNoNewOneComes() throws Exception {
         User inSetUp = users.addWithNewVault();
-        ClosingAccount closing = new ClosingAccount(users, inSetUp, storage.deleted);
+        ClosingAccount closing =
+                new ClosingAccount(users, inSetUp, storage.deleted).stayAtTheKeys();
         closing.askAndWait();
 
         round.run(inSetUp.sub);
@@ -228,7 +229,7 @@ class DeletedAccountKeysTest {
 
         round.run(sub);
 
-        assertEquals(List.of("KEYS RUNNING"), texts(sub, ClosingAccount.TASK));
+        assertEquals(List.of("ROWS RUNNING"), texts(sub, ClosingAccount.TASK));
         JsonObject entry = account.entryOf(texts(sub, ClosingAccount.TASK_ID).getFirst());
         assertEquals(Set.of("sub", "targetType", "at"), entry.fieldNames());
         assertEquals(sub, entry.getString("sub"));
