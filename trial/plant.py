@@ -26,11 +26,10 @@ NEW = [
  ('drawn font: the first name counts', 'pdf_shapes', '        drawn.discard(at)\n', ''),
  ('drawn font: a name for usual signs is good', 'pdf_shapes', 'Encoding!=letters CharProcs', 'Encoding=any CharProcs'),
  ('jpx: colours are not looked at', 'load_sheet', '            _check_colours_of_jpx(copy, words, _depths_of_jpx(data))\n', '            pass\n'),
- ('jpx: turned colours need no bits', 'load_sheet', 'if is_turned or has_hidden_colour or (many', 'if has_hidden_colour or (many'),
- ('jpx: a hidden colour needs no bits', 'load_sheet', 'if is_turned or has_hidden_colour or (many', 'if is_turned or (many'),
- ('jpx: other kinds of colour need no bits', 'load_sheet', ' or (many == 1 and space != b"/DeviceGray"):', ':'),
+ ('jpx: turned colours need no bits', 'load_sheet', 'is_changed = is_turned or has_hidden_colour or', 'is_changed = has_hidden_colour or'),
+ ('jpx: a hidden colour needs no bits', 'load_sheet', 'is_changed = is_turned or has_hidden_colour or', 'is_changed = is_turned or'),
+ ('jpx: other kinds of colour need no bits', 'load_sheet', ' or (many == 1 and space != b"/DeviceGray")', ''),
  ('jpx: three colours can be turned', 'load_sheet', ' or (is_turned and many != 1):', ':'),
- ('jpx: turned without a colour space is good', 'load_sheet', '        if is_turned:\n            raise Broken\n        return\n', '        return\n'),
  ('jpx: channels are not counted', 'load_sheet', 'len(depths) not in (many, many + 1) or ', ''),
  ('jpx: see-through grey is good', 'load_sheet', ' and len(depths) != 4:', ' and False:'),
  ('jpx: a plain mask is good', 'load_sheet', '    if copy.get(words.get(b"/ImageMask")) == b"true":\n        raise Broken\n    # One more', '    # One more'),
@@ -183,4 +182,4 @@ def run(job):
     more = f" and {len(red) - 4} more" if len(red) > 4 else ""
     return f"PLANT {'RED  ' if red else 'GREEN'} {name} -> {'; '.join(red[:4])}{more} | {out.splitlines()[-1] if out else 'none'} | {' '.join(w.split('/')[-1] for w in why)}"
 with ThreadPoolExecutor(4) as pool:
-    for line in pool.map(run, enumerate([("nothing planted", L, "", ""), *FAULTS[int(sys.argv[1]) :: 4]])): print(line[:600], flush=True)
+    for line in pool.map(run, enumerate([("nothing planted", L, "", ""), *FAULTS[int(sys.argv[1]) :: 6]])): print(line[:600], flush=True)
