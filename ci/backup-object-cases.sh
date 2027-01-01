@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cases for steps 2 to 4 of deploy/ops/backup.sh: the copy of the objects, the move of those that are gone,
-# the limit, and the delete list. ci/test-local-stack.sh reads this file after ci/backup-cases.sh and
-# uses its functions. The tables are small here, so a run of the job needs only seconds.
+# the limit, and the delete list. How a stop ends is in ci/backup-stop-cases.sh. ci/test-local-stack.sh reads
+# this file after ci/backup-cases.sh and uses its functions. The tables are small here, so a run of the job needs only seconds.
 # shellcheck disable=SC2016 # Texts for the shell in the container.
 set -euo pipefail
 
@@ -105,14 +105,16 @@ test_copy_limit() {
     "deleted/1970-01-01/TEST-entry-1.json deleted/1970-01-02/TEST-entry-2.json" "$(keys backup-control | xargs)"
 }
 
-# The same 21 objects of now 105 are exactly 20%.
+# The same 21 objects of now 105 are exactly 20%. The stop stays, and after the sign of a person they move.
 test_copy_move() {
-  local day gone
+  local day gone few=()
   # One after the other: "s3" keeps each answer in the same file.
   copied_keys >"$work/copied"
   live_keys >"$work/live"
   gone=$(LC_ALL=C comm -23 "$work/copied" "$work/live")
-  same "move: with 20% gone the job ends well" "exit 0" "$(run_backup)"
+  same "move: with 20% gone the stop stays" "too_many_gone exit 1" "$(run_backup)"
+  person_signs move
+  same "move: after the sign the job ends well" "exit 0" "$(run_backup)"
   same "move: it counted" "objects 105 gone 21" "$(job_objects)"
   day=$(sed -nE 's/^run ([0-9]{4})([0-9]{2})([0-9]{2})T.*/\1-\2-\3/p' "$work/dump-out")
   # shellcheck disable=SC2001 # A start for each line.
@@ -127,8 +129,12 @@ test_copy_failures() {
   same "copy: one object goes" 204 "$(status app -X DELETE vault/o/TEST-201)"
   before=$(keys backup | grep -v '^dumps/')
   plant_status copy
-  same "copy: a live bucket that is not there" "copy_failed corpus exit 1" \
+  same "copy: a live bucket that is not there" "list_failed exit 1" \
     "$(run_backup -e DOCVAULT_S3_BUCKET_CORPUS=test-none -e RCLONE_RETRIES=1)"
+  tool=$(planted_tool rclone 'case "$*" in copy*live:corpus/*) exit 1 ;; esac
+export PATH=/usr/bin:/bin
+exec rclone "$@"')
+  same "copy: a copy that fails" "copy_failed corpus exit 1" "$(run_backup -v "$tool")"
   # Not only the last list: the error of an earlier one must not get lost.
   for folder in live:vault/ live:corpus/ backup:backup/current/; do
     tool=$(planted_tool rclone "case \"\$1 \$*\" in
@@ -161,11 +167,13 @@ few_keys() { keys backup | sed -n "s|^$few_place/||p"; }
 # How many objects moved, and how many are in the copy
 few_counts() { echo "moved $(few_keys | grep -c '^removed/') copy $(few_keys | grep -c '^current/')"; }
 
-# Each case has an own small copy, in a folder of the backup place, and own folders of the live buckets.
+# Each case has an own small copy, in a folder of the backup place, and own folders of the live buckets. The
+# copy of the case before goes: a list of the storage has max 1000 names.
 few_start() { # objects, how many go, end of the name of the copy
   few_place=TEST-few/$2-of-$1${3:-}
   few=(-e DOCVAULT_S3_BUCKET_VAULT=vault/TEST-few -e DOCVAULT_S3_BUCKET_CORPUS=corpus/TEST-few
     -e "DOCVAULT_BACKUP_S3_BUCKET=backup/$few_place")
+  same "few: $2 of $1: the last small copy goes" "exit 0" "$(change_live 'rclone delete s3:backup/TEST-few/ || [ $? = 3 ]')"
   same "few: $2 of $1: the live side is filled" "exit 0" "$(few_live "$1" 0)"
   same "few: $2 of $1: the first run ends well" "exit 0" "$(run_backup "${few[@]}")"
   same "few: $2 of $1: the copy is complete" "moved 0 copy $1" "$(few_counts)"
@@ -186,24 +194,6 @@ few_stopped() { # objects, how many are gone
   status_stays few
 }
 
-# The stop waits for nobody (part 09, section 20.2). A stopped run has copied the new objects, so the next one
-# counts a larger copy.
-test_copy_stop_ends() {
-  few_start 50 11 -new
-  same "few: 5 new objects come" "exit 0" "$(few_live 55 11)"
-  plant_status few
-  same "few: 11 of 50 gone and 5 new: the job stops, and the new ones are in the copy" \
-    "too_many_gone exit 1 objects 50 gone 11 moved 0 copy 55" "$(run_backup "${few[@]}") $(job_objects) $(few_counts)"
-  status_stays few
-  same "few: 11 of 50 gone and 5 new: the next run ends the stop by itself" \
-    "exit 0 objects 55 gone 11 moved 11 copy 44" "$(run_backup "${few[@]}") $(job_objects) $(few_counts)"
-  few_start 50 11 -back
-  few_stopped 50 11
-  same "few: one of the 11 objects comes back" "exit 0" "$(few_live 50 10)"
-  same "few: with 10 of 50 still gone the next run ends the stop by itself" \
-    "exit 0 objects 50 gone 10 moved 10 copy 40" "$(run_backup "${few[@]}") $(job_objects) $(few_counts)"
-}
-
 # L84 and L85: only more than 20% and more than 10 objects stop the job.
 test_copy_few() {
   local few few_place objects
@@ -219,17 +209,7 @@ test_copy_few() {
   few_moved 100 11 "$(run_backup "${few[@]}")"
   few_start 50 11
   few_stopped 50 11
-  same "few: the objects come back" "exit 0" "$(few_live 50 0)"
-  same "few: after this repair the job ends well" "exit 0 objects 50 gone 0" "$(run_backup "${few[@]}") $(job_objects)"
-  same "few: the objects go again" "exit 0" "$(few_live 50 11)"
-  few_stopped 50 11
-  same "few: a person moves them by hand" "exit 0" "$(change_live "
-    for number in \$(seq 6); do echo vault/o/TEST-\$number; done >/tmp/gone
-    for number in \$(seq 5); do echo corpus/file/TEST-\$number; done >>/tmp/gone
-    rclone move --files-from-raw /tmp/gone s3:backup/$few_place/current/ s3:backup/$few_place/removed/\$(date -u +%Y-%m-%d)/")"
-  same "few: after this repair the job ends well too" "exit 0 objects 39 gone 0 moved 11 copy 39" \
-    "$(run_backup "${few[@]}") $(job_objects) $(few_counts)"
-  test_copy_stop_ends
+  test_stop
   same "few: the small copies go" "exit 0" "$(change_live '
     for name in vault corpus backup; do rclone purge "s3:$name/TEST-few"; done')"
 }

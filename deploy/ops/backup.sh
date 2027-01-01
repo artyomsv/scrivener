@@ -2,9 +2,12 @@
 # The backup job (docs/spec/09-build-deploy-operate.md, section 20.2). It sends the dumps of
 # the databases docvault and keycloak, locked with the public key, to the backup place. Then it copies
 # the new objects of the live buckets and the delete list, and moves away what is gone on the live side.
-# At the end it reads the dumps back, deletes what is too old and writes the status file.
-#   backup.sh            the daily run
-#   backup.sh request    an extra dump, only if the app asked for one after the last good run
+# At the end it reads the dumps back, deletes what is too old and writes the status file. When too many
+# objects are gone at once, it moves and deletes nothing until a person has looked (R02).
+#   backup.sh                    the daily run
+#   backup.sh request            an extra dump, only if the app asked for one after the last good run
+#   backup.sh look               for a person: shows a stop, and changes nothing
+#   backup.sh confirm <state>    for a person: ends the stop for exactly the state that "look" showed
 # PostgreSQL: PGHOST and PGSSLROOTCERT. Live buckets: DOCVAULT_S3_*, with a key that can only read, and
 # one that can write only the status file.
 # Backup place: DOCVAULT_BACKUP_S3_*. RCLONE_CA_CERT is the CA when it is not a public one. The
@@ -23,10 +26,6 @@ secrets=${DOCVAULT_SECRETS:-/run/secrets}
 folder=$(dirname "${BASH_SOURCE[0]}")
 # These live buckets are in the normal backup. "control" has its own place.
 buckets=(vault corpus)
-# The job stops when more of the copied objects are gone than both limits: L84 in percent, and L85 as a
-# number. In a small copy each normal deletion is a large part.
-max_gone=20
-max_gone_objects=10
 
 fail() {
   echo "backup.sh: $*" >&2
@@ -35,6 +34,8 @@ fail() {
 
 # shellcheck source=deploy/ops/backup-keep.sh
 . "$folder/backup-keep.sh"
+# shellcheck source=deploy/ops/backup-stop.sh
+. "$folder/backup-stop.sh"
 
 check_config() {
   local name
@@ -132,15 +133,17 @@ list_copied() {
   list "$place/current/" | LC_ALL=C sort >/tmp/copied || fail list_failed
 }
 
-# After the copy: the new objects and the delete list are safe before the job can stop at the limit.
-move_gone() {
-  local before gone
+# Before the copy too. An object that goes later counts in the next run.
+count_gone() {
   list_live | LC_ALL=C sort >/tmp/live || fail list_failed
   LC_ALL=C comm -23 /tmp/copied /tmp/live >/tmp/gone || fail list_failed
   before=$(wc -l </tmp/copied)
   gone=$(wc -l </tmp/gone)
   echo "objects $before gone $gone"
-  ((gone <= max_gone_objects || gone * 100 <= before * max_gone)) || fail too_many_gone
+}
+
+# After the copy: the new objects and the delete list are safe first.
+move_gone() {
   [[ $gone -gt 0 ]] || return 0
   rclone move --files-from-raw /tmp/gone --no-traverse --s3-no-check-bucket "$place/current/" \
     "$place/removed/${run:0:4}-${run:4:2}-${run:6:2}/" >/dev/null 2>&1 || fail move_failed
@@ -160,14 +163,24 @@ read_dumps_back() {
 
 # The objects come after the dumps: so each object that a row of the dump names is in the copy. With a
 # wrong clock nothing moves, because the name of the folder would be wrong, and nothing is deleted.
-# Only a run whose dumps were read back well deletes something.
+# Only a run whose dumps were read back well deletes something. During a stop the run ends before it moves
+# or deletes, and the old status file stays. So the alarm stays too.
 daily_run() {
   send_dumps
   list_copied
+  count_gone
+  decide_stop
   copy_objects
   check_clocks
+  if [[ -n $hold ]]; then
+    read_dumps_back
+    fail "$hold"
+  fi
+  check_stop
   move_gone
+  end_stop
   read_dumps_back
+  check_stop
   delete_old
   write_status
 }
@@ -182,12 +195,15 @@ extra_run() {
   copy_objects
   check_clocks
   read_dumps_back
-  replace_extra
+  read_stop
+  # During a stop the older extra dump stays too. "daily_run" stays old in the status file, so the alarm stays.
+  if [[ $stop == no ]]; then replace_extra; else echo "stop since $since"; fi
   write_status
+  [[ $stop == no || $stop == yes ]] || fail stop_not_read
 }
 
 mode=${1:-daily}
-[[ $mode == daily || $mode == request ]] || fail config_not_valid mode
+[[ $mode =~ ^(daily|request|look|confirm)$ ]] || fail config_not_valid mode
 check_config
 write_logins
 place=backup:$DOCVAULT_BACKUP_S3_BUCKET
@@ -197,4 +213,9 @@ export PGSSLMODE=verify-full RCLONE_NO_CHECK_CERTIFICATE=false
 # rclone shows times in this zone.
 export TZ=UTC
 run=$(date -u +%Y%m%dT%H%M%SZ)
-if [[ $mode == request ]]; then extra_run; else daily_run; fi
+case $mode in
+  daily) daily_run ;;
+  request) extra_run ;;
+  look) show_stop ;;
+  confirm) sign_stop "${2:-}" ;;
+esac
