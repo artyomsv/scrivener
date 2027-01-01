@@ -6,8 +6,6 @@ import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
@@ -32,14 +30,12 @@ class LoginTrialTest {
     @Test
     void measuredWithLoad() throws Exception {
         AtomicBoolean runs = new AtomicBoolean(true);
-        List<Thread> load = new ArrayList<>();
         for (int i = 0; i < Runtime.getRuntime().availableProcessors() * 2; i++) {
-            load.add(
-                    Thread.ofPlatform().daemon().start(() -> {
+            Thread.ofPlatform().daemon().start(() -> {
                         while (runs.get()) {
                             Thread.onSpinWait();
                         }
-                    }));
+                    });
         }
         try {
             fail("MEASURED with load: " + measure());
