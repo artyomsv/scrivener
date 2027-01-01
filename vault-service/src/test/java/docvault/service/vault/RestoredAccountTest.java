@@ -74,6 +74,7 @@ class RestoredAccountTest {
     /** In the restored database the day has come. In the live one the deletion is cancelled. */
     @BeforeEach
     void restoreABackupFromBeforeTheCancel() throws Exception {
+        RestoredDatabase.plant(getClass());
         flag = TestFlag.on(Features.ACCOUNT_DELETION);
         account = ClosingAccount.add(users, storage.deleted);
         user = account.user();
@@ -87,6 +88,7 @@ class RestoredAccountTest {
 
     @AfterEach
     void drop() throws Exception {
+        RestoredDatabase.plant(Object.class);
         flag.close();
         TestPlaces.free(vaults);
         if (restored != null) {

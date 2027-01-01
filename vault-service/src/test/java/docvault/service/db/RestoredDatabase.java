@@ -16,6 +16,38 @@ public final class RestoredDatabase {
 
     static final Path SCRIPT = Path.of("../deploy/ops/after-restore.sql");
 
+    /** TRIAL: the planted fault of the class that runs now. */
+    public static void plant(Class<?> test) {
+        fault = test.getSimpleName();
+    }
+
+    private static String fault = "";
+
+    private static String planted(String script) {
+        String where = "target_type = 'ACCOUNT' AND state = 'PLANNED'";
+        String[] change =
+                fault.startsWith("LeavesThePlanned")
+                        ? new String[] {where, where + " AND false"}
+                        : fault.startsWith("TakesTheRunning")
+                                ? new String[] {
+                                    where, "target_type = 'ACCOUNT' AND state IN ('PLANNED', 'RUNNING')"
+                                }
+                                : fault.startsWith("TakesOtherTargets")
+                                        ? new String[] {where, "state = 'PLANNED'"}
+                                        : fault.startsWith("ForgetsTheUser")
+                                                ? new String[] {
+                                                    "SET state = 'ACTIVE', updated_at", "SET updated_at"
+                                                }
+                                                : null;
+        if (change == null) {
+            return script;
+        }
+        if (script.split(java.util.regex.Pattern.quote(change[0]), -1).length != 2) {
+            throw new IllegalStateException("the fault is not planted");
+        }
+        return script.replace(change[0], change[1]);
+    }
+
     private static final String INSIDE = "/docvault/after-restore.sql";
     private static final String SUPERUSER = "postgres";
 
@@ -131,7 +163,7 @@ public final class RestoredDatabase {
     }
 
     private void addScript() throws IOException {
-        server.copyInside(Files.readString(SCRIPT), INSIDE);
+        server.copyInside(planted(Files.readString(SCRIPT)), INSIDE);
     }
 
     /** The two roles of the service, here in this database. Close it before the drop. */

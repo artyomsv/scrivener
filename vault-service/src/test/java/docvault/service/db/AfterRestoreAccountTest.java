@@ -47,12 +47,14 @@ class AfterRestoreAccountTest {
     private static RestoredDatabase database;
 
     @BeforeAll
-    static void restore() throws Exception {
+    static void restore(org.junit.jupiter.api.TestInfo info) throws Exception {
+        RestoredDatabase.plant(info.getTestClass().orElseThrow());
         database = RestoredDatabase.make("test_restore_account");
     }
 
     @AfterAll
     static void remove() throws Exception {
+        RestoredDatabase.plant(Object.class);
         if (database != null) {
             database.drop();
         }
