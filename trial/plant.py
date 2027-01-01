@@ -51,15 +51,15 @@ FAULTS = [
  ("a part of a font needs no file", L, "if is_part and not has_file:", "if False:"),
  ("a name as a text needs no file", L, "is_part = name[:1] != b\"/\" or _PART", "is_part = _PART"),
  ("a font without its signs is good", L, "if has_look and b\"/Encoding\" not in font and not is_own:", "if False:"),
- ("a drawn letter can be missing", L, "if not letters or _lacks_a_letter(self._copy, font, letters):", "if not letters:"),
- ("a drawn font without letters is good", L, "if not letters or _lacks", "if _lacks"),
+ ("a drawn letter can be missing", P, "        if one not in letters and is_wide:\n            return True\n", ""),
+ ("a drawn font without letters is good", P, "    return not letters\n", "    return False\n"),
  ("a font that PDFium does not take is good", S, "has_file and pdfium.FPDFFont_GetIsEmbedded(font) != 1", "False"),
  # Notes
  ("a field without its kind is good", N, "    if kind is None:\n        raise Broken\n", ""),
  ("a field without its name is good", N, "    if _of_field(copy, field, b\"/T\") is None:\n        raise Broken\n", ""),
  ("a field without its font is good", N, "if _of_field(copy, field, b\"/DA\") is None and b\"/DA\" not in form:", "if False:"),
  ("a value of another kind is good", N, "if not isinstance(found, bytes) or found[:1] not in (b\"(\", b\"<\"):", "if False:"),
- ("a long value is good", N, "0 < _whole_number(most) < _length(copy, value)", "False"),
+ ("a long value is good", N, "0 < most < _length(copy, value)", "False"),
  ("a note without its place is good", N, "if b\"/Rect\" not in note and", "if False and"),
  ("a note without lines is good", N, "or _GETS_A_LOOK.get(kind, b\"/Subtype\") not in note", ""),
  ("a typed text without a look is good", N, "(kind == b\"/FreeText\" and any", "(False and any"),
@@ -92,6 +92,8 @@ FAULTS = [
  ("a broken stream is good", C, "    except zlib.error as error:\n        raise Broken from error\n", "    except zlib.error:\n        return\n"),
  ("a wrong check sum is good", C, "int.from_bytes(said) not in (0, check)", "False"),
 ]
+AGAIN = set((pathlib.Path("/test/trial/again")).read_text().splitlines())
+FAULTS = [one for one in FAULTS if one[0] in AGAIN]
 OUT = []
 def run(job):
     number, (name, file, old, new) = job
@@ -104,7 +106,7 @@ def run(job):
     if old and text.count(old) != 1: return f"PLANT ODD   {name}: {text.count(old)} places"
     path.write_text(text.replace(old, new) if old else text)
     try:
-        out = subprocess.run([sys.executable, "-B", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_lost_parts.py", "tests/test_load_sheet.py", "tests/test_lost_notes.py", "tests/test_fax.py", "tests/test_good_shapes.py", "-q", "--tb=line", "-rf"],
+        out = subprocess.run([sys.executable, "-B", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_lost_parts.py", "tests/test_load_sheet.py", "tests/test_lost_notes.py", "tests/test_fax.py", "tests/test_good_shapes.py", "tests/test_pdf_shapes.py", "-q", "--tb=line", "-rf"],
             cwd=base, env={"PYTHONPATH": str(base), "PATH": "/usr/local/bin:/usr/bin:/bin", "TMPDIR": "/tmp"}, capture_output=True, text=True, timeout=1500).stdout
     except subprocess.TimeoutExpired:
         return f"PLANT TIME  {name}"
@@ -115,4 +117,4 @@ def run(job):
     more = f" and {len(red) - 4} more" if len(red) > 4 else ""
     return f"PLANT {'RED  ' if red else 'GREEN'} {name} -> {'; '.join(red[:4])}{more} | {out.splitlines()[-1] if out else 'none'} | {' '.join(w.split('/')[-1] for w in why)}"
 with ThreadPoolExecutor(4) as pool:
-    for line in pool.map(run, enumerate([("nothing planted", L, "", ""), *FAULTS[int(sys.argv[1]) :: 6]])): print(line[:600], flush=True)
+    for line in pool.map(run, enumerate([("nothing planted", L, "", ""), *FAULTS[int(sys.argv[1]) :: 3]])): print(line[:600], flush=True)
