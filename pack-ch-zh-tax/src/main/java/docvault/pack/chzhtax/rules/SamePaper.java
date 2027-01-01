@@ -76,9 +76,14 @@ final class SamePaper {
 
     /** A name that nobody checked can be each name, because it can be a wrong reading. */
     private static boolean haveOneIssuer(DocumentFact one, DocumentFact other) {
-        return !one.issuerChecked()
-                || !other.issuerChecked()
-                || IssuerName.canBeOne(one.issuer().orElse(""), other.issuer().orElse(""));
+        boolean isAlike = IssuerName.canBeOne(one.issuer().orElse(""), other.issuer().orElse(""));
+        return switch (one.documentTypeId()) {
+            case "ch-zh-tax.salary_certificate" -> isAlike;
+            case "ch-zh-tax.pillar3a_certificate" ->
+                    (!one.issuerChecked() && !other.issuerChecked()) || isAlike;
+            case "ch-zh-tax.insurance_premium" -> true;
+            default -> !one.issuerChecked() || !other.issuerChecked() || isAlike;
+        };
     }
 
     private static boolean haveOneNumber(DocumentFact one, DocumentFact other) {
