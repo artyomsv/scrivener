@@ -3,17 +3,18 @@ package docvault.pack.chzhtax.rules;
 import docvault.pack.api.DocumentFact;
 import docvault.pack.api.Money;
 import docvault.pack.api.ValueFact;
+import docvault.pack.api.ValueType;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * The accounts, debts or insurances that one paper lists (docs/spec/07, section 9.1). The values of
- * one of them have one row. Without rows, the field with the most values says how many there are.
+ * one of them have one row, whatever fields it has. Without rows, the field with the most values
+ * says how many there are.
  *
  * @param rows never empty, because a paper without a value must not get lost
  */
@@ -30,8 +31,8 @@ record OverviewList(DocumentFact paper, List<List<ValueFact>> rows) {
                     "debt_statement", List.of("debt", "interest"),
                     "life_insurance_value", List.of("tax_value"));
 
-    /** An entry can be there with its number only. A debt has none. */
-    private static final Set<String> NUMBERS = Set.of(ACCOUNT, "start_year");
+    /** One of them tells two entries apart. A debt has none: two debts can have one creditor. */
+    private static final Set<String> NUMBERS = Set.of(ACCOUNT, "start_year", "end_year");
 
     OverviewList {
         rows = List.copyOf(rows);
@@ -45,13 +46,19 @@ record OverviewList(DocumentFact paper, List<List<ValueFact>> rows) {
         List<ValueFact> values =
                 paper.values().stream()
                         .filter(value ->
-                                isOneOf(value, AMOUNTS.get(type))
-                                        || (value.row().isPresent() && isOneOf(value, NUMBERS)))
+                                value.row().isPresent() || isOneOf(value, AMOUNTS.get(type)))
                         .toList();
-        Map<Optional<Integer>, List<ValueFact>> byRow =
-                values.stream().collect(Collectors.groupingBy(ValueFact::row));
+        Map<List<Object>, List<ValueFact>> byRow =
+                values.stream().collect(Collectors.groupingBy(value -> line(paper, value)));
         return new OverviewList(
                 paper, byRow.isEmpty() ? List.of(List.of()) : List.copyOf(byRow.values()));
+    }
+
+    /** Without a row, the debt of one person and the interest of another are two debts. */
+    private static List<Object> line(DocumentFact paper, ValueFact value) {
+        return value.row().isPresent()
+                ? List.of(value.row())
+                : List.of(value.row(), value.personId().or(paper::personId));
     }
 
     /** How many entries of the paper have no value for this amount. */
@@ -60,7 +67,7 @@ record OverviewList(DocumentFact paper, List<List<ValueFact>> rows) {
                 rows.stream()
                         .mapToInt(row -> Math.max(0, expected(row, field) - count(row, field)))
                         .sum();
-        return field.equals(TAX) ? inRows : inRows + onlyNumbers();
+        return field.equals(TAX) ? inRows : inRows + withoutAmount();
     }
 
     /** True if a person checked another number for each entry. */
@@ -99,13 +106,30 @@ record OverviewList(DocumentFact paper, List<List<ValueFact>> rows) {
         return rows.stream().mapToInt(OverviewList::entries).sum();
     }
 
-    /** Numbers without a row can be more than the entries with an amount. */
-    private int onlyNumbers() {
+    /** For example two creditors without a row, and only one debt. */
+    private int withoutAmount() {
         int found =
-                NUMBERS.stream()
-                        .mapToInt(field -> different(Paper.values(paper, field)))
+                paper.values().stream()
+                        .filter(value ->
+                                AMOUNTS.values().stream()
+                                        .noneMatch(amounts -> isOneOf(value, amounts)))
+                        .collect(
+                                Collectors.groupingBy(
+                                        ValueFact::fieldId,
+                                        Collectors.mapping(
+                                                OverviewList::entry, Collectors.toSet())))
+                        .values()
+                        .stream()
+                        .mapToInt(Set::size)
                         .reduce(0, Math::max);
         return Math.max(0, found - size());
+    }
+
+    /** One number twice is one entry. Two equal fees are two, if they are not in one row. */
+    private static Object entry(ValueFact value) {
+        return value.type() == ValueType.MONEY
+                ? value.row().<Object>map(row -> row).orElse(value.valueId())
+                : SamePaper.text(value);
     }
 
     /** No tax is missing beside an interest of 0. */

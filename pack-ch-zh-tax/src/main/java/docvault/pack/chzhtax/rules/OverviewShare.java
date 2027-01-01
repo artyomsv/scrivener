@@ -85,9 +85,12 @@ record OverviewShare(List<ValueFact> counted, List<ValueFact> open, BigDecimal s
             List<ValueFact> amounts,
             List<ValueFact> less) {
         Match match = match(rule.choices(), paper);
-        boolean isMissing = OverviewNeed.isLessMissing(part, rule, paper);
+        if (match == Match.NO) {
+            return each(amounts);
+        }
+        boolean isMissing = OverviewNeed.isOneSideMissing(part, rule, paper);
         boolean isNothing = less.stream().allMatch(OverviewShare::isZero);
-        if (!isMissing && (match == Match.NO || isNothing)) {
+        if (!isMissing && isNothing) {
             return each(amounts);
         }
         // Without its refund, a bill would look too high. So the paper counts as a whole or not.

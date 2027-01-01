@@ -130,18 +130,19 @@ class OverviewTwiceTest {
 
     /** A copy for each of two persons is one bill. Without a number, the persons decide. */
     @Test
-    void oneCheckedNumberIsOneThingForTwoPersons() {
+    void oneNumberIsOneThingForTwoPersons() {
         DocumentFact first = premium("1", TestYear.PRIMARY, "TEST-1");
         DocumentFact copy = premium("2", TestYear.PARTNER, "TEST-1");
-        assertEquals(Map.of(), totals(overview(first, copy)));
-        assertEquals(2, overview(first, copy).uncheckedValues());
+        // Two equal numbers are a hint, also if nobody checked them.
+        for (DocumentFact same : List.of(copy, OverviewPapers.unchecked(copy, "invoice_number"))) {
+            assertEquals(Map.of(), totals(overview(first, same)));
+            assertEquals(2, overview(first, same).uncheckedValues());
+        }
 
-        for (DocumentFact other :
-                List.of(
-                        premium("2", TestYear.PARTNER, "TEST-2"),
-                        OverviewPapers.unchecked(copy, "invoice_number"))) {
-            assertEquals(
-                    Map.of("insurance", new BigDecimal("0.02")), totals(overview(first, other)));
+        DocumentFact other = premium("2", TestYear.PARTNER, "TEST-2");
+        for (DocumentFact two : List.of(other, OverviewPapers.unchecked(other, "invoice_number"))) {
+            assertEquals(Map.of("insurance", new BigDecimal("0.02")), totals(overview(first, two)));
+            assertEquals(0, overview(first, two).uncheckedValues());
         }
     }
 

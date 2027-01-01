@@ -15,7 +15,8 @@ import java.util.stream.Collectors;
 /** Finds a paper whose amount nobody read. Without it, a sum would be too low in silence. */
 final class OverviewNeed {
 
-    private static final String CHILDCARE = "childcare_statement";
+    /** It has each total once, for whomever. */
+    private static final String STATEMENT = "bank_tax_statement";
 
     /** One of the two is not enough. */
     private static final Set<String> EACH = Set.of("income_a", "income_b");
@@ -29,13 +30,13 @@ final class OverviewNeed {
 
     private OverviewNeed() {}
 
-    /** In a list, each account, debt or insurance counts for itself. */
+    /** In a list, each account, debt or insurance counts for itself. Else each person does. */
     static int missing(Part part, DocumentFact paper) {
         if (OverviewList.isOf(part.type())) {
             OverviewList list = OverviewList.of(part.type(), paper);
             return part.fields().stream().mapToInt(list::missing).sum();
         }
-        return isMissing(part, paper) ? 1 : 0;
+        return perPerson(part, paper).stream().anyMatch(own -> isMissing(part, own)) ? 1 : 0;
     }
 
     private static boolean isMissing(Part part, DocumentFact paper) {
@@ -45,40 +46,60 @@ final class OverviewNeed {
                 missing.size() == part.fields().size()
                         ? missing.stream().anyMatch(field -> isExpected(paper, field))
                         : missing.stream().anyMatch(field -> isNeeded(part, paper, field));
-        return isNeeded
-                || isChildMissing(part, paper)
-                || part.less().filter(less -> isLessMissing(part, less, paper)).isPresent();
+        return isNeeded || part.less().filter(less -> isLessMissing(less, paper)).isPresent();
     }
 
-    /** Without what comes off, the other amounts of the paper would be too high. */
-    static boolean isLessMissing(Part part, Less less, DocumentFact paper) {
-        int found = Paper.values(paper, less.field()).size();
-        if (less.isNeeded()) {
-            return found < Math.max(1, persons(paper, amounts(part, paper)).size());
-        }
+    /**
+     * Without what comes off, the amount of a person would be too high. And what comes off for one
+     * person must not make the amount of another one smaller. A paper with only such an amount is
+     * no doubt: the others are on another paper.
+     */
+    static boolean isOneSideMissing(Part part, Less less, DocumentFact paper) {
+        boolean hasAmount = hasAmount(part, paper);
+        return perPerson(part, paper).stream()
+                .anyMatch(own -> isLessMissing(less, own) || (hasAmount && !hasAmount(part, own)));
+    }
+
+    private static boolean isLessMissing(Less less, DocumentFact paper) {
         boolean isNamed =
                 less.choices().stream().anyMatch(choice -> !choice.values(paper).isEmpty());
-        return found == 0 && isNamed && OverviewShare.match(less.choices(), paper) != Match.NO;
+        boolean isAsked =
+                less.isNeeded()
+                        || (isNamed && OverviewShare.match(less.choices(), paper) != Match.NO);
+        return isAsked && isEmpty(paper, less.field());
     }
 
-    /** The paper has an amount for the meals of a child, and no costs for the same child. */
-    private static boolean isChildMissing(Part part, DocumentFact paper) {
-        List<ValueFact> money =
-                paper.values().stream().filter(value -> value.type() == ValueType.MONEY).toList();
-        return part.type().equals(CHILDCARE)
-                && !persons(paper, amounts(part, paper)).containsAll(persons(paper, money));
+    /** The paper once for each person who has an amount on it, with only the own amounts. */
+    private static List<DocumentFact> perPerson(Part part, DocumentFact paper) {
+        Set<Optional<UUID>> persons =
+                paper.values().stream()
+                        .filter(value -> value.type() == ValueType.MONEY)
+                        .map(value -> owner(paper, value))
+                        .collect(Collectors.toSet());
+        return persons.isEmpty() || part.type().equals(STATEMENT)
+                ? List.of(paper)
+                : persons.stream().map(person -> only(person, paper)).toList();
     }
 
-    private static List<ValueFact> amounts(Part part, DocumentFact paper) {
-        return part.fields().stream()
-                .flatMap(field -> Paper.values(paper, field).stream())
-                .toList();
+    private static DocumentFact only(Optional<UUID> person, DocumentFact paper) {
+        return new DocumentFact(
+                paper.documentId(),
+                paper.documentTypeId(),
+                paper.personId(),
+                paper.issuer(),
+                paper.values().stream()
+                        .filter(value ->
+                                value.type() != ValueType.MONEY
+                                        || owner(paper, value).equals(person))
+                        .toList());
     }
 
-    private static Set<Optional<UUID>> persons(DocumentFact paper, List<ValueFact> values) {
-        return values.stream()
-                .map(value -> value.personId().or(paper::personId))
-                .collect(Collectors.toSet());
+    private static Optional<UUID> owner(DocumentFact paper, ValueFact value) {
+        return value.personId().or(paper::personId);
+    }
+
+    private static boolean hasAmount(Part part, DocumentFact paper) {
+        return part.fields().stream().anyMatch(field -> !isEmpty(paper, field));
     }
 
     private static boolean isNeeded(Part part, DocumentFact paper, String field) {

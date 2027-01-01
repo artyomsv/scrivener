@@ -45,7 +45,10 @@ final class OverviewTwice {
     /** Each account or insurance on a paper has its own. */
     private static final Set<String> PER_ENTRY = Set.of("account_last4", "start_year", "end_year");
 
-    /** The same one on two papers is one thing, also if the papers are of two persons. */
+    /**
+     * The same one on two papers is one thing, also if the papers are of two persons. Nobody has to
+     * check it for that: two equal readings are a hint, and the papers are only open.
+     */
     private static final List<String> OF_ONE_THING = List.of("invoice_number", "contract_last4");
 
     /** Two persons can have it together, and each of them can have a paper of it. */
@@ -146,7 +149,15 @@ final class OverviewTwice {
         return (JOINT.contains(one.part().type()) && JOINT.contains(other.part().type()))
                 || OF_ONE_THING.stream()
                         .anyMatch(field ->
-                                texts(one, field).stream().anyMatch(texts(other, field)::contains));
+                                read(one, field).stream().anyMatch(read(other, field)::contains));
+    }
+
+    /** Two numbers that nobody could read are not the same one. */
+    private static List<String> read(Found one, String field) {
+        return Paper.values(one.paper(), field).stream()
+                .map(SamePaper::text)
+                .filter(text -> !text.isEmpty())
+                .toList();
     }
 
     private boolean canBeOfOnePerson(Found one, Found other) {
