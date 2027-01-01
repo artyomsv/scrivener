@@ -61,7 +61,10 @@ record PaperSum(LineInputs inputs, String field, Question question) implements F
         boolean isTwice =
                 SamePaper.isAmong(papers)
                         || SamePaper.isAtAnotherLine(facts, papers, field)
-                        || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, amounts));
+                        || (inputs.line().startsWith("income.14")
+                                && !inputs.line().equals("income.140")
+                                && papers.stream()
+                                        .anyMatch(paper -> SamePaper.isTwiceOn(paper, amounts)));
         return isTwice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty();
     }
 }

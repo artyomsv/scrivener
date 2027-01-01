@@ -40,9 +40,7 @@ record FundPurchaseFormula(String lineId) implements Formula {
         if (isMaybeCountedTwice(data)) {
             return Optional.of(PensionTexts.COUNTED_TWICE);
         }
-        boolean isTwice =
-                SamePaper.isAmong(papers)
-                        || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "amount"));
+        boolean isTwice = SamePaper.isAmong(papers);
         return isTwice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty();
     }
 

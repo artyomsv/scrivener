@@ -119,10 +119,7 @@ final class ListEntries {
             ListColumn column, PaperPart part, List<ValueFact> values, Result result) {
         boolean isCounted = result.doubt().isEmpty() && !result.steps().isEmpty();
         boolean twice =
-                isCounted
-                        && (SamePaper.isTwiceIn(part, values)
-                                || (isMoreThanZero(result)
-                                        && isOnAnotherPaper(column, part.document())));
+                isCounted && isMoreThanZero(result) && isOnAnotherPaper(column, part.document());
         Result found =
                 twice
                         ? new Result(result.steps(), Optional.of(GuideNotes.PAPER_TWICE))

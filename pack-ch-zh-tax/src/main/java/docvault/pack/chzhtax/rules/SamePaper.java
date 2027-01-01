@@ -172,9 +172,7 @@ final class SamePaper {
     /** An allowance is for a child: the name of the parent who gets it does not say for which. */
     private static Optional<UUID> ownerOnPaper(DocumentFact paper, ValueFact value) {
         Optional<UUID> owner = value.personId().or(paper::personId);
-        return PaperPart.isOf(paper, "family_allowance")
-                ? owner.filter(person -> !paper.personId().equals(Optional.of(person)))
-                : owner;
+        return PaperPart.isOf(paper, "family_allowance") ? Optional.empty() : owner;
     }
 
     /**

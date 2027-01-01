@@ -83,9 +83,7 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
     private static Optional<String> twice(List<DocumentFact> papers, String field) {
         List<DocumentFact> used =
                 papers.stream().filter(paper -> !Paper.values(paper, field).isEmpty()).toList();
-        boolean isTwice =
-                SamePaper.isAmong(used)
-                        || used.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, field));
+        boolean isTwice = SamePaper.isAmong(used);
         return isTwice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty();
     }
 
