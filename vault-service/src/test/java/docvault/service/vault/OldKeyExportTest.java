@@ -35,13 +35,6 @@ import org.junit.jupiter.api.Test;
 @Covers("FR-09")
 class OldKeyExportTest {
 
-    private static final String BROKEN_KEY =
-            """
-            UPDATE vault.data_key
-               SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)
-             WHERE record_type = 'upload' AND record_id = '%s'
-            """;
-
     @Inject OpenVaults vaults;
     @Inject TestStorage storage;
     @Inject ExportPlans plans;
@@ -59,7 +52,7 @@ class OldKeyExportTest {
             Ids lost = stored(users, user);
             Ids whole = stored(users, user);
             users.replaceTheCode(user);
-            user.change(BROKEN_KEY.formatted(lost.upload()));
+            user.change(breakTheKeyOf(lost.upload()));
             UUID export = TestExports.add(plans, user.sub, List.of(lost.upload(), whole.upload()));
 
             HttpResponse<byte[]> answer =
@@ -74,6 +67,15 @@ class OldKeyExportTest {
                     "\"number\";\"name\";\"reason\"\r\n1;;\"old_key_missing\"\r\n",
                     zip.text("missing.csv"));
         }
+    }
+
+    private static String breakTheKeyOf(UUID upload) {
+        return """
+        UPDATE vault.data_key
+           SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)
+         WHERE record_type = 'upload' AND record_id = '%s'
+        """
+                .formatted(upload);
     }
 
     private Ids stored(KeyChangeUsers users, User user) {
