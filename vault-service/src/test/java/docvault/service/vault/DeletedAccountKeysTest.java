@@ -4,6 +4,7 @@ import static docvault.service.vault.AccountCall.answerOf;
 import static docvault.service.vault.AccountCall.stateOf;
 import static docvault.service.vault.VaultCall.assertRefused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.arch.Covers;
 import docvault.service.db.Binder;
@@ -111,6 +112,38 @@ class DeletedAccountKeysTest {
         account.assertKeysAreGone();
         assertEquals(before, other.texts(ALL));
         assertEquals(200, browser.browser().get("/api/vault").statusCode());
+    }
+
+    /** Else a wrong row could take the keys of somebody else. The run stops before each step. */
+    @Test
+    void aTaskThatNamesTheVaultOfAnotherUserDoesNothing() throws Exception {
+        User other = ClosingAccount.add(users, storage.deleted).user();
+        List<String> before = other.texts(ALL);
+
+        assertThrows(
+                IllegalStateException.class, () -> round.runNaming(user.sub, other.vault().id()));
+
+        assertEquals(before, other.texts(ALL));
+        assertEquals(List.of(ClosingAccount.KEPT), user.texts(ClosingAccount.KEYS));
+    }
+
+    /** The same login makes no new vault and begins no new set-up while the task runs. */
+    @Test
+    void aVaultInTheSetUpClosesTooAndNoNewOneComes() throws Exception {
+        User inSetUp = users.addWithNewVault();
+        ClosingAccount closing = new ClosingAccount(users, inSetUp, storage.deleted);
+        closing.askAndWait();
+
+        round.run(inSetUp.sub);
+
+        closing.assertKeysAreGone();
+        VaultId vault = inSetUp.vault().id();
+        for (String body : List.of("{}", "{\"restart\": true}")) {
+            assertRefused(
+                    409, "account_closing", VaultCall.postBy(inSetUp.browser.browser(), body));
+        }
+        assertEquals(vault, inSetUp.vault().id());
+        assertEquals(List.of("CLOSING"), inSetUp.texts("SELECT state FROM vault.vault"));
     }
 
     @Test

@@ -54,7 +54,7 @@ class MigrateTest {
 
     @Test
     void anEmptyDatabaseGetsAllMigrations() throws Exception {
-        assertEnded(19, first);
+        assertEnded(20, first);
         assertEquals(
                 "V1__db_schemas.sql V2__account_user.sql V3__vault_keys.sql"
                         + " V4__ops_oldest_app_schema.sql V5__corpus_tables.sql"
@@ -65,7 +65,8 @@ class MigrateTest {
                         + " V14__deletion_task.sql V15__storage_installation.sql"
                         + " V16__document_value_set.sql"
                         + " V17__storage_garbage_stop.sql"
-                        + " V18__storage_unknown_object.sql V19__vault_key_change_stop.sql",
+                        + " V18__storage_unknown_object.sql V19__vault_key_change_stop.sql"
+                        + " V20__vault_refuse_closing.sql",
                 database.asSuperuser(
                         "SELECT string_agg(script, ' ' ORDER BY installed_rank)"
                                 + " FROM ops.flyway_schema_history WHERE version IS NOT NULL"));

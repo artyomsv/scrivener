@@ -634,7 +634,7 @@ The technical log gets only the kind. A vault without another session then leave
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
 | A `DORMANT` vault fails a test when it opens again (11.3) | This one | `UNLOCK_FAILED` |
 
-**No new session in a closing account.** A request can pass step 2 of 10.4 just before the deletion begins. So each transaction that starts a session, opens a `DORMANT` vault again (11.3) or makes a vault asks for `app_user.state` once more, after it holds the row of the vault. In `CLOSING` an unlock and a new vault get `account_closing`, and a `DORMANT` vault stays closed (`vault_locked`). The deletion locks the same row first. So a session comes before it and is ended by it, or it does not start.
+**No new session in a closing account.** A request can pass step 2 of 10.4 just before the deletion begins. So each transaction that starts a session, opens a `DORMANT` vault again (11.3) or makes a vault asks for `app_user.state` once more, after it holds the row of the vault. In `CLOSING` an unlock and a new vault get `account_closing`, and a `DORMANT` vault stays closed (`vault_locked`). The deletion locks the same row first. So a session comes before it and is ended by it, or it does not start. From the step `LOCKED_OUT` on, `vault.state` is `CLOSING` too, and the database itself refuses a new session, data key, unlock method and old vault key (02, section 14.2). Work that passed its check before the deletion gets `account_closing` then and stores nothing.
 
 An end from the list writes `USER_ENDED_SESSION` also for a session of an older login of the user. This is on purpose: the person chose it, and no other login sent its cookie.
 

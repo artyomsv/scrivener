@@ -295,10 +295,6 @@ public class DeletionSteps implements DeletionRun.Steps {
      * lock, so a busy vault is found too.
      */
     private Optional<VaultRef> vaultOf(Tx tx, DeletionTask task) {
-        Optional<VaultRef> vault = vaults.mine(tx);
-        if (vault.isPresent() && !vault.map(VaultRef::id).equals(task.vault())) {
-            throw new IllegalStateException("a deletion task names the vault of another user");
-        }
-        return vault;
+        return task.own(vaults.mine(tx));
     }
 }

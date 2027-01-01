@@ -437,6 +437,37 @@ CREATE TRIGGER unlock_method_epoch_tr BEFORE INSERT OR UPDATE OF epoch ON vault.
 
 `FOR SHARE` lets normal writers work side by side. The first transaction of a key change updates the vault row, so it waits for running writers, and later writers wait for it and then see the new epoch.
 
+`V20__vault_refuse_closing.sql` refuses each new key while an account is deleted (section 14.2):
+
+```sql
+CREATE FUNCTION vault.refuse_closing() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog
+AS $$
+DECLARE
+  vault_state text;
+BEGIN
+  SELECT v.state INTO vault_state FROM vault.vault v WHERE v.id = NEW.vault_id FOR SHARE;
+  -- Without a vault of this user, the policy of the table gives the answer.
+  IF vault_state = 'CLOSING' THEN
+    RAISE EXCEPTION 'vault closing' USING ERRCODE = 'DV002';
+  END IF;
+  RETURN NEW;
+END
+$$;
+-- A trigger needs no right to run its function.
+REVOKE ALL ON FUNCTION vault.refuse_closing() FROM PUBLIC;
+
+-- An UPDATE needs no trigger: after the deletion of the keys there is no row to change.
+CREATE TRIGGER data_key_closing_tr BEFORE INSERT ON vault.data_key
+  FOR EACH ROW EXECUTE FUNCTION vault.refuse_closing();
+CREATE TRIGGER old_vault_key_closing_tr BEFORE INSERT ON vault.old_vault_key
+  FOR EACH ROW EXECUTE FUNCTION vault.refuse_closing();
+CREATE TRIGGER unlock_method_closing_tr BEFORE INSERT ON vault.unlock_method
+  FOR EACH ROW EXECUTE FUNCTION vault.refuse_closing();
+CREATE TRIGGER vault_session_closing_tr BEFORE INSERT ON session.vault_session
+  FOR EACH ROW EXECUTE FUNCTION vault.refuse_closing();
+```
+
 A vault that this user does not see gives `42501` and not `DV001`. The second one would repeat the block and then name a key change that does not run.
 
 ### 6.4 `V9__session_tables.sql`

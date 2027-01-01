@@ -10,6 +10,7 @@ import docvault.service.db.AllRows;
 import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
 import docvault.service.db.StoredRow;
+import docvault.service.deletion.AccountRound;
 import docvault.service.document.DocumentRows;
 import docvault.service.document.UploadRows;
 import docvault.service.ops.Features;
@@ -53,6 +54,20 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PoolSettings.class)
 @Covers({"FR-01", "NFR-10", "NFR-11", "NFR-14"})
 class IsolationTest {
+
+    /** As the request of the user writes it, due now. */
+    private static final String DELETE_ACCOUNT =
+            """
+            INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, state)
+            SELECT gen_random_uuid(), owner_sub, id, 'ACCOUNT', 'RUNNING' FROM vault.vault
+            """;
+
+    private static final String KEYS =
+            """
+            SELECT concat_ws(' ', (SELECT count(*) FROM vault.data_key),
+                             (SELECT count(*) FROM vault.unlock_method),
+                             (SELECT count(*) FROM session.vault_session))
+            """;
 
     /** The kinds of records that the product has. */
     private record Rows(OneConnection connection, MemoryStore store) implements Records {
@@ -112,6 +127,7 @@ class IsolationTest {
     @Inject TestClock clock;
     @Inject OpenVaults vaults;
     @Inject TestStorage storage;
+    @Inject AccountRound round;
 
     private TestFlag deletion;
 
@@ -199,6 +215,34 @@ class IsolationTest {
         }
 
         assertEquals(List.of(), problems);
+    }
+
+    /** The steps that lock the user out and delete all keys (docs/spec/02, section 14.2). */
+    @Test
+    void theDeletionOfAnAccountLeavesTheKeysAndSessionsOfOthers() {
+        try (OneConnection connection = new OneConnection();
+                TestUsers users = new TestUsers()) {
+            Rows rows = new Rows(connection, storage.memory);
+            String a = users.add();
+            String b = users.add();
+            for (String user : List.of(a, b)) {
+                users.addVault(user, "ACTIVE");
+                for (String kind : List.of("check", "session", "period", "document")) {
+                    rows.add(kind, user);
+                }
+            }
+            List<StoredRow> ofA = rows.rowsOf(a);
+            List<StoredRow> ofB = rows.rowsOf(b);
+            assertEquals(1, connection.asUser(b, tx -> tx.update(DELETE_ACCOUNT, s -> {})));
+
+            round.run(b);
+
+            assertEquals(ofA, rows.rowsOf(a));
+            assertNotEquals(ofB, rows.rowsOf(b));
+            assertEquals(
+                    List.of("0 0 0"),
+                    connection.asUser(b, tx -> tx.list(KEYS, s -> {}, row -> row.getString(1))));
+        }
     }
 
     /** Else a changed row of A would not be seen after the attacks. */

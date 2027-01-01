@@ -4,6 +4,7 @@ import static docvault.service.vault.AccountCall.answerOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.crypto.ContentPart;
@@ -32,6 +33,7 @@ import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -67,6 +69,19 @@ class DeletedAccountStopTest {
             SELECT concat_ws(' ', u.state, t.step, t.state)
               FROM vault.app_user u JOIN vault.deletion_task t ON t.sub = u.sub
             """;
+
+    /** All that a line about a deletion can have. */
+    private static final Set<String> FIELDS =
+            Set.of(
+                    "ts",
+                    "level",
+                    "service",
+                    "version",
+                    "event",
+                    "count",
+                    "failureCode",
+                    "errorClass",
+                    "errorAt");
 
     /** Shorter than the lock limit of the role. */
     private static final long SECONDS = 4;
@@ -148,12 +163,13 @@ class DeletedAccountStopTest {
     }
 
     /**
-     * Else a data key could come after the step that says that none is left. The round does not
-     * wait for the vault, because the deletions of others come after it.
+     * The step waits until nobody works with the vault. The round does not wait, because the
+     * deletions of others come after it. After LOCKED_OUT the database refuses a new key, so the
+     * other work only holds the vault then.
      */
     @ParameterizedTest
     @CsvSource({"false, false", "true, false", "false, true", "true, true"})
-    void aStepComesAgainAfterWorkThatAddsAKey(boolean isLockedOut, boolean isLate)
+    void aStepComesAgainAfterWorkWithTheVault(boolean isLockedOut, boolean isLate)
             throws Exception {
         account.askAndWait();
         if (isLate) {
@@ -168,13 +184,19 @@ class DeletedAccountStopTest {
                 users.connection.asUser(
                         user.sub,
                         tx -> {
-                            addKey(tx);
+                            if (isLockedOut) {
+                                assertTrue(new VaultDao().lockMyRow(tx).isPresent());
+                            } else {
+                                addKey(tx);
+                            }
                             return roundInTime();
                         });
 
         assertEquals(isLockedOut ? "LOCKED_OUT RUNNING" : "NEW PLANNED", before);
         assertEquals(List.of(before), user.texts(ClosingAccount.TASK));
-        assertEquals(List.of("2 1 2"), user.texts(ClosingAccount.KEYS));
+        assertEquals(
+                List.of(isLockedOut ? ClosingAccount.KEPT : "2 1 2"),
+                user.texts(ClosingAccount.KEYS));
         assertFalse(account.hasEntry());
         assertEquals(isLate, lines.toString().contains("VaultBusyException"), "only late");
         round.run(user.sub);
@@ -227,6 +249,7 @@ class DeletedAccountStopTest {
         assertEquals("unreachable", line.getString("failureCode"));
         String text = lines.toString();
         assertFalse(text.contains(user.sub) || text.contains(vault), "no ID of the person");
+        assertTrue(FIELDS.containsAll(line.fieldNames()), line::toString);
 
         storage.deleted.fault = Optional.empty();
         round.run(user.sub);

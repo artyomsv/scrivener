@@ -31,6 +31,7 @@ class SqlFaultsTest {
     @ParameterizedTest
     @CsvSource({
         "DV001, KEY_CHANGE_RUNNING",
+        "DV002, ACCOUNT_CLOSING",
         "40001, SERVICE_UNAVAILABLE",
         "40P01, SERVICE_UNAVAILABLE",
         "57014, SERVICE_UNAVAILABLE",
