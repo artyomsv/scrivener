@@ -134,7 +134,9 @@ test_copy_failures() {
   tool=$(planted_tool rclone 'case "$*" in copy*live:corpus/*) exit 1 ;; esac
 export PATH=/usr/bin:/bin
 exec rclone "$@"')
+  same "copy: a new object comes" 200 "$(status app -X PUT --data-binary TEST-new corpus/file/TEST-new)"
   same "copy: a copy that fails" "copy_failed corpus exit 1" "$(run_backup -v "$tool")"
+  same "copy: this object goes before a run copies it" 204 "$(status app -X DELETE corpus/file/TEST-new)"
   # Not only the last list: the error of an earlier one must not get lost.
   for folder in live:vault/ live:corpus/ backup:backup/current/; do
     tool=$(planted_tool rclone "case \"\$1 \$*\" in

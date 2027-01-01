@@ -81,7 +81,7 @@ delete_names() { # folder, file with the names
 # its age counts from the next day.
 delete_old() {
   local time='%Y-%m-%d %H:%M:%S' id=%Y%m%dT%H%M%SZ entries=backup:$DOCVAULT_BACKUP_S3_BUCKET_CONTROL/deleted/
-  rm -f /tmp/copied /tmp/live /tmp/gone
+  rm -f /tmp/copied /tmp/live /tmp/gone /tmp/new
   list_times "$place/dumps/" >/tmp/dumps || fail list_failed
   list_times "$place/removed/" >/tmp/removed || fail list_failed
   list_times "$entries" >/tmp/entries || fail list_failed
