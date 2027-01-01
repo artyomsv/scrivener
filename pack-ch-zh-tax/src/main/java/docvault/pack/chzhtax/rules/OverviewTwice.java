@@ -15,8 +15,9 @@ import java.util.UUID;
 final class OverviewTwice {
 
     /**
-     * One of them is enough to tell two papers apart. Not a date: the certificate of the year has
-     * another one than the receipt.
+     * What a thing has of its own. One that is equal keeps two papers open, whatever else is
+     * different on them. Not a date, a kind or the year of a gap: they can be different on two
+     * papers about one amount.
      */
     private static final List<String> NUMBERS =
             List.of(
@@ -25,13 +26,7 @@ final class OverviewTwice {
                     "start_year",
                     "end_year",
                     "contract_last4",
-                    "purchase_for_year",
-                    "invoice_number",
-                    "premium_kind",
-                    "kind");
-
-    /** Two equal readings are a hint that it is one thing, also if nobody checked them. */
-    private static final List<String> OF_ONE_THING = List.of("invoice_number", "contract_last4");
+                    "invoice_number");
 
     /** Papers of two types that can show the same money. */
     private static final Map<String, String> GROUPS =
@@ -85,11 +80,20 @@ final class OverviewTwice {
     private boolean isPossible(Found one, Found other) {
         return IssuerName.canBeOne(
                         one.paper().issuer().orElse(""), other.paper().issuer().orElse(""))
-                && !areOfTwoPersons(one, other)
-                && NUMBERS.stream()
-                        .allMatch(field ->
-                                SamePaper.meet(
-                                        one.entries().texts(field), other.entries().texts(field)));
+                && (haveOneNumber(one, other)
+                        || (!areOfTwoPersons(one, other) && !haveTwoNumbers(one, other)));
+    }
+
+    /** Two equal readings are a hint that it is one thing, also if nobody checked them. */
+    private static boolean haveOneNumber(Found one, Found other) {
+        return NUMBERS.stream().anyMatch(field -> isCommon(read(one, field), read(other, field)));
+    }
+
+    /** Two different numbers are a proof, but only if a person checked both. */
+    private static boolean haveTwoNumbers(Found one, Found other) {
+        return NUMBERS.stream()
+                .anyMatch(field ->
+                        !SamePaper.meet(one.entries().texts(field), other.entries().texts(field)));
     }
 
     private boolean areOfTwoPersons(Found one, Found other) {
@@ -99,9 +103,7 @@ final class OverviewTwice {
                 && !other.entries().isJoint()
                 && !first.contains(Optional.<UUID>empty())
                 && !second.contains(Optional.<UUID>empty())
-                && !isCommon(first, second)
-                && OF_ONE_THING.stream()
-                        .noneMatch(field -> isCommon(read(one, field), read(other, field)));
+                && !isCommon(first, second);
     }
 
     /** Two numbers that nobody could read are not the same one. */

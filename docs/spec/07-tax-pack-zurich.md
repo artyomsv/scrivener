@@ -620,7 +620,7 @@ Each section is always there. Without a counted paper it has no total, never 0. 
 1. **Each field is there once for each thing on the paper**, whatever field it is: also a second creditor, number, year or fee says that there is a second thing. What a thing is:
    - a list (`bank_interest_statement`, `debt_statement`, `life_insurance_value`): one row. Without rows the whole paper is one thing. With two or more rows, each row needs its own `account_last4`, or its own `start_year` or `end_year`: checked, and not two times the same. All amounts of a row are of one person;
    - `bank_tax_statement`, `insurance_premium`, `donation_receipt`: the whole paper. Two persons can have this thing together, so a second name proves nothing;
-   - `family_allowance`, `childcare_statement`: one person. Two persons only if both are children, because the name of a parent does not say for which child the money is;
+   - `family_allowance`, `childcare_statement`: one person. Two persons only if none of them is `PRIMARY` or `PARTNER`, because the name of a parent does not say for which child the money is;
    - each other paper: one person. A word without a name, for example a number of a bill, is about the whole paper.
 2. **Each thing has the amounts that it needs:** each amount of the table above, with these exceptions. `not_covered` is optional. One of `paid_ordinary` and `paid_purchase`, and one of `premiums_health` and `premiums_accident`, is enough. `debt_total` and `debt_interest` of a tax statement are both there or both not. A withholding tax or claim is needed only beside an `interest_gross` or `income_a` above 0. 0.00 is a valid answer.
 3. **What comes off is there too**, and for each person it is not higher than the own amount: `amount_reimbursed` of a bill, `paid_by_others` of a course, and `premium_reduction` if `reduction_included` is "no". With "yes" nothing comes off. A paper with neither the word nor the amount has no reduction.
@@ -628,10 +628,12 @@ Each section is always there. Without a counted paper it has no total, never 0. 
 5. **It belongs to this year and this return.** No date (`period_from`, `period_to`, `invoice_date`, `date`) is outside the year, also if nobody checked it. A date that nobody could read can be in another year, so it is open too. Salary, allowances, provision, education and donations are of `PRIMARY` or `PARTNER`. The salary of a child is open, because the lines of the form for it are those of the two adults (C01), and so is an amount that names nobody if the household has a `CHILD` or `OTHER`. For a `family_allowance` the person of the paper decides (C03). All other papers also count for a child under age, and if they name nobody (C04). Those of an older child or a supported person are open (C16).
 6. **No purchase counts twice:** a `pension_fund_purchase` is open if a salary certificate of the same person has a line 10.2 above 0 (C19).
 
-**Two papers of one issuer** with an amount above 0 in the same section are both open. It does not matter if they are of one type, two bank papers (`bank_tax_statement`, `bank_interest_statement`, `debt_statement`) or two premium papers (`health_premiums`, `insurance_premium`). The issuer is compared as in section 11, "Two papers, one amount". Only one of these facts proves that they are two things:
+**Two papers of one issuer** with an amount above 0 in the same section are both open. It does not matter if they are of one type, two bank papers (`bank_tax_statement`, `bank_interest_statement`, `debt_statement`) or two premium papers (`health_premiums`, `insurance_premium`). The issuer is compared as in section 11, "Two papers, one amount". A **number of the thing** is `account_last4`, `client_last4`, `contract_last4`, `invoice_number`, `start_year` or `end_year`.
 
-- **A number that is checked on both and not the same:** `account_last4`, `client_last4`, `contract_last4`, `invoice_number`, `start_year`, `end_year`, `purchase_for_year`, `kind` or `premium_kind`. If a paper has more than one thing, each needs its own. So two accounts of one bank on two papers count both if a person checked their two numbers. A date is no such number: the certificate of the year has another one than the receipt.
-- **Two different persons**, but not for the lists and the three papers that two persons can have together, and not if both papers show the same `invoice_number` or `contract_last4`, checked or not. For money for a child, only two different children.
+**An equal number of the thing keeps both papers open**, checked or not, whatever else is different on them: another number, another person, another gap. Without an equal one, one of these facts proves that they are two things:
+
+- **A number of the thing that is checked on both and not the same.** If a paper has more than one thing, each needs its own. So two accounts of one bank on two papers count both if a person checked their two numbers. These are no such numbers, because they can differ on two papers about one amount: a date (the certificate of the year has another one than the receipt), `kind` and `premium_kind`, and `purchase_for_year`, the year of the gap, which says nothing about `paid_ordinary`.
+- **Two different persons**, but not for the lists and the three papers that two persons can have together. For money for a child, only two different children.
 - **Two periods without a common day**, both checked: two jobs at one employer. This is stricter than C02, which compares only `period_from`.
 
 A paper with 0.00 and a paper that is open already make no other paper open.
@@ -643,17 +645,21 @@ A paper with 0.00 and a paper that is open already make no other paper open.
 
 These stay open also then, because no fact on the papers proves more:
 
-- monthly bills without a number beside each other or beside the certificate of the year;
+- monthly bills without a number beside each other or beside the certificate of the year, also if their `premium_kind` differs;
+- two certificates of one 3a contract, and two life insurances of one insurer with the same `start_year` or `end_year` on two papers;
+- two kinds of daily allowance from one payer to one person, because such a certificate has no number;
+- two debt papers of one bank, for example two mortgages, because a debt has no number;
+- a tax statement with two or more `expense_item`, in all its sections, although 6.3 and C21 expect several of them;
 - two or more donations to one receiver;
 - two amounts of one field for one person on any other paper, for example two contracts of pillar 3a on one certificate;
-- an account without a withholding tax beside an interest above 0, until a person adds 0.00.
+- a paper without an amount that it needs, until a person adds 0.00: a `medical_bill` that the person paid alone (`amount_reimbursed`), a course without a part of others (`paid_by_others`), and an account without a withholding tax beside an interest above 0.
 
 **Known limits.** The code sees only the facts. It cannot know these cases, and a total can be wrong:
 
 - An optional amount that nobody read is not found: `not_covered`, the second premium, a purchase, the debts of a tax statement, line 10.2, or a reduction about which nothing was read.
 - Without rows, the balance of one account and the interest of another one look like one account if each field was read once. The same holds for two debts.
-- The person and the number of a checked paper are trusted. An amount without a name is of the person of its paper (part 05, section 9.1), so the total of a whole family is added to the amount of another person. Two bills with two checked numbers count both, also if one is the bill of the year.
-- Two names of one issuer that are quite different are two issuers.
+- The person and the number of a checked paper are trusted. An amount without a name is of the person of its paper (part 05, section 9.1), so the total of a whole family is added to the amount of another person. Two bills with two checked numbers count both, also if one is the bill of the year or if one number is written in two ways.
+- Two names of one issuer that are quite different are two issuers, also if nobody checked them: the pack gets the name without its state. So one salary on two papers counts twice if the name was misread on one of them (artyomsv/scrivener#1508).
 
 There is no line "net" and no line "tax due" in the overview. Papers cover only a part of the real situation, so such a number would mislead.
 

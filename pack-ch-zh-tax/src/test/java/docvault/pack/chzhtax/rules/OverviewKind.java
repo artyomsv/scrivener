@@ -68,7 +68,7 @@ record OverviewKind(
                                     "pillar3a_certificate",
                                     Shape.PERSON,
                                     "deduction_provision=paid_ordinary+paid_purchase")
-                            .words("contract_last4"),
+                            .words("purchase_for_year", "contract_last4"),
                     kind("pension_fund_purchase", Shape.PERSON, "deduction_provision=amount"),
                     kind("childcare_statement", Shape.CHILD, "deduction_children=costs_total")
                             .others("meals_part"),
@@ -117,6 +117,11 @@ record OverviewKind(
 
     List<String> amounts() {
         return sums.values().stream().flatMap(List::stream).toList();
+    }
+
+    /** The words that can be equal or different on two papers. */
+    List<String> freeWords() {
+        return words.stream().filter(word -> !DECIDES.containsKey(word)).toList();
     }
 
     /** Each field that a combination has 0 to 3 times. */

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -17,6 +18,7 @@ import java.util.function.Consumer;
  * @param counts how often each field of the type is there for a person
  * @param persons the second person has the same fields, or each field once
  * @param isEqual each text of a field is the same
+ * @param second the second paper, if there is one
  * @param amounts another number gives other amounts
  * @param marked the field that is not checked or not read, or an empty text
  */
@@ -26,7 +28,7 @@ record OverviewRecipe(
         Persons persons,
         boolean isEqual,
         boolean hasRows,
-        Second second,
+        Optional<Second> second,
         int amounts,
         String marked,
         ValueState state) {
@@ -50,30 +52,48 @@ record OverviewRecipe(
         TWO_AND_ONE_IS_COMPLETE
     }
 
-    /** The second paper has each field once, each one checked. */
-    enum Second {
-        NONE,
-        SAME_NUMBER,
-        OTHER_NUMBER,
-        SAME_NUMBER_OTHER_PERSON,
-        OTHER_NUMBER_OTHER_PERSON;
+    /**
+     * The second paper has each field once, each one checked.
+     *
+     * @param same the words that are equal on both papers. All others are different
+     */
+    record Second(UUID holder, List<String> same) {
 
-        private boolean isSameNumber() {
-            return this == SAME_NUMBER || this == SAME_NUMBER_OTHER_PERSON;
+        /** Each choice of equal words, for one person and for two. */
+        private static List<Optional<Second>> all(OverviewKind kind) {
+            List<Optional<Second>> all = new ArrayList<>();
+            all.add(Optional.empty());
+            List<String> words = kind.freeWords();
+            for (int code = 0; code < 1 << words.size(); code++) {
+                List<String> same = new ArrayList<>();
+                for (int place = 0; place < words.size(); place++) {
+                    if ((code >> place) % 2 == 1) {
+                        same.add(words.get(place));
+                    }
+                }
+                all.add(Optional.of(new Second(TestYear.PRIMARY, same)));
+                all.add(Optional.of(new Second(TestYear.PARTNER, same)));
+            }
+            return all;
         }
 
-        private UUID holder() {
-            return this == SAME_NUMBER_OTHER_PERSON || this == OTHER_NUMBER_OTHER_PERSON
-                    ? TestYear.PARTNER
-                    : TestYear.PRIMARY;
+        private boolean isOfAnother() {
+            return holder.equals(TestYear.PARTNER);
+        }
+
+        @Override
+        public String toString() {
+            return (isOfAnother() ? "of another person" : "of the same person")
+                    + " with equal "
+                    + same;
         }
     }
 
     static void forEach(OverviewKind kind, Consumer<OverviewRecipe> test) {
         for (List<Integer> counts : counts(kind.fields().size())) {
             for (Persons persons : Persons.values()) {
-                for (Second second : Second.values()) {
-                    if (persons == Persons.ONE || second.holder().equals(TestYear.PRIMARY)) {
+                for (Optional<Second> second : Second.all(kind)) {
+                    if (persons == Persons.ONE || second.stream().noneMatch(Second::isOfAnother)) {
                         forEach(kind, counts, persons, second, test);
                     }
                 }
@@ -85,11 +105,11 @@ record OverviewRecipe(
             OverviewKind kind,
             List<Integer> counts,
             Persons persons,
-            Second second,
+            Optional<Second> second,
             Consumer<OverviewRecipe> test) {
         for (boolean isEqual : List.of(true, false)) {
             // Only a list has rows that mean something. Else they must change nothing.
-            boolean canHaveRows = kind.shape() == Shape.LIST || second == Second.NONE;
+            boolean canHaveRows = kind.shape() == Shape.LIST || second.isEmpty();
             for (boolean hasRows : canHaveRows ? List.of(false, true) : List.of(false)) {
                 OverviewRecipe plain =
                         new OverviewRecipe(
@@ -156,7 +176,8 @@ record OverviewRecipe(
                     1,
                     person(1));
         }
-        return second == Second.NONE ? List.of(first) : List.of(first, secondPaper());
+        return second.map(other -> List.of(first, secondPaper(other)))
+                .orElseGet(() -> List.of(first));
     }
 
     private UUID person(int index) {
@@ -189,18 +210,18 @@ record OverviewRecipe(
         }
     }
 
-    private List<OverviewLine> secondPaper() {
+    private List<OverviewLine> secondPaper(Second other) {
         List<OverviewLine> lines = new ArrayList<>();
         for (int place = 0; place < counts.size(); place++) {
             String field = kind.fields().get(place);
             boolean isAmount = !kind.words().contains(field);
             lines.add(
                     new OverviewLine(
-                            second.holder(),
+                            other.holder(),
                             /* row= */ 0,
                             field,
                             isAmount ? Math.floorMod(AMOUNTS - 1 - place, AMOUNTS) : -1,
-                            text(field, second.isSameNumber() ? 1 : 9),
+                            text(field, other.same().contains(field) ? 1 : 9),
                             ValueState.CHECKED));
         }
         return lines;
@@ -217,10 +238,8 @@ record OverviewRecipe(
     List<DocumentFact> facts(List<List<OverviewLine>> papers) {
         List<DocumentFact> facts = new ArrayList<>();
         facts.add(OverviewLine.paper(1, kind.type(), TestYear.PRIMARY, papers.getFirst()));
-        papers.stream()
-                .skip(1)
-                .forEach(lines ->
-                        facts.add(OverviewLine.paper(2, kind.type(), second.holder(), lines)));
+        second.ifPresent(other ->
+                facts.add(OverviewLine.paper(2, kind.type(), other.holder(), papers.getLast())));
         return facts;
     }
 
@@ -228,7 +247,7 @@ record OverviewRecipe(
     int size() {
         return counts.stream().mapToInt(count -> count == 1 ? 1 : 2 + count).sum()
                 + (persons == Persons.ONE ? 0 : MOST)
-                + (second == Second.NONE ? 0 : MOST)
+                + (second.isEmpty() ? 0 : MOST)
                 + (hasRows ? MOST : 0);
     }
 
@@ -241,7 +260,7 @@ record OverviewRecipe(
         parts.add("persons " + persons);
         parts.add(isEqual ? "equal texts" : "different texts");
         parts.add(hasRows ? "rows" : "no rows");
-        parts.add("second paper " + second);
+        parts.add("second paper " + second.map(Second::toString).orElse("NONE"));
         parts.add("amounts " + amounts);
         parts.add(marked.isEmpty() ? "all checked" : marked + " " + state);
         return String.join(", ", parts);

@@ -28,9 +28,7 @@ record OverviewByHand(Map<String, BigDecimal> totals, boolean isAllProven) {
                     "start_year",
                     "end_year",
                     "contract_last4",
-                    "invoice_number",
-                    "premium_kind",
-                    "kind");
+                    "invoice_number");
 
     static OverviewByHand of(OverviewKind kind, List<List<OverviewLine>> papers) {
         List<List<OverviewLine>> proven =
@@ -155,15 +153,16 @@ record OverviewByHand(Map<String, BigDecimal> totals, boolean isAllProven) {
                                     && !second.isEmpty()
                                     && !isCommon(first, second);
                         });
-        return isCommon && !isOtherNumber && !isOfTwoPersons(kind, one, other);
+        boolean isOneNumber =
+                NUMBERS.stream().anyMatch(field -> isCommon(read(one, field), read(other, field)));
+        boolean isProof = isOtherNumber || isOfTwoPersons(kind, one, other);
+        return isCommon && (isOneNumber || !isProof);
     }
 
     private static boolean isOfTwoPersons(
             OverviewKind kind, List<OverviewLine> one, List<OverviewLine> other) {
         // The second paper names a parent, and this does not say for which child it is.
-        return kind.shape() == Shape.PERSON
-                && !isCommon(persons(one), persons(other))
-                && !isCommon(bills(one), bills(other));
+        return kind.shape() == Shape.PERSON && !isCommon(persons(one), persons(other));
     }
 
     private static Set<UUID> persons(List<OverviewLine> paper) {
@@ -173,9 +172,10 @@ record OverviewByHand(Map<String, BigDecimal> totals, boolean isAllProven) {
                 .collect(Collectors.toSet());
     }
 
-    private static Set<String> bills(List<OverviewLine> paper) {
+    /** Also if nobody checked it. */
+    private static Set<String> read(List<OverviewLine> paper, String field) {
         return paper.stream()
-                .filter(line -> Set.of("invoice_number", "contract_last4").contains(line.field()))
+                .filter(line -> line.field().equals(field))
                 .map(OverviewLine::text)
                 .filter(text -> !text.isEmpty())
                 .collect(Collectors.toSet());

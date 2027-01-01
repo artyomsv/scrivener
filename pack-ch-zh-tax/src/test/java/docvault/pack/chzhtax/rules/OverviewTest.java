@@ -186,6 +186,56 @@ class OverviewTest {
         }
     }
 
+    /** The usual papers of two persons, each one checked. None of them is left out. */
+    @Test
+    void thePapersOfAUsualHouseholdCount() {
+        TestPaper bill =
+                new TestPaper("bill", "medical_bill", TestYear.PARTNER)
+                        .francs("amount_total", "0.01")
+                        .word("in_insurer_overview", ValueType.YES_NO, "false");
+        List<DocumentFact> papers =
+                new ArrayList<>(
+                        List.of(
+                                salary("1").build(),
+                                new TestPaper("2", "salary_certificate", TestYear.PARTNER)
+                                        .francs("net_salary", "0.02")
+                                        .build(),
+                                new TestPaper("3", "bank_tax_statement", TestYear.PRIMARY)
+                                        .issuer("TEST aaa")
+                                        .word("client_last4", ValueType.IDENTIFIER, "TEST-1")
+                                        .francs("income_a", "0.03")
+                                        .francs("income_b", "0.01")
+                                        .francs("tax_value_total", "0.05")
+                                        .francs("withholding_claim", "0.01")
+                                        .build(),
+                                new TestPaper("4", "bank_interest_statement", TestYear.PARTNER)
+                                        .issuer("TEST bbb")
+                                        .word("account_last4", ValueType.IDENTIFIER, "TEST-2")
+                                        .francs("interest_gross", "0.01")
+                                        .francs("tax_value", "0.02")
+                                        .francs("withholding_tax", "0.00")
+                                        .build(),
+                                new TestPaper("5", "health_premiums", TestYear.PRIMARY)
+                                        .francs("premiums_health", "0.04")
+                                        .build()));
+        // A bill that the person paid alone waits for the answer "0.00 came back".
+        papers.add(bill.build());
+        assertEquals(1, overview(papers.toArray(DocumentFact[]::new)).uncheckedValues());
+        papers.set(papers.size() - 1, bill.francs("amount_reimbursed", "0.00").build());
+
+        Overview found = overview(papers.toArray(DocumentFact[]::new));
+        assertEquals(
+                Map.of(
+                        "income_work", new BigDecimal("0.03"),
+                        "income_assets", new BigDecimal("0.05"),
+                        "assets", new BigDecimal("0.07"),
+                        "withholding_claim", new BigDecimal("0.01"),
+                        "insurance", new BigDecimal("0.04"),
+                        "deduction_health", new BigDecimal("0.01")),
+                totals(found));
+        assertEquals(0, found.uncheckedValues());
+    }
+
     private static DocumentFact allowance(String type, String paidDirectly) {
         return new TestPaper("1", type, TestYear.PRIMARY)
                 .francs("amount", "0.01")
