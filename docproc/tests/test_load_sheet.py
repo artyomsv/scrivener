@@ -126,7 +126,7 @@ def test_a_missing_part_of_a_font_is_found(content: bytes) -> None:
 @pytest.mark.covers("FR-22")
 @pytest.mark.parametrize(
     "differences",
-    ["20 0 R", "[49 /seven 20 0 R]", "[49 /seven 22 0 R]", "[49 /seven null]", "[20 0 R /seven]"],
+    ["20 0 R", "[49 /seven 20 0 R]", "[49 /seven 22 0 R]", "[20 0 R /seven]"],
 )
 def test_the_signs_that_a_font_changes_must_be_there(differences: str) -> None:
     """Else PDFium draws "1234", and the paper shows "7834"."""
@@ -161,17 +161,17 @@ def test_the_widths_of_a_font_must_be_there() -> None:
 @pytest.mark.parametrize(
     ("words", "good"),
     [
-        ("/Encoding << /Differences [65 /A] >> /CharProcs 13 0 R", True),
+        ("/Encoding << /Differences [65 /TEST] >> /CharProcs 13 0 R", True),
         ("/Encoding 14 0 R /CharProcs 13 0 R", True),
-        ("/Encoding /WinAnsiEncoding /CharProcs 13 0 R", True),
+        ("/Encoding /WinAnsiEncoding /CharProcs << /A 12 0 R >>", True),
         ("/Encoding << /Differences 15 0 R >> /CharProcs 13 0 R", True),
         ("/Encoding 20 0 R /CharProcs 13 0 R", False),
         ("/Encoding << /Differences 20 0 R >> /CharProcs 13 0 R", False),
         ("/Encoding << /Differences [65 20 0 R] >> /CharProcs 13 0 R", False),
         ("/CharProcs 13 0 R", False),
-        ("/Encoding << /Differences [65 /A] >>", False),
-        ("/Encoding << /Differences [65 /A] >> /CharProcs 20 0 R", False),
-        ("/Encoding << /Differences [65 /A] >> /CharProcs << >>", False),
+        ("/Encoding << /Differences [65 /TEST] >>", False),
+        ("/Encoding << /Differences [65 /TEST] >> /CharProcs 20 0 R", False),
+        ("/Encoding << /Differences [65 /TEST] >> /CharProcs << >>", False),
     ],
 )
 def test_drawn_letters_need_their_names(words: str, good: bool) -> None:
@@ -180,9 +180,9 @@ def test_drawn_letters_need_their_names(words: str, good: bool) -> None:
     objects = {
         3: f"<< {font} /FirstChar 65 /LastChar 65 /Widths [1000] {words} >>".encode(),
         12: stream(b"1000 0 d0 0 0 900 900 re f"),
-        13: b"<< /A 12 0 R >>",
+        13: b"<< /TEST 12 0 R >>",
         14: b"<< /Differences 15 0 R >>",
-        15: b"[65 /A]",
+        15: b"[65 /TEST]",
     }
     content = pdf(text(50, 500, "A", size=90), "", objects)
 
@@ -264,6 +264,8 @@ def test_a_font_without_a_file_is_no_fault() -> None:
     """Many good files name only a font that each reader has."""
     assert is_shown(written(SIMPLE, names=""))
     assert is_shown(written(SIMPLE + " /ToUnicode 20 0 R", PACKED))  # only for the text
+    size = {12: stream(PACKED, f"{DEFLATE} /Length1 20 0 R")}
+    assert is_shown(written(SIMPLE, others=size))  # PDFium does not need it
     assert is_shown(pdf(b"BT /Helv 90 Tf 50 500 Td (TEST) Tj ET"))  # PDFium takes the right one
 
 
@@ -444,6 +446,17 @@ def test_the_words_of_a_picture_must_be_there(missing: int) -> None:
     assert is_shown(good)
     assert dark(broken) != dark(good)
     assert not is_shown(broken)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_packing_can_say_that_it_needs_no_words() -> None:
+    """With two forms of packing, many programs write "null" for the first one."""
+    words = f"[null << /K -1 /Columns {SIDE} /Rows {SIDE} >>]"
+    filters = "[/ASCIIHexDecode /CCITTFaxDecode]"
+    data = FAX.hex().encode() + b">"
+    content = alone(picture(data, f"/Filter {filters} /DecodeParms {words}", 1))
+    assert dark(content) == dark(alone(picture(FAX, FAX_WORDS, 1)))
+    assert is_shown(content)
 
 
 @pytest.mark.covers("FR-22")

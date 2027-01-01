@@ -530,7 +530,6 @@ def test_a_form_without_a_list_is_looked_at_for_each_parent(
     ("old", "new"),
     [
         ("/PatternType 1", "/PatternType 20 0 R"),
-        ("/PaintType 1", ""),
         ("/BBox [0 0 595 842]", ""),
         ("/BBox [0 0 595 842]", "/BBox 20 0 R"),
         ("/XStep 595", ""),

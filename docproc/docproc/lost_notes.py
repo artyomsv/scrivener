@@ -77,6 +77,8 @@ def _state(copy: PdfCopy, note: dict[bytes, Value]) -> bytes:
     state = copy.get(copy.there(note.get(b"/AS")))
     if isinstance(state, bytes) and state not in _NOTHING:
         return b"/" + state[1:]
+    if copy.get(note.get(b"/Subtype")) != b"/Widget":
+        return _OFF
     # Without "/AS" PDFium never draws a tick of the form, and others only when the value is near.
     if _is_value(copy, _of_field(copy, note, b"/V")):
         raise Broken
