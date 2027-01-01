@@ -41,8 +41,8 @@ class FreeVault {
                 task,
                 tx -> {
                     Optional<VaultRef> mine = vaults.mine(tx);
-                    // After a cancel the user can have a new vault, and this is no fault. The cancel
-                    // is older than such a vault, so this question comes second.
+                    // After a cancel the user can have a new vault, and this is no fault. The
+                    // cancel is older than such a vault, so this question comes second.
                     if (tasks.isCancelled(tx, task.id())) {
                         return false;
                     }

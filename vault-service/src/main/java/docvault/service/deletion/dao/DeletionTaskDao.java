@@ -181,10 +181,7 @@ public class DeletionTaskDao {
 
     /** False also when there is no such task. */
     public boolean isCancelled(Tx tx, UUID task) {
-        return tx.one(
-                        IS_CANCELLED,
-                        statement -> statement.setObject(1, task),
-                        row -> row.getInt(1))
+        return tx.one(IS_CANCELLED, statement -> statement.setObject(1, task), row -> row.getInt(1))
                 .isPresent();
     }
 
