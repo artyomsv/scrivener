@@ -182,7 +182,6 @@ SQL errors:
 | SQLSTATE | Meaning | Result |
 |---|---|---|
 | `DV001` | Old epoch (own code, section 6.3) | Read the epoch again and repeat once. Then `key_change_running` |
-| `DV002` | A new key for a vault in `CLOSING` (own code, section 6.3) | `account_closing`, without a second try |
 | `40001`, `40P01` | Serialisation fault, deadlock | Repeat the whole block once. Then `service_unavailable` |
 | none on `idempotency_key_pk` | Second request with the same key. The `INSERT` has `ON CONFLICT DO NOTHING`: it waits for the first transaction and then adds no row | Replay, see [03, section 5](03-api.md) |
 | none on `vault_owner_uq` | Two `POST /api/vault` of one user at the same time. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | `vault_exists` for the second one |
@@ -436,37 +435,6 @@ CREATE TRIGGER unlock_method_epoch_tr BEFORE INSERT OR UPDATE OF epoch ON vault.
 ```
 
 `FOR SHARE` lets normal writers work side by side. The first transaction of a key change updates the vault row, so it waits for running writers, and later writers wait for it and then see the new epoch.
-
-`V20__vault_refuse_closing.sql` refuses each new key while an account is deleted (section 14.2):
-
-```sql
-CREATE FUNCTION vault.refuse_closing() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog
-AS $$
-DECLARE
-  vault_state text;
-BEGIN
-  SELECT v.state INTO vault_state FROM vault.vault v WHERE v.id = NEW.vault_id FOR SHARE;
-  -- Without a vault of this user, the policy of the table gives the answer.
-  IF vault_state = 'CLOSING' THEN
-    RAISE EXCEPTION 'vault closing' USING ERRCODE = 'DV002';
-  END IF;
-  RETURN NEW;
-END
-$$;
--- A trigger needs no right to run its function.
-REVOKE ALL ON FUNCTION vault.refuse_closing() FROM PUBLIC;
-
--- An UPDATE needs no trigger: after the deletion of the keys there is no row to change.
-CREATE TRIGGER data_key_closing_tr BEFORE INSERT ON vault.data_key
-  FOR EACH ROW EXECUTE FUNCTION vault.refuse_closing();
-CREATE TRIGGER old_vault_key_closing_tr BEFORE INSERT ON vault.old_vault_key
-  FOR EACH ROW EXECUTE FUNCTION vault.refuse_closing();
-CREATE TRIGGER unlock_method_closing_tr BEFORE INSERT ON vault.unlock_method
-  FOR EACH ROW EXECUTE FUNCTION vault.refuse_closing();
-CREATE TRIGGER vault_session_closing_tr BEFORE INSERT ON session.vault_session
-  FOR EACH ROW EXECUTE FUNCTION vault.refuse_closing();
-```
 
 A vault that this user does not see gives `42501` and not `DV001`. The second one would repeat the block and then name a key change that does not run.
 
@@ -1887,7 +1855,7 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 
 | Step reached | Work |
 |---|---|
-| `LOCKED_OUT` | The start of a planned deletion too: only a task in `PLANNED` whose `due_at` is over goes to `RUNNING`, so a cancel that came first wins. `vault.state` = `CLOSING`; `app_user.state` is it already; delete all rows in `session.*` of the user; cancel all jobs. After the commit, drop the open vault |
+| `LOCKED_OUT` | The start of a planned deletion too: only a task in `PLANNED` whose `due_at` is over goes to `RUNNING`, so a cancel that came first wins. `vault.state` = `CLOSING` and `vault.epoch` one higher; `app_user.state` is it already; delete all rows in `session.*` of the user; cancel all jobs. After the commit, drop the open vault |
 | `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data. After the commit, and before any object goes: **write the delete list** (14.3) |
 | `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). An object of a failed write keeps its time (14.1), so this step waits for it |
 | `ROWS` | Delete `job` rows, then `vault.vault` (cascade), `ai_month`, `consent`, `idempotency_key` |
@@ -1898,7 +1866,7 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 
 `LOCKED_OUT` and `KEYS` lock the row of the vault first, with `FOR UPDATE SKIP LOCKED`. While a transaction still adds a row to the vault, or holds it for another reason, the step does nothing, and the next round tries again (rule R4). So one busy vault does not hold the deletions of others. When the task is due for more than 24 hours and the vault is busy, each round writes `deletion_run_failed` with the class `VaultBusyException`, as in 14.1. The task itself shows only its step and `RUNNING` or `PLANNED`. The row of the user needs no lock here: these steps do not change it, and a cancel must change the same row of the task.
 
-**No key comes after `KEYS`.** A request, an upload or a step of a key change can pass its check of the session before `LOCKED_OUT` and write only after `KEYS`. The lock alone does not stop it: this transaction holds nothing of the vault yet. So the database refuses a new row in `data_key`, `old_vault_key`, `unlock_method` and `vault_session` while `vault.state` is `CLOSING` (trigger `refuse_closing`, section 6.3). The record of such a transaction goes with it. A key change in any state only loses its rows: the row of `key_change` stays until `ROWS`, and it holds no key.
+**No key comes after `KEYS`.** A request, an upload or a step of a key change can pass its check of the session before `LOCKED_OUT` and write only after `KEYS`. The lock alone does not stop it: this transaction holds nothing of the vault yet. So `LOCKED_OUT` also gives the vault a new epoch that no vault key has. The database refuses each later row of the old epoch in `data_key`, `unlock_method` and `vault_session` (trigger `refuse_old_epoch`), and a key change cannot start, because its first write names the old epoch. The record of such a transaction goes with it. A key change in any state only loses its rows: the row of `key_change` stays until `ROWS`, and it holds no key.
 
 Today the steps up to the entry exist. No table for jobs exists yet, so its two parts (cancel all jobs, `locked_result_secret`) come with that table. The other steps come with artyomsv/scrivener#314 and artyomsv/scrivener#315, and until then the flag `account-deletion` is only for tests (part 09, section 12.1).
 

@@ -28,7 +28,8 @@ public class VaultClosing {
     }
 
     /**
-     * No work starts with this vault any more, and no check is left. The caller holds the vault.
+     * No work starts with this vault any more, and no check is left. Work that has begun before
+     * writes no key any more, because the vault has a new epoch. The caller holds the vault.
      */
     public void close(Tx tx, VaultRef vault) {
         dao.close(tx, vault);

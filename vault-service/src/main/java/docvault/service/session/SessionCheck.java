@@ -2,42 +2,42 @@ package docvault.service.session;
 
 import docvault.service.db.Tx;
 import docvault.service.session.dao.VaultSessionDao;
+import docvault.service.vault.VaultState;
 import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.util.Optional;
-import java.util.function.Function;
 
 /** What the database says about an open vault, with its own clock (docs/spec/01, section 11.2). */
 @Singleton
 class SessionCheck {
 
-    private final Function<Tx, Optional<VaultRef>> vaults;
+    private final Vaults vaults;
     private final VaultSessionDao sessions;
 
     @Inject
     SessionCheck(Vaults vaults, VaultSessionDao sessions) {
-        this(vaults::mine, sessions);
-    }
-
-    SessionCheck(Function<Tx, Optional<VaultRef>> vaults, VaultSessionDao sessions) {
         this.vaults = vaults;
         this.sessions = sessions;
     }
 
     /** Empty when the vault is gone, or when its key in memory is not the key of its epoch. */
     Optional<VaultRef> current(Tx tx, OpenVault vault) {
-        return vaults.apply(tx)
+        return vaults.mine(tx)
                 .filter(ref -> ref.id().equals(vault.id()) && ref.epoch() == vault.epoch());
     }
 
-    /** True when the vault is there, but its key in memory is not the key of its epoch. */
+    /**
+     * True when the vault is there, but its key in memory is not the key of its epoch. The deletion
+     * of the account gives the vault a new epoch too, and this is no fault.
+     */
     boolean hasOtherEpoch(Tx tx, OpenVault vault) {
-        return vaults.apply(tx)
-                .filter(ref -> ref.id().equals(vault.id()) && ref.epoch() != vault.epoch())
-                .isPresent();
+        return vaults.mine(tx)
+                        .filter(ref -> ref.id().equals(vault.id()) && ref.epoch() != vault.epoch())
+                        .isPresent()
+                && vaults.myState(tx).filter(state -> state == VaultState.CLOSING).isEmpty();
     }
 
     /** Until the last session of the vault ends. Empty when it has none. */

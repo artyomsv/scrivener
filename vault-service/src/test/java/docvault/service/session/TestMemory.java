@@ -6,6 +6,7 @@ import docvault.service.db.OneConnection;
 import docvault.service.db.Sql;
 import docvault.service.session.dao.VaultSessionDao;
 import docvault.service.vault.VaultId;
+import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
@@ -90,7 +91,7 @@ public final class TestMemory implements AutoCloseable {
         vaults =
                 new OpenVaults(
                         connections.of(() -> ""),
-                        new SessionCheck(new VaultDao()::mine, SESSIONS),
+                        new SessionCheck(new Vaults(new VaultDao()), SESSIONS),
                         hooks,
                         most);
     }

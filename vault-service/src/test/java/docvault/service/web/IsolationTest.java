@@ -233,7 +233,8 @@ class IsolationTest {
             }
             List<StoredRow> ofA = rows.rowsOf(a);
             List<StoredRow> ofB = rows.rowsOf(b);
-            assertEquals(1, connection.asUser(b, tx -> tx.update(DELETE_ACCOUNT, s -> {})));
+            int tasks = connection.asUser(b, tx -> tx.update(DELETE_ACCOUNT, s -> {}));
+            assertEquals(1, tasks);
 
             round.run(b);
 

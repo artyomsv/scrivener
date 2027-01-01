@@ -23,9 +23,6 @@ final class SqlFaults {
     /** Our own code of the trigger that refuses an old epoch. */
     private static final String OLD_EPOCH = "DV001";
 
-    /** Our own code of the trigger that refuses a new key while the account is deleted. */
-    private static final String CLOSING = "DV002";
-
     private static final String NOT_UNIQUE = "23505";
 
     /** A serialisation fault and a deadlock. */
@@ -51,9 +48,6 @@ final class SqlFaults {
         String constraint = constraintOf(fault);
         if (state.equals(OLD_EPOCH)) {
             return new Refusal(ErrorCode.KEY_CHANGE_RUNNING);
-        }
-        if (state.equals(CLOSING)) {
-            return new Refusal(ErrorCode.ACCOUNT_CLOSING);
         }
         if (COLLISIONS.contains(state)
                 || NOT_NOW.contains(state)

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
-import docvault.service.db.Binder;
+import docvault.crypto.ContentPart;
 import docvault.service.db.PoolSettings;
 import docvault.service.db.RowLocks;
 import docvault.service.db.Tx;
@@ -20,6 +20,7 @@ import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.storage.TestStorage;
 import docvault.service.vault.UnlockUsers.User;
+import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.VaultClosingDao;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
@@ -27,6 +28,7 @@ import docvault.service.web.Refusal;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -49,32 +51,22 @@ import org.junit.jupiter.params.provider.ValueSource;
 @Covers({"FR-16", "NFR-55"})
 class DeletedAccountTogetherTest {
 
-    /** What an upload, a save or the start of a key change writes at its end. */
+    /** What other work does to the vault at its end, and why this is refused. */
     private enum LastWrite {
-        DATA_KEY(
-                """
-                INSERT INTO vault.data_key
-                  (id, vault_id, record_type, record_id, part, version, epoch, locked_key)
-                SELECT gen_random_uuid(), id, 'upload', gen_random_uuid(), 'content', 1, epoch,
-                       '\\x01' FROM vault.vault
-                """),
-        OLD_VAULT_KEY(
-                """
-                INSERT INTO vault.old_vault_key (vault_id, old_epoch, new_epoch, locked_key)
-                SELECT id, 1, 2, '\\x01' FROM vault.vault
-                """),
-        UNLOCK_METHOD(
-                """
-                INSERT INTO vault.unlock_method (id, vault_id, kind)
-                SELECT gen_random_uuid(), id, 'VAULT_CODE' FROM vault.vault
-                """);
+        /** An upload or a save. Its second try finds the vault locked. */
+        DATA_KEY(ErrorCode.VAULT_LOCKED),
+        /** The start of a key change, before it writes the old key. */
+        NEXT_VAULT_KEY(ErrorCode.KEY_CHANGE_RUNNING);
 
-        private final String sql;
+        private final ErrorCode refusal;
 
-        LastWrite(String sql) {
-            this.sql = sql;
+        LastWrite(ErrorCode refusal) {
+            this.refusal = refusal;
         }
     }
+
+    private static final DataKeyName NAME =
+            new DataKeyName("upload", UUID.randomUUID(), ContentPart.CONTENT, 1);
 
     /** Shorter than the lock limit of the role. */
     private static final long SECONDS = 4;
@@ -86,6 +78,7 @@ class DeletedAccountTogetherTest {
     @Inject OpenVaults vaults;
     @Inject TestStorage storage;
     @Inject AccountRound round;
+    @Inject KeyChangeStart keyChange;
 
     private TestFlag flag;
     private ClosingAccount account;
@@ -126,14 +119,15 @@ class DeletedAccountTogetherTest {
         CountDownLatch inside = new CountDownLatch(1);
         CountDownLatch goOn = new CountDownLatch(1);
         try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
-            Future<Integer> work =
+            Future<Boolean> work =
                     thread.submit(() ->
                             vaults.withVault(
                                     vault,
                                     (tx, ref, open) -> {
                                         inside.countDown();
                                         await(goOn);
-                                        return tx.update(last.sql, Binder.NONE);
+                                        write(tx, ref, last);
+                                        return true;
                                     }));
             try {
                 await(inside);
@@ -152,13 +146,18 @@ class DeletedAccountTogetherTest {
                     assertThrows(
                             ExecutionException.class,
                             () -> work.get(LONG_SECONDS, TimeUnit.SECONDS));
-            assertEquals(
-                    ErrorCode.ACCOUNT_CLOSING,
-                    assertInstanceOf(Refusal.class, refused.getCause()).code());
+            assertEquals(last.refusal, assertInstanceOf(Refusal.class, refused.getCause()).code());
         }
 
         account.assertKeysAreGone();
         assertTrue(account.hasEntry());
+    }
+
+    private void write(Tx tx, VaultRef vault, LastWrite last) {
+        switch (last) {
+            case DATA_KEY -> new DataKeyDao().add(tx, vault, NAME, new byte[61]);
+            case NEXT_VAULT_KEY -> keyChange.nextEpoch(tx, vault);
+        }
     }
 
     /** The second run has read the same task. It waits for nobody and does nothing. */

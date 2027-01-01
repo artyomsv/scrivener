@@ -163,13 +163,12 @@ class DeletedAccountStopTest {
     }
 
     /**
-     * The step waits until nobody works with the vault. The round does not wait, because the
-     * deletions of others come after it. After LOCKED_OUT the database refuses a new key, so the
-     * other work only holds the vault then.
+     * Else a data key could come after the step that says that none is left. The round does not
+     * wait for the vault, because the deletions of others come after it.
      */
     @ParameterizedTest
     @CsvSource({"false, false", "true, false", "false, true", "true, true"})
-    void aStepComesAgainAfterWorkWithTheVault(boolean isLockedOut, boolean isLate)
+    void aStepComesAgainAfterWorkThatAddsAKey(boolean isLockedOut, boolean isLate)
             throws Exception {
         account.askAndWait();
         if (isLate) {
@@ -184,19 +183,13 @@ class DeletedAccountStopTest {
                 users.connection.asUser(
                         user.sub,
                         tx -> {
-                            if (isLockedOut) {
-                                assertTrue(new VaultDao().lockMyRow(tx).isPresent());
-                            } else {
-                                addKey(tx);
-                            }
+                            addKey(tx);
                             return roundInTime();
                         });
 
         assertEquals(isLockedOut ? "LOCKED_OUT RUNNING" : "NEW PLANNED", before);
         assertEquals(List.of(before), user.texts(ClosingAccount.TASK));
-        assertEquals(
-                List.of(isLockedOut ? ClosingAccount.KEPT : "2 1 2"),
-                user.texts(ClosingAccount.KEYS));
+        assertEquals(List.of("2 1 2"), user.texts(ClosingAccount.KEYS));
         assertFalse(account.hasEntry());
         assertEquals(isLate, lines.toString().contains("VaultBusyException"), "only late");
         round.run(user.sub);

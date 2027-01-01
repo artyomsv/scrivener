@@ -19,9 +19,14 @@ public class VaultClosingDao {
              WHERE owner_sub = current_setting('docvault.sub') FOR UPDATE SKIP LOCKED
             """;
 
+    /**
+     * No vault key has the new epoch. Work that loaded the vault before this can hold no lock yet,
+     * and it can write after the keys are gone. Then the database refuses its key as one of an old
+     * epoch.
+     */
     private static final String CLOSE =
             """
-            UPDATE vault.vault SET state = 'CLOSING', updated_at = now()
+            UPDATE vault.vault SET state = 'CLOSING', epoch = epoch + 1, updated_at = now()
              WHERE id = ? AND owner_sub = current_setting('docvault.sub')
             """;
 
