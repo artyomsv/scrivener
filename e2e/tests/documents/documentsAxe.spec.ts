@@ -11,6 +11,7 @@ import {
   UploadService,
 } from "./documents.ts";
 import {
+  deleteDialog,
   expectConflict,
   openRename,
   paper,
@@ -220,6 +221,50 @@ test(
     await expect(panel).toHaveCount(0);
     await expect(opener).toBeFocused();
     await page.keyboard.press("Enter");
+    await expect(rowsOf(panel)).toHaveCount(1);
+  },
+);
+
+test(
+  "a file is stored while the focus is on its button Cancel: the focus stays there, and Enter only asks",
+  TAGS,
+  async ({ page }) => {
+    const service = new UploadService();
+    await service.start(page);
+    const stored = Promise.withResolvers<undefined>();
+    await page.route("**/api/uploads/*/content", async (route) => {
+      await stored.promise;
+      await route.fallback();
+    });
+    await openDocuments(page);
+    const panel = await openPanel(page);
+    await chooseFiles(page, panel, [pdf("TEST-1.pdf")]);
+    await panel.getByRole("button", { name: "Cancel TEST-1.pdf" }).focus();
+
+    // Looks directly after each change of the page, before a key can come and before the next picture. React Aria
+    // brings a lost focus back only with that picture, and then to "Close".
+    const looks = await panel.evaluateHandle((element) => {
+      const places: string[] = [];
+      new MutationObserver(() => {
+        const { activeElement } = document;
+        const isInside = element.contains(activeElement);
+        places.push(isInside ? (activeElement?.textContent ?? "") : "lost");
+      }).observe(element, { childList: true, subtree: true });
+      return places;
+    });
+    stored.resolve(undefined);
+    const button = panel.getByRole("button", { name: "Delete TEST-1.pdf" });
+    await expect(button).toBeFocused();
+    const places = await looks.jsonValue();
+    expect(places).toContain("Delete");
+    expect(places).not.toContain("lost");
+
+    await page.keyboard.press("Enter");
+    const dialog = await deleteDialog(page, "Delete TEST-1.pdf?");
+    expect(service.list.removals).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(button).toBeFocused();
     await expect(rowsOf(panel)).toHaveCount(1);
   },
 );
