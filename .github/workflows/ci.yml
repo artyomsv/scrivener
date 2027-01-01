@@ -261,7 +261,7 @@ jobs:
       - name: build-logic keeps its own rules
         run: ci/gradle-base-check.sh build-logic
       - name: All modules build and testFast is green
-        run: ./gradlew build
+        run: ./gradlew build --continue
       - name: The OpenAPI file is the one that the code makes
         run: ci/openapi-check.sh
       - name: A change in a scanned file starts the tests of arch again

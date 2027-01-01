@@ -88,7 +88,9 @@ record OverviewEntries(String type, DocumentFact paper, List<List<ValueFact>> ea
         return LISTS.contains(type)
                 ? NUMBERS.stream().anyMatch(field -> Set.copyOf(texts(field)).size() == each.size())
                 : !SamePaper.isTwiceOn(facts, paper)
-                        && !owners(Household.adults(facts)).contains(Optional.<UUID>empty());
+                        && (type.equals("daily_allowance")
+                                || !owners(Household.adults(facts))
+                                        .contains(Optional.<UUID>empty()));
     }
 
     /** The checked texts of a field. None if one of the things has no own text. */

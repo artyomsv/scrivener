@@ -112,7 +112,11 @@ public class YearFactsBuilder {
                 paper.values().stream()
                         .filter(value -> !value.dismissed())
                         .sorted(Comparator.comparing(Value::valueId))
-                        .map(value -> fact(value, isSure && isSure(value, persons), valueOf(paper.person())))
+                        .map(value ->
+                                fact(
+                                        value,
+                                        isSure && isSure(value, persons),
+                                        valueOf(paper.person())))
                         .toList());
     }
 
