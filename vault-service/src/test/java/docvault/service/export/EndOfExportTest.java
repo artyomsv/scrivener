@@ -33,7 +33,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** What ends the plan of an export in the running service, and what does not (05, 18.1). */
+/**
+ * T-DOC-19: what ends the plan of an export in the running service, and what does not (05, 18.1).
+ */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)

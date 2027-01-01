@@ -16,8 +16,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** How long a plan is in the memory (docs/spec/05, section 18.1). */
-@Covers({"FR-09", "NFR-14"})
+/** T-DOC-19: how long a plan is in the memory (docs/spec/05, section 18.1). */
+@Covers("FR-09")
 class ExportPlansTest {
 
     private static final Duration LIFE = Duration.ofHours(4);

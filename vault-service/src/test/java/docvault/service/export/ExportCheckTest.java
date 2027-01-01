@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/** POST /api/exports: one fresh check for one export (docs/spec/01, section 14). */
+/** T-VCO-09, POST /api/exports: one fresh check for one export (docs/spec/01, section 14). */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)

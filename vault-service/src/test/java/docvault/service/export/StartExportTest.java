@@ -39,11 +39,14 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** POST /api/exports: what is in the plan, and where it is not (docs/spec/05, section 18.1). */
+/**
+ * T-DOC-19, POST /api/exports: what is in the plan, and where it is not (docs/spec/05, section
+ * 18.1).
+ */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
-@Covers({"FR-09", "FR-18", "NFR-14"})
+@Covers({"FR-09", "NFR-14"})
 class StartExportTest {
 
     private static final String BROKEN =
@@ -123,11 +126,10 @@ class StartExportTest {
     void aDamagedUploadStopsNoExport() throws Exception {
         UUID damaged = upload(sub, ReadingState.READ);
         UUID whole = upload(sub, ReadingState.READ);
-        assertEquals(
-                1,
+        int changed =
                 users.asUser(
-                        sub,
-                        tx -> tx.update(BROKEN, statement -> statement.setObject(1, damaged))));
+                        sub, tx -> tx.update(BROKEN, statement -> statement.setObject(1, damaged)));
+        assertEquals(1, changed);
 
         assertEquals(List.of(whole), uploadsOf(sub, idOf(browser.started())));
     }
