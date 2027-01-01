@@ -1,13 +1,12 @@
 package docvault.pack.chzhtax.rules;
 
 import docvault.pack.api.DocumentFact;
-import docvault.pack.api.ValueFact;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 /**
  * Finds a second paper of one issuer for the same section (docs/spec/07, section 9.1). Nobody knows
@@ -79,7 +78,7 @@ final class OverviewTwice {
                 .filter(other -> !other.paper().documentId().equals(one.paper().documentId()))
                 .filter(other -> other.group().equals(one.group()))
                 .filter(other -> isCommon(one.sections(), other.sections()))
-                .filter(other -> !isAnotherPeriod(one.paper(), other.paper()))
+                .filter(other -> !isBefore(one, other) && !isBefore(other, one))
                 .anyMatch(other -> isPossible(one, other));
     }
 
@@ -118,20 +117,11 @@ final class OverviewTwice {
     }
 
     /** Two jobs in one year. A certificate of the year and one of a month have a common day. */
-    private static boolean isAnotherPeriod(DocumentFact one, DocumentFact other) {
-        return isBefore(one, other) || isBefore(other, one);
-    }
-
-    private static boolean isBefore(DocumentFact first, DocumentFact second) {
-        return day(first, "period_to")
-                .anyMatch(end ->
-                        day(second, "period_from").anyMatch(start -> end.compareTo(start) < 0));
-    }
-
-    private static Stream<String> day(DocumentFact paper, String field) {
-        List<ValueFact> days = Paper.values(paper, field);
-        return days.size() == 1 && StepCheck.areChecked(days)
-                ? Stream.of(days.getFirst().text())
-                : Stream.empty();
+    private static boolean isBefore(Found first, Found second) {
+        List<String> ends = first.entries().texts("period_to");
+        List<String> starts = second.entries().texts("period_from");
+        return !ends.isEmpty()
+                && !starts.isEmpty()
+                && Collections.max(ends).compareTo(Collections.min(starts)) < 0;
     }
 }
