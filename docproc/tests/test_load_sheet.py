@@ -496,7 +496,7 @@ def test_a_jpeg_2000_is_no_plain_mask_and_says_what_is_see_through() -> None:
     assert not is_shown(page("LA", "/ColorSpace /DeviceGray /SMaskInData 1"))
     assert not is_shown(page("RGBA", "/ColorSpace /DeviceRGB /SMaskInData 2"))
     # Without a colour space PDFium does not turn the colours.
-    assert is_shown(page("L", "/Decode [0 1]"))
+    assert is_shown(page("L", ""))
     assert not is_shown(page("L", "/Decode [1 0]"))
     # Three colours have no place in a table.
     table = f"/ColorSpace [/Indexed /DeviceGray 255 <{bytes(range(256)).hex()}>]"
@@ -535,12 +535,12 @@ def test_a_colour_in_place_of_another_one_has_as_many_numbers(place: str) -> Non
         assert dark(page(space)) != dark(good)
         assert not is_shown(page(space))
     assert not is_shown(page("[/Indexed /DeviceGray 1 <ff00>]"))
-    # A JPEG 2000 says itself how many bits it has. But PDFium looks only at the PDF: grey gets black.
-    grey = saved(Image.new("L", (SIDE, SIDE), 200), "JPEG2000")
+    # A JPEG 2000 says itself how many bits it has. But PDFium looks only at the PDF: the page gets white.
+    grey = saved(Image.new("L", (SIDE, SIDE), 100), "JPEG2000")
     whole = page(f"[/CalGray {white}]", "/Filter /JPXDecode", grey)
     lost = whole.replace(b"/BitsPerComponent 8", b"                   ")
-    assert dark(lost) > 50_000
-    assert dark(whole) == 0
+    assert dark(whole) > 50_000
+    assert dark(lost) == 0
     assert is_shown(whole)
     assert not is_shown(lost)
 

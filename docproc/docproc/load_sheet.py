@@ -125,7 +125,7 @@ def _check_colours(copy: PdfCopy, words: dict[bytes, Value], last: Value) -> Non
 
 
 def needs_its_bits(copy: PdfCopy, words: dict[bytes, Value]) -> bool:
-    """A JPEG 2000 that does not say "8 bits". PDFium then draws it black when its colours change."""
+    """A JPEG 2000 that does not say "8 bits". PDFium draws it white or black when a colour changes."""
     is_jpx = copy.filters(words)[-1:] == [b"/JPXDecode"]
     return is_jpx and copy.get(words.get(b"/BitsPerComponent")) != b"8"
 
@@ -143,9 +143,7 @@ def _check_colours_of_jpx(copy: PdfCopy, words: dict[bytes, Value], depths: byte
     limits = [copy.decimal(one) for one in copy.items(words.get(b"/Decode"))]
     is_turned = any(one != at % 2 for at, one in enumerate(limits))
     if b"/ColorSpace" not in words:
-        if is_turned:
-            raise Broken
-        return
+        return  # Then it also has no limits: _check_colours has seen it.
     many = _colours(copy, words)
     space = copy.get(copy.items(words[b"/ColorSpace"])[0])
     # It does not turn three colours.
@@ -158,9 +156,10 @@ def _check_colours_of_jpx(copy: PdfCopy, words: dict[bytes, Value], depths: byte
         raise Broken
     if space == b"/Indexed":
         good = own
-    if is_turned or has_hidden_colour or (many == 1 and space != b"/DeviceGray"):
-        if good > 8 or copy.get(words.get(b"/BitsPerComponent")) != b"%d" % good:
-            raise Broken
+    is_changed = is_turned or has_hidden_colour or (many == 1 and space != b"/DeviceGray")
+    is_right = good <= 8 and copy.get(words.get(b"/BitsPerComponent")) == b"%d" % good
+    if is_changed and not is_right:
+        raise Broken
 
 
 def _check_rows(
