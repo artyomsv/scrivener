@@ -35,6 +35,10 @@ _STANDARD = re.compile(
 )
 # A program writes this in front of the name when it brings only the letters that the page needs.
 _PART_OF_FONT = re.compile(rb"/[A-Z]{6}\+.*", re.DOTALL)
+# In these modes and with these words a pixel that is the same for a grey and a white picture is the
+# same for each other one. So grey_box can see the whole place of a picture.
+_PLAIN_MODES = frozenset([b"/Normal", b"/Compatible", b"/Multiply"])
+_NO_CHANGE = (b"/Identity", b"/Default")
 _OWN_LETTERS = 4  # the bit of a font whose signs are no usual letters
 
 
@@ -58,7 +62,7 @@ def check(document: PdfDocument, page: int, before: PdfCopy | None = None) -> se
         lost_notes.check_before(before, parts.page)
     broken = parts.with_owners(load_sheet.check(copy, list(parts.pictures), parts.fonts))
     if broken:
-        if broken & parts.without_box:
+        if broken & parts.without_box or parts.changes_colours:
             raise Broken
         return broken  # grey_box calls this again for the page with its boxes.
     # A picture that is written into the content has no object, so it is not on the test page.
@@ -81,13 +85,15 @@ class _Lists(NamedTuple):
 class _Parts:
     """Follows the page without recursion. "pictures" holds each picture once, also the masks.
 
-    "without_box" has those that a mask, a letter or a tile without a colour draws. "fonts" has each
-    font as a PDF writes it, and says if it names a file with its letters.
+    "without_box" has those that a mask, a letter or a tile without a colour draws. "changes_colours":
+    a state of the page can make a grey box look like a white one. "fonts" has each font as a PDF
+    writes it, and says if it names a file with its letters.
     """
 
     def __init__(self, copy: PdfCopy, page: int, pages: int) -> None:
         self.pictures: dict[Ref, None] = {}
         self.without_box: set[Ref] = set()
+        self.changes_colours = False
         self.fonts: dict[bytes, bool] = {}
         self.has_inner_pictures = False
         self._copy = copy
@@ -168,6 +174,7 @@ class _Parts:
         self._todo.append((content, lists, 0))
         for note in self._copy.items(words.get(b"/Annots")):
             self._check(note, "note")
+            self._see_state(note)
             look, font = lost_notes.look_of(self._copy, self._copy.words(note))
             if font is not None:
                 self._font(font, lists, 0)
@@ -232,6 +239,7 @@ class _Parts:
             self._pattern(one, colours, lists, depth)
         for one in used(b"/ExtGState"):
             self._check(one, "state")
+            self._see_state(one)
             mask = self._copy.get(self._copy.words(one).get(b"/SMask"))
             if isinstance(mask, dict):
                 self._part(mask[b"/G"], "form", _Lists(lists.page, lists.page, False), depth + 1)
@@ -240,9 +248,18 @@ class _Parts:
         for one in used(b"/Shading"):
             self._check(one, pdf_shapes.SHADING)
 
+    def _see_state(self, value: Value) -> None:
+        """Also a state for another part of the page: it can stand on the picture or around it."""
+        words = self._copy.words(value)
+        modes = {self._copy.get(one) for one in self._copy.items(words.get(b"/BM"))}
+        changes = [self._copy.get(words[name]) for name in (b"/TR", b"/TR2") if name in words]
+        if modes - _PLAIN_MODES or any(one not in _NO_CHANGE for one in changes):
+            self.changes_colours = True
+
     def _pattern(self, value: Value, colours: list[Value], lists: _Lists, depth: int) -> None:
         if not self._copy.is_stream(value):
             self._check(value, "run")
+            self._see_state(self._copy.words(value).get(b"/ExtGState"))
             return
         self._check(value, "tile")
         has_colour = self._copy.get(self._copy.words(value)[b"/PaintType"]) == b"1"

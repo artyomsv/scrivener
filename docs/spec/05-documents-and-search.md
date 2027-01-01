@@ -554,8 +554,8 @@ The second one calculates colours. Each packing, number of bits, kind of colour 
 | Point | Rule |
 |---|---|
 | Broken | The picture is an object of the file with good words, but its bytes break: PDFium cannot load them, they end too early, or rows are missing. A picture whose mask breaks is broken too |
-| Box | The picture is replaced in the copy by one grey pixel, and PDFium draws it. So the box has the exact place of the picture: turned, mirrored, cut by a clip, in a form, a note or a pattern. What the page draws on top of the picture stays on top of the box. What is below the picture is hidden, also when the picture was partly see-through. The grey (118 of 255) has a contrast of 4.5 to white and to black |
-| Area | The page is drawn a second time with white pixels. Each pixel that differs is covered. So nobody calculates a place, and all places of all broken pictures add up. A pixel that two of them cover counts once. A pixel at the edge of a box counts as a whole one, so the area is never too small. A part that is outside of the page or behind something else does not count: it would not show on the paper either |
+| Box | The picture is replaced in the copy by one grey pixel, and PDFium draws it. So the box has the exact place of the picture: turned, mirrored, cut by a clip, in a form, a note or a pattern. What the page draws on top of the picture stays on top of the box. What is below the picture is hidden, also when the picture was partly see-through. The grey (118 of 255) has a contrast of 4.5 to white and to black. Its colour space is `/CalGray`, because a page can put a colour of its own in place of `/DeviceGray` |
+| Area | The page is drawn a second time with white pixels. Each pixel that differs is covered. So nobody calculates a place, and all places of all broken pictures add up. A pixel that two of them cover counts once. A pixel at the edge of a box counts as a whole one. This works only when a place that looks the same with grey and with white also looks the same with each other colour. So a page that mixes or changes colours in another way is refused, see below. A part that is outside of the page or behind something else does not count: it would not show on the paper either |
 | Limit | Max 5% of the pixels of the page (L87), and exactly 5% is still good |
 | One more look | The page with its boxes goes through the same check again, and now each part must be good |
 
@@ -563,10 +563,13 @@ The second one calculates colours. Each packing, number of bits, kind of colour 
 
 - the boxes cover more than 5%;
 - the area cannot be found for sure: the picture is in a drawn letter, in a tile without a colour of its own or in the mask of a state. There PDFium draws a box in another way;
+- a state of the page mixes colours with a mode (`/BM`) other than `Normal`, `Compatible` or `Multiply`, or changes them with a function (`/TR`, `/TR2`). With `ColorBurn` on white, or `Darken` on grey, a grey and a white box look the same, but the dark parts of the real picture would show. The state counts also when it is for another part of the page, or belongs to a form, a pattern or a note. `Multiply` is good, because there an equal grey and white mean that the ground is black or hidden, and then nothing of the picture shows. Many programs use it for a yellow pen;
 - nobody would see the box: no pixel of it shows, or less than half of its pixels have the full grey, for example in a see-through place;
 - the file does not have the picture. It could be a form of any size;
 - what the PDF says about the picture is wrong or unknown: a word, a packing, a size that is not the size inside, or more pixels than L82. Also a table of colours or a profile that breaks;
 - a broken picture that is written into the content (`BI`), and each other fault of the page, for example content that breaks.
+
+**One limit.** "Nobody would see the box" counts for all boxes together, not for each one. So a page with one clear box can have a second one that is hardly seen, for example below an area that is nearly not see-through. The real picture would be as hard to see in this place. The page is `unsure` in each case, and the area of both counts.
 
 The second look and the second picture share the time and the memory of the page (L46 and 2 GiB). When they are not enough, the page is refused.
 

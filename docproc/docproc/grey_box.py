@@ -17,6 +17,8 @@ from docproc.pdf_copy import Broken, PdfCopy, Ref, written
 MAX_PERCENT = 5  # L87: the part of the page that all broken pictures cover together
 # This grey has a contrast of 4.5 to white and to black, so a person sees it on each paper.
 GREY, _WHITE = 118, 255
+# A page can put another colour in place of a "/DeviceGray", but never of this one.
+_SPACE = b"[/CalGray << /WhitePoint [0.9505 1 1.089] >>]"
 # PDFium can round a colour.
 _NEAR = 2
 
@@ -61,7 +63,7 @@ def _check_area(grey: Image.Image, white: Image.Image) -> None:
 def _with_boxes(copy: PdfCopy, broken: list[Ref], grey: int) -> bytes:
     """The file with one pixel of this grey in place of each broken picture."""
     words = b"/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8"
-    words += b" /ColorSpace /DeviceGray /Length 1"
+    words += b" /ColorSpace %s /Length 1" % _SPACE
     box = b"<< %s >>\nstream\n%c\nendstream" % (words, grey)
     file = bytearray(copy.content + b"\n")
     rows = b""

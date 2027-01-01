@@ -1,5 +1,6 @@
 """T-DOC-18: a page with a small broken picture has a grey box, and a large one is refused (L87)."""
 
+import struct
 import time
 import zlib
 from pathlib import Path
@@ -204,6 +205,33 @@ def test_a_turned_page_has_the_same_area(path: Path, turn: int) -> None:
     assert drawn(path, page(at(0, 400, 100, 600), words=f"/Rotate {turn}")) is None
 
 
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("words", "width", "height"),
+    [
+        # A quarter of the page shows.
+        ("/CropBox [0 0 500 500]", 500, 500),
+        ("/CropBox [0 0 500 500] /Rotate 90", 500, 500),
+        ("/MediaBox [-300 -200 700 800]", 1_000, 1_000),
+        ("/UserUnit 3", 1_000, 1_000),
+    ],
+    ids=["crop box", "turned crop box", "page that does not begin at 0", "unit"],
+)
+def test_the_area_is_a_part_of_what_shows(path: Path, words: str, width: int, height: int) -> None:
+    def content(percent: int) -> bytes:
+        # One half of the picture is outside of the page.
+        left = -300 if "-300" in words else 0
+        draw = at(left - width, 100, 2 * width, height * percent / 100)
+        whole = page(draw, words="" if "MediaBox" in words else words)
+        return whole.replace(b"/MediaBox [0 0 1000 1000]", words.encode()) if left else whole
+
+    found = drawn(path, content(4))
+    assert found is not None
+    assert found[1]
+    assert grey_part(found[0]) == pytest.approx(4, abs=0.1)
+    assert drawn(path, content(6)) is None
+
+
 # --- All places count together
 
 
@@ -248,6 +276,7 @@ def test_a_place_that_is_covered_twice_counts_once(path: Path) -> None:
 def test_a_page_whose_area_is_not_known_is_refused(path: Path, place: str) -> None:
     """The picture is small there. Its good twin is shown."""
     small = b"20 0 0 20 10 10 cm /X10 Do"
+    in_mask = b"40 0 0 40 0 900 cm /X10 Do"  # the place that the state paints
     group = "/Group << /S /Transparency /CS /DeviceGray >>"
     draw, lists, objects = {
         "letter": (
@@ -263,20 +292,24 @@ def test_a_page_whose_area_is_not_known_is_refused(path: Path, place: str) -> No
         "mask of a state": (
             b"q /G1 gs 0 900 40 40 re f Q",
             "/ExtGState << /G1 << /SMask << /S /Luminosity /G 13 0 R >> >> >>",
-            {13: stream(small, f"{SQUARE} {group}".replace("0 0 1 1", "0 0 999 999"))},
+            {13: stream(in_mask, f"{SQUARE} {group}".replace("0 0 1 1", "0 0 999 999"))},
         ),
     }[place]
 
     def content(picture: bytes, more: bytes = b"") -> bytes:
-        whole = page(draw + more, picture, objects, lists)
+        whole = page(draw + b" " + more, picture, objects, lists)
         return whole.replace(b"/Font <<", b"/Font << /T1 14 0 R", 1) if 14 in objects else whole
 
     found = drawn(path, content(GOOD))
     assert found is not None
     assert not found[1]
     assert drawn(path, content(BAD)) is None
-    # A second place that is good does not help.
-    assert drawn(path, content(BAD, at(0, 600, 50, 50))) is None
+    # A second place that is good does not help. Alone it is shown.
+    good = at(0, 600, 50, 50)
+    assert drawn(path, content(BAD, good)) is None
+    alone = drawn(path, page(good))
+    assert alone is not None
+    assert grey_part(alone[0]) == pytest.approx(0.25, abs=0.01)
 
 
 @pytest.mark.covers("FR-22")
@@ -293,6 +326,160 @@ def test_a_page_whose_area_is_not_known_is_refused(path: Path, place: str) -> No
 )
 def test_a_box_that_nobody_would_see_is_refused(path: Path, draw: bytes) -> None:
     assert drawn(path, page(draw, lists="/ExtGState << /G1 << /ca 0.2 >> >>")) is None
+
+
+# --- A state of the page that makes a grey box look like a white one
+
+
+LOGO = at(0, 900, 100, 90)  # 0.9% of the page, and each state is on another part
+WHOLE = at(0, 0, SIDE, SIDE)
+ON_WHITE, ON_GREY = (b"%s g 0 0 1000 1000 re f " % one for one in (b"1", b"0.4"))
+GRADIENT = (
+    "<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 1000 0] /Function"
+    " << /FunctionType 2 /Domain [0 1] /N 1 /C0 [0] /C1 [1] >> >>"
+)
+# A grey and a white become white, and what is darker becomes black.
+STEEP = stream(b"{ 0.3 gt { 1 } { 0 } ifelse }", "/FunctionType 4 /Domain [0 1] /Range [0 1]")
+
+
+def in_state(draw: bytes) -> bytes:
+    return b"q /G1 gs " + draw + b"Q "
+
+
+def state(words: str) -> str:
+    return f"/ExtGState << /G1 << {words} >> >>"
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("ground", "words"),
+    [
+        (ON_WHITE, "/BM /ColorBurn"),
+        (ON_GREY, "/BM /Darken"),
+        (ON_GREY, "/BM [/Darken /Normal]"),
+        (b"", "/TR 15 0 R"),
+        (b"", "/TR2 15 0 R"),
+        (b"", "/TR [15 0 R 15 0 R 15 0 R 15 0 R]"),
+    ],
+    ids=["ColorBurn", "Darken", "list of modes", "TR", "TR2", "four functions"],
+)
+def test_a_large_picture_that_a_state_hides_is_refused(
+    path: Path, ground: bytes, words: str
+) -> None:
+    """The box over the whole page would look like no box. Only the one of the logo would show."""
+    draw, objects = ground + in_state(WHOLE) + LOGO, {15: STEEP}
+    good = drawn(path, page(draw, GOOD, objects, state(words)))
+
+    assert good is not None
+    assert not good[1]
+    assert sum(good[0].convert("L").histogram()[:60]) > 0.9 * 4 * SIDE**2
+    assert drawn(path, page(draw, BAD, objects, state(words))) is None
+    # Without the large one it is not known either: nobody calculates where a state counts.
+    assert drawn(path, page(ground + in_state(b"") + LOGO, BAD, objects, state(words))) is None
+    assert drawn(path, page(ground + LOGO, BAD, objects)) is not None
+
+
+@pytest.mark.covers("FR-22")
+def test_a_picture_that_shows_only_at_its_edge_is_refused(path: Path) -> None:
+    """One broken picture is enough: the page is white below it, but for a small part."""
+    draw = b"1 g 0 20 1000 980 re f " + in_state(WHOLE)
+
+    assert drawn(path, page(draw, GOOD, lists=state("/BM /ColorBurn"))) is not None
+    assert drawn(path, page(draw, BAD, lists=state("/BM /ColorBurn"))) is None
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("place", ["around a form", "in a form", "around a tile", "in a note"])
+def test_a_state_counts_at_each_place(path: Path, place: str) -> None:
+    own = f"/Type /XObject /Subtype /Form /BBox [0 0 1 1] {NAMES[:-2]} {state('/BM /Darken')} >>"
+    look = {11: stream(b"/G1 gs /X10 Do", own)}
+    draw, lists, words, objects = {
+        "around a form": (
+            in_state(b"1000 0 0 1000 0 0 cm /X11 Do "),
+            state("/BM /Darken"),
+            "",
+            {11: stream(b"/X10 Do", SQUARE)},
+        ),
+        "in a form": (b"q 1000 0 0 1000 0 0 cm /X11 Do Q ", "", "", look),
+        "around a tile": (
+            in_state(b"/Pattern cs /P1 scn 0 0 1000 1000 re f "),
+            f"{state('/BM /Darken')} /Pattern << /P1 13 0 R >>",
+            "",
+            {13: stream(b"40 0 0 40 0 0 cm /X10 Do", f"{TILE} /PaintType 1")},
+        ),
+        "in a note": (
+            b"",
+            "",
+            "/Annots [14 0 R]",
+            look | {14: f"{NOTE} /Subtype /Stamp /Rect [0 0 1000 1000] >>".encode()},
+        ),
+    }[place]
+
+    def content(picture: bytes) -> bytes:
+        return page(ON_GREY + draw + LOGO, picture, objects, lists, words)
+
+    assert drawn(path, content(GOOD)) is not None
+    assert drawn(path, content(BAD)) is None
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    "words",
+    [f"/BM /{one}" for one in ("Normal", "Compatible", "Multiply")]
+    + ["/BM [/Multiply /Normal]", "/TR /Identity", "/TR2 /Default", "/ca 0.5", "/SMask /None"],
+)
+def test_a_state_that_hides_nothing_is_good(path: Path, words: str) -> None:
+    """A pen that marks a text mixes its yellow with "Multiply". On each ground the area is right."""
+    for ground in (b"", ON_GREY, b"1 1 0 rg 0 0 1000 1000 re f "):
+        found = drawn(
+            path, page(ground + in_state(b"0 400 50 50 re f ") + LOGO, lists=state(words))
+        )
+        assert found is not None
+        assert found[1]
+        assert grey_part(found[0]) == pytest.approx(0.9, abs=0.01)
+        assert drawn(path, page(ground + in_state(WHOLE) + LOGO, lists=state(words))) is None
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("place", ["state", "note", "gradient"])
+@pytest.mark.parametrize(
+    "mode",
+    "Screen Overlay Darken Lighten ColorDodge ColorBurn HardLight SoftLight Difference Exclusion Hue"
+    " Saturation Color Luminosity".split(),
+)
+def test_each_other_mode_is_refused(path: Path, place: str, mode: str) -> None:
+    """Also when it is on another part of the page."""
+    note = f"<< /Type /Annot /Subtype /Square /Rect [0 400 50 450] /BM /{mode} >>".encode()
+    run = f"<< /PatternType 2 /Shading {GRADIENT} /ExtGState << /BM /{mode} >> >>".encode()
+    draw, lists, words = {
+        "state": (in_state(b"0 400 50 50 re f "), state(f"/BM /{mode}"), ""),
+        "note": (b"", "", "/Annots [14 0 R]"),
+        "gradient": (b"/Pattern cs /P1 scn 0 400 50 50 re f ", "/Pattern << /P1 15 0 R >>", ""),
+    }[place]
+    objects = {14: note, 15: run}
+
+    assert drawn(path, page(draw + LOGO, GOOD, objects, lists, words)) is not None
+    assert drawn(path, page(draw + LOGO, BAD, objects, lists, words)) is None
+
+
+@pytest.mark.covers("FR-22")
+def test_the_page_cannot_change_the_colour_of_the_box(path: Path) -> None:
+    """A page can put a colour of its own in place of a usual grey. Here it makes grey white."""
+    lists = "/ColorSpace << /DefaultGray [/ICCBased 15 0 R] >>"
+    found = drawn(path, page(LOGO, BAD, {15: stream(grey_profile(), "/N 1")}, lists))
+
+    assert found is not None
+    assert grey_part(found[0]) == pytest.approx(0.9, abs=0.01)
+
+
+def grey_profile() -> bytes:
+    """A colour profile with one curve: from 0.4 on each grey is white."""
+    white = struct.pack(">3i", 63_190, 65_536, 54_061)
+    curve = struct.pack(">4s4xI6H", b"curv", 6, 0, 0, *[65_535] * 4)
+    table = struct.pack(">I4sII4sII", 2, b"wtpt", 156, 20, b"kTRC", 176, len(curve))
+    head = struct.pack(">I4xI4s4s4s", 176 + len(curve), 0x02100000, b"mntr", b"GRAY", b"XYZ ")
+    head += struct.pack(">6H4s28x", 1970, 1, 1, 0, 0, 0, b"acsp") + white
+    return head.ljust(128, b"\0") + table + b"XYZ \0\0\0\0" + white + curve
 
 
 # --- The box
