@@ -38,11 +38,13 @@ final class TwoYears {
         return ofKind("LARGE_CHANGE", findings(facts, before));
     }
 
-    /** The short text keys of one kind, in the order of the pack. */
+    /** The short IDs of one kind, without the hash of a missing paper, in the order of the pack. */
     static List<String> ofKind(String kind, List<Finding> found) {
         return found.stream()
                 .filter(finding -> finding.kind().equals(kind))
-                .map(finding -> finding.textKey().substring(FindingRules.PREFIX.length()))
+                .map(finding ->
+                        finding.kind().equals("MISSING_PAPER") ? finding.textKey() : finding.id())
+                .map(key -> key.substring(FindingRules.PREFIX.length()))
                 .toList();
     }
 }

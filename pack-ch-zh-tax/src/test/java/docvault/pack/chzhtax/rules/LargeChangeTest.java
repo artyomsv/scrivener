@@ -138,7 +138,6 @@ class LargeChangeTest {
 
         assertEquals("LARGE_CHANGE", found.kind());
         assertEquals("ch-zh-tax.find.change_income_work", found.id());
-        assertEquals(found.id(), found.textKey());
         assertEquals(List.of(old.documentId(), now.documentId()), found.documentIds());
         assertEquals(
                 Stream.of(old, now)
@@ -146,6 +145,24 @@ class LargeChangeTest {
                         .map(ValueFact::valueId)
                         .toList(),
                 found.valueIds());
+    }
+
+    /** The user need not open the papers of both years to see what the question is about. */
+    @Test
+    void theTextSaysWhichYearHasTheHigherSum() {
+        DocumentFact low = paper("low", CENT);
+        DocumentFact high = paper("high", BOTH_LIMITS);
+
+        assertEquals("higher_income_work", text(year(2026, high), year(2025, low)));
+        assertEquals("lower_income_work", text(year(2026, low), year(2025, high)));
+        assertEquals("new_income_work", text(year(2026, high, debt()), year(2025, debt())));
+        assertEquals("gone_income_work", text(year(2026, debt()), year(2025, high, debt())));
+    }
+
+    private static String text(YearFacts now, YearFacts old) {
+        List<Finding> found = found(now, old);
+        assertEquals(1, found.size());
+        return found.getFirst().textKey().substring(FindingRules.PREFIX.length());
     }
 
     /** It is in the net salary already, so the section has nothing in the year before. */

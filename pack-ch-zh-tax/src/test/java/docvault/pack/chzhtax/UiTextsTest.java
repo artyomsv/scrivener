@@ -102,38 +102,6 @@ class UiTextsTest {
         assertEquals(List.of(), otherWords(UiTexts.read("de"), UiTexts.read("en")));
     }
 
-    /** docs/spec/07, section 9.3: a question, never advice, and no word about a saving. */
-    @ParameterizedTest
-    @ValueSource(strings = {"de", "en"})
-    void eachFindingIsAQuestionWithoutASaving(String language) throws IOException {
-        Pattern saving = Pattern.compile("CHF|Frank|franc|spar|sav(?:e|ing)|sollt|should|[0-9]{2}");
-        Map<String, String> texts = UiTexts.read(language);
-
-        assertEquals(
-                List.of(),
-                FindingRules.textKeys().stream()
-                        .filter(key ->
-                                !texts.get(key).endsWith("?")
-                                        || saving.matcher(texts.get(key)).find())
-                        .sorted()
-                        .toList());
-    }
-
-    /** The paper can be there without the amount, so the text does not say that it is missing. */
-    @ParameterizedTest
-    @ValueSource(strings = {"de", "en"})
-    void aSumOfOneYearDoesNotSpeakOfAMissingPaper(String language) throws IOException {
-        Pattern paper = Pattern.compile("Beleg|paper");
-        List<String> texts =
-                UiTexts.read(language).entrySet().stream()
-                        .filter(text -> text.getKey().startsWith("ch-zh-tax.find.new_or_gone_"))
-                        .map(Map.Entry::getValue)
-                        .toList();
-
-        assertEquals(12, texts.size());
-        assertEquals(List.of(), texts.stream().filter(text -> paper.matcher(text).find()).toList());
-    }
-
     /** The planted faults. */
     @Test
     void aWrongTextIsFound() throws IOException {

@@ -114,11 +114,8 @@ class MissingPaperTest {
                 List.of("MISSING_PAPER", "LARGE_CHANGE"),
                 found.stream().map(Finding::kind).distinct().toList());
         assertEquals(
-                List.of(
-                        "new_or_gone_deduction_children",
-                        "new_or_gone_deduction_other",
-                        "new_or_gone_debts"),
-                questions(found).stream().filter(id -> id.startsWith("new")).toList());
+                List.of("gone_deduction_children", "gone_deduction_other", "gone_debts"),
+                questions(found).stream().filter(id -> id.startsWith("gone")).toList());
         Collections.reverse(papers);
         assertEquals(found, findings(papers, bank));
     }

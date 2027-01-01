@@ -1120,7 +1120,9 @@ The user can take documents out and put others in. The approval screen says how 
 - The question is a fixed text of the core prompt, without a word about tax. The pack adds its words through `AgentDef.instructions`. The user can add a note of max 4,000 characters.
 - A value goes out with its check state. The prompt tells the model to say when a value is not checked.
 - No earlier year: `findings` has none of the kind `LARGE_CHANGE`, and the app itself writes "There is no earlier year in the app, so changes were not compared" (FR-66). This text does not come from the model.
-- An empty list of findings is a good result: "The app found no missing paper and no large change." The page also says that sums with an open paper in one of the two years were not compared (part 07, section 9.3).
+- An empty list of findings is a good result: "The app found no missing paper and no large change."
+- With an earlier year, the page always says, also beside findings: "A sum is compared only if no paper for it is still open, in this year and in the year before." (part 07, section 9.3). The list does not say which sums were not compared.
+- A question about a missing paper stands with the person and the issuer of its checklist item (part 07, section 9.3).
 - Each finding shown on the page is the text of the code. Statements of the agent stand below, as in each other answer.
 
 ### 13.4 Size

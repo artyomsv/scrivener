@@ -31,6 +31,11 @@ public final class FindingRules {
     private static final String CHANGE = PREFIX + "change_";
     private static final String NEW_OR_GONE = PREFIX + "new_or_gone_";
 
+    private static final String HIGHER = PREFIX + "higher_";
+    private static final String LOWER = PREFIX + "lower_";
+    private static final String NEW = PREFIX + "new_";
+    private static final String GONE = PREFIX + "gone_";
+
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final BigDecimal PERCENT = BigDecimal.valueOf(LARGE_PERCENT);
     private static final BigDecimal FRANCS = BigDecimal.valueOf(LARGE_FRANCS);
@@ -53,7 +58,8 @@ public final class FindingRules {
         Stream<String> papers = ChecklistRow.ALL.stream().map(row -> MISSING + row.id());
         Stream<String> sums =
                 OverviewRow.ALL.stream()
-                        .flatMap(row -> Stream.of(CHANGE + row.id(), NEW_OR_GONE + row.id()));
+                        .flatMap(row ->
+                                Stream.of(HIGHER, LOWER, NEW, GONE).map(key -> key + row.id()));
         return Stream.concat(papers, sums).collect(Collectors.toUnmodifiableSet());
     }
 
@@ -97,15 +103,21 @@ public final class FindingRules {
 
     private Optional<Finding> change(String section, OverviewSum old, OverviewSum current) {
         if (old.isSure() && current.isSure()) {
+            String text = current.francs().compareTo(old.francs()) > 0 ? HIGHER : LOWER;
             return isLarge(old.francs(), current.francs())
-                    ? Optional.of(finding(CHANGE + section, old, current))
+                    ? Optional.of(finding(CHANGE + section, text + section, old, current))
                     : Optional.empty();
         }
         // A section that waits for a paper is neither new nor gone.
         boolean isOneAlone =
                 (old.isSure() && current.isEmpty()) || (old.isEmpty() && current.isSure());
         return isOneAlone && old.francs().max(current.francs()).compareTo(FRANCS) > 0
-                ? Optional.of(finding(NEW_OR_GONE + section, old, current))
+                ? Optional.of(
+                        finding(
+                                NEW_OR_GONE + section,
+                                (current.isSure() ? NEW : GONE) + section,
+                                old,
+                                current))
                 : Optional.empty();
     }
 
@@ -116,7 +128,8 @@ public final class FindingRules {
                 && difference.multiply(HUNDRED).compareTo(old.multiply(PERCENT)) > 0;
     }
 
-    private Finding finding(String id, OverviewSum old, OverviewSum current) {
+    /** The ID says what was compared, and the text says in which direction it changed. */
+    private Finding finding(String id, String textKey, OverviewSum old, OverviewSum current) {
         List<UUID> values =
                 Stream.concat(
                                 old.section().valueIds().stream(),
@@ -131,6 +144,6 @@ public final class FindingRules {
                                         .anyMatch(value -> values.contains(value.valueId())))
                         .map(DocumentFact::documentId)
                         .toList();
-        return new Finding(id, "LARGE_CHANGE", id, values, documents);
+        return new Finding(id, "LARGE_CHANGE", textKey, values, documents);
     }
 }
