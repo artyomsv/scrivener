@@ -61,7 +61,7 @@ record TravelCosts(YearConstants constants, Column column) {
         if (own.isPresent()) {
             return Optional.empty();
         }
-        if (SamePaper.isAmong(papers, "invoice_number", "valid_from")) {
+        if (SamePaper.isAmong(papers) || SamePaper.isAtAnotherLine(job.facts(), papers, "amount")) {
             return Optional.of(GuideNotes.PAPER_TWICE);
         }
         int year = job.facts().year();

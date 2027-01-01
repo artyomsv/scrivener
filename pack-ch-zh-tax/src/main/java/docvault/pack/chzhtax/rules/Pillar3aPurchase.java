@@ -86,6 +86,14 @@ final class Pillar3aPurchase {
                 .toList();
     }
 
+    /** Then the limit can look reached, and it is not. An own amount stands for all papers. */
+    boolean isOrdinaryMaybeTwice() {
+        int line = who.code(262, 1);
+        return data.answers().amount(OwnForms.LINE + line).isEmpty()
+                && new PaidFormula(PensionFormulas.LINE + line, who, "paid_ordinary")
+                        .isMaybeTwice(data);
+    }
+
     /** Each paper with a purchase names the year of the gap, and no gap is filled twice. */
     private boolean areYearsGood() {
         List<String> all = new ArrayList<>();

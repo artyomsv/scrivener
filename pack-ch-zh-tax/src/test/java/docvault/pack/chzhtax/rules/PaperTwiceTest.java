@@ -117,16 +117,19 @@ class PaperTwiceTest {
                         .get("education.2900"));
     }
 
+    /** Without a common day. Two starts alone can be the year and one month of it. */
     @Test
     void twoTimesWithOneEmployerAreTwoSideJobs() {
         TestYear year =
                 two(
                         paper("1", 102, TestYear.PRIMARY, "0.50")
                                 .issuer(ISSUER)
-                                .word("period_from", ValueType.DATE, "2026-01-01"),
+                                .word("period_from", ValueType.DATE, "2026-01-01")
+                                .word("period_to", ValueType.DATE, "2026-01-01"),
                         paper("2", 102, TestYear.PRIMARY, "0.50")
                                 .issuer(ISSUER)
-                                .word("period_from", ValueType.DATE, "2026-01-02"));
+                                .word("period_from", ValueType.DATE, "2026-01-02")
+                                .word("period_to", ValueType.DATE, "2026-01-02"));
         assertReady("1", guide(year).get("income.102"));
     }
 

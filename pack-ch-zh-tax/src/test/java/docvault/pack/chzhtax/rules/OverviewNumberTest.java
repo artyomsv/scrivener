@@ -67,6 +67,55 @@ class OverviewNumberTest {
         assertCounted("assets", "0.10", first, policy("2", "1961", "1971"));
     }
 
+    /** The overview of the insurer holds the bill already, by one of the two answers. */
+    @Test
+    void oneBillWithTwoAnswersAboutTheOverviewIsOpen() {
+        DocumentFact insurer =
+                new TestPaper("insurer", "health_costs_overview", TestYear.PRIMARY)
+                        .francs("own_share_total", "0.05")
+                        .build();
+        DocumentFact own = bill("1", "false", "TEST-1");
+        DocumentFact listed = bill("2", "true", "TEST-1");
+        for (DocumentFact same : List.of(listed, unchecked(listed, "invoice_number"))) {
+            Overview found = overview(insurer, own, same);
+            assertEquals(Map.of("deduction_health", new BigDecimal("0.05")), totals(found));
+            assertEquals(1, found.uncheckedValues());
+        }
+        assertCounted("deduction_health", "0.10", insurer, own, bill("2", "true", "TEST-2"));
+    }
+
+    /** An ID is of one statement, whatever client was read of it. */
+    @Test
+    void oneStatementWithTwoClientsIsOpen() {
+        DocumentFact first = statement("1", "TEST-1", "TEST-a");
+        assertEquals(Map.of(), totals(overview(first, statement("2", "TEST-1", "TEST-b"))));
+        // A corrected statement has another ID, and it is the same money.
+        assertEquals(Map.of(), totals(overview(first, statement("2", "TEST-2", "TEST-a"))));
+        Overview two = overview(first, statement("2", "TEST-2", "TEST-b"));
+        assertEquals(new BigDecimal("0.10"), totals(two).get("assets"));
+    }
+
+    private static DocumentFact bill(String name, String listed, String number) {
+        return new TestPaper(name, "medical_bill", TestYear.PRIMARY)
+                .issuer("TEST practice")
+                .francs("amount_total", "0.05")
+                .francs("amount_reimbursed", "0.00")
+                .word("in_insurer_overview", ValueType.YES_NO, listed)
+                .word("invoice_number", NUMBER, number)
+                .build();
+    }
+
+    private static DocumentFact statement(String name, String id, String client) {
+        return new TestPaper(name, "bank_tax_statement", TestYear.PRIMARY)
+                .issuer("TEST bank")
+                .francs("tax_value_total", "0.05")
+                .francs("income_a", "0.00")
+                .francs("income_b", "0.00")
+                .word("statement_id", NUMBER, id)
+                .word("client_last4", NUMBER, client)
+                .build();
+    }
+
     private static void assertOpen(DocumentFact... papers) {
         Overview found = overview(papers);
         assertEquals(Map.of(), totals(found));

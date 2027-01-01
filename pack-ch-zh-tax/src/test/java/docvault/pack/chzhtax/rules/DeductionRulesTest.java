@@ -279,7 +279,7 @@ class DeductionRulesTest {
     }
 
     @Test
-    void twoReceiptsOfOneDayAreAQuestion() {
+    void twoReceiptsOfOnePartyAreAQuestion() {
         DocumentFact same =
                 new TestPaper("again", "donation_receipt", TestYear.PRIMARY)
                         .issuer("TEST-party")
@@ -289,8 +289,18 @@ class DeductionRulesTest {
                         .build();
         assertDoubt(donation("100").document(same), PARTY, "paper_twice");
 
-        DocumentFact later = receipt("02", TestYear.PRIMARY, "PARTY", "100");
-        assertReady(donation("100").document(later), PARTY, "200");
+        // The receipt of one day, and the one of the year.
+        AssetYear later = donation("100").document(receipt("02", TestYear.PRIMARY, "PARTY", "100"));
+        assertDoubt(later, PARTY, "paper_twice");
+        assertEquals("200", later.amountOf(PARTY));
+
+        DocumentFact other =
+                new TestPaper("other", "donation_receipt", TestYear.PRIMARY)
+                        .francs("amount", "100")
+                        .word("date", ValueType.DATE, "2026-01-01")
+                        .word("receiver_kind", ValueType.TEXT, "PARTY")
+                        .build();
+        assertReady(donation("100").document(other), PARTY, "200");
     }
 
     @Test

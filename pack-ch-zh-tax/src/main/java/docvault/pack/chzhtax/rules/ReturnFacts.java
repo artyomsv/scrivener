@@ -28,6 +28,10 @@ final class ReturnFacts {
         return answers;
     }
 
+    YearFacts facts() {
+        return facts;
+    }
+
     int year() {
         return facts.year();
     }
