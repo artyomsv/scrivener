@@ -6,6 +6,7 @@ PDFium makes the look of some of them itself. What it then leaves out or cuts is
 import re
 from collections.abc import Iterator
 
+from docproc import pdf_shapes
 from docproc.pdf_copy import Broken, PdfCopy, Value
 
 # PDFium makes a look for these, but only when the note says nothing about one. Some need their lines.
@@ -53,7 +54,7 @@ def look_of(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
     if (_MADE in note or not copy.is_stream(look)) and (
         # PDFium makes the look of a typed text only in some files, and leaves out letters.
         (kind == b"/FreeText" and any(_is_value(copy, note.get(one)) for one in _TYPED))
-        or _GETS_A_LOOK.get(kind, b"/Rect") not in note
+        or _GETS_A_LOOK.get(kind, b"/Subtype") not in note
     ):
         raise Broken
     if not copy.is_stream(look):
@@ -89,10 +90,20 @@ def _check_value(copy: PdfCopy, field: dict[bytes, Value]) -> None:
 
     The copy does not say who made the look. So this counts for each field.
     """
-    kind = copy.get(_of_field(copy, field, b"/FT"))
-    if kind not in (b"/Tx", b"/Ch"):
-        return
+    for words in _with_lists_above(copy, field):
+        pdf_shapes.check(copy, words, "field" if words is not field else "note")
+    kind = _of_field(copy, field, b"/FT")
+    if kind is None:
+        raise Broken
     value = _of_field(copy, field, b"/V")
+    if kind not in (b"/Tx", b"/Ch") or not _is_value(copy, value):
+        return
+    # PDFium needs the name to find the field, and the other one to write its value.
+    form = copy.words(copy.words(copy.end[b"/Root"]).get(b"/AcroForm"))
+    if _of_field(copy, field, b"/T") is None or (
+        _of_field(copy, field, b"/DA") is None and b"/DA" not in form
+    ):
+        raise Broken
     for one in copy.items(value) if kind == b"/Ch" else [value]:
         found = copy.get(one)
         if found is None or copy.is_stream(one):
@@ -136,8 +147,7 @@ def _length(copy: PdfCopy, text: Value) -> int:
 def _of_field(copy: PdfCopy, field: dict[bytes, Value], name: bytes) -> Value:
     """A field can have its words from a list above it."""
     for words in _with_lists_above(copy, field):
-        if words.get(name) not in (None, b"null"):
-            copy.get(words[name])  # Broken: the file does not have it.
+        if name in words:
             return words[name]
     return None
 

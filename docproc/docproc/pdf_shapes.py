@@ -16,6 +16,7 @@ from docproc.pdf_copy import Broken, PdfCopy, Ref, Value
 _NUMBER = rb"[-+]?(?:\d+\.?\d*|\.\d+)"
 _PLAIN = {
     "number": re.compile(_NUMBER),
+    "here": re.compile(_NUMBER),  # PDFium does not follow a reference to it
     "not0": re.compile(rb"(?=.*[1-9])" + _NUMBER),
     "whole": re.compile(rb"[-+]?\d+"),
     "text": re.compile(rb"[(<].*", re.DOTALL),
@@ -28,7 +29,7 @@ SPACE = (
     "/DeviceGray|/DeviceRGB|/DeviceCMYK|/Pattern|icc|indexed|ink|inks|inks5|calgray|calrgb|lab"
     "|gray1|rgb1|cmyk1|pattern1|pattern2"
 )
-SHADING = "across|between|round|mesh"
+SHADING = "across|between|round|mesh|grid"
 _FILTER = (
     "/FlateDecode|/Fl|/LZWDecode|/LZW|/ASCII85Decode|/A85|/ASCIIHexDecode|/AHx|/RunLengthDecode|/RL"
     "|/CCITTFaxDecode|/CCF|/DCTDecode|/DCT|/JPXDecode|/JBIG2Decode"
@@ -59,7 +60,9 @@ _LISTS = {
     "box": "number number number number",
     "matrix": "number number number number number number",
     "names": "name *",
-    "pens": "numbers *",
+    "pens": "pairs *",
+    "pairs": "number *",
+    "areas": "number *",
     "ends": f"{_BOOL} {_BOOL}",
     "border": "number number number",
     "border4": "number number number numbers",
@@ -69,7 +72,7 @@ _LISTS = {
     "contents": "content *",
     "functions": f"{_FUNCTION} *",
     "modes": f"{_MODE} *",
-    "changes": "whole|name *",
+    "changes": "whole|name|/ *",
     "widths": "number|numbers *",
     "heights": "number|numbers *",
     "inner": "inside",
@@ -99,11 +102,15 @@ _NOT_DRAWN = (
 ).split()
 # A note has far more of them: who wrote it, what a click does, and values that lost_notes looks at.
 _OF_NOTE = (
-    "A AA AP Parent P Popup T TU TM NM M Contents RC Subj CreationDate IRT RT IT H Dest PA Open State"
-    " StateModel Sy FS Sound Movie Mix MK DA DS Q DV V FT Ff MaxLen Opt TI I Kids Lock SV DR BE RD CL LE L"
+    "A AA Parent P Popup TU TM NM M Contents RC Subj CreationDate IRT RT IT H Dest PA Open State"
+    " StateModel Sy FS Sound Movie Mix MK DS DV Opt TI I Kids Lock SV DR BE RD CL LE L"
     " Vertices LL LLE LLO Cap CO CP Rotate FixedPrint RichMediaContent RichMediaSettings"
     " OverlayText Repeat RO ExData 3DD 3DV 3DA 3DI 3DB"
 ).split()
+_FIELD = (
+    "FT=/Tx|/Ch|/Btn|/Sig T=text V=text|name|/|list|dict|stream|number|true|false DA=text Ff=whole"
+    " MaxLen=number Q=0|1|2"
+)
 # Private words of a program have such a sign: /PTEX.FileName, /pdftk_PageNum. No word of PDF has one.
 _PRIVATE = re.compile(rb"/[^._:]*[._:].*", re.DOTALL)
 _OF_STREAM = f"Length!=whole Filter={_FILTER}|filters DecodeParms=packing|packings|null DL=whole"
@@ -117,12 +124,12 @@ _TABLES = {
     " TrimBox=any ArtBox=any Thumb=any Tabs=any AA=any B=any Dur=any Trans=any PZ=any UserUnit=number"
     " SeparationInfo=any TemplateInstantiated=any PresSteps=any VP=any BoxColorInfo=any",
     "lists": "Font=dict XObject=dict Pattern=dict ExtGState=dict ColorSpace=dict Shading=dict"
-    " Encoding=any",
-    "content": "stream",
+    " Encoding=any Subtype=any",
+    "content": "stream BBox=any Matrix=any Resources=any Group=any FormType=any Type=any Subtype=any",
     "data": "stream Type=name Subtype=name",
     "packing": "Predictor=whole Colors=whole BitsPerComponent=whole Columns=whole EarlyChange=0|1"
     f" K=whole Rows=whole EndOfLine={_BOOL} EncodedByteAlign={_BOOL} EndOfBlock={_BOOL}"
-    f" BlackIs1={_BOOL} DamagedRowsBeforeError=whole JBIG2Globals=data ColorTransform=0|1",
+    f" BlackIs1={_BOOL} DamagedRowsBeforeError=whole Quality=any JBIG2Globals=data ColorTransform=0|1",
     # What a page draws.
     "form": "stream Type=/XObject Subtype=/Form FormType=1 BBox!=box Matrix=matrix Resources=lists"
     " Group=group Ref=any",
@@ -137,7 +144,7 @@ _TABLES = {
     "letter": "stream",
     "state": "Type=/ExtGState LW=number LC=0|1|2 LJ=0|1|2 ML=number D=dash"
     f" CA=number ca=number AIS={_BOOL} TK={_BOOL} BM={_MODE}|modes SMask=/None|cover"
-    f" TR=/Identity|{_FUNCTION} TR2=/Identity|/Default|{_FUNCTION} OP={_BOOL} op={_BOOL} OPM=0|1"
+    f" TR=/Identity|{_FUNCTION}|functions TR2=/Identity|/Default|{_FUNCTION}|functions OP={_BOOL} op={_BOOL} OPM=0|1"
     " BG=any BG2=any UCR=any UCR2=any HT=any FL=any SM=any SA=any",
     "cover": f"Type=/Mask S!=/Luminosity|/Alpha G!=stream BC=numbers TR=/Identity|{_FUNCTION}",
     # Fonts.
@@ -149,38 +156,44 @@ _TABLES = {
     "composed": f"Type=/Font Subtype!=/Type0 BaseFont!=name Encoding!={_MAP}|map"
     " DescendantFonts!=inner",
     "inside": "Type=/Font Subtype!=/CIDFontType0|/CIDFontType2 BaseFont!=name CIDSystemInfo!=system"
-    " FontDescriptor!=look DW=number W=widths DW2=two W2=heights CIDToGIDMap=/Identity|data",
-    "look": "Type=/FontDescriptor FontName=name Flags!=whole FontBBox=four ItalicAngle=number"
+    " FontDescriptor!=look DW=number W=widths DW2=two W2=heights CIDToGIDMap=/Identity|data"
+    " FontInfo=any",
+    "look": "Type=/FontDescriptor FontName=any Flags!=whole FontBBox=four ItalicAngle=number"
     " Ascent=number Descent=number CapHeight=number XHeight=number StemV=number StemH=number"
     " AvgWidth=number MaxWidth=number MissingWidth=number Leading=number FontFile=data FontFile2=data"
     " FontFile3=data FontFamily=any FontStretch=any FontWeight=any CharSet=any CIDSet=any Style=any"
-    " FD=any",
+    " FD=any Subtype=any BaseFont=any FontMatrix=any AverageWidth=any MxWidth=any",
     "letters": "Type=/Encoding BaseEncoding=/WinAnsiEncoding|/MacRomanEncoding|/MacExpertEncoding"
     "|/StandardEncoding Differences=changes",
     "map": "stream Type=/CMap CMapName=name CIDSystemInfo=system WMode=0|1",
     "system": "Registry!=text Ordering!=text Supplement!=whole",
     # Colours.
-    "profile": f"stream N!=1|3|4 Alternate={SPACE} Range=numbers",
+    "profile": f"stream N!=1|3|4 Alternate={SPACE} Range=pairs",
     "measured": "WhitePoint!=three BlackPoint=three Gamma=number|three Matrix=numbers Range=four",
-    "sampled": "stream Type=/Function FunctionType!=0 Domain!=numbers Range!=numbers Size!=numbers"
+    "sampled": "stream Type=/Function FunctionType!=0 Domain!=pairs Range!=pairs Size!=numbers"
     " BitsPerSample!=1|2|4|8|12|16|24|32 Order=1|3 Encode=numbers Decode=numbers",
-    "power": "Type=/Function FunctionType!=2 Domain!=two N!=number C0=numbers C1=numbers Range=numbers",
+    "power": "Type=/Function FunctionType!=2 Domain!=two N!=here C0!=numbers C1!=numbers Range=pairs",
     "joined": "Type=/Function FunctionType!=3 Domain!=two Functions!=functions Bounds!=numbers Encode!=numbers"
-    " Range=numbers",
-    "program": "stream Type=/Function FunctionType!=4 Domain!=numbers Range!=numbers",
+    " Range=pairs",
+    "program": "stream Type=/Function FunctionType!=4 Domain!=pairs Range!=pairs",
     "across": f"Type=/Shading ShadingType!=1 ColorSpace!={SPACE} Function!={_FUNCTION}|functions Domain=four"
     f" Matrix=matrix BBox=box Background=numbers AntiAlias={_BOOL}",
     "between": f"Type=/Shading ShadingType!=2 ColorSpace!={SPACE} Coords!=four Function!={_FUNCTION}|functions"
     f" Domain=two Extend=ends BBox=box Background=numbers AntiAlias={_BOOL}",
     "round": f"Type=/Shading ShadingType!=3 ColorSpace!={SPACE} Coords!=six Function!={_FUNCTION}|functions"
     f" Domain=two Extend=ends BBox=box Background=numbers AntiAlias={_BOOL}",
-    "mesh": f"stream Type=/Shading ShadingType!=4|5|6|7 ColorSpace!={SPACE} BitsPerCoordinate!=whole"
-    " BitsPerComponent!=whole BitsPerFlag=whole VerticesPerRow=whole Decode!=numbers"
+    "mesh": f"stream Type=/Shading ShadingType!=4|6|7 BitsPerFlag!=2|4|8 ColorSpace!={SPACE} BitsPerCoordinate!=whole"
+    " BitsPerComponent!=whole Decode!=pairs"
+    f" Function={_FUNCTION}|functions BBox=box Background=numbers AntiAlias={_BOOL}",
+    "grid": f"stream Type=/Shading ShadingType!=5 VerticesPerRow!=whole ColorSpace!={SPACE}"
+    " BitsPerCoordinate!=whole BitsPerComponent!=whole Decode!=pairs"
     f" Function={_FUNCTION}|functions BBox=box Background=numbers AntiAlias={_BOOL}",
     "note": "Type=/Annot Subtype!=name Rect=four F=whole AS=name C=numbers IC=numbers CA=number"
     f" ca=number BM={_MODE} BS=line Border=border|border4 InkList=pens"
-    " QuadPoints=numbers "
+    f" QuadPoints=areas AP=dict {_FIELD} "
     + " ".join(f"{one}=any" for one in _OF_NOTE),
+    # A list above a field. It can hold the words of the field.
+    "field": f"{_FIELD} " + " ".join(f"{one}=any" for one in _OF_NOTE),
     "line": "Type=/Border W=number S=name D=numbers",
 }
 
@@ -206,7 +219,57 @@ def _table(text: str) -> _Table:
 _ROWS = {name: _table(text) for name, text in _TABLES.items()}
 # These say which table counts. So the others are not for this value.
 _KINDS = (b"/Subtype", b"/PatternType", b"/ShadingType", b"/FunctionType")
-_ORDERS = {"widths": re.compile("(nl|nnn)*"), "heights": re.compile("(nl|nnnnn)*")}
+_ORDERS = {
+    "widths": re.compile("(nl|nnn)*"),
+    "heights": re.compile("(nl|nnnnn)*"),
+    "changes": re.compile("(na+)*"),
+}
+# Two limits, or the two numbers of a place. An area has four places.
+_PARTS = {"pairs": 2, "areas": 8}
+_COLOURS = {
+    b"/DeviceGray": 1,
+    b"/CalGray": 1,
+    b"/Indexed": 1,
+    b"/Separation": 1,
+    b"/DeviceRGB": 3,
+    b"/CalRGB": 3,
+    b"/Lab": 3,
+    b"/DeviceCMYK": 4,
+}
+
+
+def colours(copy: PdfCopy, space: Value) -> int:
+    """How many numbers a colour of this kind has."""
+    parts = copy.items(space) or [None]
+    kind = copy.get(parts[0])
+    if kind == b"/ICCBased" and len(parts) > 1:
+        return copy.number(copy.words(parts[1]).get(b"/N"))
+    if kind == b"/DeviceN" and len(parts) > 1:
+        return len(copy.items(parts[1]))
+    if not isinstance(kind, bytes) or kind not in _COLOURS:
+        raise Broken
+    return _COLOURS[kind]
+
+
+def _inputs(copy: PdfCopy, function: Value) -> int:
+    return len(copy.items(copy.words(function).get(b"/Domain")))
+
+
+def _outputs(copy: PdfCopy, function: Value) -> int:
+    """How many numbers a function gives, or several functions together."""
+    found = copy.get(function)
+    if isinstance(found, list):
+        return sum(_outputs(copy, one) for one in found)
+    for _ in range(_MAX_JOINED):
+        words = copy.words(function)
+        if b"/Functions" not in words:
+            break
+        function = (copy.items(words[b"/Functions"]) or [None])[0]
+    size = len(copy.items(words.get(b"/C0") or words.get(b"/Range")))
+    return size if b"/C0" in words else size // 2
+
+
+_MAX_JOINED = 9
 
 
 def check(copy: PdfCopy, value: Value, shape: str) -> list[Ref]:
@@ -235,7 +298,7 @@ def _inside(copy: PdfCopy, value: Value, shape: str) -> list[tuple[Value, str]]:
     for name in shape.split("|"):
         if isinstance(found, bytes):
             # PDFium does not follow each reference to a name. So a name stands in its place.
-            is_odd = found[:1] == b"/" and isinstance(value, Ref)
+            is_odd = isinstance(value, Ref) and (found[:1] == b"/" or name == "here")
             good = _PLAIN[name].fullmatch(found) if name in _PLAIN else name.encode() == found
             if good and not is_odd:
                 return []
@@ -266,7 +329,8 @@ def _in_list(copy: PdfCopy, items: list[Value], name: str) -> list[tuple[Value, 
     if first[:1] == "/" and copy.get(items[0]) != first.encode():
         return None
     if name in _ORDERS:
-        kinds = ("l" if isinstance(copy.get(one), list) else "n" for one in items)
+        found = map(copy.get, items)
+        kinds = ("l" if isinstance(one, list) else "a" if one[:1] == b"/" else "n" for one in found)
         if not _ORDERS[name].fullmatch("".join(kinds)):
             raise Broken
     if name in ("box", "matrix"):
@@ -274,7 +338,11 @@ def _in_list(copy: PdfCopy, items: list[Value], name: str) -> list[tuple[Value, 
         # PDFium draws nothing in a place without a size.
         if (a - c) * (b - d) == 0 if name == "box" else a * d == b * c:
             raise Broken
-    if name == "changes" and items and copy.get(items[0])[:1] == b"/":
+    if name in _PARTS and (not items or len(items) % _PARTS[name]):
+        raise Broken
+    if name.startswith("ink") and colours(copy, items[2]) != _outputs(copy, items[3]):
+        raise Broken
+    if name.startswith("inks") and 2 * len(copy.items(items[1])) != _inputs(copy, items[3]):
         raise Broken
     return list(zip(items, shapes, strict=True))
 
@@ -289,6 +357,15 @@ def _in_table(
         if rows[kind] != "name" and said not in rows[kind].encode().split(b"|"):
             return None
     sizes = {key: len(copy.items(words[key])) for key in _SAME_SIZE.get(name, ()) if key in words}
+    if b"/ColorSpace" in words and b"/ShadingType" in words:
+        many = colours(copy, words[b"/ColorSpace"])
+        function = words.get(b"/Function")
+        if function is not None and _outputs(copy, function) != many:
+            raise Broken
+        # Two places and each colour have their limits.
+        limits = 6 if function is not None else 4 + 2 * many
+        if b"/Decode" in words and len(copy.items(words[b"/Decode"])) != limits:
+            raise Broken
     strange = {key for key in words.keys() - rows.keys() if not _PRIVATE.fullmatch(key)}
     if strange or needed - words.keys() or _is_uneven(name, sizes):
         raise Broken
