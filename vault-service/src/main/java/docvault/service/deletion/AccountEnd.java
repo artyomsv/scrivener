@@ -99,7 +99,7 @@ class AccountEnd {
         }
         long now = clock.nanoTime();
         Long since = goneSince.putIfAbsent(task.id(), now);
-        return since == null || now - since < OLD_TOKENS.toNanos();
+        return since == null || now - since < 0;
     }
 
     /**
@@ -123,7 +123,9 @@ class AccountEnd {
      */
     private void deleteLogin(DeletionTask task) {
         Optional<DeletionTask> ready =
-                sql.asKnownUser(task, tx -> steps.atRows(tx, task.id())).map(DeletionTask::new);
+                sql.asKnownUser(task, tx -> steps.atRows(tx, task.id()))
+                        .map(DeletionTask::new)
+                        .or(() -> Optional.of(task));
         if (ready.isPresent()) {
             askKeycloak(ready.get());
             if (sql.asKnownUser(task, tx -> deleteUser(tx, task.id()))) {

@@ -46,7 +46,9 @@ record DeleteListEntry(DeletionTask task, Instant at) {
         task.vault().ifPresent(vault -> entry.put("vaultId", vault.value().toString()));
         entry.put("targetType", task.target().name());
         if (task.target() == DeletionTarget.ACCOUNT) {
-            entry.put("sub", task.sub());
+            if (task.vault().isEmpty()) {
+                entry.put("sub", task.sub());
+            }
         } else {
             entry.put("targetId", task.targetId().toString());
         }

@@ -46,7 +46,7 @@ class MyState {
     Optional<Me> of(Login login) {
         Optional<Users.Stored> stored = users.readOrCreate();
         if (stored.isEmpty()) {
-            LoginCookies.delete(request.getCurrent());
+            return Optional.empty();
         }
         return stored.map(user -> of(login, user));
     }
