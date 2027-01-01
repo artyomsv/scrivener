@@ -33,8 +33,7 @@ public class IdempotencyDao {
              WHERE sub = current_setting('docvault.sub') AND key_hash = ?
             """;
 
-    private static final String DELETE_MINE =
-            "DELETE FROM vault.idempotency_key";
+    private static final String DELETE_MINE = "DELETE FROM vault.idempotency_key";
 
     /** The worker role sees only these three columns. */
     private static final String DELETE_EXPIRED =
