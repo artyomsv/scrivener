@@ -80,9 +80,8 @@ class OverviewLessTest {
         assertNoTotal(
                 1, course().francs("amount", "0.00").francs("paid_by_others", "0.01").build());
         assertNoTotal(1, premiums("false").francs("premium_reduction", "0.01").build());
-        // The premium has it already, so nothing comes off twice.
-        assertTotal(
-                "insurance", "0.02", premiums("true").francs("premium_reduction", "0.01").build());
+        // Nothing comes off here, but the paper can hold two premiums.
+        assertNoTotal(1, premiums("true").francs("premium_reduction", "0.01").build());
     }
 
     /** One insurer can show the same reduction beside the health and the accident premium. */
@@ -120,8 +119,8 @@ class OverviewLessTest {
     @Test
     void aPaperThatSpeaksOfAReductionNeedsItsAmount() {
         assertNoTotal(1, premiumWithout("false"));
-        assertNoTotal(2, unchecked(premiumWithout("false"), "reduction_included"));
-        assertNoTotal(2, unchecked(premiumWithout("true"), "reduction_included"));
+        assertNoTotal(1, unchecked(premiumWithout("false"), "reduction_included"));
+        assertNoTotal(1, unchecked(premiumWithout("true"), "reduction_included"));
         assertTotal("insurance", "0.02", premiumWithout("true"));
     }
 
@@ -133,22 +132,22 @@ class OverviewLessTest {
         assertNoTotal(1, unchecked(premiums("false").build(), "reduction_included"));
     }
 
-    /** A paper without a reduction does not have to say anything about it. */
+    /** One amount that nobody checked keeps the whole paper out of the sum. */
     @Test
-    void onePremiumDoesNotWaitForTheOther() {
+    void onePremiumWaitsForTheOther() {
         DocumentFact paper =
                 new TestPaper("1", "health_premiums", TestYear.PRIMARY)
                         .francs("premiums_health", "0.02")
                         .francs("premiums_accident", "0.01")
                         .build();
-        Overview found = overview(unchecked(paper, "premiums_accident"));
 
-        assertEquals(Map.of("insurance", new BigDecimal("0.02")), totals(found));
-        assertEquals(1, found.uncheckedValues());
+        assertTotal("insurance", "0.03", paper);
+        assertNoTotal(1, unchecked(paper, "premiums_accident"));
     }
 
+    /** Nobody read a premium on the first paper, and one can be there. */
     @Test
-    void aReductionOnItsOwnPaperComesOffTheSum() {
+    void aReductionWithoutAPremiumIsOpen() {
         DocumentFact reduction =
                 new TestPaper("reduction", "health_premiums", TestYear.PRIMARY)
                         .francs("premium_reduction", "0.01")
@@ -159,22 +158,11 @@ class OverviewLessTest {
                         .francs("premiums_health", "0.02")
                         .build();
 
+        assertNoTotal(1, reduction);
         Overview found = overview(reduction, premium);
-        assertEquals(Map.of("insurance", new BigDecimal("0.01")), totals(found));
-        // Nobody read a premium on the first paper, and one can be there.
+        assertEquals(Map.of("insurance", new BigDecimal("0.02")), totals(found));
         assertEquals(1, found.uncheckedValues());
-    }
-
-    @Test
-    void aSectionBelow0IsOpen() {
-        DocumentFact paper =
-                new TestPaper("1", "health_premiums", TestYear.PRIMARY)
-                        .francs("premium_reduction", "0.01")
-                        .word("reduction_included", ValueType.YES_NO, "false")
-                        .build();
-
-        assertNoTotal(1, paper);
-        assertEquals(1, section(overview(paper), "insurance").valueIds().size());
+        assertEquals(2, section(found, "insurance").valueIds().size());
     }
 
     /** The employer can have taken the same purchase from the salary. */

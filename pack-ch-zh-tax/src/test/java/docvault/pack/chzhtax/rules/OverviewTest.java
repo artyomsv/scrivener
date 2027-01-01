@@ -90,9 +90,11 @@ class OverviewTest {
         DocumentFact paper =
                 new TestPaper("1", "debt_statement", TestYear.PRIMARY)
                         .francs("debt", "0.00")
+                        .francs("interest", "0.00")
                         .build();
 
-        assertEquals(Map.of("debts", new BigDecimal("0.00")), totals(overview(paper)));
+        BigDecimal zero = new BigDecimal("0.00");
+        assertEquals(Map.of("debts", zero, "debt_interest", zero), totals(overview(paper)));
     }
 
     @Test

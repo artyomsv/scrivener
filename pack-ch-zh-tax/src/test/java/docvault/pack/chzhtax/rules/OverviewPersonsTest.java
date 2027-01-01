@@ -13,6 +13,7 @@ import docvault.pack.api.ValueFact;
 import docvault.pack.api.ValueState;
 import docvault.pack.api.ValueType;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,7 +33,7 @@ class OverviewPersonsTest {
                         .francs("premium_reduction", "0.01")
                         .francs("premium_reduction", "0.01", PARTNER);
         assertOpen(paper);
-        assertTotal("insurance", "0.02", 0, paper.francs("premiums_health", "0.02", PARTNER));
+        assertTotal("insurance", "0.02", paper.francs("premiums_health", "0.02", PARTNER));
     }
 
     /** "No" says that there is a reduction. 0 is a valid answer for one of the two. */
@@ -44,19 +45,46 @@ class OverviewPersonsTest {
                         .francs("premiums_health", "0.02", PARTNER)
                         .francs("premium_reduction", "0.01");
         assertOpen(paper);
-        assertTotal("insurance", "0.03", 0, paper.francs("premium_reduction", "0.00", PARTNER));
+        assertTotal("insurance", "0.03", paper.francs("premium_reduction", "0.00", PARTNER));
     }
 
-    /** The premium has the reduction already, so the other premium counts. */
+    /** The premium has the reduction already, and still one premium was not read. */
     @Test
-    void aMissingPremiumIsCountedAlsoIfNothingComesOff() {
+    void aMissingPremiumIsOpenAlsoIfNothingComesOff() {
         TestPaper paper =
                 premiums("true")
                         .francs("premiums_health", "0.02")
                         .francs("premium_reduction", "0.01")
                         .francs("premium_reduction", "0.01", PARTNER);
-        assertTotal("insurance", "0.02", 1, paper);
-        assertTotal("insurance", "0.03", 0, paper.francs("premiums_health", "0.01", PARTNER));
+        assertOpen(paper);
+        assertTotal("insurance", "0.03", paper.francs("premiums_health", "0.01", PARTNER));
+    }
+
+    /** Else the rest below 0 of one person makes the amount of the other one smaller. */
+    @Test
+    void aRestBelow0OfOnePersonIsOpen() {
+        for (String refund : List.of("0.01", "0.02")) {
+            boolean isRight = refund.equals("0.01");
+            for (TestPaper paper :
+                    List.of(
+                            two(bill(), "amount_total", "amount_reimbursed", refund),
+                            two(
+                                    new TestPaper("1", "education_cost", PRIMARY),
+                                    "amount",
+                                    "paid_by_others",
+                                    refund),
+                            two(
+                                    premiums("false"),
+                                    "premiums_health",
+                                    "premium_reduction",
+                                    refund))) {
+                Overview found = overview(paper.build());
+                assertEquals(
+                        isRight ? List.of(new BigDecimal("0.05")) : List.of(),
+                        List.copyOf(totals(found).values()));
+                assertEquals(isRight ? 0 : 1, found.uncheckedValues());
+            }
+        }
     }
 
     @Test
@@ -66,7 +94,7 @@ class OverviewPersonsTest {
                         .francs("amount_reimbursed", "0.01")
                         .francs("amount_reimbursed", "0.01", PARTNER);
         assertOpen(paper);
-        assertTotal("deduction_health", "0.04", 0, paper.francs("amount_total", "0.01", PARTNER));
+        assertTotal("deduction_health", "0.04", paper.francs("amount_total", "0.01", PARTNER));
     }
 
     /** Two refunds are enough for two persons only if each has one. */
@@ -78,8 +106,8 @@ class OverviewPersonsTest {
                         .francs("amount_reimbursed", "0.00")
                         .francs("amount_reimbursed", "0.01");
         assertOpen(paper);
-        assertTotal(
-                "deduction_health", "0.03", 0, paper.francs("amount_reimbursed", "0.00", PARTNER));
+        // One person has two refunds, and nobody knows if one of them is the sum.
+        assertOpen(paper.francs("amount_reimbursed", "0.00", PARTNER));
     }
 
     @Test
@@ -90,19 +118,17 @@ class OverviewPersonsTest {
                         .francs("paid_by_others", "0.00")
                         .francs("paid_by_others", "0.01", PARTNER);
         assertOpen(paper);
-        assertTotal("deduction_other", "0.03", 0, paper.francs("amount", "0.02", PARTNER));
+        assertTotal("deduction_other", "0.03", paper.francs("amount", "0.02", PARTNER));
     }
 
-    /** Nothing comes off here, so the amounts that were read count. */
     @Test
-    void aMissingOwnShareOfOnePersonIsCounted() {
+    void aMissingOwnShareOfOnePersonIsOpen() {
         TestPaper paper =
                 new TestPaper("1", "health_costs_overview", PRIMARY)
                         .francs("own_share_total", "0.02")
                         .francs("not_covered", "0.01", PARTNER);
-        assertTotal("deduction_health", "0.03", 1, paper);
-        assertTotal(
-                "deduction_health", "0.04", 0, paper.francs("own_share_total", "0.01", PARTNER));
+        assertOpen(paper);
+        assertTotal("deduction_health", "0.04", paper.francs("own_share_total", "0.01", PARTNER));
     }
 
     /** Two numbers that nobody could read say nothing about the bills of two persons. */
@@ -143,11 +169,18 @@ class OverviewPersonsTest {
         assertEquals(1, found.uncheckedValues());
     }
 
-    private static void assertTotal(
-            String section, String amount, int uncheckedValues, TestPaper paper) {
+    private static void assertTotal(String section, String amount, TestPaper paper) {
         Overview found = overview(paper.build());
         assertEquals(Map.of(section, new BigDecimal(amount)), totals(found));
-        assertEquals(uncheckedValues, found.uncheckedValues());
+        assertEquals(0, found.uncheckedValues());
+    }
+
+    /** 0.05 and 0.00 for the first person, 0.01 and this amount for the second one. */
+    private static TestPaper two(TestPaper paper, String field, String less, String amount) {
+        return paper.francs(field, "0.05")
+                .francs(less, "0.00")
+                .francs(field, "0.01", PARTNER)
+                .francs(less, amount, PARTNER);
     }
 
     private static TestPaper premiums(String included) {

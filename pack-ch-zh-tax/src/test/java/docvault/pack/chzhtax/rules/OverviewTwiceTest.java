@@ -72,8 +72,9 @@ class OverviewTwiceTest {
         DocumentFact withDebts =
                 statement.francs("debt_total", "0.01").francs("debt_interest", "0.01").build();
         Overview found = overview(loan, withDebts);
-        assertEquals(List.of(), debts(found));
-        assertEquals(4, found.uncheckedValues());
+        assertEquals(Map.of(), totals(found));
+        // Two sections of the loan, and four of the statement
+        assertEquals(6, found.uncheckedValues());
     }
 
     /** Only checked numbers can say it, because a wrong reading must not hide a double paper. */
@@ -159,20 +160,24 @@ class OverviewTwiceTest {
         }
     }
 
-    /** The certificate of the year can hold the bill for the accident premium. */
+    /** The certificate of the year can hold the bill, whatever premium was read of it. */
     @Test
-    void anAccidentPremiumOnTwoTypesOfPapersIsOpen() {
+    void aBillAndTheCertificateOfOneInsurerAreOpen() {
         DocumentFact bill = bill("1", "TEST-1");
         for (String field : List.of("premiums_accident", "premiums_health")) {
-            boolean isTwice = field.equals("premiums_accident");
-            DocumentFact year =
-                    paper("2", "health_premiums", field, "TEST insurer", TestYear.PRIMARY);
+            Overview found =
+                    overview(
+                            bill,
+                            paper("2", "health_premiums", field, "TEST insurer", TestYear.PARTNER));
+            assertEquals(Map.of(), totals(found));
+            assertEquals(2, found.uncheckedValues());
 
-            Overview found = overview(bill, year);
-            assertEquals(
-                    isTwice ? Map.of() : Map.of("insurance", new BigDecimal("0.02")),
-                    totals(found));
-            assertEquals(isTwice ? 2 : 0, found.uncheckedValues());
+            Overview two =
+                    overview(
+                            bill,
+                            paper("2", "health_premiums", field, "TEST bbb", TestYear.PRIMARY));
+            assertEquals(Map.of("insurance", new BigDecimal("0.02")), totals(two));
+            assertEquals(0, two.uncheckedValues());
         }
     }
 
@@ -229,10 +234,6 @@ class OverviewTwiceTest {
     private static Overview in1970(DocumentFact... papers) {
         return OverviewRules.of(
                 new YearFacts(1970, TestYear.couple().facts().persons(), List.of(papers)));
-    }
-
-    private static List<String> debts(Overview found) {
-        return totals(found).keySet().stream().filter(id -> id.startsWith("debt")).toList();
     }
 
     private static DocumentFact taxStatement(String issuer) {

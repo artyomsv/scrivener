@@ -63,16 +63,24 @@ class OverviewMissingTest {
 
     @Test
     void oneOfTwoAmountsIsNotEnoughWhereThePaperMustHaveBoth() {
-        assertTotal("deduction_health", 1, paper("health_costs_overview", "not_covered"));
-        assertTotal("deduction_health", 0, paper("health_costs_overview", "own_share_total"));
-        assertTotal("deduction_provision", 0, paper("pillar3a_certificate", "paid_purchase"));
-        assertTotal("insurance", 0, paper("health_premiums", "premiums_accident"));
+        Overview open = overview(paper("health_costs_overview", "not_covered").build());
+        assertEquals(Map.of(), totals(open));
+        assertEquals(1, open.uncheckedValues());
+        assertTotal("deduction_health", paper("health_costs_overview", "own_share_total"));
+        assertTotal("deduction_provision", paper("pillar3a_certificate", "paid_purchase"));
+        assertTotal("insurance", paper("health_premiums", "premiums_accident"));
+    }
+
+    /** The whole paper waits, so each of its sections counts one. */
+    @Test
+    void aTaxStatementWaitsForEachOfItsTotals() {
 
         TestPaper statement = paper("bank_tax_statement", "tax_value_total");
-        assertEquals(1, overview(statement.build()).uncheckedValues());
-        assertEquals(1, overview(statement.francs("income_b", "0.01").build()).uncheckedValues());
+        assertEquals(2, overview(statement.build()).uncheckedValues());
+        assertEquals(2, overview(statement.francs("income_b", "0.01").build()).uncheckedValues());
         // Now only the claim is missing: the tax is on the income of column A.
-        assertEquals(1, overview(statement.francs("income_a", "0.01").build()).uncheckedValues());
+        assertEquals(Map.of(), totals(overview(statement.build())));
+        assertEquals(3, overview(statement.francs("income_a", "0.01").build()).uncheckedValues());
         assertEquals(
                 0,
                 overview(statement.francs("withholding_claim", "0.00").build()).uncheckedValues());
@@ -80,14 +88,15 @@ class OverviewMissingTest {
 
     @Test
     void aDebtWithoutItsInterestIsCounted() {
-        assertEquals(1, overview(paper("debt_statement", "debt").build()).uncheckedValues());
+        assertEquals(2, overview(paper("debt_statement", "debt").build()).uncheckedValues());
 
         TestPaper statement =
                 paper("bank_tax_statement", "debt_total")
                         .francs("tax_value_total", "0.00")
                         .francs("income_a", "0.00")
                         .francs("income_b", "0.00");
-        assertEquals(1, overview(statement.build()).uncheckedValues());
+        // Income, assets, debts and their interest
+        assertEquals(4, overview(statement.build()).uncheckedValues());
         assertEquals(
                 0, overview(statement.francs("debt_interest", "0.00").build()).uncheckedValues());
     }
@@ -107,10 +116,10 @@ class OverviewMissingTest {
         assertEquals(0, overview(listed, withTheSalary).uncheckedValues());
     }
 
-    private static void assertTotal(String section, int count, TestPaper paper) {
+    private static void assertTotal(String section, TestPaper paper) {
         Overview found = overview(paper.build());
         assertEquals(Map.of(section, new BigDecimal("0.01")), totals(found));
-        assertEquals(count, found.uncheckedValues());
+        assertEquals(0, found.uncheckedValues());
     }
 
     private static TestPaper paper(String type, String field) {

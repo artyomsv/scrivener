@@ -74,14 +74,16 @@ class OverviewDoubtTest {
     /** The return of the parents has the assets of a child under age, and not of an older one. */
     @ParameterizedTest
     @CsvSource({
-        "bank_interest_statement, tax_value, assets",
-        "debt_statement, debt, debts",
-        "childcare_statement, costs_total, deduction_children",
-        "insurance_premium, amount, insurance",
-        "health_costs_overview, own_share_total, deduction_health",
+        "bank_interest_statement, tax_value, assets, interest_gross",
+        "debt_statement, debt, debts, interest",
+        "childcare_statement, costs_total, deduction_children, meals_part",
+        "insurance_premium, amount, insurance, TEST-other",
+        "health_costs_overview, own_share_total, deduction_health, not_covered",
     })
-    void thePapersOfAChildCountAsLongAsItIsUnderAge(String type, String field, String section) {
-        DocumentFact paper = amount("1", type, field, CHILD);
+    void thePapersOfAChildCountAsLongAsItIsUnderAge(
+            String type, String field, String section, String other) {
+        DocumentFact paper =
+                new TestPaper("1", type, CHILD).francs(field, "0.01").francs(other, "0.00").build();
 
         assertEquals(CENT, totals(family(YOUNG, paper)).get(section));
         assertEquals(Map.of(), totals(family(ADULT, paper)));

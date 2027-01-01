@@ -75,9 +75,7 @@ class OverviewChildTest {
                 nursery("1", CHILD)
                         .francs("costs_total", "0.01")
                         .francs("meals_part", "0.01", SECOND);
-        Overview found = family(paper.build());
-        assertEquals(Map.of("deduction_children", new BigDecimal("0.01")), totals(found));
-        assertEquals(1, found.uncheckedValues());
+        assertOpen(1, paper.build());
 
         assertCounted(
                 "deduction_children", "0.02", paper.francs("costs_total", "0.01", SECOND).build());

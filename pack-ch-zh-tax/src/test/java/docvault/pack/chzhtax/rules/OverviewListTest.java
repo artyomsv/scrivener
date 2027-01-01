@@ -2,7 +2,6 @@ package docvault.pack.chzhtax.rules;
 
 import static docvault.pack.chzhtax.rules.OverviewPapers.overview;
 import static docvault.pack.chzhtax.rules.OverviewPapers.totals;
-import static docvault.pack.chzhtax.rules.OverviewPapers.unchecked;
 import static docvault.pack.chzhtax.rules.TestYear.PARTNER;
 import static docvault.pack.chzhtax.rules.TestYear.PRIMARY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,6 +10,7 @@ import docvault.arch.Covers;
 import docvault.pack.api.DocumentFact;
 import docvault.pack.api.Overview;
 import docvault.pack.api.ValueType;
+import docvault.pack.api.YearFacts;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -71,151 +71,33 @@ class OverviewListTest {
                         .francs("income_b", "0.00")
                         .build();
 
-        assertEquals(List.of("income_assets"), List.copyOf(totals(overview(paper)).keySet()));
-        assertEquals(1, overview(paper).uncheckedValues());
+        assertEquals(Map.of(), totals(overview(paper)));
+        // Income and assets
+        assertEquals(2, overview(paper).uncheckedValues());
     }
 
-    /** The account without a number can be each account of the bank. */
+    /** The certificate of the year has another date than the receipt. */
     @Test
-    void aPaperWithAnAccountWithoutItsNumberIsOpenBesideAnother() {
-        DocumentFact other = account("2", PRIMARY, "TEST-2");
-        TestPaper withRows = new TestPaper("1", "bank_interest_statement", PRIMARY).issuer(BANK);
-        number(withRows.row(1), "TEST-1")
-                .francs("tax_value", "0.01")
-                .francs("interest_gross", "0.00");
-        withRows.row(2).francs("tax_value", "0.02").francs("interest_gross", "0.00");
-        TestPaper withoutRows = new TestPaper("1", "bank_interest_statement", PRIMARY).issuer(BANK);
-        number(withoutRows, "TEST-1")
-                .francs("tax_value", "0.01")
-                .francs("tax_value", "0.02")
-                .francs("interest_gross", "0.00")
-                .francs("interest_gross", "0.00");
-
-        for (TestPaper paper : List.of(withRows, withoutRows)) {
-            assertEquals(new BigDecimal("0.03"), totals(overview(paper.build())).get("assets"));
-            Overview open = overview(paper.build(), other);
-            assertEquals(null, totals(open).get("assets"));
-            assertEquals(2, open.uncheckedValues());
-
-            Overview read = overview(number(paper, "TEST-3").build(), other);
-            assertEquals(new BigDecimal("0.04"), totals(read).get("assets"));
-            assertEquals(0, read.uncheckedValues());
-        }
-    }
-
-    /** Else the sum would be too low in silence. */
-    @Test
-    void anAccountWithoutItsAmountIsCounted() {
-        TestPaper paper = new TestPaper("1", "bank_interest_statement", PRIMARY);
-        paper.row(1).francs("tax_value", "0.01").francs("interest_gross", "0.00");
-        paper.row(2).francs("interest_gross", "0.00");
-        assertOneMissing("assets", "0.01", paper);
-        assertEquals(0, overview(paper.francs("tax_value", "0.00").build()).uncheckedValues());
-
-        // The tax of 35% is missing beside the interest of this row.
-        paper.row(3).francs("tax_value", "0.00").francs("interest_gross", "0.01");
-        assertEquals(1, overview(paper.build()).uncheckedValues());
+    void twoDatesProveNoSecondDonation() {
+        DocumentFact first = donation("1", "1970-01-01");
+        Overview found = OverviewRules.of(in1970(first, donation("2", "1970-12-31")));
+        assertEquals(Map.of(), totals(found));
+        assertEquals(2, found.uncheckedValues());
         assertEquals(
-                0, overview(paper.francs("withholding_tax", "0.00").build()).uncheckedValues());
+                Map.of("deduction_other", new BigDecimal("0.01")),
+                totals(OverviewRules.of(in1970(first))));
     }
 
-    @Test
-    void anAccountWithOnlyItsNumberIsCounted() {
-        TestPaper withRows = new TestPaper("1", "bank_interest_statement", PRIMARY);
-        number(withRows.row(1), "TEST-1")
-                .francs("tax_value", "0.01")
-                .francs("interest_gross", "0.00");
-        TestPaper withoutRows = new TestPaper("1", "bank_interest_statement", PRIMARY);
-        number(withoutRows, "TEST-1").francs("tax_value", "0.01").francs("interest_gross", "0.00");
-        withRows.row(2);
-
-        for (TestPaper paper : List.of(withRows, withoutRows)) {
-            assertEquals(0, overview(paper.build()).uncheckedValues());
-            // Its balance and its interest
-            Overview found = overview(number(paper, "TEST-2").build());
-            assertEquals(new BigDecimal("0.01"), totals(found).get("assets"));
-            assertEquals(2, found.uncheckedValues());
-        }
+    private static YearFacts in1970(DocumentFact... papers) {
+        return new YearFacts(1970, TestYear.couple().facts().persons(), List.of(papers));
     }
 
-    @Test
-    void aDebtOrAnInsuranceWithoutItsAmountIsCounted() {
-        TestPaper loans = new TestPaper("1", "debt_statement", PRIMARY);
-        loans.row(1).francs("debt", "0.01").francs("interest", "0.01");
-        loans.row(2).francs("debt", "0.02");
-        assertOneMissing("debts", "0.03", loans);
-        loans.francs("interest", "0.00");
-        loans.row(3).francs("interest", "0.00");
-        assertOneMissing("debts", "0.03", loans);
-
-        TestPaper policies = new TestPaper("1", "life_insurance_value", PRIMARY);
-        policies.row(1).francs("tax_value", "0.01");
-        policies.row(2).word("start_year", ValueType.YEAR, "1970");
-        assertOneMissing("assets", "0.01", policies);
-    }
-
-    @Test
-    void twoAccountsOnOnePaperCountBoth() {
-        DocumentFact paper =
-                new TestPaper("1", "bank_interest_statement", PRIMARY)
-                        .francs("tax_value", "0.01")
-                        .francs("tax_value", "0.02")
-                        .francs("interest_gross", "0.00")
-                        .francs("interest_gross", "0.00")
-                        .build();
-
-        assertEquals(new BigDecimal("0.03"), totals(overview(paper)).get("assets"));
-        assertEquals(0, overview(paper).uncheckedValues());
-    }
-
-    /** A total beside its parts has no number of its own. */
-    @Test
-    void aTotalBesideItsPartsIsOpen() {
-        TestPaper loans = new TestPaper("1", "debt_statement", PRIMARY);
-        loans.row(1).francs("debt", "0.01").francs("interest", "0.00");
-        loans.row(2).francs("debt", "0.02").francs("interest", "0.00");
-        assertEquals(new BigDecimal("0.03"), totals(overview(loans.build())).get("debts"));
-        loans.row(3).francs("debt", "0.03").francs("interest", "0.00");
-        assertEquals(null, totals(overview(loans.build())).get("debts"));
-        assertEquals(1, overview(loans.build()).uncheckedValues());
-    }
-
-    /** With two checked numbers, two equal amounts are two accounts. */
-    @Test
-    void twoEqualAmountsOnOnePaperCountOnlyWithTwoNumbers() {
-        DocumentFact two = twoAccounts("TEST-1", "TEST-2");
-        assertEquals(new BigDecimal("0.02"), totals(overview(two)).get("assets"));
-        assertEquals(0, overview(two).uncheckedValues());
-
-        for (DocumentFact other :
-                List.of(twoAccounts("TEST-1", "TEST-1"), unchecked(two, "account_last4"))) {
-            assertEquals(null, totals(overview(other)).get("assets"));
-            assertEquals(1, overview(other).uncheckedValues());
-        }
-    }
-
-    /** One number in two rows is one account, also if the amounts are different. */
-    @Test
-    void oneAccountInTwoRowsIsOpen() {
-        TestPaper paper = new TestPaper("1", "bank_interest_statement", PRIMARY);
-        number(paper.row(1), "TEST-1").francs("tax_value", "0.01").francs("interest_gross", "0.00");
-        number(paper.row(2), "TEST-1").francs("tax_value", "0.02").francs("interest_gross", "0.00");
-
-        assertEquals(null, totals(overview(paper.build())).get("assets"));
-        assertEquals(1, overview(paper.build()).uncheckedValues());
-    }
-
-    private static void assertOneMissing(String section, String sum, TestPaper paper) {
-        Overview found = overview(paper.build());
-        assertEquals(new BigDecimal(sum), totals(found).get(section));
-        assertEquals(1, found.uncheckedValues());
-    }
-
-    private static DocumentFact twoAccounts(String first, String second) {
-        TestPaper paper = new TestPaper("1", "bank_interest_statement", PRIMARY);
-        number(paper.row(1), first).francs("tax_value", "0.01").francs("interest_gross", "0.00");
-        number(paper.row(2), second).francs("tax_value", "0.01").francs("interest_gross", "0.00");
-        return paper.build();
+    private static DocumentFact donation(String name, String date) {
+        return new TestPaper(name, "donation_receipt", TestYear.PRIMARY)
+                .issuer("TEST receiver")
+                .francs("amount", "0.01")
+                .word("date", ValueType.DATE, date)
+                .build();
     }
 
     private static TestPaper number(TestPaper paper, String number) {
