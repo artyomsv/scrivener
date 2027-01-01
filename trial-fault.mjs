@@ -4,6 +4,7 @@ const TOLD = "ui/src/app/lockAsTold.ts";
 const QUESTION = "ui/src/app/vaultQuestion.ts";
 const FAULTS = {
   none: [],
+  "old-watch": [["ui/src/app/watchVaultEnd.ts", "    isStopped = true;\n", ""]],
   "no-wait": [[QUESTION, "const WAIT_FOR_COOKIE = 300;", "const WAIT_FOR_COOKIE = 0;"]],
   "open-still-tells": [[TOLD, "hasSession(user)) openAgain(client);", 'hasSession(user)) {\n      openAgain(client);\n      tellTabs("locked");\n    }']],
   "silence-tells-nobody": [[QUESTION, "    () => {\n      answer(undefined);\n    },", "    () => {\n      stop();\n    },"]],
