@@ -104,14 +104,16 @@ class IncomeStateTest {
     /** C03: the form has a line for each parent and none for a child. */
     @Test
     void anAllowanceForAChildIsForTheParentOfThePaper() {
+        UUID second = TestYear.id("TEST-child-2");
         for (int person = 0; person < 2; person++) {
             TestYear year =
                     TestYear.couple()
                             .person(TestYear.CHILD, "CHILD")
+                            .person(second, "CHILD")
                             .document(
                                     familyAllowance("1", ADULTS.get(person), "true")
                                             .francs("amount", "0.30", TestYear.CHILD)
-                                            .francs("amount", "0.30", TestYear.CHILD)
+                                            .francs("amount", "0.30", second)
                                             .build());
             GuideField line = guide(year).get("income." + (142 + person));
             assertEquals(GuideFieldState.READY, line.state());

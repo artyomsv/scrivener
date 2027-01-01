@@ -117,10 +117,12 @@ final class ListEntries {
 
     private ListEntry entry(
             ListColumn column, PaperPart part, List<ValueFact> values, Result result) {
+        boolean isCounted = result.doubt().isEmpty() && !result.steps().isEmpty();
         boolean twice =
-                result.doubt().isEmpty()
-                        && isMoreThanZero(result)
-                        && isOnAnotherPaper(column, part.document());
+                isCounted
+                        && (SamePaper.isTwiceIn(part, values)
+                                || (isMoreThanZero(result)
+                                        && isOnAnotherPaper(column, part.document())));
         Result found =
                 twice
                         ? new Result(result.steps(), Optional.of(GuideNotes.PAPER_TWICE))
@@ -138,7 +140,7 @@ final class ListEntries {
     }
 
     private static boolean isMoreThanZero(Result result) {
-        return !result.steps().isEmpty() && result.steps().getLast().result().amount().signum() > 0;
+        return result.steps().getLast().result().amount().signum() > 0;
     }
 
     /** For example the tax statement of a bank holds the account of its interest statement too. */

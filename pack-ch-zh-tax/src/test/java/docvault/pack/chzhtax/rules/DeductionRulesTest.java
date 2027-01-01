@@ -81,12 +81,13 @@ class DeductionRulesTest {
         assertReady(year, COSTS, "6000");
     }
 
-    /** 3 per mille of 100000 is 300. The costs are 250.50. */
+    /** 3 per mille of 100000 is 300. The costs are 250.50, and one of them can be the total. */
     @Test
     void theUserChoosesAndTheStepsShowBoth() {
         String[] values = {"securities_value=100000", "expense_item=200", "expense_item=50.50"};
         AssetYear flat = statement("FLAT", values);
         AssetYear actual = statement("ACTUAL", values);
+        AssetYear one = statement("ACTUAL", "securities_value=100000", "expense_item=250.50");
         for (String line : COST_LINES) {
             assertReady(flat, line, "300");
             assertEquals("asset_costs_flat", flat.noteOf(line));
@@ -94,8 +95,10 @@ class DeductionRulesTest {
                     List.of("asset_cost_actual", "asset_cost_base", "asset_cost_flat", "round"),
                     operations(flat, line));
 
-            assertReady(actual, line, "251");
-            assertEquals("asset_costs_actual", actual.noteOf(line));
+            assertReady(one, line, "251");
+            assertEquals("asset_costs_actual", one.noteOf(line));
+            assertDoubt(actual, line, "paper_twice");
+            assertEquals("251", actual.amountOf(line));
             assertEquals(
                     List.of("asset_cost_base", "asset_cost_flat", "asset_cost_actual", "round"),
                     operations(actual, line));
