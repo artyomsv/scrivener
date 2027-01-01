@@ -443,6 +443,11 @@ test_install() {
   must "the chart installs" "$helm" install test "$chart" --namespace test-helm --create-namespace --values "$work/values.yaml"
   secret test-data docvault-bundled "$files"
   becomes_ready test-data statefulset/postgres
+  # ci/exceptions/foreign-images.yaml counts on it: only as root the image starts its helper program gosu. This
+  # gives the user 999 to process 1, so the user of a new process counts too: it is the one of the start.
+  same "PostgreSQL never runs as root: process 1 and the start" "Uid: 999 999 999 999" \
+    "$("$kubectl" --namespace test-data exec statefulset/postgres --container postgres -- \
+      grep -h '^Uid:' /proc/1/status /proc/self/status | sort -u | tr '\t' ' ')"
   becomes_ready test-data statefulset/s3
   must "db-init makes the databases and buckets" \
     "$kubectl" --namespace test-data wait --for condition=Complete job/db-init-1 --timeout 300s

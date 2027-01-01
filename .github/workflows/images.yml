@@ -76,9 +76,9 @@ jobs:
         run: >-
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
           "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
-      # A finding of the scan stops a candidate and not a merge (part 09, section 6), so here it is only
-      # a warning. Everything else is red: no database, a scan that stops, a missing parts list, a bad
-      # exception.
+      # A finding of the scan and an old database stop a candidate and not a merge (part 09, section 6), so here
+      # they are only a warning. Everything else is red: no database, a scan that stops, a missing parts list, a
+      # bad exception.
       - name: Checks without a browser
         id: checks
         if: steps.changes.outputs.checks != 'false'
