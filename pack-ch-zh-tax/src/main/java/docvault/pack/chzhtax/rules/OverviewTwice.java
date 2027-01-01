@@ -88,9 +88,8 @@ final class OverviewTwice {
     private static boolean haveOneNumber(Found one, Found other) {
         return NUMBERS.stream()
                 .filter(field -> !field.endsWith("_year"))
-                .anyMatch(
-                        field ->
-                                isCommon(one.entries().texts(field), other.entries().texts(field)));
+                .anyMatch(field ->
+                        isCommon(one.entries().texts(field), other.entries().texts(field)));
     }
 
     /** Two different numbers are a proof, but only if a person checked both. */
