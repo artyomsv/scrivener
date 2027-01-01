@@ -43,7 +43,7 @@ record SavingsInterest(String lineId) implements Formula {
         }
         boolean twice =
                 papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "savings_interest"));
-        return PremiumPapers.sum(interest, twice || SamePaper.isAmong(papers, "client_last4"));
+        return PremiumPapers.sum(interest, twice || SamePaper.isAmong(papers));
     }
 
     private static boolean hasOwnIncome(List<OwnEntry> entries) {

@@ -11,11 +11,6 @@ import java.util.stream.Stream;
 /** The entries of the forms 340 and 355 and of line 30.3, in the order of the papers. */
 final class ListEntries {
 
-    /** One of them is enough to tell two papers of one bank or insurer apart. */
-    private static final String[] NUMBERS = {
-        "client_last4", "account_last4", "start_year", "end_year"
-    };
-
     private final YearFacts facts;
 
     private ListEntries(YearFacts facts) {
@@ -151,7 +146,7 @@ final class ListEntries {
         return facts.documents().stream()
                 .filter(other -> !other.documentId().equals(paper.documentId()))
                 .filter(other -> hasColumn(other, column))
-                .anyMatch(other -> SamePaper.isPossible(paper, other, NUMBERS));
+                .anyMatch(other -> SamePaper.isPossible(paper, other));
     }
 
     private static boolean hasDebt(DocumentFact paper, String total) {
