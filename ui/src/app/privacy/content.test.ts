@@ -169,6 +169,11 @@ const LOGIN_WORDS: Record<string, [row: string, en: string, de: string]> = {
     "der Schlüssel und der Name",
   ],
   "times of the logins": ["stored_events_how", "time", "Zeit"],
+  "number of wrong passwords and codes": [
+    "stored_events_how",
+    "After a wrong password or a wrong one-time code also the number of tries",
+    "Nach einem falschen Passwort oder Einmalcode auch die Zahl der Versuche",
+  ],
   "network address": [
     "stored_device_how",
     "network address",
@@ -232,20 +237,20 @@ it("the row of the login cookie names what the token of the realm holds", () => 
 });
 
 // ci/test-keycloak-realm.sh reads the cookies of the real login service before and after a logout.
-it("the page says which cookie stays after the logout, and how long", () => {
+it("the page says which cookies stay after the logout, and how long", () => {
   const english = textsOf("en");
   const german = textsOf("de");
   expect(english.get("privacy.stored_cookie_how")).toContain(
-    "one cookie with the ID of the ended login stays",
+    "a cookie with an ID stays: mostly a new random ID, in rare cases still the ID of the ended login. An encrypted cookie about a login page can stay too. They open nothing",
   );
   expect(german.get("privacy.stored_cookie_how")).toContain(
-    "ein Cookie mit der ID der beendeten Anmeldung bleibt",
+    "bleibt ein Cookie mit einer ID: meist eine neue zufällige ID, in seltenen Fällen noch die ID der beendeten Anmeldung. Auch ein verschlüsseltes Cookie zu einer Anmeldeseite kann bleiben. Beide Cookies öffnen nichts",
   );
   expect(english.get("privacy.kept_cookie_time")).toContain(
-    "stays after the logout: until you close the browser",
+    "The cookies that stay after the logout: until you close the browser",
   );
   expect(german.get("privacy.kept_cookie_time")).toContain(
-    "nach der Abmeldung bleibt: bis Sie den Browser schliessen",
+    "Die Cookies, die nach der Abmeldung bleiben: bis Sie den Browser schliessen",
   );
 });
 
