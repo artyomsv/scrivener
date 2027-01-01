@@ -1,6 +1,7 @@
 package docvault.service.account;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.arch.Covers;
 import docvault.service.web.ErrorCode;
@@ -9,6 +10,8 @@ import io.quarkus.oidc.OIDCException;
 import io.quarkus.oidc.runtime.LogoutException;
 import io.quarkus.security.AuthenticationCompletionException;
 import io.quarkus.security.AuthenticationFailedException;
+import io.smallrye.mutiny.Uni;
+import io.vertx.core.http.HttpClosedException;
 import java.net.ConnectException;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -40,6 +43,8 @@ class LoginFaultTest {
                         false, new AuthenticationFailedException(new NullPointerException("TEST"))),
                 Arguments.of(true, callback(new ConnectException("TEST"))),
                 Arguments.of(true, callback(new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE))),
+                // A connection that ended, as Quarkus reports it. Another fault has another place.
+                Arguments.of(true, callback(lostCause())),
                 Arguments.of(false, callback(new NullPointerException("TEST"))),
                 Arguments.of(false, callback(new OIDCException("TEST"))),
                 Arguments.of(false, callback(null)),
@@ -64,6 +69,19 @@ class LoginFaultTest {
                 Arguments.of(false, callback(null)),
                 Arguments.of(false, renewal(new NullPointerException("TEST"))),
                 Arguments.of(false, new IllegalStateException("TEST")));
+    }
+
+    /** Quarkus asks each fault of a request for tokens for its cause, also one without a cause. */
+    private static Throwable lostCause() {
+        return assertThrows(
+                NullPointerException.class,
+                () ->
+                        Uni.createFrom()
+                                .failure(new HttpClosedException("TEST"))
+                                .onFailure()
+                                .transform(Throwable::getCause)
+                                .await()
+                                .indefinitely());
     }
 
     private static Throwable callback(Throwable cause) {

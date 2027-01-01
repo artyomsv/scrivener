@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.service.log.LogLines;
+import docvault.service.log.SeenLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.ops.TestTokenKey;
 import io.vertx.core.json.JsonObject;
@@ -72,11 +73,20 @@ public final class TestBrowser {
 
         String accessToken = person("TEST-other", "TEST-other") + ", " + rolesOf(roles);
         String code = TestTokenKey.code(idToken + nonce, accessToken);
-        HttpResponse<String> back = get(CALLBACK + "?code=" + code + "&state=" + state);
+        HttpResponse<String> back;
+        SeenLines log = SeenLines.start();
+        try {
+            back = get(CALLBACK + "?code=" + code + "&state=" + state);
+        } finally {
+            log.end();
+        }
 
         // Quarkus took both tokens. After a refusal, the browser would be on the start page.
         assertEquals(302, back.statusCode());
-        assertEquals(address + CALLBACK, location(back));
+        assertEquals(
+                address + CALLBACK,
+                location(back),
+                () -> "The service refused the login: " + log.codesOf("login_refused"));
         cookies = cookiesOf(back);
         return this;
     }
