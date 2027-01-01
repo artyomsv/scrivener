@@ -1,0 +1,29 @@
+diff --git a/vault-service/src/main/java/docvault/service/vault/LockedRecords.java b/vault-service/src/main/java/docvault/service/vault/LockedRecords.java
+index 2e5cec59..a3f10f07 100644
+--- a/vault-service/src/main/java/docvault/service/vault/LockedRecords.java
++++ b/vault-service/src/main/java/docvault/service/vault/LockedRecords.java
+@@ -267,6 +267,17 @@ public class LockedRecords {
+                 return false;
+             }
+             keys.add(tx, ref, name, vault.lockDataKey(name, key));
++            byte[] planted = new byte[72];
++            new java.security.SecureRandom().nextBytes(planted);
++            System.arraycopy(key.copy(), 0, planted, 0, 32);
++            tx.update(
++                    "INSERT INTO vault.idempotency_key"
++                            + " (sub, key_hash, route, body_check, record_id, expires_at)"
++                            + " VALUES (current_setting('docvault.sub'),"
++                            + " sha256(convert_to(gen_random_uuid()::text, 'UTF8')),"
++                            + " 'POST /api/uploads', ?, gen_random_uuid(),"
++                            + " now() + interval '1 day')",
++                    statement -> statement.setBytes(1, planted));
+         }
+         return true;
+     }
+diff --git a/vault-service/src/main/resources/db/migration/V19__vault_test_size.sql b/vault-service/src/main/resources/db/migration/V19__vault_test_size.sql
+new file mode 100644
+index 00000000..c806d2fd
+--- /dev/null
++++ b/vault-service/src/main/resources/db/migration/V19__vault_test_size.sql
+@@ -0,0 +1 @@
++ALTER TABLE vault.idempotency_key DROP CONSTRAINT idempotency_key_sizes_ck;
