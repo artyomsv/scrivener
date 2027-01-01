@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 @WithTestResource(PoolSettings.class)
 class LoginTrialTest {
 
-    private static final int TRIES = 1_500;
     private static final long STEP = 100_000;
     private static final Pattern STATE = Pattern.compile("[?&]state=([^&]+)");
     private static final Pattern NONCE = Pattern.compile("[?&]nonce=([^&]+)");
@@ -35,7 +34,9 @@ class LoginTrialTest {
         long longest = 0;
         long last = System.nanoTime();
         String port = "";
-        for (int i = 0; i < TRIES; i++) {
+        long[] waits = java.util.stream.Stream.of(System.getProperty("trial.waits").split("_", -1)).mapToLong(Long::parseLong).toArray();
+        for (int i = 0; i < waits.length; i++) {
+            wait = waits[i] * 1_000_000;
             TestBrowser browser = TestBrowser.open();
             HttpResponse<String> login = browser.get("/api/auth/login");
             String target = login.headers().firstValue("Location").orElseThrow();
@@ -71,7 +72,7 @@ class LoginTrialTest {
             boolean isGood = back.headers().firstValue("Location").orElse("").endsWith("callback");
             String way = now.equals("none") ? "no request seen" : now.equals(port) ? "kept" : "new";
             ends.merge(
-                    (isGood ? "good" : "refused " + log.codesOf("login_refused")) + ", " + way,
+                    String.format("%6d ms: ", waits[i]) + (isGood ? "good" : "refused " + log.codesOf("login_refused")) + ", " + way,
                     1,
                     Integer::sum);
             if (i > 100) {
@@ -80,12 +81,8 @@ class LoginTrialTest {
             }
             wait += isGood && way.equals("kept") ? STEP : -STEP;
             port = now;
-            if (wait < 985_000_000) {
-                // With the repair each connection is new, so this goes over the whole range.
-                wait = 1_005_000_000;
-            }
         }
-        fail("MEASURED " + TRIES + " logins, waits of " + shortest / 1_000 + " to " + longest / 1_000
+        fail("MEASURED " + waits.length + " logins, waits of " + shortest / 1_000 + " to " + longest / 1_000
                 + " us, ends " + ends);
     }
 

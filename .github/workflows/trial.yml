@@ -11,8 +11,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repair: [without, with]
-        number: [1, 2, 3]
+        include:
+          - idle: -PshortIdle=1
+            waits: 0_0_0_5_5_5_20_20_20_100_100_100_300_300_300_500_500_500_700_700_700_900_900_900_950_950_950_970_970_970_1100_1100_1100
+          - idle: ""
+            waits: 0_0_100_100_1000_1000_3000_3000_10000_10000_20000_20000_29000_29000_30050_30100_30200_31000_35000_41000_50000
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -21,6 +24,9 @@ jobs:
           persist-credentials: false
       - uses: $/.github/actions/setup-java
       - run: ci/foreign-images.sh postgres ryuk seaweedfs temurin-jre
-      - if: matrix.repair == 'without'
+      - if: always()
         run: rm vault-service/src/main/java/docvault/service/account/LoginConnections.java
-      - run: ./gradlew :vault-service:testServices -PshortIdle=1 --tests '*LoginTrialTest' --console=plain
+      - env:
+          IDLE: ${{ matrix.idle }}
+          WAITS: ${{ matrix.waits }}
+        run: ./gradlew :vault-service:testServices $IDLE -Pwaits="$WAITS" --tests '*LoginTrialTest' --console=plain

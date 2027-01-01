@@ -70,6 +70,7 @@ tasks.named<Test>("testServices") {
   val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")
   systemProperty("docvault.service.jar", jar.get().asFile.path)
   systemProperty("java.io.tmpdir", temporaryDir.path)
+  systemProperty("trial.waits", providers.gradleProperty("waits").get())
   if (providers.gradleProperty("shortIdle").isPresent) {
     systemProperty("sun.net.httpserver.idleInterval", "1")
     systemProperty("sun.net.httpserver.clockTick", "1")
