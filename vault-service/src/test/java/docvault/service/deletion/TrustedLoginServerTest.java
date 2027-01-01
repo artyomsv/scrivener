@@ -100,6 +100,15 @@ class TrustedLoginServerTest {
         assertEquals(LoginDeletionFault.UNREACHABLE, refused.fault());
     }
 
+    /**
+     * The value of the finished service (docs/spec/09, section 11.1). The next test has 1 second.
+     */
+    @Test
+    void aQuestionHasTenSeconds() throws Exception {
+        assertEquals(
+                Duration.ofSeconds(10), new TrustedLoginServer(SSLContext.getDefault()).limit());
+    }
+
     /** The start of the answer comes at once, and its end never does. */
     @Test
     void anAnswerWithoutAnEndIsNotWaitedFor() throws Exception {

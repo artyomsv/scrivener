@@ -29,11 +29,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 class LoginDeletionTest {
 
     private static final String USER = "00000000-0000-4000-8000-000000000001";
-    private static final String USERS = "https://localhost:1/TEST/admin/realms/TEST-realm/users";
+    private static final String ADMIN = "https://localhost:1/TEST/admin/realms/TEST-realm";
     private static final String REALM = "https://localhost:1/TEST/realms/TEST-realm";
     private static final String ASK_TOKEN = "POST " + REALM + "/protocol/openid-connect/token";
-    private static final String DELETE = "DELETE " + USERS + "/" + USER;
-    private static final String ASK_RIGHT = "POST " + USERS;
+    private static final String DELETE = "DELETE " + ADMIN + "/users/" + USER;
+    private static final String ASK_RIGHT =
+            "DELETE " + ADMIN + "/attack-detection/brute-force/users/" + USER;
 
     private static final String TOKEN = "200 {\"access_token\": \"TEST-token\"}";
 
@@ -52,14 +53,15 @@ class LoginDeletionTest {
     @ParameterizedTest
     @ValueSource(strings = {"403", "404"})
     void aLoginThatIsNotThereIsGoneWhenTheRightIsThere(String status) {
-        assertEquals("gone", delete(TOKEN, status, "400", status));
+        assertEquals("gone", delete(TOKEN, status, "204", status));
 
         assertEquals(List.of(ASK_TOKEN, DELETE, ASK_RIGHT, DELETE), asked);
     }
 
     /**
      * An operator gives the missing right back between the first two questions. So the first answer
-     * was about the right, and the login is still there.
+     * was about the right, and the login is still there. The good answer to the test request alone
+     * says nothing about the login: Keycloak gives it for a user who is there, too.
      */
     @ParameterizedTest
     @CsvSource({
@@ -71,7 +73,7 @@ class LoginDeletionTest {
         "200, other"
     })
     void aRightThatComesBackDeletesTheLogin(String again, String result) {
-        assertEquals(result, delete(TOKEN, "403", "400", again));
+        assertEquals(result, delete(TOKEN, "403", "204", again));
 
         assertEquals(List.of(ASK_TOKEN, DELETE, ASK_RIGHT, DELETE), asked);
     }
@@ -80,7 +82,7 @@ class LoginDeletionTest {
     @Test
     void theSecretAndTheFormAreOverwritten() {
         byte[] secret = "TEST-secret".getBytes(StandardCharsets.US_ASCII);
-        byte[] form = LoginDeletion.form(secret);
+        byte[] form = AccountsLogin.form(secret);
         List<HttpRequest> sent = new ArrayList<>();
         LoginDeletion logins =
                 new LoginDeletion(
@@ -103,12 +105,39 @@ class LoginDeletionTest {
                                 "the form"));
     }
 
+    /**
+     * A proxy refuses each DELETE, and lets each other method through. The login is still there.
+     * With a test request that is no DELETE, this was "gone".
+     */
+    @Test
+    void whenOnlyTheMethodDeleteIsBlockedTheTaskWaits() {
+        List<String> sent = new ArrayList<>();
+        LoginDeletion logins =
+                new LoginDeletion(
+                        REALM,
+                        () -> "TEST-secret".getBytes(StandardCharsets.US_ASCII),
+                        request -> {
+                            sent.add(request.method());
+                            if (request.method().equals("DELETE")) {
+                                return new Answer(403, "");
+                            }
+                            return sent.size() == 1
+                                    ? new Answer(200, "{\"access_token\": \"TEST-token\"}")
+                                    : new Answer(400, "");
+                        });
+
+        assertEquals("right_missing", result(logins, USER));
+        assertEquals(List.of("POST", "DELETE", "DELETE"), sent);
+    }
+
     /** Each of them could also come while the login is still there. */
     @ParameterizedTest
     @CsvSource({
         "403, 403, right_missing",
         "404, 404, other",
+        "403, 200, other",
         "403, 201, other",
+        "403, 400, other",
         "403, 503, unreachable",
         "404, 403, right_missing",
         "403, 401, token_refused"
@@ -178,7 +207,7 @@ class LoginDeletionTest {
 
     @Test
     void noLetterOfTheSecretHasAMeaningInTheForm() {
-        byte[] form = LoginDeletion.form("TEST&a=+%".getBytes(StandardCharsets.US_ASCII));
+        byte[] form = AccountsLogin.form("TEST&a=+%".getBytes(StandardCharsets.US_ASCII));
 
         assertEquals(
                 "grant_type=client_credentials&client_id=docvault-accounts"
@@ -207,7 +236,10 @@ class LoginDeletionTest {
     }
 
     private String deleteUser(String sub, String... answers) {
-        LoginDeletion logins = with(answers);
+        return result(with(answers), sub);
+    }
+
+    private static String result(LoginDeletion logins, String sub) {
         try {
             logins.delete(task(sub));
             return "gone";
