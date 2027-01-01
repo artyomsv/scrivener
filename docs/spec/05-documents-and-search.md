@@ -348,7 +348,7 @@ PDFium believes the number of pages in the file. A file with more pages than its
 
 PDFium gives 0 for about a million pages or more, and this is `file_damaged` too.
 
-**Known limit.** A page whose content cannot be unpacked looks blank to PDFium, or shows only its first part, and its text then counts as complete. Nobody gets a warning. The picture of the page misses the same part.
+**A page whose content cannot be unpacked** looks blank to PDFium here, or shows only its first part, and its text counts as usable. The step that makes its picture finds it (6.3). The page then gets `source: "NONE"`, so nobody takes a part of the text for all of it.
 
 Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`, `signaturesAt` (the date of the virus signatures; it is checked and not stored).
 
@@ -486,15 +486,124 @@ The picture is made by a worker of its own, with 2 GiB of address space and the 
 
 **A page that nobody can draw** (damaged, or too slow) gets a white picture with one pixel, `drawn: false` and `source: "NONE"`, also when it has a text layer: nobody could compare this text with its page. More than 100 million pixels (L47) end the job with `page_too_large`.
 
-**A picture that PDFium cannot load** makes its page one that nobody can draw. PDFium leaves such a picture out and gives no fault, so a scan would be a white page, and the person would take it for the paper. The worker asks PDFium for the pixels of each picture first: on the page, in a form and in a note. One picture without pixels is enough, also a small one, because nobody knows what it shows.
+**A part that is lost** makes its page one that nobody can draw. PDFium leaves such a part out and gives no fault, so a scan would be a white page, and the person would take it for the paper. So the worker looks at the page before it draws. PDFium writes a copy of the file in one plain form, and our own code follows the names that the page really uses: content, forms, notes, fill patterns, masks, fonts and drawn letters.
 
-Known limits, because PDFium gives no sign for them:
+**Only good shapes count.** Our code does not keep a list of faults. It knows how the good parts of a page look, and a page that has anything else is "not sure". **This does not find all lost parts.** What it cannot see is in the list "can be white or wrong" below.
 
-- **A JBIG2 picture that breaks is white from there on**, also when it breaks at its start. Office scanners use this form for black and white. So such a scan can still be a white page with `drawn: true`. This must be repaired before the first real papers (artyomsv/scrivener#1087).
-- A JPEG, Deflate or fax picture that breaks in the middle is grey or black from there on, so the person sees it.
-- A picture that the page names but the file does not have, and content that cannot be unpacked, leave a white place (artyomsv/scrivener#1087).
+| Rule | What it means |
+|---|---|
+| Each object is there | Whatever the page leads to is in the file and is not `null`. Only the words below are left out |
+| Each value has a good kind | For each kind of part, a table in `pdf_shapes` names the words that we know and the kinds of value that are good: a number, a name, a list with its length and order, or another part. PDFium reads many wrong values as 0 or as "not there" |
+| No word is unknown | A word that is in no table can change the picture. So a wrong letter in a word is found too |
+| No word is missing that PDFium needs | The table marks these words, for example the size of a form or the widths of a font |
+| A name stands in its place | The PDF rules let a name be an object of its own. But PDFium does not follow each such reference: a field with `/Subtype 30 0 R` is not drawn at all. The same for `true` and `false` |
+| A list is whole | It has the length that its kind needs, and lists that belong together have the same size: widths and letters, colours and limits, a function and its inputs, the packings of a part and their words. A colour that stands next to another part has as many numbers as the colours of this part: behind a mask (`/BC`, and only in a grey, in RGB or CMYK, because PDFium takes black for each other kind), around a gradient (`/Background`), or mixed into a picture (`/Matte`). The mix of a measured colour (`/CalRGB`) has 9 numbers: with 3 of them white paper is black. A function that changes each colour (`/TR`) takes one number and gives one, and a state has one of them or four. When only one of `/Filter` and `/DecodeParms` is a list, PDFium does not read the words, and a fax gets other lines |
+| A name in the content is in its list | Pictures, fonts, patterns, states, colours and gradients. A part with a list of its own uses this one, and when it is lost, PDFium takes the list of the page: `1234` in place of `7834` |
+| A place has a size | A form, a look or a pattern with the size 0 draws nothing. The same for a `/Matrix` that makes everything flat. The place of a note (`/Rect`) can be empty: a hidden signature has such a place. So a stamp with an empty place is not drawn, and it is no fault |
 
-**A huge picture in a small PDF.** L47 counts the pixels of the page that we draw. It does not see the size of a picture inside. There the 2 GiB of the worker are the wall: the worker answers `file_damaged` or ends, and the page is one that nobody can draw. The other pages of the job go on.
+**Words that do not count.** PDFium does not draw with them, so nobody looks at their value:
+
+- Words for people and other programs: `Metadata`, `PieceInfo`, `LastModified`, `ID`, `AF`, `Lang`, `Name`, `Measure`, `PtData`, `StructParent` and `StructParents`. Also each word with a dot, a colon or a low line, like `/PTEX.FileName`: no word of the PDF rules has one.
+- Words for print: `OPI`, `Intent`, `RI`, `ProcSet`, the edges of the paper, and what a state says about black ink and dots.
+- Sizes that PDFium finds itself: `Length1` to `Length3`. And `ToUnicode` of a font whose letters are drawings.
+- `OC` and `Properties`: layers. They are named below.
+- In a note: who wrote it, when, what a click does, and words that PDFium does not use when it makes a look. Its colours, its turn and its text (`/MK`) and the first line of a list (`/TI`) do count.
+
+**What the tables cannot say** has its own check:
+
+| Part | How it is checked |
+|---|---|
+| Content, font files, maps of letters, functions, tables of colours, gradients between corners | Our code unpacks them to their end and compares the check sum. Content that looks packed, but does not say so, is refused |
+| The numbers of a function, a table of colours or a gradient between corners. When some are missing, PDFium paints white or black, or only the first corners | `pdf_data` counts them: size, bits and outputs of a function; colours of a table; corners, rows or curved pieces of a gradient, to the last bit. A small program (`/FunctionType 4`) has only words that we know, and each block is whole. A map of letters has its end |
+| A colour that the page puts in place of a usual one (`/DefaultGray`, `/DefaultRGB`, `/DefaultCMYK`) | It has 1, 3 or 4 numbers, like the one in whose place it stands. Else PDFium reads 3 bytes for each grey pixel |
+| A page, its names, its size and its turn. PDFium goes up from the page by `/Parent`, and believes each list how many pages it has | Our code goes down to the page. Each `/Parent` and each `/Count` must agree |
+| A page without content, whose lists name something to draw. An empty list (`/Contents []`) is the same | It is refused. A page that is really empty names nothing. **A content stream that is there but has no sign in it counts as good**, also when the lists name a font or a picture: the page is white. The empty back of a sheet can be written like this, and nobody can say that something was there |
+| The own look of a field (`/AP`). When it is lost, PDFium puts a new one in its place as soon as it reads the form, and the picture of a button is gone | The worker writes one more copy before PDFium reads the form. There each field of the page that has `/AP` must have a look in it (`/N`) |
+| A picture that PDFium cannot load, also a mask or one in a pattern | All pictures and fonts of the page come once on a test page behind the copy, and PDFium must load each. This page is only in the memory of the worker |
+| The size of a picture. PDFium cuts a picture that is larger than the PDF says | The size inside of a JPEG, JPEG 2000 or JBIG2 is the same as `/Width` and `/Height`. A JPEG has as many colours as the PDF says, and a JPEG 2000 as many or one more, for what is see-through |
+| The bits of a JPEG 2000. PDFium makes 8 bits of each colour, but counts with the bits that the PDF says. The PDF rules let it say nothing, and then the picture gets white or black | As soon as a colour is turned, hidden, taken from a table or changed by an ink, a profile or the page, the PDF must say 8. With a table of colours it says the bits that the picture has, max 8. Three colours cannot be turned: PDFium does not do it |
+| The end of a JPEG. PDFium draws the rest of a cut one grey | The sign for the end stands behind the last part with pixels |
+| The rows of a picture. PDFium draws missing rows white in a mask, with turned colours and in printing colours | The bytes of Deflate, LZW, run-length and plain pictures are counted: not fewer, and max 4 more. With a predictor, its row has the size of the row of the picture, and the predictor of a TIFF has 1, 8 or 16 bits: with 2 or 4 PDFium draws other pixels. For a fax our code reads each row, but makes no pixel: as many rows as the PDF says, and each ends at the last column |
+| The tiles of a JPEG 2000. PDFium leaves out a missing one | Each tile is there, with as many parts as it says |
+| A JBIG2 picture that breaks. Office scanners use this form, and PDFium draws it white from the break on | Each part of it says how long it is and which parts it needs. All must be there, with one page. One part must draw, or the page has the sign for its end |
+| A font. PDFium takes another one when a part is missing, and draws for example `9` in place of `T`, or nothing | PDFium loads the file of the font and takes no other one. A font that says that it is a part of a font brings its file. A font without `/Encoding` has signs of its own or is one that each reader has. In a drawn font, each sign with a width has a name in `/Differences` and a drawing with this name. A name that comes only from `/BaseEncoding` does not count: PDFium uses it, but our code does not know these names |
+| The map from signs to Unicode (`/ToUnicode`). It is made for a search, but PDFium chooses letters with it: for a font with two bytes that brings no file, and for a letter whose name the font does not have | It is there and has its end. This counts for each font, because nobody can say if PDFium needs it. A name in its place (`/Identity-H`) counts only for a font that brings its file: PDFium does not read it |
+| Tiles without a colour of their own | The content gives them one. So the page has a colour space `/Pattern` with the kind of this colour behind it |
+| A field of the form. PDFium makes its look only when it has a kind, a name and a font, and cuts a long value | The field or a list above it has `/FT`, and with a value, a text or a colour of its own (`/MK`) also a name `/T` that is not empty. `/DA` is a text that names one font: the one of the field, or the one of the form. This font is in the list of the form and is good, or it is Helvetica. An open list has the value that it should show. A field without a form, as in files that somebody has split, needs its own look, because PDFium makes none. A value that is longer than `/MaxLen`, or that is a number or a name in place of a text, is refused. The copy does not say who made the look, so this counts for each field |
+| A tick without a look for its state, or without a state | The state is `/AS`. A box with a value and without `/AS` is never good: PDFium draws its tick only in some files |
+| A field with the bit "invisible" (`/F 1`) | PDFium leaves it out. But this bit is only for notes of an unknown kind |
+| A note without a look, or with an empty one | PDFium makes a look only for a circle, square, highlight, underline, wavy line, strike-out, text note and ink, and only when the note has no `/AP` and has its lines. Each other kind needs a look, also an unknown one, except those in "can be missing" |
+| A text that a person typed on the page (`FreeText`) without a look | PDFium draws it only in some files, and leaves out letters that its font does not have. So such a page is never good |
+| A font that a state of drawing sets (`gs` with `/Font`) | PDFium takes Helvetica in its place. No page with such a state is good |
+| A form in more than 40 forms, or a form that draws itself | PDFium stops there |
+
+**Two tests that do not need the idea of a person.**
+
+The first one changes good files. 105 files are made, and together they have each word of each table, except a font file in the two old forms. A test counts this, so a new word needs a file. Each entry that the page reaches is changed, one at a time: taken away, `null`, a reference to nothing, a reference to the same value, a value of another kind, put into a list or taken out of one, and the last one that is left of its list. Each list also gets empty. The content of each part is taken away or cut, also before it is packed. When the picture is another one and the check says "good", the test is red. About 45,000 changes need about 85 s. A second test adds a word that nobody knows to each part of these files, and each time the page must be refused. Only the words in the list "what the PDF rules allow to be left out" below are an exception, and the test is also red when one of them is not needed any more.
+
+The second one calculates colours. Each packing, number of bits, kind of colour and way to change it are combined: 840 pictures. A fax and JBIG2 have one colour, and a JPEG here has up to three. Four printing colours and Lab have a smaller test of their own, also in a JPEG. The test calculates what a person should see and compares it with the picture of PDFium. Each picture is right, or the page is refused.
+
+- One lost part is enough, also a small one, because nobody knows what it shows. Also when the page draws it outside of its visible part.
+- A form without a list of names of its own takes the list of the part that draws it. So it is looked at again for each such list, and again when it is deeper. The same for a drawn letter.
+- A name in the content is enough for "used", also when a text only looks like it. A lost part of another page does not count.
+- Limits: 64 MB of content and font files for one page, 20,000 parts and 100 levels (T). A Deflate picture is unpacked only until its last row. The time counts for the 120 s of the page (L46). When it is over, `main` ends the worker, and nobody can draw the page.
+- Measured: 40 made pages, as many as one job has, need 0.22 s together, and the slowest page 7 ms, without the copy from before the form. Of this the test page needs 0.06 s and max 3 ms. A picture and a font of 2 GB each end after 0.1 s. Of 845 pages of the public test files of pdf.js, 748 are good, and the slowest needs 5.7 s ([run](https://github.com/artyomsv/scrivener/actions/runs/53109710644), GitHub machine)
+
+**Good pages that are still refused.** Whatever our code does not know counts as lost. Some of these pages look right in PDFium:
+
+- Content or a font file that is packed with LZW, or with a predictor (`bug864847.pdf`, `issue19326.pdf`).
+- A name that is an object of its own, also where PDFium follows it (`S2.pdf`, `issue10084_reduced.pdf`, `issue11144_reduced.pdf`, `issue2462.pdf`, `issue6081.pdf`).
+- Something that is `null`: a note that somebody deleted (`annotation-text-without-popup.pdf`, `issue18823.pdf`), a colour space (`issue11045.pdf`). Nobody can say if it was deleted or lost.
+- A form with the size 0 (`boundingBox_invalid.pdf` with two pages, `issue6413.pdf`, `issue9940.pdf`) or without a size (`checkbox-bad-appearance.pdf`).
+- A list of pages whose page names another list above it (`filled-background.pdf`, three pages), or that PDFium and our code count in two ways (`Pages-tree-refs.pdf`). A field whose list above is a list of pages (`issue12963.pdf`, three pages).
+- A font with an odd `/Encoding`: an unknown name (`bug859204.pdf`), a stream (`issue14821.pdf`), or one for another kind of font (`issue5701.pdf`). A font without `/Encoding` that says nothing about its signs (`issue6127.pdf` with two pages, `issue7580.pdf`).
+- A font without all its widths, or with a `/FirstChar` that is no number (`issue11150_reduced.pdf`, `issue18099_reduced.pdf`, `issue2391-2.pdf`, `issue5470.pdf`, `issue6410.pdf`).
+- A font that names a part of a font, but brings no file (`issue20065.pdf`), a description without `/Flags` (`issue2099-1.pdf`), with a wrong letter in a word (`issue17929.pdf`) or with the words of two kinds of font (`issue19802.pdf`). A font file that does not unpack (`issue11549_reduced.pdf`).
+- A drawn font without a letter that has a width (`issue5896.pdf`, `issue6605.pdf`), with a width for a sign that has no name (`bug1513120_reduced.pdf`, `issue5421.pdf`, `issue9655_reduced.pdf`), or whose names come only from `/BaseEncoding` (`issue19532.pdf`).
+- A JPEG 2000 that says nothing about its bits and has a grey profile or a grey that is measured, also when it is only black and white. A gradient whose data has one byte more than its corners.
+- A list of names that is a stream (`issue15150.pdf`, `issue19848.pdf`), a state of a box that is a text or empty (`issue15557.pdf`, `issue16500.pdf`).
+- A picture with more rows than the PDF says (`issue17147.pdf`) or with another size (`xobject-image.pdf`). A JPEG without the sign for its end (`issue12841_reduced.pdf`).
+- A JBIG2 page without a part that draws and without the sign for its end. It can be the empty back of a sheet, or a scan that is cut. Nobody can say which.
+- Content or a font file with a wrong check sum, also when only the sum is wrong (`bug1050040.pdf`, `issue13316_reduced.pdf`). A sum of 0 counts as "no sum".
+- A text that a person typed and that has no look, also when PDFium draws it well (`freetexts.pdf`, `issue16633.pdf`). A state of drawing with a font (`extgstate.pdf`).
+- A ticked box without `/AS` outside of the form, and a field with its own good look whose value is longer than `/MaxLen` or is a number. Our code cannot tell them from the lost ones.
+- A form or a drawn letter that draws itself (`issue19800.pdf`, `ContentStreamCycleType3insideType3.pdf`). It has no end, so nobody can say that all of it is there.
+- A font without a file whose `/ToUnicode` is a name (`IdentityToUnicodeMap_charCodeOf.pdf`, `issue11915.pdf`, `issue12418_reduced.pdf`), and a map to Unicode without its end (`issue8061.pdf`).
+- A field with a value whose `/DA` is a name (`issue12750.pdf`, `pr12564.pdf`) or names a font that the list of the form does not have (`issue17069.pdf`, `issue19389.pdf`), also when the field has its own good look.
+- A ticked box of the form without any look. PDFium makes a tick for it, but not in the copy that we check.
+- A font that no list has (`issue5954.pdf`, `pr4922.pdf`), except Helvetica: PDFium takes Helvetica for each of them.
+- Files that are odd in another way: a form without content (`issue8702.pdf`), a pattern that draws a name which its own list does not have (`issue6541.pdf`), a picture that is no JPEG (`issue18042.pdf`), has no height (`issue4575.pdf`) or has more pixels than L82 (`issue19517.pdf`), a page without a size (`issue15590.pdf`), and a note without a place (`issue14438.pdf`) or without a kind (`issue7446.pdf`).
+
+**Can be white or wrong**, because PDFium gives no sign for it and our code does not see it:
+
+- **What the PDF rules allow to be left out.** Without such a word the file is another good file, and nobody can say that it was there before. When the copy has the word with a wrong value, or a list without all its numbers, the page is refused. An empty list of these words counts like a word that is left out (`/Annots []`, `/W []`, `/Differences []`, `/C []`). These are:
+  - of the page: a note, a part of the content or one line of a pen; `/Rotate`, `/CropBox`, `/Matrix`;
+  - of a picture: its masks, `/Decode`, `/BlackIs1`, `/SMaskInData`, and the colour that is mixed into it (`/Matte`);
+  - of a colour: the tone and the mix of a measured one (`/Gamma`, `/Matrix`);
+  - of a state: how much shines through (`/ca`, `/CA`), how colours are mixed or changed (`/BM`, `/TR`, `/TR2`), the colour behind a mask (`/BC`), and how a line looks (`/LW`, `/LC`, `/LJ`, `/D`);
+  - of a gradient: its frame and the colour around it (`/BBox`, `/Background`, `/Extend`), and the function of one between corners;
+  - of a font: the changed signs (`/Differences`), `/Encoding` of a font that each reader has, `/ToUnicode`, and the sizes of the letters of a font with two bytes (`/W`, `/DW`, `/W2`, `/DW2`);
+  - of a field: its value and its rules (`/Ff`, `/MaxLen`, `/Q`), a line of its list (`/Opt`) and the first one that shows (`/TI`), its colours, its turn, its text and the picture that PDFium draws on a button (`/MK`), and its own `/DA` when the form has one;
+  - of a field also its whole own look (`/AP`). PDFium makes a new one, and it shows the value. But a button, a signature or a field without a value has nothing that says what was there, so a logo on it is gone;
+  - of a note: its colours and its line (`/C`, `/IC`, `/CA`, `/BS`, `/Border`). A colour with one number is a grey;
+  - and the last triangles of a gradient; the predictor of a TIFF, because all bytes are there without it; the colour space of a JPEG 2000, which can say its colours itself.
+- Can be white: wrong bytes inside of a JBIG2 part that has the right length, inside of a tile of a JPEG 2000, or inside of a JPEG that has its end. Some wrong bytes in a fax picture: most break a row and are found, but some give another picture with as many rows.
+- Can be white: most broken pictures that are written into the content itself (`BI`). A sign that is drawn like this can be missing, so `1234` can become `234`. The check sum of the content finds bytes that changed later.
+- Can be wrong: wrong bytes in content, a font file or a Deflate picture that still unpacks and has no check sum. Content that its program sent in several parts can be cut exactly between two of them.
+- Can be wrong: a font with wrong drawings inside that still loads, one that has no letter for a sign, or one that the file does not bring with it. For the last one PDFium takes a similar font. Also a map from signs to letters (`/CIDToGIDMap`) that is whole but too short: letters are missing. The same for a map of a font (`/CMap`, `/ToUnicode`) that has its end but not all its rows. And a number in `/Differences` in place of a name: it begins another row of signs.
+- Can be wrong: the colours of a page with a broken colour profile (`/ICCBased`). Our code unpacks the profile, but does not look inside. When it is empty, cut or wrong, PDFium takes plain colours and says nothing. With a usual profile (sRGB) nobody sees a difference. With an odd one the whole page can look different.
+- Can be wrong: a number that has the right kind but a wrong value. Also a small program of a colour whose words are known but calculate something else, or that leaves too few numbers.
+- Can be wrong: a field whose look does not show its value, because the look is old or empty. PDFium shows the look that the file has. The same for a box whose state is not its value. In a look that PDFium makes, letters that the font does not have are missing or other ones, and a text that is longer than its field is cut.
+- Can be missing: a layer that is switched off (`/OC`). A scan in such a layer is a white page. Other readers hide it too, but the person gets no mark. Also a note that is hidden.
+- Can be missing: what stood behind a break in the file itself, when PDFium repairs it. It keeps the objects before the break of a stream of objects (`/ObjStm`) and the first entries of an object that is cut, and writes only these into the copy. Our code sees it only when a needed word or a list is not whole then.
+- Can be missing: the rest of a page behind a text or a list that has no end. PDFium takes all that follows for a part of it.
+- Can be missing: the sign of a note with a file, a sound or a film (`FileAttachment`, `Sound`, `Movie`, `Screen`, `RichMedia`, `3D`) that has no look. It holds no value of the paper.
+- Can be missing: what stands behind 32,767 signs in one text of the content. PDFium cuts it there. Only odd files have this.
+- Can be wrong: the text on a button for which PDFium makes the look. Our code does not look at its font.
+- Three of these limits could matter for real papers: a picture in the content, a letter that the font does not have, and a broken colour profile. artyomsv/scrivener#1478 looks at them again with papers of real scanners and office programs, before the first real papers.
+- A JPEG that breaks in the middle is grey from there on, so the person sees it. As a mask it makes the picture half see-through from there on.
+
+**A huge picture in a small PDF.** L47 counts the pixels of the page that we draw. It does not see the size of a picture inside. So the worker reads this size first, from the PDF and from the head of a JPEG or JPEG 2000 picture, before PDFium takes memory for it. Above L82 the page is one that nobody can draw, and the other pages of the job go on. L82 is what the 2 GiB of the worker carry, measured with each form beside another 45 MB in the file ([run](https://github.com/artyomsv/scrivener/actions/runs/53110722180)). At the limit the largest one, JPEG 2000 with four channels, takes 1,874 of the 2,048 MiB, and each other form max 1,303 MiB. The slowest one, a JPEG with four colours, takes 11 s and 1,162 MiB. An A4 page with 1,200 dpi has 139 million pixels, and in black and white or as a JPEG in colour it is drawn.
 
 These images are the only form in which the browser shows a page. So hostile PDF code never runs in the page that can hold the unlock key.
 
