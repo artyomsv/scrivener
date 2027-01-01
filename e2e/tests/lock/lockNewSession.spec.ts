@@ -136,10 +136,12 @@ async function expectLocked(page: Page): Promise<void> {
 }
 
 /**
- * The calls that wait have no page any more. The page can also ask for its settings again, and the answer of
- * the real service then comes after the end of the test: "Fetch response has been disposed".
+ * The page leaves first. Else it hears "open", shows the documents again, and asks the real service as soon as
+ * the prepared answers are gone: 499. Its settings could also come after the end of the test: "Fetch response
+ * has been disposed".
  */
 async function end(page: Page, answer: () => void): Promise<void> {
+  await page.goto("about:blank");
   answer();
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.context().unrouteAll({ behavior: "ignoreErrors" });
