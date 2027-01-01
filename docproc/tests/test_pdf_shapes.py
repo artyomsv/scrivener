@@ -14,7 +14,7 @@ from tests.test_lost_parts import is_shown
 
 # These hold names that the file chose, or words that PDFium does not draw with. So they have no table.
 WITHOUT_A_TABLE = set(
-    b"/Root /AcroForm /DR /AP /N /CharProcs /Font /XObject /Pattern /Shading /ExtGState /ColorSpace".split()
+    b"/Root /AcroForm /DR /AP /N /CharProcs /Font /XObject /Pattern /Shading /ExtGState /ColorSpace /Trans".split()
 )
 
 
@@ -37,6 +37,8 @@ def test_a_strange_word_is_found_in_each_part_of_a_page(name: str) -> None:
     good = GoodFile(FILES[name])
     missed = []
     for number, value in good.values.items():
+        if is_shown(good.changed(number, b"null")):
+            continue  # The page does not need it, so nobody looks at it.
         for where, changed in _with_a_strange_word(value, good.names[number]):
             # The look of a field is a stream, but a list of looks is not.
             is_free = where in WITHOUT_A_TABLE and not (where == b"/N" and good.has_content(number))
