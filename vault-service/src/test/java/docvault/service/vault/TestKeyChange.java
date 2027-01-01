@@ -39,9 +39,6 @@ class TestKeyChange {
 
     private static final String THE_ROW = " WHERE id::text = (" + ID + ")";
 
-    private static final String SET_KEY =
-            "UPDATE vault.data_key SET locked_key = decode('%s', 'hex') WHERE id = '%s'";
-
     private static final int MOST_STEPS = 3000;
     private static final int ALL_ROWS = 5000;
 
@@ -177,9 +174,14 @@ class TestKeyChange {
                                             .findFirst()
                                             .orElseThrow();
                     try (KeyBytes other = KeyBytes.random()) {
-                        return SET_KEY.formatted(
-                                HexFormat.of().formatHex(open.lockDataKey(row.name(), other)),
-                                row.id());
+                        return """
+                        UPDATE vault.data_key SET locked_key = decode('%s', 'hex')
+                         WHERE id = '%s'
+                        """
+                                .formatted(
+                                        HexFormat.of()
+                                                .formatHex(open.lockDataKey(row.name(), other)),
+                                        row.id());
                     }
                 });
     }

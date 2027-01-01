@@ -46,10 +46,6 @@ class KeyChangeRepeatTest {
             "SELECT id || ' ' || encode(locked_key, 'hex') FROM vault.data_key"
                     + " WHERE record_type = 'period' ORDER BY id LIMIT 1";
 
-    private static final String PUT_BACK =
-            "UPDATE vault.data_key SET epoch = 1, locked_key = decode('%s', 'hex')"
-                    + " WHERE id = '%s'";
-
     private static KeyChangeUsers users;
 
     @Inject OpenVaults vaults;
@@ -115,13 +111,32 @@ class KeyChangeRepeatTest {
         String[] old = user.texts(OLD_ROW).getFirst().split(" ", 2);
         KeyChangeRun worker = work.worker(1);
         steps(worker, user, STEPS_BEFORE_THE_ROUND);
-        ForeignChange.make(PUT_BACK.formatted(old[1], old[0]));
+        ForeignChange.make(
+                """
+                UPDATE vault.data_key SET epoch = 1, locked_key = decode('%s', 'hex')
+                 WHERE id = '%s'
+                """
+                        .formatted(old[1], old[0]));
 
         TestKeyChange.finish(worker, user);
 
         assertEquals(List.of("DONE 6 of 5"), TestKeyChange.state(user));
         assertEquals(0, TestKeyChange.oldKeys(user));
         assertEquals(before, work.openKeys(user));
+    }
+
+    /** It is lost with the old key, so its alarm must be there before. */
+    @Test
+    void aRowThatBreaksJustBeforeTheEndHasAnAlarm() {
+        KeyChangeRun worker = work.worker(1);
+        steps(worker, user, STEPS_BEFORE_THE_ROUND + ALL_ROWS + 1);
+        TestKeyChange.breakRow(user, "period", 1);
+        TestKeyChange.setEpoch(user, "period", 1, 1);
+
+        List<JsonObject> lines = TestKeyChange.finish(worker, user);
+
+        assertEquals(List.of("old_row_unreadable"), TestKeyChange.codesOf("security_alarm", lines));
+        assertEquals(List.of("DONE 5 of 5"), TestKeyChange.state(user));
     }
 
     /** The same worker sees the vault again. Nothing that it knew before the lock counts. */
