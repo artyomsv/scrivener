@@ -4,13 +4,16 @@ import { accessibilityFaults } from "../../fixtures/accessibility.ts";
 import {
   codeField,
   expect,
+  expectPage,
   LOGIN_WORDS,
   type LoginLanguage,
+  openLogin,
   passwordField,
   sendPassword,
   setUpSecondFactor,
   test,
 } from "../../fixtures/login.ts";
+import { takePicture } from "../../fixtures/picture.ts";
 
 // The login pages in our look (part 09, section 11.3), with the real Keycloak. T-A11-01, T-A11-03 and
 // T-A11-05 look at each of them. The pictures are for a person who compares them with the app.
@@ -36,7 +39,7 @@ async function takePictures(page: Page, name: string): Promise<void> {
     await page.setViewportSize({ width, height: 800 });
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await page.evaluate(() => document.fonts.ready.then(() => null));
-    await page.screenshot({
+    await takePicture(page, {
       path: path.join(PICTURES, `${name}-${look}.png`),
       fullPage: true,
       scale: "css",
@@ -102,7 +105,7 @@ for (const language of ["en", "de"] as const satisfies LoginLanguage[]) {
   const words = LOGIN_WORDS[language];
 
   test(`the form of the password: ${language}`, TAGS, async ({ page }) => {
-    await page.goto(`/api/auth/login?ui_locales=${language}`);
+    await openLogin(page, language);
     await page.getByRole("button", { name: words.logIn, exact: true }).click();
     await expect(
       page.getByRole("textbox", { name: words.user, exact: true }),
@@ -183,6 +186,6 @@ test(
       .click();
     await expect(codeField(page)).toHaveAttribute("aria-invalid", "true");
     await setUpSecondFactor(page, user);
-    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await expectPage(page, "/setup");
   },
 );

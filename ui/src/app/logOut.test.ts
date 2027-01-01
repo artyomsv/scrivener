@@ -5,6 +5,7 @@ import { makeQueryClient } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock } from "../session/lockedPage";
+import { pendingFiles, sendFiles } from "../session/pendingFiles";
 import { dropStartReason } from "../session/returnPath";
 import { openPath } from "./browserPage";
 import { logOut } from "./logOut";
@@ -66,6 +67,14 @@ it("stops the poll first, then opens the logout, and starts no other poll", asyn
   await vi.advanceTimersByTimeAsync(19_999);
   expect(steps).toEqual(["poll", "poll stopped", "/api/auth/logout"]);
   expect(connection().isLost).toBe(false);
+});
+
+it("drops the files that were not sent", () => {
+  const file = new File(["TEST"], "TEST-1.pdf");
+  sendFiles([{ file, mediaType: "application/pdf" }], "TEST-mark");
+  expect(pendingFiles()).toHaveLength(1);
+  logOut(client);
+  expect(pendingFiles()).toEqual([]);
 });
 
 it("asks again when the logout has failed and the page is still there", async () => {

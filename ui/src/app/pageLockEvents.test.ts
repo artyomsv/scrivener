@@ -5,10 +5,12 @@ import { holdPolling } from "../api/changes";
 import { clearAtLock } from "../api/openedData";
 import { makeQueryClient } from "../api/queryClient";
 import { keys, READS } from "../api/queryKeys";
+import { serverNow } from "../api/serverClock";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
 import { openPeriod } from "../session/openPeriod";
+import { pendingFiles, sendFiles } from "../session/pendingFiles";
 import {
   dropLockReason,
   dropStartReason,
@@ -94,6 +96,43 @@ it("a lock right after an unlock counts, although the old answer still says LOCK
   expect(record()).toBeUndefined();
 });
 
+it("an unlock in another tab that this tab did not wait for takes the opened data away", async () => {
+  // This tab has missed a lock. The person who unlocked can be another one.
+  const { signal } = openPeriod();
+  otherTab.postMessage({ type: "opened" });
+  await vi.waitFor(() => {
+    expect(record()).toBeUndefined();
+  });
+  expect(signal.aborted).toBe(true);
+  // The page is not locked: it reads its data again, with the login of now.
+  expect(lockedPage()).toEqual({ isLocked: false });
+  expect(client.getQueryState(ME)?.isInvalidated).toBe(true);
+  expect(loadAgain).not.toHaveBeenCalled();
+});
+
+it("another login, seen only in the answer of the service, takes the opened data of the login before away", () => {
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  // The same login again, for example after a poll.
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  expect(record()).toBe("CANARY-1");
+
+  const { signal } = openPeriod();
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-b" });
+  expect(record()).toBeUndefined();
+  // A late answer for the login before is thrown away.
+  expect(signal.aborted).toBe(true);
+  expect(lockedPage()).toEqual({ isLocked: false });
+});
+
+it("an answer without a mark is no other login", () => {
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  const { signal } = openPeriod();
+  client.setQueryData(ME, { appState: "LOCKED" });
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-mark-a" });
+  expect(signal.aborted).toBe(false);
+  expect(record()).toBe("CANARY-1");
+});
+
 it("a lock in another tab at the end of the idle time names this reason", async () => {
   client.setQueryData(ME, {
     appState: "OPEN",
@@ -105,6 +144,19 @@ it("a lock in another tab at the end of the idle time names this reason", async 
     expect(lockedPage().isLocked).toBe(true);
   });
   expect(readLockReason()).toBe("IDLE");
+});
+
+it("a lock in another tab one second before the end has no reason", async () => {
+  client.setQueryData(ME, {
+    appState: "OPEN",
+    idleEndsAt: new Date(serverNow() + 1_000).toISOString(),
+    totalEndsAt: new Date(serverNow() + 60_000).toISOString(),
+  });
+  otherTab.postMessage({ type: "locked" });
+  await vi.waitFor(() => {
+    expect(lockedPage().isLocked).toBe(true);
+  });
+  expect(readLockReason()).toBeNull();
 });
 
 it("a tab that does not know the user yet locks too", async () => {
@@ -217,11 +269,16 @@ it.each(["SETUP", "NO_VAULT", "CLOSING"])(
 
 it("a logout in another tab opens the welcome page without the wanted page", async () => {
   keepReturnPath("/documents", ["/documents"]);
+  // It has no end, so the file is still on its way.
+  vi.stubGlobal("fetch", () => new Promise(() => undefined));
+  const file = new File(["TEST"], "TEST-1.pdf");
+  sendFiles([{ file, mediaType: "application/pdf" }], "TEST-mark");
   otherTab.postMessage({ type: "logged-out" });
   await vi.waitFor(() => {
     expect(openPath).toHaveBeenCalledExactlyOnceWith("/welcome");
   });
   expect(record()).toBeUndefined();
+  expect(pendingFiles()).toEqual([]);
   expect(takeReturnPath(["/documents"])).toBeNull();
   expect(readStartReason()).toBe("LOGIN_ENDED");
 });

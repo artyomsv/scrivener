@@ -259,6 +259,7 @@ class IsolationFrameTest {
                 "testRecordGet:",
                 "testRecordGet: { class: OTHER }",
                 "testRecordGet: { class: ID, expect: 404 }",
+                "testRecordGet: { class: ID, query: 'version={record}' }",
                 "testRecordGet: { class: ID }\ntestRecordGet: { class: ID }",
                 "testSelfGet: { class: SELF, mayChange: { sub: '' } }",
                 "testSelfGet: { class: SELF, mayChange: [sub] }"

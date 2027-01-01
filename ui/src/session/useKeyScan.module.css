@@ -1,0 +1,10 @@
+.scan {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* It must be there before its text, else a screen reader does not read it. So it takes no room. */
+.scan:not(:has(video, p:not(:empty))) {
+  position: absolute;
+}

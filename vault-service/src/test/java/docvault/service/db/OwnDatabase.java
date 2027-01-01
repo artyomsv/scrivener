@@ -4,6 +4,7 @@ import docvault.service.ops.BuiltService;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -31,6 +32,11 @@ public final class OwnDatabase implements AutoCloseable {
     /** The settings of both pools. */
     public Map<String, String> pools() {
         return pools;
+    }
+
+    /** Each row of the answer. The superuser sees the rows of all users, so only a check asks. */
+    public List<String> askForAll(String sql) throws IOException, InterruptedException {
+        return database.asSuperuser(sql).lines().toList();
     }
 
     @Override

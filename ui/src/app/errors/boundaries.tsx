@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { ErrorBoundary } from "../../design/primitives/ErrorBoundary";
 import {
+  MissingShellScreen,
   NewVersionScreen,
   PageErrorScreen,
   ProgramErrorScreen,
@@ -27,7 +28,7 @@ export function RootBoundary({
       fallback={(trace) => (
         <ScreenFrame>
           {trace.name === MISSING_FILE ? (
-            <NewVersionScreen onLoadAgain={onLoadAgain} />
+            <MissingShellScreen onLoadAgain={onLoadAgain} onLock={onLock} />
           ) : (
             <ProgramErrorScreen
               trace={trace}

@@ -33,12 +33,23 @@ final class Findings implements AutoCloseable {
 
     private long unpacked;
 
+    private String file = "";
+
     Findings(Place place, Limits limits) {
         this.place = place;
         this.limits = limits;
         for (Packing packing : Packing.values()) {
             free.put(packing, new ArrayDeque<>());
         }
+    }
+
+    /** From here the bytes are those of this file of the place. Empty when it has no files. */
+    void readsFile(String name) {
+        file = name.isEmpty() ? "" : " in " + name;
+    }
+
+    String file() {
+        return file;
     }
 
     void hit(MarkerForm form) {
@@ -50,7 +61,7 @@ final class Findings implements AutoCloseable {
     }
 
     /**
-     * @param where the packing, the position and the header, and no content
+     * @param where the packing, the position, the file and the header, and no content
      */
     void fault(Reason reason, String where) {
         faults.putIfAbsent(reason, new Fault(place.kind(), place.name(), reason, where));

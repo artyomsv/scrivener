@@ -1,9 +1,4 @@
-import {
-  type ReactElement,
-  useCallback,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ReactElement, useCallback, useState } from "react";
 import styles from "./ScrollArea.module.css";
 
 export interface ScrollAreaProps {
@@ -17,26 +12,24 @@ export function ScrollArea({
   labelledBy,
   children,
 }: ScrollAreaProps): ReactElement {
-  const [area, setArea] = useState<HTMLDivElement | null>(null);
-  const watch = useCallback(
-    (tell: () => void) => {
-      const observer = new ResizeObserver(tell);
-      if (area !== null) {
-        for (const each of [area, ...area.children]) observer.observe(each);
-      }
-      return () => {
-        observer.disconnect();
-      };
-    },
-    [area],
-  );
-  const scrolls = useSyncExternalStore(
-    watch,
-    () => area !== null && area.scrollHeight > area.clientHeight,
-  );
+  const [scrolls, setScrolls] = useState(false);
+  // A state and no useSyncExternalStore: that one makes React draw inside the message about a size, and with
+  // it all that waits, for example the new height of a side panel after a turn of the phone. The browser
+  // cannot deliver this second size any more and reports a "ResizeObserver loop".
+  const watch = useCallback((area: HTMLDivElement) => {
+    function measure(): void {
+      setScrolls(area.scrollHeight > area.clientHeight);
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const each of [area, ...area.children]) observer.observe(each);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
   return (
     <div
-      ref={setArea}
+      ref={watch}
       className={styles["area"]}
       {...(scrolls
         ? { tabIndex: 0, role: "group", "aria-labelledby": labelledBy }

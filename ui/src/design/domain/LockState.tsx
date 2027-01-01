@@ -9,15 +9,7 @@ import { Icon } from "../primitives/Icon";
 import { IconButton } from "../primitives/IconButton";
 import { Menu, type MenuEntry, type MenuGroup } from "../primitives/Menu";
 import styles from "./LockState.module.css";
-
-export interface VaultTimes {
-  /** Full minutes until the nearer end. */
-  minutesLeft: number;
-  /** UTC. The vault locks then if the user does nothing. */
-  idleEnd: string;
-  /** UTC. The vault locks then in any case. */
-  totalEnd: string;
-}
+import { endText, isIdleEnd, isSoon, type VaultTimes } from "./vaultEnd";
 
 /** "locking": the call runs. "not_sure": it failed. */
 export type LockDoubt = "locking" | "not_sure";
@@ -36,6 +28,8 @@ export type LockView =
 /** What a button does. A button without its work is not shown. */
 export interface VaultActions {
   stayOpen?: (() => void) | undefined;
+  /** In the place of "stayOpen" when the total time ends first. */
+  unlockAgain?: (() => void) | undefined;
   lockNow?: (() => void) | undefined;
   lockEverywhere?: (() => void) | undefined;
 }
@@ -48,26 +42,40 @@ export interface LockStateProps {
   look: "box" | "chip";
 }
 
-/** L03: from here on the vault locks soon. */
-const SOON_MINUTES = 2;
 /** One square for each minute of the idle time. */
 const SQUARES = Array.from({ length: 15 }, (_, minute) => minute);
 
-function isSoon(times: VaultTimes | undefined): boolean {
-  return times !== undefined && times.minutesLeft <= SOON_MINUTES;
+interface MoreTime {
+  label: string;
+  work: (() => void) | undefined;
+  /** The words are too long for a place beside "Lock now". */
+  isLong: boolean;
+}
+
+/** When the total time ends first, "Stay open" cannot help. */
+function moreTimeOf(
+  text: TextFunction,
+  times: VaultTimes | undefined,
+  { stayOpen, unlockAgain }: VaultActions,
+): MoreTime {
+  return times === undefined || isIdleEnd(times)
+    ? { label: text("action.stay_open"), work: stayOpen, isLong: false }
+    : { label: text("action.unlock_again"), work: unlockAgain, isLong: true };
 }
 
 function menuOf(
   text: TextFunction,
   times: VaultTimes | undefined,
-  { stayOpen, lockNow, lockEverywhere }: VaultActions,
+  actions: VaultActions,
   logoutPath: `/${string}`,
 ): MenuGroup[] {
+  const { lockNow, lockEverywhere } = actions;
+  const more = moreTimeOf(text, times, actions);
   const entries: MenuEntry[] = [];
   function add(label: string, icon: "open" | "lock", work?: () => void): void {
     if (work !== undefined) entries.push({ label, icon, onAction: work });
   }
-  add(text("action.stay_open"), "open", stayOpen);
+  add(more.label, "open", more.work);
   add(text("action.lock_now"), "lock", lockNow);
   add(text("action.lock_everywhere"), "lock", lockEverywhere);
   const logout: MenuEntry = {
@@ -79,19 +87,10 @@ function menuOf(
   if (times === undefined) return [{ entries }, { entries: [logout] }];
   const title = text("vault.ends", {
     idle: formatClock(times.idleEnd),
-    total: formatClock(times.totalEnd),
+    // The nearer end counts, also when an idle end just before the total end cannot move any more.
+    total: formatClock(isIdleEnd(times) ? times.totalEnd : times.idleEnd),
   });
   return [{ title, entries }, { entries: [logout] }];
-}
-
-function endText(
-  text: TextFunction,
-  { minutesLeft, idleEnd, totalEnd }: VaultTimes,
-): string {
-  const isIdle = Date.parse(idleEnd) < Date.parse(totalEnd);
-  return text(isIdle ? "vault.locks_in" : "vault.ends_in", {
-    minutes: minutesLeft,
-  });
 }
 
 const LOCKED_WORDS = {
@@ -133,7 +132,8 @@ interface OpenProps {
 function OpenBox({ times, actions, logoutPath }: OpenProps): ReactElement {
   const text = useText();
   const soon = isSoon(times);
-  const { stayOpen, lockNow } = actions;
+  const { lockNow } = actions;
+  const more = moreTimeOf(text, times, actions);
   return (
     <div className={classes(styles["box"], styles[soon ? "soon" : "open"])}>
       <Icon name="open" />
@@ -142,10 +142,12 @@ function OpenBox({ times, actions, logoutPath }: OpenProps): ReactElement {
         {times !== undefined && <p>{endText(text, times)}</p>}
       </div>
       <div className={styles["buttons"]}>
-        {soon && stayOpen !== undefined && (
-          <Button kind="primary" size="small" onPress={stayOpen}>
-            {text("action.stay_open")}
-          </Button>
+        {soon && more.work !== undefined && (
+          <div className={styles[more.isLong ? "row" : "part"]}>
+            <Button kind="primary" size="small" onPress={more.work}>
+              {more.label}
+            </Button>
+          </div>
         )}
         {lockNow !== undefined && (
           <Button size="small" onPress={lockNow}>

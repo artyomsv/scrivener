@@ -66,7 +66,7 @@ has_code() { # reads standard input
 # A vault code or a recovery key is new in each run and stands in no file, so only its form is known
 # (part 01, section 7.1).
 has_unlock_code() { # reads standard input
-  local count code=0 group='[0-9A-HJKMNP-TV-Z]{4}' space='(?:\s|\\[nrt])' sheet
+  local count group='[0-9A-HJKMNP-TV-Z]{4}' space='(?:\s|\\[nrt])' sheet
   # The first 8 groups are the whole secret, and on a sheet they stand without "-". On the sheet of a
   # recovery key, other words stand before the last group. The same kind of sign stands between all
   # groups: "-", white space or nothing. Else an ID beside a word looks like a sheet. The row of all
@@ -75,10 +75,15 @@ has_unlock_code() { # reads standard input
   sheet+="(?!(?:(?:-|$space)*+[0-9]){32})$group(?:(?:-$group){7}|(?:$space++$group){7}|(?:$group){7})"
   # A trace writes a colour as "\u001b[7m", and one of them can stand inside a code. A
   # sheet can have two lines, so "-z" reads all lines as one text.
+  # The packed bytes of a picture with one colour can be "DDDD..." or "VJVJ...". A code is made by
+  # chance, and only one of about 10^14 has less than 8 different signs. Each find is one line for "awk".
   count=$(sed -E 's/(\x1b|\\u001b)\[[0-9;]*m//gI' |
-    grep -zacP "$group(-$group){8}|$sheet") || code=$?
-  [[ $code -le 1 && -n $count ]] || fail "cannot search for the vault codes"
-  return "$code"
+    { grep -zaoP "$group(-$group){8}|$sheet" || [[ $? -eq 1 ]]; } | tr '\n\0' ' \n' |
+    awk '{ gsub(/[^0-9A-Z]/, ""); split("", seen); different = 0
+        for (i = 1; i <= length($0); i++) if (!seen[substr($0, i, 1)]++) different++
+        if (different >= 8) count++ }
+      END { print count + 0 }') || fail "cannot search for the vault codes"
+  [[ $count -gt 0 ]]
 }
 
 # Prints the addresses that are not permitted. An address can be written in JSON or inside the query
@@ -96,7 +101,8 @@ permitted+='|^chrome-error://chromewebdata$|^http://www\.w3\.org$|^https://react
 
 is_known_type() { # place, path in the folder or in the ZIP file
   case "$1 $2" in
-    "report "*.zip | "report "*.png | "report "*.md | "report .last-run.json") ;;
+    "report "*.zip | "report "*.png | "report "*.md) ;;
+    "report .last-run.json" | "report "*/.last-run.json) ;;
     "zip "*.trace | "zip "*.network | "zip "*.stacks | "zip src/"*.ts | "zip screencast/"*.jpeg) ;;
     "zip resources/"*.html | "zip resources/"*.css | "zip resources/"*.js | "zip resources/"*.json) ;;
     "zip resources/"*.txt | "zip resources/"*.bin | "zip resources/"*.dat) ;;

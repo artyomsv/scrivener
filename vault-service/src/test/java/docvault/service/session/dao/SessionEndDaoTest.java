@@ -148,7 +148,8 @@ class SessionEndDaoTest {
         add(a, otherLogin, IDLE);
         add(b, TestSession.lasting(HOUR), IDLE);
 
-        List<EndedSession> ended = vaults.asUser(a, DAO::deleteAll);
+        List<EndedSession> ended =
+                vaults.asUser(a, tx -> DAO.deleteAll(tx, LockReason.USER_LOCK_ALL));
 
         assertEquals(
                 Set.of(
