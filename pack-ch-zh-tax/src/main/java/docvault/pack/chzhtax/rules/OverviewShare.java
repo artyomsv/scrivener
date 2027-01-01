@@ -127,7 +127,7 @@ record OverviewShare(
         DocumentFact paper = entries.paper();
         boolean isOfEach =
                 entries.each().stream().allMatch(thing -> OverviewNeed.has(thing, choice.field()));
-        return isOfEach && StepCheck.areChecked(choice.values(paper))
+        return (isOfEach || entries.each().size() > 1) && StepCheck.areChecked(choice.values(paper))
                 ? choice.match(paper)
                 : Match.OPEN;
     }
