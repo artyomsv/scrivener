@@ -126,9 +126,10 @@ final class GuideTexts {
                             "note.paper_twice",
                             "Prüfen: Zwei Belege desselben Ausstellers oder zwei Beträge auf einem"
                                     + " Beleg können dasselbe Geld zeigen, zum Beispiel für das Jahr"
-                                    + " und für einen Monat. Es wäre dann doppelt gezählt. Zwei"
-                                    + " ähnliche Namen oder eine Abkürzung können dieselbe Bank oder"
-                                    + " Versicherung sein."),
+                                    + " und für einen Monat. Es wäre dann doppelt gezählt. Der zweite"
+                                    + " Beleg kann auch bei einer anderen Zeile oder Person stehen."
+                                    + " Zwei ähnliche Namen oder eine Abkürzung können dieselbe Bank"
+                                    + " oder Versicherung sein."),
                     text(
                             "note.part_missing",
                             "Eine andere Zeile, die es hier braucht, hat noch keinen Betrag."),

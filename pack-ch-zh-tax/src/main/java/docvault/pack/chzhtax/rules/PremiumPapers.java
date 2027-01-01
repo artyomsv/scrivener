@@ -42,7 +42,11 @@ record PremiumPapers(LineInputs inputs) implements Formula {
                 twice |= SamePaper.isTwiceOn(document, paper.field());
             }
         }
-        return sum(paid, twice || isMaybeTwice(papers));
+        return sum(
+                paid,
+                twice
+                        || isMaybeTwice(papers)
+                        || SamePaper.isAtAnotherLine(facts, papers, "amount"));
     }
 
     /** With a doubt about two papers the sum stays visible, so the user can compare it. */
@@ -101,7 +105,6 @@ record PremiumPapers(LineInputs inputs) implements Formula {
                 .anyMatch(one ->
                         papers.stream()
                                 .filter(other -> !other.documentId().equals(one.documentId()))
-                                .anyMatch(other ->
-                                        SamePaper.isPossible(one, other, "invoice_number")));
+                                .anyMatch(other -> SamePaper.isPossible(one, other)));
     }
 }

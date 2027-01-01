@@ -30,20 +30,18 @@ record PaidFormula(String lineId, Who who, String field) implements Formula {
                 data.papers(Pillar3aPurchase.CERTIFICATE).stream()
                         .filter(document -> document.values().stream().anyMatch(paid::contains))
                         .toList();
+        // Each certificate of one contract can show the ordinary payment, beside another gap.
         boolean twice =
-                SamePaper.isAmong(papers, "contract_last4", "purchase_for_year")
+                SamePaper.isAmong(papers)
+                        || SamePaper.isAtAnotherLine(facts, papers, field)
                         || papers.stream().anyMatch(this::isTwiceOn);
         return new Result(
                 steps.all(), twice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty());
     }
 
-    /** Two purchases on one paper are different if each of them has its own year. */
+    /** Two purchases on one paper are different if each of them has its own checked year. */
     private boolean isTwiceOn(DocumentFact paper) {
-        long years =
-                Paper.values(paper, "purchase_for_year").stream()
-                        .map(ValueFact::text)
-                        .distinct()
-                        .count();
+        long years = SamePaper.texts(paper, "purchase_for_year").stream().distinct().count();
         boolean own = field.equals("paid_purchase") && years == Paper.values(paper, field).size();
         return !own && SamePaper.isTwiceOn(paper, field);
     }
