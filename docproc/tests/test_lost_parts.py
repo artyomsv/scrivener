@@ -29,10 +29,9 @@ INNER = "/Resources << /XObject << /X10 10 0 R >> >>"
 
 def is_shown(content: bytes, page: int = 0) -> bool:
     try:
-        lost_parts.check(PdfDocument(content), page)
+        return not lost_parts.check(PdfDocument(content), page)
     except Broken:
         return False
-    return True
 
 
 def dark(content: bytes, page: int = 0) -> int:
@@ -1120,9 +1119,9 @@ def test_the_test_page_is_nowhere(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     lost_parts.check(document, 0)
     assert len(document) == 1
 
-    with_look, _ = image_worker._drawn(str(path), 1, None, 100_000_000, 2_000)
+    with_look, *_ = image_worker._drawn(str(path), 1, None, 100_000_000, 2_000)
     monkeypatch.setattr(lost_parts, "check", lambda document, page, before: None)
-    without, _ = image_worker._drawn(str(path), 1, None, 100_000_000, 2_000)
+    without, *_ = image_worker._drawn(str(path), 1, None, 100_000_000, 2_000)
     assert with_look.tobytes() == without.tobytes()
 
     assert make_page_image(path, 2, None, LIMITS) is None

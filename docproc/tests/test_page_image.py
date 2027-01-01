@@ -414,7 +414,7 @@ GOOD_JPEG = saved(Image.new("L", (3, 2)), "JPEG")
 
 def answer(picture: bytes = GOOD_PNG, **changes: Any) -> bytes:
     text = base64.b64encode(picture).decode()
-    good = {"type": PNG, "width": 3, "height": 2, "turned": 90, "content": text}
+    good = {"type": PNG, "width": 3, "height": 2, "turned": 90, "unsure": False, "content": text}
     return json.dumps(good | changes).encode()
 
 
@@ -427,6 +427,9 @@ def answer(picture: bytes = GOOD_PNG, **changes: Any) -> bytes:
         answer(more=1),
         answer(turned=0),
         answer(turned=90.0),
+        answer(unsure=None),
+        answer(unsure=1),
+        answer().replace(b'"unsure": false, ', b""),
         answer(type=JPEG),
         answer(type="text/html"),
         answer(width=4),
@@ -447,6 +450,14 @@ def test_nobody_trusts_the_worker_of_the_pictures(line: bytes, path: Path) -> No
         page_image._checked(line, 90, 2_000, path)
     assert failed.value.code == "internal_error"
     assert not path.exists()
+
+
+@pytest.mark.parametrize("unsure", [True, False])
+def test_the_mark_of_the_worker_is_taken(path: Path, unsure: bool) -> None:
+    image = page_image._checked(answer(unsure=unsure), 90, 2_000, path)
+
+    assert image is not None
+    assert image.unsure is unsure
 
 
 def test_a_good_answer_is_taken(path: Path) -> None:

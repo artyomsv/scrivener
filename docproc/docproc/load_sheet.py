@@ -9,6 +9,7 @@ import io
 import struct
 from collections import Counter
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from PIL import Image
@@ -16,7 +17,16 @@ from pypdfium2 import PdfDocument, PdfPage
 from pypdfium2 import raw as pdfium
 
 from docproc import fax, jbig2, pdf_shapes
-from docproc.pdf_copy import FLATE, MAX_CONTENT, Broken, PdfCopy, Ref, Value, check_inflated
+from docproc.pdf_copy import (
+    FLATE,
+    MAX_CONTENT,
+    Broken,
+    BrokenPicture,
+    PdfCopy,
+    Ref,
+    Value,
+    check_inflated,
+)
 
 # L82: what the memory of the worker carries. JPEG 2000 needs far more for each pixel.
 MAX_PIXELS = 300_000_000
@@ -25,6 +35,9 @@ _JPEG = (b"/DCTDecode", b"/DCT")
 _FAX = (b"/CCITTFaxDecode", b"/CCF")
 _BLACK_AND_WHITE = (*_FAX, b"/JBIG2Decode")
 _OLD = (b"/LZWDecode", b"/LZW", b"/RunLengthDecode", b"/RL")
+# These can stand before another packing.
+_FIRST = (b"/ASCII85Decode", b"/A85", b"/ASCIIHexDecode", b"/AHx", *FLATE)
+_KNOWN = frozenset([*_FIRST, *_JPEG, *_BLACK_AND_WHITE, *_OLD, b"/JPXDecode"])
 _START_OF_JPX = b"\xff\x4f\xff\x51"
 _MAX_BOXES = 1_000
 _PART_OF_JPX, _END_OF_JPX = b"\xff\x90", b"\xff\xd9"
@@ -32,30 +45,54 @@ _PART_OF_JPX, _END_OF_JPX = b"\xff\x90", b"\xff\xd9"
 _MORE_BYTES = 4
 
 
-def check(copy: PdfCopy, pictures: list[Ref], fonts: dict[bytes, bool]) -> None:
-    """Broken: PDFium cannot load one of them. "fonts" says for each font if it names a file."""
+def check(copy: PdfCopy, pictures: list[Ref], fonts: dict[bytes, bool]) -> set[Ref]:
+    """Gives the pictures whose pixels break. Broken: a fault of another kind, or a font is lost.
+
+    "fonts" says for each font if it names a file.
+    """
+    broken: set[Ref] = set()
     if not pictures and not fonts:
-        return
+        return broken
     # This page is only in the memory of this worker. No picture, number or file has it.
     document = PdfDocument(_with_test_page(copy, pictures, list(fonts)))
     sheet = document[0]
     if pdfium.FPDFPage_CountObjects(sheet) != len(pictures) + len(fonts):
         raise Broken
     for at, number in enumerate(pictures):
-        picture = pdfium.FPDFPage_GetObject(sheet, at)
-        words = copy.words(number)
-        data, last = copy.packed(number, MAX_CONTENT)
-        _check_size(copy, words, data, last)
-        if last in _JPEG or last == b"/JPXDecode":
-            data = b""  # PDFium needs the memory now.
-        if _is_lost(picture):
-            raise Broken
-        _check_rows(copy, words, data, last, picture)
+        try:
+            _check_picture(copy, number, pdfium.FPDFPage_GetObject(sheet, at))
+        except BrokenPicture:
+            broken.add(number)
     for at, has_file in enumerate(fonts.values(), len(pictures)):
         font = pdfium.FPDFTextObj_GetFont(pdfium.FPDFPage_GetObject(sheet, at))
         # PDFium takes another font for one whose file it cannot read. Then letters are wrong.
         if has_file and pdfium.FPDFFont_GetIsEmbedded(font) != 1:
             raise Broken
+    return broken
+
+
+def _check_picture(copy: PdfCopy, number: Ref, picture: Any) -> None:
+    words = copy.words(number)
+    filters = copy.filters(words)
+    if not _KNOWN.issuperset(filters) or any(one not in _FIRST for one in filters[:-1]):
+        raise Broken
+    with _pixels():
+        data, last = copy.packed(number, MAX_CONTENT)
+    _check_size(copy, words, data, last)
+    if last in _JPEG or last == b"/JPXDecode":
+        data = b""  # PDFium needs the memory now.
+    if _is_lost(picture):
+        raise BrokenPicture
+    _check_rows(copy, words, data, last, picture)
+
+
+@contextmanager
+def _pixels() -> Iterator[None]:
+    """What is inside reads only the pixels. So a fault there is one of this picture alone."""
+    try:
+        yield
+    except Broken as error:
+        raise BrokenPicture from error
 
 
 def _with_test_page(copy: PdfCopy, pictures: list[Ref], fonts: list[bytes]) -> bytes:
@@ -94,9 +131,11 @@ def _check_size(copy: PdfCopy, words: dict[bytes, Value], data: bytes, last: Val
     _check_colours(copy, words, last)
     size, colours = _width_and_height(copy, words), None
     if last in _JPEG:
-        own, colours = _size_of_jpeg(data)
+        with _pixels():
+            own, colours = _size_of_jpeg(data)
     else:
-        own = _size_of_jpx(data) if last == b"/JPXDecode" else size
+        with _pixels():
+            own = _size_of_jpx(data) if last == b"/JPXDecode" else size
         if last == b"/JPXDecode":
             _check_colours_of_jpx(copy, words, _depths_of_jpx(data))
     most = MAX_PIXELS_JPX if last == b"/JPXDecode" else MAX_PIXELS
@@ -168,19 +207,23 @@ def _check_rows(
     """Broken: PDFium has loaded the picture, but a part of it is missing."""
     if last == b"/JBIG2Decode":
         shared = _packing(copy, words).get(b"/JBIG2Globals")
-        common = b"" if shared is None else copy.unpacked(shared, MAX_CONTENT)
-        jbig2.check(data, _width_and_height(copy, words), common)
+        size = _width_and_height(copy, words)
+        with _pixels():
+            common = b"" if shared is None else copy.unpacked(shared, MAX_CONTENT)
+            jbig2.check(data, size, common)
     elif last in _FAX:
         _check_fax(copy, words, data)
     elif last in FLATE:
-        check_inflated(data, *_packed_size(copy, words))
+        sizes = _packed_size(copy, words)
+        with _pixels():
+            check_inflated(data, *sizes)
     elif last is None or last in _OLD:
         row, rows = _row(copy, words), copy.number(words.get(b"/Height"))
         there = _unpacked_size(picture) if last else len(data)
         if last:
             _check_predictor(copy, words)
         if not row * rows <= there <= row * rows + min(row - 1, _MORE_BYTES):
-            raise Broken
+            raise BrokenPicture
 
 
 def _unpacked_size(picture: Any) -> int:
@@ -197,7 +240,8 @@ def _check_fax(copy: PdfCopy, words: dict[bytes, Value], data: bytes) -> None:
         raise Broken
     kind = int(copy.decimal(packing.get(b"/K")))
     is_aligned = copy.get(packing.get(b"/EncodedByteAlign")) == b"true"
-    fax.check(data, width, height, kind, is_aligned=is_aligned)
+    with _pixels():
+        fax.check(data, width, height, kind, is_aligned=is_aligned)
 
 
 def _packing(copy: PdfCopy, words: dict[bytes, Value]) -> dict[bytes, Value]:

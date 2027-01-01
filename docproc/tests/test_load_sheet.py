@@ -886,15 +886,16 @@ def test_40_made_pages_end_in_time(monkeypatch: pytest.MonkeyPatch) -> None:
     pages, sheets = [], []
     look = load_sheet.check
 
-    def timed(*words: Any) -> None:
+    def timed(*words: Any) -> set[Ref]:
         begin = time.monotonic()
-        look(*words)
+        broken = look(*words)
         sheets.append(time.monotonic() - begin)
+        return broken
 
     monkeypatch.setattr(load_sheet, "check", timed)
     for page in range(40):
         begin = time.monotonic()
-        lost_parts.check(document, page)
+        assert not lost_parts.check(document, page)
         pages.append(time.monotonic() - begin)
     MEASURED.append(
         f"40 made pages: {sum(pages):.2f} s, the slowest {max(pages):.3f} s;"

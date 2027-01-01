@@ -3,10 +3,7 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 // Part 08, section 6.4: two dialogs are never open at the same time. Only the lock warning opens above
 // another one.
 
-/**
- * A dialog gives the focus back when it is gone. One that closes while it still fades in is gone only after
- * its fade, and that takes 200 ms.
- */
+/** A dialog gives the focus back when it is gone, a moment after it closes. */
 const FOCUS_IS_BACK = 1_000;
 
 interface AskingDialog {

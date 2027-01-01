@@ -16,6 +16,11 @@
   opacity: 0;
 }
 
+/* Only the start fades. React Aria keeps a layer until its fade is over, and a browser can leave a fade standing. */
+.overlay[data-exiting] {
+  transition: none;
+}
+
 /* An element and no "::before": axe cannot calculate the contrast in front of that one. */
 .scrim {
   position: absolute;

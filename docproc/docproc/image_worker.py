@@ -2,8 +2,9 @@
 
 python -m docproc.image_worker <file> <page> <turned or -1> <most pixels> <longest side> <most bytes of memory>
 
-It prints "ready", and then one line of JSON: {"fault": code}, or "type", "width", "height", "turned"
-and "content" in base64. "turned" is how far the page is turned clockwise from what the file holds.
+It prints "ready", and then one line of JSON: {"fault": code}, or "type", "width", "height", "turned",
+"unsure" and "content" in base64. "turned" is how far the page is turned clockwise from what the file
+holds. "unsure": a small part of the page is missing, and a grey box stands in its place.
 """
 
 import base64
@@ -13,11 +14,11 @@ import re
 import resource
 import sys
 
-from PIL import Image, ImageChops
+from PIL import Image
 from pypdfium2 import PdfDocument, PdfPage
 from pypdfium2 import raw as pdfium
 
-from docproc import file_type, lost_parts
+from docproc import file_type, grey_box, lost_parts
 from docproc.file_type import JPEG, MAX_IMAGE_BYTES, PDF, PNG
 from docproc.worker_process import READY
 
@@ -68,8 +69,9 @@ def _answer(
 ) -> dict[str, object]:
     with open(path, "rb") as file:
         kind = file_type.type_of(file)
+    unsure = False
     if kind == PDF:
-        picture, turned = _drawn(path, page, turned, max_pixels, side)
+        picture, turned, unsure = _drawn(path, page, turned, max_pixels, side)
     elif kind in _FORMATS and page == 1:
         picture, turned = _opened(path, kind, turned, max_pixels, side)
     else:
@@ -80,13 +82,15 @@ def _answer(
         "width": size[0],
         "height": size[1],
         "turned": turned,
+        "unsure": unsure,
         "content": base64.b64encode(content).decode(),
     }
 
 
 def _drawn(
     path: str, page: int, turned: int | None, max_pixels: int, side: int
-) -> tuple[Image.Image, int]:
+) -> tuple[Image.Image, int, bool]:
+    """The picture, its turn, and if a grey box stands for a small part that is missing."""
     document = PdfDocument(path)
     before = lost_parts.copy_of(document)
     # Else the values of form fields are missing. PDFium has no engine for scripts.
@@ -97,14 +101,28 @@ def _drawn(
     scale = min((side - 0.01) / max(width, height), _POINTS_TO_300_DPI)
     if width * height * scale**2 > max_pixels:
         raise TooLarge
-    lost_parts.check(document, page - 1, before)
+    broken = lost_parts.check(document, page - 1, before)
     own = sheet.get_rotation()
     turned = own if turned is None else turned
-    picture = _render(sheet, scale, turned - own)
+    turn = turned - own
+    if not broken:
+        return grey_box.joined(_drawings(document, page, scale, turn)), turned, False
+    document.close()  # The memory is for the copies with the boxes.
+    picture = grey_box.draw(before, broken, page - 1, lambda one: _drawings(one, page, scale, turn))
+    return picture, turned, True
+
+
+def _drawings(document: PdfDocument, page: int, scale: float, turn: int) -> list[Image.Image]:
+    """The page, and once more with its fields as notes when PDFium does not draw one of them.
+
+    Together they have all fields, see grey_box.joined.
+    """
+    sheet = document[page - 1]
+    drawings = [_render(sheet, scale, turn)]
     if _has_lost_field(document, sheet):
         copy = PdfDocument(_with_fields_as_notes(document))
-        picture = ImageChops.darker(picture, _render(copy[page - 1], scale, turned - own))
-    return picture, turned
+        drawings.append(_render(copy[page - 1], scale, turn))
+    return drawings
 
 
 def _render(sheet: PdfPage, scale: float, turn: int) -> Image.Image:

@@ -63,6 +63,7 @@ export function watchVaultEnd(client: QueryClient): () => void {
   let planned: number | undefined;
   let asked: number | undefined;
   let askedEarly: number | undefined;
+  let isStopped = false;
 
   function ask(left: number, end: number): void {
     // A new session has its own question on the way.
@@ -78,6 +79,8 @@ export function watchVaultEnd(client: QueryClient): () => void {
 
   function look(): void {
     clearTimeout(timer);
+    // The question of a lock can end later than this watch.
+    if (isStopped) return;
     planned = openEnd(client);
     if (planned === undefined) return;
     const known = planned - serverNow();
@@ -98,6 +101,7 @@ export function watchVaultEnd(client: QueryClient): () => void {
   document.addEventListener("visibilitychange", look);
   look();
   return () => {
+    isStopped = true;
     stop();
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", look);
