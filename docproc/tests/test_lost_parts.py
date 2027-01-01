@@ -17,7 +17,7 @@ from pypdfium2 import PdfDocument
 from docproc import image_worker, jbig2, load_sheet, lost_parts, pdf_copy
 from docproc.page_image import make_page_image
 from docproc.pdf_copy import Broken, PdfCopy, Ref, plain, read, written
-from tests.pdfs import WIDTH, form, pages, pdf, stream, text
+from tests.pdfs import WIDTH, file, form, pages, pdf, stream, text
 from tests.samples import MEASURED
 from tests.test_page_image import LIMITS, SCAN, SCANS, saved, scan
 
@@ -582,6 +582,7 @@ def test_a_colour_space_of_the_page_needs_its_function() -> None:
 
 CHANGED = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding 21 0 R >>"
 SIGNS = text(50, 500, "1234", size=90)
+GOOD_LETTERS = b"/Encoding << /Differences [65 /a /b] >> /CharProcs << /a 13 0 R /b 13 0 R >>"
 
 
 OTHER_SIGNS = {
@@ -679,11 +680,93 @@ def test_a_form_and_a_look_need_a_size(words: str, good: bool) -> None:
 
 
 @pytest.mark.covers("FR-22")
-@pytest.mark.parametrize("kind", ["ColorSpace", "Shading", "ExtGState"])
-def test_a_name_of_a_colour_a_gradient_or_a_state_must_be_in_its_list(kind: str) -> None:
-    sign = {"ColorSpace": b"/C1 cs", "Shading": b"/C1 sh", "ExtGState": b"/C1 gs"}[kind]
-    assert not is_shown(pdf(sign, f"/Resources << /{kind} << >> >>"))
-    assert not is_shown(pdf(sign))
+@pytest.mark.parametrize(
+    ("kind", "sign"),
+    [
+        ("ColorSpace", "cs"),
+        ("ColorSpace", "CS"),
+        ("Shading", "sh"),
+        ("ExtGState", "gs"),
+        ("Pattern", "scn"),
+        ("Pattern", "SCN"),
+    ],
+)
+def test_a_name_that_is_drawn_must_be_in_its_list(kind: str, sign: str) -> None:
+    content = f"/C1 {sign}".encode()
+    assert is_shown(pdf(b""))
+    assert not is_shown(pdf(content, f"/Resources << /{kind} << >> >>"))
+    assert not is_shown(pdf(content))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_colour_that_the_page_puts_in_place_of_another_one_is_looked_at() -> None:
+    """No content says its name. PDFium takes it for each "g"."""
+
+    def page(space: str) -> bytes:
+        return pdf(b"0 g " + FULL_PAGE, f"/Resources << /ColorSpace << /DefaultGray {space} >> >>")
+
+    assert is_shown(page("[/CalGray << /WhitePoint [1 1 1] >>]"))
+    assert not is_shown(page("[/ICCBased 20 0 R]"))
+
+
+@pytest.mark.covers("FR-22")
+def test_each_list_of_pages_says_how_many_it_has() -> None:
+    """PDFium believes it, and takes another page."""
+
+    def tree(count: int) -> bytes:
+        one = f"<< /Type /Page /Parent 3 0 R /Contents 7 0 R {SIZE_OF_PAGE} >>"
+        return file(
+            {
+                1: b"<< /Type /Catalog /Pages 2 0 R >>",
+                2: b"<< /Type /Pages /Count 3 /Kids [3 0 R 6 0 R] >>",
+                3: f"<< /Type /Pages /Parent 2 0 R /Count {count} /Kids [4 0 R 5 0 R] >>".encode(),
+                4: one.encode(),
+                5: one.encode(),
+                6: one.replace("/Parent 3", "/Parent 2").replace("7 0 R", "8 0 R").encode(),
+                7: stream(b""),
+                8: stream(FULL_PAGE),
+            }
+        )
+
+    assert is_shown(tree(2), 2)
+    assert dark(tree(2), 2) > 0
+    assert not is_shown(tree(1), 2)
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("words", "good"),
+    [
+        ("/Encoding << /Differences [65 /a /b] >> /CharProcs << /a 13 0 R /b 13 0 R >>", True),
+        ("/Encoding << /Differences [65 /a /b] >> /CharProcs << /a 13 0 R >>", False),
+        ("/Encoding << /Differences [65 /a /b] >> /CharProcs << /b 13 0 R >>", False),
+        ("/Encoding /WinAnsiEncoding /CharProcs << >>", False),
+    ],
+)
+def test_a_font_of_drawings_has_each_letter(words: str, good: bool) -> None:
+    font = f"<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] {words} /FirstChar 65"
+    font += " /LastChar 66 /Widths [1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] >>"
+    objects = {12: font.encode(), 13: stream(b"1000 0 d0 0 0 900 900 re f")}
+    draw = b"BT /T1 90 Tf 50 500 Td (AB) Tj ET"
+    content = pdf(draw, "/Resources << /Font << /T1 12 0 R >> >>", objects)
+    both = pdf(
+        draw,
+        "/Resources << /Font << /T1 12 0 R >> >>",
+        objects | {12: font.replace(words, "").encode()[:-2] + GOOD_LETTERS + b">>"},
+    )
+    assert (dark(content) == dark(both) > 0) == good
+    assert is_shown(content) == good
+
+
+@pytest.mark.covers("FR-22")
+def test_content_with_a_wrong_block_is_found() -> None:
+    """PDFium draws what stands before it."""
+    packer = zlib.compressobj()
+    start = packer.compress(FULL_PAGE) + packer.flush(zlib.Z_FULL_FLUSH)
+    wrong = start + b"\x07" * 99  # no block of Deflate has this kind
+    assert not is_shown(pdf(b"", "", {8: stream(wrong, "/Filter /FlateDecode")}))
+    good = start + packer.flush()
+    assert is_shown(pdf(b"", "", {8: stream(good, "/Filter /FlateDecode")}))
 
 
 @pytest.mark.covers("FR-22")

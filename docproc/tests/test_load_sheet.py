@@ -524,6 +524,57 @@ def test_a_jpeg_2000_without_all_its_tiles_is_found(kind: str) -> None:
 
 
 @pytest.mark.covers("FR-22")
+def test_a_tile_of_a_jpeg_2000_has_as_many_parts_as_it_says() -> None:
+    at = TILES.index(b"\xff\x90\0\x0a") + 11
+    assert TILES[at] == 1
+
+    def page(data: bytes) -> bytes:
+        return alone(picture(data, "/Filter /JPXDecode"))
+
+    assert is_shown(page(TILES))
+    assert not is_shown(page(TILES[:at] + b"\2" + TILES[at + 1 :]))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_jpeg_2000_that_only_pdfium_finds_broken_is_found() -> None:
+    """All tiles are there, but not the words for how they are packed."""
+    at = TILES.index(b"\xff\x52")
+    size = int.from_bytes(TILES[at + 2 : at + 4])
+    data = TILES[:at] + TILES[at + 2 + size :]
+    assert load_sheet._size_of_jpx(data) == (SIDE, SIDE)
+    content = alone(picture(data, f"/Filter /JPXDecode {TURNED}"))
+    assert dark(content) == 0 < dark(alone(picture(TILES, f"/Filter /JPXDecode {TURNED}")))
+    assert not is_shown(content)
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("good", "old", "new"),
+    [
+        (picture(FAX, FAX_WORDS, 1), b"/BitsPerComponent 1", b"/BitsPerComponent 8"),
+        (picture(FAX, FAX_WORDS, 1), b"/Rows 400", b"/Rows 200"),
+        (scan("DCTDecode", SCANS["DCTDecode"]), b"/BitsPerComponent 8", b"/BitsPerComponent 1"),
+        (scan("DCTDecode", SCANS["DCTDecode"]), b"/Width", b"/Decode [0 1 0 1 0 1] /Width"),
+        (scan("DCTDecode", SCANS["DCTDecode"]), b"/Width", b"/Decode [0] /Width"),
+    ],
+)
+def test_the_words_of_a_picture_agree(good: bytes, old: bytes, new: bytes) -> None:
+    assert old in good
+    assert is_shown(alone(good))
+    assert not is_shown(alone(good.replace(old, new, 1)))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_font_whose_name_is_a_text_brings_its_file() -> None:
+    """Nobody can say if it is only a part of a font."""
+    plain = SIMPLE.replace("/Widths", "/Encoding /WinAnsiEncoding /Widths")
+    with_file = written(plain).replace(b"/BaseFont /AAAAAA+TEST", b"/BaseFont (AAAAAA+TEST)")
+    without = written(plain, names="").replace(b"/BaseFont /AAAAAA+TEST", b"/BaseFont (TEST)")
+    assert is_shown(with_file)
+    assert not is_shown(without)
+
+
+@pytest.mark.covers("FR-22")
 @pytest.mark.parametrize("name", ["RunLengthDecode", "LZWDecode", "none"])
 def test_a_picture_with_more_rows_than_the_pdf_says_is_found(name: str) -> None:
     def page(data: bytes) -> bytes:
