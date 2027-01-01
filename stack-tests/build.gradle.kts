@@ -9,6 +9,9 @@ plugins {
 
 testTier { stack() }
 
+// The test of a stolen copy tries keys on the locked records (part 10, section 7).
+dependencies { testImplementation(project(":vault-crypto")) }
+
 val stackFolder =
   layout.settingsDirectory.dir(providers.gradleProperty("stackFolder").orElse("deploy/local"))
 
@@ -25,6 +28,11 @@ tasks.named<Test>("testStack") {
     "org.junit.jupiter.api.ClassOrderer\$OrderAnnotation",
   )
   systemProperty("docvault.stack.folder", stackFolder.get().asFile.path)
+  // The known columns of the database, for the test of a stolen copy.
+  systemProperty(
+    "docvault.columns",
+    layout.settingsDirectory.file("vault-service/src/test/resources/columns.csv").asFile.path,
+  )
   // Java asks the system for each name, and not each system knows the names under "localhost".
   systemProperty("jdk.net.hosts.file", file("hosts").path)
 }
