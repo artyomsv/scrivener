@@ -546,6 +546,7 @@ def test_a_pattern_that_pdfium_cannot_repeat_is_found(old: str, new: str) -> Non
     assert dark(page(PATTERN)) > dark(page(PATTERN.replace(old, new))) == 0
     assert is_shown(page(PATTERN))
     assert not is_shown(page(PATTERN.replace(old, new)))
+    assert not is_shown(page(PATTERN.replace("/PaintType 1", "")))  # white only in some sizes
 
 
 @pytest.mark.covers("FR-22")

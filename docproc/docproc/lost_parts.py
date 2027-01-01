@@ -21,7 +21,7 @@ MAX_DEPTH = 40
 _FROM_ABOVE = frozenset([b"/Resources", b"/MediaBox", b"/CropBox", b"/Rotate"])
 _FONT_FILES = (b"/FontFile", b"/FontFile2", b"/FontFile3")
 _OF_FORM = (b"/BBox", b"/Matrix")
-_OF_PATTERN = (b"/BBox", b"/XStep", b"/YStep")
+_OF_PATTERN = (b"/PaintType", b"/BBox", b"/XStep", b"/YStep")
 _OF_PICTURE = (b"/ImageMask", b"/ColorSpace", b"/Decode")
 _FONT_MAPS = (b"/Encoding", b"/CIDToGIDMap")
 _EMPTY = (None, b"null")
@@ -204,7 +204,7 @@ class _Parts:
         if kind == b"2":
             self._copy.check_whole(value)
             return
-        # Without one of these, or with a step of 0, PDFium draws nothing.
+        # Without one of these, or with a step of 0, PDFium draws nothing, at least in some sizes.
         needs = [self._copy.get(words.get(name)) for name in _OF_PATTERN]
         if kind != b"1" or any(one in _EMPTY or _is_zero(one) for one in needs):
             raise Broken
