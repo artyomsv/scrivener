@@ -241,10 +241,10 @@ it("the page says which cookie stays after the logout, and how long", () => {
   const english = textsOf("en");
   const german = textsOf("de");
   expect(english.get("privacy.stored_cookie_how")).toContain(
-    "one cookie with a new random ID stays",
+    "one cookie with an ID stays. Mostly this is a new random ID, in rare cases still the ID of the ended login. It opens nothing",
   );
   expect(german.get("privacy.stored_cookie_how")).toContain(
-    "ein Cookie mit einer neuen zufälligen ID bleibt",
+    "ein Cookie mit einer ID bleibt. Meist ist das eine neue zufällige ID, in seltenen Fällen noch die ID der beendeten Anmeldung. Sie öffnet nichts",
   );
   expect(english.get("privacy.kept_cookie_time")).toContain(
     "stays after the logout: until you close the browser",

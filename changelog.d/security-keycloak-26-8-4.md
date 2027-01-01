@@ -11,8 +11,8 @@ refs: artyomsv/scrivener#1311
 - **If you have own clients for the admin API:** Keycloak now ignores a role that is only in the token, for example from
   a mapper. Give the role to the account of the client. The client also needs the scope `kc-admin-api`.
 - The login service now stores the number of wrong passwords and codes of a person, with the time and the network
-  address, for max about 12 hours. The cookie that stays after a logout has a new random ID and no longer the ID of the
-  ended login. The privacy page says both.
+  address, for max about 12 hours. The cookie that stays after a logout has mostly a new random ID, and only in rare cases
+  still the ID of the ended login. It opens nothing. The privacy page says both.
 - All logins stay: the same names, passwords and second factors.
 - With the old version, nobody could take over a login through the fault CVE-2026-18963 with our settings: "Forgot
   password" is off.

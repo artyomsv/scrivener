@@ -1358,7 +1358,7 @@ msgstr "Ihre Anmeldung auf diesem Gerät"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_cookie_how"
-msgstr "In einem verschlüsselten Cookie: Ihr Name, Ihr Anmeldename, die ID und die Zeit der Anmeldung und die Nachweise (Tokens) des Anmeldedienstes. Der Anmeldedienst hat auch eigene Cookies mit IDs Ihrer Anmeldung. Die Abmeldung beendet Ihre Anmeldung, aber ein Cookie mit einer neuen zufälligen ID bleibt. Es öffnet nichts"
+msgstr "In einem verschlüsselten Cookie: Ihr Name, Ihr Anmeldename, die ID und die Zeit der Anmeldung und die Nachweise (Tokens) des Anmeldedienstes. Der Anmeldedienst hat auch eigene Cookies mit IDs Ihrer Anmeldung. Die Abmeldung beendet Ihre Anmeldung, aber ein Cookie mit einer ID bleibt. Meist ist das eine neue zufällige ID, in seltenen Fällen noch die ID der beendeten Anmeldung. Sie öffnet nichts"
 
 #. js-lingui-explicit-id
 msgid "privacy.login_log"

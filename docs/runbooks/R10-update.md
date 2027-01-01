@@ -31,4 +31,4 @@ It prints nothing when it worked. A second start changes nothing. In another sta
 
 ## 2. Way back
 
-Stop Keycloak, restore its database from the backup of step 1, and start the old version. The page for the restore is R03. It does not exist yet, and nobody has tried this way.
+Stop Keycloak, restore its database from the backup of step 1, and start the old version. All that changed at Keycloak after this backup is lost: new logins, new passwords and new second factors. A login that was deleted after it comes back, so delete it again. The page for the restore is R03. It does not exist yet, and nobody has tried this way.

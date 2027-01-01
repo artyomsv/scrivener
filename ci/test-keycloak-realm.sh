@@ -296,37 +296,80 @@ login_id_in_cookie() { # AUTH_SESSION_ID is the ID and its signature in base64ur
 
 is_id() { if [[ $1 =~ ^[A-Za-z0-9_-]{20,}$ ]]; then echo yes; else echo "no: ${#1} characters"; fi; } # text
 
+app=https://app.localhost:8443
+
+# A person logs in for the first time. The ID token stays in a file, as the app keeps it in its cookie.
+# With "again", the person opens the login page a second time in the same browser and uses this one.
+log_in() { # user. Prints what the browser shows at the end
+  local verifier
+  verifier=$(openssl rand -hex 32)
+  local page_options=(-d "code_challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')"
+    -d code_challenge_method=S256 -d ui_locales=en)
+  login_page "${page_options[@]}" >/dev/null
+  if [[ -n ${again:-} ]]; then keep=yes login_page "${page_options[@]}" >/dev/null; fi
+  send_form -d "username=$1" --data-urlencode "password@$work/secrets/password" >/dev/null
+  send_second_factor "$(one_time_code)"
+  sed -nE 's/.*[?&]code=([^&]+).*/\1/p' "$work/answer" | tr -d '\n' >"$work/code"
+  token docvault docvault-web oidc_web -d grant_type=authorization_code --data-urlencode "code@$work/code" \
+    -d "code_verifier=$verifier" --data-urlencode "redirect_uri=$app/api/auth/callback" | jq -j '.id_token // ""' >"$work/id-token"
+}
+
+log_out() { # prints the status and the address that the browser opens next
+  ask --cookie "$work/cookies" --cookie-jar "$work/cookies" -A "$phone" -o "$work/page" -w '%{http_code} %{redirect_url}' \
+    --get --data-urlencode "id_token_hint@$work/id-token" --data-urlencode "post_logout_redirect_uri=$app/" \
+    "$address/realms/docvault/protocol/openid-connect/logout"
+}
+
+# Both are an ID, and the cookie holds the one of the login that the ID token names.
+compare_ids() {
+  local login cookie
+  login=$(jq -Rr 'split(".")[1] // "" | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson? | .sid' "$work/id-token")
+  cookie=$(login_id_in_cookie)
+  echo "$(is_id "$login") $(is_id "$cookie") $([[ $cookie == "$login" ]] && echo yes || echo no)"
+}
+
 # The privacy page of the app says which cookie stays after the logout, and that a login stores no language.
 test_logout() {
-  local app=https://app.localhost:8443 verifier sid
-  verifier=$(openssl rand -hex 32)
-  local pkce=(-d "code_challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')" -d code_challenge_method=S256)
-  login_page "${pkce[@]}" -d ui_locales=en >/dev/null
-  send_form -d username=test-user-1 --data-urlencode "password@$work/secrets/password" >/dev/null
-  same "logout: a person is logged in" "code for the app" "$(send_second_factor "$(one_time_code)")"
+  local pkce=(-d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256)
+  same "logout: a person is logged in" "code for the app" "$(log_in test-user-1)"
   same "logout: the cookies of an open login" \
     "AUTH_SESSION_ID until the browser closes,KEYCLOAK_IDENTITY until the browser closes,KEYCLOAK_SESSION 10 h" "$(cookies)"
   # Without this action, Keycloak never writes a language to a person, also not after a choice.
   same "login: the realm has no action that stores a language for the person" "yes no" \
     "$(admin /authentication/required-actions | jq -r 'map(.alias) | [any(. == "CONFIGURE_TOTP"), any(. == "update_user_locale")]
       | map(if . then "yes" else "no" end) | join(" ")')"
-  sed -nE 's/.*[?&]code=([^&]+).*/\1/p' "$work/answer" | tr -d '\n' >"$work/code"
-  token docvault docvault-web oidc_web -d grant_type=authorization_code --data-urlencode "code@$work/code" \
-    -d "code_verifier=$verifier" --data-urlencode "redirect_uri=$app/api/auth/callback" | jq -j '.id_token // ""' >"$work/id-token"
-  sid=$(jq -Rr 'split(".")[1] // "" | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson? | .sid' "$work/id-token")
-  same "logout: Keycloak sends the browser back to the app" "302 $app/" \
-    "$(ask --cookie "$work/cookies" --cookie-jar "$work/cookies" -A "$phone" -o "$work/page" -w '%{http_code} %{redirect_url}' \
-      --get --data-urlencode "id_token_hint@$work/id-token" --data-urlencode "post_logout_redirect_uri=$app/" \
-      "$address/realms/docvault/protocol/openid-connect/logout")"
+  same "logout: Keycloak sends the browser back to the app" "302 $app/" "$(log_out)"
   same "logout: only this cookie of Keycloak stays" "AUTH_SESSION_ID until the browser closes" "$(cookies)"
-  # Since 26.8 it is a new random ID. Before, it was the ID of the ended login.
-  same "logout: it holds an ID, and not the one of the ended login" "yes yes no" \
-    "$(is_id "$sid") $(is_id "$(login_id_in_cookie)") $([[ $(login_id_in_cookie) == "$sid" ]] && echo yes || echo no)"
+  # Since 26.8 it is mostly a new random ID. test_open_login_page has the two ways to keep the old one.
+  same "logout: it holds an ID, and not the one of the ended login" "yes yes no" "$(compare_ids)"
   same "logout: it opens nothing" "form for the password" "$(keep=yes login_page "${pkce[@]}")"
   # Our theme hides this choice (part 09, section 11.3). It shows that the search for cookies can find a language.
   browse "$address$(grep -oE '(https://[^/"]+)?/realms/[^"]*kc_locale=en[^"]*' "$work/page" | head -n 1 | sed -E 's|^https://[^/]+||; s/&amp;/\&/g')" >/dev/null
   same "login: only the hidden choice of Keycloak stores a language" yes \
     "$(grep -q 'KEYCLOAK_LOCALE until the browser closes' <<<"$(cookies)" && echo yes || echo no)"
+}
+
+# When another login page of this browser is still open at Keycloak, the logout keeps the ID of the ended
+# login in the cookie. So the privacy page does not promise a new one, only that the ID opens nothing.
+test_open_login_page() {
+  local pkce=(-d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256)
+  same "logout: two more people" "201 201" \
+    "$(make_user TEST-user-4 "$work/secrets/password") $(make_user TEST-user-5 "$work/secrets/password")"
+  # As with "back" and "Log in" again. Keycloak keeps the first page for one minute after the login.
+  same "logout: a person who opened the login page twice is logged in" "code for the app" "$(again=yes log_in test-user-4)"
+  old_id_stays "after two login pages"
+  # As the app asks for a fresh login (part 01, section 12.1), and the person leaves this page.
+  same "logout: another person is logged in" "code for the app" "$(log_in test-user-5)"
+  same "logout: the app asks this person for the password again" "form for the password" \
+    "$(keep=yes login_page "${pkce[@]}" -d prompt=login)"
+  old_id_stays "after an unused fresh login"
+}
+
+old_id_stays() { # words for the titles
+  same "logout $1: Keycloak sends the browser back to the app" "302 $app/" "$(log_out)"
+  same "logout $1: only this cookie of Keycloak stays" "AUTH_SESSION_ID until the browser closes" "$(cookies)"
+  same "logout $1: it holds the ID of the ended login" "yes yes yes" "$(compare_ids)"
+  same "logout $1: it opens nothing" "form for the password" "$(keep=yes login_page "${pkce[@]}")"
 }
 
 # Our page for the second factor stands in the place of this one. When Keycloak changes its page, read
@@ -517,7 +560,10 @@ plant_theme() {
     "the realm has no second interface for users (SCIM)" \
     "our clients have no role of the admin API" \
     "Keycloak stores the number, the time and the address of the wrong passwords" \
+    "logout: it holds an ID, and not the one of the ended login" \
     "logout: it opens nothing" \
+    "logout after two login pages: it opens nothing" \
+    "logout after an unused fresh login: it opens nothing" \
     "login: the realm has no action that stores a language for the person" \
     "Keycloak stores the address, the times, the browser, the system and the device of an open login"
 }
@@ -536,6 +582,7 @@ if [[ $started == yes ]]; then
   test_tokens
   test_login
   test_logout
+  test_open_login_page
   test_theme
   test_older_realm
   test_accounts_right

@@ -112,7 +112,7 @@ subject() {
 }
 
 # As the app does it at the end of an account deletion. Prints the status, and whether the answer with the
-# token names the scope. The start check of the app reads this name.
+# token names the scope.
 delete_login() { # sub
   ask -d grant_type=client_credentials -d client_id=docvault-accounts --data-urlencode "client_secret@$local/secrets/oidc_accounts" \
     "$address/realms/docvault/protocol/openid-connect/token" >"$work/token"
