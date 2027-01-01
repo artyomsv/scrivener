@@ -21,7 +21,7 @@ public final class ChecklistRules {
     static final String PREFIX = "ch-zh-tax.check.";
 
     /** The dates that must be in the tax year, as for the calculations (section 11). */
-    private static final List<String> DATES =
+    static final List<String> DATES =
             List.of("period_from", "period_to", "valid_from", "valid_to", "invoice_date", "date");
 
     private final YearFacts facts;

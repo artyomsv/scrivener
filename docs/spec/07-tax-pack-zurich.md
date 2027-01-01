@@ -594,22 +594,72 @@ If there is no earlier year, the checklist uses only the "always" and "child" ro
 
 ### 9.1 Overview
 
-Only values that count as checked go into a total. `uncheckedValues` counts the others. The UI shows both (FR-87). The overview is not a tax calculation, and the page says so.
+Only values that count as checked go into a total. `uncheckedValues` counts the others, but only those that belong to a section. The UI shows both (FR-87). The overview is not a tax calculation, and the page says so.
 
 | Section `ch-zh-tax.ov.` | Sum of |
 |---|---|
 | `income_work` | `net_salary` |
 | `income_allowances` | `family_allowance.amount` and `daily_allowance.amount` with `paid_directly` = yes |
-| `income_assets` | `income_a` + `income_b` |
+| `income_assets` | `income_a` + `income_b`, and `interest_gross` of a bank without a tax statement (6.3). With both papers of one bank, see "the same money" below |
 | `deduction_provision` | `paid_ordinary`, `paid_purchase`, purchases of the 2nd pillar outside the salary |
 | `deduction_children` | `childcare_statement.costs_total` |
-| `deduction_health` | Own health costs, **before** the own share of 5% |
-| `deduction_other` | Education, donations |
+| `deduction_health` | Own health costs (C27), **before** the own share of 5%: `own_share_total` + `not_covered` + bills with `in_insurer_overview` = no, minus reimbursement |
+| `deduction_other` | Education minus `paid_by_others`, donations |
 | `insurance` | Premiums minus reduction |
 | `debt_interest` | `interest`, `debt_interest` |
 | `assets` | `tax_value_total`, `tax_value` |
 | `debts` | `debt`, `debt_total` |
 | `withholding_claim` | `withholding_claim`, `withholding_tax` |
+
+Each section is always there. Without a counted paper it has no total, never 0. `valueIds` names the values in the total and the open ones.
+
+**The rule.** A paper counts only if the facts prove that each of its amounts is there once, for one thing and one person. Everything else is open: **the whole paper** is in no total, in no section, and its values are only shown. An open paper counts in `uncheckedValues` in each section that it has a value for or needs one for: as many as it has values there that nobody checked, and at least one. So no total is wrong in silence.
+
+**One paper is proven** if all of this is true:
+
+1. **Each field is there once for each thing on the paper**, whatever field it is: also a second creditor, number, year or fee says that there is a second thing. What a thing is:
+   - a list (`bank_interest_statement`, `debt_statement`, `life_insurance_value`): one row. Without rows the whole paper is one thing. With two or more rows, each row needs its own `account_last4`, or its own `start_year` or `end_year`: checked, and not two times the same. All amounts of a row are of one person;
+   - `bank_tax_statement`, `insurance_premium`, `donation_receipt`: the whole paper. Two persons can have this thing together, so a second name proves nothing;
+   - `family_allowance`, `childcare_statement`: one person. Two persons only if none of them is `PRIMARY` or `PARTNER`, because the name of a parent does not say for which child the money is;
+   - each other paper: one person. A word without a name, for example a number of a bill, is about the whole paper.
+2. **Each thing has the amounts that it needs:** each amount of the table above, with these exceptions. `not_covered` is optional. One of `paid_ordinary` and `paid_purchase`, and one of `premiums_health` and `premiums_accident`, is enough. `debt_total` and `debt_interest` of a tax statement are both there or both not. A withholding tax or claim is needed only beside an `interest_gross` or `income_a` above 0. 0.00 is a valid answer.
+3. **What comes off is there too**, and for each person it is not higher than the own amount: `amount_reimbursed` of a bill, `paid_by_others` of a course, and `premium_reduction` if `reduction_included` is "no". With "yes" nothing comes off. A paper with neither the word nor the amount has no reduction.
+4. **Each of these amounts is checked**, in francs and not below 0. So is the word that decides: `paid_directly`, `in_insurer_overview` and `reduction_included`. A word that names a person decides only for this person, so without a word for the other one the paper is open. A paper that such a checked word sends out of its section needs nothing and counts nothing.
+5. **It belongs to this year and this return.** No date (`period_from`, `period_to`, `invoice_date`, `date`) is outside the year, also if nobody checked it. A date that nobody could read can be in another year, so it is open too. Salary, allowances, provision, education and donations are of `PRIMARY` or `PARTNER`. The salary of a child is open, because the lines of the form for it are those of the two adults (C01), and so is an amount that names nobody if the household has a `CHILD` or `OTHER`. For a `family_allowance` the person of the paper decides (C03). All other papers also count for a child under age, and if they name nobody (C04). Those of an older child or a supported person are open (C16).
+6. **No purchase counts twice:** a `pension_fund_purchase` is open if a salary certificate of the same person has a line 10.2 above 0 (C19).
+
+**Two papers of one issuer** with an amount above 0 in the same section are both open. It does not matter if they are of one type, two bank papers (`bank_tax_statement`, `bank_interest_statement`, `debt_statement`) or two premium papers (`health_premiums`, `insurance_premium`). The issuer is compared as in section 11, "Two papers, one amount". A **number of the thing** is `account_last4`, `client_last4`, `contract_last4`, `invoice_number`, `start_year` or `end_year`.
+
+**An equal number of the thing keeps both papers open**, checked or not, whatever else is different on them: another number, another person, another gap. Without an equal one, one of these facts proves that they are two things:
+
+- **A number of the thing that is checked on both and not the same.** If a paper has more than one thing, each needs its own. So two accounts of one bank on two papers count both if a person checked their two numbers. These are no such numbers, because they can differ on two papers about one amount: a date (the certificate of the year has another one than the receipt), `kind` and `premium_kind`, and `purchase_for_year`, the year of the gap, which says nothing about `paid_ordinary`.
+- **Two different persons**, but not for the lists and the three papers that two persons can have together. For money for a child, only two different children.
+- **Two periods without a common day**, both checked: two jobs at one employer. This is stricter than C02, which compares only `period_from`.
+
+A paper with 0.00 and a paper that is open already make no other paper open.
+
+**What stays open today.** A reading gives no row (part 06, section 6.3), and a value that a person adds has none (part 05, section 9.6). So these usual papers stay open until a reading gives rows (artyomsv/scrivener#1503) and a person can choose the row (artyomsv/scrivener#1504):
+
+- a bank paper with two or more accounts, and a paper with two or more life insurances. The same accounts on one paper each, with checked numbers, count;
+- a debt paper with two or more debts. It stays open also with rows, because a debt has no number of its own.
+
+These stay open also then, because no fact on the papers proves more:
+
+- monthly bills without a number beside each other or beside the certificate of the year, also if their `premium_kind` differs;
+- two certificates of one 3a contract, and two life insurances of one insurer with the same `start_year` or `end_year` on two papers;
+- two kinds of daily allowance from one payer to one person, because such a certificate has no number;
+- two debt papers of one bank, for example two mortgages, because a debt has no number;
+- a tax statement with two or more `expense_item`, in all its sections, although 6.3 and C21 expect several of them;
+- two or more donations to one receiver;
+- two amounts of one field for one person on any other paper, for example two contracts of pillar 3a on one certificate;
+- a paper without an amount that it needs, until a person adds 0.00: a `medical_bill` that the person paid alone (`amount_reimbursed`), a course without a part of others (`paid_by_others`), and an account without a withholding tax beside an interest above 0.
+
+**Known limits.** The code sees only the facts. It cannot know these cases, and a total can be wrong:
+
+- An optional amount that nobody read is not found: `not_covered`, the second premium, a purchase, the debts of a tax statement, line 10.2, or a reduction about which nothing was read.
+- Without rows, the balance of one account and the interest of another one look like one account if each field was read once. The same holds for two debts.
+- The person and the number of a checked paper are trusted. An amount without a name is of the person of its paper (part 05, section 9.1), so the total of a whole family is added to the amount of another person. Two bills with two checked numbers count both, also if one is the bill of the year or if one number is written in two ways.
+- Two names of one issuer that are quite different are two issuers, also if nobody checked them: the pack gets the name without its state. So one salary on two papers counts twice if the name was misread on one of them (artyomsv/scrivener#1508).
 
 There is no line "net" and no line "tax due" in the overview. Papers cover only a part of the real situation, so such a number would mislead.
 

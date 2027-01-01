@@ -26,7 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The items that look at the year before (docs/spec/07, section 8.2). */
+/** T-PAC-02: the items that look at the year before, also at a half one (docs/spec/07, 8.2). */
 @Covers({"FR-30", "FR-33"})
 class ChecklistLastYearTest {
 

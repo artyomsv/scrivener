@@ -18,6 +18,7 @@ final class TestPaper {
     private final String type;
     private final UUID person;
     private String issuer;
+    private Optional<Integer> row = Optional.empty();
     private final List<ValueFact> values = new ArrayList<>();
 
     /** The name makes the IDs and the issuer, so two papers of a test need two names. */
@@ -31,6 +32,12 @@ final class TestPaper {
     /** An empty text is a paper that names no issuer. */
     TestPaper issuer(String other) {
         issuer = other;
+        return this;
+    }
+
+    /** The next values are from this line of the paper. */
+    TestPaper row(int other) {
+        row = Optional.of(other);
         return this;
     }
 
@@ -70,7 +77,7 @@ final class TestPaper {
                         money,
                         ValueState.CHECKED,
                         Optional.ofNullable(of),
-                        Optional.empty()));
+                        row));
         return this;
     }
 
