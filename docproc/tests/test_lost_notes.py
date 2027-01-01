@@ -3,9 +3,9 @@
 from pathlib import Path
 
 import pytest
-from pypdfium2 import PdfDocument
+from pypdfium2 import PdfDocument, PdfPage
 
-from docproc import lost_parts
+from docproc import image_worker, lost_parts
 from docproc.page_image import make_page_image
 from docproc.pdf_copy import Broken
 from tests.pdfs import pdf, stream
@@ -31,12 +31,19 @@ def noted(note: str, field: int = 0, **lists: str) -> bytes:
     return pdf(b"", "/Annots [13 0 R]", objects)
 
 
+def dark_pixels(page: PdfPage) -> int:
+    return sum(page.render(scale=0.5).to_pil().convert("L").histogram()[:128])
+
+
 def drawn(content: bytes) -> tuple[int, bool]:
     """How many dark pixels PDFium draws, and if our look finds nothing. As in the worker."""
     document = PdfDocument(content)
     document.init_forms()
     page = document[0]
-    dark = sum(page.render(scale=0.5).to_pil().convert("L").histogram()[:128])
+    dark = dark_pixels(page)
+    if image_worker._has_lost_field(document, page):
+        # A field that the form does not name. The worker draws it like this.
+        dark += dark_pixels(PdfDocument(image_worker._with_fields_as_notes(document))[0])
     try:
         lost_parts.check(document, 0)
     except Broken:
@@ -90,13 +97,14 @@ def test_a_long_text_with_a_limit_is_not_sure() -> None:
 
 
 @pytest.mark.covers("FR-22")
-@pytest.mark.parametrize("value", ["1234", "/1234", "-0.01", "true", "[(1234)]"])
+@pytest.mark.parametrize("value", ["1234", "/1234", "-0.01", "true"])
 def test_a_value_that_is_no_text_is_found(value: str) -> None:
     """PDFium makes an empty look for it."""
     good, shown = drawn(noted(f"/Subtype /Widget {TYPED} /V (1234)", 13))
     assert good > 0
     assert shown
     assert drawn(noted(f"/Subtype /Widget {TYPED} /V {value}", 13)) == (0, False)
+    assert not drawn(noted(f"/Subtype /Widget {TYPED} /V [(1234) (5678)]", 13))[1]  # only the first
 
 
 @pytest.mark.covers("FR-22")
@@ -172,15 +180,16 @@ def test_a_field_with_the_bit_for_unknown_notes_is_found() -> None:
     assert shown
 
 
-MADE = "Circle Highlight Ink Square Squiggly StrikeOut Text Underline".split()
+MADE = ["Circle", "Highlight", "Ink", "Square", "Squiggly", "StrikeOut", "Text", "Underline"]
 LINES = "/InkList [[60 60 200 300 380 380]] /C [0 0 0] /BS << /W 20 >>"
+AREA = "/QuadPoints [60 380 380 380 60 60 380 60]"
 
 
 @pytest.mark.covers("FR-22")
 @pytest.mark.parametrize("kind", MADE)
 def test_pdfium_makes_no_look_for_a_note_with_an_empty_one(kind: str) -> None:
     """Somebody can have written a number with a pen."""
-    note = f"/Subtype /{kind} {LINES}"
+    note = f"/Subtype /{kind} {LINES} {AREA}"
     for look in ("", "/AP << >>", "/AP << /N null >>"):
         dark, shown = drawn(noted(f"{note} {look}"))
         assert dark > 0
@@ -204,6 +213,7 @@ def test_a_note_for_which_pdfium_makes_no_look_is_found(kind: str) -> None:
 def test_a_note_that_shows_nothing_of_the_paper_is_no_fault(kind: str) -> None:
     assert is_shown(noted(f"/Subtype /{kind}"))
     assert is_shown(noted(f"/Subtype /{kind} /AP << /N << >> >>"))
+    assert is_shown(noted(f"/Subtype /{kind} /Parent 20 0 R"))  # the note of a window can be gone
 
 
 @pytest.mark.covers("FR-22")

@@ -37,7 +37,9 @@ _STEP = 65_536
 _MAX_DEPTH = 100
 _MAX_HOPS = 10
 # A font names these too. But the signs do not need them, or somebody else looks at them.
-_NOT_DRAWN = frozenset([b"/ToUnicode", b"/CharProcs", b"/Resources", b"/Metadata", b"/Parent"])
+_NOT_DRAWN = frozenset(
+    b"/ToUnicode /CharProcs /Resources /Metadata /Parent /Length1 /Length2 /Length3".split()
+)
 _FLUSHED = b"\0\0\xff\xff"
 _END = b"\x03\0"
 
@@ -174,8 +176,6 @@ class PdfCopy:
             if isinstance(one, dict):
                 todo += [part for name, part in one.items() if name not in _NOT_DRAWN]
             elif isinstance(one, list):
-                if b"null" in one:
-                    raise Broken
                 todo += [part for part in one if not isinstance(part, bytes)]
 
     def words(self, value: Value) -> dict[bytes, Value]:

@@ -21,7 +21,7 @@ MAX_DEPTH = 40
 _FROM_ABOVE = frozenset([b"/Resources", b"/MediaBox", b"/CropBox", b"/Rotate"])
 _FONT_FILES = (b"/FontFile", b"/FontFile2", b"/FontFile3")
 _OF_FORM = (b"/BBox", b"/Matrix")
-_OF_PATTERN = (b"/PaintType", b"/BBox", b"/XStep", b"/YStep")
+_OF_PATTERN = (b"/BBox", b"/XStep", b"/YStep")
 _OF_PICTURE = (b"/ImageMask", b"/ColorSpace", b"/Decode")
 _FONT_MAPS = (b"/Encoding", b"/CIDToGIDMap")
 _EMPTY = (None, b"null")
@@ -108,8 +108,8 @@ class _Parts:
         # PDFium does not come down to the page like this. It goes up, from "/Parent" to "/Parent".
         words = self._from_above(_levels(found[page]))
         # Without a size it takes US Letter, and cuts the top of an A4 page.
-        above = self._from_above(self._parents(found[page].words))
-        if words != above or b"/MediaBox" not in words:
+        upward = self._from_above(self._parents(found[page].words))
+        if words != upward or b"/MediaBox" not in words:
             raise Broken
         return found[page].words, words.get(b"/Resources")
 
