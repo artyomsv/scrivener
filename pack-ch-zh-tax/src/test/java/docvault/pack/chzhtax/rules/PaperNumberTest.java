@@ -68,10 +68,13 @@ class PaperNumberTest {
     /** One start can be one insurance, also if the end was corrected. */
     @Test
     void twoInsurancesWithOneEqualYearAreAQuestion() {
-        String line = "assets.406";
-        assertTwice(year(policy("1", "1960", "1970"), policy("2", "1960", "1971")), line);
-        assertTwice(year(policy("1", "1960", "1970"), policy("2", "1961", "1970")), line);
-        assertBoth(year(policy("1", "1960", "1970"), policy("2", "1961", "1971")), line);
+        List<String> twice = List.of("paper_twice", "paper_twice");
+        TestPaper first = policy("1", "1960", "1970");
+        assertEquals(twice, notes(year(first, policy("2", "1960", "1971")), ListColumn.INSURANCE));
+        assertEquals(twice, notes(year(first, policy("2", "1961", "1970")), ListColumn.INSURANCE));
+        AssetYear two = year(first, policy("2", "1961", "1971"));
+        assertEquals(List.of("", ""), notes(two, ListColumn.INSURANCE));
+        assertBoth(two, "assets.406");
     }
 
     /** A bank gives each tax statement an ID of its own. */
@@ -155,6 +158,10 @@ class PaperNumberTest {
         assertReady(year, PURCHASE);
     }
 
+    private static List<String> notes(AssetYear year, ListColumn column) {
+        return year.list(column).stream().map(AssetYear::note).toList();
+    }
+
     private static AssetYear year(TestPaper... papers) {
         AssetYear year = AssetYear.couple();
         List.of(papers).forEach(paper -> year.document(paper.build()));
@@ -194,14 +201,15 @@ class PaperNumberTest {
     /** Both papers are in the sum, and no note says that they can be one. */
     private static void assertBoth(AssetYear year, String line) {
         assertReady(year, line);
-        long amounts =
+        List<UUID> used = year.guide().get(line).valueIds();
+        long papers =
                 year.facts().documents().stream()
-                        .flatMap(paper -> paper.values().stream())
-                        .filter(value -> value.type() == ValueType.MONEY)
-                        .map(ValueFact::valueId)
-                        .filter(year.guide().get(line).valueIds()::contains)
+                        .filter(paper ->
+                                paper.values().stream()
+                                        .map(ValueFact::valueId)
+                                        .anyMatch(used::contains))
                         .count();
-        assertEquals(2, amounts, line);
+        assertEquals(2, papers, line);
     }
 
     private static TestPaper gap(String name, String gap, String... contract) {
