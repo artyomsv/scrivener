@@ -1358,7 +1358,7 @@ msgstr "Your login on this device"
 
 #. js-lingui-explicit-id
 msgid "privacy.stored_cookie_how"
-msgstr "In an encrypted cookie: your name, your login name, the ID and the time of the login, and the proofs (tokens) of the login service. The login service also has its own cookies with IDs of your login. The logout ends your login, but one cookie with an ID stays. Mostly this is a new random ID, in rare cases still the ID of the ended login. It opens nothing"
+msgstr "In an encrypted cookie: your name, your login name, the ID and the time of the login, and the proofs (tokens) of the login service. The login service also has its own cookies with IDs of your login. The logout ends your login, but one cookie with a new random ID stays. It opens nothing"
 
 #. js-lingui-explicit-id
 msgid "privacy.login_log"

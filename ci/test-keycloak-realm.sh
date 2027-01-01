@@ -331,7 +331,7 @@ compare_ids() {
 # The privacy page of the app says which cookie stays after the logout, and that a login stores no language.
 test_logout() {
   local pkce=(-d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256)
-  same "logout: a person is logged in" "code for the app" "$(log_in test-user-1)"
+  same "logout: a person is logged in" "code for the app" "$(again=yes log_in test-user-1)"
   same "logout: the cookies of an open login" \
     "AUTH_SESSION_ID until the browser closes,KEYCLOAK_IDENTITY until the browser closes,KEYCLOAK_SESSION 10 h" "$(cookies)"
   # Without this action, Keycloak never writes a language to a person, also not after a choice.
@@ -356,12 +356,12 @@ test_open_login_page() {
   same "logout: two more people" "201 201" \
     "$(make_user TEST-user-4 "$work/secrets/password") $(make_user TEST-user-5 "$work/secrets/password")"
   # As with "back" and "Log in" again. Keycloak keeps the first page for one minute after the login.
-  same "logout: a person who opened the login page twice is logged in" "code for the app" "$(again=yes log_in test-user-4)"
+  same "logout: a person who opened the login page twice is logged in" "code for the app" "$(log_in test-user-4)"
   old_id_stays "after two login pages"
   # As the app asks for a fresh login (part 01, section 12.1), and the person leaves this page.
   same "logout: another person is logged in" "code for the app" "$(log_in test-user-5)"
   same "logout: the app asks this person for the password again" "form for the password" \
-    "$(keep=yes login_page "${pkce[@]}" -d prompt=login)"
+    "$(keep=yes login_page "${pkce[@]}")"
   old_id_stays "after an unused fresh login"
 }
 
