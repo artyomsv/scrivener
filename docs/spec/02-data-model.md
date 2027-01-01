@@ -1617,7 +1617,7 @@ The table `ops.installation` has one row with a random ID. The migration makes i
 
 The service is ready only when both guards are open. The marker proves only the right to read, and a deletion needs the list of versions. So with the first good marker after each start the service also asks each bucket for one version. A right that is lost later shows only as `deletion_run_failed` with `access_denied`.
 
-**A due deletion while a guard is closed.** The order stays: keys, rows, delete list, files (05, section 19).
+**A due deletion while a guard is closed.** The order of a record stays: keys, rows, delete list, files (05, section 19). In the deletion of an account only the keys go, and all later steps wait for the entry (14.2).
 
 | Closed | What goes | What waits |
 |---|---|---|
@@ -1830,7 +1830,7 @@ The steps of the task here are `NEW`, `ROWS` and `LISTED`. `LISTED` with `RUNNIN
 - A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list.
 - **The entry comes before the objects.** A restore reads only the list, so a record without an entry would come back. Objects can wait long: S3 is slow, or a write can still end. The entry says "this record must be gone", and not "all of it is gone". Only the task says this. When the list has a fault of its own, the objects still go, and the next round tries the entry again. When the objects of the task have a fault too, the log names the one of the list, because it is the worse one. An entry that is written twice does no harm.
 - **A short gap stays:** from the commit until the entry, about one round of `DeletionRun` while S3 answers. A deletion by a person starts this round at once, others wait up to 60 s. The entry never comes before the commit: if the commit fails, a restore would delete a living record. With the live list, a restore loses only the entries of this gap. With only the copied list, it also loses each entry since the last backup. Part 09, section 21, steps 1 and 7 say what a person does.
-- **A busy vault:** a planned deletion does not wait when another transaction holds the vault (rule R4). It stays `PLANNED`, the round goes on, and the next one tries again. A `RUNNING` task waits in the same way when it must still mark an old write. When a task is due for more than 24 hours and its vault is busy, each round writes `deletion_run_failed` without a code, and the class in the line is `VaultBusyException`.
+- **A busy vault:** a planned deletion does not wait when another transaction holds the vault (rule R4). It stays `PLANNED`, the round goes on, and the next one tries again. A `RUNNING` task waits in the same way when it must still mark an old write. When a task is due for more than 24 hours and its vault is busy, each round writes `deletion_run_failed` without a code, and the class in the line is `VaultBusyException`. A round writes only one line, for its first fault. So an earlier fault of another task hides this one, and only `count` shows that there is more.
 - The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
 
@@ -1864,7 +1864,7 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 
 **The entry in the delete list comes directly after `KEYS`.** Later, a restore could bring the account back while S3 or Keycloak is away. Earlier, it could name an account that stays, because a planned deletion can be cancelled. A stop between the two is made good: the task stands at `KEYS`, and the next run writes the entry before it does anything else. While the storage of the list is away, the keys still go, and all later steps wait.
 
-`LOCKED_OUT` and `KEYS` lock the row of the vault first, with `FOR UPDATE SKIP LOCKED`. While a transaction still adds a row to the vault, or holds it for another reason, the step does nothing, and the next round tries again (rule R4). So one busy vault does not hold the deletions of others. When the task is due for more than 24 hours and the vault is busy, each round writes `deletion_run_failed` with the class `VaultBusyException`, as in 14.1. The task itself shows only its step and `RUNNING` or `PLANNED`. The row of the user needs no lock here: these steps do not change it, and a cancel must change the same row of the task.
+`LOCKED_OUT` and `KEYS` lock the row of the vault first, with `FOR UPDATE SKIP LOCKED`. While a transaction still adds a row to the vault, or holds it for another reason, the step does nothing, and the next round tries again (rule R4). So one busy vault does not hold the deletions of others. When the task is due for more than 24 hours and the vault is busy, this is a fault of the round with the class `VaultBusyException`. The line `deletion_run_failed` names only the first fault, as in 14.1. The task itself shows only its step and `RUNNING` or `PLANNED`. The row of the user needs no lock here: these steps do not change it, and a cancel must change the same row of the task.
 
 **No key comes after `KEYS`.** A request, an upload or a step of a key change can pass its check of the session before `LOCKED_OUT` and write only after `KEYS`. The lock alone does not stop it: this transaction holds nothing of the vault yet. So `LOCKED_OUT` also gives the vault a new epoch that no vault key has. The database refuses each later row of the old epoch in `data_key`, `unlock_method` and `vault_session` (trigger `refuse_old_epoch`), and a key change cannot start, because its first write names the old epoch. The record of such a transaction goes with it. A key change in any state only loses its rows: the row of `key_change` stays until `ROWS`, and it holds no key.
 
@@ -1873,6 +1873,8 @@ Today the steps up to the entry exist. No table for jobs exists yet, so its two 
 After the last step, no row with this `sub` is left, except `corpus.corpus_event` if the person was a corpus editor. The privacy notice must say this.
 
 A planned deletion (L07) has the state `PLANNED` and `due_at = now() + 7 days`. Cancel is possible only in `PLANNED`. In one transaction it sets `CANCELLED` and `app_user.state` = `ACTIVE`, and writes the log line `ACCOUNT_DELETION_CANCELLED`. The vault is locked then, and each key still opens it.
+
+**A gap is open (artyomsv/scrivener#313):** a backup can hold a planned deletion that the person cancelled later. When its day is over, the first round after a restore deletes the keys for ever. `after-restore.sql` must take back each planned deletion of an account, and it does not do this yet. Until then the flag `account-deletion` is only for tests.
 
 ### 14.3 Delete list
 
