@@ -23,7 +23,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /** T-PAC-04: rule C23, which child a paper is for. docs/spec/07, sections 11 and 22 (G2). */
-@Covers({"FR-52", "FR-87"})
+@Covers("FR-52")
 class ChildcarePapersTest {
 
     private static final UUID CHILD = child(2013);
