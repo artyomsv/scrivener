@@ -12,14 +12,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
+import docvault.pack.api.Overview;
 import docvault.pack.api.ValueFact;
+import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /** T-PAC-04: rule C23, which child a paper is for. docs/spec/07, sections 11 and 22 (G2). */
-@Covers("FR-52")
+@Covers({"FR-52", "FR-87"})
 class ChildcarePapersTest {
 
     private static final UUID CHILD = child(2013);
@@ -121,6 +125,35 @@ class ChildcarePapersTest {
                 field("costs_total", "0.50"),
                 field("subsidy", "0.01"),
                 field("subsidy", "0.01"));
+    }
+
+    /** The overview adds only the totals. The line needs the child and the parts too. */
+    @Test
+    void aPaperThatCountsInTheOverviewCanBeAQuestionHere() {
+        for (UUID noChild : Arrays.asList(TestYear.PRIMARY, TestYear.PARTNER, null)) {
+            ChildYear year = couple().born(2013).paper(noChild, "0.01");
+            assertCounted("0.01", year);
+            assertDoubtInBoth(ChildNotes.CHILD_UNKNOWN, year);
+        }
+        ValueFact first = field("costs_total", "0.01", CHILD);
+        ValueFact second = field("costs_total", "0.01", child(2014));
+        ValueFact parts = field("costs_flat", "false");
+        ValueFact meals = field("meals_part", "0.02", CHILD);
+        for (ChildYear year :
+                List.of(
+                        couple().paper(CHILD, first, second),
+                        couple().paper(CHILD, parts, first, second, meals))) {
+            year.born(2013, 2014);
+            assertCounted("0.02", year);
+            assertDoubtInBoth(ChildNotes.VALUES, year);
+        }
+    }
+
+    private static void assertCounted(String sum, ChildYear year) {
+        Overview overview = OverviewRules.of(year.facts());
+        Map<String, BigDecimal> totals = Map.of("deduction_children", new BigDecimal(sum));
+        assertEquals(totals, OverviewPapers.totals(overview));
+        assertEquals(0, overview.uncheckedValues());
     }
 
     private static void assertValues(ValueFact... values) {
