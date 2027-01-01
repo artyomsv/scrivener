@@ -110,11 +110,10 @@ EOF
   version=$(node "$good/tools/changelog/changelog.mjs" next)
   node "$good/tools/changelog/changelog.mjs" release "$version" >/dev/null
   release=$(save "$good")
-  mkdir "$good/docs"
-  echo TEST >"$good/docs/TEST-later.md"
+  echo TEST >"$good/TEST-later.md"
   later=$(save "$good")
   git -C "$good" checkout -q -b TEST-side "$release"
-  echo TEST >"$good/docs/TEST-side.md"
+  echo TEST >"$good/TEST-side.md"
   side=$(save "$good")
   git -C "$good" checkout -q master
   git -C "$good" update-ref refs/remotes/origin/master "$later"
