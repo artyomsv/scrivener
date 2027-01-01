@@ -235,7 +235,9 @@ class KeyChangeRun implements AutoCloseable {
         }
         if (before.phase == Phase.STOP) {
             before.stop.ifPresent(KeyChangeLog::tellStop);
-            KeyChangeLog.alarm();
+            if (!before.isAlarmTold) {
+                KeyChangeLog.alarm();
+            }
         } else if (step.rows() > 0) {
             KeyChangeLog.tellStep(before.phase, step.rows(), time);
         }

@@ -99,7 +99,7 @@ class SetUpRelock {
         VaultRef ref = vault.ref();
         List<LockedDataKey> alarms = new ArrayList<>();
         List<LockedDataKey> group = dataKeys.lockOthers(tx, ref, DataKeyDao.FIRST, BATCH);
-        while (!group.isEmpty() && ref.epoch() < 0) {
+        while (!group.isEmpty()) {
             Treated treated = rows.treat(tx, ref, old, group);
             requireMayGoOn(vault, treated);
             treated.bad().forEach(row -> forgetRaisedLabel(tx, ref, row));
