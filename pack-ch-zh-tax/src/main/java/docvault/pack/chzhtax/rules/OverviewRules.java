@@ -24,6 +24,7 @@ public final class OverviewRules {
 
     private final List<OverviewShare> counted = new ArrayList<>();
     private final List<OverviewShare> open = new ArrayList<>();
+    private final List<Found> openPapers = new ArrayList<>();
 
     private OverviewRules(YearFacts facts) {
         OverviewDoubt doubt = new OverviewDoubt(facts);
@@ -41,11 +42,38 @@ public final class OverviewRules {
                             && !twice.isAmong(proven, paper)
                             && !OverviewTwice.isSentOut(papers, paper);
             (isCounted ? counted : open).addAll(paper.shares());
+            if (!isCounted) {
+                openPapers.add(paper);
+            }
         }
     }
 
     public static Overview of(YearFacts facts) {
         return new OverviewRules(SortedFacts.of(facts)).overview();
+    }
+
+    /** One for each row of the table, in its order. */
+    static List<OverviewSum> sums(YearFacts facts) {
+        OverviewRules rules = new OverviewRules(SortedFacts.of(facts));
+        return OverviewRow.ALL.stream()
+                .map(row -> new OverviewSum(rules.section(row.id()), rules.isOpen(row)))
+                .toList();
+    }
+
+    private boolean isOpen(OverviewRow row) {
+        return openPapers.stream()
+                .anyMatch(paper ->
+                        row.parts().stream().anyMatch(part -> canGive(paper, row.id(), part)));
+    }
+
+    /**
+     * Also if nobody read an amount for the section: the paper can have one. Only a checked word
+     * sends it out.
+     */
+    private static boolean canGive(Found paper, String section, Part part) {
+        boolean hasShare =
+                paper.shares().stream().anyMatch(share -> share.section().equals(section));
+        return part.type().equals(paper.entries().type()) && (hasShare || part.choices().isEmpty());
     }
 
     private static Stream<Found> found(DocumentFact paper) {

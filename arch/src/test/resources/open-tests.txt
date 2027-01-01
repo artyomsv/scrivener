@@ -8,7 +8,8 @@ T-AGT-03
 T-AGT-04
 T-AGT-05
 T-AGT-06
-T-AGT-07
+# T-AGT-07 has no case of tier 2: no address gives the findings of a year yet
+# (artyomsv/scrivener#551). This note stays until it has one.
 T-AGT-08
 T-AGT-09
 T-CAN-01
