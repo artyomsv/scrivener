@@ -86,12 +86,16 @@ final class OverviewTwice {
 
     /** Two equal readings are a hint that it is one thing, also if nobody checked them. */
     private static boolean haveOneNumber(Found one, Found other) {
-        return NUMBERS.stream().anyMatch(field -> isCommon(read(one, field), read(other, field)));
+        return NUMBERS.stream()
+                .filter(field -> !field.endsWith("_year"))
+                .anyMatch(
+                        field ->
+                                isCommon(one.entries().texts(field), other.entries().texts(field)));
     }
 
     /** Two different numbers are a proof, but only if a person checked both. */
     private static boolean haveTwoNumbers(Found one, Found other) {
-        return NUMBERS.stream()
+        return java.util.stream.Stream.concat(NUMBERS.stream(), java.util.stream.Stream.of("kind"))
                 .anyMatch(field ->
                         !SamePaper.meet(one.entries().texts(field), other.entries().texts(field)));
     }
@@ -104,14 +108,6 @@ final class OverviewTwice {
                 && !first.contains(Optional.<UUID>empty())
                 && !second.contains(Optional.<UUID>empty())
                 && !isCommon(first, second);
-    }
-
-    /** Two numbers that nobody could read are not the same one. */
-    private static List<String> read(Found one, String field) {
-        return Paper.values(one.paper(), field).stream()
-                .map(SamePaper::text)
-                .filter(text -> !text.isEmpty())
-                .toList();
     }
 
     private static boolean isCommon(Collection<?> one, Collection<?> other) {

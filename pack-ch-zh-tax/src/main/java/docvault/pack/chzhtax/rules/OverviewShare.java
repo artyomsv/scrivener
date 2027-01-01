@@ -104,7 +104,7 @@ record OverviewShare(
                         && Paper.values(paper, rule.field()).isEmpty()
                         && rule.choices().stream()
                                 .allMatch(choice -> choice.values(paper).isEmpty());
-        return isSilent ? Match.NO : match(rule.choices(), entries);
+        return isSilent ? Match.OPEN : match(rule.choices(), entries);
     }
 
     /**
