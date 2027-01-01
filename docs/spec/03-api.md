@@ -54,7 +54,7 @@ One request passes these steps. The first fault answers.
 | 7 | Vault state: S needs a vault | 404 `not_found` |
 | 8 | Vault session for V: cookie, `sub`, `sid`, both times | 423 `vault_locked`. When the vault opens again after a restart (part 01, section 11.3), also 409 `method_list_damaged` and 503 `vault_capacity_reached` |
 | 9 | Setup finished, for all paths of sections 10 to 14 with state V | 409 `vault_setup_incomplete` |
-| 10 | Content type, then the login of the file (only for `POST /api/uploads`, section 10), then size, JSON, fields | 415, 409 `other_login`, 413, 400 |
+| 10 | A `Content-Length` over the limit of the body (L20; for a raw body L11), then content type, then the login of the file (only for `POST /api/uploads`, section 10), then the bytes of a body without a length, JSON, fields | 413, 415, 409 `other_login`, 413, 400 |
 | 11 | Record exists for this user | 404 `not_found` |
 | 12 | Idempotency key: replay or conflict | first answer, or 409 `idempotency_conflict` |
 | 13 | Fresh check, consent | 403 |
@@ -84,7 +84,7 @@ For each POST, PUT, PATCH and DELETE under `/api`, except `/api/auth/backchannel
 
 The rule does not depend on the login type. There is no other exception, also not in development.
 
-`X-Docvault-Activity: user` on any request to a path with state V, also GET, extends the idle time (statement 13.2 in [02](02-data-model.md)). The browser sets it only for a request that a click, key or touch started. The change feed, retries and automatic reloads never set it.
+`X-Docvault-Activity: user` on any request to a path with state V, also GET, extends the idle time (statement 13.2 in [02](02-data-model.md)). The browser sets it only for a request that a click, key or touch started. The change feed, retries and automatic reloads never set it. It counts in step 8 of section 2, so a request that a later step refuses extends the time too, for example an announcement with `other_login`.
 
 ---
 
@@ -491,7 +491,7 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 Details:
 
 - **Announcement.** `name` in the answer is the cleaned name (part 05, section 3.3). `jobs` is missing until the first kind of job exists.
-- **Login of the file.** All tabs of a browser share the cookies, and the login can change while files wait in a page. So `POST /api/uploads` needs the header `X-Docvault-Login` with the `loginMark` (section 9) of the login whose files they are. The service compares it with the mark of the login that sends the request, in constant time. Another mark, no header and two headers are all 409 `other_login`. This comes after the state of the vault, so a locked vault is still `vault_locked`, and before the service reads the body, looks at the `Idempotency-Key` or writes anything (section 2, step 10). A renewed token, a fresh login and a new unlock keep the mark. After a logout, or in another browser, the same person has another mark. The answer, the log and the tables never have the mark. The content needs no header: its upload belongs to one user, and for each other one it is `not_found`.
+- **Login of the file.** All tabs of a browser share the cookies, and the login can change while files wait in a page. So `POST /api/uploads` needs the header `X-Docvault-Login` with the `loginMark` (section 9) of the login whose files they are. The service compares it with the mark of the login that sends the request, in constant time. Another mark, no header and two headers are all 409 `other_login`. This comes after the state of the vault, so a locked vault is still `vault_locked`. A `Content-Length` over L20 and a wrong content type are also refused first, without a look at the body. The service compares before it reads the body, looks at the `Idempotency-Key` or writes anything (section 2, step 10). A renewed token, a fresh login and a new unlock keep the mark. After a logout, or in another browser, the same person has another mark. The answer, the log and the tables never have the mark. The content needs no header: its upload belongs to one user, and for each other one it is `not_found`.
 - **Upload.** `POST` checks the announced data; `PUT` checks the first bytes (PDF, JPEG, PNG) before it writes anything to S3. If the stream breaks, the upload stays `RECEIVING` and the browser may send the whole content again within one hour (L18). There is no resume in the middle. `web` must pass this path without buffering to disk (part 09).
 - **List of uploads.** `progress` is missing until the first kind of job exists.
 - **List of documents, first form.** It has `offset`, `limit` and the default order. The last part of the order is the document ID. Two pages share or lose no document **only while nothing changes**: a new upload between two requests shows one document two times, and a deletion loses one. The list of uploads is the same. A page can also have fewer items than `limit` before the end: a document that goes while the page is read is not there. So the browser takes the end of the list from `total`, never from a short page. artyomsv/scrivener#421 ends this (T-DOC-07). A filter, `withCounts: true` and another order are refused with `filter`, `withCounts` or `sort` / `not_allowed` until the catalogue exists (E19). An empty `filter` and the default `sort` may be sent.

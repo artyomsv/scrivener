@@ -107,7 +107,7 @@ class UploadOwnerTest {
     }
 
     static Stream<String> wrongMarks() {
-        return Stream.of("", "TEST-mark", "*", "AAAAAAAAAAAAAAAAAAAAAA");
+        return Stream.of("", "TEST-mark", "*", "AAAAAAAAAAAAAAAAAAAAAA", "A".repeat(4_000));
     }
 
     @ParameterizedTest
@@ -134,7 +134,10 @@ class UploadOwnerTest {
         assertEquals("1 1 1 1", FilledVault.counts(users, sub));
     }
 
-    /** B has the key and the body of A, and even the mark of A. */
+    /**
+     * B has the key and the body of A, and even the mark of A. A key belongs to one person anyway, so
+     * this does not show the order of the checks. The test above does.
+     */
     @Test
     void theKeyOfAnotherPersonGivesNoAnswer() throws Exception {
         UUID key = newKey();

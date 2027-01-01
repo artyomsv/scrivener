@@ -8,5 +8,6 @@ refs: artyomsv/scrivener#1294
   says with each file for which login it is, and the service refuses it for each other one. The page then
   drops all files that wait and says so.
 - A page that was open during the update does not say this yet, so the service refuses each new file of
-  it. The file stays in the list as "Not sent" with the text "Something went wrong. Try again." Nothing of
-  it is stored. Load the page again and choose the files again.
+  it. The file stays in the list as "Not sent" with the general text for a fault, which also names the
+  operator. The operator is not needed here, and nothing of the file is stored. Load the page again and
+  choose the files again.
