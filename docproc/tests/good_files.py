@@ -77,7 +77,7 @@ def patches(places: int) -> bytes:
 
 
 def jpx(words: str) -> bytes:
-    """A JPEG 2000. PDFium draws it black when its colours change and nobody says how many bits it has."""
+    """A JPEG 2000. PDFium needs the number of bits in the PDF when a colour changes."""
     kind = "/Type /XObject /Subtype /Image /BitsPerComponent 8 /Filter /JPXDecode"
     return stream(saved(CHECKED, "JPEG2000"), f"{kind} /Width 400 /Height 400 {words}")
 
