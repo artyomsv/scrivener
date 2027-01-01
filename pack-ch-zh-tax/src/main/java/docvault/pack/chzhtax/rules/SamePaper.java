@@ -150,7 +150,9 @@ final class SamePaper {
      * that holds only those of one person must find the total at the other one too.
      */
     static boolean isTwiceOn(DocumentFact paper, String field) {
-        return !haveOwnNames(Paper.values(paper, field));
+        List<ValueFact> amounts = Paper.values(paper, field);
+        return amounts.stream().map(value -> value.personId().or(paper::personId)).distinct().count()
+                < amounts.size();
     }
 
     /** An allowance is for a child: the name of the parent who gets it does not say for which. */
@@ -168,7 +170,7 @@ final class SamePaper {
      * The person of the paper does not count: an amount without an own name can be the total of all
      * persons on it.
      */
-    private static boolean haveOwnNames(List<ValueFact> amounts) {
+    static boolean haveOwnNames(List<ValueFact> amounts) {
         long names =
                 amounts.stream().flatMap(value -> value.personId().stream()).distinct().count();
         return amounts.size() < 2 || names == amounts.size();
@@ -185,7 +187,7 @@ final class SamePaper {
                 .map(field ->
                         amounts.stream().filter(value -> value.fieldId().equals(field)).toList())
                 .filter(same -> same.stream().anyMatch(ReturnFacts::isMoreThanZero))
-                .filter(same -> !haveOwnNames(same) || isBesideRows(part, same))
+                .filter(same -> same.size() > 1 || isBesideRows(part, same))
                 .anyMatch(same -> !hasNumbers(part, same.size()));
     }
 

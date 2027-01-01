@@ -69,7 +69,7 @@ record ChildcarePapers(List<Cost> costs, Optional<String> doubt) {
     /** An amount without the name of a child can be the total of all children. */
     static boolean isTwiceOn(DocumentFact document) {
         return Stream.of(TOTAL, MEALS, SUBSIDY)
-                .anyMatch(paper -> SamePaper.isTwiceOn(document, paper.field()));
+                .anyMatch(paper -> paper.values(document).size() > 1);
     }
 
     static ChildcarePapers of(YearFacts facts) {
