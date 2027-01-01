@@ -36,6 +36,8 @@ FLATE = (b"/FlateDecode", b"/Fl")
 _STEP = 65_536
 _MAX_DEPTH = 100
 _MAX_HOPS = 10
+# A font names these too. But the signs do not need them, or somebody else looks at them.
+_NOT_DRAWN = frozenset([b"/ToUnicode", b"/CharProcs", b"/Resources", b"/Metadata", b"/Parent"])
 _FLUSHED = b"\0\0\xff\xff"
 _END = b"\x03\0"
 
@@ -133,6 +135,7 @@ class PdfCopy:
         self.content = content
         self._known: dict[int, tuple[Value, int | None]] = {}
         self._places: dict[int, int] = {}
+        self._whole: set[Ref] = set()
         self.table = int(content[content.rindex(b"startxref") :].split()[1])
         at = self.table + len(b"xref")
         while part := _TABLE.match(content, at):
@@ -149,6 +152,31 @@ class PdfCopy:
     def get(self, value: Value) -> Value:
         """The value itself, also when the file names only its object. None: it is not there."""
         return self._find(value)[0]
+
+    def there(self, value: Value) -> Value:
+        """Broken: the file names an object that it does not have."""
+        if isinstance(value, Ref) and self.get(value) is None:
+            raise Broken
+        return value
+
+    def check_whole(self, value: Value) -> None:
+        """Broken: a list, or a list in it, names an object that is missing or empty."""
+        todo = [value]
+        while todo:
+            one = todo.pop()
+            if isinstance(one, Ref):
+                if one in self._whole:
+                    continue
+                self._whole.add(one)
+                if self.get(one) in (None, b"null"):
+                    raise Broken
+                one = self.get(one)
+            if isinstance(one, dict):
+                todo += [part for name, part in one.items() if name not in _NOT_DRAWN]
+            elif isinstance(one, list):
+                if b"null" in one:
+                    raise Broken
+                todo += [part for part in one if not isinstance(part, bytes)]
 
     def words(self, value: Value) -> dict[bytes, Value]:
         """The entries. Nothing there is the same as no entry."""
@@ -197,6 +225,9 @@ class PdfCopy:
         words, start = self._find(value)
         if start is None or not isinstance(words, dict):
             raise Broken
+        # Without them PDFium takes the packed bytes as they are, or unpacks them in a wrong way.
+        self.check_whole(words.get(b"/Filter"))
+        self.check_whole(words.get(b"/DecodeParms"))
         data = self.content[start : start + self.number(words.get(b"/Length"))]
         filters = self.filters(words)
         for at, name in enumerate(filters, 1):

@@ -33,9 +33,9 @@ def is_shown(content: bytes, page: int = 0) -> bool:
     return True
 
 
-def dark(content: bytes) -> int:
+def dark(content: bytes, page: int = 0) -> int:
     """How many dark pixels PDFium draws. It shows what a person would see without our look."""
-    picture = PdfDocument(content)[0].render(scale=0.5).to_pil().convert("L")
+    picture = PdfDocument(content)[page].render(scale=0.5).to_pil().convert("L")
     return sum(picture.histogram()[:128])
 
 
@@ -352,8 +352,7 @@ def test_a_note_that_the_file_does_not_have_is_found(page: str) -> None:
         "/Subtype /Widget /FT /Ch /V []",
         "/Subtype /Widget /FT /Btn /AS /Off /AP << /N << /Yes 11 0 R >> >>",
         "/Subtype /Widget /FT /Btn /AP << /N << /Yes 20 0 R >> >>",  # it is not ticked
-        "/Subtype /Widget /FT /Btn /V /Yes /AP << /N << /Yes 11 0 R >> >>",
-        "/Subtype /Widget /FT /Btn /V (Yes) /AP << /N << /Yes 11 0 R >> >>",
+        "/Subtype /Widget /FT /Btn /V /Yes /AS /Yes /AP << /N << /Yes 11 0 R >> >>",
         "/Subtype /Widget /FT /Sig /V << /Type /Sig >>",  # a signature that nobody should see
         "/Subtype /Highlight /QuadPoints [50 390 390 390 50 50 390 50] /C [1 0 0]",
     ],
@@ -410,6 +409,81 @@ def test_a_page_can_have_its_names_from_the_list_above() -> None:
     assert not is_shown(page(False))
 
 
+SIZE_OF_PAGE = "/MediaBox [0 0 595 842]"
+PICTURE = "/Resources << /XObject << /X10 10 0 R >> >>"
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("page", "white", "good"),
+    [
+        ("/Parent 2 0 R", False, True),
+        (f"/Parent 20 0 R {SIZE_OF_PAGE} {PICTURE}", False, True),  # it needs nothing from above
+        (SIZE_OF_PAGE, True, False),
+        (f"/Parent 20 0 R {SIZE_OF_PAGE}", True, False),
+        (f"/Parent 12 0 R {SIZE_OF_PAGE}", True, False),
+        ("/Parent 13 0 R", True, False),
+        (PICTURE, False, False),  # without its size. PDFium takes another one
+        (f"/Parent 14 0 R {SIZE_OF_PAGE} {PICTURE}", False, False),  # a list above itself
+    ],
+)
+def test_pdfium_goes_up_from_the_page_and_not_down_to_it(
+    page: str, white: bool, good: bool
+) -> None:
+    """The list of the pages has a good picture. PDFium asks the list that the page names."""
+    other = "/Resources << /XObject << /X10 6 0 R >> >>"
+    objects = {
+        2: f"<< /Type /Pages /Count 1 /Kids [7 0 R] {SIZE_OF_PAGE} {PICTURE} >>",
+        7: f"<< /Type /Page /Contents 8 0 R {page} >>",
+        12: "<< /Type /Pages >>",
+        13: f"<< /Type /Pages {SIZE_OF_PAGE} {other} >>",
+        14: "<< /Type /Pages /Parent 14 0 R >>",
+    }
+    picture = {10: scan("DCTDecode", SCANS["DCTDecode"]), 6: scan("DCTDecode", white_jpeg())}
+    content = pdf(SCAN, "", {at: one.encode() for at, one in objects.items()} | picture)
+
+    assert (dark(content) == 0) == white
+    assert is_shown(content) == good
+
+
+def white_jpeg() -> bytes:
+    return saved(Image.new("L", (SIDE, SIDE), 255), "JPEG")
+
+
+@pytest.mark.covers("FR-22")
+def test_a_page_without_a_size_is_cut_by_pdfium() -> None:
+    """PDFium takes US Letter. The first line of an A4 page is then outside."""
+
+    def page(size: str) -> bytes:
+        pages = f"<< /Type /Pages /Count 1 /Kids [7 0 R] {size} >>"
+        return pdf(text(50, 815, "TEST"), "", {2: pages.encode()})
+
+    assert dark(page(SIZE_OF_PAGE)) > dark(page("")) == 0
+    assert is_shown(page(SIZE_OF_PAGE))
+    assert not is_shown(page(""))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("empty", ["20 0 R", "null", "12 0 R", "<< >>"])
+def test_an_empty_place_in_the_list_of_pages_is_a_page_for_pdfium(empty: str) -> None:
+    """Then it draws another page than the one that our code looks at."""
+    page = "<< /Type /Page /Parent 2 0 R /Contents 8 0 R /Resources << /XObject << /X10 %d 0 R >> >> >>"
+
+    def file(kids: str) -> bytes:
+        pages = f"<< /Type /Pages /Count 2 /Kids [{kids}] {SIZE_OF_PAGE} >>"
+        objects = {2: pages, 7: page % 11, 9: page % 10, 12: "null"}
+        pictures = {
+            10: scan("DCTDecode", SCANS["DCTDecode"]),
+            11: scan("DCTDecode", b"TEST"),
+        }
+        return pdf(SCAN, "", {at: one.encode() for at, one in objects.items()} | pictures)
+
+    good, bad = file("7 0 R 9 0 R"), file(f"{empty} 7 0 R 9 0 R")
+    assert dark(good, 1) > dark(bad, 1) == 0
+    assert is_shown(good, 1)
+    assert not is_shown(bad, 1)
+
+
 @pytest.mark.covers("NFR-24")
 @pytest.mark.parametrize(("deep", "good"), [(40, True), (41, False)])
 def test_forms_that_pdfium_does_not_reach_are_found(deep: int, good: bool) -> None:
@@ -449,6 +523,86 @@ def test_a_form_without_a_list_is_looked_at_for_each_parent(
 
     assert (dark(content) > 1.5 * one) == good
     assert is_shown(content) == good
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("/PatternType 1", "/PatternType 20 0 R"),
+        ("/PaintType 1", ""),
+        ("/BBox [0 0 595 842]", ""),
+        ("/BBox [0 0 595 842]", "/BBox 20 0 R"),
+        ("/XStep 595", ""),
+        ("/XStep 595", "/XStep 0"),
+        ("/YStep 842", "/YStep -0.0"),
+        ("/YStep 842", "/YStep 20 0 R"),
+    ],
+)
+def test_a_pattern_that_pdfium_cannot_repeat_is_found(old: str, new: str) -> None:
+    def page(words: str) -> bytes:
+        objects = {10: scan("DCTDecode", SCANS["DCTDecode"]), 13: stream(SCAN, words)}
+        return pdf(FILL, "/Resources << /Pattern << /P1 13 0 R >> >>", objects)
+
+    assert dark(page(PATTERN)) > dark(page(PATTERN.replace(old, new))) == 0
+    assert is_shown(page(PATTERN))
+    assert not is_shown(page(PATTERN.replace(old, new)))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("draw", [b"/Pattern cs /P1 scn 0 0 595 842 re f", b"/S1 sh"])
+@pytest.mark.parametrize("there", [True, False])
+def test_colours_that_run_into_each_other_need_their_function(draw: bytes, there: bool) -> None:
+    names = "/Pattern << /P1 13 0 R >> /Shading << /S1 14 0 R >>"
+    words = "/ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 595 0] /Function 15 0 R"
+    objects = {
+        13: b"<< /Type /Pattern /PatternType 2 /Shading 14 0 R >>",
+        14: f"<< {words} >>".encode(),
+    }
+    if there:
+        objects[15] = b"<< /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [0.4] /N 1 >>"
+    content = pdf(draw, f"/Resources << {names} >>", objects)
+
+    assert (dark(content) > 0) == there
+    assert is_shown(content) == there
+
+
+@pytest.mark.covers("FR-22")
+def test_a_colour_space_of_the_page_needs_its_function() -> None:
+    space = "/Resources << /ColorSpace << /C1 [/Separation /TEST /DeviceGray 13 0 R] >> >>"
+    function = b"<< /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>"
+    draw = b"/C1 cs 1 scn 0 0 300 300 re f"
+
+    assert is_shown(pdf(draw, space, {13: function}))
+    assert not is_shown(pdf(draw, space))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("name", ["/BBox", "/Matrix"])
+def test_a_form_needs_its_place(name: str) -> None:
+    words = "/Type /XObject /Subtype /Form /BBox [0 0 99 99] /Matrix [1 0 0 1 9 9]"
+    good = stream(b"0 0 99 99 re f", words)
+    lost = stream(b"0 0 99 99 re f", words.replace(name, f"{name} 20 0 R /TEST"))
+
+    assert is_shown(pdf(b"/X10 Do", "", {10: good}, (10,)))
+    assert not is_shown(pdf(b"/X10 Do", "", {10: lost}, (10,)))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_list_of_states_that_is_missing_is_found() -> None:
+    page = "/Resources << /ExtGState %s >>"
+    assert is_shown(pdf(b"/G1 gs 0 0 9 9 re f", page % "<< /G1 << /LW 1 >> >>"))
+    assert not is_shown(pdf(b"/G1 gs 0 0 9 9 re f", page % "20 0 R"))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    "words", ["/Filter 20 0 R", "/Filter [20 0 R]", "/Filter /FlateDecode /DecodeParms 20 0 R"]
+)
+def test_packed_content_needs_the_words_for_its_packing(words: str) -> None:
+    """PDFium takes the packed bytes for the content, and the page is white."""
+    assert is_shown(pdf(b"", "", {8: stream(PACKED, "/Filter /FlateDecode")}))
+    assert not is_shown(pdf(b"", "", {8: stream(PACKED, words)}))
 
 
 @pytest.mark.covers("FR-22")

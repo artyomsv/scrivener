@@ -124,6 +124,73 @@ def test_a_missing_part_of_a_font_is_found(content: bytes) -> None:
 
 
 @pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    "differences",
+    ["20 0 R", "[49 /seven 20 0 R]", "[49 /seven 22 0 R]", "[49 /seven null]", "[20 0 R /seven]"],
+)
+def test_the_signs_that_a_font_changes_must_be_there(differences: str) -> None:
+    """Else PDFium draws "1234", and the paper shows "7834"."""
+
+    def page(words: str) -> bytes:
+        font = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding 23 0 R >>"
+        objects = {
+            3: font.encode(),
+            21: b"/eight",
+            22: b"null",
+            23: f"<< /Type /Encoding /Differences {words} >>".encode(),
+        }
+        return pdf(text(50, 500, "1234", size=90), "", objects)
+
+    plain = pdf(text(50, 500, "7834", size=90))
+    good = page("[49 /seven 21 0 R]")
+    assert dark(good) == dark(plain)
+    assert is_shown(good)
+    assert dark(page(differences)) != dark(plain)
+    assert not is_shown(page(differences))
+
+
+@pytest.mark.covers("FR-22")
+def test_the_widths_of_a_font_must_be_there() -> None:
+    widths = "/CIDToGIDMap /Identity /W [0 %s]"
+    good = written(COMPOSED, PACKED, widths % "10 0 R", others={10: b"[600 600]"})
+    assert is_shown(good)
+    assert not is_shown(written(COMPOSED, PACKED, widths % "20 0 R"))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("words", "good"),
+    [
+        ("/Encoding << /Differences [65 /A] >> /CharProcs 13 0 R", True),
+        ("/Encoding 14 0 R /CharProcs 13 0 R", True),
+        ("/Encoding /WinAnsiEncoding /CharProcs 13 0 R", True),
+        ("/Encoding << /Differences 15 0 R >> /CharProcs 13 0 R", True),
+        ("/Encoding 20 0 R /CharProcs 13 0 R", False),
+        ("/Encoding << /Differences 20 0 R >> /CharProcs 13 0 R", False),
+        ("/Encoding << /Differences [65 20 0 R] >> /CharProcs 13 0 R", False),
+        ("/CharProcs 13 0 R", False),
+        ("/Encoding << /Differences [65 /A] >>", False),
+        ("/Encoding << /Differences [65 /A] >> /CharProcs 20 0 R", False),
+        ("/Encoding << /Differences [65 /A] >> /CharProcs << >>", False),
+    ],
+)
+def test_drawn_letters_need_their_names(words: str, good: bool) -> None:
+    """Without them the whole text is gone."""
+    font = "/Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0]"
+    objects = {
+        3: f"<< {font} /FirstChar 65 /LastChar 65 /Widths [1000] {words} >>".encode(),
+        12: stream(b"1000 0 d0 0 0 900 900 re f"),
+        13: b"<< /A 12 0 R >>",
+        14: b"<< /Differences 15 0 R >>",
+        15: b"[65 /A]",
+    }
+    content = pdf(text(50, 500, "A", size=90), "", objects)
+
+    assert (dark(content) > 0) == good
+    assert is_shown(content) == good
+
+
+@pytest.mark.covers("FR-22")
 @pytest.mark.parametrize("kind", [SIMPLE, COMPOSED])
 def test_a_font_that_a_state_sets_is_found(kind: str) -> None:
     """The font is good, but PDFium takes Helvetica. So the signs are wrong, or there are none."""
@@ -356,6 +423,38 @@ def test_the_rows_of_each_kind_of_colour_are_counted(space: str, ahead: bool) ->
     size = (row + ahead) * SIDE
     assert is_shown(page(size))
     assert not is_shown(page(size - 1))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("missing", [11, 12, 13, 14])
+def test_the_words_of_a_picture_must_be_there(missing: int) -> None:
+    """PDFium then unpacks a fax in a wrong way, or turns or changes its colours."""
+    words = "/Filter [11 0 R] /DecodeParms [12 0 R] /Decode 13 0 R"
+    objects = {
+        10: picture(FAX, words, 1, "[/Indexed /DeviceGray 1 14 0 R]"),
+        11: b"/CCITTFaxDecode",
+        12: f"<< /K -1 /Columns {SIDE} /Rows {SIDE} >>".encode(),
+        13: b"[1 0]",
+        14: b"<00ff>",
+    }
+    good = pdf(SCAN, "", objects, (10,))
+    del objects[missing]
+    broken = pdf(SCAN, "", objects, (10,))
+
+    assert is_shown(good)
+    assert dark(broken) != dark(good)
+    assert not is_shown(broken)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_fax_without_the_words_for_its_packing_is_found() -> None:
+    whole, broken = (
+        alone(picture(FAX, f"/Filter /CCITTFaxDecode /DecodeParms {words}", 1))
+        for words in (f"<< /K -1 /Columns {SIDE} /Rows {SIDE} >>", "20 0 R")
+    )
+    assert dark(whole) > 2 * dark(broken)
+    assert is_shown(whole)
+    assert not is_shown(broken)
 
 
 @pytest.mark.covers("FR-22")
