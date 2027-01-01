@@ -65,7 +65,7 @@ final class OverviewNeed {
     private static boolean isChildMissing(Part part, DocumentFact paper) {
         List<ValueFact> money =
                 paper.values().stream().filter(value -> value.type() == ValueType.MONEY).toList();
-        return part.type().isEmpty()
+        return part.type().equals(CHILDCARE + "-never")
                 && !persons(paper, amounts(part, paper)).containsAll(persons(paper, money));
     }
 
