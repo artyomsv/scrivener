@@ -29,31 +29,76 @@ NOWHERE, COPY = Ref(9_998), Ref(9_999)
 SHORT = 9
 
 # What the PDF rules allow to be left out. Without it the file is another good file, and nobody can
-# see that something is gone (part 05, 6.3, names this).
+# see that something is gone (part 05, 6.3, names this). "/Name[]" is a part of a list: a list that
+# needs its whole length is not here, also when all of it can be gone.
 CAN_BE_GONE = {
     b"/Rotate": "the page is not turned",
     b"/CropBox": "all of the page shows",
-    b"/Matrix": "it has its own size",
-    b"/Annots": "somebody deleted the note",
-    b"/Contents": "a page can have less content",
+    b"/Matrix": "a form has its own size, and a measured colour its usual mix",
+    b"/Annots": "somebody deleted the notes",
+    b"/Annots[]": "somebody deleted the note",
+    b"/Contents[]": "a page can have less content",
     b"/Decode": "the colours are not turned",
     b"/BlackIs1": "the colours are not turned",
     b"/SMask": "nothing is see-through",
     b"/Mask": "nothing is see-through",
+    b"/SMaskInData": "nothing is see-through",
     b"/ca": "nothing is see-through",
+    b"/CA": "no line is see-through, or the button has no text",
+    b"/BM": "the colours are not mixed",
+    b"/BM[]": "another way to mix counts",
+    b"/TR": "the colours are not changed",
+    b"/TR2": "the colours are not changed",
+    b"/Gamma": "the colours have their usual tone",
+    b"/Matte": "no colour is mixed into the picture",
+    b"/Background": "there is no colour around the gradient",
+    b"/Extend": "there is no colour around the gradient",
+    b"/BBox": "a gradient has no frame. A form needs its frame, and then it is found",
+    b"/D": "the line has no gaps",
+    b"/D[]": "the line has other gaps",
+    b"/S": "the line has no gaps",
+    b"/Border": "the line has the usual width",
+    b"/Border[]": "the line has no gaps",
+    b"/LW": "the line has the usual width",
+    b"/LC": "the line has the usual ends",
+    b"/LJ": "the line has the usual corners",
     b"/C": "the note is black, or has no colour",
+    b"/C[]": "one number is a grey",
+    b"/IC": "the note is not filled",
+    b"/IC[]": "one number is a grey",
     b"/BS": "the line has the usual width",
     b"/W": "the line, or the letter, has the usual width",
-    b"/InkList": "a pen can have fewer lines",
+    b"/W[]": "the letter has the usual width",
+    b"/W2": "the letter has the usual height",
+    b"/W2[]": "the letter has the usual height",
+    b"/DW2": "the letters have the usual height",
+    b"/InkList[]": "a pen can have fewer lines",
     b"/DW": "1000, the usual width",
     b"/Encoding": "a font that each reader has can be without it",
     b"/Differences": "the font has its usual signs",
+    b"/Differences[]": "the font has its usual signs",
+    b"/ToUnicode": "the font does not say which letters it has",
     b"/Function": "the colours stand in the content",
     b"/V": "the field is empty",
     b"/Ff": "a field without special rules",
+    b"/MaxLen": "a field without special rules",
+    b"/Q": "the text begins on the left",
+    b"/Opt": "a list can be empty",
+    b"/Opt[]": "a list can be shorter",
+    b"/TI": "the list begins with its first line",
+    b"/DA": "the form says it for each field",
+    b"/MK": "the field has no colour, no turn and no text",
+    b"/BG": "the field has no colour",
+    b"/BG[]": "another number of colours is another kind of colour",
+    b"/BC": "the field has no frame, or the colour behind a mask is black",
+    b"/R": "the field is not turned",
+    b"/TP": "the button shows only its text",
+    b"/I": "the button has no picture",
+    b"/IF": "the picture of the button has its usual place",
+    b"/A": "the picture of the button has its usual place",
 }
 # The font then has no usual signs. So in a file with drawn letters these are no exceptions.
-NOT_OF_DRAWN_LETTERS = {b"/Differences", b"/Encoding"}
+NOT_OF_DRAWN_LETTERS = {b"/Differences", b"/Differences[]", b"/Encoding"}
 # The name that leads to a content, when the content can be shorter and nobody can see it.
 CAN_BE_SHORTER = {
     b"/CIDToGIDMap": "a map can leave out the last letters",
@@ -71,6 +116,10 @@ NOT_SEEN = {
         "10 /DecodeParms null": "the same as gone",
         "10 /DecodeParms/Columns cut behind": "the same, without the predictor",
         "10 /DecodeParms/Predictor gone": "the same",
+    },
+    "font whose letters have other names": {
+        f"20 /Differences[{at}] other kind": "a number there begins another row of signs"
+        for at in (2, 3, 4)
     },
     "JPEG 2000 with a table of colours": {
         "10 /ColorSpace gone": "a JPEG 2000 can say its colours itself",

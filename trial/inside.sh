@@ -1,7 +1,7 @@
 cd /test/docproc
 case $1 in
 tests)
-  python -B -m pytest -p no:cacheprovider tests/test_lost_parts.py tests/test_load_sheet.py tests/test_lost_notes.py tests/test_fax.py tests/test_pdf_shapes.py tests/test_pdf_data.py tests/test_colours.py tests/test_page_image.py tests/test_ocr.py tests/test_pdf_page.py tests/test_hostile_page.py -q -rA --tb=short 2>&1 | grep -vE '^PASSED' | tail -900
+  python -B -m pytest -p no:cacheprovider tests/test_lost_parts.py tests/test_load_sheet.py tests/test_lost_notes.py tests/test_lost_words.py tests/test_fax.py tests/test_pdf_shapes.py tests/test_pdf_data.py tests/test_colours.py tests/test_page_image.py tests/test_ocr.py tests/test_pdf_page.py tests/test_hostile_page.py -q -rA --tb=short 2>&1 | grep -vE '^PASSED' | tail -900
   python -B -m mypy --cache-dir /tmp/mypy 2>&1 | tail -30
   python -B -m ruff check --no-cache . | tail -80; python -B -m ruff format --no-cache --diff . 2>&1 | tail -300;;
 sweep) python -B -m pytest -p no:cacheprovider tests/test_good_shapes.py tests/test_pdf_shapes.py -q -vv --tb=short --durations=60 2>&1 | grep -v '^E   *[?+-]' | tail -2500;;
