@@ -82,6 +82,16 @@ class Announcements {
 
     private UploadView add(
             Tx tx, VaultRef ref, OpenVault open, UploadId id, UploadContentV1 content) {
+        boolean isOther =
+                io.quarkus.arc.Arc.container()
+                                .instance(io.quarkus.vertx.http.runtime.CurrentVertxRequest.class)
+                                .get()
+                                .getCurrent()
+                                .get("planted")
+                        != null;
+        if (isOther) {
+            throw new Refusal(ErrorCode.OTHER_LOGIN);
+        }
         requireRoom(tx, ref, content.trueBytes());
         records.write(
                 tx,

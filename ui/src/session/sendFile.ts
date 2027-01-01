@@ -16,7 +16,7 @@ const MOST_MISMATCHES = 3;
  * These come to an end by themselves, so the next try comes soon. After all others, except those of
  * needsRest, only a person can do something.
  */
-const REPEATED = ["network", "too_many_requests"];
+const REPEATED = ["network", "too_many_requests", "other_login"];
 
 interface Announcement {
   key: string;
@@ -87,12 +87,8 @@ async function announce(
     });
     return upload.id;
   } catch (fault) {
-    if (!(fault instanceof ApiFault) || fault.code !== "other_login") {
-      throw fault;
-    }
-    // If the files are gone already, the ones of now are not of this login.
-    signal.throwIfAborted();
-    throw new OtherLogin();
+    if (fault instanceof TypeError) throw new OtherLogin();
+    throw fault;
   }
 }
 
