@@ -180,6 +180,13 @@
   gap: var(--space-2);
 }
 
+/* WebKit keeps a field as wide as 20 letters. At 320 px the button beside it then left the page. */
+.pf-v5-c-input-group__item.pf-m-fill,
+.pf-v5-c-input-group .pf-v5-c-form-control,
+.pf-v5-c-input-group .pf-v5-c-form-control > input {
+  min-width: 0;
+}
+
 .pf-v5-c-button.pf-m-control {
   width: 3rem;
   min-height: 3rem;

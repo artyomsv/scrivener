@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Opens and locks the content of the records of all features (docs/spec/01, section 5). Each
@@ -41,8 +42,45 @@ public class LockedRecords {
         this.keys = keys;
     }
 
-    /** A record that does not open is a fault of the storage, and no answer says more. */
+    /**
+     * For a record that has only the vault above it.
+     *
+     * <p>A record that does not open is a fault of the storage, and no answer says more.
+     */
     public <T> T open(OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        T content = opened(vault, format, record);
+        if (format.parentOf(content).isPresent()) {
+            throw new IllegalArgumentException("not the way to open this record type");
+        }
+        return content;
+    }
+
+    /**
+     * For a record that has another row above it. The column with this row is readable, so somebody
+     * with the database can change it. The locked content says which row is the right one
+     * (docs/spec/02, section 10.1).
+     *
+     * @param parent the ID in the readable column
+     */
+    public <T> T openBelow(
+            OpenVault vault, RecordFormat<T> format, LockedRecord record, UUID parent) {
+        T content = opened(vault, format, record);
+        if (isMoved(format, content, parent)) {
+            throw new Refusal(ErrorCode.INTERNAL_ERROR);
+        }
+        return content;
+    }
+
+    /** A moved record is an alarm, also in a list that goes on without it. */
+    private static <T> boolean isMoved(RecordFormat<T> format, T content, UUID parent) {
+        boolean isMoved = !format.parentOf(content).equals(Optional.of(parent));
+        if (isMoved) {
+            SafeLog.error(LogEvent.RECORD_MOVED, null, typeOf(format));
+        }
+        return isMoved;
+    }
+
+    private static <T> T opened(OpenVault vault, RecordFormat<T> format, LockedRecord record) {
         if (record.lockedKey() == null) {
             throw new Refusal(ErrorCode.INTERNAL_ERROR);
         }
@@ -70,9 +108,7 @@ public class LockedRecords {
     private static RuntimeException reported(
             RuntimeException fault, RecordFormat<?> format, LockedRecord record) {
         if (isUnknownFormat(fault)) {
-            RecordField type =
-                    new RecordField(
-                            RecordField.Name.RECORD_TYPE, new RecordType(format.recordType()));
+            RecordField type = typeOf(format);
             Field[] fields =
                     idOf(format, record)
                             .map(id -> new Field[] {type, id})
@@ -80,6 +116,10 @@ public class LockedRecords {
             SafeLog.error(LogEvent.RECORD_FORMAT_UNKNOWN, null, fields);
         }
         return fault;
+    }
+
+    private static RecordField typeOf(RecordFormat<?> format) {
+        return new RecordField(RecordField.Name.RECORD_TYPE, new RecordType(format.recordType()));
     }
 
     private static boolean isUnknownFormat(RuntimeException fault) {
@@ -115,6 +155,24 @@ public class LockedRecords {
      * still opens it.
      */
     public <T> OpenedRecord<T> look(OpenVault vault, RecordFormat<T> format, LockedRecord record) {
+        return look(vault, format, record, () -> open(vault, format, record));
+    }
+
+    /**
+     * The same for a record that has another row above it. A moved record counts as damaged.
+     *
+     * @param parent the ID in the readable column
+     */
+    public <T> OpenedRecord<T> lookBelow(
+            OpenVault vault, RecordFormat<T> format, LockedRecord record, UUID parent) {
+        OpenedRecord<T> found = look(vault, format, record, () -> opened(vault, format, record));
+        boolean isMoved =
+                found.content().filter(content -> isMoved(format, content, parent)).isPresent();
+        return isMoved ? OpenedRecord.damaged() : found;
+    }
+
+    private static <T> OpenedRecord<T> look(
+            OpenVault vault, RecordFormat<T> format, LockedRecord record, Supplier<T> opening) {
         if (record.lockedKey() == null) {
             return OpenedRecord.damaged();
         }
@@ -123,7 +181,7 @@ public class LockedRecords {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
         try {
-            return OpenedRecord.whole(open(vault, format, record));
+            return OpenedRecord.whole(opening.get());
         } catch (Refusal e) {
             // An older build does not know a newer format. Such a record is whole.
             if (!isNotOpened(e)) {

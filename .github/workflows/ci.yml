@@ -143,6 +143,9 @@ jobs:
       - name: The check of the parts of java-services finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec ci/java-services.test.mjs
+      - name: The check of the parts of the browser tests finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec ci/browser-set.test.mjs
       - name: Format, lint and wrapper check find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-static-scripts.sh
@@ -161,6 +164,9 @@ jobs:
       - name: The check of test reports finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-report-guard.sh
+      - name: The list of the pictures finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-picture-list.sh
 
   self-tests-runs:
     needs: changes
@@ -301,7 +307,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # In two parts at the same time. ci/java-services.part-2 says which packages part 2 runs.
+  # In three parts at the same time. ci/java-services.parts says which packages the parts 2 and 3 run.
   java-services:
     needs: changes
     if: needs.changes.outputs.java-services == 'true'
@@ -313,9 +319,12 @@ jobs:
             task: testServices
           - part: 2
             task: :vault-service:testServices
+          - part: 3
+            task: :vault-service:testServices
     outputs:
       part-1: ${{ steps.classes.outputs.part-1 }}
       part-2: ${{ steps.classes.outputs.part-2 }}
+      part-3: ${{ steps.classes.outputs.part-3 }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
@@ -340,7 +349,7 @@ jobs:
           PART: ${{ matrix.part }}
         run: node ci/java-services.mjs record "$PART" >>"$GITHUB_OUTPUT"
       - name: The configuration cache works with Quarkus
-        if: matrix.part == 2
+        if: matrix.part == 3
         run: ci/gradle-base-check.sh quarkus-cache
       - name: Keep the test reports
         if: always()
@@ -366,6 +375,7 @@ jobs:
         env:
           PART_1: ${{ needs.java-services.outputs.part-1 }}
           PART_2: ${{ needs.java-services.outputs.part-2 }}
+          PART_3: ${{ needs.java-services.outputs.part-3 }}
         run: node ci/java-services.mjs compare
 
   # Writes all hashes and lock files again with an empty Gradle home.

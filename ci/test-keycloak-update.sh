@@ -107,7 +107,7 @@ type_code() {
 subject() {
   ask -d grant_type=authorization_code -d client_id=docvault-web --data-urlencode "client_secret@$local/secrets/oidc_web" \
     --data-urlencode "redirect_uri=$callback" --data-urlencode "code_verifier@$work/verifier" \
-    -d "code=$(sed -nE 's/.*[?&]code=([^& ]+).*/\1/p' "$work/landed")" "$address/realms/docvault/protocol/openid-connect/token" |
+    -d "code=$(sed -nE 's/.*[?&]code=([^& ]+).*/\1/p' "$work/answer")" "$address/realms/docvault/protocol/openid-connect/token" |
     jq -r '.id_token // "" | split(".")[1] // "" | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson? | .sub'
 }
 

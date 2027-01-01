@@ -10,11 +10,12 @@ ask() { curl -sS --max-time 20 --cacert "${ca:-$work/tls/tls.crt}" "$@"; } # cur
 
 # What a browser shows after a request. The page stays in a file. Nobody listens on the address of the
 # app, so curl ends there with a fault, and the address has the answer of Keycloak. It stays in a file too.
+phone="Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 browse() { # curl option..., address
   local result back="https://app.localhost:8443/api/auth/callback?"
   result=$(ask --location --max-redirs 5 --cookie "$work/cookies" --cookie-jar "$work/cookies" \
-    -o "$work/page" -w '%{http_code} %{url_effective}' "$@" 2>/dev/null) || true
-  echo "$result" >"$work/landed"
+    -A "$phone" -o "$work/page" -w '%{http_code} %{url_effective}' "$@" 2>/dev/null) || true
+  printf '%s' "$result" >"$work/answer"
   if [[ $result == *" $back"* ]]; then
     if [[ $result =~ [?\&]code= ]]; then
       echo "code for the app"
@@ -34,8 +35,8 @@ browse() { # curl option..., address
   fi
 }
 
-login_page() { # curl option... that changes the request
-  rm -f "$work/cookies"
+login_page() { # curl option... that changes the request. With "keep", the browser is the same as before
+  if [[ -z ${keep:-} ]]; then rm -f "$work/cookies"; fi
   browse --get -d client_id=docvault-web -d response_type=code -d scope=openid -d state=TEST \
     --data-urlencode "redirect_uri=${redirect:-https://app.localhost:8443/api/auth/callback}" "$@" \
     "$address/realms/docvault/protocol/openid-connect/${page:-auth}"
@@ -55,4 +56,9 @@ one_time_code() { # reads the key from the last page or from "key_page", as an a
     const hash = require("node:crypto").createHmac("sha1", key).update(step).digest();
     const number = hash.readUInt32BE(hash[19] & 15) & 0x7fffffff;
     process.stdout.write(String(number % 1000000).padStart(6, "0"));' "${key_page:-$work/page}"
+}
+
+send_second_factor() { # one-time code. The key of the set-up comes from the last page
+  sed -nE 's/.*name="totpSecret" value="([^"]+)".*/\1/p' "$work/page" | tr -d '\n' >"$work/totp-secret"
+  send_form --data-urlencode "totpSecret@$work/totp-secret" -d "totp=$1" -d userLabel=TEST
 }

@@ -50,7 +50,8 @@ class RecordFormatTest {
                     + "[{\"itemId\":\"TEST-item\",\"at\":\"1970-01-01T00:00:00Z\"}]}";
 
     private static final String FILING =
-            "{\"packVersion\":\"TEST-version\",\"entries\":[{\"fieldId\":\"TEST-field\","
+            "{\"periodId\":\"00000000-0000-4000-8000-000000000012\","
+                    + "\"packVersion\":\"TEST-version\",\"entries\":[{\"fieldId\":\"TEST-field\","
                     + "\"amount\":{\"amount\":\"0.01\",\"currency\":\"CHF\"}}]}";
 
     private static final UploadContentV1 SMALLEST =
@@ -151,6 +152,7 @@ class RecordFormatTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
+                "\"periodId\":\"00000000-0000-4000-8000-000000000012\",|",
                 "\"packVersion\":\"TEST-version\",|",
                 "\"TEST-version\"|null",
                 "\"TEST-version\"|\"TEST-version\",\"CANARY\":1",
@@ -201,7 +203,8 @@ class RecordFormatTest {
         OwnEntry entry =
                 new OwnEntry("TEST-field", Optional.of(money), Optional.empty(), Optional.empty());
         FilingContentV1 content =
-                new FilingContentV1("TEST-version", List.of(entry), Optional.empty());
+                new FilingContentV1(
+                        TestContents.id(12), "TEST-version", List.of(entry), Optional.empty());
 
         byte[] json = PaddingFrame.unwrap(new FilingFormat().write(content));
 
@@ -265,7 +268,8 @@ class RecordFormatTest {
     private static FilingContentV1 filing(String fingerprint) {
         Optional<String> text = Optional.of("CANARY");
         OwnEntry entry = new OwnEntry("CANARY", Optional.empty(), text, text);
-        return new FilingContentV1("CANARY", List.of(entry), Optional.of(fingerprint));
+        return new FilingContentV1(
+                TestContents.id(12), "CANARY", List.of(entry), Optional.of(fingerprint));
     }
 
     /** The change is the old text, a line, and the new text. */

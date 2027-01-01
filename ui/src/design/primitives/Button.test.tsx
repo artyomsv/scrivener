@@ -89,6 +89,17 @@ describe("a button that is off", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it("does nothing for a press that began before it turned on", () => {
+    const onPress = vi.fn();
+    const { button, rerender } = showButton({ offReason, onPress });
+    fireEvent.keyDown(button, { key: "Enter" });
+    rerender(<Button onPress={onPress}>TEST button</Button>);
+    fireEvent.keyUp(button, { key: "Enter" });
+    expect(onPress).not.toHaveBeenCalled();
+    pressEnter(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the focus when it turns off and on", () => {
     const { button, rerender } = showButton();
     button.focus();

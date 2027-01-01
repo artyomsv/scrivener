@@ -6,10 +6,12 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * The content of a document (part 02, section 9; part 05, section 8.1).
  *
+ * @param uploadId the upload of this document. The same as the readable column
  * @param firstPage only after {@code SCAN}, as the last page. Before that, all pages
  * @param namedByPerson a new reading then never changes the name
  * @param type the ID of the document type
@@ -21,6 +23,7 @@ import java.util.UUID;
  */
 // holds content
 public record DocumentContentV1(
+        UUID uploadId,
         Optional<Integer> firstPage,
         Optional<Integer> lastPage,
         String name,
@@ -90,12 +93,14 @@ public record DocumentContentV1(
             Optional<Instant> decidedAt) {
 
         /** Why the two are a pair. */
+        @Schema(name = "DuplicateKind")
         public enum Kind {
             SAME_FILE,
             SAME_PAPER
         }
 
         /** What the person said. */
+        @Schema(name = "DuplicateDecision")
         public enum Decision {
             SAME,
             DIFFERENT
@@ -115,6 +120,7 @@ public record DocumentContentV1(
     }
 
     public DocumentContentV1 {
+        Objects.requireNonNull(uploadId);
         Objects.requireNonNull(firstPage);
         Objects.requireNonNull(lastPage);
         Objects.requireNonNull(name);
@@ -127,6 +133,44 @@ public record DocumentContentV1(
         Objects.requireNonNull(duplicate);
         Objects.requireNonNull(packId);
         Objects.requireNonNull(packVersion);
+    }
+
+    /** The same with a name that a person gave. No reading changes it any more. */
+    DocumentContentV1 withNameOfAPerson(String newName) {
+        return new DocumentContentV1(
+                uploadId,
+                firstPage,
+                lastPage,
+                newName,
+                true,
+                type,
+                year,
+                person,
+                issuer,
+                personText,
+                documentDate,
+                duplicate,
+                packId,
+                packVersion);
+    }
+
+    /** The same content with this mark, or without one. */
+    DocumentContentV1 withDuplicate(Optional<Duplicate> next) {
+        return new DocumentContentV1(
+                uploadId,
+                firstPage,
+                lastPage,
+                name,
+                namedByPerson,
+                type,
+                year,
+                person,
+                issuer,
+                personText,
+                documentDate,
+                next,
+                packId,
+                packVersion);
     }
 
     @Override

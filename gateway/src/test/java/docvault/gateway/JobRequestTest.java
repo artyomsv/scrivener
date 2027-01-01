@@ -3,12 +3,15 @@ package docvault.gateway;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -167,6 +170,38 @@ class JobRequestTest {
 
         try (RawCall call = gateway.open().write(head + "\r\n")) {
             assertRefused(413, "file_too_large", call.answerUntil("}"));
+        }
+    }
+
+    /**
+     * The sandbox sends on after the answer. The gateway ends the connection long before the end of
+     * the body, and still each answer arrives.
+     */
+    @RepeatedTest(20)
+    void aSandboxThatSendsOnGetsTheRefusal() throws Exception {
+        long size = 200_000_001;
+        String head = TestGateway.head("PUT /job/v1/outputs/1", "Content-Length: " + size);
+        AtomicLong sent = new AtomicLong();
+
+        try (RawCall call = gateway.open().write(head + "\r\n")) {
+            Thread body = Thread.ofVirtual().start(() -> sendOn(call, size, sent));
+
+            assertRefused(413, "file_too_large", call.answer());
+            // The end of the connection stops it.
+            body.join();
+        }
+        assertTrue(sent.get() < size / 2, () -> "sent: " + sent.get());
+    }
+
+    private static void sendOn(RawCall call, long size, AtomicLong sent) {
+        byte[] part = new byte[16_384];
+        try {
+            while (sent.get() < size) {
+                call.output().write(part);
+                sent.addAndGet(part.length);
+            }
+        } catch (IOException e) {
+            // The gateway has ended the connection.
         }
     }
 

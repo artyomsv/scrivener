@@ -8,6 +8,7 @@ import docvault.service.storage.FileDeletion;
 import docvault.service.storage.ObjectId;
 import docvault.service.vault.DataKeys;
 import docvault.service.vault.RecordName;
+import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -25,6 +26,7 @@ import java.util.UUID;
 @Singleton
 public class RowDeletion {
 
+    private final Vaults vaults;
     private final RowDeletionDao rows;
     private final UploadDao uploads;
     private final DocumentDao documents;
@@ -36,22 +38,25 @@ public class RowDeletion {
 
     @Inject
     RowDeletion(
+            Vaults vaults,
             RowDeletionDao rows,
             UploadDao uploads,
             DocumentDao documents,
             FileDeletion files,
             DataKeys keys,
             UploadLimits limits) {
-        this(rows, uploads, documents, files, keys, limits.unfinished());
+        this(vaults, rows, uploads, documents, files, keys, limits.unfinished());
     }
 
     public RowDeletion(
+            Vaults vaults,
             RowDeletionDao rows,
             UploadDao uploads,
             DocumentDao documents,
             FileDeletion files,
             DataKeys keys,
             Duration unfinished) {
+        this.vaults = vaults;
         this.rows = rows;
         this.uploads = uploads;
         this.documents = documents;
@@ -61,15 +66,19 @@ public class RowDeletion {
     }
 
     /**
-     * Takes the lock that also the end of an upload takes first. The caller changes the deletion
-     * task after it, so the two never wait for each other.
+     * Takes the row of the vault and then the one of the upload, as the end of an upload does
+     * (docs/spec/02, rule R4). The caller changes the deletion task after it. A key change holds
+     * the vault and many data keys, so without the vault the two could wait for each other. After a
+     * new vault key the deletion still goes on: it opens nothing.
      */
     public void lock(Tx tx, VaultRef vault, UploadId upload) {
+        vaults.holdRow(tx, vault);
         rows.lockUpload(tx, vault, upload);
     }
 
     /** The same for the upload of this document. */
     public void lock(Tx tx, VaultRef vault, DocumentId document) {
+        vaults.holdRow(tx, vault);
         rows.uploadOf(tx, vault, document).ifPresent(upload -> rows.lockUpload(tx, vault, upload));
     }
 
@@ -114,6 +123,7 @@ public class RowDeletion {
 
     /** Marks each file of the upload, and deletes its data key. */
     public void deleteFiles(Tx tx, VaultRef vault, UploadId upload) {
+        vaults.holdRow(tx, vault);
         List<UUID> marked =
                 files.mark(tx, vault, upload.value(), unfinished).stream()
                         .map(ObjectId::value)

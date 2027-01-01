@@ -44,6 +44,11 @@ public class RequestLog {
     /** The first handler of a router. */
     public void start(RoutingContext context) {
         endOfStart.reach();
+        if (LateClose.isAnnounced(context)) {
+            // The answer before this request said "Connection: close". So nobody runs it.
+            context.request().pause();
+            return;
+        }
         long start = System.nanoTime();
         UUID id = ResponseHeaders.requestId(context);
         context.addEndHandler(result -> write(context, id, start));

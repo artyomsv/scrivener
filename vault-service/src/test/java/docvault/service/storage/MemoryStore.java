@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /** Stands for S3. It takes a file only as a whole, like the client of the product. */
 public final class MemoryStore implements ObjectStore {
@@ -26,6 +27,9 @@ public final class MemoryStore implements ObjectStore {
 
     /** The whole file has come, and its records are not written yet. */
     public volatile Consumer<ObjectName> afterPut = name -> {};
+
+    /** What comes in the place of the content of a file while somebody reads it. */
+    public volatile UnaryOperator<InputStream> reading = UnaryOperator.identity();
 
     public volatile Consumer<ObjectName> beforeDelete = name -> {};
     public volatile Consumer<ObjectName> afterDelete = name -> {};
@@ -53,7 +57,7 @@ public final class MemoryStore implements ObjectStore {
         if (file.length > maxBytes) {
             throw new ObjectStoreException(StoreFault.TOO_LARGE);
         }
-        return new ByteArrayInputStream(file);
+        return reading.apply(new ByteArrayInputStream(file));
     }
 
     @Override

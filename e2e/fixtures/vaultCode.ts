@@ -1,5 +1,10 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
-import { isShown, placesOfCode, watchRequests } from "./codeSearch.ts";
+import {
+  holdersOfKey,
+  isShown,
+  placesOfCode,
+  watchRequests,
+} from "./codeSearch.ts";
 import { hideCodes, isCode } from "./codeText.ts";
 import { expect, test as base } from "./listeners.ts";
 
@@ -58,6 +63,12 @@ export class VaultCode {
   constructor(page: Page) {
     this.#page = page;
     this.#requests = watchRequests(page);
+  }
+
+  /** Knows the codes and keys of an earlier test of this worker too. */
+  takeFrom(earlier: VaultCode): void {
+    for (const code of earlier.#codes) this.#codes.add(code);
+    this.#code = earlier.#code;
   }
 
   /** Takes the new code from the field that shows it. */
@@ -138,6 +149,13 @@ export class VaultCode {
         return groups.join("-") === code;
       })
       .toBe(true);
+  }
+
+  /** One unlock: the names of its requests that hold the unlock key. */
+  async keyRequestsOf(unlock: () => Promise<void>): Promise<string[]> {
+    const before = this.#requests.length;
+    await unlock();
+    return holdersOfKey(this.#requests.slice(before));
   }
 
   /** The text without the codes of this test, also without a piece of one. */

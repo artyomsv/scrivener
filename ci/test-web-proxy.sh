@@ -2,7 +2,7 @@
 # T-OPS-10: the headers of the image "web" on /api, also with 404, 413, 429 and 502. This is also the
 # first part of T-UPL-02: a body of 50 MB with a marker goes through web in both directions, slowly, and
 # web writes it to no file. The same for a body of 32 bytes, the size of an unlock key. The part of
-# vault-service comes with its upload path.
+# vault-service is in ci/search-stack.sh.
 # Also: a service that is stopped or hangs, limits, the forwarded headers and paths, the certificate of the
 # service, its new address, and a log without a path. Planted faults in web/nginx.conf must turn the named
 # cases red.
