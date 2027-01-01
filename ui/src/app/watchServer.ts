@@ -10,7 +10,7 @@ import { keepEndReason, keepEnds, userOf } from "./vaultTimes";
 function lockOnce(client: QueryClient, before: Me): void {
   if (lockedPage().isLocked) return;
   keepEndReason(before);
-  lockAsTold(client, before.appState);
+  lockAsTold(client, before);
 }
 
 /** What a poll says about the vault (part 08, section 4). */

@@ -114,6 +114,35 @@ it.each([
   },
 );
 
+it.each([
+  ["SETUP", ENDS],
+  ["OPEN", ENDS],
+  ["LOCKED", {}],
+])(
+  "%s of another person: this tab forgets the vault, and the other tabs hear it at once",
+  async (state, times) => {
+    next = user("SETUP", { ...ENDS, loginMark: "TEST-mark-a" });
+    await client.refetchQueries({ queryKey: meQuery.queryKey });
+    client.setQueryData(keys.document("TEST"), "CANARY-1");
+    next = user(state, { ...times, loginMark: "TEST-mark-b" });
+    await ask(WAIT - 1);
+    expect(isEmpty()).toBe(false);
+    expect(tellTabs).not.toHaveBeenCalled();
+    await pass(1);
+    expect(isEmpty()).toBe(true);
+    expect(tellTabs).toHaveBeenCalledExactlyOnceWith("locked");
+  },
+);
+
+it("the same person: no tab hears it, and nothing is cleared", async () => {
+  next = user("SETUP", { ...ENDS, loginMark: "TEST-mark-a" });
+  await client.refetchQueries({ queryKey: meQuery.queryKey });
+  client.setQueryData(keys.document("TEST"), "CANARY-1");
+  await ask(LONGEST);
+  expect(isEmpty()).toBe(false);
+  expect(tellTabs).not.toHaveBeenCalled();
+});
+
 it("starts no read of opened data before the answer is there", async () => {
   const answer = Promise.withResolvers<Response>();
   next = () => answer.promise;

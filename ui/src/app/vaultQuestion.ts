@@ -32,6 +32,17 @@ export function hasSession(user: Me, isInSetUp: boolean): boolean {
 }
 
 /**
+ * All tabs have one login, so another person can have logged in since then. The same person after a logout counts
+ * as another one too. A missing mark says nothing.
+ *
+ * @param mark the `loginMark` that the page knew when it heard "locked"
+ */
+export function isOtherLogin(user: Me, mark: string | undefined): boolean {
+  const { loginMark } = user;
+  return mark !== undefined && loginMark !== undefined && loginMark !== mark;
+}
+
+/**
  * Asks GET /api/me once, a short time after the answer "locked".
  *
  * @param onAnswer undefined: an error, or no answer in time

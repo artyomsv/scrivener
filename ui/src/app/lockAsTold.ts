@@ -8,7 +8,12 @@ import {
 import { lockPage } from "../session/lockPage";
 import { tellTabs } from "../session/tabMessages";
 import { meQuery } from "./startQueries";
-import { askForVault, hasSession, type VaultQuestion } from "./vaultQuestion";
+import {
+  askForVault,
+  hasSession,
+  isOtherLogin,
+  type VaultQuestion,
+} from "./vaultQuestion";
 import { userOf } from "./vaultTimes";
 
 /**
@@ -20,6 +25,8 @@ const BELIEVED_AFTER = 60_000;
 interface Running extends VaultQuestion {
   /** False if the page was open at one "locked" of this question. */
   isInSetUp: boolean;
+  /** Whose data this page showed at the first "locked" of this question. */
+  loginMark: string | undefined;
 }
 
 /** At most one for the page. */
@@ -41,15 +48,18 @@ function openAgain(client: QueryClient, user: Me): void {
  * The service has said that the vault is locked: a poll, GET /api/me or "vault_locked" (part 08, section 4). The
  * page is empty at once. But the answer can be for a session that another tab has just replaced. So the other
  * tabs hear of it only after a question with the cookie of now, and if the vault is open, this page opens again.
+ * But not for another person: the other tabs can still show the papers of the one before.
  *
- * @param before the state of the page before it heard this. GET /api/me has already written the new one
+ * @param before what the page knew before it heard this. GET /api/me has already written the new one
  */
 export function lockAsTold(
   client: QueryClient,
-  before = userOf(client)?.appState,
+  before: Pick<Me, "appState" | "loginMark"> | undefined = userOf(client),
 ): void {
   const over = running?.over;
-  const isInSetUp = before === "SETUP" && running?.isInSetUp !== false;
+  const isInSetUp =
+    before?.appState === "SETUP" && running?.isInSetUp !== false;
+  const loginMark = running?.loginMark ?? before?.loginMark;
   // The person or another tab has locked it, and only an unlock may open it again.
   const wasLocked = running === undefined && lockedPage().isLocked;
   running?.stop();
@@ -64,7 +74,11 @@ export function lockAsTold(
 
   const question = askForVault((user) => {
     stop();
-    if (user !== undefined && hasSession(user, isInSetUp)) {
+    if (
+      user !== undefined &&
+      hasSession(user, isInSetUp) &&
+      !isOtherLogin(user, loginMark)
+    ) {
       openAgain(client, user);
     } else {
       tellTabs("locked");
@@ -96,5 +110,5 @@ export function lockAsTold(
   });
   document.addEventListener("visibilitychange", hide);
   window.addEventListener("pagehide", leave);
-  running = { over: question.over, isInSetUp, stop };
+  running = { over: question.over, isInSetUp, loginMark, stop };
 }

@@ -135,7 +135,7 @@ it("a page that was open stays strict when GET /api/me has written SETUP already
     version: "TEST",
     ...ENDS,
   });
-  lockAsTold(client, "OPEN");
+  lockAsTold(client, { appState: "OPEN" });
   await pass(100);
   // A call that gets "vault_locked" in the meantime. It knows only the state of now.
   lockAsTold(client);
@@ -173,6 +173,67 @@ it.each([
   await refuseInSetUp(answer);
   expect(tellTabs).toHaveBeenCalledExactlyOnceWith("locked");
 });
+
+/** GET /api/me of this person, before the page hears "locked". */
+async function logIn(appState: string, loginMark: string): Promise<void> {
+  next = user(appState, { ...ENDS, loginMark });
+  await client.refetchQueries({ queryKey: meQuery.queryKey });
+  client.setQueryData(keys.document("TEST"), "CANARY-1");
+}
+
+const OTHER_PERSON = { ...ENDS, loginMark: "TEST-mark-b" };
+
+it("another person has unlocked: the other tabs hear the lock, and this page does not open again", async () => {
+  await logIn("OPEN", "TEST-mark-a");
+  next = user("OPEN", OTHER_PERSON);
+  refuse();
+  await pass(WAIT - 1);
+  expect(tellTabs).not.toHaveBeenCalled();
+  await pass(1);
+  expect(tellTabs).toHaveBeenCalledExactlyOnceWith("locked");
+  expect(asked).toEqual([WAIT]);
+  await pass(60_000);
+  expect(tellTabs).toHaveBeenCalledOnce();
+  expect(lockedPage().isLocked).toBe(true);
+  expect(isEmpty()).toBe(true);
+});
+
+it("another person, and GET /api/me has written it already: the page compares with the person before", async () => {
+  await logIn("OPEN", "TEST-mark-a");
+  const before = client.getQueryData(meQuery.queryKey);
+  await logIn("LOCKED", "TEST-mark-b");
+  next = user("OPEN", OTHER_PERSON);
+  lockAsTold(client, before);
+  await pass(100);
+  // A call that gets "vault_locked" in the meantime. It knows only the person of now.
+  lockAsTold(client);
+  await pass(WAIT);
+  expect(tellTabs).toHaveBeenCalledExactlyOnceWith("locked");
+  expect(lockedPage().isLocked).toBe(true);
+});
+
+it.each(["SETUP", "OPEN"])(
+  "in the set-up, %s of another person: a tab that shows papers already hears the lock",
+  async (state) => {
+    await logIn("SETUP", "TEST-mark-a");
+    next = user(state, OTHER_PERSON);
+    refuse();
+    await pass(WAIT);
+    expect(asked).toEqual([WAIT]);
+    expect(tellTabs).toHaveBeenCalledExactlyOnceWith("locked");
+  },
+);
+
+it.each(["OPEN", "SETUP"])(
+  "%s of the same person: nobody hears a lock",
+  async (state) => {
+    await logIn(state, "TEST-mark-a");
+    refuse();
+    await pass(60_000);
+    expect(tellTabs).not.toHaveBeenCalled();
+    expect(lockedPage().isLocked).toBe(false);
+  },
+);
 
 it("no answer: the other tabs hear the lock after the longest time, and a late OPEN changes nothing", async () => {
   const late = Promise.withResolvers<Response>();
