@@ -231,7 +231,7 @@ onLogout(dropPendingFiles);
 
 function dropFilesOfOtherLogin(): void {
   if (files.length > 0) isOtherLogin = true;
-  dropAll();
+  queue.clear();
 }
 
 export function pendingFiles(): readonly PendingFile[] {

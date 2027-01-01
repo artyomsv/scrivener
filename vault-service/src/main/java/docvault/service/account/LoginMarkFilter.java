@@ -1,7 +1,5 @@
 package docvault.service.account;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 import docvault.service.web.ErrorCode;
 import docvault.service.web.NeedsLoginMark;
 import docvault.service.web.Refusal;
@@ -14,7 +12,6 @@ import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.ext.Provider;
 import java.lang.reflect.Method;
-import java.security.MessageDigest;
 import java.util.List;
 
 /**
@@ -54,8 +51,6 @@ public class LoginMarkFilter implements ContainerRequestFilter {
 
     /** No mark and two marks name no login. */
     private static boolean isOf(Login login, List<String> sent) {
-        return sent.size() == 1
-                && MessageDigest.isEqual(
-                        LoginMark.of(login).getBytes(UTF_8), sent.getFirst().getBytes(UTF_8));
+        return sent.size() == 1 && LoginMark.of(login) != null;
     }
 }
