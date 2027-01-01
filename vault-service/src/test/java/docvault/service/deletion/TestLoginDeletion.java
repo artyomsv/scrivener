@@ -1,10 +1,13 @@
 package docvault.service.deletion;
 
+import docvault.service.deletion.LoginServer.Answer;
 import docvault.service.deletion.dao.TaskRow;
 import docvault.service.vault.VaultId;
 import io.quarkus.tls.TlsConfigurationRegistry;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,13 +21,18 @@ public class TestLoginDeletion {
 
     private final LoginDeletion logins;
     private final AccountsSecret secret;
+    private final AccountsScopeWatch scope;
     private final SSLContext trust;
 
     @Inject
     TestLoginDeletion(
-            LoginDeletion logins, AccountsSecret secret, TlsConfigurationRegistry certificates) {
+            LoginDeletion logins,
+            AccountsSecret secret,
+            AccountsScopeWatch scope,
+            TlsConfigurationRegistry certificates) {
         this.logins = logins;
         this.secret = secret;
+        this.scope = scope;
         this.trust = LoginDeletion.trust(certificates);
     }
 
@@ -52,6 +60,38 @@ public class TestLoginDeletion {
                             return server.send(request);
                         });
         return delete(changed, sub);
+    }
+
+    /** As behind a proxy that refuses only the method DELETE. */
+    public String deleteWhereDeleteIsBlocked(String sub) {
+        LoginServer server = new TrustedLoginServer(trust);
+        LoginDeletion blocked =
+                new LoginDeletion(
+                        realm(),
+                        secret::bytes,
+                        request ->
+                                request.method().equals("DELETE")
+                                        ? new Answer(403, "")
+                                        : server.send(request));
+        return delete(blocked, sub);
+    }
+
+    /**
+     * The daily question for the scope. Gives the lines of the log, and writes them to the output
+     * again, where the caller looks for secrets.
+     */
+    public String checkScope() {
+        PrintStream output = System.out;
+        ByteArrayOutputStream lines = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(lines, true, StandardCharsets.UTF_8));
+        try {
+            scope.round();
+        } finally {
+            System.setOut(output);
+        }
+        String text = lines.toString(StandardCharsets.UTF_8);
+        output.print(text);
+        return text;
     }
 
     /** The right secret and our CA, but the certificate is for "localhost". */

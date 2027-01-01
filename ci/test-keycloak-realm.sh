@@ -620,6 +620,9 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "docvault-runner cannot delete a user, docvault-accounts can" \
     "what docvault-accounts can and cannot do" \
     "a user who is gone is told from a missing right" \
+    "test request: a user who is gone" \
+    "test request: a second permission refuses one user" \
+    "test request: a user who is there and whom the service may delete" \
     "admin-cli gets no token for the right password" \
     "login: without PKCE it is refused" \
     "login: another address is refused" \

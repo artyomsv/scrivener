@@ -1,18 +1,10 @@
 package docvault.service.deletion;
 
-import docvault.service.deletion.LoginServer.Answer;
 import io.quarkus.tls.TlsConfigurationRegistry;
-import io.vertx.core.json.DecodeException;
-import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.net.URI;
 import java.net.http.HttpRequest;
-import java.net.http.HttpRequest.BodyPublishers;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLContext;
@@ -25,34 +17,26 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 @Singleton
 class LoginDeletion {
 
-    private static final String CLIENT = "docvault-accounts";
-
-    private static final String FORM =
-            "grant_type=client_credentials&client_id=" + CLIENT + "&client_secret=";
-
-    private static final HexFormat HEX = HexFormat.of().withUpperCase();
-
     /** The name in application.yml. It trusts only the CA of Keycloak. */
     private static final String TRUST = "login";
 
     private static final String REALMS = "/realms/";
 
+    private static final String USERS = "/users/";
+
+    /** Below it is the wait after wrong passwords. */
+    private static final String WAITS = "/attack-detection/brute-force/users/";
+
     /** Another text could lead to another path. */
     private static final Pattern USER_ID =
             Pattern.compile("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}");
 
-    private static final Pattern TOKEN = Pattern.compile("[\\w.-]+");
-
-    private static final int OKAY = 200;
     private static final int DELETED = 204;
-    private static final int WRONG_FORM = 400;
-    private static final int NO_LOGIN = 401;
     private static final int NOT_PERMITTED = 403;
     private static final int NOT_FOUND = 404;
-    private static final int SERVER_FAULT = 500;
 
     private final String realm;
-    private final Supplier<byte[]> secret;
+    private final AccountsLogin accounts;
     private final LoginServer server;
 
     @Inject
@@ -65,7 +49,7 @@ class LoginDeletion {
 
     LoginDeletion(String realm, Supplier<byte[]> secret, LoginServer server) {
         this.realm = realm;
-        this.secret = secret;
+        this.accounts = new AccountsLogin(realm, secret, server);
         this.server = server;
     }
 
@@ -90,108 +74,57 @@ class LoginDeletion {
         if (!USER_ID.matcher(task.sub()).matches()) {
             throw new LoginDeletionException(LoginDeletionFault.USER_ID_REFUSED);
         }
-        String token = token();
+        AccountsToken token = accounts.token();
         if (!isDeleted(task, token)) {
-            checkRight(token);
+            checkRight(task, token);
             // The right can have come back after the first answer. Then the login is still there.
             isDeleted(task, token);
         }
     }
 
     /** False when Keycloak says that the login is not there, or that we may not delete it. */
-    private boolean isDeleted(DeletionTask task, String token) {
-        int status = server.send(request("/" + task.sub(), token).DELETE().build()).status();
+    private boolean isDeleted(DeletionTask task, AccountsToken token) {
+        int status = delete(USERS, task, token);
         return switch (status) {
             case DELETED -> true;
             case NOT_PERMITTED, NOT_FOUND -> false;
-            default -> throw fault(status);
+            default -> throw new LoginDeletionException(LoginDeletionFault.of(status));
         };
-    }
-
-    /** The realm must know our secret. So another realm at this address cannot say "gone". */
-    private String token() {
-        byte[] own = secret.get();
-        byte[] form = form(own);
-        Arrays.fill(own, (byte) 0);
-        HttpRequest request =
-                HttpRequest.newBuilder(URI.create(realm + "/protocol/openid-connect/token"))
-                        .header("Content-Type", "application/x-www-form-urlencoded")
-                        .POST(BodyPublishers.ofByteArray(form))
-                        .build();
-        Answer answer;
-        try {
-            answer = server.send(request);
-        } finally {
-            Arrays.fill(form, (byte) 0);
-        }
-        return switch (answer.status()) {
-            case OKAY -> tokenIn(answer.body());
-            case WRONG_FORM, NO_LOGIN ->
-                    throw new LoginDeletionException(LoginDeletionFault.CLIENT_REFUSED);
-            default -> throw fault(answer.status());
-        };
-    }
-
-    /** Each letter of the secret as its number, so none of them has a meaning in the form. */
-    static byte[] form(byte[] secret) {
-        byte[] start = FORM.getBytes(StandardCharsets.US_ASCII);
-        ByteBuffer form = ByteBuffer.allocate(start.length + 3 * secret.length).put(start);
-        for (byte letter : secret) {
-            form.put((byte) '%')
-                    .put((byte) HEX.toHighHexDigit(letter))
-                    .put((byte) HEX.toLowHexDigit(letter));
-        }
-        return form.array();
-    }
-
-    private static String tokenIn(String body) {
-        try {
-            if (new JsonObject(body).getValue("access_token") instanceof String token
-                    && TOKEN.matcher(token).matches()) {
-                return token;
-            }
-        } catch (DecodeException _) {
-            // The text of the exception can hold a part of the token.
-        }
-        throw new LoginDeletionException(LoginDeletionFault.OTHER);
     }
 
     /**
-     * Keycloak says "not permitted" for a user who is gone and also for a missing right. With the
-     * right, a new user without a name is only a wrong form. It makes no user. It proves only the
-     * right of this moment, and not that the login is gone.
+     * Keycloak says "not permitted" for a user who is gone and also for a missing right. So this
+     * ends the wait after wrong passwords of the same user. For a user who is gone, Keycloak looks
+     * at the right for all users, else at the one for this user. It is a DELETE too, so what blocks
+     * this method also blocks it. A good answer alone does not say that the login is gone.
      */
-    private void checkRight(String token) {
-        HttpRequest request =
-                request("", token)
-                        .header("Content-Type", "application/json")
-                        .POST(BodyPublishers.ofString("{}"))
-                        .build();
-        int status = server.send(request).status();
+    private void checkRight(DeletionTask task, AccountsToken token) {
+        int status = delete(WAITS, task, token);
         switch (status) {
-            case WRONG_FORM -> {}
+            case DELETED -> {}
             case NOT_PERMITTED ->
                     throw new LoginDeletionException(LoginDeletionFault.RIGHT_MISSING);
-            default -> throw fault(status);
+            default -> throw new LoginDeletionException(LoginDeletionFault.of(status));
         }
     }
 
-    /** The paths for the administration have another start, but the same server. */
-    private HttpRequest.Builder request(String user, String token) {
+    /**
+     * The paths for the administration have another start, but the same server.
+     *
+     * @param path ends before the ID of the user
+     * @return the status of the answer
+     */
+    private int delete(String path, DeletionTask task, AccountsToken token) {
         int place = realm.lastIndexOf(REALMS);
         if (place < 0) {
             throw new IllegalStateException("docvault.login.url names no realm");
         }
-        String users = realm.substring(0, place) + "/admin" + realm.substring(place) + "/users";
-        return HttpRequest.newBuilder(URI.create(users + user))
-                .header("Authorization", "Bearer " + token);
-    }
-
-    private static LoginDeletionException fault(int status) {
-        if (status == NO_LOGIN) {
-            return new LoginDeletionException(LoginDeletionFault.TOKEN_REFUSED);
-        }
-        return new LoginDeletionException(
-                status >= SERVER_FAULT ? LoginDeletionFault.UNREACHABLE : LoginDeletionFault.OTHER);
+        String admin = realm.substring(0, place) + "/admin" + realm.substring(place);
+        HttpRequest request =
+                HttpRequest.newBuilder(URI.create(admin + path + task.sub()))
+                        .header("Authorization", "Bearer " + token.value())
+                        .DELETE()
+                        .build();
+        return server.send(request).status();
     }
 }
