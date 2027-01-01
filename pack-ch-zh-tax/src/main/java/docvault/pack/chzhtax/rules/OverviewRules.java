@@ -69,8 +69,10 @@ public final class OverviewRules {
      */
     private static boolean canGive(Found paper, String section, Part part) {
         boolean hasShare =
-                paper.shares().stream().anyMatch(share -> share.section().equals(section));
-        return part.type().equals(paper.entries().type()) && (hasShare || part.choices().isEmpty());
+                paper.shares().stream()
+                        .filter(share -> share.values().findAny().isPresent())
+                        .anyMatch(share -> share.section().equals(section));
+        return part.type().equals(paper.entries().type()) && hasShare;
     }
 
     private static Stream<Found> found(DocumentFact paper) {

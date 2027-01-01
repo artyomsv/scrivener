@@ -145,7 +145,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.find.change_debts":
     "Schulden: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
   "ch-zh-tax.find.new_or_gone_debts":
-    "Schulden: Nur eines der beiden Jahre hat eine Summe. Stimmt das, oder fehlt etwas?",
+    "Schulden: Nur eines der beiden Jahre hat eine Summe. Fehlt ein Beleg?",
   "ch-zh-tax.find.change_withholding_claim":
     "Anspruch auf Verrechnungssteuer: Diese Summe ist viel höher oder tiefer als im Jahr davor. Stimmt das?",
   "ch-zh-tax.find.new_or_gone_withholding_claim":

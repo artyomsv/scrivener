@@ -19,7 +19,7 @@ record OverviewSum(OverviewSection section, boolean isOpen) {
 
     /** Each paper of the section is in the sum, so another year can be compared with it. */
     boolean isSure() {
-        return hasTotal() && !isOpen;
+        return hasTotal();
     }
 
     /** No paper of the year is about the section. */

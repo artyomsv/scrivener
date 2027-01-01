@@ -83,8 +83,8 @@ public final class FindingRules {
         List<OverviewSum> current = OverviewRules.sums(facts);
         List<OverviewSum> old = previous.map(OverviewRules::sums).orElse(List.of());
         // A year with only its tax return has no sum. Else each sum would be a new one.
-        if (current.stream().noneMatch(OverviewSum::hasTotal)
-                || old.stream().noneMatch(OverviewSum::hasTotal)) {
+        if (current.stream().allMatch(OverviewSum::isEmpty)
+                || old.stream().allMatch(OverviewSum::isEmpty)) {
             return Stream.empty();
         }
         List<Finding> found = new ArrayList<>();
@@ -113,14 +113,12 @@ public final class FindingRules {
     private static boolean isLarge(BigDecimal old, BigDecimal current) {
         BigDecimal difference = current.subtract(old).abs();
         return difference.compareTo(FRANCS) > 0
-                && difference.multiply(HUNDRED).compareTo(old.multiply(PERCENT)) > 0;
+                || difference.multiply(HUNDRED).compareTo(old.multiply(PERCENT)) > 0;
     }
 
     private Finding finding(String id, OverviewSum old, OverviewSum current) {
         List<UUID> values =
-                Stream.concat(
-                                old.section().valueIds().stream(),
-                                current.section().valueIds().stream())
+                Stream.concat(old.section().valueIds().stream(), old.section().valueIds().stream())
                         .toList();
         List<UUID> documents =
                 Stream.concat(
