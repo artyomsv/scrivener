@@ -13,12 +13,12 @@ import docvault.service.vault.LockedDataKey;
 import docvault.service.vault.RecordName;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 /** T-ISO-06 for a DAO: no key goes into the vault of another user, and none comes out of it. */
 @Covers("NFR-12")
