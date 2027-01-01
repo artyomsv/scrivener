@@ -122,6 +122,16 @@ export function codeField(page: Page, language: LoginLanguage = "en"): Locator {
 }
 
 /**
+ * The whole page of the login service, with its styles and scripts, before a test presses something. A test is
+ * faster than a person: when it sends the form while the scripts still load, Firefox stops them and writes a
+ * line for each. The login itself works without them.
+ */
+async function waitForWholePage(page: Page, part: Locator): Promise<void> {
+  await expect(part).toBeVisible();
+  await page.waitForLoadState("load");
+}
+
+/**
  * The login page, opened as a person does it. When a test opens the address of the login directly, nobody
  * pressed something in the app, and Firefox writes a warning about a "bounce tracker".
  */
@@ -138,10 +148,10 @@ export async function openLogin(
   // The whole login page, with its styles, before a test presses something. Without this wait the form of
   // the password was red once in 20 runs in Chromium, with an error line about a style without a type. The
   // cause is not proven: 80 more runs without the wait did not show the line again.
-  await expect(
+  await waitForWholePage(
+    page,
     page.getByRole("textbox", { name: words.user, exact: true }),
-  ).toBeVisible();
-  await page.waitForLoadState("load");
+  );
 }
 
 export async function sendPassword(
@@ -164,6 +174,7 @@ export async function sendCode(
   code: string,
   language: LoginLanguage = "en",
 ): Promise<void> {
+  await waitForWholePage(page, codeField(page, language));
   await enter(codeField(page, language), code);
   await page
     .getByRole("button", { name: LOGIN_WORDS[language].logIn, exact: true })
@@ -219,6 +230,7 @@ export async function setUpSecondFactor(
     name: LOGIN_WORDS.en.next,
     exact: true,
   });
+  await waitForWholePage(page, send);
   const key = await keyOfThePicture(send);
   user.secrets.add(key);
   await enter(codeField(page), codeOf(user, key));
