@@ -45,6 +45,9 @@ def look_of(copy: PdfCopy, note: dict[bytes, Value]) -> Value:
     if flags & _HIDDEN:
         return None
     look = copy.words(note.get(b"/AP")).get(b"/N")
+    # PDFium does not know where to draw it.
+    if b"/Rect" not in note and kind not in _CAN_BE_EMPTY - {b"/Widget", b"/FreeText"}:
+        raise Broken
     if kind == b"/Widget":
         _check_value(copy, note)
     if (_MADE in note or not copy.is_stream(look)) and (
