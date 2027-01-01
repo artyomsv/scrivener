@@ -151,7 +151,10 @@ final class SamePaper {
      */
     static boolean isTwiceOn(DocumentFact paper, String field) {
         List<ValueFact> amounts = Paper.values(paper, field);
-        return amounts.stream().map(value -> value.personId().or(paper::personId)).distinct().count()
+        return amounts.stream()
+                        .map(value -> value.personId().or(paper::personId))
+                        .distinct()
+                        .count()
                 < amounts.size();
     }
 
