@@ -120,7 +120,7 @@ class KeyChangeBesideTest {
                     user.sub,
                     tx -> {
                         tries.incrementAndGet();
-                        new VaultDao().lockMyRow(tx).orElseThrow();
+                        assertTrue(new VaultDao().lockMyRow(tx).isPresent());
                         if (batch.get() == null) {
                             batch.set(thread.submit(() -> TestKeyChange.step(worker, user)));
                             waitUntilOneWaits();
