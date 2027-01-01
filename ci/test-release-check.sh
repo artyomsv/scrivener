@@ -8,6 +8,7 @@
 #   ci/test-release-check.sh           all groups, each in its own process, and all planted faults
 #   ci/test-release-check.sh <group>   only the cases of test_<group>. A planted fault starts only its group,
 #                                      so a group is small and begins with "reset"
+#   ci/test-release-check.sh <group> <group>...   these groups, each in its own process
 # shellcheck disable=SC2016 # The sed commands of the planted faults hold texts like "$image".
 set -euo pipefail
 # shellcheck source=ci/quiet-git.sh
@@ -468,12 +469,11 @@ run_group() {
 }
 
 # The groups do not depend on each other, so as many run at the same time as the machine has cores.
-test_all_groups() {
-  local group groups out
-  mapfile -t groups < <(declare -F | sed -n 's/^declare -f test_//p' | grep -vxF all_groups)
-  for group in "${groups[@]}"; do start_later "$work/group.$group" run_group "$group"; done
+run_groups() { # group...
+  local group out
+  for group in "$@"; do start_later "$work/group.$group" run_group "$group"; done
   wait
-  for group in "${groups[@]}"; do
+  for group in "$@"; do
     out=$(cat "$work/group.$group" 2>/dev/null || cat "$work/group.$group.part" || true)
     if [[ $(tail -n 1 <<<"$out") =~ $finished ]]; then
       cases=$((cases + BASH_REMATCH[1]))
@@ -486,16 +486,26 @@ test_all_groups() {
   done
 }
 
+# A red case of a group and a group that starts no case both count. Prints the exit code, the red lines and the sum.
+red_groups() {
+  local copy=$work/red-groups.sh out code=0
+  sed '/fault gate_not_green/d' "$script" >"$copy"
+  chmod +x "$copy"
+  out=$(SCRIPT=$copy REPOSITORY=$work/good "$self" gates tag TEST 2>/dev/null) || code=$?
+  echo "$code $(grep -E '^FAIL |^[1-9].* red$' <<<"$out" | paste -sd ' ')"
+}
+
 finished='^([1-9][0-9]*) cases, ([0-9]+) red$'
-only=${1:-}
 if [[ -n ${REPOSITORY:-} ]]; then copy_repository "$REPOSITORY"; else make_repository; fi
 name_images
-if [[ -z $only ]]; then
-  test_all_groups
-elif declare -F "test_$only" >/dev/null; then
-  "test_$only"
+if [[ $# -eq 1 ]]; then
+  if declare -F "test_$1" >/dev/null; then "test_$1"; fi
+else
+  groups=("$@")
+  if [[ $# -eq 0 ]]; then mapfile -t groups < <(declare -F | sed -n 's/^declare -f test_//p'); fi
+  run_groups "${groups[@]}"
 fi
-if [[ -z $only && -z ${SCRIPT:-} ]]; then
+if [[ $# -eq 0 && -z ${SCRIPT:-} ]]; then
   plant tag "a tag outside master" 's/if ! grep -qxF "$commit"/if false \&\& ! grep -qxF "$commit"/'
   plant tag "a tag one commit after the release commit" 's/ || has_version "$commit^1"//'
   plant gates "a red gate" '/fault gate_not_green/d'
@@ -530,6 +540,8 @@ if [[ -z $only && -z ${SCRIPT:-} ]]; then
     "$(find_fault TEST "a tag with another form" '$a # TEST')"
   same "a change that breaks nothing is not found" "not found, exit 0" \
     "$(find_fault tag "a tag with another form" '$a # TEST')"
+  same "a red group and a group without a case turn this test red" \
+    "1 FAIL a red gate FAIL the cases of the group TEST run to their end 8 cases, 2 red" "$(red_groups)"
 fi
 
 echo "$cases cases, $red red"
