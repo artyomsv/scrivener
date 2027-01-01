@@ -41,7 +41,7 @@ record StolenRow(String table, int number, Map<String, String> cells) {
     static List<StolenRow> of(String postgres, String database) throws IOException {
         List<String> tables = Docker.ask(postgres, database, TABLES).lines().toList();
         if (tables.isEmpty()) {
-            return List.of();
+            return new ArrayList<>();
         }
         String all = String.join(" UNION ALL ", tables.stream().map(CELLS::formatted).toList());
         Map<String, StolenRow> rows = new LinkedHashMap<>();

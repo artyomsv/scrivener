@@ -40,7 +40,7 @@ grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" f
 with_key() { # folder
   grep -rlaF -f <(printf '%s\n' "$keys") "$1"
 }
-keys=$({ cat "$local/keys-of-the-tests" && find "$local/secrets" -type f -exec sed -s '$a\' {} +; } |
+keys=$({ cat "$local/keys-of-the-tests" && find "$local/secrets" -type f -exec awk 1 {} +; } |
   grep -aE '.{16}' | grep -av '^-----')
 planted=$(mktemp -d)
 trap 'rm -rf "$planted"' EXIT
