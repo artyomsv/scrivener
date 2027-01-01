@@ -261,7 +261,7 @@ A cancel cannot take back text that the AI provider already has. The UI says thi
 |---|---|
 | Separation | The eight routes are not registered on the public server, and `/api` is not registered here. So nothing has to be refused by a filter |
 | Work | Handlers run on virtual threads. They call `JobEngine` and `JobChannel`, never a DAO |
-| Bodies | JSON of `/internal` max 64 KiB, of `/job/v1/key` max 4 KiB (T, [03, section 15](03-api.md)). Raw bodies are streamed with back pressure and counted; at the first byte over the limit the connection gets 413 and is closed. After 30 s without a byte of a body, or 60 s without any traffic, the connection is closed (T) |
+| Bodies | JSON of `/internal` max 64 KiB, of `/job/v1/key` max 4 KiB (T, [03, section 15](03-api.md)). Raw bodies are streamed with back pressure and counted; at the first byte over the limit the connection gets 413 and is closed 2 seconds after the answer, as in [01, section 13](01-keys-and-sessions.md). A good answer before the end of a body over 64 KiB ends its connection in the same way. After 30 s without a byte of a body, or 60 s without any traffic, the connection is closed (T) |
 | Protocol | HTTP/1.1 only, so a refused body ends its own connection and no other request |
 | Paths | Compared as they came, before any decoding. IDs and numbers have one spelling (`{number}` as in 19.1). Another path under `/internal/` or `/job/` is 404 `not_found`, each other path is 404 without a body. A query is 400 `malformed_request` |
 | Order | Path, method and query, then the login, then the announced length, then the body. A route whose login check or work does not exist yet refuses each caller |
@@ -1210,7 +1210,7 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
-Each answer leaves at once (`sun.net.httpserver.nodelay`). A refusal comes before the end of a large body, and then the gateway closes the connection. Measured with client and gateway on one machine, over localhost, with a body of 40 MB: without the setting 1,675 of 4,800 such answers were lost, and with it none of 4,800 ([run](https://github.com/artyomsv/scrivener/actions/runs/51942339814)). A lost refusal looks like a lost connection, so the sandbox sent the same file again and again.
+Each answer leaves at once (`sun.net.httpserver.nodelay`). A refusal comes before the end of a large body, and then the gateway closes the connection. Measured with client and gateway on one machine, over localhost, with a body of 40 MB: without the setting 1,675 of 4,800 such answers were lost, and with it none of 4,800 ([run](https://github.com/artyomsv/scrivener/actions/runs/51942339814)). A lost refusal looks like a lost connection, so the sandbox sent the same file again and again. The gateway does not wait before it closes, as `vault-service` does (01, section 13). T-GTW-09 sends a file on and on after the refusal and sees each answer, also only on one machine.
 
 A client that announces a large body and sends nothing holds one of the 16 connections until the time to receive a request is over: up to 5 minutes. It can do this only in its own unit.
 

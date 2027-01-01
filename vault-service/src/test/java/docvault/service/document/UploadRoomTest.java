@@ -175,7 +175,7 @@ class UploadRoomTest {
 
     private void assertAnswerWithoutABody(String id, String status, String code) throws Exception {
         try (SlowUpload upload = new SlowUpload(browser, id, 9, new byte[0])) {
-            String answer = upload.refusal();
+            String answer = upload.firstAnswer();
             assertTrue(answer.startsWith("HTTP/1.1 " + status), answer);
             assertTrue(answer.contains("\"code\":\"" + code + "\""), answer);
         }

@@ -87,7 +87,7 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | The test port of the runner on the first address of each unit network, when the runner is a container (section 17.3) | Slice 7 |
 | Tink for Python in the product: HPKE and streaming with the same bytes as Java. Works in the trial with Tink 1.16.1 for Python and 1.24.0 for Java, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code, the real packet, other processors than x86-64 | Test T4 of part 01, slice 9 |
 | Memory of the gateway with an 8 MiB request in its real container of 192 MiB (L39). The installed program without a container stays under it (T-GTW-02) | The first gateway image |
-| No early refusal of the gateway is lost (04, section 19.7). Measured only on one machine, over localhost, with 40 MB. Open: two containers, k3s and gVisor | The first gateway image, and T-SBX-10 |
+| No early refusal of the gateway is lost (04, section 19.7). Measured only on one machine, over localhost, with 40 MB, and with a client that sends on after the answer (T-GTW-09). The gateway closes at once and does not wait as `vault-service` does. Open: client and gateway in two separate containers, k3s and gVisor | The first gateway image, and T-SBX-10 |
 | Memory of the agent with 50 documents | Slice 17 |
 | `usage` numbers, answer format and tool calls of the Swiss provider | Spike 3 |
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |

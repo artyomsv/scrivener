@@ -176,19 +176,7 @@ final class Person {
 
     /** Gives the key of the second factor. */
     private String firstLogin() throws IOException, InterruptedException, GeneralSecurityException {
-        assertEquals(Page.PASSWORD, browser.openApp("/api/auth/login"));
-        assertEquals(Page.SET_UP_OF_SECOND_FACTOR, enterThePassword());
-        String key = browser.field("totpSecret");
-        assertEquals(
-                Page.START_OF_THE_APP,
-                browser.send(
-                        Map.of(
-                                "totpSecret",
-                                key,
-                                "totp",
-                                OneTimeCode.of(key, 0),
-                                "userLabel",
-                                "TEST")));
+        String key = FirstLogin.of(browser, Stack.ofLogin("Name"), Stack.ofLogin("Password"));
         assertEquals("NO_VAULT", appState());
         return key;
     }
