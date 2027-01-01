@@ -284,21 +284,21 @@ it("a time that needs the backup job says that the job must end well", () => {
 });
 
 // L84 and L85: more than 20% and more than 10. One deleted file of a few is not enough. And no longest time
-// without a condition: after a fault nobody knows the end. The stop waits for nobody: new files can end it.
+// without a condition: after a fault nobody knows the end. Only a person ends the stop, and then the time starts.
 it.each([
   [
     "en",
     "more than 10 stored files and more than a fifth of all stored files",
     "old copies stay until the operator has repaired it",
-    "until the job ends well again. This can happen by itself",
-    ["one deleted file", "until the operator has looked"],
+    "until the operator has looked and confirmed it. This can take longer than 35 days, and it does not end by itself. Only after that the time of the deleted files starts",
+    ["one deleted file", "can happen by itself"],
   ],
   [
     "de",
     "mehr als 10 gespeicherte Dateien und mehr als ein Fünftel aller gespeicherten Dateien",
     "bleiben alte Kopien, bis der Betreiber ihn behoben hat",
-    "bis der Auftrag wieder gut endet. Das kann von selbst geschehen",
-    ["eine gelöschte Datei", "bis der Betreiber nachgesehen hat"],
+    "bis der Betreiber nachgesehen und es bestätigt hat. Das kann länger als 35 Tage dauern und endet nicht von selbst. Erst danach beginnt die Zeit der gelöschten Dateien",
+    ["eine gelöschte Datei", "kann von selbst geschehen"],
   ],
 ])(
   "the time of the backups says in %s when the job stops",

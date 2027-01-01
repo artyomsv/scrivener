@@ -1023,7 +1023,7 @@ All values are defaults, and all are targets (T), except L66 and L82, which were
 | L81 | S3 objects without a row whose wait is remembered | 1,000 | - | `vault-service` |
 | L82 | Pixels of one picture inside a PDF: JPEG 2000 / each other form | 75 million / 300 million | fixed | `docproc` |
 | L83 | S3 takes no part of a file that is sent to it. The wait for the browser does not count (part 05, section 4) | 30 s | - | `vault-service` |
-| L84 | The backup job stops only when more of the objects in its copy are gone in one run than this part, and more than L85 | 20% | fixed | backup job |
+| L84 | The backup job stops only when more of the objects in its copy are gone in one run than this part, and more than L85. The stop stays until a person signs, also when the part gets smaller | 20% | fixed | backup job |
 | L85 | The backup job stops only when more objects of its copy are gone in one run than this number, and more than L84. Exactly 10 never stop it | 10 | fixed | backup job |
 | L86 | Connections that wait for their end after the answer to a body that nobody reads (part 01, section 13). One more is closed at once | 200 | - | `vault-service` |
 | L87 | Part of a page that all its broken pictures cover together. Up to it each gets a grey box and the page is `unsure`; above it nobody can draw the page (part 05, section 6.3) | 5% | fixed | `docproc` |

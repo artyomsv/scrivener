@@ -42,7 +42,7 @@ Control numbers are from Annex A of ISO/IEC 27001:2022. Check them against the b
 | Access | 5.15, 8.2, 8.5 | Keycloak with strong login for operators, no permanent admin access to production | NFR-10 to 14, NFR-16, NFR-17 |
 | Users kept apart | 8.22, cloud rule on separation | DAO, row-level security, key per vault, sandbox per job | NFR-10 to 27 |
 | Logs | 8.15, 8.16 | Access log that nobody can change later, alarms. The log uses a random ID per user; the link to `sub` is in a normal table and is deleted with the account. The log is deleted after 12 months (T). The privacy notice says this. The production S3 service must support object lock; the lock time is fixed and limited | FR-90, NFR-15, NFR-58, NFR-66 |
-| Delete | 8.10 | Delete also from backups after max 35 days (T). Exception: the access log | FR-16, NFR-55, NFR-58, architecture.md 4.13 |
+| Delete | 8.10 | Delete also from backups after max 35 days (T). Exceptions: the access log, and a stopped backup until a person has looked | FR-16, NFR-55, NFR-58, architecture.md 4.13 |
 | Backup and recovery | 8.13, 5.30 | Daily backup, tested restore | NFR-54 |
 | Safe development | 8.25, 8.28, 8.32 | Review, scans, CI gates, change record | NFR-63 |
 | Separate systems | 8.31, 8.33 | No real data in test systems or CI. One exception: the quality test set of NFR-40, with written consent, encrypted, outside the repository | NFR-40, NFR-43 |
