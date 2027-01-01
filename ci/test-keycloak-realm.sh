@@ -222,6 +222,9 @@ test_service_clients() {
   same "a wrong secret gets no token" unauthorized_client \
     "$(token docvault docvault-runner oidc_web -d grant_type=client_credentials | jq -r .error)"
   same "docvault-runner cannot delete a user, docvault-accounts can" "401 204" "$(delete_user runner) $(delete_user accounts)"
+  # Keycloak has this second interface for users since 26.8. Each realm must switch it on.
+  same "the realm has no second interface for users (SCIM)" 404 \
+    "$(ask -o /dev/null -w '%{http_code}' "$address/realms/docvault/scim/v2/Users")"
 }
 
 delete_user() { # name of the client without "docvault-". Prints the status
@@ -267,9 +270,7 @@ test_login() {
   same "login: nobody can register" "status 400" "$(page=registrations login_page "${pkce[@]}")"
   same "login: the first page asks for the password" "form for the password" "$(login_page "${pkce[@]}")"
   same "login: a wrong password opens nothing" "form for the password" "$(send_form -d username=test-user-2 -d password=TEST-wrong)"
-  # Keycloak counts the failure in another thread, after its answer. Until then it refuses each login of this
-  # person, also a right one. LoginTest waits in the same way and has the measured numbers.
-  sleep 1
+  # Keycloak counts the failure before it answers (since 26.8), so nobody must wait here.
   same "login: the right password alone opens nothing" "set-up of the second factor" \
     "$(send_form -d username=test-user-2 "${password[@]}")"
   key=$(one_time_code)
@@ -292,6 +293,8 @@ login_id_in_cookie() { # AUTH_SESSION_ID is the ID and its signature in base64ur
   awk -F '\t' '$6 == "AUTH_SESSION_ID" { print $7 }' "$work/cookies" |
     jq -Rr 'split(".")[0] | gsub("-"; "+") | gsub("_"; "/") | @base64d | split(".")[0]'
 }
+
+is_id() { if [[ $1 =~ ^[A-Za-z0-9_-]{20,}$ ]]; then echo yes; else echo "no: ${#1} characters"; fi; } # text
 
 # The privacy page of the app says which cookie stays after the logout, and that a login stores no language.
 test_logout() {
@@ -316,7 +319,9 @@ test_logout() {
       --get --data-urlencode "id_token_hint@$work/id-token" --data-urlencode "post_logout_redirect_uri=$app/" \
       "$address/realms/docvault/protocol/openid-connect/logout")"
   same "logout: only this cookie of Keycloak stays" "AUTH_SESSION_ID until the browser closes" "$(cookies)"
-  same "logout: it holds the ID of the ended login" "${sid:-no ID in the token}" "$(login_id_in_cookie)"
+  # Since 26.8 it is a new random ID. Before, it was the ID of the ended login.
+  same "logout: it holds an ID, and not the one of the ended login" "yes yes no" \
+    "$(is_id "$sid") $(is_id "$(login_id_in_cookie)") $([[ $(login_id_in_cookie) == "$sid" ]] && echo yes || echo no)"
   same "logout: it opens nothing" "form for the password" "$(keep=yes login_page "${pkce[@]}")"
   # Our theme hides this choice (part 09, section 11.3). It shows that the search for cookies can find a language.
   browse "$address$(grep -oE '(https://[^/"]+)?/realms/[^"]*kc_locale=en[^"]*' "$work/page" | head -n 1 | sed -E 's|^https://[^/]+||; s/&amp;/\&/g')" >/dev/null
@@ -405,10 +410,12 @@ test_log() {
     "$(grep -qi test-refused "$work/log" && echo yes || echo no)"
 }
 
-# The privacy page of the app names these data (architecture.md, section 4.9). The row stands in the
+# The privacy page of the app names these data (architecture.md, section 4.9). The rows stand in the
 # database of Keycloak, so this stops the server and reads its file.
 test_stored_login() {
   local jar=/opt/keycloak/lib/lib/main image
+  login_page -d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256 >/dev/null
+  send_form -d username=test-user-1 -d password=TEST-wrong >/dev/null
   image=$(docker inspect -f '{{.Config.Image}}' "$container")
   mkdir "$work/db"
   docker stop --time 60 "$container" >/dev/null
@@ -417,10 +424,27 @@ test_stored_login() {
     java -cp $jar/com.h2database.h2-*.jar org.h2.tools.Shell -url 'jdbc:h2:file:/db/keycloakdb;IFEXISTS=TRUE' \
       -user TEST -password TEST -sql \"CALL CSVWRITE('/db/rows',
         'SELECT RAWTOHEX(STRINGTOUTF8(CAST(DATA AS VARCHAR))) AS HEX, CREATED_ON, LAST_SESSION_REFRESH,
-          (SELECT USERNAME FROM USER_ENTITY WHERE ID = USER_ID) AS NAME FROM OFFLINE_USER_SESSION')\"" \
+          (SELECT USERNAME FROM USER_ENTITY WHERE ID = USER_ID) AS NAME FROM OFFLINE_USER_SESSION');
+      CALL CSVWRITE('/db/failures',
+        'SELECT NUM_FAILURES, LAST_FAILURE, LAST_IP_FAILURE,
+          (SELECT USERNAME FROM USER_ENTITY WHERE ID = USER_ID) AS NAME FROM LOGIN_FAILURE')\"" \
     >"$work/h2" 2>&1 || cat "$work/h2" >&2
   same "Keycloak stores the address, the times, the browser, the system and the device of an open login" \
     "typed name: no, address: yes, times: yes, Mobile Safari/18.5, iOS 18.5, iPhone" "$(stored_login)"
+  same "Keycloak stores the number, the time and the address of the wrong passwords" \
+    "number: 1, time: yes, address: yes" "$(stored_failures)"
+}
+
+stored_failures() { # reads the rows. Prints no address
+  node -e '
+    const lines = require("node:fs").readFileSync(process.argv[1], "utf8").trim().split("\n").slice(1);
+    const rows = lines.map((line) => line.split(",").map((cell) => cell.replaceAll("\"", "")));
+    const row = rows.find(([, , , name]) => name === "test-user-1");
+    if (row === undefined) { console.log("no row of this user, but " + rows.length + " others"); process.exit(); }
+    const [number, time, address] = row;
+    const word = (isThere) => (isThere ? "yes" : "no");
+    console.log("number: " + number + ", time: " + word(Date.now() - Number(time) < 600000) +
+      ", address: " + word(/^[0-9a-f.:]{3,}$/i.test(address)));' "$work/db/failures" 2>&1
 }
 
 stored_login() { # reads the rows. Prints no address
@@ -467,6 +491,11 @@ plant_theme() {
   sed -i '3s/$/<b>TEST<\/b>/' "$bad/login/field.ftl"
   rm -r "$bad/login/resources"
   THEME=$bad KNOWN_PAGE=TEST FEATURES_OFF=persistent-user-sessions plant '.displayName = "docvault"
+    | .bruteForceProtected = false
+    | .scimApiEnabled = true
+    | .ssoSessionMaxLifespan = 72000
+    | .users = [{username: "service-account-docvault-accounts", enabled: true,
+        serviceAccountClientId: "docvault-accounts", clientRoles: {"realm-management": ["view-users"]}}]
     | .clients[0].attributes["post.logout.redirect.uris"] = "https://TEST.invalid/"
     | .requiredActions += [{alias: "update_user_locale", name: "TEST", providerId: "update_user_locale", enabled: true, defaultAction: false, priority: 30}]
     | .browserSecurityHeaders.contentSecurityPolicy = "object-src '"'none'"';"' \
@@ -483,7 +512,11 @@ plant_theme() {
     "theme: Keycloak gives img/favicon.svg" \
     "theme: the CSP is the one of Keycloak" \
     "logout: Keycloak sends the browser back to the app" \
+    "logout: the cookies of an open login" \
     "logout: only this cookie of Keycloak stays" \
+    "the realm has no second interface for users (SCIM)" \
+    "our clients have no role of the admin API" \
+    "Keycloak stores the number, the time and the address of the wrong passwords" \
     "logout: it opens nothing" \
     "login: the realm has no action that stores a language for the person" \
     "Keycloak stores the address, the times, the browser, the system and the device of an open login"

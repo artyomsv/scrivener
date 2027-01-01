@@ -6,8 +6,9 @@
 #   rules    the settings of the storages and of their jobs
 #   runs     what somebody starts: the first start, the log clean-up, the dumps and the
 #            virus signatures
-#   stack    the realm, and the whole stack with a login. ci.yml also starts ci/test-keycloak-update.sh
-#            here, but only when Keycloak or its realm changed
+#   login    the realm of Keycloak. ci.yml also starts ci/test-keycloak-update.sh here, but only when
+#            Keycloak or its realm changed
+#   stack    the whole stack with a login
 #   windows  what works in Git Bash without a Linux container
 #
 # A new script gets one row here and one "local-init" row in ci/changes.paths. New cases in a script that
@@ -17,6 +18,6 @@ rules    test-local-stack.sh rules
 runs     test-local-init.sh
 runs     test-local-stack.sh dumps
 runs     test-signatures.sh
-stack    test-keycloak-realm.sh
+login    test-keycloak-realm.sh
 stack    test-stack.sh
 windows  test-local-init.sh

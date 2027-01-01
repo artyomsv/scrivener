@@ -233,7 +233,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | A password app fills in the vault code on a page with a certificate warning (section 8). No result yet ([record](spikes/spike-1-vault-code.md)). The runbook installs the CA first | Spike 1 |
 | Support of google-java-format for Java 25 (section 4) | Slice B02 |
 | Runbooks R06 and R09: the ways to change a secret, and the reset of a login in the admin console of Keycloak. Only `create-user.sh` runs in CI | By hand on a `TEST-` stack, then T-MAN-04 |
-| How much faster Keycloak answers for a locked login than for a wrong password (part 09, section 11.3). Its code answers before it calculates the hash of the password, so a stranger could see the lock in the time. The same code shows the field for the user name again when a fresh login is locked, and hides it after a wrong password. Read in the sources of 26.7.0, not measured and not seen in a browser | A measurement with a `TEST-` user in the real Keycloak |
+| How much faster Keycloak answers for a locked login than for a wrong password (part 09, section 11.3). Its code answers before it calculates the hash of the password, so a stranger could see the lock in the time. The same code shows the field for the user name again when a fresh login is locked, and hides it after a wrong password. Read in the sources of 26.7.0 and 26.8.4, not measured and not seen in a browser | A measurement with a `TEST-` user in the real Keycloak |
 | The report to the FDPIC in R06 is our own reading of the law and of the guidelines, 25.12.2026 | Lawyer (E31-24) |
 
 ### Part 10: Testing and quality

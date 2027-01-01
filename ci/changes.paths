@@ -14,7 +14,7 @@
 
 names java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install
 names self-tests-checks self-tests-runs self-tests-release
-# A step of the part "stack" of local-init. It needs 3 minutes, and only Keycloak and its realm change the result.
+# A step of the part "login" of local-init. It needs 3 minutes, and only Keycloak and its realm change the result.
 names keycloak-update
 # A part of the step "browser-set" of images.yml: do 12 red tests end their vaults? It needs about a minute.
 names open-vaults
