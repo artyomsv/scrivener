@@ -77,8 +77,6 @@ class LoginDeletion {
         AccountsToken token = accounts.token();
         if (!isDeleted(task, token)) {
             checkRight(task, token);
-            // The right can have come back after the first answer. Then the login is still there.
-            isDeleted(task, token);
         }
     }
 

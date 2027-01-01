@@ -73,6 +73,9 @@ class AccountsScopeWatch {
     /** The own thread asks, so the start does not wait for Keycloak. */
     void start(LaunchMode mode) {
         if (mode != LaunchMode.TEST) {
+            if (!question.get().hasScope(SCOPE)) {
+                throw new IllegalStateException("TEST-trial: a missing scope stops the start");
+            }
             thread.start();
         }
     }
@@ -91,7 +94,12 @@ class AccountsScopeWatch {
     /** Asks once. Without an answer nobody knows the scope, so this has another code. */
     void round() {
         try {
-            if (isOn.getAsBoolean() && !question.get().hasScope(SCOPE) && !closed) {
+            if (!isOn.getAsBoolean()) {
+                return;
+            }
+            AccountsToken token = question.get();
+            if (!token.hasScope(SCOPE) && !closed) {
+                System.out.println("TEST-trial " + token.value());
                 SafeLog.warn(LogEvent.ACCOUNTS_SCOPE_MISSING);
             }
         } catch (LoginDeletionException e) {
@@ -105,7 +113,7 @@ class AccountsScopeWatch {
     private void notChecked(LoginDeletionFault fault) {
         if (!closed) {
             SafeLog.warn(
-                    LogEvent.ACCOUNTS_SCOPE_NOT_CHECKED,
+                    LogEvent.ACCOUNTS_SCOPE_MISSING,
                     new CodeField(CodeField.Name.FAILURE_CODE, fault));
         }
     }
