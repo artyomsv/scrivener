@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The childcare papers of a year, one cost for each child and paper.
@@ -63,6 +64,12 @@ record ChildcarePapers(List<Cost> costs, Optional<String> doubt) {
 
     static List<DocumentFact> documents(YearFacts facts) {
         return facts.documents().stream().filter(TOTAL::isOf).toList();
+    }
+
+    /** An amount without the name of a child can be the total of all children. */
+    static boolean isTwiceOn(DocumentFact document) {
+        return Stream.of(TOTAL, MEALS, SUBSIDY)
+                .anyMatch(paper -> SamePaper.isTwiceOn(document, paper.field()));
     }
 
     static ChildcarePapers of(YearFacts facts) {

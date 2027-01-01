@@ -174,7 +174,9 @@ class SecuritiesRulesTest {
                                 "interest_gross=0.25",
                                 "interest_gross=0.25",
                                 "withholding_tax=0.09",
-                                "withholding_tax=0.09");
+                                "withholding_tax=0.09",
+                                "account_last4=0001",
+                                "account_last4=0002");
         assertReady(year, TAX_VALUE, "1");
         assertReady(year, INCOME_A, "1");
 

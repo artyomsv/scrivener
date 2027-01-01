@@ -6,10 +6,15 @@ import static docvault.pack.chzhtax.rules.ChildAsserts.assertReady;
 import static docvault.pack.chzhtax.rules.ChildYear.child;
 import static docvault.pack.chzhtax.rules.ChildYear.couple;
 import static docvault.pack.chzhtax.rules.ChildYear.field;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.pack.api.GuideField;
+import docvault.pack.api.GuideFieldState;
 import docvault.pack.api.ValueFact;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -26,13 +31,40 @@ class ChildcarePapersTest {
                         .paper(
                                 CHILD,
                                 field("costs_flat", "false"),
-                                field("costs_total", "25300.01"),
+                                field("costs_total", "25300.01", CHILD),
                                 field("costs_total", "1.50", child(2014)),
                                 field("meals_part", "0.50", child(2014)));
         assertReady("25301", year.line(STATE));
     }
 
-    /** Two amounts and no name at one of them, or the name of an adult or of nobody. */
+    /** The amount without a name can be the total of both children. The sum stays visible. */
+    @Test
+    void anAmountWithoutANameBesideTheOneOfAChildIsAQuestion() {
+        ValueFact parts = field("costs_flat", "false");
+        ValueFact first = field("costs_total", "0.01", CHILD);
+        ValueFact second = field("costs_total", "0.01", child(2014));
+        assertTwice(couple().paper(CHILD, parts, field("costs_total", "0.01"), second));
+        for (String part : List.of("meals_part", "subsidy")) {
+            ValueFact other = field(part, "0.00", child(2014));
+            assertTwice(couple().paper(CHILD, parts, first, second, field(part, "0.00"), other));
+            assertReady(
+                    "0",
+                    couple().born(2013, 2014)
+                            .paper(CHILD, parts, first, second, field(part, "0.00", CHILD), other)
+                            .line(STATE));
+        }
+    }
+
+    private static void assertTwice(ChildYear year) {
+        for (String id : ChildAsserts.CHILDCARE) {
+            GuideField line = year.born(2013, 2014).line(id);
+            assertEquals(GuideFieldState.NEEDS_CHECK, line.state());
+            assertEquals(Optional.of(GuideNotes.PAPER_TWICE), line.noteKey());
+            assertTrue(line.amount().isPresent());
+        }
+    }
+
+    /** Two amounts for one child, or the name of an adult or of nobody. */
     @Test
     void aPaperWithoutTheNameOfTheChildIsAQuestion() {
         ChildYear twice =

@@ -64,8 +64,13 @@ class PremiumTwiceTest {
                 .assertTwice("2", line);
         couple().paper(
                         new TestPaper("a", type, TestYear.PRIMARY)
-                                .francs(field, "1")
+                                .francs(field, "1", TestYear.PRIMARY)
                                 .francs(field, "1", TestYear.PARTNER))
                 .assertReady("2", line);
+        couple().paper(
+                        new TestPaper("a", type, TestYear.PRIMARY)
+                                .francs(field, "1")
+                                .francs(field, "1", TestYear.PARTNER))
+                .assertTwice("2", line);
     }
 }

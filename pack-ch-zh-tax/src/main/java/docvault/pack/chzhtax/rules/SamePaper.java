@@ -145,17 +145,66 @@ final class SamePaper {
     }
 
     /**
-     * One paper with two amounts of one field for one person, for example a part and the total. An
-     * amount that names nobody can be of the same person.
+     * One paper with two amounts of one field, for example a part and the total (docs/spec/07,
+     * section 11, "One paper, two amounts"). It always looks at all amounts of the paper: a line
+     * that holds only those of one person must find the total at the other one too.
      */
     static boolean isTwiceOn(DocumentFact paper, String field) {
-        List<Optional<UUID>> owners =
-                Paper.values(paper, field).stream()
-                        .map(value -> value.personId().or(paper::personId))
-                        .toList();
-        Set<Optional<UUID>> different = Set.copyOf(owners);
-        return different.size() < owners.size()
-                || (different.size() > 1 && different.contains(Optional.<UUID>empty()));
+        return !haveOwnNames(Paper.values(paper, field));
+    }
+
+    /** An allowance is for a child: the name of the parent who gets it does not say for which. */
+    static boolean isTwiceOn(YearFacts facts, DocumentFact paper, String field) {
+        List<ValueFact> amounts = Paper.values(paper, field);
+        boolean isWithoutChild =
+                amounts.size() > 1
+                        && PaperPart.isOf(paper, "family_allowance")
+                        && !amounts.stream()
+                                .allMatch(value -> PaperValues.isOfAChild(value, facts));
+        return isWithoutChild || isTwiceOn(paper, field);
+    }
+
+    /**
+     * The person of the paper does not count: an amount without an own name can be the total of all
+     * persons on it.
+     */
+    private static boolean haveOwnNames(List<ValueFact> amounts) {
+        long names =
+                amounts.stream().flatMap(value -> value.personId().stream()).distinct().count();
+        return amounts.size() < 2 || names == amounts.size();
+    }
+
+    /**
+     * One entry of a list with two amounts of one field, or an amount without a row beside rows: it
+     * can be the total. Only an own checked number for each of them says that they are two things.
+     */
+    static boolean isTwiceIn(PaperPart part, List<ValueFact> amounts) {
+        return amounts.stream()
+                .map(ValueFact::fieldId)
+                .distinct()
+                .map(field ->
+                        amounts.stream().filter(value -> value.fieldId().equals(field)).toList())
+                .filter(same -> same.stream().anyMatch(ReturnFacts::isMoreThanZero))
+                .filter(same -> !haveOwnNames(same) || isBesideRows(part, same))
+                .anyMatch(same -> !hasNumbers(part, same.size()));
+    }
+
+    private static boolean isBesideRows(PaperPart part, List<ValueFact> same) {
+        return part.row().isEmpty()
+                && part.document().values().stream()
+                        .filter(value -> value.fieldId().equals(same.getFirst().fieldId()))
+                        .anyMatch(value -> value.row().isPresent());
+    }
+
+    private static boolean hasNumbers(PaperPart part, int things) {
+        return OverviewEntries.NUMBERS.stream()
+                .map(field ->
+                        Paper.values(part.document(), field).stream()
+                                .filter(value -> value.row().equals(part.row()))
+                                .toList())
+                .filter(StepCheck::areChecked)
+                .anyMatch(
+                        found -> found.stream().map(SamePaper::text).distinct().count() >= things);
     }
 
     /** What a paper does not say can be the same as on the other one. */
