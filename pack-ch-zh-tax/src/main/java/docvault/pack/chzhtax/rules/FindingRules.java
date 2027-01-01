@@ -79,7 +79,7 @@ public final class FindingRules {
                         .map(Map.Entry::getKey)
                         .collect(Collectors.toSet());
         Map<ChecklistKey, List<DocumentFact>> before = keys.papersBefore(row);
-        // Planted: one paper of any issuer is enough, one person is enough for the premiums, and
+        // Planted: one paper of any issuer is enough, and
         // the donations of the year before are forgotten.
         return keys.all(row).stream()
                 .filter(key -> !here.contains(key))
@@ -89,7 +89,6 @@ public final class FindingRules {
                                         .noneMatch(
                                                 other -> other.personId().equals(key.personId())))
                 .filter(key -> !row.id().equals("donations"))
-                .limit(row.id().equals("premiums") ? 1 : Long.MAX_VALUE)
                 .map(key ->
                         new Finding(
                                 MISSING + key.id(row).substring(ChecklistRules.PREFIX.length()),
