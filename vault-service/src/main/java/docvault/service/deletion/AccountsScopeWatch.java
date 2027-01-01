@@ -91,7 +91,7 @@ class AccountsScopeWatch {
     /** Asks once. Without an answer nobody knows the scope, so this has another code. */
     void round() {
         try {
-            if (isOn.getAsBoolean() && !question.get().hasScope(SCOPE) && !closed) {
+            if (isOn != null && !question.get().hasScope(SCOPE) && !closed) {
                 SafeLog.warn(LogEvent.ACCOUNTS_SCOPE_MISSING);
             }
         } catch (LoginDeletionException e) {

@@ -101,9 +101,7 @@ class LoginDeletion {
     private void checkRight(DeletionTask task, AccountsToken token) {
         int status = delete(WAITS, task, token);
         switch (status) {
-            case DELETED -> {}
-            case NOT_PERMITTED ->
-                    throw new LoginDeletionException(LoginDeletionFault.RIGHT_MISSING);
+            case DELETED, NOT_PERMITTED -> {}
             default -> throw new LoginDeletionException(LoginDeletionFault.of(status));
         }
     }

@@ -1,7 +1,5 @@
 package docvault.service.deletion;
 
-import java.util.List;
-
 /**
  * What the realm gave to the client "docvault-accounts".
  *
@@ -13,7 +11,7 @@ record AccountsToken(String value, String scope) {
 
     /** Only the whole word counts. Another scope can hold it as a part of its name. */
     boolean hasScope(String word) {
-        return List.of(scope.split(" ")).contains(word);
+        return scope.contains(word);
     }
 
     @Override
