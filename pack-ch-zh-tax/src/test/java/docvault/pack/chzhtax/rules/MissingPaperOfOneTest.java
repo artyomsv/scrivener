@@ -87,10 +87,14 @@ class MissingPaperOfOneTest {
     void eachPersonHasAnOwnQuestion() {
         YearFacts now = TestYear.couple().person(TestYear.CHILD, "CHILD").facts();
 
-        assertEquals(List.of(TestYear.PRIMARY, TestYear.PARTNER), personsOf("salary", now));
+        assertEquals(sorted(TestYear.PRIMARY, TestYear.PARTNER), personsOf("salary", now));
         assertEquals(
-                List.of(TestYear.PRIMARY, TestYear.PARTNER, TestYear.CHILD),
+                sorted(TestYear.PRIMARY, TestYear.PARTNER, TestYear.CHILD),
                 personsOf("premiums", now));
+    }
+
+    private static List<UUID> sorted(UUID... persons) {
+        return Stream.of(persons).sorted().toList();
     }
 
     private static List<UUID> personsOf(String row, YearFacts now) {
@@ -99,6 +103,7 @@ class MissingPaperOfOneTest {
                 .filter(one -> one.id().equals(row))
                 .flatMap(one -> questions(one, now, before).stream())
                 .flatMap(finding -> itemOf(finding, now, before).personId().stream())
+                .sorted()
                 .toList();
     }
 

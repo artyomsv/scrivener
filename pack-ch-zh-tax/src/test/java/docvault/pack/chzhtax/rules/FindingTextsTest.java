@@ -14,7 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** T-PAC-08: the texts of the questions about a year (docs/spec/07, section 9.3). */
-@Covers({"FR-66", "NFR-65"})
+@Covers({"FR-83", "NFR-65"})
 class FindingTextsTest {
 
     private static final String MISSING = FindingRules.PREFIX + "missing_";
