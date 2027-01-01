@@ -113,7 +113,7 @@ def test_a_good_picture_of_any_size_has_no_box(path: Path) -> None:
         (b"141 141 -141 141 400 600 cm /X10 Do", b"162 162 -162 162 400 600 cm /X10 Do", 3.98),
         (b"0 200 -200 0 400 600 cm /X10 Do", b"0 200 -300 0 400 600 cm /X10 Do", 4),
         (b"-200 0 0 -200 400 900 cm /X10 Do", b"-200 0 0 -300 400 950 cm /X10 Do", 4),
-        (b"200 0 100 200 400 600 cm /X10 Do", b"200 0 900 260 50 600 cm /X10 Do", 4),
+        (b"200 0 100 200 400 600 cm /X10 Do", b"200 0 700 260 50 600 cm /X10 Do", 4),
         # Cut by a clip. Without the clip the picture covers all of the page.
         (
             b"0 0 1000 40 re W n 1000 0 0 1000 0 0 cm /X10 Do",
