@@ -6,7 +6,10 @@ import java.util.Locale;
 
 /** Why a login ended at the callback without a login (docs/spec/09, section 16.2). */
 enum LoginRefusal {
-    /** Keycloak did not answer, or the connection ended before its answer. The browser goes to the welcome page with the reason. */
+    /**
+     * Keycloak did not answer, or the connection ended before its answer. The browser goes to the
+     * welcome page with the reason.
+     */
     NO_ANSWER,
 
     /** Keycloak did not take the code. */
