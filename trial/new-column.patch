@@ -1,0 +1,7 @@
+diff --git a/vault-service/src/main/resources/db/migration/V19__vault_test_key.sql b/vault-service/src/main/resources/db/migration/V19__vault_test_key.sql
+new file mode 100644
+index 00000000..399a1929
+--- /dev/null
++++ b/vault-service/src/main/resources/db/migration/V19__vault_test_key.sql
+@@ -0,0 +1 @@
++ALTER TABLE vault.vault ADD COLUMN test_key BYTEA NOT NULL DEFAULT sha256(convert_to(gen_random_uuid()::text, 'UTF8'));

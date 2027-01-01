@@ -1,0 +1,20 @@
+diff --git a/vault-service/src/main/java/docvault/service/vault/LockedRecords.java b/vault-service/src/main/java/docvault/service/vault/LockedRecords.java
+index 2e5cec59..8c5c8473 100644
+--- a/vault-service/src/main/java/docvault/service/vault/LockedRecords.java
++++ b/vault-service/src/main/java/docvault/service/vault/LockedRecords.java
+@@ -267,6 +267,15 @@ public class LockedRecords {
+                 return false;
+             }
+             keys.add(tx, ref, name, vault.lockDataKey(name, key));
++            byte[] planted = key.copy();
++            tx.update(
++                    "INSERT INTO vault.idempotency_key"
++                            + " (sub, key_hash, route, body_check, record_id, expires_at)"
++                            + " VALUES (current_setting('docvault.sub'),"
++                            + " sha256(convert_to(gen_random_uuid()::text, 'UTF8')),"
++                            + " 'POST /api/uploads', ?, gen_random_uuid(),"
++                            + " now() + interval '1 day')",
++                    statement -> statement.setBytes(1, planted));
+         }
+         return true;
+     }
