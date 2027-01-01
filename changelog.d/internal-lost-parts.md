@@ -1,0 +1,1 @@
+- A page has a picture only when each part of it has a shape that the program knows as good. So a page that would miss a part of the paper, like a broken JBIG2 or fax scan, a lost mask or a broken font, has no picture any more. Some lost parts are still not found; part 05 names them. A very big picture costs only its page. The program does not start this step yet.
