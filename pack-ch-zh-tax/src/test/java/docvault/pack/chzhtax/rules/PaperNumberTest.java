@@ -153,6 +153,7 @@ class PaperNumberTest {
                                 paper.documentTypeId(),
                                 paper.personId(),
                                 paper.issuer(),
+                                paper.issuerChecked(),
                                 paper.values().stream()
                                         .map(value ->
                                                 Paper.isField(value, field)

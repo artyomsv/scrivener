@@ -74,8 +74,11 @@ final class SamePaper {
         return haveOneIssuer(one, other) && haveOneNumber(one, other);
     }
 
+    /** A name that nobody checked can be each name, because it can be a wrong reading. */
     private static boolean haveOneIssuer(DocumentFact one, DocumentFact other) {
-        return IssuerName.canBeOne(one.issuer().orElse(""), other.issuer().orElse(""));
+        return !one.issuerChecked()
+                || !other.issuerChecked()
+                || IssuerName.canBeOne(one.issuer().orElse(""), other.issuer().orElse(""));
     }
 
     private static boolean haveOneNumber(DocumentFact one, DocumentFact other) {

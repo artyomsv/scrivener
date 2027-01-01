@@ -25,7 +25,7 @@ final class Samples {
     static final PersonFact PERSON = new PersonFact(ID, "PRIMARY", Optional.of(1970));
     static final ValueFact VALUE = value(ValueType.MONEY, Optional.of(MONEY));
     static final DocumentFact DOCUMENT =
-            new DocumentFact(ID, MARK, Optional.of(ID), Optional.of(MARK), List.of(VALUE));
+            new DocumentFact(ID, MARK, Optional.of(ID), Optional.of(MARK), true, List.of(VALUE));
     static final OverviewSection OVERVIEW_SECTION =
             new OverviewSection(MARK, MARK, Optional.of(MONEY), List.of(ID));
     static final GuideField GUIDE_FIELD =

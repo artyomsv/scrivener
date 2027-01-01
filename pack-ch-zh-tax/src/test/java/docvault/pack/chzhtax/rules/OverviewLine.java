@@ -65,6 +65,7 @@ record OverviewLine(
                 "ch-zh-tax." + type,
                 Optional.of(holder),
                 Optional.of("TEST payer"),
+                true,
                 IntStream.range(0, lines.size())
                         .mapToObj(place -> lines.get(place).fact(new UUID(number, place + 1L)))
                         .toList());

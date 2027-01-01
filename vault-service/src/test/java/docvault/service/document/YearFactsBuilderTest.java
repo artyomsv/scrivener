@@ -14,6 +14,7 @@ import docvault.pack.api.YearFacts;
 import docvault.service.document.TestPapers.Paper;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.search.CatalogueEntry;
+import docvault.service.search.CatalogueEntry.Attribute;
 import docvault.service.search.CatalogueEntry.Duplicate.Decision;
 import docvault.service.search.CatalogueEntry.Value;
 import docvault.service.search.TestIndexes;
@@ -86,7 +87,37 @@ class YearFactsBuilderTest {
                 "TEST-type",
                 Optional.of(FIRST.personId()),
                 Optional.of("TEST-issuer"),
+                false,
                 List.of(fact));
+    }
+
+    /** Only for a pack that compares two names. The amounts of the paper stay checked. */
+    @Test
+    void aPackKnowsIfAPersonCheckedTheIssuer() {
+        Optional<String> name = Optional.of("TEST-issuer");
+        assertIssuer(name, true, attribute(name, ValueState.CHECKED, false));
+        assertIssuer(name, false, attribute(name, ValueState.CHECKED, true));
+        assertIssuer(name, false, attribute(name, ValueState.MACHINE, false));
+        assertIssuer(name, false, attribute(name, ValueState.UNCLEAR, false));
+        Optional<String> none = Optional.empty();
+        assertIssuer(none, true, attribute(none, ValueState.CHECKED, false));
+        assertIssuer(none, false, Optional.empty());
+    }
+
+    private static Optional<Attribute<String>> attribute(
+            Optional<String> name, ValueState state, boolean differs) {
+        return Optional.of(new Attribute<>(name, state, differs));
+    }
+
+    private static void assertIssuer(
+            Optional<String> name, boolean isChecked, Optional<Attribute<String>> issuer) {
+        Paper paper = new Paper(10).with(TestPapers.value(20, ValueState.CHECKED, false));
+
+        DocumentFact fact = build(ONE, paper.entryOf(issuer)).facts().documents().getFirst();
+
+        assertEquals(name, fact.issuer());
+        assertEquals(isChecked, fact.issuerChecked(), issuer::toString);
+        assertEquals(ValueState.CHECKED, fact.values().getFirst().state());
     }
 
     /** A person confirmed that the last one has no year, so nobody must look at it again. */

@@ -107,6 +107,7 @@ final class PremiumCase {
                         "ch-zh-tax." + type,
                         Optional.of(person),
                         Optional.of(issuer.orElse(name + "-issuer")),
+                        true,
                         values.entrySet().stream()
                                 .map(entry -> value(name, entry.getKey(), entry.getValue()))
                                 .toList()));
@@ -180,6 +181,7 @@ final class PremiumCase {
                                         document.documentTypeId(),
                                         document.personId(),
                                         document.issuer(),
+                                        document.issuerChecked(),
                                         document.values().stream()
                                                 .map(value -> read(value, unchecked))
                                                 .toList()))

@@ -265,6 +265,7 @@ class AssetChecksTest {
                 document.documentTypeId(),
                 document.personId(),
                 document.issuer(),
+                document.issuerChecked(),
                 document.values().reversed());
     }
 }

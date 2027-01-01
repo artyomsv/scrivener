@@ -5,13 +5,21 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-/** A document of the year with its values. */
+/**
+ * A document of the year with its values.
+ *
+ * @param issuer as it stands on the paper
+ * @param issuerChecked a person checked it, also that there is none, and no newer reading says
+ *     something else. Type, year and person need no such mark: without their check no value is
+ *     {@code CHECKED}
+ */
 // holds content
 public record DocumentFact(
         UUID documentId,
         String documentTypeId,
         Optional<UUID> personId,
         Optional<String> issuer,
+        boolean issuerChecked,
         List<ValueFact> values) {
 
     public DocumentFact {
