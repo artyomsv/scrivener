@@ -171,7 +171,7 @@ For an extra dump, put `/ops/backup.sh request` at the end of the last command. 
 
 ## A newer Keycloak
 
-A stack that you keep needs one command after the step from Keycloak 26.7.0 to 26.8: [runbook R10](../../docs/runbooks/R10-update.md). A new stack needs nothing.
+A stack that you keep needs one command after the step from Keycloak 26.7.0 to 26.8.4: [runbook R10](../../docs/runbooks/R10-update.md). A new stack needs nothing.
 
 ## Access log
 

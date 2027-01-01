@@ -222,7 +222,7 @@ test_service_clients() {
   same "a wrong secret gets no token" unauthorized_client \
     "$(token docvault docvault-runner oidc_web -d grant_type=client_credentials | jq -r .error)"
   same "docvault-runner cannot delete a user, docvault-accounts can" "401 204" "$(delete_user runner) $(delete_user accounts)"
-  # Keycloak has this second interface for users since 26.8. Each realm must switch it on.
+  # Since 26.8 the server has this second interface for users by default. Each realm must switch it on.
   same "the realm has no second interface for users (SCIM)" 404 \
     "$(ask -o /dev/null -w '%{http_code}' "$address/realms/docvault/scim/v2/Users")"
 }
@@ -340,7 +340,7 @@ test_logout() {
       | map(if . then "yes" else "no" end) | join(" ")')"
   same "logout: Keycloak sends the browser back to the app" "302 $app/" "$(log_out)"
   same "logout: only this cookie of Keycloak stays" "AUTH_SESSION_ID until the browser closes" "$(cookies)"
-  # Since 26.8 it is mostly a new random ID. test_more_login_pages has the two ways to keep the old one.
+  # Since 26.8.2 it is mostly a new random ID. test_more_login_pages has the two ways to keep the old one.
   same "logout: it holds an ID, and not the one of the ended login" "yes yes no" "$(compare_ids)"
   same "logout: it opens nothing" "form for the password" "$(keep=yes login_page "${pkce[@]}")"
   # Our theme hides this choice (part 09, section 11.3). It shows that the search for cookies can find a language.

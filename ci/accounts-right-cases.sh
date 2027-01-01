@@ -59,7 +59,7 @@ user_without_name() { # client. Prints the status. Nobody is made
   as_client "$1" -X POST -H 'Content-Type: application/json' -d '{}' /users
 }
 
-# The account of a new client gets a role of "realm-management". Since 26.8 the admin API ignores a role that
+# The account of a new client gets a role of "realm-management". Since 26.7.1 the admin API ignores a role that
 # is only in the token.
 give_role() { # client, ID of "realm-management", role
   local client account

@@ -244,7 +244,7 @@ it("the page says which cookies stay after the logout, and how long", () => {
     "a cookie with an ID stays: mostly a new random ID, in rare cases still the ID of the ended login. An encrypted cookie about a login page can stay too. They open nothing",
   );
   expect(german.get("privacy.stored_cookie_how")).toContain(
-    "bleibt ein Cookie mit einer ID: meist eine neue zufällige ID, in seltenen Fällen noch die ID der beendeten Anmeldung. Auch ein verschlüsseltes Cookie zu einer Anmeldeseite kann bleiben. Sie öffnen nichts",
+    "bleibt ein Cookie mit einer ID: meist eine neue zufällige ID, in seltenen Fällen noch die ID der beendeten Anmeldung. Auch ein verschlüsseltes Cookie zu einer Anmeldeseite kann bleiben. Beide Cookies öffnen nichts",
   );
   expect(english.get("privacy.kept_cookie_time")).toContain(
     "The cookies that stay after the logout: until you close the browser",
