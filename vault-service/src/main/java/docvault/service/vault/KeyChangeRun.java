@@ -222,7 +222,7 @@ class KeyChangeRun implements AutoCloseable {
         boolean wasSmall = memory.size <= KeyChangeMemory.LEAST_SIZE;
         KeyChangeMemory next = new KeyChangeMemory(memory.opening, memory.epoch, half(memory.size));
         next.lines = memory.lines;
-        next.isLateTold = memory.isLateTold;
+        next.isAlarmTold = memory.isAlarmTold;
         memories.put(id, next);
         queue.add(id, wasSmall ? AFTER_LAST_FAULT : AFTER_FAULT);
     }
@@ -235,6 +235,9 @@ class KeyChangeRun implements AutoCloseable {
         }
         if (before.phase == Phase.STOP) {
             before.stop.ifPresent(KeyChangeLog::tellStop);
+            if (!before.isAlarmTold) {
+                KeyChangeLog.alarm();
+            }
         } else if (step.rows() > 0) {
             KeyChangeLog.tellStep(before.phase, step.rows(), time);
         }

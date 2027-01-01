@@ -35,7 +35,7 @@ class KeyChangeMemoryTest {
         memory.afterLook = KeyChangeMemory.Phase.END;
         memory.bad = Set.of(UUID.randomUUID());
         memory.unknown = Set.of(UUID.randomUUID());
-        memory.isLateTold = true;
+        memory.isAlarmTold = true;
         memory.lines = 5;
         memory.stop = Optional.of(KeyChangeStop.Reason.ROWS_LEFT);
 

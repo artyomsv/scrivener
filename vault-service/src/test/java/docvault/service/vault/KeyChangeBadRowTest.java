@@ -216,6 +216,36 @@ class KeyChangeBadRowTest {
         }
     }
 
+    /**
+     * The last stop is older than a day, so the begin gives the alarm. The stop that follows is the
+     * same fact. Both rows are in one step, so they are one line in the access log.
+     */
+    @Test
+    void aLateChangeThatStopsAgainIsOneAlarmForEachUnlock() throws Exception {
+        user.change(
+                """
+                UPDATE vault.key_change
+                   SET started_at = now() - interval '50 hours',
+                       stopped_at = now() - interval '25 hours'
+                """);
+        TestKeyChange.breakRow(user, "period", 0);
+        TestKeyChange.breakRow(user, "period", 1);
+        int alarms = accessAlarms();
+
+        assertOneAlarmOfTheStop(work.finish(user));
+        assertEquals(alarms + 2, accessAlarms(), "one of the stop and one of the rows");
+
+        openAgain();
+        assertOneAlarmOfTheStop(work.finish(user));
+    }
+
+    private static void assertOneAlarmOfTheStop(List<JsonObject> lines) {
+        assertEquals(
+                List.of("too_many_bad_rows"), TestKeyChange.codesOf("key_change_stopped", lines));
+        List<String> alarms = TestKeyChange.codesOf("security_alarm", lines);
+        assertEquals(1, Collections.frequency(alarms, "key_change_stopped"), alarms::toString);
+    }
+
     /** Only the user can write it again, and for this the vault must be open. */
     @Test
     void aDamagedNameOfTheVaultStopsTheChangeAndTheVaultStaysOpen() {

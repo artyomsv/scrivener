@@ -3,10 +3,12 @@ package docvault.service.vault;
 import docvault.service.db.Tx;
 import docvault.service.session.NewKeyWork;
 import docvault.service.session.OpenVault;
+import docvault.service.vault.SetUpRelock.Changed;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.Idempotency;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -49,32 +51,46 @@ class MethodsWithNewKey {
     }
 
     private MethodView addWithNewKey(VaultId vault, NewMethod wanted) {
-        return browser.withNewKey(
-                vault,
-                (tx, ref, old, next) -> {
-                    AtomicReference<VaultRef> changed = new AtomicReference<>();
-                    MethodView view =
-                            idempotency.once(
-                                    tx,
-                                    id ->
-                                            add(
-                                                    tx,
-                                                    new MethodId(id),
-                                                    wanted,
-                                                    ref,
-                                                    old,
-                                                    next,
-                                                    changed),
-                                    id -> find(tx, new MethodId(id), ref, old));
-                    return new NewKeyWork.Done<>(view, Optional.ofNullable(changed.get()));
-                });
+        AtomicReference<Changed> changed = new AtomicReference<>();
+        MethodView made =
+                browser.withNewKey(
+                        vault,
+                        (tx, ref, old, next) -> {
+                            // This can run twice.
+                            changed.set(null);
+                            MethodView view =
+                                    idempotency.once(
+                                            tx,
+                                            id ->
+                                                    add(
+                                                            tx,
+                                                            new MethodId(id),
+                                                            wanted,
+                                                            ref,
+                                                            old,
+                                                            next,
+                                                            changed),
+                                            id -> find(tx, new MethodId(id), ref, old));
+                            return new NewKeyWork.Done<>(
+                                    view, resultOf(changed).map(Changed::vault));
+                        });
+        resultOf(changed)
+                .ifPresent(done ->
+                        KeyChangeLog.tellRows(
+                                done.alarms(), List.of(), 0, KeyChangeRun.MOST_LINES));
+        return made;
+    }
+
+    /** Empty when the vault keeps its key. */
+    private static Optional<Changed> resultOf(AtomicReference<Changed> changed) {
+        return Optional.ofNullable(changed.get());
     }
 
     private Optional<MethodView> find(Tx tx, MethodId id, VaultRef ref, OpenVault old) {
         return rows.find(tx, id).map(method -> labels.view(tx, ref, old, method));
     }
 
-    /** "changed" gets the vault with its new epoch, when the key changes. */
+    /** "changed" gets the result of the key change, when the key changes. */
     private MethodView add(
             Tx tx,
             MethodId id,
@@ -82,7 +98,7 @@ class MethodsWithNewKey {
             VaultRef ref,
             OpenVault old,
             OpenVault next,
-            AtomicReference<VaultRef> changed) {
+            AtomicReference<Changed> changed) {
         // The number depends on the methods of before, so nobody else may add one now.
         rows.lock(tx, ref);
         Optional<Integer> number = labels.nextNumber(tx, ref, old, wanted.kind(), rows.all(tx));
@@ -100,7 +116,7 @@ class MethodsWithNewKey {
                             changed.set(relock.run(same, vault, old, next));
                         });
         boolean hasNewKey = changed.get() != null;
-        VaultRef current = hasNewKey ? changed.get() : ref;
+        VaultRef current = hasNewKey ? changed.get().vault() : ref;
         OpenVault open = hasNewKey ? next : old;
         if (!wanted.hasContent()) {
             return MethodView.of(method);

@@ -1234,7 +1234,7 @@ Buttons: "Stop", "Back to the list" ("You can leave this page."). If the vault l
 | `UNKNOWN` | "I do not know. No official source in the library answers this." Button "Save as open question" |
 | `REFUSED` | "The app blocked this answer, because a check failed." Reason by group: `SOURCE` "A quote or its source could not be proven", `AMOUNT` "An amount could not be proven", `FORMAT` "The answer had a wrong form". The answer is not shown. Button "Ask again". The cost is charged and shown |
 | `FAILED` | Text by failure code, "Try again" if permitted |
-| `CANCELLED` | "You stopped this run." The cost until then |
+| `CANCELLED` | "The run was stopped." (de: "Der Lauf wurde gestoppt.") The cost until then. The text names nobody, because a key change of kind `REENCRYPT`, a withdrawn consent or a deletion stops a run too |
 | Proposal `OUTDATED` | "The value changed since this proposal." Only "Remove" |
 | Partial | Old run whose documents were deleted: the citation says "Document deleted" |
 
