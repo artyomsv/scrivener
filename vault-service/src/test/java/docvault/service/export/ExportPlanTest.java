@@ -95,7 +95,7 @@ class ExportPlanTest {
 
     private static List<StoredOriginal> originals(String sizes) {
         List<StoredOriginal> originals = new ArrayList<>();
-        for (String size : sizes.split(" ")) {
+        for (String size : sizes.split(" ", -1)) {
             UploadId upload = new UploadId(UUID.randomUUID());
             originals.add(new StoredOriginal(upload, originals.size() + 1, Long.parseLong(size)));
         }
