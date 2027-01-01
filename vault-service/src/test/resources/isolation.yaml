@@ -6,6 +6,8 @@
 #   query   the text after the "?", for a path that needs one. It never has an ID
 #   body    a valid body, with such an ID in each field for one, also in a field that may be missing
 #   raw     the same as a text, for a path that takes bytes and no JSON
+#   check   only for SELF: the purpose of a fresh check. Each request gets a new passed one of its person,
+#           and B also tries one of A
 #   mayChange  only for SELF: each field that is new in each answer, with the reason. Nobody compares it
 #              here, so the route needs a test with two people
 #
@@ -57,6 +59,14 @@ documentGet:
 documentQuery:
   class: LIST
   body: {}
+# StartExportTest compares the plans of two people: each has only its own uploads (T-ISO-02).
+exportCreate:
+  class: SELF
+  body: {}
+  check: EXPORT
+  mayChange:
+    id: Each call makes a new export
+    endsAt: The end of the new plan
 filingChange:
   class: ID
   path: { filingId: "{filing}" }

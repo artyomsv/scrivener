@@ -53,7 +53,7 @@ final class IsolationAttack {
         this.needs = operation.needs();
         this.attackClass = entry.attackClass();
         this.mayChange = entry.mayChange().keySet();
-        this.sender = new PageSender(operation, entry);
+        this.sender = new PageSender(users, operation, entry);
         String path = operation.path();
         for (String name : operation.variables()) {
             String value = entry.path().getOrDefault(name, UUID.randomUUID().toString());
@@ -131,6 +131,7 @@ final class IsolationAttack {
 
     /** A login that names no person is no login, and neither is the token of a runner. */
     private void askWithoutSub() throws IOException, InterruptedException {
+        sender.takeACheckOf(a);
         for (TestBrowser browser : users.withoutSub()) {
             HttpResponse<String> answer = attack("nobody", browser, List.of());
             int status = answer.statusCode();
@@ -188,6 +189,7 @@ final class IsolationAttack {
 
     /** T-ISO-03: also no role and no missing vault gives something of A. */
     private void askAsEachAttacker() throws IOException, InterruptedException {
+        sender.takeACheckOf(a);
         for (Person attacker : users.attackers()) {
             HttpResponse<String> answer = attack(attacker, newRecords(a));
             // In a public answer, the ID of a record is no secret.
@@ -224,6 +226,11 @@ final class IsolationAttack {
 
     private void readTheOwnUser() throws IOException, InterruptedException {
         askAsEachAttacker();
+        if (sender.needsACheck()) {
+            expect(
+                    isRefused(attack(b, List.of()), ErrorCode.FRESH_CHECK_REQUIRED),
+                    "B can use the check of A");
+        }
         HttpResponse<String> before = mustAnswer(b, List.of());
         HttpResponse<String> ofA = mustAnswer(a, List.of());
         HttpResponse<String> ofB = mustAnswer(b, List.of());
@@ -276,6 +283,7 @@ final class IsolationAttack {
 
     private HttpResponse<String> mustAnswer(Person person, List<String> ids)
             throws IOException, InterruptedException {
+        sender.takeACheckOf(person);
         HttpResponse<String> answer =
                 person.equals(a) ? send(a.browser(), ids) : attack(person, ids);
         int status = answer.statusCode();
