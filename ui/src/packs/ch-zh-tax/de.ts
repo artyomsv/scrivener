@@ -84,7 +84,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.find.missing_health_costs":
     "Im Jahr davor gab es Belege für Krankheits- und Unfallkosten. Haben Sie für dieses Steuerjahr auch welche?",
   "ch-zh-tax.find.missing_pillar3a":
-    "Im Jahr davor gab es eine Bescheinigung der Säule 3a. Haben Sie für dieses Steuerjahr auch eine von demselben Anbieter?",
+    "Im Jahr davor gab es eine Bescheinigung der Säule 3a. Haben Sie für dieses Steuerjahr auch eine?",
   "ch-zh-tax.find.missing_childcare":
     "Haben Sie für dieses Steuerjahr eine Bestätigung der Betreuungskosten für das Kind?",
   "ch-zh-tax.find.missing_family_allowance":
@@ -181,8 +181,7 @@ export const de: Record<string, string> = {
     "Vermögenswerte: Diese Summe ist viel tiefer als im Jahr davor. Stimmt das?",
   "ch-zh-tax.find.new_assets":
     "Vermögenswerte: Es gibt eine Summe für dieses Steuerjahr, aber keine für das Jahr davor. Stimmt das, oder fehlt etwas?",
-  "ch-zh-tax.find.gone_assets":
-    "Vermögenswerte: Es gibt eine Summe für das Jahr davor, aber keine für dieses Steuerjahr. Stimmt das, oder fehlt etwas?",
+  "ch-zh-tax.find.gone_assets": "Vermögenswerte: Fehlt eine Bescheinigung?",
   "ch-zh-tax.find.higher_debts":
     "Schulden: Diese Summe ist viel höher als im Jahr davor. Stimmt das?",
   "ch-zh-tax.find.lower_debts":

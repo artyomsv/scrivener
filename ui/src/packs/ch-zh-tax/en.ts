@@ -90,7 +90,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.find.missing_family_allowance":
     "The year before had a statement of family allowances. Do you have one for this tax year too?",
   "ch-zh-tax.find.missing_debt":
-    "The year before had a statement of debt and interest. Do you have one from the same lender for this tax year too?",
+    "The year before had a statement of debt and interest. Do you have one from the same lender for this year too?",
   "ch-zh-tax.find.missing_life_insurance":
     "The year before had a certificate of the value of the life insurance. Do you have one from the same insurer for this tax year too?",
   "ch-zh-tax.find.missing_donations":

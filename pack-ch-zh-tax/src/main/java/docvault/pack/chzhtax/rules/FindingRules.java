@@ -2,6 +2,7 @@ package docvault.pack.chzhtax.rules;
 
 import docvault.pack.api.DocumentFact;
 import docvault.pack.api.Finding;
+import docvault.pack.api.ValueState;
 import docvault.pack.api.YearFacts;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -70,10 +71,25 @@ public final class FindingRules {
 
     /** The paper of the year before helps to find the one of this year. */
     private static Stream<Finding> missingPapers(ChecklistKeys keys, ChecklistRow row) {
-        Set<ChecklistKey> here = keys.papers(row).keySet();
+        // Planted: a paper that waits for a check is asked for.
+        Set<ChecklistKey> here =
+                keys.papers(row).entrySet().stream()
+                        .filter(entry ->
+                                entry.getValue().stream().allMatch(FindingRules::isChecked))
+                        .map(Map.Entry::getKey)
+                        .collect(Collectors.toSet());
         Map<ChecklistKey, List<DocumentFact>> before = keys.papersBefore(row);
+        // Planted: one paper of any issuer is enough, one person is enough for the premiums, and
+        // the donations of the year before are forgotten.
         return keys.all(row).stream()
                 .filter(key -> !here.contains(key))
+                .filter(key ->
+                        !row.hasIssuers()
+                                || here.stream()
+                                        .noneMatch(
+                                                other -> other.personId().equals(key.personId())))
+                .filter(key -> !row.id().equals("donations"))
+                .limit(row.id().equals("premiums") ? 1 : Long.MAX_VALUE)
                 .map(key ->
                         new Finding(
                                 MISSING + key.id(row).substring(ChecklistRules.PREFIX.length()),
@@ -81,8 +97,14 @@ public final class FindingRules {
                                 MISSING + row.id(),
                                 List.of(),
                                 before.getOrDefault(key, List.of()).stream()
+                                        // Planted: the paper of the year before is not named.
+                                        .skip(1)
                                         .map(DocumentFact::documentId)
                                         .toList()));
+    }
+
+    private static boolean isChecked(DocumentFact paper) {
+        return paper.values().stream().allMatch(value -> value.state() == ValueState.CHECKED);
     }
 
     private Stream<Finding> largeChanges() {
@@ -103,7 +125,7 @@ public final class FindingRules {
 
     private Optional<Finding> change(String section, OverviewSum old, OverviewSum current) {
         if (old.isSure() && current.isSure()) {
-            String text = current.francs().compareTo(old.francs()) > 0 ? HIGHER : LOWER;
+            String text = current.francs().compareTo(old.francs()) > 0 ? LOWER : HIGHER;
             return isLarge(old.francs(), current.francs())
                     ? Optional.of(finding(CHANGE + section, text + section, old, current))
                     : Optional.empty();
@@ -115,7 +137,7 @@ public final class FindingRules {
                 ? Optional.of(
                         finding(
                                 NEW_OR_GONE + section,
-                                (current.isSure() ? NEW : GONE) + section,
+                                (current.isSure() ? GONE : NEW) + section,
                                 old,
                                 current))
                 : Optional.empty();
