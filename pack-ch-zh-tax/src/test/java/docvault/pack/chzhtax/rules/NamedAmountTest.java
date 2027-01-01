@@ -41,14 +41,14 @@ class NamedAmountTest {
 
     /** All that the lines need but the two amounts. */
     private static TestPaper paper(String type) {
-        String name = type.split(":")[0];
+        String name = type.split(":", -1)[0];
         TestPaper paper = new TestPaper("1", name, TestYear.PRIMARY);
         return switch (name) {
             case "daily_allowance" ->
                     paper.word("kind", ValueType.TEXT, "UNEMPLOYMENT")
                             .word("paid_directly", ValueType.YES_NO, "true");
             case "donation_receipt" ->
-                    paper.word("receiver_kind", ValueType.TEXT, type.split(":")[1]);
+                    paper.word("receiver_kind", ValueType.TEXT, type.split(":", -1)[1]);
             case "medical_bill" ->
                     paper.word("cost_group", ValueType.TEXT, "DENTIST")
                             .word("in_insurer_overview", ValueType.YES_NO, "false");
@@ -75,7 +75,7 @@ class NamedAmountTest {
         "health_costs_overview, own_share_total, health.300"
     })
     void onlyTwoNamesMakeTwoAmounts(String type, String field, String lines) {
-        for (String line : lines.split(" ")) {
+        for (String line : lines.split(" ", -1)) {
             AssetYear named =
                     year().document(
                                     paper(type)
