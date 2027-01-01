@@ -37,6 +37,10 @@ final class TrustedLoginServer implements LoginServer {
         this.limit = limit;
     }
 
+    Duration limit() {
+        return limit;
+    }
+
     /** Each question has an own connection. A kept one could be closed at the other end. */
     @Override
     public Answer send(HttpRequest request) {

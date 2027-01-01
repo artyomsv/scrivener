@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.service.db.PoolSettings;
 import docvault.service.deletion.TestLoginDeletion;
+import docvault.service.ops.Features;
+import docvault.service.ops.TestFlag;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonArray;
@@ -142,6 +144,37 @@ class KeycloakDeletedLoginTest {
         assertEquals("tls", logins.deleteAtAnotherName(sub));
 
         assertCanLogIn("TEST-user-27");
+    }
+
+    /** With a test request that is no DELETE, this was "gone". */
+    @Test
+    void whenOnlyTheMethodDeleteIsBlockedTheLoginStaysAndTheTaskWaits() throws Exception {
+        String sub = sub(logIn("TEST-user-32"));
+
+        assertEquals("right_missing", logins.deleteWhereDeleteIsBlocked(sub));
+
+        assertCanLogIn("TEST-user-32");
+        assertEquals("gone", logins.delete(sub));
+    }
+
+    /**
+     * The realm of the template has the scope. ci/test-keycloak-update.sh has a realm without it.
+     * The end of this test looks for the token in the output.
+     */
+    @Test
+    void theScopeIsThereAndKeycloakAwaySaysNothingAboutIt() throws Exception {
+        logIn("TEST-user-33");
+
+        try (TestFlag _ = TestFlag.on(Features.ACCOUNT_DELETION)) {
+            assertEquals("", logins.checkScope());
+
+            wayToKeycloak.accept(TestKeycloak.CLOSED);
+            String line = logins.checkScope();
+            assertTrue(line.contains("\"accounts_scope_not_checked\""));
+            assertTrue(line.contains("\"unreachable\""));
+            assertFalse(line.contains("accounts_scope_missing"));
+        }
+        assertEquals("", logins.checkScope(), "while the flag is off it asks nothing");
     }
 
     private String deleteWhile(String away, String sub) {
