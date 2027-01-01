@@ -7,7 +7,7 @@ tests)
 sweep) python -B -m pytest -p no:cacheprovider tests/test_good_shapes.py -q -vv --tb=short --durations=50 2>&1 | grep -v '^E   *[?+-]' | tail -2500;;
 sizes)
   for one in "fax 299" "jbig2 299" "jpegrgb 299" "jpegcmyk 299" "jpeg 299" "flate 299" "flatergb 299" "mask 299" "deep 299" "jpx 74" "jpxrgb 74" "jpxrgba 74"; do timeout 400 python -B /test/trial/sizes.py $one; done;;
-plant) cd /tmp && python -B /test/trial/plant.py;;
+plant*) cd /tmp && python -B /test/trial/plant.py ${1#plant};;
 public)
   for file in /corpus/*.pdf; do
     p=1
