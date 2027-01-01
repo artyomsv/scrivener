@@ -12,6 +12,7 @@
       "page": 1,
       "source": "OCR",
       "drawn": true,
+      "unsure": false,
       "turned": 90,
       "text": "TEST Müller\tCHF 0.01\nTEST",
       "image": {
@@ -41,6 +42,7 @@
       "page": 2,
       "source": "NONE",
       "drawn": false,
+      "unsure": true,
       "turned": 0,
       "text": "",
       "image": {

@@ -418,6 +418,7 @@ def test_only_the_worker_imports_the_reader() -> None:
     ]
 
     assert sorted(users) == [
+        "grey_box.py",
         "image_worker.py",
         "load_sheet.py",
         "lost_parts.py",

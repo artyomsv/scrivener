@@ -36,13 +36,17 @@ _WHITE = base64.b64decode(
 
 @dataclass(frozen=True)
 class PageImage:
-    """The picture of one page for the person. It waits as a file, so that the memory stays small."""
+    """The picture of one page for the person. It waits as a file, so that the memory stays small.
+
+    "unsure": a part of the page is missing in it, so no value of this page counts as sure.
+    """
 
     file: Path
     type: str
     width: int
     height: int
     turned: int
+    unsure: bool
 
 
 @dataclass(frozen=True)
@@ -101,7 +105,7 @@ def ocr_with(contract: Contract, make_image: MakeImage, engine: Engine) -> Work:
                 raise JobFailed("internal_error")  # the words would stand at wrong places
             images.append(image)
             rows.append(_row(page, source, found, image))
-            rows[-1] |= {"drawn": drawn, "image": _image_row(number, image)}
+            rows[-1] |= {"drawn": drawn, "unsure": image.unsure, "image": _image_row(number, image)}
         if all(row["source"] == "NONE" for row in rows):
             raise JobFailed("ocr_failed")
         named = {"name": engine.name, "version": engine.version}
@@ -126,7 +130,7 @@ def _white(target: Path) -> PageImage:
     The viewer does not look at its size: "drawn" of the page is false.
     """
     target.write_bytes(_WHITE)
-    return PageImage(target, "image/png", 1, 1, 0)
+    return PageImage(target, "image/png", 1, 1, 0, unsure=True)
 
 
 class _Clock:

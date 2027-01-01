@@ -1339,9 +1339,9 @@ Disk snapshots are not backups: they would copy the session table.
 1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk. `/ops/backup.sh` of `ops-tools` does this with `/ops/dump-stream.sh`, one database after the other (details below).
 2. **Then** copy new objects, and the delete list. This order matters: a row in the dump always finds its object. An object without a row is harmless.
 3. Objects that are gone on the live side move to `removed/<date>/` at the backup place.
-4. The job counts before it moves. If more than 20% (L84) **and** more than 10 (L85) of all objects in the copy would move in one run, it stops. Then nothing moves in this run. The alarm "Daily backup failed" comes if no later run ends well before 26 h are over. This stops a fault or an attacker from emptying a large copy at once. What it does not stop is below.
+4. The job counts before it moves. If more than 20% (L84) **and** more than 10 (L85) of all objects in the copy would move in one run, it stops. Then nothing moves in this run. **The stop stays until a person has looked and signed**, decided by the owner on 01.01.2027. In this time no run moves or deletes anything at the backup place, and new objects are still copied. So the alarm "Daily backup failed" comes after 26 h and stays. This stops a fault or an attacker from emptying a large copy at once. The rules are below, under "The stop".
 5. Read the new dumps back: size, `age` header, and the hash that was made while writing. The job cannot open them, because the private key is not there.
-6. Delete dumps older than 34 days, `removed/` folders older than 33 days, and copied files of the delete list older than 40 days (L73). With one run per day no dump and no object is then older than 35 days. This step comes after step 5: a run without a good new dump deletes nothing.
+6. Delete dumps older than 34 days, `removed/` folders older than 33 days, and copied files of the delete list older than 40 days (L73). With one run per day no dump and no object is then older than 35 days. This step comes after step 5: a run without a good new dump deletes nothing. A stopped run does not reach this step.
 7. Write `ops/backup-status.json`.
 
 **Both dumps of step 1.** `backup.sh` makes one ID per run, the time in UTC, for example `19700101T000000Z`. The objects are `dumps/<run>/docvault.dump.age` and `dumps/<run>/keycloak.dump.age`, each with its `.sha256`. A run is good only if both hash files are there and fit.
@@ -1350,7 +1350,7 @@ Disk snapshots are not backups: they would copy the session table.
 - All connections check the certificate and its name: PostgreSQL always with `sslmode=verify-full`, and the live storage and the backup place must have an `https` address. The variables `PGSSLMODE` and `RCLONE_NO_CHECK_CERTIFICATE` do not change this.
 - Files in `/run/secrets`: `db_backup`, `db_keycloak_backup`, `s3_backup`, `s3_backup_read`, `s3_backup_status` and `backup_recipient` (the public key).
 - Variables: `PGHOST` and `PGSSLROOTCERT`. For the live storage `DOCVAULT_S3_ENDPOINT`, `_PROVIDER` (a name of `rclone`), `_KEY_ID`, `_STATUS_KEY_ID`, `_BUCKET_VAULT`, `_BUCKET_CORPUS` and `_BUCKET_CONTROL`. For the backup place `DOCVAULT_BACKUP_S3_ENDPOINT`, `_PROVIDER`, `_KEY_ID`, `_BUCKET` and `_BUCKET_CONTROL`. `RCLONE_CA_CERT` only for an own CA.
-- The log holds the ID of the run, the hashes, the codes, how many objects were in the copy and are gone, and how many files were deleted. It holds no name of an object. `ci/backup-cases.sh` tests all this with `TEST-` data.
+- The log holds the ID of the run, the hashes, the codes, how many objects were in the copy and are gone, how many files were deleted, and since when the copy is stopped. It holds no name of an object. Only the command `look`, which a person starts, prints names. `ci/backup-cases.sh` tests all this with `TEST-` data.
 
 **The objects of steps 2 to 4.** The same script does them after both dumps. `ci/backup-object-cases.sh` tests them.
 
@@ -1358,15 +1358,36 @@ Disk snapshots are not backups: they would copy the session table.
 |---|---|
 | `current/vault/<key>`, `current/corpus/<key>` | The copy of the live objects. The keys are those of part 02, section 12.1 |
 | `removed/<yyyy-mm-dd>/vault/<key>`, and the same for `corpus` | Objects that were gone on this day (UTC) |
+| `stop/mark` | Only during a stop: since when, how many objects were gone, and the sign of a person |
 | Other bucket `_BUCKET_CONTROL`: `deleted/<yyyy-mm-dd>/<uuid>.json` | The copy of the delete list. The job refuses the bucket of the dumps here |
 
 - An object with a name that is in the copy is not copied again, because objects never change. So a damaged or replaced live object does not replace the good copy.
 - From the bucket `control` only `deleted/` is copied. A file that is gone on the live side stays in the copy until step 6.
-- The limit counts the objects in `current` before this run, both buckets together, with the marker `installation.json` of `vault`. The new objects and the delete list are copied before the job can stop at the limit, because the dumps of the run need them.
-- Codes: `list_failed`, `copy_failed` with `vault`, `corpus` or `control`, `too_many_gone` and `move_failed`. A list that breaks stops the job. It never counts as an empty list.
+- The limit counts the objects in `current` before this run, both buckets together, with the marker `installation.json` of `vault`. The job counts and decides **before** it copies, so an object that goes during the copy counts in the next run. The new objects and the delete list are copied during a stop too, because the dumps of the run need them. There is one exception: too many objects are gone and no mark is there for sure ("The stop", below).
+- Codes: `list_failed`, `copy_failed` with `vault`, `corpus` or `control`, `too_many_gone`, `stop_not_read`, `stop_not_written` and `move_failed`. A list that breaks stops the job. It never counts as an empty list.
 - The lists of names are in `/tmp`, in memory. 16 MiB are enough for about 150,000 objects (calculated, not tested).
-- After `too_many_gone` no old dump goes until a run ends well again, so L72 is not kept in this time. A person brings the objects back or moves them by hand (R02).
-- **The stop can end by itself, before a person has looked.** A stopped run has already copied the new objects, so the next run counts a larger copy. When the objects that are gone are then 20% or less of it, or 10 or fewer, the run goes on. Example: 11 of 50 are gone and 5 are new. The first run stops, the next one counts 11 of 55 and ends well. Then the 11 objects move, their time in `removed/<date>/` starts, `daily_run` is new and the alarm goes. In a cluster this can take only minutes, because a failed daily run starts again up to two times (section 14.2). Then the alarm does not come at all, because it needs an entry older than 26 h. So the limit does not hold the copy until somebody decides.
+
+**The stop.** `backup-stop.sh` holds these rules, and `backup.sh` reads it. `ci/backup-stop-cases.sh` tests them.
+
+- **The mark is the object `stop/mark` at the backup place, beside the copy that it protects.** There it survives a restart, a new container and a lost disk of the live side. The job can read and write there already, so it gets no new key. The app has no key for this place, so nothing in the product can end a stop. The bucket `control` is not the place: the app can write there, and it can be lost together with the live objects.
+- Its first line is `{"since":"1970-01-01T00:00:00Z","objects":50,"gone":11}`. A sign adds `signedAt`, `signed` (how many objects it covers), `names` (the SHA-256 hash of their names), and then the names, one in each line.
+- **Each run reads the mark before it moves or deletes.** As long as it is there, no object moves, no dump, no folder of `removed/` and no entry of the delete list is deleted, whatever their age is. This is also so when the share falls below L84, when 10 or fewer are gone, when all objects come back, and after any time. Example: 11 of 50 are gone and 5 are new. The first run stops. The next one counts 11 of 55, which is only 20%, and stops too. So do the new tries of a failed daily run (section 14.2).
+- A stopped daily run sends and checks its dumps, copies the new objects, writes `stop since <time>` and ends with `too_many_gone`. It leaves the status file, so `daily_run` gets old and the alarm stays each day.
+- **An extra dump ends well during a stop**, else each look at the request would make one more. It deletes no older extra dump, and it keeps the old `daily_run`. So the alarm "Daily backup failed" stays.
+- **An extra run counts and decides too, before its dumps,** because it copies new objects. If it is the first run that finds too many gone, it writes the mark, copies and ends well. The next daily run then ends with `too_many_gone`.
+- **When the mark cannot be read, nothing moves and nothing is deleted:** `stop_not_read`. This is also so for a mark with unknown content and for another file below `stop/`. Only an empty list without an error means that there is no stop. **If more than both limits are gone in such a run, and the job does not know for sure that a mark is there, the run ends before it copies the new objects.** With a damaged mark it copies them, because this mark stops the next run too. Below the limits an extra run writes its status first and then ends with this code.
+- **When the mark cannot be written, the run ends with `too_many_gone stop_not_written`.** It has not copied the new objects then.
+- **Why no copy in these two cases?** Without a mark nothing remembers the loss. With the new objects the copy would be larger: 11 of 50 would become 11 of 55, and the next run would move the 11. So the next run counts the same copy and stops. An extra run ends the same way, and it makes no dump: else each try, every 30 minutes, would leave one more.
+- **One gap stays in these two cases:** if enough objects come back before the next good run, it counts a smaller part, goes on and moves the rest. R02, section 4, says what a person looks at first.
+- **Only a person ends a stop, in two steps** (R02). `backup.sh look` changes nothing. It shows since when the copy is stopped, how many objects are gone, their part, their names (random IDs, no name of a document) and the `state`: a hash of this stop and of exactly these names. `backup.sh confirm <state>` counts again. Another state is refused with `state_changed`, and without a stop it ends with `no_stop`.
+- **The sign covers only the objects that the person has seen.** If one more is gone at the next run, this run stops too, and the person looks again. If fewer are gone, the sign still covers them. So a move that broke in the middle goes on.
+- After the sign the next daily run is a normal one. The objects move to `removed/<date>/` with the date of this run, so their 33 days start then. After the move the job deletes the mark. In the same run step 6 deletes what got too old during the stop.
+- No setting ends a stop, and no new version. With another name of the backup bucket the job begins a new copy there, and the stopped one stays as it is. **A version from before this rule does not know the mark.** So do not go back to one during a stop.
+- **Who can end it all the same?** Each person with the key of the backup place: this key can delete the mark, and the copy too (R06).
+- **Times:** during a stop L72 is not kept, and a deleted file stays in the backup until the sign and up to 35 days more. The privacy page says so. The delete dialog says "35 days or more", and this stays true. The live delete list loses its entries after L73, but the copied list keeps each one during the stop. So a restore of an old dump still finds them.
+- **No update during a stop** that needs a good end of the daily run (part 11): the run does not end well.
+
+**Two runs at once, and a restore.** In a cluster only one backup pod runs at a time, also for `look` and `confirm` (section 14.2). On the local stack a person must see to it. A run also reads the mark again just before it moves and before it deletes. If it changed since the start of the run, the run ends with `too_many_gone`. Between this look and the move a short gap stays. A restore needs the backup jobs switched off (section 21, step 1). A run that came in between finds a half-filled bucket. Above both limits it stops: then the copy is complete, and a person looks and signs after the restore. Below them it moves the objects to `removed/<date>/`, and the restore must look there too (section 21, step 5).
 
 **What the limit counts, and what it does not stop.** The number 10 is a decision of the owner of 31.12.2026: with 4 files, one normal deletion is 25%, and an alarm for normal use is soon ignored. Exactly 10 objects never stop the job. 11 stop it when they are more than 20%.
 
@@ -1378,6 +1399,7 @@ Disk snapshots are not backups: they would copy the session table.
 
 - A list that breaks and a bucket that is not there stop the job as before, with any number of objects. **An empty list without an error is no fault of its own:** it counts as "all are gone".
 - **A copy with 10 or fewer objects can lose all of them in one run.** They lie in `removed/<date>/` until step 6 deletes this folder. In this time a restore finds them there (section 21, step 5).
+- **Each run counts for itself, daily or extra.** A loss that is not above both limits in any run does not stop the job. New objects that an earlier run copied make the part smaller: with 10 of 50 gone and 5 new, an extra run copies the 5. If one more goes after it, the daily run counts 11 of 55.
 - **10 objects each day are never stopped.** So a fault or an attacker with the right to delete can empty a copy of 100 objects in 10 days, and no alarm comes from this limit. In a large copy, up to 20% in each run were never stopped either. Each object still lies in its folder of `removed/` for the normal time. The log line `objects <n> gone <m>` and the `count` of the status file show it only to a person who looks.
 - **Who finds a live bucket that is empty or the wrong one?** If the service uses it too, its marker is missing or foreign: the service is not ready (`wrong_bucket`; 02, section 12.4), and the alarm "Not ready" comes. For an empty `vault` the daily count also writes `object_garbage_stopped` with `storage_empty` (R05), without an alarm so far. **If only the setting of the job names a wrong, empty bucket, nothing finds it** when 10 or fewer objects of the copy, or 20% or less of them, come from this bucket: the limit counts both buckets together, the job does not read the marker, and `corpus` has none. Then the copies are deleted at the end of their time in `removed/`.
 - One document can have more than one object: its file, and later the texts and images of its pages. So in a small copy the deletion of one long scan can still stop the job.
@@ -1413,6 +1435,7 @@ The status file has one entry per line. `count` is the number of dumps or of obj
 
 **Backup on request.** After each finished replacement of a vault code or recovery key, `vault-service` writes `ops/backup-request.json` into the bucket `control`. It holds only the time: `{"requestedAt":"1970-01-01T00:00:00Z"}`. A second CronJob looks every 30 minutes (T). If the request is newer than the last good database dump, it runs steps 1, 2, 5 and 7. The two jobs never run at the same time: whoever starts them must see to this, the script has no lock. The chart does it (section 14.2). The extra dump replaces the older extra dump of the same day. Reason: a restore of a backup from before the change refuses the old code or key, and if both were replaced, nothing opens the vault (section 21, step 10). A gap of about 30 minutes stays. So the restore uses the newest good dump first.
 
+- During a stop it deletes no older extra dump ("The stop", above).
 - The command is `backup.sh request`. Its run has `-extra` at the end of its ID, for example `dumps/19700101T000000Z-extra/`. The dump of the daily run is never replaced, and an extra dump replaces an older one only after it was read back well. Step 6 of the daily run deletes extra dumps by age too.
 - The time of the request is compared with the **start** of the last good run, because its dump holds nothing that came later. The last good run is the newest one with all four files that is not later than the end time in the status file. So a dump that was not read back well does not count.
 - Without a request the job writes `no request` and ends well. A request in another form ends it with `request_not_valid`.
@@ -1422,7 +1445,8 @@ Why `age` when the content is locked: the dump also holds readable technical dat
 ### 20.3 Backup place
 
 - Another account and another building than the live data. From the gate step: in Switzerland, with object lock.
-- The key of the job may read, write and list. A move in step 3 is a copy and then a deletion in `current`, so the key also deletes there. It deletes nothing else, except by age in step 6 and an older extra dump. If the storage can limit a deletion, its settings say the same.
+- The key of the job may read, write and list. A move in step 3 is a copy and then a deletion in `current`, so the key also deletes there. It deletes nothing else, except by age in step 6, an older extra dump, and the mark `stop/mark` after the sign of a person. If the storage can limit a right to some folders, its settings say the same: below `stop/` the key needs to read, write, list and delete.
+- **The storage itself has no rule that deletes by age at this place** (a life-cycle rule), also not in the bucket of the delete list. Such a rule knows no stop. It would delete the mark `stop/mark`, and also objects in `current/` that are still in use. Only the job deletes by age (step 6). A person must look at this in the settings of the storage: the job has no right to read them.
 - For the status file the job has a third key, `backup_status` (section 12.2).
 - The copied delete list has its own bucket, so that nobody restores it with the objects. Whether it also gets another account is part of the decision below.
 - The place for the first production system of the owner is an open owner decision.
@@ -1435,7 +1459,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 
 | Step | Action |
 |---|---|
-| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in. Then find out if the live bucket `control` can still be read, because step 7 needs its delete list. If the old database still answers, write down its deletion tasks for step 9 (below) |
+| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`, and switch off the jobs `backup` and `backup-request` (R02, section 1). Nobody can log in. Then find out if the live bucket `control` can still be read, because step 7 needs its delete list. If the old database still answers, write down its deletion tasks for step 9 (below) |
 | 2 | Make an empty database server. Run `db-init` (roles are not in a dump) |
 | 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
 | 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
@@ -1445,7 +1469,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 | 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
 | 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. There is no tool for it yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
 | 10 | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
-| 11 | Open the public paths. Write date and duration into the status file (`restore_test`) |
+| 11 | Open the public paths. Write date and duration into the status file (`restore_test`). Switch the backup jobs on again. Files that are newer than the restored dump are gone for the next run. If it ends with `too_many_gone`, do R02, section 3 |
 
 **The notes of step 1.** Write down each `vault.deletion_task` whose entry can be missing in the delete list of step 7:
 

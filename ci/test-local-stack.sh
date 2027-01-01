@@ -40,7 +40,7 @@ clean_up() {
 trap clean_up EXIT
 
 # T-OPS-02 is in these files: the order, the lock, the rows of the schema session, the age with a moved
-# time, and the stop when more than 20% and more than 10 of the objects are gone.
+# time, and the stop when more than 20% and more than 10 of the objects are gone, until a person signs.
 # shellcheck source=ci/dump-stream-cases.sh
 . "$root/ci/dump-stream-cases.sh"
 # shellcheck source=ci/backup-cases.sh
@@ -49,6 +49,8 @@ trap clean_up EXIT
 . "$root/ci/backup-object-cases.sh"
 # shellcheck source=ci/backup-keep-cases.sh
 . "$root/ci/backup-keep-cases.sh"
+# shellcheck source=ci/backup-stop-cases.sh
+. "$root/ci/backup-stop-cases.sh"
 # shellcheck source=ci/log-clean-cases.sh
 . "$root/ci/log-clean-cases.sh"
 
