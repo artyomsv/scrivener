@@ -26,7 +26,7 @@ secrets=${DOCVAULT_SECRETS:-/run/secrets}
 folder=$(dirname "${BASH_SOURCE[0]}")
 # These live buckets are in the normal backup. "control" has its own place.
 buckets=(vault corpus)
-# Set while the dumps of an extra run wait for their copy
+# Set from the first dump of an extra run until its copy is complete
 no_copy_yet=
 
 fail() {
@@ -221,11 +221,12 @@ extra_run() {
   fi
   run=$run-extra
   count_and_decide
-  send_dumps
+  # Each fault from here to the end of the copy takes the hashes of these dumps away.
   no_copy_yet=yes
+  send_dumps
   count_and_decide
-  no_copy_yet=
   copy_objects
+  no_copy_yet=
   check_clocks
   read_dumps_back
   read_stop
