@@ -426,3 +426,37 @@ test_stop() {
   test_stop_broken
   echo "the cases of ci/backup-stop-cases.sh needed $((SECONDS - start)) seconds"
 }
+
+# Trial: one planted fault after the other, each with the cases that must find it
+fault() { # name, script of deploy/ops, commands for sed, cases...
+  local case file=$work/tools/TEST-$2
+  fault_name=
+  sed "$3" "$work/deploy/ops/$2" >"$file"
+  chmod 755 "$file"
+  fault_name="[$1] "
+  echo "== fault $1"
+  diff "$work/deploy/ops/$2" "$file" | sed 's/^/  planted: /' || true
+  same "the fault is in the script" yes "$(cmp -s "$work/deploy/ops/$2" "$file" && echo no || echo yes)"
+  planted_scripts=(-v "$file:/ops/$2:ro")
+  for case in "${@:4}"; do "$case"; done
+  planted_scripts=()
+  fault_name=
+}
+
+trial_faults() {
+  local extra='/^extra_run() {$/,/^}$/' second
+  second="$extra { /^  send_dumps$/,/^  copy_objects$/"
+  fault "A no second count" backup.sh "$second s/^  count_and_decide$/  :/; }" test_stop_second_count
+  fault "B the second count permits more" backup.sh "$second s/^  count_and_decide$/  max_gone=30\n&/; }" test_stop_second_count
+  fault "C the second count permits less" backup.sh "$second s/^  count_and_decide$/  max_gone=10 max_gone_objects=5\n&/; }" test_stop_second_count
+  fault "D the run copies although the second count stopped it" backup.sh "$second s/^  count_and_decide$/  (count_and_decide) || true/; }" test_stop_second_count
+  fault "E the dumps without a copy keep their hash" backup.sh '/void_dumps; fi$/d' test_stop_second_count test_stop_no_copy
+  fault "F the copy also takes what nobody has counted" backup.sh 's/^    copy_new "$bucket" ||/    copy "$(live_bucket "$bucket")" "$place\/current\/$bucket\/" ||/' test_stop_late
+  fault "G a sign counts again when the mark cannot be deleted" backup-stop.sh '/^    write_mark "{/,/stop_not_written$/d' test_stop_broken
+  fault "H the flag comes only after the dumps" backup.sh "$extra { /^  no_copy_yet=yes$/d; s/^  send_dumps$/&\n  no_copy_yet=yes/; }" test_stop_no_copy
+  fault "I the flag goes before the copy" backup.sh "$extra { /^  no_copy_yet=$/d; s/^  copy_objects$/  no_copy_yet=\n&/; }" test_stop_no_copy
+  fault "J a hash that stays is not said" backup.sh 's/^      echo "backup.sh: delete_failed $database" >&2$/      true/' test_stop_no_copy
+  fault "K a daily run takes its hashes away too" backup.sh 's/^no_copy_yet=$/no_copy_yet=yes/' test_stop_no_copy
+  fault "L a counted object that goes is an error" backup.sh 's/--files-from-raw - --no-traverse/& --error-on-no-transfer/' test_stop_late
+  fault "M nobody hears that the sign is still there" backup-stop.sh 's/^      fail delete_failed stop_not_written$/      true/' test_stop_broken
+}

@@ -212,6 +212,7 @@ test_copy_few() {
   few_start 50 11
   few_stopped 50 11
   test_stop
+  trial_faults
   same "few: the small copies go" "exit 0" "$(change_live '
     for name in vault corpus backup; do rclone purge "s3:$name/TEST-few"; done')"
 }
