@@ -26,7 +26,6 @@ _FAX = (b"/CCITTFaxDecode", b"/CCF")
 _BLACK_AND_WHITE = (*_FAX, b"/JBIG2Decode")
 _OLD = (b"/LZWDecode", b"/LZW", b"/RunLengthDecode", b"/RL")
 _START_OF_JPX = b"\xff\x4f\xff\x51"
-_8_BITS = 7  # how a JPEG 2000 writes it
 _MAX_BOXES = 1_000
 _PART_OF_JPX, _END_OF_JPX = b"\xff\x90", b"\xff\xd9"
 # Some programs write a few bytes more than the last row has.
@@ -125,9 +124,8 @@ def _check_colours(copy: PdfCopy, words: dict[bytes, Value], last: Value) -> Non
         raise Broken
 
 
-def needs_its_bits(copy: PdfCopy, picture: Ref) -> bool:
+def needs_its_bits(copy: PdfCopy, words: dict[bytes, Value]) -> bool:
     """A JPEG 2000 that does not say "8 bits". PDFium then draws it black when its colours change."""
-    words = copy.words(picture)
     is_jpx = copy.filters(words)[-1:] == [b"/JPXDecode"]
     return is_jpx and copy.get(words.get(b"/BitsPerComponent")) != b"8"
 
@@ -154,10 +152,14 @@ def _check_colours_of_jpx(copy: PdfCopy, words: dict[bytes, Value], depths: byte
     if len(depths) not in (many, many + 1) or (is_turned and many != 1):
         raise Broken
     has_hidden_colour = isinstance(copy.get(words.get(b"/Mask")), list)
+    own, good = depths[0] + 1, 8
+    # A place in a table and the limits of a hidden colour count in the bits of the picture.
+    if has_hidden_colour and own != good:
+        raise Broken
+    if space == b"/Indexed":
+        good = own
     if is_turned or has_hidden_colour or (many == 1 and space != b"/DeviceGray"):
-        # A place in a table and the limits of a hidden colour count in the bits of the picture.
-        is_odd = (space == b"/Indexed" or has_hidden_colour) and depths[0] != _8_BITS
-        if is_odd or copy.get(words.get(b"/BitsPerComponent")) != b"8":
+        if good > 8 or copy.get(words.get(b"/BitsPerComponent")) != b"%d" % good:
             raise Broken
 
 
@@ -252,7 +254,10 @@ def _check_predictor(copy: PdfCopy, words: dict[bytes, Value]) -> int:
 
 
 def _size_of_jpeg(data: bytes) -> tuple[tuple[int, int], int]:
-    """Also how many colours it has."""
+    """Also how many colours it has. Broken: PDFium draws the part behind a cut grey."""
+    # No other byte of a picture looks like the sign for the end. A small one can stand before it.
+    if data.rfind(b"\xff\xd9") < data.rfind(b"\xff\xda"):
+        raise Broken
     start = data.find(b"\xff\xd8")  # Some programs write other bytes before it.
     try:
         with Image.open(io.BytesIO(data[max(start, 0) :]), formats=["JPEG"]) as picture:

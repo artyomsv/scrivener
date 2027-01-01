@@ -58,6 +58,27 @@ NOT_OF_DRAWN_LETTERS = {b"/Differences", b"/Encoding"}
 CAN_BE_SHORTER = {
     b"/CIDToGIDMap": "a map can leave out the last letters",
 }
+# What nobody can see in one file, with the reason. Without it, the file is another good one.
+NOT_SEEN = {
+    "fields": {
+        "14 /Opt in a list": "then it is one choice that shows its second text",
+    },
+    "colours between corners": {
+        "21 content cut before the packing": "a gradient can have fewer triangles",
+    },
+    "LZW with the difference to the pixel before": {
+        "10 /DecodeParms gone": "the size is the same, only the pixels are others",
+        "10 /DecodeParms null": "the same as gone",
+        "10 /DecodeParms/Columns cut behind": "the same, without the predictor",
+        "10 /DecodeParms/Predictor gone": "the same",
+    },
+    "JPEG 2000 with a table of colours": {
+        "10 /ColorSpace gone": "a JPEG 2000 can say its colours itself",
+    },
+    "JPEG 2000 with an ink": {
+        "10 /ColorSpace gone": "a JPEG 2000 can say its colours itself",
+    },
+}
 # In place of a wrong look of a field PDFium makes one that shows the same value.
 MADE_AGAIN = "/AP"
 _used: set[bytes] = set()
@@ -249,7 +270,7 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
         for what, data in good.shorter(number):
             count += 1
             if is_missed(good.changed(number, value, data=data)):
-                missed.append(f"{number} {good.names[number].decode()} {what}")
+                missed.append(f"{number} {what}")
         for change in _changes(value, good.names[number]):
             count += 1
             if not is_missed(good.changed(number, change.value, change.copied)):
@@ -261,6 +282,9 @@ def test_each_change_of_a_good_file_is_harmless_or_found(
                 missed.append(f"{number} {change.what}")
     _spent.append(time.monotonic() - begin)
     MEASURED.append(f"{count} changes of {name}: {_spent[-1]:.1f} s, {len(missed)} missed")
+    not_seen = NOT_SEEN.get(name.split(", ")[0], {}).keys()
+    assert not not_seen - {*missed}, "an old entry in the list could hide a new fault"
+    missed = [one for one in missed if one not in not_seen]
     if missed:
         pytest.fail("not found: " + "; ".join(missed))
     assert sum(_spent) < LIMIT

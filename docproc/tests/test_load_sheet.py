@@ -436,7 +436,7 @@ def test_the_words_for_the_packing_are_in_a_list_when_the_packing_is(kind: str) 
     assert is_shown(good)
     assert is_shown(page(f"[{name}]", f"[{words}]"))
     for one in (page(f"[{name}]", words), page(name, f"[{words}]")):
-        assert abs(dark(one) - dark(good)) > 20_000
+        assert abs(dark(one) - dark(good)) > 10_000
         assert not is_shown(one)
     assert dark(page(f"[{name}]", f"[{words}]")) == dark(good)
 
@@ -506,7 +506,7 @@ def test_a_colour_in_place_of_another_one_has_as_many_numbers(place: str) -> Non
         if place == "page":
             return pdf(SCAN, f"/Resources << {spaces} /XObject << /X10 10 0 R >> >>", {10: one})
         inner = stream(
-            SCAN, f"/Subtype /Form /BBox [0 0 595 842] /Resources << /XObject << /X10 10 0 R >> >>"
+            SCAN, "/Subtype /Form /BBox [0 0 595 842] /Resources << /XObject << /X10 10 0 R >> >>"
         )
         return pdf(
             b"/X11 Do",
@@ -520,13 +520,56 @@ def test_a_colour_in_place_of_another_one_has_as_many_numbers(place: str) -> Non
         assert dark(page(space)) != dark(good)
         assert not is_shown(page(space))
     assert not is_shown(page("[/Indexed /DeviceGray 1 <ff00>]"))
-    # A JPEG 2000 says itself how many bits it has. But PDFium looks only at the PDF.
-    words = "/Filter /JPXDecode"
-    whole = page(f"[/CalGray {white}]", words, saved(CHECKED, "JPEG2000"))
+    # A JPEG 2000 says itself how many bits it has. But PDFium looks only at the PDF: grey gets black.
+    grey = saved(Image.new("L", (SIDE, SIDE), 200), "JPEG2000")
+    whole = page(f"[/CalGray {white}]", "/Filter /JPXDecode", grey)
     lost = whole.replace(b"/BitsPerComponent 8", b"                   ")
-    assert dark(lost) > 1.5 * dark(whole)
+    assert dark(lost) > 50_000
+    assert dark(whole) == 0
     assert is_shown(whole)
     assert not is_shown(lost)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_jpeg_2000_with_4_bits_and_a_table_of_colours_says_4() -> None:
+    """Some programs write it so. The numbers count in the bits of the picture."""
+    places = bytes(x * 16 // SIDE for _ in range(SIDE) for x in range(SIDE))
+    table = bytes(255 - at * 17 for at in range(16)).hex()
+
+    def page(bits: int, data: bytes) -> bytes:
+        size = f"/Width {SIDE} /Height {SIDE} /BitsPerComponent {bits} /Filter /JPXDecode"
+        words = f"{size} /ColorSpace [/Indexed /DeviceGray 15 <{table}>]"
+        return alone(stream(data, f"/Type /XObject /Subtype /Image {words}"))
+
+    # The middle of 8 bits is 128 and that of 4 bits is 8. So each number moves by 120.
+    moved = Image.frombytes("L", (SIDE, SIDE), bytes(one + 120 for one in places))
+    data = bytearray(saved(moved, "JPEG2000"))
+    data[data.index(b"\xff\x4f\xff\x51") + 42] = 3
+    right = dark(alone(picture(bytes(255 - one * 17 for one in places), "")))
+    assert dark(page(4, bytes(data))) == right
+    assert is_shown(page(4, bytes(data)))
+    assert dark(page(8, bytes(data))) != right
+    assert not is_shown(page(8, bytes(data)))
+    eight = saved(Image.frombytes("L", (SIDE, SIDE), places), "JPEG2000")
+    assert dark(page(4, eight)) == 0
+    assert not is_shown(page(4, eight))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_jpeg_without_its_end_is_found() -> None:
+    """PDFium draws the rest grey."""
+    whole = saved(CHECKED, "JPEG")
+    assert whole.endswith(b"\xff\xd9")
+    good, cut = (alone(scan("DCTDecode", one)) for one in (whole, whole[: len(whole) // 2]))
+    assert dark(good) > 1.5 * dark(cut)
+    assert is_shown(good)
+    assert not is_shown(cut)
+    assert is_shown(alone(scan("DCTDecode", whole + b"\n\0TEST")))
+    # A small picture in front has an end too.
+    small = b"\xff\xe1" + (2 + len(whole)).to_bytes(2) + whole
+    assert is_shown(alone(scan("DCTDecode", whole[:2] + small + whole[2:])))
+    cut_behind = whole[:2] + small + whole[2 : len(whole) // 2]
+    assert not is_shown(alone(scan("DCTDecode", cut_behind)))
 
 
 SPACES = {

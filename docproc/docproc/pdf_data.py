@@ -48,6 +48,7 @@ def _check_samples(copy: PdfCopy, words: dict[bytes, Value], data: bytes) -> Non
 
 def _check_program(data: bytes) -> None:
     open_ones: list[int] = []  # for each open block: how many blocks stand in front of this word
+    at = -1
     for at, found in enumerate(one for one in _WORD.finditer(data) if one[0][:1] != b"%"):
         word = found[0]
         if word == b"{" and (open_ones or not at) and len(open_ones) < _MAX_DEPTH:
@@ -62,7 +63,7 @@ def _check_program(data: bytes) -> None:
             open_ones[-1] = 0
         else:
             raise Broken
-    if open_ones or not _WORD.search(data):
+    if open_ones or at < 0:
         raise Broken
 
 
