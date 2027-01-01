@@ -936,7 +936,7 @@ Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8
 
 ## 14. Limits
 
-All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. The service does not start when L18 is shorter than two times the longest write to S3 (part 09, section 13, check 18). "Checked by" names the place that refuses; the UI also shows the limit.
+All values are defaults, and all are targets (T), except L66 and L82, which were measured on a GitHub machine and not on the target host. The service does not start when L18 is shorter than two times the longest write to S3 (part 09, section 13, check 18). "Checked by" names the place that refuses; the UI also shows the limit.
 
 | No. | Limit | Value | Key `docvault.` | Checked by |
 |---|---|---|---|---|
@@ -1021,6 +1021,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L79 | A broken count of the S3 objects gets a log line of its own when the last full count is older than | 3 days | - | `vault-service` |
 | L80 | The wait of all S3 objects without a row starts again when the last full count is older than | 2 days | - | `vault-service` |
 | L81 | S3 objects without a row whose wait is remembered | 1,000 | - | `vault-service` |
+| L82 | Pixels of one picture inside a PDF: JPEG 2000 / each other form | 75 million / 300 million | fixed | `docproc` |
 | L83 | S3 takes no part of a file that is sent to it. The wait for the browser does not count (part 05, section 4) | 30 s | - | `vault-service` |
 | L84 | The backup job stops only when more of the objects in its copy are gone in one run than this part, and more than L85 | 20% | fixed | backup job |
 | L85 | The backup job stops only when more objects of its copy are gone in one run than this number, and more than L84. Exactly 10 never stop it | 10 | fixed | backup job |
