@@ -53,6 +53,8 @@ MESHES: dict[str, tuple[str, bytes, bytes]] = {
     "corners": ("/ShadingType 4 /BitsPerFlag 8", TRIANGLE, TRIANGLE[:-1]),
     "one more corner": ("/ShadingType 4 /BitsPerFlag 8", TRIANGLE + NEXT, TRIANGLE + NEXT[:3]),
     "grid": ("/ShadingType 5 /VerticesPerRow 2", ROWS, ROWS[:9]),
+    "two corners": ("/ShadingType 4 /BitsPerFlag 8", TRIANGLE, TRIANGLE[:8]),
+    "only a later corner": ("/ShadingType 4 /BitsPerFlag 8", TRIANGLE, NEXT),
     "no corner": ("/ShadingType 4 /BitsPerFlag 8", TRIANGLE, b""),
 }
 
@@ -66,6 +68,13 @@ def test_a_gradient_without_all_its_corners_is_found(name: str, way: str) -> Non
     assert dark(good) > 1.5 * dark(lost)
     assert is_shown(good)
     assert not is_shown(lost)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_grid_has_only_whole_rows() -> None:
+    words = f"/ShadingType 5 /VerticesPerRow 2 {CORNERS}"
+    assert is_shown(shading(words, ROWS)["alone"])
+    assert not is_shown(shading(words, ROWS + ROWS[:3])["alone"])
 
 
 @pytest.mark.covers("FR-22")

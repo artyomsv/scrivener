@@ -71,7 +71,7 @@ def patches(places: int) -> bytes:
         (90, 30),
     )
     side += ((90, 0), (60, 0), (30, 0), (30, 30), (30, 60), (60, 60), (60, 30))
-    first = b"".join(bytes(one) for one in side[:places]) + bytes([0, 90, 180, 250])
+    first = b"".join(bytes(one) for one in side[:places]) + bytes([0, 90, 180, 240])
     later = b"".join(bytes([x, y + 90]) for x, y in side[4:places]) + bytes([40, 200])
     return b"\0" + first + b"\1" + later
 
