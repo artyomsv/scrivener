@@ -25,7 +25,7 @@ person_signs() { # start of the title
 
 stop_line() { grep -E '^stop ' "$work/dump-out" || true; }
 stop_mark() { # "none", or its first line
-  if [[ -n $(few_keys | grep -x stop/mark) ]]; then
+  if [[ $(few_keys | grep -cx stop/mark) == 1 ]]; then
     s3 admin "backup/$few_place/stop/mark" | head -n 1
   else
     echo none
