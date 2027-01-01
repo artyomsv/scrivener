@@ -444,8 +444,22 @@ def test_a_state_that_hides_nothing_is_good(path: Path, words: str) -> None:
 @pytest.mark.parametrize("place", ["state", "note", "gradient"])
 @pytest.mark.parametrize(
     "mode",
-    "Screen Overlay Darken Lighten ColorDodge ColorBurn HardLight SoftLight Difference Exclusion Hue"
-    " Saturation Color Luminosity".split(),
+    [
+        "Screen",
+        "Overlay",
+        "Darken",
+        "Lighten",
+        "ColorDodge",
+        "ColorBurn",
+        "HardLight",
+        "SoftLight",
+        "Difference",
+        "Exclusion",
+        "Hue",
+        "Saturation",
+        "Color",
+        "Luminosity",
+    ],
 )
 def test_each_other_mode_is_refused(path: Path, place: str, mode: str) -> None:
     """Also when it is on another part of the page."""
