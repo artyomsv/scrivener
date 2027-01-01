@@ -14,6 +14,10 @@
 
 names java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install
 names self-tests-checks self-tests-runs self-tests-release
+# A step of the part "login" of local-init. It needs 3 minutes, and only Keycloak and its realm change the result.
+names keycloak-update
+# A part of the step "browser-set" of images.yml: do 12 red tests end their vaults? It needs about a minute.
+names open-vaults
 names semgrep dependency-scan licence-check private-mode-check scan-tests
 
 # No image input. The tests in arch read the documents.
@@ -94,9 +98,9 @@ extra tools/test-files/            made-files
 # Deployment. The service tests use the roles, the realm and the foreign images.
 place deploy/                      java-fast images semgrep
 extra deploy/postgres/             java-services local-init
-extra deploy/keycloak/             java-services local-init
+extra deploy/keycloak/             java-services local-init keycloak-update
 # It also names the image of Semgrep, and its self-test shows that a new one still finds each fault.
-extra deploy/images.lock           java-services local-init ui cluster scan-tests
+extra deploy/images.lock           java-services local-init ui cluster scan-tests keycloak-update
 extra deploy/local/                local-init
 extra deploy/images/               local-init
 extra deploy/ops/                  local-init
@@ -122,9 +126,12 @@ extra ci/test-local-stack.sh       local-init
 extra ci/backup-cases.sh           local-init
 extra ci/backup-object-cases.sh    local-init
 extra ci/backup-keep-cases.sh      local-init
+extra ci/backup-stop-cases.sh      local-init
 extra ci/log-clean-cases.sh        local-init
 extra ci/test-keycloak-realm.sh    local-init
 extra ci/accounts-right-cases.sh   local-init
+extra ci/keycloak-login.sh         local-init keycloak-update
+extra ci/test-keycloak-update.sh   local-init keycloak-update
 extra ci/test-stack.sh             local-init
 extra ci/dump-stream-cases.sh      local-init
 extra ci/tls-cases.sh              local-init
@@ -166,6 +173,9 @@ extra ci/local-parts.sh            self-tests-checks
 extra ci/local-parts.list          self-tests-checks
 extra ci/test-local-parts.sh       self-tests-checks
 extra ci/java-services.*           self-tests-checks
+extra ci/browser-set.mjs           self-tests-checks
+extra ci/browser-set.parts         self-tests-checks
+extra ci/browser-set.test.mjs      self-tests-checks
 extra ci/format.sh                 self-tests-checks
 extra ci/lint.sh                   self-tests-checks
 extra ci/wrapper-check.sh          self-tests-checks
@@ -180,8 +190,14 @@ extra ci/foreign-images.sh         self-tests-release self-tests-checks local-in
 extra ci/test-foreign-images.sh    self-tests-checks
 extra ci/code-in-log.*             self-tests-checks
 extra ci/report-guard.sh           self-tests-checks
+# The end of a vault after a test, the proof itself, and the limit L61.
+extra e2e/fixtures/vaultUser.ts    open-vaults
+extra ci/browser-set.sh            open-vaults
+extra vault-service/src/main/java/docvault/service/session/OpenVaults.java  open-vaults
 extra ci/report-upload.sh          self-tests-checks
 extra ci/test-report-guard.sh      self-tests-checks
+extra ci/picture-list.sh           self-tests-checks
+extra ci/test-picture-list.sh      self-tests-checks
 # runs. The daily look, the alarm and the check of the settings read the real workflows.
 extra .github/workflows/           self-tests-runs
 extra ci/full-run-*                self-tests-runs
@@ -206,6 +222,7 @@ extra ci/test-release-check.sh     self-tests-release
 extra ci/release-pr.sh             self-tests-release
 extra ci/release-tag.sh            self-tests-release
 extra ci/release-tools.sh          self-tests-release
+extra ci/release-practice.*        self-tests-release
 extra ci/test-release-scripts.sh   self-tests-release
 extra ci/release-verify.sh         self-tests-release
 extra ci/image-scan.*              self-tests-release
@@ -239,6 +256,7 @@ extra deploy/images.lock           self-tests-release
 extra deploy/local/compose.yml     self-tests-release
 extra deploy/ops/backup.sh         self-tests-release
 extra deploy/ops/backup-keep.sh    self-tests-release
+extra deploy/ops/backup-stop.sh    self-tests-release
 extra deploy/helm/docvault/values.schema.json  self-tests-release
 
 # Everything that decides which Java library or plugin Gradle loads

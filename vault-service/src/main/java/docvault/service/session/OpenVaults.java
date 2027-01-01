@@ -175,7 +175,11 @@ public class OpenVaults {
     }
 
     OpenVault listed(VaultId id) {
-        return places.find(id).orElseThrow(OpenVaults::locked);
+        return find(id).orElseThrow(OpenVaults::locked);
+    }
+
+    Optional<OpenVault> find(VaultId id) {
+        return places.find(id);
     }
 
     /**
@@ -220,7 +224,7 @@ public class OpenVaults {
         }
     }
 
-    private void requireAnySession(Tx tx, VaultRef ref, OpenVault vault) {
+    void requireAnySession(Tx tx, VaultRef ref, OpenVault vault) {
         if (sessions.timeLeft(tx, ref).isEmpty()) {
             drop(vault);
             throw locked();

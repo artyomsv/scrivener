@@ -30,6 +30,13 @@ it("takes newer ends, and the answer does not look newer than it is", () => {
   expect(client.getQueryState(meQuery.queryKey)?.dataUpdatedAt).toBe(1);
 });
 
+it("a poll does not tell the end of the login, so the known one stays", () => {
+  const loginEndsAt = "1970-01-01T10:00:00Z";
+  keepEnds(client, { ...NEWER, loginEndsAt });
+  keepEnds(client, { ...NEWER, idleEndsAt: END });
+  expect(userOf(client)).toMatchObject({ idleEndsAt: END, loginEndsAt });
+});
+
 it("an answer that is old stays old, so the page asks again", async () => {
   await client.invalidateQueries({ queryKey: meQuery.queryKey });
   keepEnds(client, NEWER);

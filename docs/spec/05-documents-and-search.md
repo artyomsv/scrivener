@@ -84,7 +84,7 @@ A document is useful without AI. Without the consent `READ_UPLOADS`, the way end
 | JPEG | `image/jpeg` | `FF D8 FF` at the start | One page. The turn mark of the camera is applied |
 | PNG | `image/png` | `89 50 4E 47 0D 0A 1A 0A` at the start | One page. Only the first picture of an animated file |
 
-All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says: "Set the camera to JPEG, or send a PDF." If a phone browser changes HEIC to JPEG by itself: not verified.
+All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says how to send the photo (08, page P05). If a phone browser changes HEIC to JPEG by itself: not verified.
 
 The test in `vault-service` looks only at first bytes. It parses nothing. The full test of the type runs in the sandbox (section 5).
 
@@ -158,6 +158,7 @@ Rules:
 - `UploadStream` does the steps up to S3. It reads the first bytes before it writes a row or sends a byte. If the body is already too short or too long there, the code is `size_mismatch` and not `file_type_refused`, because only the second one deletes the upload.
 - The length after the lock can be calculated from the padded size. S3 needs it before the first byte.
 - The S3 client does not repeat this PUT, because the stream cannot be read twice. A storage error gives `service_unavailable`; the browser sends the file again.
+- A storage that takes no part of the file for L83 is such an error too. The wait for the browser does not count, so a slow line can finish (section 4).
 - No multipart, no temporary file, no `Files.*` call. The proxy must not buffer the body on disk: `proxy_request_buffering off` for this path (09).
 - Before the PUT to S3, a short transaction inserts the row in `vault.stored_object` as "not finished". So an object without an owner is always known, and `ObjectPurge` deletes it.
 - No database transaction is open while the stream runs.
@@ -180,6 +181,7 @@ Then the service adds the document to the index and the change feed.
 |---|---|
 | Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | The vault is full at the end (L15) | `vault_full`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
+| S3 has a fault, or takes nothing for L83 | `service_unavailable`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once, but only while it is still `RECEIVING` |
 | Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
 | Second PUT after success | `state_conflict` |
@@ -192,14 +194,14 @@ The browser sends `X-Docvault-Activity: user` only with the requests that a pers
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | text | Cleaned file name |
-| `mediaType` | text | From the first bytes, later from `SCAN` |
+| `mediaType` | text | From the first bytes. It never changes: a `SCAN` that finds another type gives `result_invalid` |
 | `trueBytes` | long | Size before padding |
 | `sha256` | 32 bytes | Hash of the original |
 | `objectId` | `ObjectId` | The stored file |
 | `readingState` | text | README 9.5 |
 | `pageCount` | int, optional | Missing before `SCAN` |
 | `pages` | list, optional | Per page: has a usable text layer, width, height |
-| `problem` | failure code, optional | Why `FAILED` or `BLOCKED` |
+| `problem` | failure code or `cancelled`, optional | Why `FAILED` or `BLOCKED` (README 10.3) |
 | `unreadablePages` | list of int | Pages where OCR failed |
 | `statement` | text, optional | `FOUND`, `IMPORTED`, `INVALID` (bank tax statement) |
 
@@ -215,9 +217,20 @@ RECEIVING -> STORED -> READING -> SPLIT_REVIEW -> READING -> READ
                          +-> FAILED <----------------+
                          +-> BLOCKED (end)
 FAILED, READ, STORED -> READING   by POST /api/uploads/{uploadId}/read
+FAILED -> READING                 by POST /api/jobs/{jobId}/retry of a job of the upload
+each state after RECEIVING -> BLOCKED   by virus_found, also of an old job
 ```
 
-"Read again" makes a new `SCAN`. It is refused with `state_conflict` in `RECEIVING`, `READING`, `SPLIT_REVIEW` and `BLOCKED`. Checked values stay (9.5). If the number of pages differs from the last reading, the read ends as `FAILED` with `result_invalid`, because the original did not change.
+"Read again" makes a new `SCAN`. In the same transaction `readingState` is `READING`, `problem` is gone, and `jobIds` holds only the ID of this new job. It is refused with `state_conflict` in `RECEIVING`, `READING`, `SPLIT_REVIEW` and `BLOCKED`. Checked values stay (9.5).
+
+**Number of pages.** The original does not change, so its number of pages does not change either. But the first number can be wrong.
+
+- "Try again" keeps the number. Another one ends as `FAILED` with `result_invalid`.
+- "Read again" removes `pageCount` and `pages` in the transaction that starts it, so the new `SCAN` may set another number. Not when a person has split the upload or checked one of its values: their pages must stay where they are. Then the number stays, and another one gives `result_invalid`.
+
+**"Try again" of a `SCAN`** (`POST /api/jobs/{jobId}/retry`) changes the upload in the transaction that makes the new job: `readingState` is `READING`, `problem` is gone, and the ID of the new job takes the place of the old one in `jobIds`. So the end of the old job, if it still comes, changes nothing. It is refused with `state_conflict` when the upload is not `FAILED`, or when the old job is not in `jobIds`.
+
+**A cancelled `SCAN`** makes its upload `FAILED` with the problem `cancelled`. The person can have stopped it, but also a key change of kind `REENCRYPT` (01, section 16.3). So the text for the user does not say who it was.
 
 A failure of `SPLIT` or `EXTRACT` does not make the upload `FAILED` if the text is there. The upload becomes `READ`, `problem` holds the code, and the page offers "find values again" or typing by hand.
 
@@ -265,12 +278,17 @@ public interface DeleteList {
 - `wrong_bucket` is no fault of S3: it answered, but the marker of the bucket is missing or is not ours. `put`, `deleteAllVersions` and each write or deletion of the delete list give this fault and send nothing (02, section 12.4).
 - The guard also closes for the fault of one lost answer of S3, for about 5 s until the next question. An upload in this time gets 503 `service_unavailable` with `Retry-After: 5` before its first byte is read. Its row stays `RECEIVING`, so the browser may send the bytes again.
 - Each request is sent once. Time limits: connect 5 s, each wait for an answer 10 s, a whole call 15 s, a whole `put` 30 min (T). The browser sends the bytes of a `put` at the same time, and L18 is longer.
+- **A storage that stops in the middle (L83).** It can hang with an open connection, or go away without a word. Then a write waits in the socket: the 10 s count only while the client reads, and a thread in a write of a socket hears no interrupt. Without an own limit, only the 30 minutes of the whole `put` ended it, and so long it kept its connection. So `WatchedHttpClient` looks at each request with a body. It counts the time from the moment when the client has a part of the body until it asks for the next one. In this time only the storage has the turn. After 30 s it cuts the connection from another thread. This ends the write, and the connection is free. The try gets `DELETE_PENDING` like each failed one (02, section 12.2).
+  - Why 30 s: the same as for a browser that sends nothing (03, section 7.3). Linux sends a lost packet again after 0.2, 0.4, 0.8 s and so on, so a break of the network of up to 25 s can still end well. And the answer reaches the browser before `web` gives up: nginx waits 60 s for the service.
+  - A slow storage is not cut while it goes on. By the rules of Linux, a waiting write goes on only when about a third of the send buffer is free. This buffer has max 4 MiB by default. So a storage that takes less than about 1.4 MB in 30 s can be cut (computed, not measured). At this speed a file of L11 would need 18 minutes, more than the 15 minutes for a body.
+  - After the last byte, the 30 s also hold the rest of the write and the answer. The wait for the answer alone has its 10 s.
+  - A download needs no new limit: each wait for bytes of S3 ends after 10 s, and the answer is `service_unavailable` or a cut. The code reads from S3 only when the client has taken the parts before. So the wait for the person does not count here either.
 - **Connections.** Each client of S3 has max 50 connections at the same time, the default of the AWS library 2.61.1. A `put` holds one as long as the browser sends, so 50 slow uploads of all users together take all of them. The next call waits max 10 s for a free one, and then it is `service_unavailable`.
 - Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
 - `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
 - `deleteAllVersions` asks for the versions again after the deletion. It ends only when the list is empty.
 
-**A download waits for each write.** The code reads one part of max 64 KiB, writes it, waits until this write is complete, and only then reads the next part. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
+**A download waits for each write.** The code reads one part of max 64 KiB and writes it. It reads the next part only when the queue of the connection to the client is not full, so the memory holds only a few parts. For the browser, a `StreamingOutput` of Quarkus REST waits like this, but only together with `PacedOutput` (below). Memory per download: max 8 MiB (T), also when the client takes nothing. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
 
 Measured on a GitHub machine with files of 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)):
 
@@ -282,7 +300,23 @@ Measured on a GitHub machine with files of 50 MB ([run](https://github.com/artyo
 
 With an `InputStream` and a heap of 40 MiB, already the second of two single downloads was cut after an `OutOfMemoryError`.
 
+**Quarkus alone waits too late.** Its stream gives each write to the thread of the connection as a task, and only this thread finds out that the queue is full. Until its turn comes, the stream takes any number of bytes, up to the whole file. So `PacedOutput` ends each write only when this thread has done it. Each large body goes through this class.
+
+Measured on GitHub machines with an original of 40 MB and browsers that read nothing ([run](https://github.com/artyomsv/scrivener/actions/runs/52922638255)). The storage of this test is in memory, so the buffers of the S3 client are not in the numbers:
+
+| Read from the storage | Quarkus alone | With `PacedOutput` |
+|---|---|---|
+| 1 download, 120 times | 3.1 to 16.8 MB | 3.1 MB each time |
+| 8 downloads at once, together | 124 to 318 MB | 25 to 29 MB |
+| 1 download, the thread of the connection stands still | 40.9 MB, the whole file | 1.0 MB |
+
+Of the 3.1 MB, about 2.6 MB are in the operating system: 2.5 MB in the socket of the service and 0.1 MB in the socket of the browser.
+
 **Delivery to the browser.** The original has `Content-Disposition: attachment` without a file name, and `Content-Type: application/octet-stream`. The browser never shows an original inside the app. The page takes the name from the document data. A page image is sent as `image/png` or `image/jpeg`, the type that we made. All have `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` (03).
+
+**A changed file.** The last byte of an original goes out only when the whole file was right. A part that does not open, or another size than in the record of the upload, gives the alarm `object_changed` and a line `SECURITY_ALARM` with the ID of the document in the access log. Before the first byte the answer is `internal_error`; after it, the connection is cut. A fault of S3 is no alarm: `service_unavailable`, or a cut.
+
+**A download is in the access log.** It writes one line `DOCUMENT_OPENED` with the ID of the document and without its name, by the rule of section 10: once per document and vault session. So a download after the opening of the same document writes no second line, and one without an opening is seen on the page Activity. The transaction that reads the rows writes the line as its last step, before the file is opened. If the line cannot be written, the answer is `internal_error` and no byte goes out. A refused download (`not_found`, `state_conflict`, `vault_locked`, a record that does not open) writes none. A fault of the file or of S3 after the line leaves it: it says that the session asked for the file. It also stays when the document is deleted or the vault is locked after the line and before the file is opened. `HEAD` on the same path writes the line too, although no byte of the file goes out: the answer tells the size of the original, and a line too many is better than one too few. The app never sends it. The transaction locks only the row of the session, for a short time, and no transaction is open while the file goes out. So a download waits for no deletion and no deletion waits for a download. When the document is deleted while its file goes out, the download can still end well.
 
 ---
 
@@ -314,15 +348,38 @@ PDFium believes the number of pages in the file. A file with more pages than its
 
 PDFium gives 0 for about a million pages or more, and this is `file_damaged` too.
 
-**Known limit.** A page whose content cannot be unpacked looks blank to PDFium, or shows only its first part, and its text then counts as complete. Nobody gets a warning. The picture of the page misses the same part.
+**A page whose content cannot be unpacked** looks blank to PDFium here, or shows only its first part, and its text counts as usable. The step that makes its picture finds it (6.3). The page then gets `source: "NONE"`, so nobody takes a part of the text for all of it.
 
-Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
+Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`, `signaturesAt` (the date of the virus signatures; it is checked and not stored).
 
 Intake of `SCAN`:
 
-1. Check L16 for pages. Above it: job and upload are `FAILED` with `vault_full`.
-2. Set `pageCount` and the range of the document.
-3. Make one `OCR` job per 40 pages (L30): 1 to 40, 41 to 80, and so on. Make `STATEMENT_IMPORT` if a statement was found (S).
+1. Compare the result with itself and with the upload. A sandbox wrote it, so it can be wrong. The job and the upload are `FAILED` with `result_invalid` when one of these is not true:
+   - It has 1 page to L12, and one entry for each page, in order.
+   - It has the type of the upload, and the number of pages that the upload already has (3.6).
+   - Each size is above 0 and has max 20 digits, also behind the point. This is checked first: a number like 1E-1000000000 is short here and fills the memory when somebody writes it out.
+   - A side of a PDF page has max 5,000 mm. A picture has whole pixels, and max L47 of them.
+   - A picture has one page, no text layer and no bank tax statement.
+   - `signaturesAt` is a real date. It is max L40 before the start of the attempt and max one day after it (T), as in 04, section 20.4. The program looks at the age after this start, so with equal clocks a good result is never too old here.
+2. Check L16 for pages. Above it: job and upload are `FAILED` with `vault_full`.
+3. Set `pageCount` and the range of the document.
+4. Make one `OCR` job per 40 pages (L30): 1 to 40, 41 to 80, and so on. Make `STATEMENT_IMPORT` if a statement was found (S).
+
+The upload of a failed `SCAN` is `FAILED` with the code of the job in `problem`, and what an earlier reading found stays.
+
+**A job that ends late.** A result or a failure changes the upload only when the upload is in `READING` and the job is in its `jobIds`. There is one exception: `virus_found` counts from each job of this upload, also from an old one, because the file is the same. It gives `BLOCKED` from each state after `RECEIVING`. A blocked upload stays blocked.
+
+What the caller of these rules does (`ScanOutcome` stores nothing):
+
+1. It locks the row of the vault first and then the row of the upload. In this transaction it counts the pages of all other uploads for L16, without this upload.
+2. The upload comes from the locked work description of the job, never from the result. Job, upload and open vault belong to the same person. Else nothing is written: a file that waits never goes to another person.
+3. It checks the schema before it makes a record of the result.
+4. It ends the job in the same transaction, with the number of the attempt. When this changes 0 rows, it rolls back.
+5. A late job that changes nothing still gets its end and loses its result secret.
+6. When the upload is gone, it ends the job and writes nothing else.
+7. It adds the IDs of the new `OCR` jobs to `jobIds`.
+8. When the upload becomes `BLOCKED`, it cancels all other jobs of the upload in the same transaction.
+9. When the upload becomes `BLOCKED`, it also calls `CopyMarks.moveFrom` with all documents of the upload (11.3), in the same transaction. The order is: the rows of step 1, then the rows of all jobs that steps 4 and 8 change, in the order of their IDs, then `moveFrom`, then the upload. So all rows of records are locked before the first data key (02, rule R4).
 
 After `virus_found` the upload is `BLOCKED`. Its content cannot be downloaded, read, exported or sent to a sandbox. Only delete is possible (`state_conflict` for all else).
 
@@ -423,21 +480,155 @@ A hostile or bad PDF can still show one number and hold another in the text laye
 | Format | PNG if it is below 500 kB (T), else JPEG with quality 85 (T) |
 | Max size | 2 MB (L19). Above it: quality 70, then a smaller side |
 | Data in the picture | Pixels only. No place, camera or author data, no colour profile. See-through parts become white |
-| Form fields and notes | They are in the picture, so OCR and the person see them. PDFium does not draw a field that the form of the file does not name. Files that somebody has split often have such fields, so the worker draws them as notes |
+| Form fields and notes | They are in the picture, so OCR and the person see them. PDFium does not draw a field that the form of the file does not name. Files that somebody has split often have such fields. So the worker draws the page once more with all fields as notes and joins both drawings: of each pixel the darkest one counts, for each of the three colours |
 
 The picture is made by a worker of its own, with 2 GiB of address space and the time that its page has left (6.2). `main` checks the picture again: its type, its size, its bytes, and that it has only the parts that pixels need.
 
 **A page that nobody can draw** (damaged, or too slow) gets a white picture with one pixel, `drawn: false` and `source: "NONE"`, also when it has a text layer: nobody could compare this text with its page. More than 100 million pixels (L47) end the job with `page_too_large`.
 
-**A picture that PDFium cannot load** makes its page one that nobody can draw. PDFium leaves such a picture out and gives no fault, so a scan would be a white page, and the person would take it for the paper. The worker asks PDFium for the pixels of each picture first: on the page, in a form and in a note. One picture without pixels is enough, also a small one, because nobody knows what it shows.
+**A part that is lost** makes its page one that nobody can draw. PDFium leaves such a part out and gives no fault, so a scan would be a white page, and the person would take it for the paper. Only a small broken picture is an exception, see "A small broken picture" below. So the worker looks at the page before it draws. PDFium writes a copy of the file in one plain form, and our own code follows the names that the page really uses: content, forms, notes, fill patterns, masks, fonts and drawn letters.
 
-Known limits, because PDFium gives no sign for them:
+**Only good shapes count.** Our code does not keep a list of faults. It knows how the good parts of a page look, and a page that has anything else is "not sure". **This does not find all lost parts.** What it cannot see is in the list "can be white or wrong" below.
 
-- **A JBIG2 picture that breaks is white from there on**, also when it breaks at its start. Office scanners use this form for black and white. So such a scan can still be a white page with `drawn: true`. This must be repaired before the first real papers (artyomsv/scrivener#1087).
-- A JPEG, Deflate or fax picture that breaks in the middle is grey or black from there on, so the person sees it.
-- A picture that the page names but the file does not have, and content that cannot be unpacked, leave a white place (artyomsv/scrivener#1087).
+| Rule | What it means |
+|---|---|
+| Each object is there | Whatever the page leads to is in the file and is not `null`. Only the words below are left out |
+| Each value has a good kind | For each kind of part, a table in `pdf_shapes` names the words that we know and the kinds of value that are good: a number, a name, a list with its length and order, or another part. PDFium reads many wrong values as 0 or as "not there" |
+| No word is unknown | A word that is in no table can change the picture. So a wrong letter in a word is found too |
+| No word is missing that PDFium needs | The table marks these words, for example the size of a form or the widths of a font |
+| A name stands in its place | The PDF rules let a name be an object of its own. But PDFium does not follow each such reference: a field with `/Subtype 30 0 R` is not drawn at all. The same for `true` and `false` |
+| A list is whole | It has the length that its kind needs, and lists that belong together have the same size: widths and letters, colours and limits, a function and its inputs, the packings of a part and their words. A colour that stands next to another part has as many numbers as the colours of this part: behind a mask (`/BC`, and only in a grey, in RGB or CMYK, because PDFium takes black for each other kind), around a gradient (`/Background`), or mixed into a picture (`/Matte`). The mix of a measured colour (`/CalRGB`) has 9 numbers: with 3 of them white paper is black. A function that changes each colour (`/TR`) takes one number and gives one, and a state has one of them or four. When only one of `/Filter` and `/DecodeParms` is a list, PDFium does not read the words, and a fax gets other lines |
+| A name in the content is in its list | Pictures, fonts, patterns, states, colours and gradients. A part with a list of its own uses this one, and when it is lost, PDFium takes the list of the page: `1234` in place of `7834` |
+| A place has a size | A form, a look or a pattern with the size 0 draws nothing. The same for a `/Matrix` that makes everything flat. The place of a note (`/Rect`) can be empty: a hidden signature has such a place. So a stamp with an empty place is not drawn, and it is no fault |
 
-**A huge picture in a small PDF.** L47 counts the pixels of the page that we draw. It does not see the size of a picture inside. There the 2 GiB of the worker are the wall: the worker answers `file_damaged` or ends, and the page is one that nobody can draw. The other pages of the job go on.
+**Words that do not count.** PDFium does not draw with them, so nobody looks at their value:
+
+- Words for people and other programs: `Metadata`, `PieceInfo`, `LastModified`, `ID`, `AF`, `Lang`, `Name`, `Measure`, `PtData`, `StructParent` and `StructParents`. Also each word with a dot, a colon or a low line, like `/PTEX.FileName`: no word of the PDF rules has one.
+- Words for print: `OPI`, `Intent`, `RI`, `ProcSet`, the edges of the paper, and what a state says about black ink and dots.
+- Sizes that PDFium finds itself: `Length1` to `Length3`. And `ToUnicode` of a font whose letters are drawings.
+- `OC` and `Properties`: layers. They are named below.
+- In a note: who wrote it, when, what a click does, and words that PDFium does not use when it makes a look. Its colours, its turn and its text (`/MK`) and the first line of a list (`/TI`) do count.
+
+**What the tables cannot say** has its own check:
+
+| Part | How it is checked |
+|---|---|
+| Content, font files, maps of letters, functions, tables of colours, gradients between corners | Our code unpacks them to their end and compares the check sum. Content that looks packed, but does not say so, is refused |
+| The numbers of a function, a table of colours or a gradient between corners. When some are missing, PDFium paints white or black, or only the first corners | `pdf_data` counts them: size, bits and outputs of a function; colours of a table; corners, rows or curved pieces of a gradient, to the last bit. A small program (`/FunctionType 4`) has only words that we know, and each block is whole. A map of letters has its end |
+| A colour that the page puts in place of a usual one (`/DefaultGray`, `/DefaultRGB`, `/DefaultCMYK`) | It has 1, 3 or 4 numbers, like the one in whose place it stands. Else PDFium reads 3 bytes for each grey pixel |
+| A page, its names, its size and its turn. PDFium goes up from the page by `/Parent`, and believes each list how many pages it has | Our code goes down to the page. Each `/Parent` and each `/Count` must agree |
+| A page without content, whose lists name something to draw. An empty list (`/Contents []`) is the same | It is refused. A page that is really empty names nothing. **A content stream that is there but has no sign in it counts as good**, also when the lists name a font or a picture: the page is white. The empty back of a sheet can be written like this, and nobody can say that something was there |
+| The own look of a field (`/AP`). When it is lost, PDFium puts a new one in its place as soon as it reads the form, and the picture of a button is gone | The worker writes one more copy before PDFium reads the form. There each field of the page that has `/AP` must have a look in it (`/N`) |
+| A picture that PDFium cannot load, also a mask or one in a pattern | All pictures and fonts of the page come once on a test page behind the copy, and PDFium must load each. This page is only in the memory of the worker |
+| The size of a picture. PDFium cuts a picture that is larger than the PDF says | The size inside of a JPEG, JPEG 2000 or JBIG2 is the same as `/Width` and `/Height`. A JPEG has as many colours as the PDF says, and a JPEG 2000 as many or one more, for what is see-through |
+| The bits of a JPEG 2000. PDFium makes 8 bits of each colour, but counts with the bits that the PDF says. The PDF rules let it say nothing, and then the picture gets white or black | As soon as a colour is turned, hidden, taken from a table or changed by an ink, a profile or the page, the PDF must say 8. With a table of colours it says the bits that the picture has, max 8. Three colours cannot be turned: PDFium does not do it |
+| The end of a JPEG. PDFium draws the rest of a cut one grey | The sign for the end stands behind the last part with pixels |
+| The rows of a picture. PDFium draws missing rows white in a mask, with turned colours and in printing colours | The bytes of Deflate, LZW, run-length and plain pictures are counted: not fewer, and max 4 more. With a predictor, its row has the size of the row of the picture, and the predictor of a TIFF has 1, 8 or 16 bits: with 2 or 4 PDFium draws other pixels. For a fax our code reads each row, but makes no pixel: as many rows as the PDF says, and each ends at the last column |
+| The tiles of a JPEG 2000. PDFium leaves out a missing one | Each tile is there, with as many parts as it says |
+| A JBIG2 picture that breaks. Office scanners use this form, and PDFium draws it white from the break on | Each part of it says how long it is and which parts it needs. All must be there, with one page. One part must draw, or the page has the sign for its end |
+| A font. PDFium takes another one when a part is missing, and draws for example `9` in place of `T`, or nothing | PDFium loads the file of the font and takes no other one. A font that says that it is a part of a font brings its file. A font without `/Encoding` has signs of its own or is one that each reader has. In a drawn font, each sign with a width has a name in `/Differences` and a drawing with this name. A name that comes only from `/BaseEncoding` does not count: PDFium uses it, but our code does not know these names |
+| The map from signs to Unicode (`/ToUnicode`). It is made for a search, but PDFium chooses letters with it: for a font with two bytes that brings no file, and for a letter whose name the font does not have | It is there and has its end. This counts for each font, because nobody can say if PDFium needs it. A name in its place (`/Identity-H`) counts only for a font that brings its file: PDFium does not read it |
+| Tiles without a colour of their own | The content gives them one. So the page has a colour space `/Pattern` with the kind of this colour behind it |
+| A field of the form. PDFium makes its look only when it has a kind, a name and a font, and cuts a long value | The field or a list above it has `/FT`, and with a value, a text or a colour of its own (`/MK`) also a name `/T` that is not empty. `/DA` is a text that names one font: the one of the field, or the one of the form. This font is in the list of the form and is good, or it is Helvetica. An open list has the value that it should show. A field without a form, as in files that somebody has split, needs its own look, because PDFium makes none. A value that is longer than `/MaxLen`, or that is a number or a name in place of a text, is refused. The copy does not say who made the look, so this counts for each field |
+| A tick without a look for its state, or without a state | The state is `/AS`. A box with a value and without `/AS` is never good: PDFium draws its tick only in some files |
+| A field with the bit "invisible" (`/F 1`) | PDFium leaves it out. But this bit is only for notes of an unknown kind |
+| A note without a look, or with an empty one | PDFium makes a look only for a circle, square, highlight, underline, wavy line, strike-out, text note and ink, and only when the note has no `/AP` and has its lines. Each other kind needs a look, also an unknown one, except those in "can be missing" |
+| A text that a person typed on the page (`FreeText`) without a look | PDFium draws it only in some files, and leaves out letters that its font does not have. So such a page is never good |
+| A font that a state of drawing sets (`gs` with `/Font`) | PDFium takes Helvetica in its place. No page with such a state is good |
+| A form in more than 40 forms, or a form that draws itself | PDFium stops there |
+
+**Two tests that do not need the idea of a person.**
+
+The first one changes good files. 105 files are made, and together they have each word of each table, except a font file in the two old forms. A test counts this, so a new word needs a file. Each entry that the page reaches is changed, one at a time: taken away, `null`, a reference to nothing, a reference to the same value, a value of another kind, put into a list or taken out of one, and the last one that is left of its list. Each list also gets empty. The content of each part is taken away or cut, also before it is packed. When the picture is another one and the check says "good", the test is red. About 45,000 changes need about 85 s. A second test adds a word that nobody knows to each part of these files, and each time the page must be refused. Only the words in the list "what the PDF rules allow to be left out" below are an exception, and the test is also red when one of them is not needed any more.
+
+The second one calculates colours. Each packing, number of bits, kind of colour and way to change it are combined: 840 pictures. A fax and JBIG2 have one colour, and a JPEG here has up to three. Four printing colours and Lab have a smaller test of their own, also in a JPEG. The test calculates what a person should see and compares it with the picture of PDFium. Each picture is right, or the page is refused.
+
+- One lost part is enough, because nobody knows what it shows. Also when the page draws it outside of its visible part. The only exception is a small broken picture.
+- A form without a list of names of its own takes the list of the part that draws it. So it is looked at again for each such list, and again when it is deeper. The same for a drawn letter.
+- A name in the content is enough for "used", also when a text only looks like it. A lost part of another page does not count.
+- Limits: 64 MB of content and font files for one page, 20,000 parts and 100 levels (T). A Deflate picture is unpacked only until its last row. The time counts for the 120 s of the page (L46). When it is over, `main` ends the worker, and nobody can draw the page.
+- Measured: 40 made pages, as many as one job has, need 0.22 s together, and the slowest page 7 ms, without the copy from before the form. Of this the test page needs 0.06 s and max 3 ms. A picture and a font of 2 GB each end after 0.1 s. Of 845 pages of the public test files of pdf.js, 748 are good, and the slowest needs 5.7 s ([run](https://github.com/artyomsv/scrivener/actions/runs/53109710644), GitHub machine)
+
+**A small broken picture (L87).** A letter with a broken logo is still a good letter. So a page whose only fault is broken pictures, and where they cover max 5% of the page together, is drawn with a grey box in the place of each one. It is `unsure` (6.4), and **no value of this page is ever `MACHINE`** (8.3, 9.4).
+
+| Point | Rule |
+|---|---|
+| Broken | The picture is an object of the file with good words, but its bytes break: PDFium cannot load them, they end too early, or rows are missing. A picture whose mask breaks is broken too |
+| Box | The picture is replaced in the copy by one grey pixel, and PDFium draws it. So the box has the exact place of the picture: turned, mirrored, cut by a clip, in a form, a note or a pattern. What the page draws on top of the picture stays on top of the box. What is below the picture is hidden, also when the picture was partly see-through. The grey (118 of 255) has a contrast of 4.5 to white and to black. Its colour space is `/CalGray`, because a page can put a colour of its own in place of `/DeviceGray` |
+| Area | The page is drawn a second time with white pixels. Each pixel that differs is covered. So nobody calculates a place, and all places of all broken pictures add up. A pixel that two of them cover counts once. A pixel at the edge of a box counts as a whole one. This works only when a place that looks the same with grey and with white also looks the same with each other colour. So a page that mixes or changes colours in another way is refused, see below. When the worker joins two drawings of the page, because no form names one of its fields, each drawing is measured alone, and a pixel that differs in one of them is covered. In the joined picture a dark ground hides a grey and a white box, but the dark parts of the real picture would show. A part that is outside of the page or behind something else does not count: it would not show on the paper either |
+| Limit | Max 5% of the pixels of the page (L87), and exactly 5% is still good |
+| One more look | The page with its boxes goes through the same check again, and now each part must be good |
+
+**In all other cases the page is refused, as before:**
+
+- the boxes cover more than 5%;
+- the area cannot be found for sure: the picture is in a drawn letter, in a tile without a colour of its own or in the mask of a state. There PDFium draws a box in another way;
+- a state of the page mixes colours with a mode (`/BM`) other than `Normal`, `Compatible` or `Multiply`, or changes them with a function (`/TR`, `/TR2`). With `ColorBurn` on white, or `Darken` on grey, a grey and a white box look the same, but the dark parts of the real picture would show. The state counts also when it is for another part of the page, or belongs to a form, a pattern or a note. `Multiply` is good, because there an equal grey and white mean that the ground is black or hidden, and then nothing of the picture shows. Many programs use it for a yellow pen;
+- the joined picture hides a part of a box: a pixel differs less there than in one of the two drawings. This happens when no form names a field of the page, and the box is on a ground that is not white in the other drawing. It counts also for a small box beside a clear one. So a broken logo on a button with a coloured ground is refused in a split file;
+- nobody would see the box: no pixel of it shows, or less than half of its pixels have the full grey, for example in a see-through place;
+- the file does not have the picture. It could be a form of any size;
+- what the PDF says about the picture is wrong or unknown: a word, a packing, a size that is not the size inside, or more pixels than L82. Also a table of colours or a profile that breaks;
+- a broken picture that is written into the content (`BI`), and each other fault of the page, for example content that breaks.
+
+**One limit.** "Nobody would see the box" counts for all boxes together, not for each one. So a page with one clear box can have a second one that is hardly seen, for example below an area that is nearly not see-through. The real picture would be as hard to see in this place. This is only for what the page itself hides. A box that the joined picture hides is never good, see above. The page is `unsure` in each case, and the area of both counts.
+
+The second look and the second picture share the time and the memory of the page (L46 and 2 GiB). When they are not enough, the page is refused.
+
+**Good pages that are still refused.** Whatever our code does not know counts as lost. Some of these pages look right in PDFium:
+
+- Content or a font file that is packed with LZW, or with a predictor (`bug864847.pdf`, `issue19326.pdf`).
+- A name that is an object of its own, also where PDFium follows it (`S2.pdf`, `issue10084_reduced.pdf`, `issue11144_reduced.pdf`, `issue2462.pdf`, `issue6081.pdf`).
+- Something that is `null`: a note that somebody deleted (`annotation-text-without-popup.pdf`, `issue18823.pdf`), a colour space (`issue11045.pdf`). Nobody can say if it was deleted or lost.
+- A form with the size 0 (`boundingBox_invalid.pdf` with two pages, `issue6413.pdf`, `issue9940.pdf`) or without a size (`checkbox-bad-appearance.pdf`).
+- A list of pages whose page names another list above it (`filled-background.pdf`, three pages), or that PDFium and our code count in two ways (`Pages-tree-refs.pdf`). A field whose list above is a list of pages (`issue12963.pdf`, three pages).
+- A font with an odd `/Encoding`: an unknown name (`bug859204.pdf`), a stream (`issue14821.pdf`), or one for another kind of font (`issue5701.pdf`). A font without `/Encoding` that says nothing about its signs (`issue6127.pdf` with two pages, `issue7580.pdf`).
+- A font without all its widths, or with a `/FirstChar` that is no number (`issue11150_reduced.pdf`, `issue18099_reduced.pdf`, `issue2391-2.pdf`, `issue5470.pdf`, `issue6410.pdf`).
+- A font that names a part of a font, but brings no file (`issue20065.pdf`), a description without `/Flags` (`issue2099-1.pdf`), with a wrong letter in a word (`issue17929.pdf`) or with the words of two kinds of font (`issue19802.pdf`). A font file that does not unpack (`issue11549_reduced.pdf`).
+- A drawn font without a letter that has a width (`issue5896.pdf`, `issue6605.pdf`), with a width for a sign that has no name (`bug1513120_reduced.pdf`, `issue5421.pdf`, `issue9655_reduced.pdf`), or whose names come only from `/BaseEncoding` (`issue19532.pdf`).
+- A JPEG 2000 that says nothing about its bits and has a grey profile or a grey that is measured, also when it is only black and white. A gradient whose data has one byte more than its corners.
+- A list of names that is a stream (`issue15150.pdf`, `issue19848.pdf`), a state of a box that is a text or empty (`issue15557.pdf`, `issue16500.pdf`).
+- A picture with more rows than the PDF says (`issue17147.pdf`) or with another size (`xobject-image.pdf`). A JPEG without the sign for its end (`issue12841_reduced.pdf`).
+- A JBIG2 page without a part that draws and without the sign for its end. It can be the empty back of a sheet, or a scan that is cut. Nobody can say which.
+- Content or a font file with a wrong check sum, also when only the sum is wrong (`bug1050040.pdf`, `issue13316_reduced.pdf`). A sum of 0 counts as "no sum".
+- A text that a person typed and that has no look, also when PDFium draws it well (`freetexts.pdf`, `issue16633.pdf`). A state of drawing with a font (`extgstate.pdf`).
+- A ticked box without `/AS` outside of the form, and a field with its own good look whose value is longer than `/MaxLen` or is a number. Our code cannot tell them from the lost ones.
+- A form or a drawn letter that draws itself (`issue19800.pdf`, `ContentStreamCycleType3insideType3.pdf`). It has no end, so nobody can say that all of it is there.
+- A font without a file whose `/ToUnicode` is a name (`IdentityToUnicodeMap_charCodeOf.pdf`, `issue11915.pdf`, `issue12418_reduced.pdf`), and a map to Unicode without its end (`issue8061.pdf`).
+- A field with a value whose `/DA` is a name (`issue12750.pdf`, `pr12564.pdf`) or names a font that the list of the form does not have (`issue17069.pdf`, `issue19389.pdf`), also when the field has its own good look.
+- A ticked box of the form without any look. PDFium makes a tick for it, but not in the copy that we check.
+- A font that no list has (`issue5954.pdf`, `pr4922.pdf`), except Helvetica: PDFium takes Helvetica for each of them.
+- Files that are odd in another way: a form without content (`issue8702.pdf`), a pattern that draws a name which its own list does not have (`issue6541.pdf`), a picture that is no JPEG (`issue18042.pdf`), has no height (`issue4575.pdf`) or has more pixels than L82 (`issue19517.pdf`), a page without a size (`issue15590.pdf`), and a note without a place (`issue14438.pdf`) or without a kind (`issue7446.pdf`).
+
+**Can be white or wrong**, because PDFium gives no sign for it and our code does not see it:
+
+- **What the PDF rules allow to be left out.** Without such a word the file is another good file, and nobody can say that it was there before. When the copy has the word with a wrong value, or a list without all its numbers, the page is refused. An empty list of these words counts like a word that is left out (`/Annots []`, `/W []`, `/Differences []`, `/C []`). These are:
+  - of the page: a note, a part of the content or one line of a pen; `/Rotate`, `/CropBox`, `/Matrix`;
+  - of a picture: its masks, `/Decode`, `/BlackIs1`, `/SMaskInData`, and the colour that is mixed into it (`/Matte`);
+  - of a colour: the tone and the mix of a measured one (`/Gamma`, `/Matrix`);
+  - of a state: how much shines through (`/ca`, `/CA`), how colours are mixed or changed (`/BM`, `/TR`, `/TR2`), the colour behind a mask (`/BC`), and how a line looks (`/LW`, `/LC`, `/LJ`, `/D`);
+  - of a gradient: its frame and the colour around it (`/BBox`, `/Background`, `/Extend`), and the function of one between corners;
+  - of a font: the changed signs (`/Differences`), `/Encoding` of a font that each reader has, `/ToUnicode`, and the sizes of the letters of a font with two bytes (`/W`, `/DW`, `/W2`, `/DW2`);
+  - of a field: its value and its rules (`/Ff`, `/MaxLen`, `/Q`), a line of its list (`/Opt`) and the first one that shows (`/TI`), its colours, its turn, its text and the picture that PDFium draws on a button (`/MK`), and its own `/DA` when the form has one;
+  - of a field also its whole own look (`/AP`). PDFium makes a new one, and it shows the value. But a button, a signature or a field without a value has nothing that says what was there, so a logo on it is gone;
+  - of a note: its colours and its line (`/C`, `/IC`, `/CA`, `/BS`, `/Border`). A colour with one number is a grey;
+  - and the last triangles of a gradient; the predictor of a TIFF, because all bytes are there without it; the colour space of a JPEG 2000, which can say its colours itself.
+- Can be white: wrong bytes inside of a JBIG2 part that has the right length, inside of a tile of a JPEG 2000, or inside of a JPEG that has its end. Some wrong bytes in a fax picture: most break a row and are found, but some give another picture with as many rows.
+- Can be white: most broken pictures that are written into the content itself (`BI`). A sign that is drawn like this can be missing, so `1234` can become `234`. The check sum of the content finds bytes that changed later.
+- Can be wrong: wrong bytes in content, a font file or a Deflate picture that still unpacks and has no check sum. Content that its program sent in several parts can be cut exactly between two of them.
+- Can be wrong: a font with wrong drawings inside that still loads, one that has no letter for a sign, or one that the file does not bring with it. For the last one PDFium takes a similar font. Also a map from signs to letters (`/CIDToGIDMap`) that is whole but too short: letters are missing. The same for a map of a font (`/CMap`, `/ToUnicode`) that has its end but not all its rows. And a number in `/Differences` in place of a name: it begins another row of signs.
+- Can be wrong: the colours of a page with a broken colour profile (`/ICCBased`). Our code unpacks the profile, but does not look inside. When it is empty, cut or wrong, PDFium takes plain colours and says nothing. With a usual profile (sRGB) nobody sees a difference. With an odd one the whole page can look different.
+- Can be wrong: a number that has the right kind but a wrong value. Also a small program of a colour whose words are known but calculate something else, or that leaves too few numbers.
+- Can be wrong: a field whose look does not show its value, because the look is old or empty. PDFium shows the look that the file has. The same for a box whose state is not its value. In a look that PDFium makes, letters that the font does not have are missing or other ones, and a text that is longer than its field is cut.
+- Can be missing: a layer that is switched off (`/OC`). A scan in such a layer is a white page. Other readers hide it too, but the person gets no mark. Also a note that is hidden.
+- Can be missing: what stood behind a break in the file itself, when PDFium repairs it. It keeps the objects before the break of a stream of objects (`/ObjStm`) and the first entries of an object that is cut, and writes only these into the copy. Our code sees it only when a needed word or a list is not whole then.
+- Can be missing: the rest of a page behind a text or a list that has no end. PDFium takes all that follows for a part of it.
+- Can be missing: the sign of a note with a file, a sound or a film (`FileAttachment`, `Sound`, `Movie`, `Screen`, `RichMedia`, `3D`) that has no look. It holds no value of the paper.
+- Can be missing: what stands behind 32,767 signs in one text of the content. PDFium cuts it there. Only odd files have this.
+- Can be wrong: the text on a button for which PDFium makes the look. Our code does not look at its font.
+- Three of these limits could matter for real papers: a picture in the content, a letter that the font does not have, and a broken colour profile. artyomsv/scrivener#1478 looks at them again with papers of real scanners and office programs, before the first real papers.
+- A JPEG that breaks in the middle is grey from there on, so the person sees it. As a mask it makes the picture half see-through from there on.
+
+**A huge picture in a small PDF.** L47 counts the pixels of the page that we draw. It does not see the size of a picture inside. So the worker reads this size first, from the PDF and from the head of a JPEG or JPEG 2000 picture, before PDFium takes memory for it. Above L82 the page is one that nobody can draw, and the other pages of the job go on. L82 is what the 2 GiB of the worker carry, measured with each form beside another 45 MB in the file ([run](https://github.com/artyomsv/scrivener/actions/runs/53110722180)). At the limit the largest one, JPEG 2000 with four channels, takes 1,874 of the 2,048 MiB, and each other form max 1,303 MiB. The slowest one, a JPEG with four colours, takes 11 s and 1,162 MiB. An A4 page with 1,200 dpi has 139 million pixels, and in black and white or as a JPEG in colour it is drawn.
 
 These images are the only form in which the browser shows a page. So hostile PDF code never runs in the page that can hold the unlock key.
 
@@ -458,6 +649,7 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
       "page": 1,
       "source": "OCR",
       "drawn": true,
+      "unsure": false,
       "turned": 0,
       "text": "TEST Betrag CHF 0.01",
       "image": { "objectId": "00000000-0000-4000-8000-000000000001", "type": "image/png",
@@ -474,6 +666,7 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 |---|---|
 | `source` | `TEXT_LAYER`, `OCR`, `STATEMENT`, `NONE` |
 | `drawn` | `false`: nobody can draw this page (6.3). Then `source` is `NONE`, and `text`, `words` and `blocks` are empty. The viewer reads this field and never guesses it from the size of the picture |
+| `unsure` | `true`: a part of the page is missing in its picture, and a grey box stands there (6.3). Then no value of this page is ever `MACHINE` (8.3, 9.4). Also `true` when `drawn` is `false`. The field is always there, so nobody can lose it in silence: a result without it is refused, and the stored page set needs it too |
 | `turned` | 0, 90, 180 or 270: how far the original was turned clockwise to make it upright. The original is the page without the turn that is stored in the file (`/Rotate`) |
 | `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab, and an empty cell keeps its tab. A block without a word is left out, but not a picture |
 | `words` | `[start, length, x0, y0, x1, y1, confidence]`. Places from 0 to 1 with 4 decimals. Confidence 0 to 100; for a text layer it is 100 |
@@ -498,7 +691,17 @@ Blocks are in reading order: from above to below. A picture comes before the fir
 
 **What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the three limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
-**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a page with `drawn: false` has another `source` than `NONE`, or a text, a word or a block; a word leaves the text; words are not in ascending order; a block leaves the text; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters, 50,000 words or 5,000 blocks (T).
+**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a page with `drawn: false` has another `source` than `NONE`, a text, a word or a block, or `unsure: false`; a word leaves the text; words are not in ascending order; a block leaves the text; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters, 50,000 words or 5,000 blocks (T).
+
+**Who must keep `unsure`.** No code of the service reads a page set yet. These tickets must do it:
+
+| Ticket | Duty |
+|---|---|
+| artyomsv/scrivener#399 | The intake stores `unsure` as the sandbox said it |
+| artyomsv/scrivener#403 | `GET .../pages/{page}/text` gives it to the browser (part 03) |
+| artyomsv/scrivener#458 | A value from an unsure page is `UNCLEAR` (9.4) |
+| artyomsv/scrivener#459 | A type, year, person or issuer from an unsure page is `UNCLEAR` (8.3) |
+| artyomsv/scrivener#405 | The viewer says it above the picture (part 08, page P06) |
 
 **Repeatable intake.** A page set is unique by upload and number (`1` for pages 1 to 40). A second intake of the same work writes the next version and never a second row.
 
@@ -581,7 +784,7 @@ An **attribute** has the same marks as a value: `{ "value": ..., "state": "MACHI
 
 ### 8.2 Name
 
-At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
+At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name (part 03, section 10). This sets `namedByPerson`, also when the name stays the same.
 
 ### 8.3 Intake rules for attributes
 
@@ -591,6 +794,8 @@ At upload, the name is the file name without the ending. `.pdf` alone stays as i
 | Year | A number from 1900 to the current year + 1. If the reading found only a document date and no year, the year stays empty and `UNCLEAR`. The code never takes the year from the scan or upload date |
 | Person | The name on the paper is folded (15.1) and compared with the persons of the vault. Exactly one match: `MACHINE`. None or more than one: empty, `UNCLEAR`, `personText` is kept |
 | Issuer | Text with a place. No place found: `UNCLEAR` |
+
+**An unsure page** (`unsure` in 6.4): an attribute whose place is on such a page is never `MACHINE`. It is `UNCLEAR`, also when all else is good. artyomsv/scrivener#459 must do this.
 
 A paper that belongs to no year (for example a contract) keeps an empty year. A person can confirm "no year": the attribute is `CHECKED` without a value.
 
@@ -667,7 +872,8 @@ For each value of the result:
 1. **Unknown field:** drop it and count it. The count goes into the technical log, never the content.
 2. **Find the quote.** The code looks for the quote in the text of the pages of this document, first on the named page. It compares after the fold of 15.1 and with one space for all white space. The box is made from the words under it. The model never gives the box.
 3. **Parse** the quote with 9.2. The result must be equal to the value that the model gave.
-4. **State:** `MACHINE` if the quote was found once on the named page, the parsed value is equal, the quote passes the check of the form, and the lowest word confidence is at least 95 for `MONEY` and at least 80 for all other types (L28). In all other cases `UNCLEAR`.
+4. **State:** `MACHINE` if the quote was found once on the named page, the parsed value is equal, the quote passes the check of the form, and the lowest word confidence is at least 95 for `MONEY` and at least 80 for all other types (L28), and the page is not `unsure` (6.4). In all other cases `UNCLEAR`.
+   **An unsure page:** a part of it is missing, for example a small broken picture, and nobody knows what it showed. So no value with this page as its named page or as its place is ever `MACHINE`. This holds for `EXTRACT` and for `STATEMENT_IMPORT`, and for each later reading. Only a person can make it `CHECKED`. A page that is not in the page set counts as unsure. artyomsv/scrivener#458 must do this, with one test for each origin.
    **Check of the form:** in a `MONEY`, `NUMBER`, `PERCENT` or `YEAR` quote, only the digits and signs of 9.2 may stand in the number. A letter or another sign inside of the number (`279:446.20`, `θ` for 0) gives `UNCLEAR`, whatever the confidence is. Only the text of a currency before or after the number is no such letter.
 5. **Two readings:** if `STATEMENT_IMPORT` and `EXTRACT` give a different value for the same field, both the older and the newer reading are kept (`differs`) and the state is `UNCLEAR`.
 
@@ -724,7 +930,7 @@ The page P06 is in 08. This is the logic behind it.
 
 **A reading arrives while the person checks.** It makes a new version. The next action gets `version_conflict`. If the value of this action did not change, the page may repeat the action once with the new version. Else it asks.
 
-**Opened documents** give one `DOCUMENT_OPENED` line per document and vault session, not one per page.
+**Opened documents** give one `DOCUMENT_OPENED` line per document and vault session, not one per page. The download of the original counts as an opening too (section 4).
 
 ---
 
@@ -765,8 +971,15 @@ document type | year | folded issuer | normal form of each field in duplicateFie
 
 1. If the paper itself has a mark that is not `DIFFERENT`, its copies name the paper of that mark.
 2. Else one copy takes its place and loses its mark. The marks of the other copies name this copy. Of the copies that can count (not `DIFFERENT`, not `BLOCKED`), one whose upload is `READ` goes before one whose upload is not `READ`, then the older upload time, then the smaller ID. If it was never read (`SAME_FILE`), its reading starts.
+3. If no copy can count, their marks stay. The facts take one of them as soon as it can count.
+4. A `DIFFERENT` mark that names the paper goes away.
+5. When several papers of one group go in one call, for example with their upload, a mark never moves to one of them.
 
-A mark that moved has no decision, also after `SAME`: this answer was about the paper that is gone. So the other copies stay out of the facts and are open questions, and the next answer is about the paper that counts now. If the marks were only cleared, two copies would count, and an amount twice.
+A mark that moved keeps its `kind`. It has no decision, also after `SAME`: this answer was about the paper that is gone. So the other copies stay out of the facts and are open questions, and the next answer is about the paper that counts now. If the marks were only cleared, two copies would count, and an amount twice.
+
+The move is `CopyMarks.moveFrom`, in the transaction that takes the paper away and under the row of the vault. It first holds the rows of the documents that get a new mark, in the order of their IDs, and only then writes their data keys (02, rule R4). It opens all documents of the vault, because no other place knows the marks. A record that does not open does not stop the deletion, and the log gets one line with the number of such records (`document_marks_not_read`). **A document that does not open** is left out: nobody can read its mark or write it again, so its mark stays, and nobody writes over the record. If somebody repairs such a copy later, it counts beside the new first paper until the user decides. **A deleted paper that does not open** can have been a copy itself. Its mark cannot be read, so rule 1 is not possible, and rule 2 holds: one of its copies takes the place. This copy then counts beside the real first paper of the group, until the user decides. **An upload that does not open:** nobody knows if it is `READ` or `BLOCKED`, so its copy can not take the place. The document of this copy opens, so its mark moves like the others and names the copy that took the place. If no other copy can count, rule 3 holds. A record in an unknown format counts as one that does not open here, though it stops a list. One case is no damage and does stop the deletion with `vault_locked`: the data key of a document or of such an upload has a newer epoch than the open vault. Under the row of the vault this can only be a row that somebody changed in the database, and the lists of this vault answer the same. After a restore this move does not happen: the delete list takes the paper away without an open vault. So a chain that somebody made by hand can count twice then.
+
+**No reading exists yet, and nothing sets `BLOCKED` for a document.** The start of the reading in rule 2 comes with artyomsv/scrivener#481, as soon as the path of the reading exists. A paper that gets `BLOCKED` can not count either, so the transaction that writes `BLOCKED` (artyomsv/scrivener#378) calls the same `CopyMarks.moveFrom` with the documents of this upload. Its tests come with that ticket.
 
 The facts do not wait for this move. They follow a mark through a `BLOCKED` paper, take the same copy for a first paper that is gone, and stand a chain or a circle of marks: of each group, at most one paper counts. Only a deleted copy with copies of its own cannot be seen by them, so rule 1 belongs to the transaction of the deletion (19.2).
 
@@ -1231,10 +1444,10 @@ Package `deletion`. The SQL is in 02. Order: **keys, rows, delete list, files.**
 
 ### 19.2 Steps for a document
 
-1. Check the version and the frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
-2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; move the marks of its copies (11.3), and start the reading of a copy that takes its place and was never read; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
-3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. The marks in other documents moved in step 2. Run 12.4 for the year.
-4. `DeletionRun`: write vault ID, record ID and time to the delete list, directly after the commit of step 2. Then delete the S3 objects with all versions. Then `DONE`. With this order a restore does not bring the document back while S3 is slow (02, section 14.1).
+1. Hold the row of the vault (02, rule R4). Compare what the person saw with what is there (03, section 6): the version, and whether the scan goes too. Then ask for frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
+2. In the same transaction: move the marks of its copies (11.3), and start the reading of a copy that takes its place and was never read; cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write one line `DOCUMENT_DELETED` for each document that goes. A deletion of an upload inserts one task, the one of the upload: its entry in the delete list takes all its documents along (02, section 14.3).
+3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. The marks in other documents moved in step 2, before the rows went. Run 12.4 for the year.
+4. `DeletionRun` starts at once: write vault ID, record ID and time to the delete list, directly after the commit of step 2. Then delete the S3 objects with all versions. Then `DONE`. With this order a restore does not bring the document back while S3 is slow (02, section 14.1).
 
 After step 2 the content cannot be opened on the live system, even if step 4 waits for the storage. The worker repeats step 4 until it works. Each step can run twice.
 
@@ -1244,7 +1457,7 @@ After a restore, the delete list removes the same IDs again before any login (09
 
 ### 19.3 Deletion of an unfinished upload
 
-`DELETE /api/uploads/{uploadId}` in `RECEIVING` ends a running stream. The end transaction of 3.4 then finds no row and answers `not_found`.
+`DELETE /api/uploads/{uploadId}` in `RECEIVING` does not wait for a running stream and does not stop it. The stream goes on to its end. The end transaction of 3.4 then finds no row, the answer is `state_conflict`, and the object is purged. The access log gets no line, because the user never had this upload as a document.
 
 ---
 
@@ -1255,7 +1468,7 @@ Codes are from README section 11. Texts are in 08.
 | Situation | Code | What helps |
 |---|---|---|
 | Wrong file type | `file_type_refused` | Send PDF, JPEG or PNG |
-| PDF with password, or locked against changes | `file_has_password` | Save it without a password and send it again |
+| PDF, or a file inside it, with password or locked against changes | `file_has_password` | Save it as a new PDF without this lock and send the new file |
 | Virus | `virus_found` | Only delete |
 | Damaged file | `file_damaged` | Send the file again |
 | Too long | `too_many_pages` | Cut the scan into two files |
@@ -1298,8 +1511,8 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | L66 is enough when many documents change in one go; what happens when a merge, or a rebuild that is found only after the opening, has no room in the sum of all indexes | Slice 14 |
 | Document list with 5,000 entries in less than 50 ms (section 13) | Slice 15 |
 | L12 with scans: a clean grey page with 300 dpi has about 556 KB ([run](https://github.com/artyomsv/scrivener/actions/runs/51467829995)), so such a scan reaches L11 at about 90 pages and never the 200 pages of L12 | Decision about L11 and L12; real scans |
-| Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
 | S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
+| L83 on the final host. Tested with SeaweedFS that hangs or is killed, and with a made server | The tests of slice 1 against the final host |
 | The limit of 95 for amounts (L28). Preliminary: spike 2 had only six wrong amounts with the first setting and two with the chosen one | More scans, T-QUA-01 |
 | The rules for the blocks of a text layer (6.4). They were tried only with made pages | Official samples, then the owner looks at pages of real papers |
 | Text layers of real programs with faults. Spike 2 used planted faults, 12 pages of official forms and made pages (6.1) | Official samples |

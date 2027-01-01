@@ -183,6 +183,11 @@ export default defineConfig(
     files: ["src/test/watchConsole.ts"],
     rules: globalsExcept("console"),
   },
+  {
+    // Tests look with it if the code keeps something.
+    files: ["src/test/browserStorage.ts"],
+    rules: globalsExcept("localStorage", "sessionStorage"),
+  },
   // Tests show TEST- texts, and only developers read the component page.
   {
     files: [...TESTS, "src/app/componentPage/**"],

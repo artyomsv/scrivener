@@ -18,6 +18,7 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.register
 import org.gradle.work.DisableCachingByDefault
@@ -100,6 +101,8 @@ private fun Project.registerTierTask(tier: TestTier): TaskProvider<Test> {
       outputs.doNotCacheIf("the result depends on things outside the build") { true }
     }
     if (tier == TestTier.SERVICES) {
+      // When a job ends at its time limit, the last line names the test that did not end.
+      testLogging.events(TestLogEvent.FAILED, TestLogEvent.STARTED)
       usesService(
         project.gradle.sharedServices.registerIfAbsent("dockerSlot", DockerSlot::class.java) {
           maxParallelUsages.set(1)

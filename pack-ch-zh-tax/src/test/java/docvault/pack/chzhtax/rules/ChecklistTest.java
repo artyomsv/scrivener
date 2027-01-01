@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** The checklist of a year without a year before (docs/spec/07, section 8). */
+/** T-PAC-02: the checklist of a year without a year before (docs/spec/07, section 8). */
 @Covers("FR-30")
 class ChecklistTest {
 

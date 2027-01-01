@@ -8,21 +8,30 @@
 #   ci/image-scan.sh warn           the same for a merge: a finding is only a warning
 #   ci/image-scan.sh sbom <file>... these parts lists instead of images. Give all of a release,
 #                                   because an exception that no list needs is a fault
-#   ci/image-scan.sh foreign <file> the images of other makers that we start and do not build: each row
+#   ci/image-scan.sh foreign <file> [<second file> <third file>]
+#                                   the images of other makers that we start and do not build: each row
 #                                   "foreign" of ci/image-programs, by the digest of deploy/images.lock.
 #                                   A finding is not red, because often only the maker can repair it. The file
-#                                   gets one line for each open finding, for a public issue
+#                                   gets one line for each open finding, for a public issue. The second one gets
+#                                   each CRITICAL fault without a repaired version, for a person. The third one gets
+#                                   "<name> <image>" for each image that was scanned to its end. ci/release-check.sh
+#                                   reads all three, so a new form of a line needs a change there. An exception is
+#                                   for one version, and for a program in Go also for one file
 #
 # A program without a package, for example Python, is a row in ci/image-programs. It is scanned and
 # comes into the parts list like the other parts.
 #
-# Each run loads the newest database once and keeps nothing.
+# Each run loads the newest database once and keeps nothing. It prints the day when the database was made, and an
+# old one or one without a day is no result.
 # Exit code 0: nothing blocks. 1: a finding or a bad exception. 2: the scan did not run.
-# With "warn" only the findings lose their exit code. A bad exception, a database that does not load, a
-# scan that stops and a missing parts list stay red.
+# With "warn" only the findings and an old database lose their exit code. A bad exception, a database that does
+# not load or has no day, a scan that stops and a missing parts list stay red.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# The makers build both each day. The second one only gives names to JAR files, so it may be older (T).
+max_hours_db=48
+max_hours_java_db=168
 root=$PWD
 exceptions=ci/exceptions/images.yaml
 lists=$root/build/sbom
@@ -43,10 +52,30 @@ scanner() { # argument of Trivy...
 load() { # option that names the database
   local try
   for try in 1 2 3; do
-    if scanner image "$1"; then return; fi
-    [[ $try -eq 3 ]] || sleep "${DOCVAULT_SCAN_PAUSE:-20}"
+    if scanner image "$1"; then break; fi
+    [[ $try -lt 3 ]] || fail "cannot load the database ($1)"
+    sleep "${DOCVAULT_SCAN_PAUSE:-20}"
   done
-  fail "cannot load the database ($1)"
+  case $1 in
+    --download-db-only) check_age "the list of known faults" db "$max_hours_db" ;;
+    --download-java-db-only) check_age "the list of Java names" java-db "$max_hours_java_db" ;;
+    *) fail "nobody knows the age of the database ($1)" ;;
+  esac
+}
+
+# Trivy also takes an old database without a word, for example when its maker or the copy that we load stands
+# still. A new fault is not in it, and the scan would say "no fault".
+check_age() { # name for a person, folder in the cache, max hours
+  local made age
+  made=$(jq --raw-output '.UpdatedAt | sub("\\.[0-9]+Z$"; "Z") | fromdate' "$work/cache/$2/metadata.json") || made=""
+  [[ $made =~ ^[0-9]+$ ]] || fail "$1 does not say when it was made"
+  age=$(($(date +%s) - made))
+  echo "image-scan: $1 is from $(date --utc --date "@$made" +%FT%TZ)"
+  # One hour, because two clocks are never equal.
+  [[ $age -ge -3600 ]] || fail "$1 is from the future"
+  if [[ $age -le $(($3 * 3600)) ]]; then return; fi
+  [[ $mode == warn ]] || fail "$1 is older than $3 hours, so a new fault can be missing"
+  echo "::warning title=Image scan::$1 is older than $3 hours. This stops a candidate and a release, not this merge"
 }
 
 report() { # name of the image, name of the report, word of Trivy, its argument...
@@ -71,14 +100,16 @@ check_programs() {
     [[ $image == base || $image == foreign ]] || grep -qxF -- "$image" <<<"$images" || fail "ci/image-programs: there is no image '$image'"
   done <"$work/programs"
   while read -r base program; do
+    # An empty name would fit each row below.
+    [[ -n $program ]] || fail "ci/image-programs: the row of the base '$base' has no program"
     found=0
     while read -r image; do
       found=1
-      grep -qE "^$image +$program +" "$work/programs" || fail "ci/image-programs: $image has no row for $program"
+      grep -qE "^${image}[[:space:]]+${program}[[:space:]]+" "$work/programs" || fail "ci/image-programs: $image has no row for $program"
     done < <(awk -v base="\"target:$base\"" '/^target "/ { gsub(/"/, "", $2); name = $2 } index($0, base) { print name }' \
       deploy/images/docker-bake.hcl)
     [[ $found -eq 1 ]] || fail "ci/image-programs: no image stands on the base '$base'"
-  done < <(sed -nE 's/^base +//p' "$work/programs")
+  done < <(awk '$1 == "base" { $1 = ""; sub(/^ /, ""); print }' "$work/programs")
 }
 
 # Prints a parts list with the programs of an image, or nothing when it has none. Bitnami writes the fourth
@@ -126,6 +157,7 @@ scan_foreign() { # name in deploy/images.lock, name of its program or "-", an ol
   report "$1" "$1" image --image-src docker --scanners vuln "$image"
   if [[ $2 == - ]]; then
     echo "image-scan: $1 has no program in the list, so only its packages are scanned"
+    echo "$1 $image" >>"$work/scanned"
     return
   fi
   # Without this, a program with a new name in the database would look like a program without a fault.
@@ -135,6 +167,7 @@ scan_foreign() { # name in deploy/images.lock, name of its program or "-", an ol
   rm "$planted.findings"
   list_programs "$1" >"$programs" || exit 2
   report "$1" "$1-programs" sbom "$programs"
+  echo "$1 $image" >>"$work/scanned"
 }
 
 # The findings without an exception, CRITICAL first. A name of a maker stands in the marks for code, so it can
@@ -157,6 +190,15 @@ write_open() { # file
         then ["\(($all | length) - (.lines | length)) more lines are missing here. The log of the run has all of them"]
         else [] end)
     | .[]' "$work/blocking" >"$1" || fail "cannot write the open findings"
+}
+
+# Nobody can repair these today, so they need no exception and stop nothing.
+write_unrepaired() { # file
+  jq --raw-output --rawfile images deploy/images.lock '
+    ($images | split("\n") | map(split(" ") | {key: .[0], value: .[1]}) | map(select(.value)) | from_entries) as $version
+    | map(select((.blocks | not) and (.text | test(", CRITICAL, no fixed version$")))
+      | "CRITICAL in `\(.where) \($version[.where])`: `\(.text | gsub("[^A-Za-z0-9 .,:()_/~@+-]"; "_") | .[:400])`")
+    | unique | .[]' "$work/all" >"$1" || fail "cannot write the faults without a repair"
 }
 
 trivy=$(ci/load-tool.sh trivy) || fail "no trivy"
@@ -190,9 +232,10 @@ case $mode in
     done
     ;;
   foreign)
-    [[ $# -eq 2 ]] || fail "usage: $0 foreign <file>"
+    [[ $# -eq 2 || $# -eq 4 ]] || fail "usage: $0 foreign <file> [<second file> <third file>]"
     exceptions=ci/exceptions/foreign-images.yaml
-    sed -nE 's/^foreign +//p' "$work/programs" >"$work/foreign"
+    # As in T-ARC-49: a tab or a space before the word changes nothing.
+    awk '$1 == "foreign" { $1 = ""; sub(/^ /, ""); print }' "$work/programs" >"$work/foreign"
     names=$(cut -d ' ' -f 1 "$work/foreign")
     [[ -n $names ]] || fail "ci/image-programs has no row 'foreign'"
     # A forgotten program would make the scan smaller, and nobody would see it.
@@ -205,11 +248,12 @@ case $mode in
     load --download-java-db-only
     while read -r name program old; do scan_foreign "$name" "$program" "$old" </dev/null; done <"$work/foreign"
     ;;
-  *) fail "usage: $0 [warn|sbom <file>...|foreign <file>]" ;;
+  *) fail "usage: $0 [warn|sbom <file>...|foreign <file> [<second file> <third file>]]" ;;
 esac
 
 cat "$work"/*.findings | jq --slurp 'add' >"$work/all"
-jq 'map(select(.blocks))' "$work/all" >"$work/blocking"
+# A wide exception would also accept the fault in another version or file, so there it fits nothing.
+jq --arg mode "$mode" 'map(select(.blocks) | if $mode == "foreign" then .ids = [.narrow] else . end)' "$work/all" >"$work/blocking"
 jq --raw-output '.[] | select(.blocks | not) | "note \(.where): \(.text)"' "$work/all"
 code=0
 ci/check-exceptions.sh "$exceptions" "$work/blocking" >"$work/result" || code=$?
@@ -218,9 +262,14 @@ summary="$(wc -w <<<"$names") images, $(jq length "$work/blocking") blocking fin
 echo "image-scan: $summary"
 if [[ $mode == foreign ]]; then
   write_open "$2"
+  if [[ $# -eq 4 ]]; then
+    write_unrepaired "$3"
+    cp "$work/scanned" "$4"
+  fi
   echo "image-scan: $(wc -l <"$2") lines for the issue"
   # Only a bad exception is red.
   if [[ $code -le 1 ]] && ! grep -qF "RED  $exceptions: " "$work/result"; then exit 0; fi
+  echo "image-scan: an ID in $exceptions has the form <ID>@<version>, and <ID>@<version>@<file> for a program in Go"
   exit "$code"
 fi
 if [[ $mode == warn && $code -eq 1 ]] && ! grep -qF "RED  $exceptions: " "$work/result"; then

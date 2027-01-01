@@ -39,7 +39,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final String PASSWORD = "test.keycloak.password";
     static final String KEY = "test.keycloak.key";
 
-    /** The test gets a switch in the field with this name. It takes one of the four words below. */
+    /** The test gets a switch in the field with this name. It takes one of the five words below. */
     static final String SWITCH = "wayToKeycloak";
 
     static final String OPEN = "open";
@@ -51,11 +51,14 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     /** Somebody takes the connection and then says nothing. */
     static final String SILENT = "silent";
 
+    /** The connections of before end at their next request. New ones are well. */
+    static final String KEPT_ENDS = "kept ends";
+
     /** This person has no second factor yet. */
     static final String NEW_PERSON = "TEST-new";
 
     /** Each test has its own person, because Keycloak takes a one-time code only once. */
-    private static final int PEOPLE = 21;
+    private static final int PEOPLE = 31;
 
     private static final Path TEMPLATES = Path.of("../deploy/keycloak");
     private static final String LIFE = "\"accessTokenLifespan\": 300,";
@@ -112,6 +115,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
             case OPEN -> door.leadTo(container.getMappedPort(PORT));
             case CLOSED -> door.close();
             case WRONG -> door.leadTo(wrongTarget);
+            case KEPT_ENDS -> door.endTheKeptOnes();
             case SILENT -> door.leadTo(silent.getLocalPort());
             default -> throw new IllegalArgumentException(way);
         }
@@ -151,7 +155,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
                         "tls.key", read(settings, "docvault.tls.key"),
                         "refused-passwords.txt",
                                 Files.readString(TEMPLATES.resolve("refused-passwords.txt")),
-                        "realm-docvault.json", realm(read(settings, "docvault.login.secret-file")));
+                        "realm-docvault.json", realm(settings));
         files.forEach((name, text) ->
                 keycloak.withCopyToContainer(Transferable.of(text, 0644), "/docvault/" + name));
         return keycloak.withEnv("KC_DB", "dev-file")
@@ -175,7 +179,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     }
 
     /** The script keycloak-realm.sh fills the template in the stages, and has its own test. */
-    private String realm(String secret) throws IOException {
+    private String realm(Map<String, String> settings) throws IOException {
         String template = Files.readString(TEMPLATES.resolve("realm-docvault.json"));
         if (!template.contains(LIFE)) {
             throw new IllegalStateException("The realm template has another life of a token");
@@ -194,9 +198,9 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
         return template.replace(LIFE, changed)
                 .replace("@PUBLIC_HOST_PORT@", "localhost:8443")
                 .replace("@BRAND_NAME@", "TEST-app")
-                .replace("@OIDC_WEB@", secret)
+                .replace("@OIDC_WEB@", read(settings, "docvault.login.secret-file"))
                 .replace("@OIDC_RUNNER@", UUID.randomUUID().toString())
-                .replace("@OIDC_ACCOUNTS@", UUID.randomUUID().toString());
+                .replace("@OIDC_ACCOUNTS@", read(settings, "docvault.accounts.secret-file"));
     }
 
     private String person(String name, String roles) {

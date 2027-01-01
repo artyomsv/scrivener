@@ -31,10 +31,11 @@ record OverviewRow(String id, List<Part> parts) {
                             part("health_costs_overview", "own_share_total", "not_covered"),
                             part("medical_bill", "amount_total")
                                     .only(SubInputs2026.NOT_LISTED)
-                                    .less(Less.always("amount_reimbursed"))),
+                                    .less(new Less("amount_reimbursed", List.of()))),
                     row(
                             "deduction_other",
-                            part("education_cost", "amount").less(Less.always("paid_by_others")),
+                            part("education_cost", "amount")
+                                    .less(new Less("paid_by_others", List.of())),
                             part("donation_receipt", "amount")),
                     row(
                             "insurance",
@@ -42,8 +43,7 @@ record OverviewRow(String id, List<Part> parts) {
                                     .less(
                                             new Less(
                                                     "premium_reduction",
-                                                    List.of(Choice.no("reduction_included")),
-                                                    /* isNeeded= */ false)),
+                                                    List.of(Choice.no("reduction_included")))),
                             part("insurance_premium", "amount")),
                     row(
                             "debt_interest",
@@ -100,17 +100,13 @@ record OverviewRow(String id, List<Part> parts) {
     /**
      * An amount that makes the others of its paper smaller, for example a refund.
      *
-     * @param choices what the paper must say, so that the amount comes off
-     * @param isNeeded without it, nobody knows if the others are too high
+     * @param choices what the paper must say, so that the amount comes off. Without a choice, each
+     *     paper must have the amount
      */
-    record Less(String field, List<Choice> choices, boolean isNeeded) {
+    record Less(String field, List<Choice> choices) {
 
         Less {
             choices = List.copyOf(choices);
-        }
-
-        static Less always(String field) {
-            return new Less(field, List.of(), /* isNeeded= */ true);
         }
     }
 }

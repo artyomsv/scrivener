@@ -35,6 +35,11 @@ public final class TestTokenKey {
         return "TEST-" + encode(utf8(idToken)) + "." + encode(utf8(accessToken));
     }
 
+    /** For this code, the issuer reads the request and ends the connection without an answer. */
+    public static String lostCode() {
+        return "TEST-lost-answer";
+    }
+
     static String decode(String claims) {
         return new String(Base64.getUrlDecoder().decode(claims), StandardCharsets.UTF_8);
     }

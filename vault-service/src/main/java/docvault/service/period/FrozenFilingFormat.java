@@ -3,6 +3,8 @@ package docvault.service.period;
 import docvault.service.content.ContentRefusedException;
 import docvault.service.content.PaddedJson;
 import docvault.service.content.RecordFormat;
+import java.util.Optional;
+import java.util.UUID;
 
 /** The locked content of {@code vault.frozen_filing} (part 02, section 9). */
 public final class FrozenFilingFormat implements RecordFormat<FrozenFilingContentV1> {
@@ -12,6 +14,11 @@ public final class FrozenFilingFormat implements RecordFormat<FrozenFilingConten
     @Override
     public String recordType() {
         return RECORD_TYPE;
+    }
+
+    @Override
+    public Optional<UUID> parentOf(FrozenFilingContentV1 content) {
+        return Optional.of(content.filingId());
     }
 
     @Override

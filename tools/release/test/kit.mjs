@@ -47,6 +47,7 @@ const REAL = [
   "deploy/local/compose.yml",
   "deploy/ops/backup.sh",
   "deploy/ops/backup-keep.sh",
+  "deploy/ops/backup-stop.sh",
 ];
 const PROGRAM = ["tools/release", "deploy/release"];
 

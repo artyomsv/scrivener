@@ -209,14 +209,19 @@ def test_a_lost_picture_is_found_at_each_place(path: Path, place: str, good: boo
 
 
 @pytest.mark.covers("NFR-24")
-def test_a_huge_picture_in_a_small_pdf_ends_only_its_worker(path: Path) -> None:
-    """L47 does not see it: the page is small. The wall is the memory of the worker."""
-    content = pdf(SCAN, "", {10: scan("FlateDecode", SCANS["FlateDecode"], 20_000)}, (10,))
-    assert made(path, content)
-    # Its pixels need 400 MB. The same file with less memory: so it is this wall and no other limit.
-    assert answer_with(path, MAX_MEMORY // 6) == b'{"fault": "file_damaged"}'
+def test_a_huge_picture_in_a_small_pdf_costs_only_its_page(path: Path) -> None:
+    """L47 does not see it: the page is small. L82 is below the wall, the memory of the worker."""
 
-    path.write_bytes(content.replace(b" 20000 ", b" 46000 "))
+    def page(side: int) -> bytes:
+        packer = zlib.compressobj(1)
+        rows = b"".join(packer.compress(bytes(side)) for _ in range(side)) + packer.flush()
+        return pdf(SCAN, "", {10: scan("FlateDecode", rows, side)}, (10,))
+
+    assert made(path, page(17_000))
+    # Its pixels need 289 MB. The same file with less memory: so there is this wall behind the limit.
+    assert answer_with(path, MAX_MEMORY // 8) == b'{"fault": "file_damaged"}'
+
+    path.write_bytes(page(17_321))
     assert answer_with(path, MAX_MEMORY) == b'{"fault": "file_damaged"}'
     assert make_page_image(path, 1, None, LIMITS) is None
 
@@ -238,12 +243,13 @@ def test_a_page_with_too_many_pixels_is_not_drawn(path: Path) -> None:
     assert failed.value.code == "page_too_large"
 
 
+@pytest.mark.covers("FR-22")
 @pytest.mark.parametrize("box", ["0 0 0 842", "0 0 595 0", "0 0 0 0"])
-def test_a_page_with_a_side_of_zero(path: Path, box: str) -> None:
-    """PDFium takes the size of a letter for it."""
-    image = made(path, pdf(b"", f"/MediaBox [{box}]"))
+def test_a_page_with_a_side_of_zero_is_not_shown(path: Path, box: str) -> None:
+    """PDFium takes the size of a letter for it, and can cut the paper."""
+    path.write_bytes(pdf(b"", f"/MediaBox [{box}]"))
 
-    assert (image.width, image.height) == (1_546, 2_000)
+    assert make_page_image(path, 1, None, LIMITS) is None
 
 
 # --- Photos and other pictures
@@ -408,7 +414,7 @@ GOOD_JPEG = saved(Image.new("L", (3, 2)), "JPEG")
 
 def answer(picture: bytes = GOOD_PNG, **changes: Any) -> bytes:
     text = base64.b64encode(picture).decode()
-    good = {"type": PNG, "width": 3, "height": 2, "turned": 90, "content": text}
+    good = {"type": PNG, "width": 3, "height": 2, "turned": 90, "unsure": False, "content": text}
     return json.dumps(good | changes).encode()
 
 
@@ -421,6 +427,9 @@ def answer(picture: bytes = GOOD_PNG, **changes: Any) -> bytes:
         answer(more=1),
         answer(turned=0),
         answer(turned=90.0),
+        answer(unsure=None),
+        answer(unsure=1),
+        answer().replace(b'"unsure": false, ', b""),
         answer(type=JPEG),
         answer(type="text/html"),
         answer(width=4),
@@ -441,6 +450,14 @@ def test_nobody_trusts_the_worker_of_the_pictures(line: bytes, path: Path) -> No
         page_image._checked(line, 90, 2_000, path)
     assert failed.value.code == "internal_error"
     assert not path.exists()
+
+
+@pytest.mark.parametrize("unsure", [True, False])
+def test_the_mark_of_the_worker_is_taken(path: Path, unsure: bool) -> None:
+    image = page_image._checked(answer(unsure=unsure), 90, 2_000, path)
+
+    assert image is not None
+    assert image.unsure is unsure
 
 
 def test_a_good_answer_is_taken(path: Path) -> None:

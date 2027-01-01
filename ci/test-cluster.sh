@@ -425,6 +425,7 @@ make_app_secrets() {
   secret test docvault-backup-recipient "recipient=$work/app/recipient"
   for name in db login service storage; do secret test "docvault-$name-ca" "ca.crt=$files/tls_ca"; done
   secret test docvault-login-client "secret=$files/oidc_web"
+  secret test docvault-accounts-client "secret=$files/oidc_accounts"
   secret test docvault-corpus-signing-key "key.pem=$work/app/key.pem"
   for name in vault-service web; do
     secret test "docvault-$name-tls" "tls.crt=$work/app/tls_${name}_crt" "tls.key=$work/app/tls_${name}_key"
@@ -442,6 +443,11 @@ test_install() {
   must "the chart installs" "$helm" install test "$chart" --namespace test-helm --create-namespace --values "$work/values.yaml"
   secret test-data docvault-bundled "$files"
   becomes_ready test-data statefulset/postgres
+  # ci/exceptions/foreign-images.yaml counts on it: only as root the image starts its helper program gosu. This
+  # gives the user 999 to process 1, so the user of a new process counts too: it is the one of the start.
+  same "PostgreSQL never runs as root: process 1 and the start" "Uid: 999 999 999 999" \
+    "$("$kubectl" --namespace test-data exec statefulset/postgres --container postgres -- \
+      grep -h '^Uid:' /proc/1/status /proc/self/status | sort -u | tr '\t' ' ')"
   becomes_ready test-data statefulset/s3
   must "db-init makes the databases and buckets" \
     "$kubectl" --namespace test-data wait --for condition=Complete job/db-init-1 --timeout 300s

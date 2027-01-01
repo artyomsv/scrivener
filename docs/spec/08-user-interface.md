@@ -130,7 +130,7 @@ flowchart TD
 - A missing role shows "Page not found", not "Forbidden".
 - **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. A logout deletes the path. When a login ends by itself, the path stays in this tab, also when the next login is one of another person: then it can hold the ID of a record of the person before. The service answers 404 for it. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
 - **Reason for the welcome page.** The same file stores why the user comes to P01, because a logout is a page load by way of Keycloak: `LOGIN_ENDED`, `LOGGED_OUT` or `ACCOUNT_DELETED` (key `docvault.reason`). P01 reads it once and deletes it. Any other text is ignored. The reason is never in the address: else a foreign link could say "Your account is deleted."
-- **Reason for the unlock page.** The button "Lock now" of the error screen X4 loads the app again, so the same file stores why the vault is locked: `USER_LOCK` or `IDLE` (key `docvault.lock`). P03 reads it once and deletes it. Any other text is ignored.
+- **Reason for the unlock page.** The button "Lock now" of the error screen X4, and of X5 for the missing shell (section 2.4), loads the app again, so the same file stores why the vault is locked: `USER_LOCK` or `IDLE` (key `docvault.lock`). P03 reads it once and deletes it. Any other text is ignored.
 - **Focus.** At a change of the page, the heading gets the focus. On P03 the field for the vault code gets it, also on the first page, because it is the one task of the page.
 
 ### 2.4 Code splitting
@@ -139,8 +139,10 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 
 | Chunk | Content |
 |---|---|
-| `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the rows that name their own texts |
-| `unlock` | P03, the forms for the vault code and the recovery key. Its texts have an own chunk for each language |
+| `start` | `app`, `api`, base primitives, P01, P04, P32, error screens, what watches and does the lock, and the texts of one language without those of the rows that name their own texts |
+| `shellParts` | What stands around a page for a person who is logged in: the navigation, the lock state button with its menu, "Lock everywhere" and `D-LOCK-WARNING`. Always loaded before the first page of this person (below) |
+| `unlock` | P03, the forms for the vault code and the recovery key. The form for the vault code is also a step of `D-LOCK-WARNING`. Its texts have an own chunk for each language |
+| `QrScanner` | The camera and the library that reads the QR code. Only a press loads it |
 | `setup` | P02, QR code, print sheet. Its texts have an own chunk for each language, and it also loads the texts of `unlock` |
 | `documents` | P05, upload panel |
 | `review` | P06, P07, `PageViewer` |
@@ -154,6 +156,10 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 | `pack-ch-zh-tax-<lang>` | Texts of the pack |
 
 P04 is in `start`, because it is the first page after each unlock. When a chunk cannot be loaded (for example after an update of the app), the route boundary shows "A new version is available" with the button "Load again". It reloads once. It never reloads by itself, because unsaved input would be lost.
+
+The files of a chunk load at the same time, each program with `import()` and not with `<link rel="modulepreload">`: WebKit writes a warning to the console when nobody has used such a link a few seconds after the load of the page, and a person can open a chunk at any time.
+
+**The shell comes before the first page.** A person without a login needs none of `shellParts`, so it is not in `start`. When the first page needs a login, `app/main.tsx` asks for it as soon as the texts of the language are there. It asks `GET /api/me` even before the texts. As soon as the guard has chosen the page, `AppLayout` also asks for the file of this page, so the two files come at the same time and not one after the other. Two first pages of a logged-in person were measured on 31.12.2026, as a slow phone on three machines, against the shell in `start`: `/activity` with an open vault comes 3 to 9 ms later (of about 520 ms), and `/unlock` 0 to 6 ms later (of about 830 ms). The other pages of this person were not measured. `/welcome` comes 27 to 29 ms earlier. A browser without the needed functions (X6) asks for nothing of this. `AppLayout` asks for the file before each later page. No page of a logged-in person shows before it is there: until then the page says that it loads, and it has no button of the vault. The header is the one of section 6.2: on P02 it already has the language and the link to P31, and it stays when the file comes. So "Lock now", "Lock everywhere" and the warning never wait for a file when somebody needs them, and nobody has typed anything yet when the file is missing. A file that is not complete 30 s (T) after it was asked for counts as missing, also when its data still comes on a very slow line. Then the boundary of the root shows X5, here with "Lock now" too. It stays until "Load again", also when the file comes later. The button is there in each state: the state that the page knows can be old, or the server did not answer the last lock call. The lock at the end time, the lock of the other tabs and the lock call are in `start`. P01, P31 and P32 do not ask for the file as long as nobody is logged in, also not when P32 stands for an address with a wrong ID.
 
 ### 2.5 Error boundaries
 
@@ -169,7 +175,7 @@ A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`).
 
 ### 2.6 Feature flags
 
-The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). A flag never turns off a security rule.
+The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). The flag `account-deletion` hides only the button "Delete my account" of P27 and not the page, because a person can cancel only there. A flag never turns off a security rule.
 
 ---
 
@@ -206,7 +212,7 @@ export const keys = {
 
 The second part is the `kind` of `/api/changes`. So one notice can mark all queries of its kind as old. The table `READS` in `api/queryKeys.ts` has the start of the key for each path that a page reads. A test reads the endpoint table: each path with state V or V+F must use a key that starts with `open`. `/api/vault` needs only S, but its key starts with `open` too, because it holds names while the vault is open.
 
-Defaults: `staleTime` 30 s (T), `gcTime` 5 min (T), no refetch on window focus (polling does this), `retry` only for GET with a network error or 503: 2 times, with the pause of `Retry-After`. Changes are never repeated automatically. Each read passes `signal`.
+Defaults: `staleTime` 30 s (T), `gcTime` 5 min (T), no refetch on window focus (polling does this), `retry` only for GET with a network error or 503: 2 times, with the pause of `Retry-After`. Changes are never repeated automatically, only the two calls of an upload are (section 3.5). Each read passes `signal`.
 
 ### 3.3 `apiFetch`
 
@@ -259,7 +265,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 | Code | Reaction before the page sees the error |
 |---|---|
 | `login_required` | Clear all (section 4), send `logged-out` to the other tabs, go to `/welcome` with the message "Your login ended". No automatic redirect to Keycloak, so there is no loop |
-| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault |
+| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault. The activity call clears too, but it opens no page, and in the set-up the page asks `/api/me` first (section 4) |
 | `vault_setup_incomplete` | Go to `/setup` |
 | `account_closing` | Go to `/settings/account` |
 | `version_conflict` | Open `D-CONFLICT` if the page gives a comparison, else load the record again and show a notice |
@@ -271,7 +277,22 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 
 ### 3.5 Uploads
 
-`fetch` gives no progress for a request body. So `api/upload.ts` uses `XMLHttpRequest` for `PUT /api/uploads/{uploadId}/content`, with `Content-Type: application/octet-stream` and the `File` object as body. Max 3 run at the same time (L14). The browser streams the file; the page never reads the full file into memory. After a lost connection the same PUT is sent again for the same upload ID, until L18.
+`fetch` gives no progress for a request body. So `api/upload.ts` uses `XMLHttpRequest` for `PUT /api/uploads/{uploadId}/content`, with `Content-Type: application/octet-stream` and the `File` object as body. The answer, its errors and a lock are handled as in `apiFetch`. The browser streams the file; the page never reads the full file into memory.
+
+`session/pendingFiles.ts` holds the queue:
+
+1. Max 3 files run at the same time (L14). A file is announced shortly before its content goes, not when it is chosen, because an upload without its content lives only until L18.
+2. Each file has its own `Idempotency-Key`. The same file chosen again gets a new one.
+3. After `network` or `too_many_requests` the queue sends the same call again by itself: an announcement with the same key, a content for the same upload ID. The pauses are 1, 2, 4, 8, 16 and then 30 seconds (T), and never shorter than `Retry-After`. This has no end: the network can come back at any time.
+   - `service_unavailable`, and `too_many_requests` with a `Retry-After` of more than 30 seconds: the same, but the pauses are 5, 10, 20, 40, 80, 160 and then 300 seconds (T), because each try can send the whole file for nothing. In the pause another file has the place. An unlock ends the pause and starts again with 5 seconds.
+   - `size_mismatch`: the service also answers this when no byte came for 30 seconds. So the queue sends the file again, at most 3 times (T). Then the file is refused.
+   - After each other error the file is refused and keeps its reason. It does not stop the other files.
+4. `state_conflict` after a content can mean that the answer of an earlier try got lost. So the page reads `GET /api/uploads/{uploadId}`: each state but `RECEIVING` says that the file has arrived.
+5. When the announcement is older than L18, the page reads the upload before it sends. If the file has not arrived, the page announces it again with a new key, because the service deletes the old upload.
+6. The announcement has the time limit of 10 seconds (T) of a short call. The content has no limit for the whole call. It counts as lost when no byte moved for 2 minutes (T).
+7. A file that changed or went away on the device looks like a lost connection to the page. So before a repeat after `network` or `size_mismatch` the page reads one byte of it. If this fails, the file is refused with `file_changed`. This code is only of the page. Its text: "The device cannot read this file any more. Choose it again." (de: "Das Gerät kann diese Datei nicht mehr lesen. Wählen Sie sie noch einmal.")
+8. Only the first request of an import has `X-Docvault-Activity: user`, and only if it starts at once. A file that starts later, a repeat and the way on after an unlock have no such header.
+9. All tabs have one login, so another person can log in and unlock in another tab. The queue keeps the `loginMark` (03, section 9) of the moment when the files were chosen, only in memory. After each lock and each unlock, also one of another tab, it asks `GET /api/me` before it sends anything. An answer counts for 5 seconds (T): a tab that slept can hear of another unlock only after its timers have run. So the page asks again before a later announcement, and also after the question about an old upload. On a slow line an answer can be too old when it comes: after 3 such answers (T) the file has the fault `network` of rule 3, so the page says that it is not sent yet. Another mark or no mark, on one side or on both, drops all files, also the refused ones. The upload panel then says, without a name and without a number: "Files were removed because the login changed." (de: "Dateien wurden entfernt, weil die Anmeldung gewechselt hat.") The text stays until the next choice of files or a logout. An answer from before the last unlock does not count. Without an answer nothing is sent, and the question comes again with the next try. Known limit until artyomsv/scrivener#1294: between this answer and the announcement, another tab can still change the login, because all tabs share the cookies.
 
 ### 3.6 Files and images
 
@@ -288,7 +309,7 @@ One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, s
 - For each item, the queries of this `kind` and ID become old. If the ID in the key can be the one of a parent (for example `value_set`), all queries of the `kind` become old. A read that is running may finish, then one more read follows. So fast notices do not cancel each read.
 - `reset: true` marks all queries as old.
 - The 3 seconds hold only while a page shows an active job: `QUEUED`, `STARTING`, `RUNNING` or `RESULT_STORED`.
-- The end times are server times. The browser compares them with the `Date` header of the same answer, not with its own clock. So a wrong clock on the device changes nothing. 5 seconds (T) before the end, the page asks `/api/me` once, because another tab can have moved it. While the vault is open, the page compares the times each second (T): a timer stands still while the device sleeps, and a tab that stays visible gets no event after it.
+- The end times are server times, also `loginEndsAt`. The browser compares them with the `Date` header of the same answer, not with its own clock. So a wrong clock on the device changes nothing. If somebody sets the clock back between two answers, the time that the page has run counts, so an end does not come too late while the device is awake. If the device sleeps and its clock is also set back before the next answer, the page can be late. The service still locks at its time. 5 seconds (T) before the end, the page asks `/api/me` once, because another tab can have moved it. At the end of the login it asks once more, 5 seconds before the warning of section 14.1: a fresh login in another tab gives the login a later end, and no poll tells it. While the vault is open, the page compares the times each second (T): a timer stands still while the device sleeps, and a tab that stays visible gets no event after it.
 - A poll without an answer in 10 seconds (T) has failed. After a failure the pause is the longer one of the doubled pause and `Retry-After`.
 - After 3 failed polls the shell shows the bar "No connection. The state is from 00:00." with "Try again". If the server answered the last one with an error, for example 429 or 500, the first sentence is "The app gets no new data now." The bar goes away after the next good answer.
 
@@ -298,35 +319,92 @@ One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, s
 
 FR-06, FR-15, NFR-67.
 
-**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked`; a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached; another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
+**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked` (in the set-up, the activity call asks `/api/me` first, see "Activity"); a poll or `/api/me` shows `appState` that is not `OPEN`; the end time of the local timer is reached (one exception: a new unlock, see below); another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
 
 **`lockPage(reason)`, in this order, in one synchronous step up to 6:**
 
-1. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`).
-2. Abort the signal of the open period and raise its number. Late answers are thrown away.
-3. Abort running uploads. The files that were not sent stay in `pendingFiles`, without a name on the screen.
-4. Reset and remove all queries with the key `open` (without the reset, a page that stays keeps its last data), and clear the mutation cache.
-5. Revoke all `blob:` URLs. Clear the memory store, the toasts and the texts for a screen reader.
-6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`. Not at the end time of the local timer: another tab can know a later end, so each tab decides for itself. It then asks `/api/me`, and if the vault is still open, the lock of the page ends. A message `locked` that comes in the meantime wins: then the lock stays. If this one question fails, the page stays locked until an unlock, also when a later poll says `OPEN`. That is safe, and the page says "Not sure if locked".
+1. Abort the signal of the open period and raise its number. Late answers are thrown away.
+2. Abort running uploads. The files that were not sent stay in `pendingFiles`, without a name on the screen.
+3. Reset and remove all queries with the key `open` (without the reset, a page that stays keeps its last data), and clear the mutation cache.
+4. Revoke all `blob:` URLs. Clear the memory store, the toasts and the texts for a screen reader.
+5. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`). This comes after the steps 1 to 4: the locked page can ask for something while it is drawn (for example P03 for `/api/public-config` and P23 for `/api/vault`). That call belongs to the new period, and no step may stop it. **Each step runs, also when one before it fails:** the page is always removed, and the other tabs always hear of the lock. The app keeps only the class name of such a fault, and only in memory. No screen shows it.
+6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`. If only an answer of the service said it, the page first asks once more: see "An answer for the old session" below. Not at the end time of the local timer: another tab can know a later end, so each tab decides for itself. It then asks `/api/me`, and if the vault is still open, the lock of the page ends. A message `locked` that comes in the meantime wins: then the lock stays. If this one question fails, the page stays locked until an unlock, also when a later poll says `OPEN`. That is safe, and the page says "Not sure if locked".
 7. If the page needs V: go to `/unlock` with `replace`. If the page needs only L or S (for example P21), it stays.
 
-For "Lock now", the page is cleared first. Then `POST /api/vault/lock` is sent. Until the answer, the page says that the server is locking the vault. "You locked your vault." comes only after the 204. The call has a time limit of 10 seconds (T). If it fails, the unlock page shows: "This page is empty, but the server did not answer. The vault can stay open until 00:00." with "Try again". After an answer with an error, the first sentence is "This page is empty, but the server answered with an error." The word "Locked" stands nowhere then, in no tab (section 6.2): a tab that another tab has locked says "Not sure if locked" until the service says that the vault is not open, also with "Try again". After that answer the lock is sure until the next unlock, also while the page asks again. The bar for it comes only when the doubt lasts for 1 second (T): normally `/api/me` answers before, and a screen reader reads the bar at once. If the tab that locks is closed before the answer, the other tabs say this until the next poll. The time is the nearer one of `totalEndsAt` and the idle time from now (L01, `idleSeconds` of `/api/public-config`), by the clock of the server (section 3.7). It is not `idleEndsAt`: the value in the page can be old, and then the text would name a time that is too early. If the page does not know `totalEndsAt`, the text says "until its time is over". For "Lock everywhere" the text names no time, because another device can stay open for longer: "Vaults can stay open, also on other devices."
+For "Lock now", the page is cleared first. Then `POST /api/vault/lock` is sent. Until the answer, the page says that the server is locking the vault. "You locked your vault." comes only after the 204. The call has a time limit of 10 seconds (T). If it fails, the unlock page shows: "This page is empty, but the server did not answer. The vault can stay open until 00:00." with "Try again". After an answer with an error, the first sentence is "This page is empty, but the server answered with an error." The word "Locked" stands nowhere then, in no tab (section 6.2): a tab that another tab has locked says "Not sure if locked" until the service says that the vault is not open, also with "Try again". After that answer the lock is sure until the next unlock, also while the page asks again. After a message `locked`, a tab names the idle time as the reason only if its own end time is over: the person can have locked in the last second. The bar for it comes only when the doubt lasts for 1 second (T): normally `/api/me` answers before, and a screen reader reads the bar at once. If the tab that locks is closed before the answer, the other tabs say this until the next poll. The time is the nearer one of `totalEndsAt` and the idle time from now (L01, `idleSeconds` of `/api/public-config`), by the clock of the server (section 3.7). It is not `idleEndsAt`: the value in the page can be old, and then the text would name a time that is too early. If the page does not know `totalEndsAt`, the text says "until its time is over". For "Lock everywhere" the text names no time, because another device can stay open for longer: "Vaults can stay open, also on other devices."
 
 A page that stays (for example P23) reads no path with the key `open` until `/api/me` no longer says `OPEN` or until an unlock: before the lock call is over, the server would still give the names.
 
 The answer of the lock call deletes the vault cookie. So an unlock waits in this tab for the end of a running lock call. If another tab has unlocked in the meantime, the 204 locks the page again. This late answer can end the new session too, and that is safe. A fault says nothing then.
 
-After a lock, the page counts as locked until an unlock in this tab or the message `opened`, also when `/api/me` still says `OPEN`. A reload ends this: then only the answer of the server counts. In `SETUP` nothing is locked in the page: the data goes away, and the set-up goes on.
+After a lock, the page counts as locked until an unlock in this tab or the message `opened`, also when `/api/me` still says `OPEN`.
 
-**Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 2, 4 and 5. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
+**The time between a new unlock and the answer of `/api/me`.** "Unlock again now" (section 14.1) makes a new session while the page stays. The page does not know the ends of this session before `/api/me` answers, and the old end can pass in this time. Then the page and its typed input stay, and the page waits for the answer.
 
-**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
+- **The longest time is 5 seconds (T)**, and it counts from the "yes" of the service to the unlock. This "yes" is the proof that a new session was made. Content never stays longer than this after the old end without the ends of the new session: then the page locks. With a new unlock more than 5 seconds before the old end, the page locks at the old end.
+- Without the "yes", nothing changes: the page locks at the old end, also while an unlock or a question to `/api/me` is on its way.
+- An error of `/api/me` is no answer, so the 5 seconds go on. Any answer ends them: `OPEN` brings the new ends, each other state locks at once, and an end that is over locks within 1 second.
+- A lock wins at once: "Lock now", the message `locked` of another tab, a poll, or `vault_locked`. It ends the 5 seconds for good, and no later answer opens the page again.
+- The 5 seconds are the longer one of the clock of the device and the time that the page has run. So a clock that is set back does not make them longer, and after a sleep they are over. A clock that is set forward makes them shorter: then the page locks early.
+- Only the tab of the unlock waits. Another tab hears `opened` and removes its content by itself (next point).
 
-**What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet. They are files of the user's own device, and only their number is shown. A logout or a reload drops them. Nothing else stays.
+**An answer for the old session.** All tabs of a browser have one vault cookie, and a new unlock replaces the session behind it. A second tab can have asked just before, with the old cookie. Then it hears "locked" although the vault is open. So there is one rule for each answer that says "locked": a poll, `/api/me`, the activity call and each other `vault_locked`.
+
+1. The tab does the steps 1 to 5 and 7 at once. **It loses its own input, also when the vault is open.** To keep it, opened data would have to stay in a page that the service calls locked.
+2. It waits **300 ms (T)**, so that the browser can take the new cookie. Then it asks `/api/me` once, with a new call: one that runs already can have the old cookie.
+3. `OPEN` with an end time, and the same person: it tells nobody, and its own page opens again and reads its data again. The page compares `loginMark` of the answer with the one that it knew when it heard "locked". With another mark, another person has logged in since then, or the same person after a logout. This is step 4, also for a page in the set-up, and the page does not open again by itself. A missing mark changes nothing. If the service says "locked" directly after that, the page sends `locked` at once (the third point below). For a page that showed an open vault, `SETUP` is not enough, also with an end time: then it is another vault, for example of another person who has logged in, and the other tabs can still show the papers of the person before.
+4. Any other answer or an error: it sends `locked` at once. Only for a page that was in `SETUP` itself, `SETUP` with an end time counts as in step 3 (see "In `SETUP`" below). Without an answer, it sends `locked` **800 ms (T)** after step 1. A second answer "locked" in this time does not make it longer.
+
+It sends `locked` without the question:
+
+- at "Lock now" and at a logout;
+- when the tab is hidden or goes away, also during the question: a browser slows down the timers of such a tab, and the other tabs must not wait for them. So a hidden tab can still lock all tabs just after a new unlock. That is safe and rare, because a hidden tab does not poll;
+- when the page has opened again by step 3 less than 60 seconds (T) before. Else a service that says "open" and "locked" in turn would open and lock the tabs without end;
+- when the page was locked already. Only an unlock or the message `opened` opens such a page.
+
+A new unlock, a message `locked` and a logout end the question.
+
+**How long another tab can stay open after a real lock.** The time counts from the moment when the first tab hears of it.
+
+| The first tab hears it from | Before this rule | Now |
+|---|---|---|
+| A poll, `/api/me`, or `vault_locked` of each call but the activity call | At once | 300 ms and the time of the answer, at most 800 ms |
+| `vault_locked` of the activity call | The time of the answer, at most 1 second | 300 ms and the time of the answer, at most 800 ms |
+| "Lock now", a logout | At once | At once |
+
+The rest of the second is for the message and for the other tab to empty itself. The first tab itself is now empty at once in each case; after an activity call it stayed open for up to 1 second before. Each visible tab also polls for itself and knows its own end time, so no tab depends only on another one.
+
+Where the two numbers come from: GitHub machines with 4 processors, the real service, 360 new unlocks with "Unlock again now", while a second tab asked `/api/me` each 5 ms, 1.1.2027 ([run](https://github.com/artyomsv/scrivener/actions/runs/53085907460)). In 319 of them the second tab got an answer "locked" (Chromium 117, Firefox 111, WebKit 91 of 120 each), and the numbers for the old cookie come only from these. On the busy machine, 8 endless loops and a second test ran beside it. The first number says how many milliseconds after its first answer "locked" the second tab still sent the old cookie.
+
+| | Old cookie still sent, longest | `/api/me`, 99 % and longest |
+|---|---|---|
+| Chromium, quiet and busy | 0 ms, 18 ms | 83 and 111 ms, 127 and 181 ms |
+| Firefox, quiet and busy | 1 ms, 0 ms | 121 and 177 ms, 369 and 430 ms |
+| WebKit, quiet and busy | 0 ms, 0 ms | 104 and 179 ms, 88 and 161 ms |
+
+So 300 ms leaves much room for the new cookie, and the 500 ms after it are longer than the slowest answer, but only 70 ms longer than the one of Firefox on the busy machine. A slow network between browser and service was not measured. If the new cookie or the answer comes later there, all tabs lock: that is safe.
+
+**Another login in another tab.** All tabs have one login. A tab that shows an open vault and hears `opened` has missed a lock, and the person who unlocked can be another one. It does the steps 1 to 4 at once, stays on its page and reads its data again with the login of now. A part of the page that keeps content in its own state is built again in the same moment: on P05 the list, so a chosen row and an open form for a name are gone, with the typed text. The upload panel stays open, because it must say that files were removed (section 3.5). The same happens when `loginMark` of `/api/me` is another one than the last one that this page saw. A missing mark changes nothing. The files that wait have their own guard (section 3.5). A reload ends this: then only the answer of the server counts. In `SETUP` nothing is locked in the page: the data goes away, and the set-up goes on.
+
+**Back/forward cache.** When the browser keeps the page (`pagehide` with `persisted`), the page removes all of its content and does the steps 1, 3 and 4. When it comes back (`pageshow` with `persisted`), it loads again and asks the server.
+
+**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. The second counts from the moment when this browser hears of the lock. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
+
+**What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet or were refused. They are files of the user's own device, and only the number of those that still wait is shown. A logout, a reload or another login (section 3.5) drops them. Refused files also go away after an unlock when the question about the login gets no answer and no other file waits. Nothing else stays.
 
 **Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `locked`, a tab does the steps 1 to 7 without step 6; a tab that is locked already only asks `/api/me` again, as each tab does after `locked`. An answer from before an `opened` does not count as locked. "Lock now" sends `locked` before the call and again after its end: a tab that starts during the call does not hear the first message and can read `OPEN`. `logged-out` is sent at "Log out", at `login_required` and when `/api/me` says `ANONYMOUS`: a logout in a new tab (middle click) is seen only there. A tab that is `ANONYMOUS` itself ignores it, and so does a page that needs no login and knows no user. After `logged-out`, a tab clears all, deletes the return path and opens `/welcome` with "Your login ended."; a page that needs no login loads again. After `preferences`, a tab reads the theme and the language again. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
 
-**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault and is not locked.
+**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault, does not ask for a new one after a change of the session, and is not locked. A key that is held down counts once.
+
+While `D-LOCK-WARNING` is open, keys and clicks in this tab do not count as activity. Only "Stay open" or a new unlock makes the time longer. After Escape they count again, but not the Escape that closed the warning. Activity in another tab of the same browser still counts, and then the warning closes here with the next answer of the server. An activity call that runs when the warning opens goes on.
+
+Four calls of the page end the vault session of this browser or replace it: the unlock of a set-up that goes on, "Start again" or "Make a new code" in the set-up, "Unlock again now" in `D-LOCK-WARNING`, and the logout. Before such a call, the page stops an activity call that runs, and it sends no other one until the answer is there. It also stops the question to `/api/me` that can follow an activity call (below). Else the old session gets `vault_locked`.
+
+The page can do this only for its own tab. For a second tab, see "An answer for the old session".
+
+**In `SETUP`**, `vault_locked` for the activity call clears nothing at once: this page shows no open vault, and the typed input must not go. The page asks `/api/me` once, with the same wait and the same longest time as in "An answer for the old session". Until the answer is there, it starts no new read of opened data. If the answer has an end time and is for the same person, the page stays: in `SETUP` only the end time tells if there is a session. After any other answer for this person, an error or no answer in time, only this tab drops its data, and it sends no message: another tab can open the vault just then. With the `loginMark` of another person, this tab drops its data and sends `locked` at once: another tab can have finished the set-up and show the papers of the person before.
+
+`vault_locked` for each other call in `SETUP`, for example the check of the vault code, follows "An answer for the old session": the tab drops its data at once and asks. `SETUP` or `OPEN` with an end time, and the same person: it sends no message. Another tab of this set-up has just made the new session, all opened data is of this person, and a message `locked` would stop the calls of that tab and drop its data. Any other answer, another person, an error or no answer in time: it sends `locked`.
 
 An import is one user action: only the start of the upload has the activity header, not each file.
 
@@ -343,6 +421,7 @@ Formats, labels and server checks: [01](01-keys-and-sessions.md). This section f
 | `vaultCode.ts` | The three uses of the form (save, test, unlock) with their `autocomplete` and texts. Makes a new code. Goes from the entered text to the unlock key |
 | `recoveryKey.ts` | Makes a new recovery key. Gives its text only after the vault has taken the unlock key. Goes from the typed groups to the unlock key |
 | `qrSquares.ts` | The squares of the QR code from the text (uqr). `RecoveryKeySheet` draws them as one path |
+| `keyCode.ts`, `camera.ts`, `scanStop.ts`, `loadScanner.ts`, `useKeyScan.tsx` | The 9 groups from the text of a QR code. The camera from its start to its end. What ends a scan from outside. The own chunk. The button and the sentences beside the fields |
 | `VaultCodeForm.tsx`, `VaultCodeSheet.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `RecoveryKeyForm.tsx`, `QrScanner.tsx` | The only components that see a secret |
 
 Rules:
@@ -354,13 +433,26 @@ Rules:
 5. The QR code of the recovery key holds only the key text, never a web address. Else a phone camera app would open the address and send the key to a server. The vault code has no QR code.
 6. The app has no button to copy or download the recovery key. The vault code and its user name each have a "Copy" button for users whose password app does not offer to save. Text beside it: "Other programs can read the clipboard. The app cannot empty it for sure."
 
+7. The camera is one more way to type the 9 fields, and never the only one. Rules for `QrScanner`:
+
+| Point | Rule |
+|---|---|
+| Start | Only the press of "Scan the code" loads the scanner, in its own chunk, and asks for the camera, without sound |
+| Off | At a result, at Escape, at "Stop the camera", when the page is hidden, at a lock (also of another tab while this page is locked already), when the form is sent, when the page goes away, and after 60 s. The 60 s begin when the camera is on, because the question of the browser for the permission takes its own time. All the others count from the press on, also while the scanner still loads: then the camera never goes on. Escape then does not also shut a dialog around the fields |
+| Picture | It stays in the memory of the browser. The app takes one, makes it smaller (longest side max 800 pixels, because the page waits for the library), gives it to the library and overwrites it. Nothing is sent, stored or written to a log. The pictures that the browser itself holds for the video cannot be overwritten; this limit is known |
+| Result | Only a text of the form `DV1:` (01, section 7.1) goes on, as text into the 9 fields. The person sends it, and it is checked like a typed one |
+| Another code | "This is another code. Use the one on the paper with your recovery key." (de: "Das ist ein anderer Code. Nehmen Sie den auf dem Papier mit Ihrem Wiederherstellungsschlüssel."). Its text is never shown and never opened. The camera goes on |
+| No camera, no permission, time over, scanner not loaded, fault | One sentence with the reason, and "type the key". The fields always work |
+| Library | Only `qr/decode.js`, with our own camera code. The `BarcodeDetector` of a browser is not used: some browsers have none, and two ways need two tests. An independent reader reads each version of the library as a whole before we take it, because it sees the key. `qrLibrary.test.ts` holds the version that was read, and is red at another one |
+
 **Form for the vault code** (`VaultCodeForm`; attributes: [01, section 8.1](01-keys-and-sessions.md)). It is a real `<form method="post">` with a submit button, so that a password app can save and fill the code. The script draws the form and always stops the normal submit.
 
 | Part | Rule |
 |---|---|
 | User name | Read-only and visible. One fixed text: `appName` of `GET /api/public-config` + ` vault`, not translated. It is the same at the first save, at each unlock and in a replacement. No vault ID and no user data. The name that the user gave the vault is locked, so the unlock page does not know it |
 | Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not. No `name`. A new code is only to read: nobody can choose an own code. A password app can still write into such a field, for example the old code. So the form compares the field with the code that the page put there, and stops if it is another one |
-| "Show" | Changes the type to `text` and back. It changes back before the submit |
+| "Show" | Changes the type to `text` and back. It changes back before the submit. Not where a new code is saved: the sheet above the form shows this code already |
+| Heading where a new code is saved | "For your password app" ("Für Ihre Passwort-App"), above both fields, with "It is the same code. A password app can save it from here." ("Es ist derselbe Code. Eine Passwort-App kann ihn von hier speichern."). A password app saves only from a field. Without these words, a person does not know why the code stands there twice. The reference design does not have them |
 | Pasting | Permitted |
 | Help text where a new code is saved | "Your password app can offer to save it when you go on. It may not ask you. Then make a new entry by hand, with this user name and this code." (de: "Ihre Passwort-App kann anbieten, ihn zu speichern, wenn Sie weitergehen. Vielleicht fragt sie nicht von selbst. Legen Sie dann selbst einen neuen Eintrag an, mit diesem Benutzernamen und diesem Code.") In a test by hand, the password app of a phone did not ask |
 | Help text in the other forms, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
@@ -429,9 +521,9 @@ Phone
 | Part | Content and behaviour |
 |---|---|
 | Skip link | First focus on each page. Goes to `main` |
-| Vault state button | `LockState`: icon and word "Open" with full minutes left until the nearer end time, or "Locked". From "Lock now" until the answer of the server it says "Locking the vault" (de: "Tresor wird gesperrt"), and after a failed call "Not sure if locked" (de: "Unklar, ob gesperrt"), both with the open lock. The other tabs say "Not sure if locked" also while the call runs. On a phone, the words are "Locking" and "Not sure" (de: "Wird gesperrt", "Unklar"). Without the end times from the server it shows only the word. Not shown before the user has a vault. The menu has: "Stay open", "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
+| Vault state button | `LockState`: icon and word "Open" with the minutes left until the nearer end time (a minute that has started counts), or "Locked". From "Lock now" until the answer of the server it says "Locking the vault" (de: "Tresor wird gesperrt"), and after a failed call "Not sure if locked" (de: "Unklar, ob gesperrt"), both with the open lock. The other tabs say "Not sure if locked" also while the call runs. On a phone, the words are "Locking" and "Not sure" (de: "Wird gesperrt", "Unklar"). Without the end times from the server it shows only the word. Not shown before the user has a vault. The menu has: "Stay open" ("Unlock again now" when the total time ends first), "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
 | Lock now | Always visible when the vault is open. A shortcut comes later with a key that no browser and no common password app uses |
-| Notice bar | One line, the most important one of: the vault was not locked; no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; a new vault code or recovery key is not finished; recovery key was used, make a new one |
+| Notice bar | One line, the most important one of: the vault was not locked; "Stay open" failed and the warning is not open; no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; a new vault code or recovery key is not finished; recovery key was used, make a new one |
 | Navigation | Real links in `nav`. The current page has `aria-current="page"`. Questions shows the number of open questions as text |
 | More (phone) | Search, Questions, Sources, Activity, Settings, Admin, Log out |
 | Locked or in set-up | Only links that work: Sources, Activity, Settings, Admin (only with a role), Privacy, Log out, and the button "Unlock". Before the user has a vault, "Set up your vault" is in its place. While the account is deleted, there is no Sources and no "Unlock". On a phone, Admin, Privacy and Log out are in More |
@@ -441,8 +533,9 @@ Phone
 | Page or state | Around the page |
 |---|---|
 | P01 | Only the name of the app. Its footer stands after `main` |
-| P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
-| Any other page as long as nobody knows the user | The same |
+| X7 | Nothing (section 14.7) |
+| P02, P31, X1 to X4, X6, and X5 for the missing shell (section 2.4) | Name of the app, link to P31, language. P02 has it as soon as the user is known, also while the file of the shell is on its way |
+| Any other page as long as nobody knows the user or the file of the shell is on its way | Only the name of the app, without a link or a button. Without a known user, the page can still go to P01 or P03, and a button that goes away during a press does nothing. With a start screen (X1 to X3) or "Page not found": as in the row of P31 |
 | Any other page with `OPEN` | The whole navigation |
 | Any other page with `NO_VAULT`, `SETUP`, `LOCKED` or `CLOSING` | The navigation of the row "Locked or in set-up" |
 
@@ -456,7 +549,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 | State | What the user sees | Rule |
 |---|---|---|
-| **Start** | The frame with the name of the app. After 1 s (T): "The page is loading." with grey shapes and the progress sign (`Skeleton` with a title) | Until `/api/me` or the file of the page is there. A shorter wait shows nothing. After 10 s (T): "This takes longer than normal." |
+| **Start** | The frame with the name of the app. After 1 s (T): "The page is loading." with grey shapes and the progress sign (`Skeleton` with a title) | Until `/api/me`, the file of the shell and the file of the page are there. A shorter wait shows nothing. After 10 s (T): "This takes longer than normal." |
 | **Loading** | Grey shapes in the form of the content (`Skeleton`), after 200 ms (T). `aria-busy` on the region, one announcement "Loading" | Old data stays while new data loads. No full-page spinner |
 | **Empty** | One sentence why it is empty and one button for the next step (`EmptyState`) | "No data" and "no match for the filter" are two different texts |
 | **Error** | `ErrorPanel`: text by code, "Try again", request ID under "Details" | Only the part that failed. Typed input stays |
@@ -473,6 +566,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 - An error, a loss of data or a needed decision is never only a toast.
 - Two dialogs are never open at the same time. A flow with several steps changes the content of one dialog. A second dialog waits until the first one is closed. The one exception is `D-LOCK-WARNING`, because its time does not wait: it opens above another dialog. The dialog below stays as it is, is `inert`, and gets the focus back. All other dialogs wait, also while the warning is open.
 - Create and edit forms open in a `SidePanel` (desktop) or as a full page (phone). They are page parts, not extra fixed dialogs. The focus works as in a dialog, and the rest of the page is `inert` too. A dialog can open over a `SidePanel`.
+- A panel and a dialog fade in, and they go away at once, also while they still fade in. The page never waits for the end of a fade: WebKit on a busy machine sometimes draws no picture for seconds, and then an invisible panel stayed over the page.
 
 ### 6.5 Job and upload states as text
 
@@ -552,7 +646,7 @@ stateDiagram-v2
 | 2 Vault code | "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you." Button "Show my vault code", then the code in 9 groups of 4 (`VaultCodeSheet`) with "Copy the code" and "Copy the user name", and the form with the code to save. "The app shows this code only now. If you leave or reload this page, the code is gone." Beside it: "Do not keep the login password, the one-time codes and this vault code all in the same password app." "No password app? Write the code on paper." | "Show my vault code": `POST /api/vault`, `POST .../methods`; the browser makes the code. "I have saved the code": check `ENROL_METHOD` |
 | 3 Check the code | The code is hidden now, and the field is empty. "Enter the code that you saved." The app never fills the field itself; a password app may do it | "Check the code": check `TEST_METHOD`. "Make a new code": `POST /api/vault` with `restart: true`, then step 2 |
 | 4 Recovery key | What to do with an older vault code (table below). Button "Show my recovery key", then the sheet (below) and "Print". "The app shows this key only now." "Do not take a photo and do not send it by email." | "Show my recovery key": `GET /api/vault`, `POST .../methods` with `replaces` if an older recovery key is there, the browser makes the key, check `ENROL_METHOD`. The page shows the key only after this check: so no paper exists with a key that the vault does not know. "Print": the print function of the browser. "I have the key on paper": `GET /api/vault`, then step 5. If another tab has made a newer key, the page does not ask for the paper of the old one (row "Another tab" below). If the new key replaces an older one, the page says it above the sheet, after the check: "An older paper with a recovery key does not work any more. Do not mix it up with the new one." |
-| 5 Check the key | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" (comes with `QrScanner`; until then there is no button) | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces`. The saved key can be on a paper, so "Show my recovery key" then opens `D-FRESH-CHECK` (`REPLACE_RECOVERY_KEY`) first, also after a reload |
+| 5 Check the key | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" (`QrScanner`, section 5) | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces`. The saved key can be on a paper, so "Show my recovery key" then opens `D-FRESH-CHECK` (`REPLACE_RECOVERY_KEY`) first, also after a reload |
 | 6 Warning | The FR-05 sentence, large. If the key replaced an older one: which paper to keep, and what to do with an older paper (table below). "Where do you keep the paper?" (a hint, nothing is stored). Checkbox "I understand this" | "Open my vault" works only with the tick, else "Tick “I understand this” first." It asks `GET /api/me` again and goes to `/`. Two ways lead to `/` without the tick, because the vault is ready and open: a reload in step 6, and "Make a new key" in step 5 after the service has taken the key and only its answer got lost. A third way out is the logout with "Stop and continue later" |
 
 **Recovery key sheet** (`RecoveryKeySheet`, screen and print):
@@ -568,9 +662,11 @@ This key opens your vault. Keep it where you keep your passport.
 If you lose all keys, the data is gone. We cannot help.
 ```
 
+Below the QR code, on the page and on the paper: "This picture holds your key. Read it only with this app." ("Dieses Bild enthält Ihren Schlüssel. Lesen Sie es nur mit dieser App."). The camera app of a phone finds no address in it and says that it is not usable. The text does not say that no other app can read it: each program that reads QR codes can show the key. The reference design does not have this text.
+
 The print style shows only this sheet, black on white, also in the dark theme. The key number comes from the service (03, section 9). If the service cannot read it (`contentDamaged`), only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
 
-**Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces, hyphens and long dashes are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character.", and in the last field "The check group has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper." Missing characters: "0 characters are missing. The key has 36 characters." Nothing typed: "Enter the recovery key." The fields with the mistake are marked, and the first one gets the focus. The typed text stays until the check starts. Only a vault code goes away at once (rule 2). A pasted text with 32 characters or more begins in the first field.
+**Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces, hyphens and long dashes are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character.", and in the last field "The check group has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper." Missing characters: "0 characters are missing. The key has 36 characters." Nothing typed: "Enter the recovery key." The fields with the mistake are marked, and the first one gets the focus. The typed text stays until the check starts. Only a vault code goes away at once (rule 2). A pasted text with 32 characters or more begins in the first field. A shorter one goes in at the cursor if its group has room for it, else it takes the place of this group and the next ones.
 
 | State | Display |
 |---|---|
@@ -621,7 +717,7 @@ sequenceDiagram
   B->>B: New open period, tell other tabs, go to the return path
 ```
 
-**With the recovery key:** the same page shows "Type the recovery key from your paper." (de: "Geben Sie den Wiederherstellungsschlüssel von Ihrem Papier ein."), `RecoveryKeyInput`, the button "Unlock with the recovery key", "Scan the code" (comes with `QrScanner`; until then there is no button) and "Use the vault code", which goes back. The first field has the focus. The two links are not there while a check runs. The next part comes with the replacement on P23, because until then its steps lead nowhere: after the unlock, one page part (not a dialog) says "You used your recovery key" and offers two steps in this order: 1. replace the vault code, 2. make a new recovery key. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
+**With the recovery key:** the same page shows "Type the recovery key from your paper." (de: "Geben Sie den Wiederherstellungsschlüssel von Ihrem Papier ein."), `RecoveryKeyInput`, the button "Unlock with the recovery key", "Scan the code" (`QrScanner`, section 5) and "Use the vault code", which goes back. The first field has the focus. The two links are not there while a check runs. The next part comes with the replacement on P23, because until then its steps lead nowhere: after the unlock, one page part (not a dialog) says "You used your recovery key" and offers two steps in this order: 1. replace the vault code, 2. make a new recovery key. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
 
 **Data:** `GET /api/jobs` for the waiting count. The page does not read the methods: the service finds the active one of each kind.
 
@@ -690,7 +786,7 @@ Desktop
 
 **Row:** link with the name; type; year; person; issuer; state with icon and word; mark "Possible duplicate"; mark "Part of a scan, pages 1 to 1". Row menu: Open, Change details, Download original, Read again, Delete.
 
-**Selection:** checkboxes, then the bar "0 selected: Ask the analyst, Delete". "Ask the analyst" puts the IDs into the memory store and opens P16. Delete asks once for all and works one by one; the result names each document that was not deleted.
+**Selection:** checkboxes, then the bar "0 selected: Ask the analyst, Delete". "Ask the analyst" puts the IDs into the memory store and opens P16. Delete asks once for all and works one by one; the result names each document that was not deleted. **After each deletion the page works out `last` again** (03, section 6), because the first one can make the second one the last of its scan. If the original goes too and the person was not told so, the page asks before this call: "This is the last document of the scan. The original scan is deleted too." ("Das ist das letzte Dokument des Scans. Der Original-Scan wird auch gelöscht.") When the person chose all documents of a scan, the first question can already say it. The page never deletes more than the person was told.
 
 **Change details (side panel):** name, type, year, person, issuer. Hint at year: "The year that the paper is for, not the date of the scan." "This paper belongs to no year" is a choice of its own. `PATCH /api/documents/{documentId}`.
 
@@ -699,10 +795,10 @@ Desktop
 1. Limits, always visible: "PDF, JPEG, PNG. Max 50 MB and 200 pages per file, 100 files at once." Numbers come from `GET /api/public-config`.
 2. Drop area with the button "Choose files"; on touch devices also "Take a photo" (`accept="image/jpeg,image/png"`, `capture="environment"`) with the hint "One photo is one page. Scan a letter with several pages to one PDF."
 3. One line about AI: "Values are read by (provider) in (country)", or "Without AI consent the app reads only the text. Add consent". The link opens `D-AI-CONSENT` for `READ_UPLOADS`.
-4. File list: name, size, progress, state, one reason if refused, "Remove".
-5. Sum line: "0 of 0 sent. 0 refused." and the time estimate.
+4. File list: name, size, progress, state, one reason if refused, "Remove". A file that the service has stored has "Delete" (de: "Löschen") under its state, in place of "Remove". It opens `D-DELETE` for its upload. The panel has only the ID of the upload, so the dialog first reads from the service what would go. "Cancel", "Remove" and "Delete" are one button that gets other words: when a file is stored while the focus is on "Cancel", the focus stays there. Enter then opens the question and deletes nothing.
+5. Sum line: "0 of 0 sent. 0 not sent." and the time estimate. The reference says "refused"; "not sent" are the words of the row, and they do not sound like a fault of the person.
 
-Checks in the browser before the first request: number of files, size, not empty, first bytes are PDF, JPEG or PNG. A refused file stays in the list with its reason and does not stop the others. HEIC gets its own text: "This is a HEIC photo. Set the camera to JPEG, or send a PDF."
+Checks in the browser before the first request: number of files, size, not empty, first bytes are PDF, JPEG or PNG. A refused file stays in the list with its reason and does not stop the others. HEIC gets its own text: "This is a HEIC photo. Send a PDF or a JPEG." On a device with the button "Take a photo": "This is a HEIC photo. Take the photo with "Take a photo" on this page, or send a PDF or a JPEG." The reference says "Set the camera to JPEG", but not each phone has a setting with this name. An empty file: "This file is empty." With more files than L13 in one choice, none is taken, and the limit stands at the top. A drop without a file, for example of only a folder, takes nothing, and the top says: "Nothing was taken. Only files can be put here, no folders." (de: "Nichts wurde übernommen. Hier sind nur Dateien möglich, keine Ordner.") A folder beside files is left out without a word. If the vault locks while the device still reads the first bytes, none of these files is taken. The codes `file_empty`, `file_heic` and `file_changed` are only of the page.
 
 ```mermaid
 stateDiagram-v2
@@ -725,9 +821,19 @@ stateDiagram-v2
 
 **Time estimate (FR-34):** the rule is in [05](05-documents-and-search.md), section 3.7: measured time per page, and no estimate with fewer than 3 finished jobs. Text: "0 of 0 pages, about 0 min left". Before this: "The time is shown after the first files." If the estimate goes past the end of the session: "Your vault locks at 00:00. About 0 files will wait until you unlock again."
 
-**If the vault locks during an upload:** running files are stopped. The unlock page says "0 files wait to be sent". After the unlock they go on by themselves, if the tab was not loaded again. After a reload: "The upload was stopped. Choose the files again."
+**If the vault locks during an upload:** running files are stopped. The unlock page says "0 files wait to be sent. They go on after the unlock." (de: "0 Dateien warten auf das Senden. Nach dem Entsperren geht es weiter.") For one file: "1 file waits to be sent. It goes on after the unlock." Only the tab that holds the files says it, and it names no file. After the unlock they go on by themselves, if the tab was not loaded again. After a reload: "The upload was stopped. Choose the files again."
 
-**Calls:** `POST /api/documents/query`, `GET /api/uploads`, `POST /api/uploads`, `PUT .../content`, `POST .../read`, `DELETE /api/uploads/{uploadId}`, `GET /api/consents`, `GET /api/ai/providers`.
+**First form of the list (artyomsv/scrivener#276).** The service gives the default order and no filter, no counts and no values yet (part 03, section 10). So the page shows only what works:
+
+- Columns: name, state and upload time. The state is the reading state with the words of section 6.5; a failed reading has its reason only in the in-work line, because only the upload has the code. No type, year, person, issuer or check state, no filter, no sort and no checkbox. The name is no link until P06 exists.
+- 50 rows per page. `page` in the address is the only parameter; a text that is no whole number from 1 on is the first page. The end of the list comes from `total`, never from a short page.
+- In-work line: "In work (0): 0 is read now, 0 wait, 0 failed, 0 need your decision, 0 cannot be read", only with the kinds that are there. `STORED` waits, `READING` is read now, `FAILED` and `BLOCKED` failed, `SPLIT_REVIEW` needs a decision. An upload that is `RECEIVING` is not counted: the upload panel shows it, and the service deletes one without content by itself (L18). The line opens the names and states of these files. A file that waits, that failed, that has a virus or that does not open has the button "Delete" at the end of its row, which opens `D-DELETE` for the upload. A file that is read now, or that waits for a decision, has none here. "Read again" has no path yet.
+- Row menu: "Rename", "Download original" and, below a line, "Delete", which opens `D-DELETE` (section 14.6). A document whose file has a virus (`BLOCKED`) or is still on its way has no "Download original". A document that does not open has only "Delete". "Delete" is missing only if the service did not say `sharesUpload`: then the dialog could not say whether the file goes too, and the page guesses nothing.
+- **Rename (side panel):** one field for the name, 1 to 200 characters. After `version_conflict` the page reads its page of the list again. An upload or a deletion on another device can have moved the document: if it is not there, the page reads the other pages of the list, the nearest one first, until it finds the document. It does not ask for the one document, because that would write `DOCUMENT_OPENED` (part 03, section 10). The form then shows "The name is now "TEST-letter"." (de: "Der Name ist jetzt «TEST-letter».") with "Save again to use your name, or cancel to keep this one." (de: "Speichern Sie noch einmal, um Ihren Namen zu verwenden, oder brechen Sie ab, um diesen zu behalten."), keeps the typed name, and sends the new version only with the next press. So both names are on the page, as in `D-CONFLICT`, which comes with the other fields (E21). If no page of the list has the document, it is gone, and the form says `not_found`. A document that moves a second time during this read can be missed: then the form says `not_found` for a document that exists, and a new press on "Save" reads again. The page reads at most 20 other pages for one document, which are 1,000 documents around the page on the screen: the pages come one after the other, and the service limits the requests of one second (AP14). If the document is on none of them and more pages are left, nobody knows where it is. Then the form says `version_conflict` without the other name and never "gone", and the person closes it and looks in the list.
+- **Download original:** the page reads the file into its memory and saves it with the name of the document and the ending of its type (`.pdf`, `.jpg`, `.png`), if the name does not end with it already. The name is in no address and in no header. The `blob:` address is given back 10 seconds (T) after the press, or at a lock. One original at a time.
+- Empty state: the drop area of the upload panel stands in the page, and the button "Upload documents" is not there. The chosen files open the panel.
+
+**Calls:** `POST /api/documents/query`, `PATCH` and `DELETE /api/documents/{documentId}`, `GET .../content`, `GET /api/uploads`, `GET /api/uploads/{uploadId}`, `POST /api/uploads`, `PUT .../content`, `POST .../read`, `DELETE /api/uploads/{uploadId}`, `GET /api/consents`, `GET /api/ai/providers`.
 
 | State | Display |
 |---|---|
@@ -737,7 +843,16 @@ stateDiagram-v2
 | Waiting | In-work line: "0 files wait. They continue while your vault is open." |
 | Failed | In-work line opens the list with reasons (section 18.2), "Read again", "Delete" |
 | Index is built after the unlock (`service_unavailable`) | "Your documents are being prepared." The page asks again by `Retry-After`. It never shows a list with holes |
-| `vault_full`, `too_many_files` | At the top of the upload panel, with the limit |
+| `vault_full` | The service says this when this one file does not fit; a smaller one can still fit. So nothing calls the vault full. In the row of the file: "This file does not fit into your vault any more." (de: "Diese Datei passt nicht mehr in Ihren Tresor.") At the top of the upload panel: "A file does not fit into your vault any more." (de: "Eine Datei passt nicht mehr in Ihren Tresor.") The service names no number, so the page names none. The general text of the code (section 18) sends the person to delete and export. The app has no export yet, so P05 does not use it until P26 exists |
+| More files than L13 in one choice | At the top of the upload panel, with the limit: "Max 0 files at once. No file was taken." The page checks this itself |
+| `too_many_files` of the service: more than L13 uploads of the user are announced and not finished | In the row of the file: "Too many of your files are still on their way. Choose this file again later." (de: "Zu viele Ihrer Dateien sind noch unterwegs. Wählen Sie diese Datei später noch einmal.") The general text of the code names the limit of one choice, which this file did not break |
+| A file waits for room in the vault (`too_many_requests` with a `Retry-After` of more than 30 seconds, section 3.5) | In the row of the file: "Not sent yet. The storage frees space. The page tries again in about 0 minutes. Keep it open." (de: "Noch nicht gesendet. Der Speicher wird gerade frei. Die Seite versucht es in etwa 0 Minuten wieder. Lassen Sie sie offen.") The minutes are those of the real wait, rounded up: `Retry-After`, or the own pause of the queue (section 3.5) if it is longer. The text names the whole wait and does not count down. The wait can be an hour, and the same answer can come again with a new time. With a shorter `Retry-After` or without one, the row names no time: "Not sent yet. The page tries again by itself. Keep it open." |
+| Document with `contentDamaged` | In place of the name: "This document cannot be read. The other documents are not affected. Contact the operator." (de: "Dieses Dokument ist nicht lesbar. Die anderen Dokumente sind nicht betroffen. Wenden Sie sich an den Betreiber.") Its state is a dash, and its menu has only "Delete" |
+| Only the upload of a document has `contentDamaged` | The document keeps its name. In place of the state: "This file cannot be read. The other files are not affected. Contact the operator." (de: "Diese Datei ist nicht lesbar. Die anderen Dateien sind nicht betroffen. Wenden Sie sich an den Betreiber.") The same text stands for such an upload in the in-work line, which counts it as "cannot be read". The menu of the row has only "Delete": the service changes no document whose upload does not open, but it deletes it |
+| Document or upload with `oldKeyMissing` | It is not damaged. In place of the name: "This document cannot be read now. Nothing was deleted. Contact the operator." (de: "Dieses Dokument kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber.") For the file: "This file cannot be read now. Nothing was deleted. Contact the operator." (de: "Diese Datei kann im Moment nicht gelesen werden. Es wurde nichts gelöscht. Wenden Sie sich an den Betreiber.") The menu of the row has only "Delete", so nobody writes over it. `D-DELETE` warns before the press (section 14.6) |
+| A page of the list without items while `total` is not 0 | "This page of the list has no documents." (de: "Diese Seite der Liste hat keine Dokumente.") with "Load again", and the pager stays. It is not the empty state |
+| The uploads in work cannot be read | In place of the in-work line: "The files in work cannot be shown now." (de: "Die Dateien in Arbeit können im Moment nicht angezeigt werden.") The list stays |
+| An original is on its way, or it did not come | Above the list: "The original is loaded. It is saved when it is complete." (de: "Das Original wird geladen. Es wird gespeichert, sobald es vollständig ist.") After a fault: "The original was not saved." (de: "Das Original wurde nicht gespeichert.") with the text of the code |
 | Error, locked | Common |
 
 **Phone:** cards instead of a table: name, type and year, state. Filters open as a full page with "Show 0 documents". "Upload" is a fixed button above the bottom navigation. **Keyboard:** the table is a real table; the name is a link; the drop area is a button and never the only way.
@@ -812,6 +927,7 @@ The line between the panes can be moved with pointer and keys. Its place is save
 | Blocked | No image, no download. "Virus found." Button "Delete" |
 | All checked | "All values are checked." Button "Next document to check" |
 | Page image missing, or `drawn` of the page is `false` | In the viewer only: "This page cannot be shown." The values work |
+| `unsure` of the page is `true`, and `drawn` is `true` | A notice above the picture: "A part of this page is damaged. A grey box stands in its place. Compare each value of this page with the original." (de: "Ein Teil dieser Seite ist beschädigt. An seiner Stelle steht ein graues Feld. Vergleichen Sie jeden Wert dieser Seite mit dem Original.") Button "Download original". The mock-up does not have this notice. artyomsv/scrivener#405 builds it with the viewer |
 | Locked, error, not found | Common |
 
 **Phone:** the page shows the image and the values one below the other (NFR-65). The image takes max 45% of the height and stays visible while the values scroll. If a value is chosen, the image zooms to its place. The bar with "Check" and "Correct" is at the bottom.
@@ -1186,7 +1302,7 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 
 | Step | Content |
 |---|---|
-| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2, also with both "Copy" buttons and the sentence for a password app that does not ask |
+| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2, also with both "Copy" buttons, the heading "For your password app" and the sentence for a password app that does not ask. The field has no "Show" button |
 | 2 Check | An empty field, as in P02 step 3. "After this check the app makes a new vault key and ends all other sessions. A person who has the old code **and** an old copy of our database can still read what was stored then." |
 | 3 Done | "The new code opens your vault. The old code no longer works. Delete it where you kept it." |
 
@@ -1197,7 +1313,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 | State | Display |
 |---|---|
 | Locked | Kinds and states are shown, labels and the key number are not: "Unlock to see names and change keys." |
-| Loading, error | The heading and the topics stay. Error: "The keys cannot be shown." ("Die Schlüssel können nicht angezeigt werden.") with "Try again". When a later read fails, the list stays, and a notice bar says: "The keys could not be read again. This list can be old." ("Die Schlüssel konnten nicht neu gelesen werden. Diese Liste kann veraltet sein.") with "Try again" |
+| Loading, error | The heading and the topics stay. Error: "The keys cannot be shown." ("Die Schlüssel können nicht angezeigt werden.") with "Try again". When a later read fails, the list stays, and a notice bar says: "The keys could not be read again. This list can be old." ("Die Schlüssel konnten nicht neu gelesen werden. Diese Liste kann veraltet sein.") with "Try again". After a good answer the focus goes to the heading, and after a second failure a screen reader says it again. A saved name also reads an old list again |
 | The content of a key has a form that this build does not know (01, section 5) | `internal_error`, so the display is the one of an error. No key is shown as damaged, and none can get a name |
 | `UNTESTED`, `ENROLLED` | "Not finished" ("Nicht fertig"). Such a key does not open the vault and does not count |
 | Only one key | The same page: "1 key opens your vault now" ("1 Schlüssel öffnet jetzt Ihren Tresor") |
@@ -1240,7 +1356,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 
 ### P27 Account, `/settings/account` (FR-16, needs L)
 
-**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for max 35 days; text at the AI provider by its own rules), "Export first" (link to P26).
+**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for 35 days or more; text at the AI provider by its own rules), "Export first" (link to P26).
 
 ```mermaid
 flowchart TD
@@ -1253,7 +1369,7 @@ The word to type is translated ("LÖSCHEN"). **Calls:** `POST /api/account/delet
 
 | State | Display |
 |---|---|
-| `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". All other pages except those of 2.3 lead here |
+| `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". It asks for no vault code, because the vault is locked. All other pages except those of 2.3 lead here |
 | `CLOSING`, running | "The deletion runs. It cannot be stopped." |
 | `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login&ui_locales=…` with the language of the page (01, section 12.2). The return path brings the user back to this page |
 | Without a vault | Only the way with the new login |
@@ -1287,7 +1403,7 @@ States: `DRAFT` without a file: "File is missing" / no earlier version: "First v
 
 **Content:** what the app stores and where (countries); the true sentences of architecture.md 4.2, word by word, also "They can see technical data ..."; what the running server and an AI provider can read; how long data is kept; your rights and the contact of the operator; what the log holds. A lawyer checks the text before the first invited household. It is a static text in both languages with a version and a date. It works without login and in every app state.
 
-**True today and planned:** a sentence about a function that does not work yet has the mark "Planned". The change that finishes the function also changes the mark in `app/privacy/content.ts`, the version and the date of the text. Until a lawyer has read it, a bar above the text says that it is a draft. Without a value from the operator, the countries and the contact are not invented: the page says that they are missing.
+**True today and planned:** a sentence about a function that does not work yet has the mark "Planned". The change that finishes the function, or that stores a new kind of data, also changes the row in `app/privacy/content.ts`, the version and the date of the text (part 10, section 20). A row is split when only a part of it works. A danger of today never has the mark. Each record of architecture.md 4.9 has a row, or `content.test.ts` has the reason why not. A time that depends on a job of the operator says so, and that the job must end well and not only run. Until a lawyer has read it, a bar above the text says that it is a draft. Without a value from the operator, the countries and the contact are not invented: the page says that they are missing.
 
 ### P32 Not found, `*`
 
@@ -1306,15 +1422,21 @@ Opens 2 minutes (L03) before the nearer end time, in each visible tab.
 | | Idle time ends | Total time ends |
 |---|---|---|
 | Heading | Your vault locks soon | Your session ends soon |
-| Text | "It locks at 00:00, because nothing was done." | "It ends at 00:00, after 60 minutes. For more time, unlock again." |
+| Text | "It locks at 00:00, in 2 minutes, because nothing was done." | "It ends at 00:00, in 2 minutes, because the time of this session is over. A new unlock starts a new session." |
 | If there is unsaved input | "Unsaved input on this page will be lost." | same |
 | Primary | Stay open (`POST /api/vault/activity`) | Unlock again now (check `UNLOCK`) |
 | Second | Lock now | Lock now |
 
-- "Unlock again now" makes a new vault session while the page stays. The server then ends the old one (01, section 10.5). So the user keeps the page and the input. The other tabs get `opened` and stay open too. If it is refused, the old time goes on.
-- Escape closes the dialog and changes no time. The lock state button in the shell then shows the minutes.
-- The time is written as a clock time and as minutes. It is announced at opening and at 1 minute, not every second. Role `alertdialog`.
-- It opens above another dialog too (section 6.4). In the code only this dialog has the property `aboveDialogs` of `AlertDialog`.
+- "Unlock again now" makes a new vault session while the page stays. The server then ends the old one (01, section 10.5). So the user keeps the page and the input. The other tabs get `opened` and stay open too. If it is refused, the old time goes on. If the page locks while the unlock is on its way ("Lock now" or the end time), it stops the call. The service can still finish it. Then a session is left whose cookie no browser has: nobody can use it, and it ends at its idle end.
+- The form for the vault code is the next step of the same dialog, with the heading "Unlock again". The code goes away with the form: at the lock, at Escape and after an error. While the unlock runs, this tab does not poll, sends no activity call, sends no file and does not ask `/api/me` before the end, also when Escape has closed the dialog: a call with the old cookie would say that the vault is locked, and the page would lose its input. A file that is on its way stops at the press of "Unlock" and goes again from its start after the answer, because the service refuses it at the end of its session (01, section 10.5). If the form cannot be loaded, the dialog says it, and the page stays.
+- At the total end there is no "Stay open", because it cannot help. An idle end that is up to 15 s before the total end counts as the total end, in the whole page and also for the reason on P03: the service skips such a small gain (01, section 10.3), so only a new unlock can give more time. The time in the text is the nearer one. The text names no number of minutes: L02 is a value of the operator, and a session can be shorter (next point).
+- A session also ends with the login (01, section 10.3: `docvault.session.login-max`). Then a new unlock gets the same total end. The page knows the end of the login from `loginEndsAt` of `/api/me`, in each tab and also after a new load. If it is not more than 15 s after the total end, the login ends the session. For the total end of such a session the dialog has the heading "Your login ends soon", the text "Your vault locks at 00:00, in 2 minutes, because your login ends then. A new unlock gives no more time. After that, log in again." and only "Lock now", and the lock state button offers no "Unlock again now". The sentence about unsaved input is the same as for the other two ends: a new login loads the page again, so the input is lost. If the login ends later than that, "Unlock again now" gives more time and is offered; the new session then ends with the login, and its warning says so. After a fresh login (01, section 12.2) the page asks for the new end before the warning (section 3.7). **Limit:** after a fresh login in another tab in the last 2 minutes, a warning that is open already still says "A new unlock gives no more time", until the page asks again 5 seconds before the end. It says too little and never too much: the vault locks at the time that it names, and a new load of the page shows the new end at once.
+- After the answer to "Unlock again now" the form step is over, with the ends that the service tells then. The dialog never waits for a later end. If the old end passes before this answer, the dialog closes and the page stays, for 5 seconds at the longest (section 4).
+- "Stay open" that the page itself stops, because a logout or a call for a new session starts, is no fault and says nothing. "Stay open" that fails, or gets no answer in 10 seconds (T): the dialog stays and says: "This page still locks at the old end time, but the vault can stay open until 00:00. Try again." The service can have moved the end before the answer was lost, also before an answer with an error. The time is the same as after a "Lock now" that failed (section 4). The next answer of the service corrects the end time of the page.
+- Escape closes the dialog and changes no time. The lock state button in the shell then shows the minutes. If the end time is still the same at 1 minute, the dialog opens once more.
+- The minutes are those of the service (section 3.7), and the page compares them each second (T), so they are right within 1 second after a sleep. After the end time there is no warning: then nobody knows that the vault is open, and the page locks (section 4).
+- The time is written as a clock time and as minutes. It is announced at opening and at 1 minute, and at no other time. Role `alertdialog`.
+- It opens above another dialog and above a `SidePanel` too (section 6.4). Files that are on their way go on. They are no unsaved input: after a lock they go on with the next unlock. In the code only this dialog has the property `aboveDialogs` of `AlertDialog`.
 - Another tab that extends the time closes the dialog.
 
 ### 14.2 `D-FRESH-CHECK` (FR-18)
@@ -1345,17 +1467,40 @@ States: no document found: "No document fits your question. Add documents by han
 
 ### 14.6 `D-DELETE` (FR-10)
 
-Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and its values are deleted. Backups keep locked copies for max 35 days." The button says "Delete document", not "OK".
+Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and its values are deleted. Backups keep locked copies for 35 days or more." The button says "Delete document", not "OK".
 
 | Case | Extra |
 |---|---|
-| Used in a frozen return (`used_in_frozen_return`) | Second question: "A frozen return uses this document. The frozen copy stays, but the original is gone." Then the same call with `?confirm=frozen` |
+| Changed since the dialog opened (`version_conflict`) | Nothing is deleted. The dialog loads the record again and says what goes now |
+| Already gone (`not_found`), for example after a call that was sent again because its answer got lost | This is no fault: "Already deleted." ("Bereits gelöscht.") |
+| Used in a frozen return (`used_in_frozen_return`) | Second question: "A frozen return uses this document. The frozen copy stays, but the original is gone." Then the same call with `&confirm=frozen` |
 | One document of a split scan | "The original scan stays until its last document is deleted." |
 | Text was sent to an AI provider | "The provider can keep the text for (time)." |
 | Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |
 | Year with `contentDamaged` | "This year cannot be opened. Only the entry of the year and its return are deleted. All documents stay." No year to type, because nobody knows it. The frozen copies as above |
 | Year with `oldKeyMissing` | "This year cannot be read now. The operator can perhaps still save it. If you delete it, nobody can save it any more. Only the entry of the year and its return are deleted. All documents stay." ("Dieses Jahr kann im Moment nicht gelesen werden. Der Betreiber kann es vielleicht noch retten. Wenn Sie es löschen, kann es niemand mehr retten. Es werden nur der Eintrag des Jahres und seine Steuererklärung gelöscht. Alle Dokumente bleiben.") No year to type. The frozen copies as above |
 | Year that is in the list twice | "This year is in the list twice. Only this entry and its return are deleted. All documents stay." Type the year to confirm. The frozen copies as above |
+
+**One document or one upload on P05 (artyomsv/scrivener#279).** The dialog says only what the service said, and the call sends exactly what the dialog says (03, section 6). The page works out nothing: `last` is the opposite of `sharesUpload` of the document, and `documents` is the number of `documentIds` of the upload.
+
+| What goes | The dialog says | The call |
+|---|---|---|
+| A document that has its file alone (`sharesUpload` is false). "The file" is the uploaded original | "The file, its text and its values are deleted. Backups keep locked copies for 35 days or more." (de: "Die Datei, ihr Text und ihre Werte werden gelöscht. Backups behalten gesperrte Kopien 35 Tage oder mehr.") | `last=true` |
+| One document of a scan with others (`sharesUpload` is true) | "The document, its text and its values are deleted. Backups keep locked copies for 35 days or more." and "The original scan stays until its last document is deleted." (de: "Der Original-Scan bleibt, bis sein letztes Dokument gelöscht ist.") | `last=false` |
+| An upload without a document | "The file is deleted. It never became a document. Backups keep locked copies for 35 days or more." (de: "Die Datei wird gelöscht. Sie ist nie ein Dokument geworden. …") The button says "Delete file" | `documents=0` |
+| An upload with documents | "The file and its 2 documents are deleted, with their texts and their values. Backups keep locked copies for 35 days or more." For one: "The file and its document are deleted, with its text and its values." The button says "Delete file and 2 documents" | `documents=2` |
+| A record with `oldKeyMissing` | Before the text: "This cannot be read now. The operator can perhaps still save it. If you delete it, nobody can save it any more." (de: "Das kann im Moment nicht gelesen werden. Der Betreiber kann es vielleicht noch retten. Wenn Sie es löschen, kann es niemand mehr retten.") | as above |
+| A record that does not open | The heading is "Delete this document?" or "Delete this file?". For a damaged one, first: "This cannot be read, so nobody knows its name." (de: "Das ist nicht lesbar, deshalb kennt niemand seinen Namen.") | as above |
+
+- **After `version_conflict`** the dialog reads again: a document from the list (as the rename form of P05, so the access log gets no line), an upload from the list of uploads and, if it is not there, alone. It says "This was changed in another window or on another device. Nothing was deleted." with "Read what is deleted now, and decide again.", shows the new state with the first focus on the heading again, and sends only after a new press. If the scan stayed before and goes now, it adds: "This is the last document of the scan. The original scan is deleted too." If the read does not find the document, the dialog says so with the text of the code and has no button that deletes. It never says "Already deleted" then, because the list can miss a document that moves (P05).
+- **After `not_found`** of the deletion, or of the read of an upload: the dialog closes with "Already deleted.", and the page goes on as after a deletion.
+- **After a deletion** the row leaves the list at once, the list and the uploads in work are read again, and a toast says "TEST-letter is deleted." (de: "TEST-letter ist gelöscht."), without a name "The document is deleted." or "The file is deleted.". The focus goes to the heading above the list, which says how many documents are left; without a list to the heading of the page; in the upload panel to the list of the files.
+- **The dialog closes 700 ms after the press at the earliest**, also when the answer comes sooner. So the second press of a double click ends in the dialog. On the page behind it, this press would take the focus from the heading or press a button there. The row is gone before that, in the list, in the uploads in work and in the upload panel, and the button that deletes stays busy. A lock or another login in this time closes the dialog without a toast. "Back" of the browser closes it too, and the toast still comes on the next page.
+- **Another fault** stays in the dialog with the text of its code and "You can try again. If it is deleted already, the app says so.". If the dialog could not read what would go, it says "The app could not read what would be deleted, so it deletes nothing." and has only "Cancel".
+- **The button that deletes waits.** It takes a press only when the question stands there for 700 ms, and a press that began before counts as none. So the second tap of a double tap on "Delete" deletes nothing, and neither does a press that was on its way to another button. It is off until then, with the text of the question as its reason. The wait starts again with each new text: the answer of the first read, the new question after `version_conflict`, and a fault. It starts again too when the lock warning above the question closes: "Stay open" can stand at the same place.
+- **The buttons keep their places.** While the dialog of the upload panel reads what would go, it shows "The app reads what would be deleted." (de: "Die App liest, was gelöscht würde."), and the button that deletes stands there already, off. The place has the width of its longest usual words. So it never comes to the place where "Cancel" was.
+- One press sends one call. Before the press, "Cancel" and Escape close the dialog and send nothing. A click outside does nothing. **While the deletion is on its way** (max 10 seconds) they do not close it, because it would look cancelled: the dialog says "The deletion was sent, and the answer is not here yet. Please wait." (de: "Die Löschung wurde gesendet, und die Antwort ist noch nicht da. Bitte warten Sie."), and a fault is told in it. After a refusal nothing is on its way, and "Cancel" works again while the dialog reads. A lock, a logout and another login close the dialog at any time and take its name away (section 4).
+- **Not built yet:** the second question for a frozen return, because no return can be frozen (E29): `used_in_frozen_return` shows its text, and `confirm=frozen` is never sent. The line about the AI provider, because the service does not say what was sent (E20). The deletion of several documents, because the list has no selection. The deletion of a year (P09).
 
 ### 14.7 Error screens
 
@@ -1367,12 +1512,15 @@ They have no own path. They replace the page and never show content.
 | X2 | `service_unavailable` at the start of the app. Later it is an error of the part that asked | "The service is not ready. Your data is not lost." Count down of `Retry-After`, Try again |
 | X3 | `login_service_unavailable` | "The login service does not answer." Try again |
 | X4 | Error in the program | "Something went wrong in this page." Load again, Lock now, Details (page ID, request ID, version) |
-| X5 | New version, old files are gone | "A new version is available." Load again |
+| X5 | New version, old files are gone | "A new version is available." Load again. When the missing file is the one of the shell, or it did not come in 30 s (section 2.4), also Lock now |
 | X6 | Browser without the needed functions (WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
+| X7 | The first files of the app do not come, or its program fails before the first page | In both languages: "The app does not load. Check your connection and load the page again. Your documents are not affected." (de: "Die App lädt nicht. Prüfen Sie Ihre Verbindung und laden Sie die Seite neu. Ihre Dokumente sind nicht betroffen.") One button "Load again" (de: "Neu laden") |
+
+X7 stands in `index.html` and not in the text files, because they can be what is missing. The app shows it at once when its first text file fails. CSS alone shows it 10 seconds (T) after the start, so it also comes when a file hangs, when the first script is missing or when the program fails before the first page. After such a fault of the program, "Check your connection" does not name the cause, because X7 has one text for all cases. "Load again" is right in both cases. The button is a link to the same page, so it needs no script. If the file comes late, the app takes the place of X7. The name of the tab is "Start" (the same word in both languages) until the app or the text of X7 gives its own one. Without the first script, or when the program fails before it asks for its texts, it stays. X7 has no header, because nothing knows the name of the app then. Two files are needed before anything can be on the page: while `theme.js` or the CSS file hangs, the page stays empty. When the CSS file answers with an error, X7 can show at once and without its look, because only the CSS hides it.
 
 `web` answers errors of its own with the same format or without a JSON body. Then the status gives the code: 413 `file_too_large`, 429 `too_many_requests`, 502, 503 and 504 `service_unavailable` (X2), all others `internal_error`.
 
-The pause of X1 is 5, 10, 20, 40 and then 60 seconds (T). X2 waits for the longer one of this pause and `Retry-After`. When the service is back, X1 and X2 go away with the next try, without a new load of the page. So this normally needs one pause: after a short fault some seconds, after a long one up to 60 seconds. It can need one more, because a try in the first 3 seconds after the return can still get 502 (09, section 9). A longer `Retry-After` makes the pause longer. Who does not want to wait uses "Try again". An error of the program that comes before the first page has no screen: without the texts there is nothing to show. Unknown `/api` paths must never answer with `index.html` (see 09).
+The pause of X1 is 5, 10, 20, 40 and then 60 seconds (T). X2 waits for the longer one of this pause and `Retry-After`. When the service is back, X1 and X2 go away with the next try, without a new load of the page. So this normally needs one pause: after a short fault some seconds, after a long one up to 60 seconds. It can need one more, because a try in the first 3 seconds after the return can still get 502 (09, section 9). A longer `Retry-After` makes the pause longer. Who does not want to wait uses "Try again". An error of the program that comes before the first page shows X7 after its 10 seconds, because the app never takes its place. Unknown `/api` paths must never answer with `index.html` (see 09).
 
 ---
 
@@ -1389,7 +1537,7 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `Link`, `ExternalLink` | | |
 | `TextField`, `TextArea`, `SearchField` | error, hint, counter; only to read, off | Label always visible, never only a placeholder. A text over the limit stays in the field, and the counter shows it |
 | `GroupField` | error, off | One of the 9 fields for a recovery key. Uncontrolled like `SecretField` |
-| `SecretField` | shown, hidden; error, hint, off, only to read | For the vault code. Uncontrolled: its owner reads and empties it. Has the button "Show" |
+| `SecretField` | shown, hidden; error, hint, off, only to read | For the vault code. Uncontrolled: its owner reads and empties it. Has the button "Show", but not for a new code |
 | `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
 | `DateField`, `YearField` | | Typed input first, calendar second |
 | `Select`, `ComboBox`, `MultiSelect` | error, hint, off | `ComboBox`: free text with suggestions. `MultiSelect`: a filter, its button shows the label and the number of chosen values. `Select` and `MultiSelect` are buttons, which have no `aria-invalid`: the error is in their description |
@@ -1439,11 +1587,11 @@ No form library. A small hook `useRecordForm` does the same for each form. It is
 
 1. Start values from the record and its `version`. It knows if the input differs ("unsaved").
 2. Checks in the browser: needed, length (L23), format, limits. Limits come from `GET /api/public-config`. The server is still the judge.
-3. Errors show after leaving a field or at submit, not while typing. If a press on another part takes the focus out of the field, the error comes after the press: else it moves a button away under the pointer, and the press does nothing. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
+3. Errors show after leaving a field or at submit, not while typing. If a press on another part takes the focus out of the field, the error comes after the press: else it moves a button away under the pointer, and the press does nothing. The check then looks at the newest value. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
 4. After a refused submit: a summary at the top with links to the fields gets the focus. The typed input stays.
 5. `invalid_field` from the server goes to the field by `fields[].name`. An unknown name goes to the summary. If no field is marked, the summary says "The server refused an entry."
 6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key. After a refused or lost call the key stays the same, and after a good answer the form has a new one.
-7. Leaving with unsaved input asks: "Leave without saving?" For a reload or a closed tab, the browser asks with its own words. A lock does not ask. While the form is saved, the way out waits for the answer: after a good one it goes on without a question, and after a refused one it asks.
+7. Leaving with unsaved input asks: "Leave without saving?" This counts for each way to another page: a button of the form, a link, and "Back" of the browser. A jump of the app itself does not ask, for example at the end of a login. For a reload or a closed tab, the browser asks with its own words. A lock does not ask. Another jump ends the way that asks or waits, also a link to the page that is open. While the form is saved, the way out waits for the answer, and the form says "This is saved first. Then you go on." ("Zuerst wird gespeichert. Danach geht es weiter."). After a good answer it goes on without a question, and after a refused one it asks. A save has the time limit of "Lock now" (section 4), 10 seconds (T); then the form says that the server cannot be reached.
 
 There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5). Each text field, search field, text area and combo box has `spellcheck="false"`, because the spell check of some browsers sends the typed text to the vendor of the browser.
 
@@ -1454,8 +1602,9 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 ## 17. Languages and formats
 
 - **Library:** Lingui 6, messages compiled at build time. It passes the CSP without `eval` (spike 1 and `ci/component-page.sh`). Second choice: i18next.
-- **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys. The folders `en` and `de` beside them hold the texts that come with their page: `unlockTexts.po`, `setupTexts.po` and `settingsTexts.po`. A page and its texts load together, and a change of the language loads them again. A test finds a key that is used without its texts. Pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
+- **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys. The folders `en` and `de` beside them hold the texts that come with their page: `unlockTexts.po`, `setupTexts.po`, `settingsTexts.po` and `documentsTexts.po`. A page and its texts load together, and a change of the language loads them again. A test finds a key that is used without its texts. Pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
+- **The texts of the other language do not come:** at once after a fault, or 10 s (T) after the press, the page says it in both languages: "The page cannot change the language now. Try it again." (de: "Die Seite kann die Sprache jetzt nicht wechseln. Versuchen Sie es noch einmal."). The text stands below the language buttons, in the header or in the footer. In the header the buttons do not move, so that a second press meets the same one. A screen reader hears each sentence in its language. When the person has gone to another page with these buttons before the 10 s end, that page shows the text. On a page without them, for example after a login, nobody says it, and no later page shows it. A message "preferences" of another tab does not end a press that still waits: it can be about the theme only. The page stays usable, keeps its language and stores no choice, else the next start would wait for the same texts. Texts that come later change nothing. The next press tries again with a second copy of the texts, because Chromium keeps a failed import. This is also so when two presses waited for the same copy. When both copies failed there, only a new load of the page helps. This text and X7 (section 14.7) are never there together: X7 stands only as long as the app shows no page, and the buttons are a part of a page.
 - **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `list.*` (tables and lists), `unit.*`.
 - **CI fails** if a key is missing in one language, if a code of README 10.3, 11.1, 11.2 or 18 has no text, or if a component has a fixed text.
 - **German:** Swiss spelling without `ß`, polite form "Sie", gender-neutral words where they are short. **English:** British spelling, simple words.
@@ -1548,6 +1697,9 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `year_not_supported` | The app cannot prepare a return for this year. | P09, P12 |
 | `vault_locked` | Your vault is locked. | P03 |
 | `too_many_requests` | Too many tries. Wait 0 minutes. Without `Retry-After`: Too many tries. Wait some minutes. | Part |
+| `vault_full` on P05, until delete and export exist | This file does not fit into your vault any more. At the top of the panel: A file does not fit into your vault any more. (page P05) | Upload |
+| `too_many_files` of the service on P05 | Too many of your files are still on their way. Choose this file again later. (page P05) | Upload |
+| `too_many_requests` for the content of an upload | The reason is room in the vault, not the number of tries. The row of the file has its own text (page P05) | Upload |
 | `ai_limit_reached` | The monthly AI limit is reached. | P16, P25 |
 | `vault_capacity_reached` | Too many vaults are open at the moment. Try again in a few minutes. | P03 |
 | `service_unavailable` | The service is not ready. Your data is not lost. | Part, X2 |
@@ -1560,7 +1712,7 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `virus_found` | A virus was found. The file can only be deleted. | Delete |
 | `signatures_too_old` | The virus scan is not ready. The app tries again by itself. | - |
 | `file_type_refused` | The content is not PDF, JPEG or PNG. | Delete |
-| `file_has_password` | The PDF has a password. Save it without a password and send it again. | Upload |
+| `file_has_password` | The PDF, or a file inside it, has a password or is locked against changes. Save it as a new PDF without this lock and send the new file. | Upload |
 | `file_damaged` | The file cannot be read. Try to open it on your computer. | Download original |
 | `too_many_pages` | The file has more than 200 pages. Cut it into smaller files. | Upload |
 | `page_too_large` | One page is too large. Scan it with a smaller size. | Upload |
@@ -1575,6 +1727,7 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `answer_invalid`, `answer_truncated` | The answer of the AI was not usable. | Try again |
 | `agent_step_limit` | The question needs too many steps. Ask a smaller question. | Ask again |
 | `job_timeout` | The work took longer than 30 minutes. | Try again |
+| `cancelled` | The reading was stopped. The original is safe. | Read again |
 | `isolation_not_proven`, `second_key_refused` | The app stopped the work for safety. The operator is informed. | - |
 | all others | A technical error. The original is safe. | Try again |
 
@@ -1622,7 +1775,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 
 | Item | Budget |
 |---|---|
-| `start` chunk with one language, compressed JavaScript | 200 kB. 187 kB on 26.12.2026, after the texts of `setup` and `unlock` left it (196 kB before) |
+| `start` chunk with one language, compressed JavaScript | 200 kB. 165 kB on 31.12.2026, after the shell of a logged-in person left it (199 kB before) |
 | Each other chunk, compressed | 60 kB; `setup` 80 kB because of the QR code |
 | All CSS, compressed | 40 kB |
 | Fonts | max 3 files, 150 kB, from our origin: Archivo (Latin with the width axis, more Latin letters without it) and Martian Mono (Latin) |
@@ -1637,7 +1790,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 | Page cleared after a lock | 1 s |
 | Polling | max 1 request per 3 s, 0 in a hidden tab |
 
-CI fails if a chunk is over its budget: `ui/scripts/checkBudgets.ts` reads each production build (T-PER-07). It counts with the gzip level of `web/nginx.conf`. The start is `theme.js`, the first module, all modules that it imports at once, and the larger of the two languages. The script also refuses a source map and a file without a hash in its name, except `index.html`, `theme.js` and the licence texts. The other numbers are measured in part 10 and reported, not guessed.
+CI fails if a chunk is over its budget: `ui/scripts/checkBudgets.ts` reads each production build (T-PER-07). It counts with the gzip level of `web/nginx.conf`. The start is `theme.js`, the first module, all modules that it imports at once, and the larger of the two languages. The script also refuses a source map and a file without a hash in its name, except `index.html`, `theme.js` and the licence texts. The build also prints how much each library and each folder of ours needs in the start, so a person sees early what fills it (`ui/scripts/startParts.ts`). These numbers are only a help: each part is compressed alone. The other numbers are measured in part 10 and reported, not guessed.
 
 ---
 
@@ -1721,7 +1874,7 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
 | Spike 1: filling by other password apps, in Firefox and on Android. No result yet ([record](../spikes/spike-1-vault-code.md)) | Pasting and typing always work. The page names no password app |
 | React Aria and the CSP: lists and dialogs in Safari on an iPhone. Lingui and the components on the component page have no report in Chromium | Slice 2 |
-| QR code: uqr 0.1.3 draws it and passes the CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). Open: the library that reads it, and the test with paper and a real camera. No browser in CI reads a code without a library | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
+| QR code: uqr 0.1.3 draws it and passes the CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). qr 0.7.2 reads it, in CI only from a drawn picture. Open: a real camera, real paper, glare and dim light. A report about the library names the last two as its weak points | Typing the key always works. The owner tests it with paper on a phone and a laptop |
 | HEIC photos | Refused with help text |
 | Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |
 | The vault can lock while the user types in ZHprivateTax, because this is no activity for the app | Warning, and return to the same field |

@@ -3,6 +3,7 @@ package docvault.service.document;
 import static docvault.service.document.UploadCall.answer;
 import static docvault.service.document.UploadCall.assertRefused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
@@ -23,6 +24,7 @@ import jakarta.inject.Inject;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -110,6 +112,26 @@ class SlowContentTest {
         assertEquals("v2, 1, CANCELLED+PLANNED, DELETE_PENDING+STORED", state(id));
     }
 
+    /** It takes longer than the wait after a refused body, which must not end a good one. */
+    @Test
+    void aSlowContentIsStoredAndKeepsItsAnswer() throws Exception {
+        String id = browser.announced(SIZE);
+        byte[] content = pdf(SIZE);
+
+        try (SlowUpload slow = new SlowUpload(browser, id, SIZE, Arrays.copyOf(content, PART))) {
+            SlowUpload.waitUntilStarted(1);
+            Thread.sleep(Duration.ofSeconds(3));
+            slow.send(Arrays.copyOfRange(content, PART, SIZE));
+
+            String text = slow.firstAnswer();
+            assertTrue(text.startsWith("HTTP/1.1 200 "), text);
+            assertTrue(text.contains("\"readingState\":\"STORED\""), text);
+            assertFalse(text.toLowerCase(Locale.ROOT).contains("connection: close"), text);
+        }
+
+        assertEquals("v2, 1, CANCELLED, STORED", state(id));
+    }
+
     /** All bytes come, but the last ones too late. */
     @Test
     void aBodyThatNeedsMoreThan15MinutesIsGivenUp() throws Exception {
@@ -128,7 +150,7 @@ class SlowContentTest {
 
     private static void assertRefusal(String status, String code, SlowUpload upload)
             throws IOException {
-        String text = upload.refusal();
+        String text = upload.firstAnswer();
         assertTrue(text.startsWith("HTTP/1.1 " + status + " "), text);
         assertTrue(text.contains("\"code\":\"" + code + "\""), text);
     }

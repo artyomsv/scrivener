@@ -4,9 +4,14 @@
 # the image "web", a page that does not start and an inline script, must make the set red. And a red test
 # with a login must leave no secret in the reports; with the trace switched on, the guard must find one.
 #
-#   ci/browser-set.sh [--start] <new folder>
+#   ci/browser-set.sh [--start | --open-vaults] [--part <number>] <new folder>
 #
 # --start ends when the stack runs. It starts no browser.
+# --part runs only the tests of this part, see ci/browser-set.mjs. Part 1 also runs the planted faults and the
+# tests with @serial, and part 2 the 12 red tests of --open-vaults. Without this word all of it runs here, as in
+# the full run. The new folder gets "ran" with the reports for the comparison of the parts.
+# --open-vaults also runs 12 red tests with a vault. They must not fill the service; when they keep their
+# vaults, only 8 of them get one. In the full run, and when a file of this proof changes (ci/changes.paths).
 # The new folder keeps the secrets of the stack in deploy/local/secrets, for ci/report-guard.sh and
 # ci/repeat-browser-tests.sh. The stack still runs at the end. To stop it:
 #   docker compose --project-name docvault-e2e down --volumes
@@ -18,15 +23,23 @@ cd "$(dirname "$0")/.."
 
 export NO_COLOR=1
 only_start=no
-if [[ ${1:-} == --start ]]; then
-  only_start=yes
-  shift
+open_vaults=no
+part=""
+case ${1:-} in
+  --start) only_start=yes ;;
+  --open-vaults) open_vaults=yes ;;
+esac
+if [[ $only_start$open_vaults != nono ]]; then shift; fi
+if [[ ${1:-} == --part && $# -ge 2 ]]; then
+  part=${2:-none}
+  shift 2
 fi
-[[ $# -eq 1 ]] || {
-  echo "usage: $0 [--start] <new folder>" >&2
+[[ $# -eq 1 && $1 != --* && $part =~ ^[12]?$ ]] || {
+  echo "usage: $0 [--start | --open-vaults] [--part <1 or 2>] <new folder>" >&2
   exit 2
 }
 mkdir -p "$1"
+ran=$(realpath -- "$1")/ran
 local=$(realpath -- "$1")/deploy/local
 ca=$local/secrets/tls/ca.crt
 work=$(mktemp -d)
@@ -85,6 +98,15 @@ browser_set() { # word for Playwright...
   ci/browser-tests.sh "$ca" --project pr --reporter list "$@"
 }
 
+# For ci/browser-set.mjs. A report can hold a text of a page, so it is never uploaded.
+reported() { # name of the report, word for Playwright...
+  local report=$ran/$1.json
+  shift
+  PLAYWRIGHT_JSON_OUTPUT_FILE=$report ci/browser-tests.sh "$ca" "$@"
+}
+
+has_part() { [[ -z $part || $part == "$1" ]]; }
+
 plant() { # title, sed command for the start page, text that the log must have
   local code=0
   sed "$2" "$work/index.html" >"$work/context/index.html"
@@ -110,11 +132,14 @@ red_login() { # title. A test in the copy that logs in and then fails. Its log i
   fi
 }
 
+copy_tests() {
+  mkdir "$copy"
+  cp -R ci e2e "$copy/"
+}
+
 # Part 11, section 7.8. The secrets folder also holds the values of the users (ci/browser-tests.sh).
 test_login_reports() {
   local code=0 fixture=$copy/e2e/fixtures/login.ts
-  mkdir "$copy"
-  cp -R ci e2e "$copy/"
   cat >"$copy/e2e/tests/login/TestPlanted.spec.ts" <<'TS'
 import { expect, test } from "../../fixtures/login.ts";
 test("TEST red after the login", { tag: "@pr" }, async ({ page, signedIn }) => {
@@ -139,6 +164,80 @@ TS
   echo "ok   planted fault: a trace of a login"
 }
 
+red_vaults() { # number. Starts so many tests that open a vault and then fail. Prints how many had an open vault
+  "$copy/ci/browser-tests.sh" "$ca" --project pr --reporter list --repeat-each "$1" --workers 4 \
+    tests/setup/TestPlanted >"$work/log" 2>&1 || true
+  grep -cF 'Received: "SETUP"' "$work/log" || true
+}
+
+# Each test ends its vault, also a red one (part 11, section 7.3). The service holds only 8 (L61), so without
+# this only 8 of 12 tests get a place. The page of each red test shows a new recovery key: no log and no report
+# holds it (part 11, section 7.8).
+test_open_vaults() {
+  local count code=0 fixture=$copy/e2e/fixtures/vaultUser.ts login=$copy/e2e/fixtures/login.ts start=$SECONDS
+  local reports=$copy/e2e/test-results
+  cp e2e/fixtures/login.ts "$login"
+  cat >"$copy/e2e/tests/setup/TestPlanted.spec.ts" <<'TS'
+import { me, signIn } from "../../fixtures/login.ts";
+import { expect, test } from "../../fixtures/vaultUser.ts";
+import { keySheet, newCodeField, press, showCode, stepHeading } from "./setup.ts";
+test("TEST red with an open vault", { tag: "@pr" }, async ({ page, makeUser, vaultCode }) => {
+  await signIn(page, await makeUser("is set up"));
+  await showCode(page);
+  await vaultCode.readFrom(newCodeField(page));
+  await press(page, "I have saved the code");
+  await expect(stepHeading(page, "Enter the code that you saved")).toBeFocused();
+  await vaultCode.enter(page.getByLabel("Vault code", { exact: true }), "password app");
+  // The service opens the vault when the code passes its test. A service without a free place refuses it.
+  await press(page, "Check the code");
+  await expect(stepHeading(page, "Your recovery key opens the vault if the code is lost")).toBeFocused();
+  await press(page, "Show my recovery key");
+  await expect(keySheet(page)).toBeVisible();
+  await expect.soft(keySheet(page)).toHaveText("TEST-nobody", { timeout: 1000 });
+  expect((await me(page)).appState).toBe("TEST-nobody");
+});
+TS
+  count=$(red_vaults 12)
+  if [[ $count -ne 12 ]]; then
+    cat "$work/log"
+    fail "12 red tests with an open vault: only $count got one"
+  fi
+  echo "ok   12 red tests, 4 at the same time, each get an open vault"
+
+  node ci/code-in-log.mjs "$work/log" || fail "the log of a red test with a vault holds a code"
+  # Else the page showed no key, and the search says nothing.
+  grep -qF '(a vault code)' "$work/log" || fail "no red test with a vault had a key on its page"
+  ci/report-guard.sh "$reports" "$local/secrets" || fail "the reports of a red test with a vault hold a secret"
+  [[ -z $(find "$reports" -name '*.zip' -o -name '*.png') ]] ||
+    fail "a red test with a vault has a trace or a picture"
+  echo "ok   the log and the reports of a red test with a vault hold no vault code and no recovery key"
+
+  sed -i 's/^  trace: "off",$/  trace: "on",/' "$login"
+  ! cmp -s "$login" e2e/fixtures/login.ts || fail "the sed command changed nothing in login.ts"
+  count=$(red_vaults 1)
+  ci/report-guard.sh "$reports" "$local/secrets" >"$work/guard" 2>&1 || code=$?
+  if [[ $count -ne 1 || $code -ne 1 ]] || ! grep -q 'trace\.zip:.*\.trace: a vault code' "$work/guard"; then
+    cat "$work/guard"
+    fail "planted fault: a trace of a test with a vault: exit code $code, or another reason"
+  fi
+  echo "ok   planted fault: a trace of a test with a vault"
+  cp e2e/fixtures/login.ts "$login"
+
+  sed -i '/page.goto("\/api\/auth\/logout")/d' "$fixture"
+  ! cmp -s "$fixture" e2e/fixtures/vaultUser.ts || fail "the sed command changed nothing in vaultUser.ts"
+  count=$(red_vaults 12)
+  if [[ $count -ne 8 ]]; then
+    cat "$work/log"
+    fail "planted fault: a red test keeps its vault: $count of 12 tests got one, and not 8"
+  fi
+  echo "ok   planted fault: a red test keeps its vault"
+  # These 8 vaults would take the place of the next tests.
+  docker compose restart vault-service >/dev/null 2>&1 || fail "vault-service does not start again"
+  start --no-deps vault-service
+  proof_seconds=$((SECONDS - start))
+  echo "ok   all of it took $proof_seconds s"
+}
+
 mkdir "$work/context"
 echo 'services: { web: { image: "test-web:local" } }' >"$work/image.yml"
 docker run --rm --network none --entrypoint cat web:local /srv/ui/index.html >"$work/index.html"
@@ -152,12 +251,28 @@ export COMPOSE_FILE=$local/compose.yml:$local/compose.e2e.yml
 start
 echo "ok   the stack is ready after $SECONDS s"
 if [[ $only_start == yes ]]; then exit; fi
-plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('heading', { level: 1 })"
-plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
-start --no-deps web
-test_login_reports
+copy_tests
+if has_part 1; then
+  plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('heading', { level: 1 })"
+  plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
+  start --no-deps web
+  test_login_reports
+fi
+# It runs only sometimes, so its time does not count for the limit of a part.
+proof_seconds=0
+if [[ $open_vaults == yes ]] && has_part 2; then test_open_vaults; fi
+patterns=()
+if [[ -n $part ]]; then
+  list=$(node ci/browser-set.mjs files "$part") || fail "part $part has no tests"
+  mapfile -t patterns <<<"$list"
+fi
+mkdir "$ran"
+reported all --project pr --project serial --list --reporter json || fail "Playwright cannot list the tests"
 # It pauses Keycloak, so it runs alone (part 11, section 7.3).
-ci/browser-tests.sh "$ca" --project serial --reporter list || fail "a browser test that runs alone is red"
+if has_part 1; then
+  reported serial --project serial --reporter list,json || fail "a browser test that runs alone is red"
+fi
 # At the end, because each run deletes the pictures and reports of the one before.
-browser_set || fail "a browser test is red"
+reported pr --project pr --reporter list,json ${patterns[@]+"${patterns[@]}"} || fail "a browser test is red"
 echo "ok   the browser tests are green, $SECONDS s for all"
+node ci/browser-set.mjs time "$ran" "$((SECONDS - proof_seconds))" ${part:+"$part"}

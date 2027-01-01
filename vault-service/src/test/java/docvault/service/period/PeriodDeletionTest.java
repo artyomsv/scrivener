@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.crypto.ContentPart;
 import docvault.service.db.Binder;
+import docvault.service.db.Orphans;
 import docvault.service.db.Tx;
 import docvault.service.period.dao.FilingDao;
 import docvault.service.period.dao.PeriodDao;
@@ -64,7 +65,7 @@ class PeriodDeletionTest {
     }
 
     @Test
-    void theKeysOfThePeriodItsReturnAndItsCopiesGo() {
+    void theKeysOfThePeriodItsReturnAndItsCopiesGo() throws Exception {
         String user = vaults.add();
         PeriodId id = vaults.with(user, PeriodDeletionTest::addWithAReturn);
         vaults.with(user, PeriodDeletionTest::addWithAReturn);
@@ -75,6 +76,7 @@ class PeriodDeletionTest {
         assertTrue(delete(user, id));
 
         assertEquals("1 1 2 4", counts(user));
+        assertEquals(List.of(), Orphans.in(sql -> vaults.asUser(user, tx -> Orphans.ask(tx, sql))));
         assertFalse(delete(user, id));
         assertEquals("1 1 2 4", counts(user));
     }

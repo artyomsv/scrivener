@@ -156,6 +156,7 @@ start_database() {
     echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/db_$role"
   done
   echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/oidc_web"
+  echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/oidc_accounts"
   echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/s3_app"
   chmod 644 "$work/secrets/"*
   network=$(docker network create "test-images-$$")
@@ -261,6 +262,8 @@ test_start() {
     --env DOCVAULT_BRAND_NAME=TEST-app
     --env DOCVAULT_LOGIN_URL=https://localhost:1/realms/TEST-realm --env DOCVAULT_LOGIN_CA=/tls/server.crt
     --env DOCVAULT_LOGIN_SECRET_FILE=/run/secrets/oidc_web --volume "$work/secrets/oidc_web:/run/secrets/oidc_web:ro"
+    --env DOCVAULT_ACCOUNTS_SECRET_FILE=/run/secrets/oidc_accounts
+    --volume "$work/secrets/oidc_accounts:/run/secrets/oidc_accounts:ro"
     --env DOCVAULT_STORAGE_ENDPOINT=https://localhost:1 --env DOCVAULT_STORAGE_REGION=us-east-1
     --env DOCVAULT_STORAGE_CA=/tls/server.crt --env DOCVAULT_STORAGE_KEY_ID=TEST-app
     --env DOCVAULT_STORAGE_SECRET_FILE=/run/secrets/s3_app --volume "$work/secrets/s3_app:/run/secrets/s3_app:ro"
@@ -289,8 +292,8 @@ test_start() {
 
 # The age key is only for this test. Without a network, psql and rclone can only show their version.
 test_ops_tools() {
-  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/backup.sh 755 0:0 /ops/backup-keep.sh 755 0:0 /ops/db-init.sh 755 0:0 /ops/dump-stream.sh 755 0:0 /ops/log-clean.sh 644 0:0 /ops/after-restore.sql 644 0:0 /ops/realm-docvault.json" \
-    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/backup.sh /ops/backup-keep.sh /ops/db-init.sh /ops/dump-stream.sh /ops/log-clean.sh /ops/after-restore.sql /ops/realm-docvault.json | xargs)"
+  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/backup.sh 755 0:0 /ops/backup-keep.sh 755 0:0 /ops/backup-stop.sh 755 0:0 /ops/db-init.sh 755 0:0 /ops/dump-stream.sh 755 0:0 /ops/log-clean.sh 644 0:0 /ops/after-restore.sql 644 0:0 /ops/realm-docvault.json" \
+    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/backup.sh /ops/backup-keep.sh /ops/backup-stop.sh /ops/db-init.sh /ops/dump-stream.sh /ops/log-clean.sh /ops/after-restore.sql /ops/realm-docvault.json | xargs)"
   same "ops-tools: with a read-only root and any user, its tools work" "PostgreSQL) 18 PostgreSQL) 18 rclone v1 TEST-text" \
     "$(docker run --rm --network none --read-only --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid --cap-drop ALL \
       --security-opt no-new-privileges --user 12345:12345 ops-tools:local bash -euc '
@@ -298,6 +301,17 @@ test_ops_tools() {
         rclone version | grep -o "^rclone v1"
         age-keygen -o /tmp/TEST-key 2>/dev/null
         echo TEST-text | age -e -i /tmp/TEST-key | age -d -i /tmp/TEST-key' 2>&1 | xargs)"
+}
+
+# Where the text of the file is after the end of a container: the log, the files or the settings. The export has
+# the image and the writable layer, but no folder in memory. A place that cannot be read is never clean.
+traces() { # container
+  local place
+  for place in logs export inspect; do
+    docker "$place" "$1" >"$work/trace" 2>&1 || echo "$place failed"
+    if grep -aq 'CANARY-text' "$work/trace"; then echo "$place"; fi
+  done
+  rm "$work/trace"
 }
 
 # The words of part 04, section 15.2 for the work container, without the read-only root. The settings of the
@@ -330,12 +344,12 @@ open(folder + "/TEST.date", "w").write(("ClamAV-VDB:TEST:1:1:90:TEST:TEST:TEST:"
 }
 
 # The fake gateway of docproc/tests, with the Python of the image. Sets "gateway".
-start_job_gateway() {
+start_job_gateway() { # word of tests/image_gateway.py...
   local samples=job-contract/src/test/resources/samples try
   if [[ -n ${gateway:-} ]]; then docker rm --force "$gateway" >/dev/null; fi
   gateway=$(docker run --detach --network "$job_network" --network-alias gateway --entrypoint python \
     --env PYTHONPATH=/test:/app --volume "$PWD/docproc/tests:/test/tests:ro" --volume "$PWD/$samples:/$samples:ro" \
-    --volume "$work/unit:/unit:ro" docproc:local -m tests.image_gateway /unit)
+    --volume "$work/unit:/unit:ro" docproc:local -m tests.image_gateway /unit "$@")
   containers+=("$gateway")
   for ((try = 0; try < 60; try++)); do
     if docker logs "$gateway" 2>&1 | grep -c '^listening$' >/dev/null; then return; fi
@@ -360,6 +374,10 @@ for name in sys.argv[1:]:
   local installer='
 import glob
 print(*glob.glob("/usr/local/bin/pip*"), *glob.glob("/usr/local/lib/python3*/site-packages/pip*"))'
+  local starts='
+import os, pathlib, sysconfig
+print([name for name in os.listdir("/opt/venv/bin") if not name.startswith("python")],
+      [file.parent.name for file in pathlib.Path(sysconfig.get_path("purelib")).rglob("__main__.py")])'
   local licences='
 import os, pathlib, re, sysconfig
 folders = sorted(pathlib.Path(sysconfig.get_path("purelib")).glob("*.dist-info"))
@@ -378,6 +396,10 @@ print(*sorted(os.listdir("/licenses/libraries")), sep="\n")'
     "Python $(awk '$1 == "python" { sub(/-.*/, "", $2); print $2 }' deploy/images.lock)" "$(in_image docproc python --version)"
   same "docproc: Python is the one of ci/tools.lock" \
     "Python $(sed -nE 's/^python .*cpython-([0-9.]+)%2B.*/\1/p' ci/tools.lock)" "$(in_image docproc python --version)"
+  same "docproc: no package has a start program" "[] []" "$(in_image docproc python -c "$starts")"
+  same "planted fault: a start program is found" "['TEST-start'] ['PIL']" \
+    "$(docker run --rm --network none --volume /dev/null:/opt/venv/bin/TEST-start:ro \
+      --volume /dev/null:/opt/venv/lib/python3.13/site-packages/PIL/__main__.py:ro --entrypoint python docproc:local -c "$starts" 2>&1 || true)"
   same "docproc: nobody can install a package" "/opt/venv/bin/python: No module named pip" "$(in_image docproc python -m pip)"
   same "docproc: no installer of the base is left" "" "$(in_image docproc python -c "$installer")"
   # Pillow can be built with these two. The first is under the GPL and the second under the LGPL.
@@ -446,6 +468,17 @@ print(json.dumps([found['mediaType'], found['pageCount'], [page['textLayer'] for
   run_docproc "$work/unit/unit.crt" --read-only --volume "$work/signatures:/signatures:ro"
   same "docproc with its shipped list refuses signatures of another name" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
 
+  # The part of T-CAN-02 for a page that needs no engine.
+  start_job_gateway page
+  run_docproc "$work/unit/unit.crt" --volume "$PWD/docproc/tests/page_program.py:/app/docproc/__main__.py:ro"
+  same "docproc reads a page and sends its text and its picture only locked" \
+    $'0 listening\nPOST /job/v1/key\nGET /job/v1/inputs/1\nPUT /job/v1/outputs/1\nPUT /job/v1/outputs/2\nPOST /job/v1/result\nok' \
+    "$ended $(docker logs "$gateway" 2>&1)"
+  same "no text of the page is in the log, the layer or the settings" "" "$(traces "$container")"
+  same "docproc prints nothing for a page, and writes no file, also no picture" " " \
+    "$(docker logs "$container" 2>&1) $(docker diff "$container" 2>&1)"
+  same "docproc has no volume of its own" "[]" "$(docker inspect --format '{{json .Mounts}}' "$container" | jq -c '[.[] | select(.Type == "volume")]')"
+
   start_job_gateway
   run_docproc "$work/unit/other.crt" --read-only
   same "docproc sends nothing to the gateway of another unit" "1 listening" "$ended $(docker logs "$gateway" 2>&1)"
@@ -456,6 +489,12 @@ print(json.dumps([found['mediaType'], found['pageCount'], [page['textLayer'] for
   containers+=("$container")
   docker wait "$container" >/dev/null
   same "a planted text and a planted file are found" "TEST A /TEST" "$(docker logs "$container") $(docker diff "$container")"
+  container=$(docker run --detach --network none --user 0 --env TEST=CANARY-text --entrypoint python docproc:local \
+    -c 'print("CANARY-text"); print("CANARY-text", file=open("/TEST", "w"))')
+  containers+=("$container")
+  docker wait "$container" >/dev/null
+  same "planted fault: the text is found at each place" $'logs\nexport\ninspect' "$(traces "$container")"
+  same "planted fault: a search that fails is not clean" $'logs failed\nexport failed\ninspect failed' "$(traces TEST-none)"
 }
 
 # Rights, owner and name of each of our files and folders

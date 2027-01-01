@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -38,11 +39,16 @@ final class Browser implements AutoCloseable {
 
     private static final Pattern FORM = Pattern.compile("<form [^>]*action=\"([^\"]+)\"");
 
+    private static final Pattern ID = Pattern.compile("\"id\":\"([^\"]+)\"");
+
     private static final int LONGEST_WAY = 8;
 
     private HttpClient client = Stack.client();
 
     private final Map<String, Map<String, String>> cookies = new HashMap<>();
+
+    /** An upload may take longer than another request. */
+    private static final Duration LONGEST_UPLOAD = Duration.ofMinutes(3);
 
     private URI address = URI.create(Stack.REALM);
 
@@ -77,14 +83,26 @@ final class Browser implements AutoCloseable {
     int sendToTheApp(String method, String path, BodyPublisher body, String... headers)
             throws IOException, InterruptedException {
         HttpResponse<String> answer =
-                exchange(
-                        HttpRequest.newBuilder(URI.create(Stack.APP + path))
-                                .method(method, body)
-                                .headers(headers)
-                                .header("X-Docvault-Request", "1")
-                                .header("Origin", Stack.APP));
+                exchange(ofOurPage(method, path, body).headers(headers), Stack.LIMIT);
         page = answer.body();
         return answer.statusCode();
+    }
+
+    private static HttpRequest.Builder ofOurPage(String method, String path, BodyPublisher body) {
+        return HttpRequest.newBuilder(URI.create(Stack.APP + path))
+                .method(method, body)
+                .header("X-Docvault-Request", "1")
+                .header("Origin", Stack.APP);
+    }
+
+    /**
+     * Sends a file. Other threads can do the same at this time, so this does not change the page.
+     */
+    HttpResponse<String> sendFile(String path, BodyPublisher content)
+            throws IOException, InterruptedException {
+        return exchange(
+                ofOurPage("PUT", path, content).header("Content-Type", "application/octet-stream"),
+                LONGEST_UPLOAD);
     }
 
     /** The same for JSON. Each call is a new action. */
@@ -97,6 +115,24 @@ final class Browser implements AutoCloseable {
                 "application/json",
                 "Idempotency-Key",
                 UUID.randomUUID().toString());
+    }
+
+    /** Opens a file of the app. The caller reads it as slowly as it wants. */
+    OpenDownload openFile(String address, String path)
+            throws IOException, GeneralSecurityException {
+        return new OpenDownload(address, path, cookieHeader(cookiesOfTheApp()));
+    }
+
+    /** Sends a file without its length. Gives the head of the answer. */
+    String sendAtOnce(String address, String path, byte[] content)
+            throws IOException, GeneralSecurityException {
+        return OneWrite.put(address, path, cookieHeader(cookiesOfTheApp()), content);
+    }
+
+    private static String cookieHeader(Map<String, String> known) {
+        return known.entrySet().stream()
+                .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
+                .collect(Collectors.joining("; "));
     }
 
     /**
@@ -116,7 +152,9 @@ final class Browser implements AutoCloseable {
 
     /** The cookies that the app gave to this browser, by their names. */
     Map<String, String> cookiesOfTheApp() {
-        return Map.copyOf(cookiesOf(URI.create(Stack.APP)));
+        synchronized (cookies) {
+            return Map.copyOf(cookiesOf(URI.create(Stack.APP)));
+        }
     }
 
     private Map<String, String> cookiesOf(URI target) {
@@ -135,6 +173,11 @@ final class Browser implements AutoCloseable {
     /** What the last answer holds. */
     String text() {
         return page;
+    }
+
+    /** The first "id" in the last answer of the app. */
+    String id() {
+        return group(ID, page);
     }
 
     /** The value of a field that the page brings with it. */
@@ -158,7 +201,7 @@ final class Browser implements AutoCloseable {
     private Page follow(HttpRequest.Builder first) throws IOException, InterruptedException {
         HttpRequest.Builder request = first;
         for (int step = 0; step < LONGEST_WAY; step++) {
-            HttpResponse<String> answer = exchange(request);
+            HttpResponse<String> answer = exchange(request, Stack.LIMIT);
             address = answer.uri();
             page = answer.body();
             if (answer.statusCode() / 100 != 3) {
@@ -173,20 +216,20 @@ final class Browser implements AutoCloseable {
         throw new AssertionError("too many redirects");
     }
 
-    private HttpResponse<String> exchange(HttpRequest.Builder request)
+    private HttpResponse<String> exchange(HttpRequest.Builder request, Duration limit)
             throws IOException, InterruptedException {
-        HttpRequest target = request.timeout(Stack.LIMIT).build();
-        Map<String, String> known = cookiesOf(target.uri());
-        if (!known.isEmpty()) {
-            String header =
-                    known.entrySet().stream()
-                            .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
-                            .collect(Collectors.joining("; "));
-            request.setHeader("Cookie", header);
+        URI target = request.timeout(limit).build().uri();
+        synchronized (cookies) {
+            Map<String, String> known = cookiesOf(target);
+            if (!known.isEmpty()) {
+                request.setHeader("Cookie", cookieHeader(known));
+            }
         }
         HttpResponse<String> answer = client.send(request.build(), BodyHandlers.ofString());
-        for (String cookie : answer.headers().allValues("Set-Cookie")) {
-            keep(known, cookie);
+        synchronized (cookies) {
+            for (String cookie : answer.headers().allValues("Set-Cookie")) {
+                keep(cookiesOf(target), cookie);
+            }
         }
         return answer;
     }

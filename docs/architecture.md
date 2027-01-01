@@ -108,7 +108,7 @@ flowchart TD
 - There is no key pair for the vault. Job results use a secret per job (4.5).
 - Each data key is separate. So a job gets the keys of its documents, not of the vault. Each version of a record and each stored file has its own data key. The values of a document are a record of their own.
 - Check data (AAD) of content, in a fixed encoding with lengths: format version, suite, vault ID, record type, record ID, part, record version. Check data of a locked data key: the same IDs plus the vault key epoch.
-- A swapped or changed record does not open. **Limit:** a person who can write to the database can put back an older full record or delete one. The app does not always see this.
+- A swapped, moved or changed record does not open. **Limit:** a person who can write to the database can put back an older full record or delete one. The app does not always see this.
 - Vault key and data keys are byte arrays in one owner class and are overwritten after use, as well as Java permits. Java cannot erase memory for sure.
 
 **Suite 1** (all with SHA-256; Google Tink in Java and in Python; pinned in the specification):
@@ -332,7 +332,7 @@ Rules for the second wall:
 | User | `sub`, random log ID, UI language, monthly AI limit, account state, times | (nothing) |
 | Vault | ID, owner `sub`, state, version, key epoch, check value of the method list, last key number, times | Name, people, canton |
 | Unlock method | ID, vault ID, type, state, public key, sealed vault key, epoch, times | Label, key number of the recovery key |
-| Old vault key, key change | Vault ID, epochs, kind, state, progress, place where it continues, times | The old key |
+| Old vault key, key change | Vault ID, epochs, kind, state, progress, number of rows that were lost before, place where it continues, times | The old key |
 | Data key | ID, vault ID, record type, record ID, part, record version, epoch, format version | The key |
 | Vault session | Lookup ID, session ID, `sub`, Keycloak session ID, vault ID, epoch, times, device type | Vault key |
 | Unlock check | ID, `sub`, Keycloak session ID, vault ID, purpose, method ID, state, times | (nothing) |
@@ -361,7 +361,7 @@ Rules for the second wall:
 | Runner state | Runner ID, version, times, age of the virus signatures, number of sandboxes | (nothing) |
 | Access log | Number, time, random log ID of the user, action, reason of a lock, record ID, session ID | (no content) |
 | Corpus | All: it is public. Also who approved and when | The approval signs the file hash and all fields of FR-51. The signing key is a server secret. It protects against a changed database, not against a stolen server secret |
-| Login account (Keycloak) | Name, email, login times. Not vault data, but a thief sees who uses the app | Password and second factor by the rules of Keycloak |
+| Login account (Keycloak) | Name, login name, email, key and name of the second factor, times of the logins, number of wrong passwords and codes, network address, first and last use of an open login, browser, operating system, kind of device. Not vault data, but a thief sees who uses the app, and with which device | (nothing). Of the password, Keycloak stores only a hash |
 
 Rules:
 

@@ -44,10 +44,26 @@ final class OverviewPapers {
                                 section -> section.total().orElseThrow().amount()));
     }
 
-    /** A checked paper that fits the section, with 0.02 in each field and 0.01 to take off. */
-    static DocumentFact complete(String name, Part part) {
-        TestPaper paper = new TestPaper(name + part.type(), part.type(), TestYear.PRIMARY);
-        part.fields().forEach(field -> paper.francs(field, "0.02"));
+    /** The facts of a household with a child. */
+    static Overview family(int birthYear, DocumentFact... papers) {
+        TestYear year = TestYear.couple().person(TestYear.CHILD, "CHILD", birthYear);
+        List.of(papers).forEach(year::document);
+        return new ZurichTaxPack().overview(year.facts());
+    }
+
+    /**
+     * A checked paper that fits the section, with 0.02 in each field and 0.01 to take off. It has
+     * the amounts of the other sections too, so nothing is missing on it.
+     */
+    static DocumentFact complete(String issuer, Part part) {
+        TestPaper paper =
+                new TestPaper(issuer + part.type(), part.type(), TestYear.PRIMARY)
+                        .issuer("TEST " + issuer);
+        OverviewRow.ALL.stream()
+                .flatMap(row -> row.parts().stream())
+                .filter(other -> other.type().equals(part.type()))
+                .flatMap(other -> other.fields().stream())
+                .forEach(field -> paper.francs(field, "0.02"));
         part.choices().forEach(choice -> word(paper, choice));
         part.less()
                 .ifPresent(less -> {

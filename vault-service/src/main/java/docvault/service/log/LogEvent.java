@@ -78,6 +78,9 @@ public enum LogEvent {
 
     OBJECT_GARBAGE_RELEASE_FAILED,
 
+    /** A person came back from Keycloak and is not logged in, with the reason. */
+    LOGIN_REFUSED,
+
     /** After a logout, or in SessionSweep. The rows stay, and a later round of it deletes them. */
     SESSION_END_FAILED,
 
@@ -95,11 +98,32 @@ public enum LogEvent {
     /** A year cannot be opened. The other years of the vault can. */
     PERIOD_CONTENT_DAMAGED,
 
+    /** A request could not open some records of this type. The line has their number and no ID. */
+    RECORD_CONTENT_DAMAGED,
+
+    /**
+     * Some records did not open when a document went. Only their number. A document of these keeps
+     * its mark. A copy whose upload is one of these can not take the place, but its mark moves.
+     */
+    DOCUMENT_MARKS_NOT_READ,
+
     /** The vault key of an older record is gone. Nobody may write over the record. */
     OLD_KEY_MISSING,
 
+    /** One short piece of work of a key change, with its rows and its time. */
+    KEY_CHANGE_STEP_ENDED,
+
+    /** It comes again after a pause. Nothing of this step is stored. */
+    KEY_CHANGE_STEP_FAILED,
+
+    /** With the reason. The alarm has its own line. */
+    KEY_CHANGE_STOPPED,
+
     /** An alarm: a newer build wrote a record, or somebody changed it. Nothing is written over. */
     RECORD_FORMAT_UNKNOWN,
+
+    /** Somebody put a record below another row in the database. No alarm rule looks at it yet. */
+    RECORD_MOVED,
 
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;
