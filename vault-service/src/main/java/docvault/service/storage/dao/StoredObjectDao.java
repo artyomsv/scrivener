@@ -40,7 +40,7 @@ public class StoredObjectDao {
              WHERE vault_id = ? AND id = ? AND state = 'WRITING'
             """;
 
-    private static final String STORED =
+    private static final String SELECT_STORED =
             """
             SELECT o.id, o.object_name, o.kind, o.owner_id, o.padded_bytes, o.format_version,
                    k.id AS key_id, k.epoch, k.locked_key
@@ -48,8 +48,13 @@ public class StoredObjectDao {
               LEFT JOIN vault.data_key k
                 ON k.vault_id = o.vault_id AND k.record_type = 'stored_object'
                AND k.record_id = o.id AND k.part = 'content' AND k.version = 1
-             WHERE o.vault_id = ? AND o.id = ? AND o.state = 'STORED'
+             WHERE o.vault_id = ? AND o.state = 'STORED'
             """;
+
+    private static final String STORED = SELECT_STORED + " AND o.id = ?";
+
+    private static final String STORED_OF =
+            SELECT_STORED + " AND o.id = ANY(?) AND k.id IS NOT NULL";
 
     private static final String ORIGINAL_BYTES =
             """
@@ -112,6 +117,21 @@ public class StoredObjectDao {
                 statement -> {
                     statement.setObject(1, vault.id().value());
                     statement.setObject(2, id.value());
+                },
+                StoredObjectDao::read);
+    }
+
+    /**
+     * Those of these files that are complete and have their data key, in no order. Nobody can open
+     * one without its key, and here it is missing like one that is gone.
+     */
+    public List<KeyedObject> storedOf(Tx tx, VaultRef vault, List<ObjectId> ids) {
+        Object[] values = ids.stream().map(ObjectId::value).toArray();
+        return tx.list(
+                STORED_OF,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setArray(2, statement.getConnection().createArrayOf("uuid", values));
                 },
                 StoredObjectDao::read);
     }

@@ -1,6 +1,7 @@
 package docvault.service.export;
 
 import docvault.service.account.Login;
+import docvault.service.document.UploadId;
 import docvault.service.session.SessionsEnded;
 import docvault.service.web.SteadyClock;
 import jakarta.enterprise.event.Observes;
@@ -31,8 +32,10 @@ public class ExportPlans {
      * A plan and its person.
      *
      * @param sid the login that asked for it
+     * @param damaged the uploads whose file broke a part
      */
-    private record Kept(String sub, String sid, ExportPlan plan, long endsAt) {
+    private record Kept(
+            String sub, String sid, ExportPlan plan, long endsAt, Set<UploadId> damaged) {
 
         private boolean isOf(SessionsEnded event) {
             return event.isOf(sub, sid);
@@ -120,7 +123,7 @@ public class ExportPlans {
             plans.remove(plans.keySet().iterator().next());
         }
         long endsAt = clock.nanoTime() + life.toNanos();
-        plans.put(sub, new Kept(sub, request.login.sid(), plan, endsAt));
+        plans.put(sub, new Kept(sub, request.login.sid(), plan, endsAt, new HashSet<>()));
         // Else the plan of a person who never comes back stays until the next export.
         later.accept(life, this::dropOld);
         return true;
@@ -128,10 +131,24 @@ public class ExportPlans {
 
     /** Empty for an unknown ID, for the ID of another user, and after the end of the plan. */
     public synchronized Optional<ExportPlan> find(String sub, ExportId id) {
+        return kept(sub, id).map(Kept::plan);
+    }
+
+    private Optional<Kept> kept(String sub, ExportId id) {
         dropOld();
-        return Optional.ofNullable(plans.get(sub))
-                .map(Kept::plan)
-                .filter(plan -> plan.id().equals(id));
+        return Optional.ofNullable(plans.get(sub)).filter(kept -> kept.plan().id().equals(id));
+    }
+
+    /**
+     * Remembers a file that broke a part. Each new try of the part would break at the same place,
+     * so the next one leaves the file out and says it. A plan that has ended needs no such note.
+     */
+    synchronized void addDamaged(String sub, ExportId id, UploadId upload) {
+        kept(sub, id).ifPresent(kept -> kept.damaged().add(upload));
+    }
+
+    synchronized Set<UploadId> damagedOf(String sub, ExportId id) {
+        return kept(sub, id).map(kept -> Set.copyOf(kept.damaged())).orElse(Set.of());
     }
 
     private synchronized void dropOld() {

@@ -67,6 +67,9 @@ exportCreate:
   mayChange:
     id: Each call makes a new export
     endsAt: The end of the new plan
+exportPartGet:
+  class: ID
+  path: { exportId: "{export}", part: "1" }
 filingChange:
   class: ID
   path: { filingId: "{filing}" }

@@ -14,10 +14,10 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.UUID;
 
-/** Original files for the tests of the download, and what a download leaves behind. */
-final class Originals {
+/** Original files for the tests of the downloads, and what a download leaves behind. */
+public final class Originals {
 
-    static final String NAME = "CANARY-original-name";
+    public static final String NAME = "CANARY-original-name";
 
     private static final int LARGE = 10_000_000;
 
@@ -39,14 +39,14 @@ final class Originals {
 
     private Originals() {}
 
-    static byte[] original(int size) throws IOException {
+    public static byte[] original(int size) throws IOException {
         try (InputStream content = TestFiles.pdf(size)) {
             return content.readAllBytes();
         }
     }
 
     /** Sends a file as a page does. */
-    static Ids stored(TestBrowser browser, byte[] original)
+    public static Ids stored(TestBrowser browser, byte[] original)
             throws IOException, InterruptedException {
         UploadCall call = new UploadCall(browser);
         JsonObject file = UploadCall.file(NAME + ".pdf", original.length, "application/pdf");
@@ -57,22 +57,22 @@ final class Originals {
     }
 
     /** Changes one bit of the locked file in S3. */
-    static void change(MemoryStore store, TestUsers users, String sub, Ids ids, int place) {
+    public static void change(MemoryStore store, TestUsers users, String sub, Ids ids, int place) {
         ObjectName name = UploadRows.fileName(users, sub, ids.upload().toString());
         store.files.get(name)[place] ^= 1;
     }
 
     /** The storage keeps its files in the memory, and the next tests need this memory. */
-    static void forgetLarge(MemoryStore store) {
+    public static void forgetLarge(MemoryStore store) {
         store.files.values().removeIf(file -> file.length > LARGE);
     }
 
-    static String pathOf(UUID document) {
+    public static String pathOf(UUID document) {
         return "/api/documents/" + document + "/content";
     }
 
     /** The alarm lines of the technical log. */
-    static long alarmsIn(List<JsonObject> log) {
+    public static long alarmsIn(List<JsonObject> log) {
         return log.stream()
                 .filter(line -> "security_alarm".equals(line.getString("event")))
                 .filter(line -> "object_changed".equals(line.getString("failureCode")))
@@ -81,7 +81,12 @@ final class Originals {
 
     /** The alarm lines of this document in the access log of the user. */
     static String alarms(TestUsers users, String sub, Ids ids) {
-        return ofLog(users, sub, ALARMS, ids.document());
+        return alarmsOf(users, sub, ids.document());
+    }
+
+    /** The same for a record of any kind. */
+    public static String alarmsOf(TestUsers users, String sub, UUID record) {
+        return ofLog(users, sub, ALARMS, record);
     }
 
     /** How many lines this user has for the opening of a document, and in how many sessions. */
@@ -89,13 +94,13 @@ final class Originals {
         return ofLog(users, sub, OPENED, document);
     }
 
-    private static String ofLog(TestUsers users, String sub, String question, UUID document) {
+    private static String ofLog(TestUsers users, String sub, String question, UUID record) {
         return users.asUser(
                 sub,
                 tx ->
                         tx.one(
                                         question,
-                                        statement -> statement.setObject(1, document),
+                                        statement -> statement.setObject(1, record),
                                         row -> row.getString(1))
                                 .orElseThrow());
     }

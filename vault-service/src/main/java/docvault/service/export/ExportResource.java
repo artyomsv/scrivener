@@ -41,7 +41,7 @@ public class ExportResource {
     @POST
     @Needs(State.V)
     @FreshCheck(CheckPurpose.EXPORT)
-    @SpecialErrors({ErrorCode.FRESH_CHECK_REQUIRED, ErrorCode.NOT_FOUND})
+    @SpecialErrors({ErrorCode.FRESH_CHECK_REQUIRED, ErrorCode.NOT_FOUND, ErrorCode.STATE_CONFLICT})
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(operationId = "exportCreate")
     @Parameter(

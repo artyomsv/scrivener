@@ -1389,9 +1389,15 @@ Two histories are different things: 9.3 is the history of one value inside one d
 | Memory | Max 20 plans of all users (L88), and one for each user. One more ends the oldest plan; this person prepares the export again. L16 limits the size of one plan |
 | What stays in memory after a lock | Only IDs and numbers, no names |
 | Next part | Needs an open vault, but no new fresh check. This can also be the vault of another login of the same person. The plan still ends only with the logout of the login that asked for it |
-| Running part after a lock | May finish. At the start, the service opens the data keys of exactly this part and does not use the vault key again |
-| Parallel | One part stream per user, else `too_many_requests` |
+| Running part after a lock | May finish. At the start, the service opens the data keys of exactly this part and does not use the vault key again. It overwrites these keys at each end of the part: done, a fault, or the browser went away |
+| Running part after the end of its plan | May finish too, for the same reason: after 4 h, "Lock everywhere", the logout or the deletion of the account. The next part is `not_found` then, or `vault_locked` while the vault is locked. After the deletion of the account, the part gets only what S3 still has |
+| Parallel | One part stream per user, else `too_many_requests` with `Retry-After: 30`. While one runs, `POST /api/exports` gives `state_conflict` and uses no check |
+| When the place is free again | At each end of the stream. The service sees at its next write that a browser went away |
 | Repeat | Each part can be loaded again |
+
+**A part and the other work.** A part takes none of the places for uploads (L14), and it is no download of one original (section 4). So a person can work on while it runs, and only a second part and a new export wait. A part holds one thread and one connection to S3, and no connection to the database. `web` cuts a browser that takes nothing for 60 s (the default of nginx, [not tested](../UNVERIFIED.md)). The planned limit for downloads of one original (artyomsv/scrivener#1338) shall not count a part.
+
+**A part writes no line in the access log.** `EXPORT_STARTED` stands for all parts of its export, and README, section 18, has no action for one of them. Only a file that somebody changed gives a line `SECURITY_ALARM`, with the ID of its upload.
 
 The browser loads a part as a normal download, not into page memory.
 
@@ -1429,16 +1435,35 @@ all parts
 - An upload that does not open is not exported, because nobody knows its file. `export.json` lists its ID with the reason `record_content_damaged` or `old_key_missing`, and `README.txt` says how many originals are missing. Else a person could export, delete the account and never learn of it.
 - A record that was deleted after the plan was made is listed as `deleted`. A changed record is exported in its newest version.
 
+**One rule for each original of the plan:** it is whole in the ZIP, or `missing.csv` of the same part names it, or the connection is cut. So no original is missing in silence.
+
+`missing.csv` is only in a part that misses an original, before `SHA256SUMS`. Its columns are `number` (the one of the plan, so the numbers of the other files have a gap), `name` (empty if nobody knows it) and `reason`:
+
+| `reason` | When |
+|---|---|
+| `deleted` | The upload was deleted after the plan, also while the part runs if S3 does not have the file any more when its turn comes |
+| `virus_found` | It became `BLOCKED` after the plan |
+| `record_content_damaged`, `old_key_missing` | Its record does not open any more |
+| `file_damaged` | Its file is lost in S3, somebody changed it, its size is another one than in its record, or its data key does not open |
+
+- A change that is seen before the first byte of the file leaves only this file out. A file in a ZIP cannot be taken back, so a change that is seen later cuts the connection. The plan remembers this upload, and the next try of the same part names it in `missing.csv`. Each changed file gives the alarm `object_changed`.
+- S3 that does not answer is no changed file. Before the first byte of the ZIP the answer is `service_unavailable`, later the connection is cut. The person tries the part again.
+- The first bytes go to the browser only after about 64 KiB. So a fault in the first small files can still have its usual code.
+- Until `export.json` exists (artyomsv/scrivener#309), `missing.csv` is the only place that names them, and an upload that the plan does not have (on its way, blocked, does not open) is named nowhere. This is one reason why the flag `export` stays off until then.
+
 ### 18.3 Format rules
 
 | Topic | Rule |
 |---|---|
 | File names | A number and the cleaned name. Not allowed: path signs, control signs, `:`, `*`, `?`, `"`, `<`, `>`, the vertical bar, a dot or space at the end, reserved Windows names. Max 100 characters with the number |
 | How a name is cleaned | A forbidden sign, also one that nobody sees (for example U+202E), becomes `_`. Dots and spaces at the end go. A reserved name gets a `_` in front, for example `00001__CON.pdf`. An empty name becomes `file`. The number has at least 5 digits. A cut name keeps its ending up to 10 characters |
-| ZIP | Names in UTF-8, no password, no ZIP64 needed below 1 GB. Originals and text are written one after the other, max 8 MiB in memory (T) |
+| ZIP | Names in UTF-8, no password, not compressed again. Originals and text are written one after the other, max 8 MiB in memory (T) |
+| ZIP64 | Not needed with the limits: a part has max L64, or one original of max L11, and max L16 files. With larger limits, the writer uses ZIP64 by itself above 4 GB or 65,535 files. The test goes over 4 GB |
+| `SHA256SUMS` | The last file. One line for each other file of the part: the hash in small hex letters, two spaces, the path, LF. This is the form of `sha256sum`. The hash is calculated from the bytes that go into the ZIP |
+| Headers | `Content-Type: application/zip`, `Content-Disposition: attachment; filename="export-1.zip"` with the number of the part and nothing of the person, `Accept-Ranges: none`, `Cache-Control: no-store`. No `Content-Length`, because nobody knows the size before the end |
 | CSV | UTF-8 with byte order mark, `;`, all text in double quotes, amounts with `.` and without group signs, one column for the currency. Each line ends with CR LF. A `"` inside of a text is written twice. A missing value is an empty cell without quotes |
 | CSV cells that a spreadsheet could run | Text that starts with `=`, `+`, `-`, `@`, tab or line end gets a `'` in front, also the name of a column. Number columns hold only our own number format. `values.json` has the exact text |
-| Broken stream | The connection is cut. A ZIP without its end cannot be opened, so a half part is never taken for a full one |
+| Broken stream | The connection is cut, and the answer has no end. So the browser shows a failed download. A ZIP without its end cannot be opened, so a half part is never taken for a full one |
 
 Test for MVP point 7: open the parts with a standard ZIP tool, compare all hashes with `SHA256SUMS`, and compare the number of originals with the vault.
 
@@ -1521,6 +1546,8 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | Point | How to close it |
 |---|---|
 | RapidOCR on other scans. Measured with 40 made pages, scanned with a phone at about 220 to 245 dpi ([record](../spikes/spike-2-ocr.md)). Open: a flat scanner at 300 and 400 dpi, a plain photo, real papers with other fonts, stamps or handwriting | The owner scans the pages again; official samples |
+| `web` cuts a browser that takes nothing from a running part of an export for 60 s (18.1). This is the default of nginx, read and not tried | artyomsv/scrivener#1338 |
+| A browser shows a part that is cut as a failed download (18.3). The client of Java and `curl` see the fault | artyomsv/scrivener#309, with the page for the export |
 | L46 (120 s per page) on a host with much other work. On an empty GitHub machine RapidOCR needs 7.21 s per page and max 11.11 s for one page, with made pictures ([run](https://github.com/artyomsv/scrivener/actions/runs/51848870998)). On a busy local machine one page took 153.5 s ([record](../spikes/spike-2-ocr.md)). Likely cause: the load | Slice 9; T-PER-03 on the target host |
 | Two `OCR` units at the same time, and the target host | T-PER-03 |
 | A whole page that is turned. RapidOCR runs without its step for turned lines, so another step must make the page upright first (6.2) | Slice 9, with a `TEST-` page turned by 90, 180 and 270 degrees |

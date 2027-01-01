@@ -521,11 +521,11 @@ interface ExportView { id: Uuid; parts: { number: number; approxBytes: number }[
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
 | POST `/api/search` | V | `SearchRequest`, `text` 1 to 200 characters and max 10 words (L25) | `SearchAnswer`, best hit first. `total` counts documents | - |
-| POST `/api/exports` | V, F `EXPORT` | `{}` | 201 `ExportView` | `fresh_check_required`, `not_found` (the flag `export` is off), `state_conflict` (an export stream runs; it comes with the first stream, artyomsv/scrivener#308) |
-| GET `/api/exports/{exportId}/parts/{part}` | V | - | Raw `application/zip` | `not_found` (also after a restart or after `endsAt`) |
+| POST `/api/exports` | V, F `EXPORT` | `{}` | 201 `ExportView` | `fresh_check_required`, `not_found` (the flag `export` is off), `state_conflict` (a part of an export of this user runs) |
+| GET `/api/exports/{exportId}/parts/{part}` | V | - | Raw `application/zip` | `not_found` (also after a restart or after `endsAt`, for an unknown number, and when the flag `export` is off), `too_many_requests` (a part of this user runs) |
 
 - The plan of an export lives only in memory: 4 hours (L26), or until a restart, "Lock everywhere", the logout of its login, the deletion of the account or a new export. After a lock and a new unlock, the next part needs no new fresh check (part 05, section 18).
-- A part that has started may finish after the lock (FR-09). No other path does this.
+- A part that has started may finish after the lock, and after the end of its plan (FR-09). A download of one original that has started finishes too (part 05, section 4).
 - Search words stand only in the body. They are never logged.
 
 ---
