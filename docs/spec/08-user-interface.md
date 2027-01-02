@@ -130,6 +130,8 @@ flowchart TD
 - A missing role shows "Page not found", not "Forbidden".
 - **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. A logout deletes the path. When a login ends by itself, the path stays in this tab, also when the next login is one of another person: then it can hold the ID of a record of the person before. The service answers 404 for it. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
 - **Reason for the welcome page.** The same file stores why the user comes to P01, because a logout is a page load by way of Keycloak: `LOGIN_ENDED`, `LOGGED_OUT` or `ACCOUNT_DELETED` (key `docvault.reason`). P01 reads it once and deletes it. Any other text is ignored. The reason is never in the address: else a foreign link could say "Your account is deleted."
+- **New login for P27.** The same file stores that P27 has sent the user to a new login: `ASKED`, or `AWAY` when the login service did not answer (key `docvault.login`, section 12). P27 reads it once and deletes it, and a logout deletes it too. Any other text is ignored. It only chooses what P27 shows first: the service decides if a login is fresh.
+- **End of a deletion.** A deleted account has no login any more, so the next answer after a lost one can be `login_required`. Without a note, P01 would only say "Your login ended." So the same file stores what this tab knows (key `docvault.deletion`): `UNKNOWN` before P27 sends a deletion with a key or a cancel, and `RUNS` when the service has said that the deletion runs. The note goes when the service answers "no" to the first such request, when the deletion is planned or cancelled, when another login is active, and at a logout in this tab. It does not go at a logout of another tab, because that tab can have seen the end of the login first. P01 reads it once and deletes it. Any other text is ignored. Each tab knows only its own note, so another tab can still say "Your login ended."
 - **Reason for the unlock page.** The button "Lock now" of the error screen X4, and of X5 for the missing shell (section 2.4), loads the app again, so the same file stores why the vault is locked: `USER_LOCK` or `IDLE` (key `docvault.lock`). P03 reads it once and deletes it. Any other text is ignored.
 - **Focus.** At a change of the page, the heading gets the focus. On P03 the field for the vault code gets it, also on the first page, because it is the one task of the page.
 
@@ -151,7 +153,8 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 | `return` | P12, or the return page of the pack |
 | `analyst` | P16, P17, P18 |
 | `sources` | P19, P20, P31 |
-| `settings` | P21 to P27. The texts of the settings frame and of P23 have an own chunk for each language |
+| `settings` | P21 to P26. The texts of the settings frame, of P23 and of P27 have an own chunk for each language |
+| `account` | P27. It has the dialog D-FRESH-CHECK, which the other settings do not need. It also loads the texts of `unlock` |
 | `admin` | P28 to P30. Loaded only with a role |
 | `pack-ch-zh-tax-<lang>` | Texts of the pack |
 
@@ -175,7 +178,7 @@ A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`).
 
 ### 2.6 Feature flags
 
-The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). The flag `account-deletion` hides only the button "Delete my account" of P27 and not the page, because a person can cancel only there. A flag never turns off a security rule.
+The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). The flag `account-deletion` hides only the button "Delete my account" of P27 and not the page, because a person can cancel only there. Without the flag, P27 says "The app cannot delete an account yet." A flag never turns off a security rule.
 
 ---
 
@@ -193,7 +196,7 @@ The list of flags `docvault.features.<name>` comes from `GET /api/public-config`
 | Form input | Component state | yes, the page is removed |
 | Theme, language, width of split panes | `localStorage`, keys `docvault.theme`, `docvault.lang`, `docvault.layout` | no |
 | Files that wait to be sent | `session/pendingFiles.ts`: `File` objects of the device of the user, no vault data | no, but only their number is shown |
-| Return path, reason for the welcome page | `sessionStorage` | no |
+| Return path, reason for the welcome page, and the other notes of section 2.3 | `sessionStorage` | no |
 
 There is no global state library. `session` uses `useSyncExternalStore`.
 
@@ -527,7 +530,7 @@ Phone
 | Notice bar | One line, the most important one of: the vault was not locked; "Stay open" failed and the warning is not open; no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; a new vault code or recovery key is not finished; recovery key was used, make a new one |
 | Navigation | Real links in `nav`. The current page has `aria-current="page"`. Questions shows the number of open questions as text |
 | More (phone) | Search, Questions, Sources, Activity, Settings, Admin, Log out |
-| Locked or in set-up | Only links that work: Sources, Activity, Settings, Admin (only with a role), Privacy, Log out, and the button "Unlock". Before the user has a vault, "Set up your vault" is in its place. While the account is deleted, there is no Sources and no "Unlock". On a phone, Admin, Privacy and Log out are in More |
+| Locked or in set-up | Only links that work: Sources, Activity, Settings, Admin (only with a role), Privacy, Log out, and the button "Unlock". Before the user has a vault, "Set up your vault" is in its place. While the account is deleted, there is no Sources and no "Unlock", and below "Vault locked" stands "While your account is being deleted, no vault can be opened." (de: "Solange Ihr Konto gelöscht wird, kann kein Tresor geöffnet werden.") On a phone, Admin, Privacy and Log out are in More |
 
 **Which pages have the shell:**
 
@@ -600,7 +603,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 **Content, from top to bottom**
 
 1. Name of the app and one sentence: "Keep your documents locked with your own key, find them, and prepare your tax return."
-2. Message area, only if there is a reason: "Your login ended.", "You are logged out.", "Your account is deleted.", or the login service is down. The first three come from the list of section 2.3. "You are logged out." and "Your account is deleted." are shown only when `GET /api/me` answers `ANONYMOUS`.
+2. Message area, only if there is a reason: "Your login ended.", "You are logged out.", "Your account is deleted.", or the login service is down. The first three come from the list of section 2.3. "You are logged out." and "Your account is deleted." are shown only when `GET /api/me` answers `ANONYMOUS`. When this tab has a note about a deletion (section 2.3) and the login has ended, the note decides and not the reason `LOGIN_ENDED`: `RUNS` gives "Your account is deleted.", and `UNKNOWN` gives the message of the table below.
 3. Primary button "Log in".
 4. Three points with the true sentences of architecture.md 4.2, word by word: `promise.copy`, `promise.no_key`, `promise.session`. Their headings only name the topic and promise nothing.
 5. "You need an account. Accounts are made by the operator." (FR-12)
@@ -615,6 +618,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 | `GET /api/me` or `GET /api/public-config` fails with another code | The page stays as it is. Without a version, no version is shown |
 | `login_service_unavailable` | "The login service does not answer. Your documents are not affected." Button "Try again" |
 | `login_service_unavailable` after a logout (reason `LOGGED_OUT`) | "You are logged out of this app. The login service did not answer, so your login there may still be open. Then the next login in this browser needs no password. To end it too, log in and log out again when the service is back." (de: "Sie sind von dieser App abgemeldet. Der Anmeldedienst hat nicht geantwortet. Ihre Anmeldung dort ist vielleicht noch offen. Dann braucht die nächste Anmeldung in diesem Browser kein Passwort. Um auch sie zu beenden, melden Sie sich an und wieder ab, sobald der Dienst antwortet.") Button "Try again". The text stays until the user leaves the page, also when the service is back |
+| The login has ended, and the end of a deletion is not known (`UNKNOWN`, section 2.3) | "Your account is possibly deleted. An answer about the deletion of your account was lost, so the app does not know how it ended. Now your login has ended. It can also have ended by itself. Log in again to see it. If this does not work with the right password, your account is probably deleted." (de: "Ihr Konto ist vielleicht gelöscht. Eine Antwort über das Löschen Ihres Kontos ging verloren. Darum weiss die App nicht, wie es ausging. Jetzt ist Ihre Anmeldung beendet. Sie kann auch von selbst geendet haben. Melden Sie sich neu an, um es zu sehen. Geht das mit dem richtigen Passwort nicht, ist Ihr Konto wahrscheinlich gelöscht.") When the login service is away, only the first sentence, then "The login service does not answer.", and not that the documents are safe |
 | Unsupported browser | Screen X6 |
 | Locked, waiting, partial, empty | Do not exist here |
 
@@ -1358,7 +1362,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 
 ### P27 Account, `/settings/account` (FR-16, needs L)
 
-**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for 35 days or more; text at the AI provider by its own rules), "Export first" (link to P26).
+**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for 35 days or more; the ID of the login in the delete list for about 6 weeks), "Export first" (link to P26). The text at the AI provider comes into the list with the first call of an AI provider. Without P26, the page has no link and says how to download each original. A person who has lost all keys cannot open the vault, so this person reads only that a key is needed to take documents along.
 
 ```mermaid
 flowchart TD
@@ -1367,13 +1371,21 @@ flowchart TD
   B -- no --> L[New login at Keycloak] --> M[Waiting time: 7 days] --> N[CLOSING: date, Cancel button]
 ```
 
-The word to type is translated ("LÖSCHEN"). **Calls:** `POST /api/account/deletion`, `DELETE /api/account/deletion`.
+The word to type is translated ("LÖSCHEN"). It must be right, in capital letters, before the button works. Above the button stands which of the two ways it is, what goes, what stays for some time, and that nobody can bring it back, also not the operator. When the login has an email or a name, the page names the account with it, because another person can have logged in on the page of the login service. The button takes no press that began while it was off, and none in the first 0.7 s (section 14.6). **Calls:** `POST /api/account/deletion`, `DELETE /api/account/deletion`.
 
 | State | Display |
 |---|---|
-| `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". It asks for no vault code, because the vault is locked. All other pages except those of 2.3 lead here |
-| `CLOSING`, running | "The deletion runs. It cannot be stopped." |
-| `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login&ui_locales=…` with the language of the page (01, section 12.2). The return path brings the user back to this page |
+| `CLOSING`, waiting | "Your account is deleted on 1970-01-01." and the time until which a cancel is possible. Button "Cancel the deletion", also with the flag off. The page says that a restore takes the planned deletion back (09, section 21). It asks for no vault code, because the vault is locked. All other pages except those of 2.3 lead here |
+| `CLOSING`, running | "The deletion runs. It cannot be stopped." No button. The same after `state_conflict` of a cancel: the page reads the account again, and says that the deletion started before the cancel |
+| `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login&ui_locales=…` with the language of the page (01, section 12.2). The return path brings the user back to this page. It is the fixed path of this page (`docvault.return`), with the word `ASKED` in the key `docvault.login` of `sessionStorage`, and the page goes on with the word to type |
+| The login service is away | The old login stays, and the service sends the browser to P01 (01, section 12.2). P01 changes the word to `AWAY` and leads back here. The answer "No, I lost all keys" stays chosen. "The login service does not answer now. You are still logged in, and nothing was deleted. Try again in a few minutes." German: "Der Anmeldedienst antwortet jetzt nicht. Sie sind noch angemeldet, und es wurde nichts gelöscht. Versuchen Sie es in einigen Minuten noch einmal." |
+| The answer to the deletion is lost | The page reads the account again and sends nothing. It shows the state of now: closing, or "Your account is still there." The second one is only true now: a slow service can still start the deletion, so the page says this and has the button "Look again". When this answer is lost too: "The app got no answer." with "Look again", and no way to ask a second time. As soon as the page hears that the account is closing, this message goes away for good |
+| The answer to a cancel is lost | The same message with "Look again", beside the planned deletion. When the account is active, by "Look again" or by itself: "The deletion is cancelled." When the deletion runs: as in the row of `CLOSING`, running |
+| The answer is lost, and then the login has ended | Only after a deletion with a key or a cancel. The account can be gone, so P01 says "Your account is possibly deleted." and how to find out (section 7). After a deletion without a key, the account stays for 7 days: P01 says "Your login ended.", and a new login shows the date |
+| Another login in this browser | Before the request and before a cancel, the page asks `GET /api/me`. With another `loginMark` it sends nothing: "Another login is active in this browser now." |
+| Deleted at once | The same steps as at a logout (section 4), with the reason `ACCOUNT_DELETED`. P01 says "Your account is deleted.", also when the login service is away |
+| Planned, or cancelled | The other tabs hear `locked` and ask `GET /api/me`. Then each of them is on the right page |
+| Flag `account-deletion` off | "The app cannot delete an account yet." No list and no button. A planned deletion still shows its date and "Cancel the deletion" |
 | Without a vault | Only the way with the new login |
 
 ---

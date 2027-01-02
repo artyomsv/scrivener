@@ -44,9 +44,10 @@ export interface CallOptions<Name extends Method = Method> {
   /** The passed fresh check for exactly this call. */
   checkId?: string;
   /**
-   * The caller handles this code itself, so the central reaction does not run for it. Only the activity call may
-   * use it (part 08, section 4): it locks the page too, but it does not open the unlock page, and in the set-up
-   * the page asks first.
+   * The caller handles this code itself, so the central reaction does not run for it. Only two callers may use
+   * it. The activity call (part 08, section 4) locks the page too, but it does not open the unlock page, and in
+   * the set-up the page asks first. The deletion of the account first notes that nothing was done, and then it
+   * starts the same reaction (app/account/openEnd.ts).
    */
   ownCode?: string;
   /** Needed for creating POST calls. Made once per form opening, not per click. */

@@ -151,3 +151,271 @@ msgstr "Die Schlüssel konnten nicht neu gelesen werden."
 #. js-lingui-explicit-id
 msgid "keys.old_list"
 msgstr "Diese Liste kann veraltet sein."
+
+#. js-lingui-explicit-id
+msgid "account.delete"
+msgstr "Mein Konto löschen"
+
+#. js-lingui-explicit-id
+msgid "account.goes"
+msgstr "Das wird gelöscht"
+
+#. js-lingui-explicit-id
+msgid "account.goes_documents"
+msgstr "Alle Dokumente, ihr Text und ihre Werte"
+
+#. js-lingui-explicit-id
+msgid "account.goes_vault"
+msgstr "Alle Jahre und alles andere in Ihrem Tresor"
+
+#. js-lingui-explicit-id
+msgid "account.goes_keys"
+msgstr "Alle Schlüssel, auch der Wiederherstellungsschlüssel"
+
+#. js-lingui-explicit-id
+msgid "account.goes_login"
+msgstr "Ihre Anmeldung mit Ihrem Namen und Ihrer E-Mail-Adresse"
+
+#. js-lingui-explicit-id
+msgid "account.stays"
+msgstr "Das bleibt noch einige Zeit"
+
+#. js-lingui-explicit-id
+msgid "account.stays_log"
+msgstr "Das Zugriffsprotokoll für 12 Monate, ohne Ihren Namen"
+
+#. js-lingui-explicit-id
+msgid "account.stays_copies"
+msgstr "Gesperrte Kopien in Backups für 35 Tage oder länger"
+
+#. js-lingui-explicit-id
+msgid "account.stays_id"
+msgstr "Die Kennung Ihrer Anmeldung für etwa 6 Wochen, für den Fall eines wiederhergestellten Backups"
+
+#. js-lingui-explicit-id
+msgid "account.stays_short"
+msgstr "Einige Zeit bleiben noch: das Zugriffsprotokoll ohne Ihren Namen (12 Monate), gesperrte Kopien in Backups (35 Tage oder länger) und die Kennung Ihrer Anmeldung (etwa 6 Wochen)."
+
+#. js-lingui-explicit-id
+msgid "account.whose"
+msgstr "Das ist das Konto von {who}."
+
+#. js-lingui-explicit-id
+msgid "account.take_first"
+msgstr "Nehmen Sie zuerst Ihre Dokumente mit."
+
+#. js-lingui-explicit-id
+msgid "account.no_copy"
+msgstr "Nach dem Löschen gibt es keine Kopie."
+
+#. js-lingui-explicit-id
+msgid "account.no_export"
+msgstr "Nach dem Löschen gibt es keine Kopie. Die App kann noch nicht alles auf einmal exportieren. Auf der Seite Dokumente können Sie jedes Original herunterladen."
+
+#. js-lingui-explicit-id
+msgid "account.export_first"
+msgstr "Zuerst exportieren"
+
+#. js-lingui-explicit-id
+msgid "account.no_key"
+msgstr "Ohne Schlüssel kann niemand Ihre Dokumente öffnen. Wenn Sie doch noch einen Schlüssel finden, nehmen Sie zuerst Ihre Dokumente mit."
+
+#. js-lingui-explicit-id
+msgid "account.question"
+msgstr "Können Sie den Tresorcode oder den Wiederherstellungsschlüssel benutzen?"
+
+#. js-lingui-explicit-id
+msgid "account.with_key"
+msgstr "Ja"
+
+#. js-lingui-explicit-id
+msgid "account.with_key_help"
+msgstr "Sie bestätigen mit Ihrem Schlüssel. Das Konto wird sofort gelöscht."
+
+#. js-lingui-explicit-id
+msgid "account.without_key"
+msgstr "Nein, ich habe alle Schlüssel verloren"
+
+#. js-lingui-explicit-id
+msgid "account.without_key_help"
+msgstr "Sie melden sich neu an. Das Konto wird nach 7 Tagen gelöscht, und bis dahin können Sie abbrechen."
+
+#. js-lingui-explicit-id
+msgid "account.no_vault"
+msgstr "Sie haben noch keinen fertigen Tresor. Darum bestätigen Sie mit einer neuen Anmeldung. Das Konto wird nach 7 Tagen gelöscht, und bis dahin können Sie abbrechen."
+
+#. js-lingui-explicit-id
+msgid "account.locked"
+msgstr "Ihr Tresor ist gesperrt. Entsperren Sie ihn zuerst. Danach kommen Sie auf diese Seite zurück."
+
+#. js-lingui-explicit-id
+msgid "account.go_on"
+msgstr "Weiter zum Löschen"
+
+#. js-lingui-explicit-id
+msgid "account.log_in_again"
+msgstr "Neu anmelden"
+
+#. js-lingui-explicit-id
+msgid "account.now_title"
+msgstr "Das löscht alle Dokumente und alle Schlüssel, jetzt und für immer."
+
+#. js-lingui-explicit-id
+msgid "account.now_help"
+msgstr "Auch Ihr Konto und Ihre Anmeldung werden gelöscht. Danach kann niemand etwas zurückholen, auch der Betreiber nicht."
+
+#. js-lingui-explicit-id
+msgid "account.later_title"
+msgstr "Das löscht alle Dokumente und alle Schlüssel in 7 Tagen."
+
+#. js-lingui-explicit-id
+msgid "account.later_help"
+msgstr "Ihr Tresor wird sofort gesperrt. 7 Tage lang können Sie sich anmelden und auf dieser Seite abbrechen. Dann werden auch Ihr Konto und Ihre Anmeldung gelöscht, und niemand kann etwas zurückholen, auch der Betreiber nicht."
+
+#. js-lingui-explicit-id
+msgid "account.word"
+msgstr "LÖSCHEN"
+
+#. js-lingui-explicit-id
+msgid "account.type_word"
+msgstr "Tippen Sie {word} zur Bestätigung"
+
+#. js-lingui-explicit-id
+msgid "account.word_needed"
+msgstr "Der Knopf geht, wenn das Wort {word} im Feld steht, in Grossbuchstaben."
+
+#. js-lingui-explicit-id
+msgid "account.confirm_first"
+msgstr "Bestätigen Sie zuerst mit Ihrem Schlüssel. Es ist noch nichts gesendet."
+
+#. js-lingui-explicit-id
+msgid "account.sending"
+msgstr "Ihre Anfrage ist unterwegs."
+
+#. js-lingui-explicit-id
+msgid "account.delete_later"
+msgstr "Mein Konto in 7 Tagen löschen"
+
+#. js-lingui-explicit-id
+msgid "account.keep"
+msgstr "Mein Konto behalten"
+
+#. js-lingui-explicit-id
+msgid "account.check_words"
+msgstr "Sie wollen Ihr Konto mit allen Dokumenten löschen, jetzt und für immer."
+
+#. js-lingui-explicit-id
+msgid "account.fresh_login"
+msgstr "Melden Sie sich neu an, um zu bestätigen, dass Sie es sind."
+
+#. js-lingui-explicit-id
+msgid "account.fresh_login_help"
+msgstr "Nach der Anmeldung kommen Sie auf diese Seite zurück. Es wurde nichts gelöscht."
+
+#. js-lingui-explicit-id
+msgid "account.login_away"
+msgstr "Der Anmeldedienst antwortet jetzt nicht."
+
+#. js-lingui-explicit-id
+msgid "account.login_away_help"
+msgstr "Sie sind noch angemeldet, und es wurde nichts gelöscht. Versuchen Sie es in einigen Minuten noch einmal."
+
+#. js-lingui-explicit-id
+msgid "account.still_there"
+msgstr "Ihr Konto ist noch da."
+
+#. js-lingui-explicit-id
+msgid "account.still_there_help"
+msgstr "Die App bekam keine klare Antwort. Das Löschen hat noch nicht begonnen, aber es kann noch beginnen. Sehen Sie in einer Minute noch einmal nach. Wenn Ihr Konto dann noch da ist und Sie es noch löschen wollen, verlangen Sie es noch einmal."
+
+#. js-lingui-explicit-id
+msgid "account.unknown"
+msgstr "Die App bekam keine Antwort."
+
+#. js-lingui-explicit-id
+msgid "account.unknown_help"
+msgstr "Darum weiss sie nicht, was mit Ihrem Konto geschehen ist. Sehen Sie noch einmal nach, wenn die Verbindung wieder da ist."
+
+#. js-lingui-explicit-id
+msgid "account.look_again"
+msgstr "Noch einmal nachsehen"
+
+#. js-lingui-explicit-id
+msgid "account.refused"
+msgstr "Ihr Konto wurde nicht gelöscht."
+
+#. js-lingui-explicit-id
+msgid "account.cancelled"
+msgstr "Das Löschen ist abgebrochen. Ihr Konto bleibt."
+
+#. js-lingui-explicit-id
+msgid "account.cancelled_help"
+msgstr "Wenn Sie einen Tresor haben, ist er gesperrt. Jeder Ihrer Schlüssel öffnet ihn wie vorher."
+
+#. js-lingui-explicit-id
+msgid "account.too_late"
+msgstr "Das Löschen hat begonnen, bevor Sie es abgebrochen haben."
+
+#. js-lingui-explicit-id
+msgid "account.too_late_help"
+msgstr "Jetzt kann es nicht mehr gestoppt werden."
+
+#. js-lingui-explicit-id
+msgid "account.not_cancelled"
+msgstr "Das Löschen ist noch geplant."
+
+#. js-lingui-explicit-id
+msgid "account.cancel_until"
+msgstr "Sie können bis {time} abbrechen."
+
+#. js-lingui-explicit-id
+msgid "account.deleted_on"
+msgstr "Ihr Konto wird am {day} gelöscht."
+
+#. js-lingui-explicit-id
+msgid "account.change_mind"
+msgstr "Bis dahin können Sie es sich anders überlegen. Ihr Tresor bleibt in dieser Zeit gesperrt."
+
+#. js-lingui-explicit-id
+msgid "account.after_restore"
+msgstr "Wenn der Betreiber die App aus einem Backup wiederherstellen muss, wird das geplante Löschen zurückgenommen. Dann müssen Sie es noch einmal verlangen."
+
+#. js-lingui-explicit-id
+msgid "account.cancel"
+msgstr "Löschen abbrechen"
+
+#. js-lingui-explicit-id
+msgid "account.runs"
+msgstr "Das Löschen läuft"
+
+#. js-lingui-explicit-id
+msgid "account.runs_title"
+msgstr "Das Löschen läuft. Es kann nicht gestoppt werden."
+
+#. js-lingui-explicit-id
+msgid "account.runs_help"
+msgstr "Zuerst werden Ihre Schlüssel zerstört. Danach kann niemand mehr Ihre Dokumente öffnen. Dann entfernt die App die Dateien."
+
+#. js-lingui-explicit-id
+msgid "account.can_close"
+msgstr "Sie können dieses Fenster schliessen."
+
+#. js-lingui-explicit-id
+msgid "account.not_yet"
+msgstr "Die App kann ein Konto noch nicht löschen."
+
+#. js-lingui-explicit-id
+msgid "account.not_yet_help"
+msgstr "Auf der Seite Dokumente können Sie jedes Dokument löschen."
+
+#. js-lingui-explicit-id
+msgid "account.not_shown"
+msgstr "Das Konto kann nicht angezeigt werden."
+
+#. js-lingui-explicit-id
+msgid "account.other_login"
+msgstr "In diesem Browser ist jetzt eine andere Anmeldung aktiv."
+
+#. js-lingui-explicit-id
+msgid "account.other_login_help"
+msgstr "Es wurde nichts gesendet. Diese Seite zeigt jetzt das Konto dieser Anmeldung."

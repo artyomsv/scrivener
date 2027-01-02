@@ -28,6 +28,10 @@ export const PAGES = {
     path: /^\/settings\/keys$/,
     spec: "tests/settings/keysAxe.spec.ts",
   },
+  P27: {
+    path: /^\/settings\/account$/,
+    spec: "tests/settings/accountAxe.spec.ts",
+  },
   P31: {
     path: /^\/privacy$/,
     spec: "tests/start/privacyAxe.spec.ts",

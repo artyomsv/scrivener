@@ -35,7 +35,7 @@ public class Features {
 
     /** POST /api/account/deletion. */
     public static final Feature ACCOUNT_DELETION =
-            new Feature("account-deletion", "2026-12-26", "No page can cancel a deletion yet");
+            new Feature("account-deletion", "2026-12-26", "A restore brings the account back");
 
     /** /api/exports and its parts. */
     public static final Feature EXPORT =
@@ -49,10 +49,11 @@ public class Features {
             List.of(KEY_CHANGE, DELETE_OBJECT_GARBAGE, ACCOUNT_DELETION, EXPORT);
 
     /**
-     * What these flags start needs a page that does not exist yet: in the 7 days before a deletion
-     * the person can cancel it, and no page offers this. So no finished program starts with them. A
-     * test of Quarkus may turn them on, and that opens nothing else. The pull request with the page
-     * that cancels a deletion takes the flag out of this list.
+     * What these flags start does not last yet: a restore brings a deleted account back with its
+     * keys and its login, because nothing reads the delete list at the start
+     * (artyomsv/scrivener#324). So no finished program starts with them. A test of Quarkus may turn
+     * them on, and that opens nothing else. The pull request that reads the delete list takes the
+     * flag out of this list.
      */
     private static final Set<Feature> ONLY_IN_TESTS = Set.of(ACCOUNT_DELETION);
 
