@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * T-OPS-25, the first half of ci/test-restore.sh: a person has three documents, and the backup job runs. The
- * person deletes one, the job runs again, and then the person deletes the next one.
+ * T-OPS-25, the first half of ci/test-restore.sh: a person has three documents, and the backup job
+ * runs. The person deletes one, the job runs again, and then the person deletes the next one.
  */
 @Tag("restore-before")
 class RestoreBeforeTest {

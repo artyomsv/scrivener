@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * T-OPS-25, the second half of ci/test-restore.sh, in the restored stack: the login, the vault code and the
- * kept document are those of before. The two deleted documents are in the restored backup, and they
- * are gone again before anybody can log in.
+ * T-OPS-25, the second half of ci/test-restore.sh, in the restored stack: the login, the vault code
+ * and the kept document are those of before. The two deleted documents are in the restored backup,
+ * and they are gone again before anybody can log in.
  */
 @Tag("restore-after")
 class RestoreAfterTest {
