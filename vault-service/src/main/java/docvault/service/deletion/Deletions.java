@@ -6,6 +6,7 @@ import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Duration;
+import java.util.Set;
 import java.util.UUID;
 
 /** What other features may do with deletion tasks, each in their own transaction. */
@@ -33,6 +34,14 @@ public class Deletions {
     }
 
     /**
+     * The unlock methods that a restore brought back, although their user had removed them. Their
+     * rows wait for the next key change (docs/spec/01, section 6.2).
+     */
+    public Set<UUID> methodsOfARestore(Tx tx, VaultRef vault) {
+        return Set.copyOf(tasks.plannedTargets(tx, vault, DeletionTarget.UNLOCK_METHOD));
+    }
+
+    /**
      * The record stays. When this gives false, the deletion runs already or nothing was planned.
      * Then the caller must not go on as if the record stayed.
      */
@@ -42,13 +51,13 @@ public class Deletions {
 
     /**
      * The caller deletes the row of the method and its sealed key in this transaction. Without the
-     * entry in the delete list, a restore would bring the method back. After a restore the entry is
-     * there, and its planned task ends here (docs/spec/01, section 6.2).
+     * entry in the delete list, a restore would bring the method back. The planned task of a
+     * restore ends here. It can be months old, and an entry stays only 40 days. So the method gets
+     * a new entry in each case (docs/spec/01, section 6.2).
      */
     public void methodGoes(Tx tx, VaultRef vault, UUID method) {
-        if (!tasks.finishPlanned(tx, vault, DeletionTarget.UNLOCK_METHOD, method)) {
-            tasks.addWithoutFiles(tx, vault, DeletionTarget.UNLOCK_METHOD, method);
-        }
+        tasks.finishPlanned(tx, vault, DeletionTarget.UNLOCK_METHOD, method);
+        tasks.addWithoutFiles(tx, vault, DeletionTarget.UNLOCK_METHOD, method);
     }
 
     /**

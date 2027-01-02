@@ -863,6 +863,9 @@
       },
       "MethodView": {
         "properties": {
+          "afterRestore": {
+            "$ref": "#/components/schemas/RestoredUse"
+          },
           "contentDamaged": {
             "type": "boolean"
           },
@@ -1300,6 +1303,13 @@
           "READ",
           "FAILED",
           "BLOCKED"
+        ],
+        "type": "string"
+      },
+      "RestoredUse": {
+        "enum": [
+          "REFUSED",
+          "PERMITTED"
         ],
         "type": "string"
       },

@@ -194,9 +194,9 @@ class TargetsOfRestoreTest {
         }
     }
 
-    /** The old vault code works again. The service cannot change this yet, so it says so. */
+    /** Only its user can replace it, maybe after months. So its task stays, and nobody waits. */
     @Test
-    void aReplacedUnlockMethodIsNotPassedOverInSilence() throws Exception {
+    void aReplacedUnlockMethodGetsATaskAndTheServiceIsReady() throws Exception {
         addAReplacedMethod();
         restored.plan.addRecord(
                 DeletionTarget.UNLOCK_METHOD, restored.vaultOf(user), UUID.randomUUID());
@@ -204,7 +204,9 @@ class TargetsOfRestoreTest {
         List<JsonObject> lines = planAndRun();
 
         assertLeftOut(lines);
-        assertEquals(List.of(), tasksOf(user));
+        assertTrue(lines.toString().contains("\"after_restore_planned\",\"count\":0"));
+        assertEquals(List.of("UNLOCK_METHOD NEW PLANNED t"), tasksOf(user));
+        assertTrue(restored.plan.isReady(), "also after a new start");
     }
 
     /** After the end of the mark no start looks again. So a stop there must not lose the line. */
@@ -225,7 +227,9 @@ class TargetsOfRestoreTest {
         assertEquals("marked confirmed", restored.mark());
 
         restored.database.ask("DROP TRIGGER test_stop ON ops.installation");
+        assertEquals(List.of(), tasksOf(user));
         assertLeftOut(LogLines.of(() -> assertTrue(restored.plan.settle())));
+        assertEquals(List.of("UNLOCK_METHOD NEW PLANNED t"), tasksOf(user));
         assertEquals("- -", restored.mark());
     }
 

@@ -300,18 +300,49 @@ If a second row is there beside the right one, the right one is used, with the a
 
 There is no automatic repair. The operator looks for the reason and restores the database from a backup (part 09, runbook R03). The locked data itself is not changed by this fault.
 
-**After a restore of an old backup**, a removed method is in the list again. The delete list plans a deletion task `UNLOCK_METHOD` for it. This task can only be done with an open vault, so the following is planned (artyomsv/scrivener#324, not built yet: until then the old method opens the restored vault, and the log has `after_restore_left_out`):
+**After a restore of an old backup**, a removed method is in the list again. We call it an **old method**. Somebody else may know it: this can be the reason why the user replaced it. Three facts limit what the service can do:
 
-1. An unlock or a check with this method is refused with `unlock_failed` as long as the task is not `DONE`. Only the key change sets it to `DONE`, in the transaction that deletes the method row. `DeletionRun` skips a task of this type while the row exists.
-2. The row stays, so the check value is still right.
-3. The next unlock with another method runs step 1 of the key change (16.1) at once, before any other use of the vault, for all listed methods together. The user already asked for it, so no new check is needed. A key change that the backup caught in the middle is finished first. Rule 2 of 6.3 does not stop this change. If no active vault code or no active recovery key is left after it, the app asks for a new one as the first step (section 15).
-4. The start of the service does not wait for this kind of task.
-5. Limit: if **every** `ACTIVE` method of the restored vault is on the list, nothing opens this vault. This happens if the user replaced both the vault code and the recovery key after the backup, for example after an unlock with the recovery key (section 17, case A). Runbook R03 looks for this case before the public paths open (part 09, section 21).
+- **The newer method does not work.** Mostly it is not in the backup: its public key and its sealed vault key are gone, and no one can add them from outside. If the backup was made in the middle of the replacement, the newer one is there as `ENROLLED`. It opens nothing either (6.3, rule 3), and only an open vault can end its replacement.
+- **Only an open vault can delete a method for good.** The check value of the list needs the vault key, and so does a key change. The row must stay until then, else each unlock gives `method_list_damaged`.
+- **So the old method can be the only one that still opens the papers.** Who refuses it in each case can lock a person out for ever. Who permits it in each case gives the vault back to somebody who knows the old code.
+
+**The rule.** The delete list gives each old method an open deletion task `UNLOCK_METHOD` (part 02, section 14.3). With it, the service decides at each check:
+
+1. **An `ACTIVE` old method is refused while the vault has another `ACTIVE` method that is no old one.** The answer is `unlock_failed`, as in section 8.3, step 5. It holds for the unlock and for each fresh check.
+2. **When each `ACTIVE` method of the vault is an old one, all of them work**, and the person gets a word about it: `OLD_METHOD_USED` in the access log at each unlock, with its words in German and English in the log file of the export, and `afterRestore: "PERMITTED"` at the method in `GET /api/vault` (part 03, section 9).
+3. An old method that is not `ACTIVE` is refused in each case. It can only end a replacement, and that needs an open vault, so nobody is locked out.
+4. **A refusal deletes nothing.** The row and its sealed vault key stay, so a refusal can be taken back. This is what the operator does for a person who does not have the other method any more: `deploy/ops/permit-old-methods.sql` makes each `ACTIVE` method of this one vault an old one, and then rule 2 holds (runbook R05, section 8). With `back=yes` the script takes this back. A method that the person never replaced counts as an old one too then, so the words of rule 2 say "counts as an old one" and not "you had replaced it".
+5. The task ends only with the row: when a key change removes the method (16.1, step 10), or with the deletion of the account. It can wait for months, so neither the start nor the ready path waits for it, and no alarm comes for its age.
+
+| Case after the restore | What happens |
+|---|---|
+| The vault code was replaced | The old code is refused. The recovery key opens the vault |
+| The recovery key was replaced | The old key is refused. The vault code opens the vault |
+| Both were replaced | Both old ones work, with the word of rule 2. The newer ones are gone. As soon as the user has replaced one of them, rule 1 refuses the other one |
+| One was replaced and the person lost the other one since then | The old one is refused, and nothing opens the vault. The papers are not lost: the operator looks who asks, and permits the old one (rule 4) |
+| The backup was made in the middle of a replacement: the newer one is there as `ENROLLED` | The old one is refused while the other kind works. **Who has only the newer one cannot open the vault.** The script of rule 4 does not help, because it permits only `ACTIVE` methods. The old one or the other kind is needed. Else the owner looks for a newer backup |
+| A method was removed and not replaced | This cannot happen in an `ACTIVE` vault (6.3, rule 2). An unfinished method was removed: rule 3 |
+| Somebody else holds the old code | With rule 1 it opens nothing. With rule 2 this person can open the vault until the user has replaced the code, but needs the login with its second factor too, and the user sees each use in the access log |
+| Somebody has the old code, the login with its second factor **and** can write into the bucket `control` | This person can turn the refusal off: with a false entry for the other method, each method is an old one after the restore, and rule 2 permits the old code. The entry works only after the yes of a person to the list (part 02, section 14.3). So after an attack the operator compares the two lists first (part 09, section 21, step 7) |
+| Somebody has the old code and a copy of the old database | This copy opens, as it did before. No rule of the service changes that |
+
+**Why not another rule:**
+
+| Rule | Why not |
+|---|---|
+| Refuse it always | Who replaced both loses all papers for ever. This is the worst end of all |
+| Permit it always, with a clear warning | The person who stole the code can read all papers again until the user comes, although the user has another method. This is the second option for the owner (below) |
+| Permit it once, and then the user must set a new one before anything else | The first one who comes can be the thief, and then the thief sets the new one. And nobody can replace a method in an `ACTIVE` vault while the flag `key-change` is off, so the vault would stay closed |
+| Delete the old method by itself at the next unlock with another one (this was planned here) | The vault has one method then, and the next loss of it is the end of the papers. Nobody can add a second one while the flag is off. The refusal gives the same protection without this danger |
+
+**A decision for the owner (T):** rule 1 refuses and lets the operator take it back. The other option is rule 2 in each case. Rule 1 is the present state: it loses no data, and its only price is one step of the operator.
+
+**Without the flag `key-change`** the refusal, the word and the ready path work. Only the end does not: nobody can replace a method in an `ACTIVE` vault, so an old method stays refused or permitted. Before the flag goes on, the page of the unlock methods must show `afterRestore` in German and English. Until then a person learns it from the operator, who gets the number of old methods in the log (part 09, section 21).
 
 ### 6.3 Rules
 
 1. Max 2 rows of each kind (L09): one `ACTIVE`, and one that is not `ACTIVE` yet. The second row exists only during a replacement.
-2. An `ACTIVE` vault has exactly **one `ACTIVE` vault code and one `ACTIVE` recovery key**. A method is replaced, never only removed. The only exception is the time after a restore (6.2), until the user made the missing method.
+2. An `ACTIVE` vault has exactly **one `ACTIVE` vault code and one `ACTIVE` recovery key**. A method is replaced, never only removed. After a restore one or both can be old ones (6.2), until the user has replaced them.
 3. Only an `ACTIVE` method can unlock or pass a fresh check for an action.
 4. The user never chooses the code. The app has no field for an own password, and the server never sees the code, so it cannot check its form. The browser code of section 7 is the only maker.
 
@@ -458,7 +489,7 @@ The server does these steps in this order:
 | 2 | It is not too old | `check_expired` |
 | 3 | Its state is `STARTED` | `state_conflict` |
 | 4 | Content type and length (8.4) | `media_type_refused`, `malformed_request`. The check stays `STARTED` |
-| 5 | The method of the check still exists, has the right state for the purpose, and is not on the delete list (6.2) | Check `FAILED`, `unlock_failed` |
+| 5 | The method of the check still exists, has the right state for the purpose, and is no old method that is refused (6.2) | Check `FAILED`, `unlock_failed` |
 | 6 | Not for `ENROL_METHOD`: the public key made from the unlock key is equal to the stored one, and `sealed_vault_key` opens | Check `FAILED`, `unlock_failed`; for `TEST_METHOD`: `method_test_failed` |
 | 7 | The check value of the method list is right (6.2). Only the first `ENROL_METHOD` in `SETUP` has none yet | Check `FAILED`, `method_list_damaged` |
 | 8 | If the vault is open in memory, also for another browser: the opened vault key is equal to the one there, compared in constant time | Check `FAILED`, `method_list_damaged` |
@@ -904,7 +935,7 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 - **The passed test ends the replacement.** Its transaction removes the old method, sets the new one to `ACTIVE` and starts a key change `RELOCK` (section 16). All other sessions end.
 - Until the new method passes its test, the old one works on the server. A stop in the middle loses nothing there.
 - **Trap:** a password app can overwrite the old vault code when it saves the new one, because the website and the user name are the same. If the user then stops before the test, only the recovery key opens the vault. So the page says before it shows the new code: "Keep the old entry until the test is passed." The app also shows an unfinished replacement on each page until it is finished.
-- `replaces` names the `ACTIVE` method of the same kind. In `SETUP` it can also name the unfinished recovery key (9.1); an unfinished vault code in `SETUP` uses `restart`. It is left out for the first method of a kind, and after a restore that left no `ACTIVE` method of this kind (6.2). Then the passed test removes nothing and starts no key change.
+- `replaces` names the `ACTIVE` method of the same kind. In `SETUP` it can also name the unfinished recovery key (9.1); an unfinished vault code in `SETUP` uses `restart`. After a restore it can name an old method (6.2). It is left out for the first method of a kind. Then the passed test removes nothing and starts no key change.
 - The next try first removes the unfinished method of this kind: an `UNTESTED` one without a key change, an `ENROLLED` one with a key change `RELOCK`. While a key change runs, POST `/methods` and a `TEST_METHOD` that must remove an old method answer `key_change_running`. A check `TEST_METHOD` then stays `STARTED`.
 - There is no call that only removes a method.
 - Each key change also removes an unfinished method of the **other** kind (16.1, step 4). So the UI offers one replacement at a time.
@@ -919,22 +950,22 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 
 `e` is the old epoch, `n = e + 1` the new one, `K(e)` and `K(n)` the keys.
 
-**It starts** when a new method passes its test in a replacement, when the next try removes an unfinished `ENROLLED` method (section 15), or at the first unlock after a restore (6.2).
+**It starts** when a new method passes its test in a replacement, or when the next try removes an unfinished `ENROLLED` method (section 15). A restore starts none (6.2).
 
-**Before:** state V, a check for this step (not after a restore), and no other key change that is not `DONE` (else `key_change_running`). A row in `vault.old_vault_key` without a running change: `key_change_stopped` and the alarm `old_key_left`, because this key can still open old rows. A data key that is older than `e` stops nothing; it gives one alarm `old_row_unreadable`. The browser of the request has the cookie, so the service can lock its own session row again.
+**Before:** state V, a check for this step, and no other key change that is not `DONE` (else `key_change_running`). A row in `vault.old_vault_key` without a running change: `key_change_stopped` and the alarm `old_key_left`, because this key can still open old rows. A data key that is older than `e` stops nothing; it gives one alarm `old_row_unreadable`. The browser of the request has the cookie, so the service can lock its own session row again.
 
 **Step 1, one transaction.** The service holds the write side of the vault lock from before the transaction until after the change in memory.
 
 1. `SELECT ... FROM vault.vault WHERE id = :vaultId FOR NO KEY UPDATE`. The epoch must be `e`.
 2. Set the check to `USED`: `TEST_METHOD` at the end of a replacement, `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY` for an unfinished method.
 3. Verify the check value of the method list with `K(e)`. Wrong: `method_list_damaged`, roll back. The line `SECURITY_ALARM` has its own transaction after that. Steps 4, 6 and 8 use only this checked list, and not a second read (6.2).
-4. In a replacement: delete the old method first, then set the new one to `ACTIVE`. After a restore: delete the methods on the delete list. In each case: delete all methods that are not `ACTIVE` now, with the data keys of their labels. Each kind that had an `ACTIVE` method before has exactly one now, and at least one method stays. Else roll back. After a restore, a listed method goes without a new one of its kind.
+4. In a replacement: delete the old method first, then set the new one to `ACTIVE`. In each case: delete all methods that are not `ACTIVE` now, with the data keys of their labels. Each kind that had an `ACTIVE` method before has exactly one now, and at least one method stays. Else roll back.
 5. Make `K(n)` and set `vault.epoch = n`. This comes before the next steps, because the trigger of part 02 refuses each other epoch.
 6. For each method that stays: seal `K(n)` to its public key, set its epoch to `n`.
 7. Lock `K(e)` under `K(n)` and store it in `vault.old_vault_key`. Then open the data key of the content of the vault row with `K(e)`, look if the content opens, and lock this data key with `K(n)`: each unlock needs it (6.2). If it does not open: roll back, `vault_content_damaged`. An unknown format is no damage: roll back, `internal_error`.
 8. Write the new check value with `K(n)`.
 9. Lock `K(n)` again in the own session row, epoch `n`. Delete all other session rows of the vault.
-10. Insert `vault.key_change`: `RELOCK`, `KEY_CHANGED`, `e`, `n`. `total_rows` counts only the rows of epoch `e`. For each removed method that had a sealed key, also an `ENROLLED` one, insert a deletion task that writes the method ID to the delete list (architecture.md, 4.13). If a task for this method exists already (after a restore, 6.2), use it and set it to `DONE` instead.
+10. Insert `vault.key_change`: `RELOCK`, `KEY_CHANGED`, `e`, `n`. `total_rows` counts only the rows of epoch `e`. For each removed method that had a sealed key, also an `ENROLLED` one, insert a deletion task that writes the method ID to the delete list (architecture.md, 4.13). If the method is an old one (after a restore, 6.2), its waiting task is set to `DONE` too. The new task writes a new entry, because the old entry stays only 40 days (L73) and can be gone.
 11. Read all of it back from the database, in the same transaction. One difference: roll back, `internal_error`, and the old key works as before.
     - The check value and the content of the vault row pass both tests of 6.2 with `K(n)`.
     - `old_vault_key` opens with `K(n)` and gives `K(e)`. The own session row opens with the cookie and gives `K(n)`.
@@ -1038,7 +1069,7 @@ sequenceDiagram
 
 The test for NFR-09 stops the process at C1 to C9. After each stop, **every** method that stays must open the vault, and all `TEST-` records must open.
 
-**Backup:** a restored backup from before the change has the removed method and `K(e)`. The delete list tells the service, and the key change runs again at the next unlock (6.2, NFR-54).
+**Backup:** a restored backup from before the change has the removed method and `K(e)`. The delete list tells the service, and it refuses this method while another one works (6.2, NFR-54). `K(e)` is the vault key of the restored database again. So who has the old method and this backup can open it, until the user has replaced the method there.
 
 **Limit (say it in the UI):** the data keys stay the same. A person who had the removed code or key **and** an old copy of the database has these data keys, and can open the same files from a later copy of the file storage too. New versions are safe at once.
 

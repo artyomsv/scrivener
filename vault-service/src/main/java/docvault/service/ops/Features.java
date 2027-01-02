@@ -51,7 +51,7 @@ public class Features {
     /**
      * It is not sure yet that what these flags start lasts. After a restore the service deletes an
      * account again, but nobody has tried this with a whole restore and a real Keycloak
-     * (artyomsv/scrivener#324; docs/spec/09, section 12.1). So no finished program starts with
+     * (artyomsv/scrivener#327; docs/spec/09, section 12.1). So no finished program starts with
      * them. A test of Quarkus may turn them on, and that opens nothing else.
      */
     private static final Set<Feature> ONLY_IN_TESTS = Set.of(ACCOUNT_DELETION);
