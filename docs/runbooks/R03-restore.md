@@ -11,9 +11,9 @@ This page is public. Never write a name, a host or an incident here.
 - When something is different from this page, stop. Go to section 11. Do not guess.
 - Only one person types the commands. Two restores at the same time disturb each other.
 
-**How long:** target 8 hours. In CI the steps of the script need about five minutes together with all their tests, with three small documents. With real data the two parts `database` and `objects` need most of the time, because they read the whole backup. You need about one hour for reading and looking.
+**How long:** target 8 hours. In CI the steps of the script need about six and a half minutes together with all their tests, with three small documents. With real data the two parts `database` and `objects` need most of the time, because they read the whole backup. You need about one hour for reading and looking.
 
-**The script says nothing while it reads or copies.** This is normal, also for hours. To see if it works, open a second terminal and type `docker stats --no-stream`, twice with some minutes between: the numbers in `NET I/O` of the container with `restore` in its name must grow. They do not grow for 30 minutes? Then the storage does not answer: press Ctrl+C. `docker ps` must show no container with `restore-run` in its name any more, else stop it with `docker stop <name>`. Look at the storage, and start the same command again.
+**The script says nothing while it reads or copies.** This is normal, also for hours. To see if it works, open a second terminal and type `docker stats --no-stream`, twice with some minutes between: the numbers in `NET I/O` of the container with `restore` in its name must grow. They do not grow for 30 minutes? Then the storage does not answer: press Ctrl+C. `docker ps` must show no container with `restore-run` or `restore-check-run` in its name any more, else stop it with `docker stop <name>`. Look at the storage, and start the same command again.
 
 ## 1. What you need
 
